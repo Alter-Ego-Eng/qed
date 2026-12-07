@@ -2,9 +2,10 @@
 
 qed is meant for any engineering domain, and first for those where safety
 comes first: embedded and real-time systems, hardware, systems engineering.
-The first such target is ready: the `embedded` profile generates MISRA-oriented
-C11 from models whose integers have ranges, and the gate proves the ranges
-hold ([Embedded targets](embedded.md)).
+Two such targets are ready, from the same models: the `embedded` profile
+generates MISRA-oriented C11 ([Embedded targets](embedded.md)) and the
+`hardware` profile synthesisable SystemVerilog ([Hardware targets](hardware.md)).
+Both rely on integer ranges that the gate proves hold.
 
 A domain is added as a **domain pack**:
 
@@ -20,7 +21,7 @@ A domain is added as a **domain pack**:
 | --- | --- | --- |
 | Embedded firmware | C11 (MISRA C:2012 oriented), fixed-width types from ranges | `embedded` profile, `c-embedded` cartridge |
 | Software | Rust services, SQL, Docker Compose, Kubernetes; Python, TypeScript, Java | Rust, PostgreSQL, Compose, Kubernetes done |
-| Digital hardware | Verilog, VHDL; SystemVerilog assertions | next: widths from ranges, rules as assertions |
+| Digital hardware | SystemVerilog with assertions; VHDL | `hardware` profile, `verilog` cartridge (registers as wide as the ranges, rules as assertions) |
 | Systems and real time | SysML v2 textual models; timing models | planned |
 | Electronics | Netlists for KiCad or SKiDL | planned |
 | Civil engineering | IFC (BIM) | planned |

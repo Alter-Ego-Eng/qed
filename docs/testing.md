@@ -26,4 +26,7 @@ Planned:
   C program checks the pump's behaviour, and cppcheck's MISRA C:2012 checker
   finds nothing beyond the documented deviations (`scripts/check-embedded.sh`);
   unsafe models are refused (`crates/cartridges/c-embedded/tests`)
+- hardware: the generated SystemVerilog lints without warnings (Verilator
+  `-Wall`), a hand-written testbench simulates the pump with assertions
+  enabled, and Yosys synthesises it (`scripts/check-hardware.sh`)
 - the self-hosting fixed point

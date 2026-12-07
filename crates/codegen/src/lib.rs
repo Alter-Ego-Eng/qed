@@ -11,6 +11,7 @@ pub fn registry() -> Vec<Box<dyn Cartridge>> {
         Box::new(qed_cartridge_deploy_compose::DeployCompose),
         Box::new(qed_cartridge_deploy_k8s::DeployK8s),
         Box::new(qed_cartridge_c_embedded::CEmbedded),
+        Box::new(qed_cartridge_verilog::Verilog),
     ]
 }
 

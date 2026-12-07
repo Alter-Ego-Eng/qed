@@ -1,0 +1,7 @@
+# Target profile: digital hardware (FPGA or ASIC) in synthesisable
+# SystemVerilog. No platform model. Each class becomes a module with one
+# register per attribute, as wide as its range needs; one event per clock
+# cycle; ranges and rules become assertions. The gate proves every effect
+# keeps its register in range and that no calculation overflows.
+name = "hardware"
+cartridges = ["verilog"]

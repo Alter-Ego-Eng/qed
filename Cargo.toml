@@ -13,6 +13,7 @@ members = [
     "crates/cartridges/deploy-compose",
     "crates/cartridges/deploy-k8s",
     "crates/cartridges/c-embedded",
+    "crates/cartridges/verilog",
     "crates/review",
 ]
 
@@ -36,5 +37,6 @@ qed-cartridge-rust-axum = { path = "crates/cartridges/rust-axum" }
 qed-cartridge-deploy-compose = { path = "crates/cartridges/deploy-compose" }
 qed-cartridge-deploy-k8s = { path = "crates/cartridges/deploy-k8s" }
 qed-cartridge-c-embedded = { path = "crates/cartridges/c-embedded" }
+qed-cartridge-verilog = { path = "crates/cartridges/verilog" }
 qed-review = { path = "crates/review" }
 qed-mda = { path = "crates/mda" }

@@ -331,8 +331,12 @@ narrows the ranges by the comparisons with a number in an
 the non-linear step by a case split on signs, without Mathlib. Rules relating
 two values are deliberately not used as facts: a refusal then asks the modeller
 to state the condition the effect needs, which makes the argument visible in
-review. The embedded C cartridge relies on these proofs to compute in
-\texttt{int32\_t} and cast back to the narrowest type that holds each range.
+review. Two cartridges rely on these proofs: embedded C computes in
+\texttt{int32\_t} and casts back to the narrowest type that holds each range,
+and SystemVerilog computes in 32-bit signed arithmetic and truncates to
+registers exactly as wide as the ranges (the infusion pump example
+synthesises to 49 flip-flops), with the ranges and rules restated as
+assertions for simulation and formal tools.
 
 \paragraph{Diagnostics for repair.} Each diagnostic carries the element's
 qualified identifier, a stable rule identifier, a message in the model's own

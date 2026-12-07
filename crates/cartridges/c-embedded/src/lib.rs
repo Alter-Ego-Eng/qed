@@ -18,11 +18,14 @@
 
 use std::collections::BTreeSet;
 
+use qed_cartridge_api::bounded::{
+    self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
+};
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{
-    AttrKind, Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, Range, StateMachine,
-    Transition, TypeRef, UnaryOp,
+    Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, Range, StateMachine, TypeRef,
+    UnaryOp,
 };
 
 pub struct CEmbedded;
@@ -44,16 +47,6 @@ impl Cartridge for CEmbedded {
         Ok(())
     }
 }
-
-fn unsupported(element: &str, reason: impl Into<String>) -> CartridgeError {
-    CartridgeError::Unsupported {
-        element: element.to_string(),
-        reason: reason.into(),
-    }
-}
-
-const INT32_MIN: i64 = -2_147_483_648;
-const INT32_MAX: i64 = 2_147_483_647;
 
 const C_KEYWORDS: &[&str] = &[
     "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else",
@@ -90,15 +83,6 @@ fn comment(text: &str, indent: &str) -> String {
     }
     s.push_str(&format!("{indent} */\n"));
     s
-}
-
-/// A number as the model writes it: `negative 40`.
-fn words_num(v: i64) -> String {
-    if v < 0 {
-        format!("negative {}", v.unsigned_abs())
-    } else {
-        v.to_string()
-    }
 }
 
 /// An integer literal of C (`INT32_MIN` cannot be written directly).
@@ -150,10 +134,23 @@ struct Field<'a> {
 }
 
 struct EventView<'a> {
-    name: String,
+    event: bounded::Event<'a>,
     function: String,
-    params: &'a [Parameter],
-    transitions: Vec<&'a Transition>,
+}
+
+impl<'a> std::ops::Deref for EventView<'a> {
+    type Target = bounded::Event<'a>;
+    fn deref(&self) -> &Self::Target {
+        &self.event
+    }
+}
+
+fn cty(k: &Kind) -> CTy {
+    match k {
+        Kind::Int(_) => CTy::Int,
+        Kind::Bool => CTy::Bool,
+        Kind::Enum(e) => CTy::Enum(e.clone()),
+    }
 }
 
 struct ClassGen<'a> {
@@ -177,19 +174,14 @@ struct Gen<'a> {
 
 impl<'a> Gen<'a> {
     fn new(model: &'a Model) -> Result<Gen<'a>, CartridgeError> {
-        if let Some(a) = model.associations.first() {
-            return Err(unsupported(
-                &a.id,
-                "associations need storage for links between objects; not supported on embedded targets yet",
-            ));
-        }
+        let bounded = bounded::classes(model, "embedded")?;
         let mut g = Gen {
             model,
             prefix: snake(&model.name),
             classes: Vec::new(),
         };
-        for c in &model.classes {
-            let cg = g.class(c)?;
+        for b in bounded {
+            let cg = g.class(b)?;
             g.classes.push(cg);
         }
         g.check_unique()?;
@@ -211,99 +203,29 @@ impl<'a> Gen<'a> {
         Some(format!("{}_{}", upper(&e.name), upper(&l.name)))
     }
 
-    /// The type of a value (attribute or parameter) and its C type.
-    fn value_type(
-        &self,
-        element: &str,
-        what: &str,
-        t: &TypeRef,
-        range: Option<&Range>,
-    ) -> Result<(CTy, String), CartridgeError> {
-        match t {
-            TypeRef::PrimTypeRef {
-                prim: PrimType::Int,
-            } => {
-                let r = range.ok_or_else(|| {
-                    unsupported(
-                        element,
-                        format!(
-                            "{what} needs a range (`integer from ... to ...`): embedded types have a fixed width"
-                        ),
-                    )
-                })?;
-                if r.min < INT32_MIN || r.max > INT32_MAX {
-                    return Err(unsupported(
-                        element,
-                        format!("the range of {what} does not fit 32-bit integers"),
-                    ));
-                }
-                Ok((CTy::Int, storage(r).0.to_string()))
-            }
-            TypeRef::PrimTypeRef {
-                prim: PrimType::Bool,
-            } => Ok((CTy::Bool, "bool".to_string())),
-            TypeRef::EnumTypeRef { target } => {
-                Ok((CTy::Enum(target.clone()), self.enum_type(target)))
-            }
-            TypeRef::PrimTypeRef {
-                prim: PrimType::Decimal,
-            } => Err(unsupported(
-                element,
-                format!(
-                    "{what} is a decimal: use an integer with a range, in the unit you need (for example tenths)"
-                ),
-            )),
-            TypeRef::PrimTypeRef { prim } => Err(unsupported(
-                element,
-                format!("{what} has type {prim:?}, which embedded targets do not store yet"),
-            )),
-            TypeRef::ClassTypeRef { .. } => Err(unsupported(
-                element,
-                format!("{what} refers to an object: not supported on embedded targets yet"),
-            )),
+    /// The C type of a value.
+    fn c_type(&self, k: &Kind) -> String {
+        match k {
+            Kind::Int(r) => storage(r).0.to_string(),
+            Kind::Bool => "bool".to_string(),
+            Kind::Enum(e) => self.enum_type(e),
         }
     }
 
-    fn class(&self, c: &'a Class) -> Result<ClassGen<'a>, CartridgeError> {
-        if c.superclass.is_some() || c.r#abstract {
-            return Err(unsupported(
-                &c.id,
-                "class hierarchies are not supported on embedded targets yet",
-            ));
-        }
+    fn class(&self, b: bounded::BoundedClass<'a>) -> Result<ClassGen<'a>, CartridgeError> {
+        let c = b.class;
         let prefix = snake(&c.name);
         let mut fields = Vec::new();
-        for a in &c.attrs {
-            let what = format!("the {}", tuml_words(&a.name));
-            if a.kind != AttrKind::Value {
-                return Err(unsupported(&a.id, format!("{what} is a reference")));
-            }
-            if (a.multiplicity.lower, a.multiplicity.upper) != (1, Some(1)) {
-                return Err(unsupported(
-                    &a.id,
-                    format!(
-                        "{what} is optional or holds several values: embedded objects hold exactly one value per attribute"
-                    ),
-                ));
-            }
-            if a.initial.is_none() {
-                return Err(unsupported(
-                    &a.id,
-                    format!(
-                        "{what} needs an initial value (`, initially ...`): embedded objects never hold undefined values"
-                    ),
-                ));
-            }
-            let (ty, c_type) = self.value_type(&a.id, &what, &a.r#type, a.range.as_ref())?;
+        for v in &b.values {
             fields.push(Field {
-                attr: a,
-                ident: c_ident(&snake(&a.name)),
-                ty,
-                c_type,
-                range: a.range.as_ref(),
+                attr: v.attr,
+                ident: c_ident(&snake(&v.attr.name)),
+                ty: cty(&v.kind),
+                c_type: self.c_type(&v.kind),
+                range: v.attr.range.as_ref(),
             });
         }
-        let machine = c.statemachine.as_ref();
+        let machine = b.machine;
         let (state_field, state_type) = match machine {
             Some(m) => (
                 c_ident(&snake(&m.name)),
@@ -317,35 +239,14 @@ impl<'a> Gen<'a> {
                 "an attribute has the name of the state machine",
             ));
         }
-        let mut events: Vec<EventView<'a>> = Vec::new();
-        if let Some(m) = machine {
-            for t in &m.transitions {
-                match events.iter_mut().find(|e| e.name == t.event.name) {
-                    Some(e) if e.params != t.event.params.as_slice() => {
-                        return Err(unsupported(
-                            &t.id,
-                            format!(
-                                "the event `{}` has other parameters (or ranges) in another transition",
-                                e.name
-                            ),
-                        ));
-                    }
-                    Some(e) => e.transitions.push(t),
-                    None => events.push(EventView {
-                        name: t.event.name.clone(),
-                        function: format!("{prefix}_{}", snake(&t.event.name)),
-                        params: &t.event.params,
-                        transitions: vec![t],
-                    }),
-                }
-            }
-            for e in &events {
-                for p in e.params {
-                    let what = format!("the parameter {}", tuml_words(&p.name));
-                    self.value_type(&e.transitions[0].id, &what, &p.r#type, p.range.as_ref())?;
-                }
-            }
-        }
+        let events = b
+            .events
+            .into_iter()
+            .map(|e| EventView {
+                function: format!("{prefix}_{}", snake(&e.name)),
+                event: e,
+            })
+            .collect();
         Ok(ClassGen {
             class: c,
             prefix,
@@ -581,7 +482,7 @@ impl<'a> Gen<'a> {
                 "the current state has no transition on this event",
             ));
         }
-        if refusable(e) {
+        if e.refusable() {
             results.push(("REFUSED", "no condition holds"));
         }
         results.push(("RULE_BROKEN", "the result would break a range or a rule"));
@@ -981,17 +882,6 @@ impl<'a> Gen<'a> {
     }
 }
 
-/// The source states of an event whose transitions all have conditions.
-fn refusable(e: &EventView<'_>) -> bool {
-    e.transitions.iter().any(|t| {
-        t.guard.is_some()
-            && !e
-                .transitions
-                .iter()
-                .any(|u| u.source == t.source && u.guard.is_none())
-    })
-}
-
 /// An integer literal stored in a field (`0U` for unsigned types).
 fn literal(f: &Field<'_>, value: i64) -> String {
     if f.c_type.starts_with('u') {
@@ -1045,26 +935,3 @@ const STATUSES: [(&str, &str); 6] = [
         "The result would break a range or a rule of the model.",
     ),
 ];
-
-fn uses_param(e: &Expr, name: &str) -> bool {
-    match e {
-        Expr::ParamRef { name: n } => n == name,
-        Expr::Unary { operand, .. } => uses_param(operand, name),
-        Expr::Binary { lhs, rhs, .. } => uses_param(lhs, name) || uses_param(rhs, name),
-        _ => false,
-    }
-}
-
-/// IR name back to model words: `alarmCount` becomes `alarm count`.
-fn tuml_words(name: &str) -> String {
-    let mut s = String::new();
-    for c in name.chars() {
-        if c.is_uppercase() {
-            s.push(' ');
-            s.extend(c.to_lowercase());
-        } else {
-            s.push(c);
-        }
-    }
-    s
-}

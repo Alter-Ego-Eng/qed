@@ -1,0 +1,77 @@
+# Hardware targets
+
+The `hardware` profile turns a model into synthesisable SystemVerilog for an
+FPGA or an ASIC. It is the same language and the same gate as for
+[embedded C](embedded.md): the infusion pump of `model/domain/pump.tuml`
+becomes firmware with one command and a circuit with another.
+
+```sh
+qed check model/domain/pump.tuml
+qed gen hardware --model model/domain/pump.tuml
+# writes generated/hardware/pump/verilog/pump_pkg.sv and pump.sv
+```
+
+## From the model to registers
+
+- A package, `pump_pkg`, holds the enumerations: the model's own (`alarm_t`),
+  the states of each state machine (`pump_therapy_t`), the events of each
+  class (`pump_event_t`) and the result of an event (`pump_status_t`).
+- Each class becomes a module with one register per attribute, exactly as
+  wide as its range needs: `rate: integer from 0 to 1200` is
+  `logic [10:0]`; a range with negative values gives a signed register
+  (`from negative 40 to 125` is `logic signed [7:0]`). Booleans are one bit.
+- Reset (synchronous, active high) loads the initial values and the initial
+  state. Every attribute without an initial value is refused, so a register
+  is never undefined after reset.
+- One event per clock cycle, chosen by the `ev` input (`PUMP_EV_NONE` when
+  there is none). Each parameter is a signed 32-bit input named
+  `<event>_<parameter>` (`tick_dose`), checked against its range.
+- The `status` output gives the result of the last event: `PUMP_OK`,
+  `PUMP_OUT_OF_RANGE`, `PUMP_NOT_ALLOWED`, `PUMP_REFUSED` or
+  `PUMP_RULE_BROKEN`. On any result but `PUMP_OK`, no register changes.
+
+```systemverilog
+pump_pkg::PUMP_EV_TICK: begin
+    if ((tick_dose < 32'sd1) || (tick_dose > 32'sd100)) begin
+        status_d = pump_pkg::PUMP_OUT_OF_RANGE;
+    end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING) && (($signed(32'(remaining)) > 32'sd100) && ...)) begin
+        // Pump.Therapy[Running->Running on tick]
+        remaining_d = 13'($signed(32'(remaining)) - tick_dose);
+```
+
+The next values are computed in 32-bit signed arithmetic and truncated to the
+register width. Both steps are safe because the gate proved them: no
+calculation overflows 32 bits (`R.Overflow`), and every value set fits its
+range, hence its register (`R.EffectRange`). Package names are qualified
+(`pump_pkg::PUMP_OK`) rather than imported, because some synthesis tools do
+not support imports.
+
+## Assertions
+
+Ranges and rules also become SystemVerilog assertions, outside synthesis
+(`` `ifndef SYNTHESIS ``), checked in every cycle after reset:
+
+```systemverilog
+// Pump.neverMoreThanProgrammed: rule "never more than programmed"
+rule_never_more_than_programmed: assert property (@(posedge clk) disable iff (rst) (...));
+```
+
+The gate proves these properties for the model; the assertions check them on
+the design itself, in simulation and with formal tools such as SymbiYosys.
+
+## Checks
+
+`scripts/check-hardware.sh`, run in CI:
+
+- **Verilator lint** with every warning (`--lint-only -Wall`): no warnings;
+- **simulation**: a hand-written testbench
+  (`crates/cartridges/verilog/tests/sv/pump_tb.sv`), with assertions enabled,
+  runs the same scenarios as the embedded C test: ranges, refusals, a whole
+  infusion, the alarm limit;
+- **synthesis** with Yosys: no warnings. The pump synthesises to 49
+  flip-flops: exactly the register widths the ranges ask for (11 + 13 + 13 +
+  2 + 4 bits, plus 3 for the state and 3 for the status).
+
+The same models are refused as for embedded C, for the same reasons: an
+integer without a range, a value without an initial value, decimals, text,
+references, associations and class hierarchies.

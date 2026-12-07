@@ -195,6 +195,8 @@ qed gen embedded --model counter.tuml
 
 The gate proves that `count` never leaves `0..99`: try removing the `if`
 condition and read its diagnostic. See [Embedded targets](../guide/embedded.md).
+`qed gen hardware --model counter.tuml` turns the same model into a circuit
+with a 7-bit register ([Hardware targets](../guide/hardware.md)).
 
 ## Next steps (planned)
 

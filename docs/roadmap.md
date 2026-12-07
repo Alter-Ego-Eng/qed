@@ -14,8 +14,9 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 6 | Mermaid diagrams (descriptions as tooltips), review diffs, documentation pages | done |
 | 7 | MDA lowering for `local` and `cloud`; platform gate | done (PSM metamodel self-hosted; 8 platform rules proved sound) |
 | 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | Rust (axum), PostgreSQL, Docker Compose and Kubernetes done, tested end to end; Python, TypeScript, Java later (safety-critical targets first) |
-| 8b | Safety first: integer ranges and initial values; Lean range and overflow proofs; embedded C (MISRA C:2012 oriented); infusion pump example | done (6 range rules proved sound; hardware next) |
-| 8c | Hardware: Verilog with widths from ranges, rules as SystemVerilog assertions, Verilator lint | next |
+| 8b | Safety first: integer ranges and initial values; Lean range and overflow proofs; embedded C (MISRA C:2012 oriented); infusion pump example | done (6 range rules proved sound) |
+| 8c | Hardware: SystemVerilog with registers from ranges, rules as assertions; Verilator lint and simulation, Yosys synthesis | done (VHDL and formal proofs with SymbiYosys later) |
+| 8d | Rust for mission-critical targets: WebAssembly components (WIT from the model), `no_std` embedded Rust | next |
 | 9 | `qed apply` end to end; adapters; golden tests | |
 | 10 | Packaging, documentation site, benchmarks | ongoing |
 

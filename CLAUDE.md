@@ -26,9 +26,9 @@ Core architectural principles:
   - `mda/` — PIM-to-PSM lowering and cross-cutting passes (security, observability, scaling).
   - `codegen/` — Explicit cartridge registry and artifact writer.
   - `cartridge-api/` — `Cartridge` trait and deterministic in-memory `Emitter`.
-  - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`, `c-embedded`; next: `verilog`; later: `python-fastapi`, `typescript-fastify`, `java-spring`). Shared Rust generation: `cartridge-api/src/rust.rs`.
+  - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`, `c-embedded`, `verilog`; next: Rust WebAssembly components and `no_std` Rust; later: `python-fastapi`, `typescript-fastify`, `java-spring`). Fixed-size targets share `cartridge-api/src/bounded.rs`. Shared Rust generation: `cartridge-api/src/rust.rs`.
   - `adapters/` — `PatchSource` trait: file and stdin/JSON sources now, LLM providers later.
-- `profiles/` — `local.toml`, `cloud.toml`, `embedded.toml` (no platform model), `self.toml`.
+- `profiles/` — `local.toml`, `cloud.toml`, `embedded.toml`, `hardware.toml` (no platform model), `self.toml`.
 - `generated/self/` — qed's own IR (Rust, Lean, JSON Schema), committed; `generated/<profile>/<service>/<cartridge>/` — domain outputs (`qed gen local|cloud --model FILE`). Never hand-edit.
 - `docs/` — Markdown documentation for people and LLM agents.
 
@@ -58,6 +58,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - **Canonical IR:** `target/debug/qed ir fmt FILE`, `target/debug/qed ir check-fmt FILES...`.
 - **Cartridges:** `target/debug/qed cartridges`; `target/debug/qed gen local --model model/domain/shop.tuml [--check]`.
 - **Embedded C:** `target/debug/qed gen embedded --model model/domain/pump.tuml [--check]`; `scripts/check-embedded.sh` (gcc strict warnings, C behaviour test, cppcheck MISRA).
+- **Hardware:** `target/debug/qed gen hardware --model model/domain/pump.tuml [--check]`; `scripts/check-hardware.sh` (Verilator lint and simulation, Yosys synthesis).
 - **Generated services (heavy, CI or `aec`):** `scripts/check-generated-services.sh` (compile + clippy), `scripts/e2e-local.sh` (Docker Compose end to end).
 
 ---

@@ -105,6 +105,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   values break a rule (`422`), out-of-range parameters refuse the event, and
   absent fields of a new object take their initial values.
 
+- `hardware` profile and `verilog` cartridge: synthesisable SystemVerilog
+  (a package of enumerations, one module per class) with registers exactly
+  as wide as the ranges, one event per clock cycle with range-checked
+  parameters, transactional updates with a status output, and ranges and
+  rules as SystemVerilog assertions. The pump's RTL is committed; CI lints it
+  with Verilator `-Wall`, simulates a hand-written testbench and synthesises
+  it with Yosys (`scripts/check-hardware.sh`).
+- `qed_cartridge_api::bounded`: the bounded view of a model shared by the C
+  and SystemVerilog cartridges, with the same refusals for both.
+
 ### Changed
 - Rule names in generated messages are written in the model's words
   (`rule "non negative total"`).

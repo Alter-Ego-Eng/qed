@@ -3,6 +3,7 @@
 //! registered explicitly in `qed-codegen` (no dynamic loading, so output stays
 //! deterministic and auditable).
 
+pub mod bounded;
 pub mod doc;
 pub mod rust;
 pub mod yaml;

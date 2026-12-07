@@ -1,0 +1,1049 @@
+//! The `verilog` cartridge: synthesisable SystemVerilog (IEEE 1800-2017,
+//! synthesisable subset) from the domain model alone, for FPGAs and ASICs.
+//!
+//! - A package `<model>_pkg` holds the enumerations: the model's own, the
+//!   states and events of each class, and the status of an event.
+//! - Each class becomes a module: one register per attribute, with the width
+//!   its range needs (signed when it can be negative), one state register,
+//!   and a status register.
+//! - One event per clock cycle, chosen by the `ev` input; each parameter is
+//!   a signed 32-bit input, checked against its range.
+//! - The next values are computed in 32-bit signed arithmetic, which the gate
+//!   proves cannot overflow (rule `R.Overflow`), and truncated to the
+//!   register width, which the gate proves lossless (rule `R.EffectRange`).
+//! - An event is transactional: if the result would break a range or a rule,
+//!   the registers keep their values and the status says so.
+//! - Ranges and rules are also SystemVerilog assertions (outside synthesis),
+//!   so simulation and formal tools check them on the real design.
+//! - Each branch carries the id of the transition it implements.
+
+use std::collections::BTreeSet;
+
+use qed_cartridge_api::bounded::{
+    self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
+};
+use qed_cartridge_api::rust::snake;
+use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
+use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
+
+pub struct Verilog;
+
+impl Cartridge for Verilog {
+    fn id(&self) -> &'static str {
+        "verilog"
+    }
+    fn version(&self) -> &'static str {
+        "0.1.0"
+    }
+    fn profiles(&self) -> &'static [&'static str] {
+        &["hardware"]
+    }
+    fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
+        let bounded = bounded::classes(input.model, "hardware")?;
+        let g = Gen::new(input.model, &bounded)?;
+        out.emit(format!("{}_pkg.sv", g.prefix), g.package())?;
+        for c in &g.classes {
+            out.emit(format!("{}.sv", c.prefix), g.module(c)?)?;
+        }
+        Ok(())
+    }
+}
+
+/// SystemVerilog keywords that a model name could produce, and the names
+/// every generated module declares itself.
+const RESERVED: &[&str] = &[
+    "alias",
+    "always",
+    "and",
+    "assert",
+    "assign",
+    "assume",
+    "automatic",
+    "begin",
+    "bind",
+    "bit",
+    "break",
+    "buf",
+    "byte",
+    "case",
+    "chandle",
+    "class",
+    "clocking",
+    "const",
+    "constraint",
+    "context",
+    "continue",
+    "cover",
+    "default",
+    "defparam",
+    "disable",
+    "do",
+    "edge",
+    "else",
+    "end",
+    "enum",
+    "event",
+    "expect",
+    "export",
+    "extends",
+    "extern",
+    "final",
+    "for",
+    "force",
+    "foreach",
+    "forever",
+    "fork",
+    "function",
+    "generate",
+    "genvar",
+    "global",
+    "if",
+    "iff",
+    "import",
+    "initial",
+    "inout",
+    "input",
+    "int",
+    "integer",
+    "interface",
+    "join",
+    "let",
+    "local",
+    "localparam",
+    "logic",
+    "longint",
+    "macromodule",
+    "matches",
+    "module",
+    "nand",
+    "negedge",
+    "new",
+    "nor",
+    "not",
+    "null",
+    "or",
+    "output",
+    "package",
+    "packed",
+    "parameter",
+    "posedge",
+    "priority",
+    "program",
+    "property",
+    "protected",
+    "pure",
+    "rand",
+    "real",
+    "ref",
+    "reg",
+    "release",
+    "repeat",
+    "restrict",
+    "return",
+    "sequence",
+    "shortint",
+    "signed",
+    "solve",
+    "specify",
+    "static",
+    "string",
+    "struct",
+    "super",
+    "table",
+    "task",
+    "this",
+    "time",
+    "tri",
+    "type",
+    "typedef",
+    "union",
+    "unique",
+    "unsigned",
+    "use",
+    "var",
+    "virtual",
+    "void",
+    "wait",
+    "while",
+    "wire",
+    "with",
+    "xor",
+    // Declared by every generated module.
+    "clk",
+    "rst",
+    "ev",
+    "status",
+    "accepted",
+    "rules_ok",
+];
+
+fn ident(name: &str) -> String {
+    if RESERVED.contains(&name) {
+        format!("{name}_")
+    } else {
+        name.to_string()
+    }
+}
+
+fn upper(name: &str) -> String {
+    snake(name).to_ascii_uppercase()
+}
+
+/// `// ` comment lines from model text.
+fn comment(text: &str, indent: &str) -> String {
+    let mut s = String::new();
+    for line in doc::lines(text) {
+        if line.is_empty() {
+            s.push_str(&format!("{indent}//\n"));
+        } else {
+            s.push_str(&format!("{indent}// {line}\n"));
+        }
+    }
+    s
+}
+
+/// Bits for an enumeration of `n` values.
+fn enum_bits(n: usize) -> u32 {
+    let mut w = 1;
+    while (1usize << w) < n {
+        w += 1;
+    }
+    w
+}
+
+/// The register for a range: width, signedness, and the range the register
+/// itself can hold.
+fn register(r: &Range) -> (u32, bool, i64, i64) {
+    if r.min >= 0 {
+        let mut w = 1;
+        while (1i64 << w) - 1 < r.max {
+            w += 1;
+        }
+        (w, false, 0, (1i64 << w) - 1)
+    } else {
+        let mut w = 2;
+        while -(1i64 << (w - 1)) > r.min || (1i64 << (w - 1)) - 1 < r.max {
+            w += 1;
+        }
+        (w, true, -(1i64 << (w - 1)), (1i64 << (w - 1)) - 1)
+    }
+}
+
+/// A 32-bit signed literal, and whether it is a single operand.
+fn lit32(v: i64) -> (String, bool) {
+    if v == INT32_MIN {
+        ("(-32'sd2147483647 - 32'sd1)".to_string(), true)
+    } else if v < 0 {
+        (format!("-32'sd{}", v.unsigned_abs()), false)
+    } else {
+        (format!("32'sd{v}"), true)
+    }
+}
+
+/// A literal stored in a register of `w` bits.
+fn lit_w(v: i64, w: u32, signed: bool) -> String {
+    match (signed, v < 0) {
+        (false, _) => format!("{w}'d{v}"),
+        (true, false) => format!("{w}'sd{v}"),
+        (true, true) => format!("-{w}'sd{}", v.unsigned_abs()),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Ty {
+    Int,
+    Bool,
+    Enum(String),
+}
+
+fn ty(k: &Kind) -> Ty {
+    match k {
+        Kind::Int(_) => Ty::Int,
+        Kind::Bool => Ty::Bool,
+        Kind::Enum(e) => Ty::Enum(e.clone()),
+    }
+}
+
+/// The register of an attribute.
+struct Reg<'a> {
+    value: &'a bounded::Value<'a>,
+    /// The output port holding it; the next value is `<name>_d`.
+    name: String,
+    /// `logic [10:0]`, `logic signed [7:0]`, `logic`, `alarm_t`.
+    decl: String,
+    /// Width, signedness and the bounds the register itself can hold.
+    width: u32,
+    signed: bool,
+    lo: i64,
+    hi: i64,
+}
+
+struct ClassGen<'a> {
+    b: &'a BoundedClass<'a>,
+    prefix: String,
+    regs: Vec<Reg<'a>>,
+    /// The state register and its type, when the class has a state machine.
+    state: Option<(String, String)>,
+    event_type: String,
+}
+
+impl ClassGen<'_> {
+    fn state_literal(&self, id: &str) -> String {
+        let m = self.b.machine.unwrap();
+        format!(
+            "{}_{}_{}",
+            self.prefix.to_ascii_uppercase(),
+            upper(&m.name),
+            upper(self.b.state_name(id))
+        )
+    }
+
+    fn event_literal(&self, e: Option<&Event<'_>>) -> String {
+        format!(
+            "{}_EV_{}",
+            self.prefix.to_ascii_uppercase(),
+            e.map_or("NONE".to_string(), |e| upper(&e.name))
+        )
+    }
+
+    /// The input port of a parameter: `<event>_<parameter>`.
+    fn param_port(&self, e: &Event<'_>, p: &Parameter) -> String {
+        ident(&format!("{}_{}", snake(&e.name), snake(&p.name)))
+    }
+}
+
+struct Gen<'a> {
+    model: &'a Model,
+    prefix: String,
+    classes: Vec<ClassGen<'a>>,
+}
+
+impl<'a> Gen<'a> {
+    fn new(model: &'a Model, bounded: &'a [BoundedClass<'a>]) -> Result<Gen<'a>, CartridgeError> {
+        let mut g = Gen {
+            model,
+            prefix: snake(&model.name),
+            classes: Vec::new(),
+        };
+        for b in bounded {
+            let c = g.class(b);
+            g.classes.push(c);
+        }
+        g.check_unique()?;
+        Ok(g)
+    }
+
+    fn class(&self, b: &'a BoundedClass<'a>) -> ClassGen<'a> {
+        let prefix = snake(&b.class.name);
+        let regs = b
+            .values
+            .iter()
+            .map(|v| {
+                let name = ident(&snake(&v.attr.name));
+                match &v.kind {
+                    Kind::Int(r) => {
+                        let (width, signed, lo, hi) = register(r);
+                        Reg {
+                            value: v,
+                            name,
+                            decl: format!(
+                                "logic {}[{}:0]",
+                                if signed { "signed " } else { "" },
+                                width - 1
+                            ),
+                            width,
+                            signed,
+                            lo,
+                            hi,
+                        }
+                    }
+                    Kind::Bool => Reg {
+                        value: v,
+                        name,
+                        decl: "logic".to_string(),
+                        width: 1,
+                        signed: false,
+                        lo: 0,
+                        hi: 1,
+                    },
+                    Kind::Enum(e) => Reg {
+                        value: v,
+                        name,
+                        decl: self.q(self.enum_type(e)),
+                        width: 0,
+                        signed: false,
+                        lo: 0,
+                        hi: 0,
+                    },
+                }
+            })
+            .collect();
+        let state = b.machine.map(|m| {
+            (
+                ident(&snake(&m.name)),
+                format!("{prefix}_{}_t", snake(&m.name)),
+            )
+        });
+        ClassGen {
+            b,
+            event_type: format!("{prefix}_event_t"),
+            prefix,
+            regs,
+            state,
+        }
+    }
+
+    fn enum_type(&self, id: &str) -> String {
+        let e = self.model.enums.iter().find(|e| e.id == id);
+        format!("{}_t", snake(e.map_or(id, |e| e.name.as_str())))
+    }
+
+    fn enum_literal(&self, id: &str) -> Option<String> {
+        let e = self
+            .model
+            .enums
+            .iter()
+            .find(|e| e.literals.iter().any(|l| l.id == id))?;
+        let l = e.literals.iter().find(|l| l.id == id)?;
+        Some(format!("{}_{}", upper(&e.name), upper(&l.name)))
+    }
+
+    fn status_type(&self) -> String {
+        format!("{}_status_t", self.prefix)
+    }
+
+    fn status(&self, s: &str) -> String {
+        format!("{}_{s}", self.prefix.to_ascii_uppercase())
+    }
+
+    /// A name from the package, qualified: modules do not import it (some
+    /// synthesis tools do not support imports).
+    fn q(&self, name: String) -> String {
+        format!("{}_pkg::{name}", self.prefix)
+    }
+
+    fn qs(&self, s: &str) -> String {
+        self.q(self.status(s))
+    }
+
+    fn qsl(&self, c: &ClassGen<'_>, id: &str) -> String {
+        self.q(c.state_literal(id))
+    }
+
+    fn qel(&self, c: &ClassGen<'_>, e: Option<&Event<'_>>) -> String {
+        self.q(c.event_literal(e))
+    }
+
+    /// Every name is generated once: package items, modules, and the ports
+    /// and signals of each module.
+    fn check_unique(&self) -> Result<(), CartridgeError> {
+        let mut seen = BTreeSet::new();
+        let add = |seen: &mut BTreeSet<String>, name: String, element: &str| {
+            if seen.insert(name.clone()) {
+                Ok(())
+            } else {
+                Err(unsupported(
+                    element,
+                    format!(
+                        "the generated SystemVerilog name `{name}` is used twice; rename an element"
+                    ),
+                ))
+            }
+        };
+        add(&mut seen, format!("{}_pkg", self.prefix), &self.model.name)?;
+        add(&mut seen, self.status_type(), &self.model.name)?;
+        for (s, _) in STATUSES {
+            add(&mut seen, self.status(s), &self.model.name)?;
+        }
+        for e in &self.model.enums {
+            add(&mut seen, self.enum_type(&e.id), &e.id)?;
+            for l in &e.literals {
+                add(
+                    &mut seen,
+                    self.enum_literal(&l.id).unwrap_or_default(),
+                    &l.id,
+                )?;
+            }
+        }
+        for c in &self.classes {
+            let id = &c.b.class.id;
+            add(&mut seen, c.prefix.clone(), id)?;
+            if let Some(m) = c.b.machine {
+                add(&mut seen, c.state.as_ref().unwrap().1.clone(), &m.id)?;
+                for st in &m.states {
+                    add(&mut seen, c.state_literal(&st.id), &st.id)?;
+                }
+                add(&mut seen, c.event_type.clone(), &m.id)?;
+                add(&mut seen, c.event_literal(None), &m.id)?;
+                for e in &c.b.events {
+                    add(&mut seen, c.event_literal(Some(e)), &e.transitions[0].id)?;
+                }
+            }
+            // Names inside the module.
+            let mut local = BTreeSet::new();
+            for r in &c.regs {
+                add(&mut local, r.name.clone(), &r.value.attr.id)?;
+                add(&mut local, format!("{}_d", r.name), &r.value.attr.id)?;
+            }
+            if let Some((name, _)) = &c.state {
+                add(&mut local, name.clone(), id)?;
+                add(&mut local, format!("{name}_d"), id)?;
+            }
+            for e in &c.b.events {
+                for p in e.params {
+                    add(&mut local, c.param_port(e, p), &e.transitions[0].id)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn header_comment(&self) -> String {
+        format!(
+            "// @generated by qed cartridge `verilog` from the model `{}`, version {}.\n// Do not edit: change the model, then run `qed gen hardware --model ...`.\n",
+            self.model.name, self.model.version
+        )
+    }
+
+    fn package(&self) -> String {
+        let mut s = self.header_comment();
+        if let Some(d) = &self.model.description {
+            s.push_str("//\n");
+            s.push_str(&comment(d, ""));
+        }
+        s.push_str(&format!("\npackage {}_pkg;\n", self.prefix));
+
+        s.push_str("\n    // The result of the last event.\n");
+        s.push_str(&format!(
+            "    typedef enum logic [{}:0] {{\n",
+            enum_bits(STATUSES.len()) - 1
+        ));
+        for (i, (name, text)) in STATUSES.iter().enumerate() {
+            let sep = if i + 1 < STATUSES.len() { "," } else { "" };
+            s.push_str(&format!("        {}{sep} // {text}\n", self.status(name)));
+        }
+        s.push_str(&format!("    }} {};\n", self.status_type()));
+
+        for e in &self.model.enums {
+            s.push('\n');
+            s.push_str(&comment(
+                &format!(
+                    "{}\nModel element `{}`.",
+                    e.description.as_deref().unwrap_or(&e.name),
+                    e.id
+                ),
+                "    ",
+            ));
+            let names: Vec<String> = e
+                .literals
+                .iter()
+                .map(|l| self.enum_literal(&l.id).unwrap_or_default())
+                .collect();
+            s.push_str(&enum_decl(&names, &self.enum_type(&e.id)));
+        }
+
+        for c in &self.classes {
+            let Some(m) = c.b.machine else { continue };
+            s.push('\n');
+            s.push_str(&comment(
+                &format!(
+                    "{}\nModel element `{}`.",
+                    m.description
+                        .clone()
+                        .unwrap_or_else(|| format!("The states of {} {}.", m.name, c.b.class.name)),
+                    m.id
+                ),
+                "    ",
+            ));
+            let states: Vec<String> = m.states.iter().map(|st| c.state_literal(&st.id)).collect();
+            s.push_str(&enum_decl(&states, &c.state.as_ref().unwrap().1));
+            s.push_str(&format!(
+                "\n    // The events of {}: at most one per clock cycle.\n",
+                c.b.class.name
+            ));
+            let mut events = vec![c.event_literal(None)];
+            events.extend(c.b.events.iter().map(|e| c.event_literal(Some(e))));
+            s.push_str(&enum_decl(&events, &c.event_type));
+        }
+        s.push_str(&format!("\nendpackage : {}_pkg\n", self.prefix));
+        s
+    }
+
+    /// An expression in 32-bit signed arithmetic: its text, its type, and
+    /// whether it is a single operand. `suffix` selects the registers (``)
+    /// or the next values (`_d`).
+    fn expr(
+        &self,
+        c: &ClassGen<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        x: &Expr,
+        suffix: &str,
+    ) -> Result<(String, Ty, bool), CartridgeError> {
+        let operand = |r: (String, Ty, bool)| {
+            if r.2 { r.0 } else { format!("({})", r.0) }
+        };
+        Ok(match x {
+            Expr::IntLit { value } => {
+                let (t, atomic) = lit32(*value);
+                (t, Ty::Int, atomic)
+            }
+            Expr::BoolLit { value } => (
+                if *value { "1'b1" } else { "1'b0" }.to_string(),
+                Ty::Bool,
+                true,
+            ),
+            Expr::EnumLit { literal } => {
+                let l = self
+                    .enum_literal(literal)
+                    .map(|l| self.q(l))
+                    .ok_or_else(|| unsupported(element, format!("unknown value {literal}")))?;
+                let owner = literal.rsplit_once('.').map_or("", |p| p.0).to_string();
+                (l, Ty::Enum(owner), true)
+            }
+            Expr::AttrRef { attr } => {
+                let r = c
+                    .regs
+                    .iter()
+                    .find(|r| r.value.attr.id == *attr)
+                    .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
+                let name = format!("{}{suffix}", r.name);
+                match &r.value.kind {
+                    Kind::Int(_) if r.signed => (format!("32'({name})"), Ty::Int, true),
+                    Kind::Int(_) => (format!("$signed(32'({name}))"), Ty::Int, true),
+                    k => (name, ty(k), true),
+                }
+            }
+            Expr::ParamRef { name } => {
+                let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
+                let (i, p) = e
+                    .params
+                    .iter()
+                    .enumerate()
+                    .find(|(_, p)| p.name == *name)
+                    .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
+                (c.param_port(e, p), ty(&e.kinds[i]), true)
+            }
+            Expr::Unary { op, operand: inner } => {
+                let r = self.expr(c, e, element, inner, suffix)?;
+                let t = r.1.clone();
+                match op {
+                    UnaryOp::Not => (format!("!{}", operand(r)), Ty::Bool, false),
+                    UnaryOp::Neg => (format!("-{}", operand(r)), t, false),
+                }
+            }
+            Expr::Binary { op, lhs, rhs } => {
+                let l = self.expr(c, e, element, lhs, suffix)?;
+                let r = self.expr(c, e, element, rhs, suffix)?;
+                let (sym, t) = match op {
+                    BinaryOp::Add => ("+", Ty::Int),
+                    BinaryOp::Sub => ("-", Ty::Int),
+                    BinaryOp::Mul => ("*", Ty::Int),
+                    BinaryOp::Eq => ("==", Ty::Bool),
+                    BinaryOp::Ne => ("!=", Ty::Bool),
+                    BinaryOp::Lt => ("<", Ty::Bool),
+                    BinaryOp::Le => ("<=", Ty::Bool),
+                    BinaryOp::Gt => (">", Ty::Bool),
+                    BinaryOp::Ge => (">=", Ty::Bool),
+                    BinaryOp::And => ("&&", Ty::Bool),
+                    BinaryOp::Or => ("||", Ty::Bool),
+                };
+                (format!("{} {sym} {}", operand(l), operand(r)), t, false)
+            }
+            Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
+                return Err(unsupported(
+                    element,
+                    "decimals and text are not supported on hardware targets",
+                ));
+            }
+        })
+    }
+
+    /// The range checks of the registers (``) or next values (`_d`), without
+    /// the bounds the register width already guarantees.
+    fn range_checks(&self, c: &ClassGen<'_>, suffix: &str) -> Vec<(String, String, String)> {
+        let mut out = Vec::new();
+        for r in &c.regs {
+            let Kind::Int(range) = &r.value.kind else {
+                continue;
+            };
+            let read = if r.signed {
+                format!("32'({}{suffix})", r.name)
+            } else {
+                format!("$signed(32'({}{suffix}))", r.name)
+            };
+            let mut checks = Vec::new();
+            if range.min > r.lo {
+                checks.push(format!("({read} >= {})", lit32(range.min).0));
+            }
+            if range.max < r.hi {
+                checks.push(format!("({read} <= {})", lit32(range.max).0));
+            }
+            if checks.is_empty() {
+                continue;
+            }
+            out.push((
+                checks.join(" && "),
+                r.name.clone(),
+                format!(
+                    "{}: from {} to {}",
+                    r.value.attr.id,
+                    words_num(range.min),
+                    words_num(range.max)
+                ),
+            ));
+        }
+        out
+    }
+
+    fn rule_checks(
+        &self,
+        c: &ClassGen<'_>,
+        suffix: &str,
+    ) -> Result<Vec<(String, String)>, CartridgeError> {
+        let mut out = Vec::new();
+        for inv in &c.b.class.invariants {
+            let (text, t, _) = self.expr(c, None, &inv.id, &inv.expr, suffix)?;
+            if t != Ty::Bool {
+                return Err(unsupported(&inv.id, "a rule is a true/false condition"));
+            }
+            out.push((text, format!("{}: rule \"{}\"", inv.id, words(&inv.name))));
+        }
+        Ok(out)
+    }
+
+    fn module(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        let cls = c.b.class;
+        let mut s = self.header_comment();
+        s.push_str("//\n");
+        s.push_str(&comment(
+            &format!(
+                "{}\nModel element `{}`.",
+                cls.description
+                    .clone()
+                    .unwrap_or_else(|| format!("A {}.", cls.name)),
+                cls.id
+            ),
+            "",
+        ));
+
+        // Ports
+        let mut ports: Vec<(String, Option<String>)> = vec![
+            ("input  logic clk".into(), None),
+            (
+                "input  logic rst".into(),
+                Some("synchronous, active high: every value to its initial value".into()),
+            ),
+        ];
+        if c.state.is_some() {
+            ports.push((
+                format!("input  {} ev", self.q(c.event_type.clone())),
+                Some("the event of this cycle".into()),
+            ));
+            for e in &c.b.events {
+                for p in e.params {
+                    let range = p.range.as_ref().map_or(String::new(), |r| {
+                        format!(", from {} to {}", words_num(r.min), words_num(r.max))
+                    });
+                    let decl = match &p.r#type {
+                        qed_model::ir::TypeRef::EnumTypeRef { target } => {
+                            self.q(self.enum_type(target))
+                        }
+                        qed_model::ir::TypeRef::PrimTypeRef {
+                            prim: qed_model::ir::PrimType::Bool,
+                        } => "logic".to_string(),
+                        _ => "logic signed [31:0]".to_string(),
+                    };
+                    ports.push((
+                        format!("input  {decl} {}", c.param_port(e, p)),
+                        Some(format!("{} of `{}`{range}", words(&p.name), words(&e.name))),
+                    ));
+                }
+            }
+        }
+        for r in &c.regs {
+            let mut note = r
+                .value
+                .attr
+                .description
+                .as_deref()
+                .map(|d| doc::lines(d).next().unwrap_or_default().to_string());
+            if let Kind::Int(range) = &r.value.kind {
+                let text = format!("from {} to {}", words_num(range.min), words_num(range.max));
+                note = Some(match note {
+                    Some(n) if !n.is_empty() => format!("{n} ({text})"),
+                    _ => text,
+                });
+            }
+            ports.push((format!("output {} {}", r.decl, r.name), note));
+        }
+        if let Some((name, t)) = &c.state {
+            ports.push((format!("output {} {name}", self.q(t.clone())), None));
+        }
+        ports.push((
+            format!("output {} status", self.q(self.status_type())),
+            Some("the result of the last event".into()),
+        ));
+        s.push_str(&format!("module {} (\n", c.prefix));
+        for (i, (decl, note)) in ports.iter().enumerate() {
+            let sep = if i + 1 < ports.len() { "," } else { "" };
+            match note {
+                Some(n) => s.push_str(&format!("    {decl}{sep} // {n}\n")),
+                None => s.push_str(&format!("    {decl}{sep}\n")),
+            }
+        }
+        s.push_str(");\n");
+
+        // Next values
+        s.push_str("\n    // Next values: the result of this cycle's event.\n");
+        for r in &c.regs {
+            s.push_str(&format!("    {} {}_d;\n", r.decl, r.name));
+        }
+        if let Some((name, t)) = &c.state {
+            s.push_str(&format!("    {} {name}_d;\n", self.q(t.clone())));
+        }
+        s.push_str(&format!(
+            "    {} status_d;\n    logic accepted;\n    logic rules_ok;\n",
+            self.q(self.status_type())
+        ));
+
+        s.push_str("\n    always_comb begin\n");
+        for r in &c.regs {
+            s.push_str(&format!("        {0}_d = {0};\n", r.name));
+        }
+        if let Some((name, _)) = &c.state {
+            s.push_str(&format!("        {name}_d = {name};\n"));
+        }
+        s.push_str("        status_d = status;\n        accepted = 1'b0;\n");
+        if c.state.is_some() {
+            s.push_str(&self.events(c)?);
+        }
+
+        // Rules on the result
+        s.push_str("        // The ranges and rules of the model must hold on the result.\n");
+        s.push_str("        rules_ok = 1'b1;\n");
+        for (check, _, note) in self.range_checks(c, "_d") {
+            s.push_str(&format!(
+                "        // {note}\n        rules_ok = rules_ok && {check};\n"
+            ));
+        }
+        for (check, note) in self.rule_checks(c, "_d")? {
+            s.push_str(&format!(
+                "        // {note}\n        rules_ok = rules_ok && ({check});\n"
+            ));
+        }
+        s.push_str("        if (accepted && !rules_ok) begin\n");
+        for r in &c.regs {
+            s.push_str(&format!("            {0}_d = {0};\n", r.name));
+        }
+        if let Some((name, _)) = &c.state {
+            s.push_str(&format!("            {name}_d = {name};\n"));
+        }
+        s.push_str(&format!(
+            "            status_d = {};\n        end\n    end\n",
+            self.qs("RULE_BROKEN")
+        ));
+
+        // Registers
+        s.push_str("\n    always_ff @(posedge clk) begin\n        if (rst) begin\n");
+        for r in &c.regs {
+            s.push_str(&format!(
+                "            {} <= {};\n",
+                r.name,
+                self.initial(c, r)?
+            ));
+        }
+        if let Some((name, _)) = &c.state {
+            let m = c.b.machine.unwrap();
+            s.push_str(&format!(
+                "            {name} <= {};\n",
+                self.qsl(c, &m.initial)
+            ));
+        }
+        s.push_str(&format!(
+            "            status <= {};\n        end else begin\n",
+            self.qs("OK")
+        ));
+        for r in &c.regs {
+            s.push_str(&format!("            {0} <= {0}_d;\n", r.name));
+        }
+        if let Some((name, _)) = &c.state {
+            s.push_str(&format!("            {name} <= {name}_d;\n"));
+        }
+        s.push_str("            status <= status_d;\n        end\n    end\n");
+
+        // Assertions
+        let ranges = self.range_checks(c, "");
+        let rules = self.rule_checks(c, "")?;
+        if !ranges.is_empty() || !rules.is_empty() {
+            s.push_str(
+                "\n`ifndef SYNTHESIS\n    // The ranges and rules hold in every cycle after reset (the gate proves\n    // it for the model; these check the design).\n",
+            );
+            for (check, name, note) in &ranges {
+                s.push_str(&format!(
+                    "    // {note}\n    {name}_in_range: assert property (@(posedge clk) disable iff (rst) {check});\n"
+                ));
+            }
+            for ((check, note), inv) in rules.iter().zip(&cls.invariants) {
+                s.push_str(&format!(
+                    "    // {note}\n    rule_{}: assert property (@(posedge clk) disable iff (rst) ({check}));\n",
+                    snake(&inv.name)
+                ));
+            }
+            s.push_str("`endif\n");
+        }
+        s.push_str(&format!("\nendmodule : {}\n", c.prefix));
+        Ok(s)
+    }
+
+    fn initial(&self, c: &ClassGen<'_>, r: &Reg<'_>) -> Result<String, CartridgeError> {
+        let id = &r.value.attr.id;
+        let _ = c;
+        Ok(match (r.value.initial, &r.value.kind) {
+            (Expr::IntLit { value }, Kind::Int(_)) => lit_w(*value, r.width, r.signed),
+            (Expr::BoolLit { value }, Kind::Bool) => {
+                if *value { "1'b1" } else { "1'b0" }.to_string()
+            }
+            (Expr::EnumLit { literal }, Kind::Enum(_)) => self
+                .enum_literal(literal)
+                .map(|l| self.q(l))
+                .ok_or_else(|| unsupported(id, "the initial value is not a known literal"))?,
+            _ => return Err(unsupported(id, "the initial value does not match the type")),
+        })
+    }
+
+    /// The `case` over the events of this cycle.
+    fn events(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        let m = c.b.machine.unwrap();
+        let state = &c.state.as_ref().unwrap().0;
+        let mut s = String::from("        case (ev)\n");
+        for e in &c.b.events {
+            s.push_str(&format!("            {}: begin\n", self.qel(c, Some(e))));
+            let mut first = true;
+            let mut open = |s: &mut String, cond: &str| {
+                s.push_str(&format!(
+                    "                {}if ({cond}) begin\n",
+                    if first { "" } else { "end else " }
+                ));
+                first = false;
+            };
+            let mut range_checks = Vec::new();
+            for p in e.params {
+                let Some(r) = &p.range else { continue };
+                let port = c.param_port(e, p);
+                if r.min > INT32_MIN {
+                    range_checks.push(format!("({port} < {})", lit32(r.min).0));
+                }
+                if r.max < INT32_MAX {
+                    range_checks.push(format!("({port} > {})", lit32(r.max).0));
+                }
+            }
+            if !range_checks.is_empty() {
+                open(&mut s, &range_checks.join(" || "));
+                s.push_str(&format!(
+                    "                    status_d = {};\n",
+                    self.qs("OUT_OF_RANGE")
+                ));
+            }
+            let mut handled = BTreeSet::new();
+            let mut guarded = Vec::new();
+            for t in &e.transitions {
+                let in_source = format!("({state} == {})", self.qsl(c, &t.source));
+                let cond = match &t.guard {
+                    Some(g) => {
+                        let (text, gt, _) = self.expr(c, Some(e), &t.id, g, "")?;
+                        if gt != Ty::Bool {
+                            return Err(unsupported(&t.id, "a condition is true or false"));
+                        }
+                        if !guarded.contains(&t.source.as_str()) {
+                            guarded.push(t.source.as_str());
+                        }
+                        format!("{in_source} && ({text})")
+                    }
+                    None => {
+                        handled.insert(t.source.as_str());
+                        in_source
+                    }
+                };
+                open(&mut s, &cond);
+                s.push_str(&format!("                    // {}\n", t.id));
+                for a in &t.effect {
+                    let r = c
+                        .regs
+                        .iter()
+                        .find(|r| r.value.attr.id == a.target)
+                        .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
+                    let value =
+                        if let (Expr::IntLit { value }, Kind::Int(_)) = (&a.value, &r.value.kind) {
+                            lit_w(*value, r.width, r.signed)
+                        } else {
+                            let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "")?;
+                            if vt != ty(&r.value.kind) {
+                                return Err(unsupported(
+                                    &t.id,
+                                    "the value does not have the attribute's type",
+                                ));
+                            }
+                            if vt == Ty::Int {
+                                // The gate proved the value fits the register.
+                                format!("{}'({text})", r.width)
+                            } else {
+                                text
+                            }
+                        };
+                    s.push_str(&format!("                    {}_d = {value};\n", r.name));
+                }
+                s.push_str(&format!(
+                    "                    {state}_d = {};\n                    status_d = {};\n                    accepted = 1'b1;\n",
+                    self.qsl(c, &t.target),
+                    self.qs("OK")
+                ));
+            }
+            for source in guarded {
+                if handled.contains(source) {
+                    continue;
+                }
+                open(&mut s, &format!("{state} == {}", self.qsl(c, source)));
+                s.push_str(&format!(
+                    "                    // {} in {}: no condition holds\n                    status_d = {};\n",
+                    words(&e.name),
+                    c.b.state_name(source),
+                    self.qs("REFUSED")
+                ));
+            }
+            s.push_str(&format!(
+                "                end else begin\n                    // {}: {} is not allowed in this state\n                    status_d = {};\n                end\n            end\n",
+                m.id,
+                words(&e.name),
+                self.qs("NOT_ALLOWED")
+            ));
+        }
+        s.push_str("            default: begin\n                // No event: nothing changes.\n            end\n        endcase\n");
+        Ok(s)
+    }
+}
+
+fn enum_decl(names: &[String], ty: &str) -> String {
+    let mut s = format!(
+        "    typedef enum logic [{}:0] {{\n",
+        enum_bits(names.len()) - 1
+    );
+    for (i, n) in names.iter().enumerate() {
+        let sep = if i + 1 < names.len() { "," } else { "" };
+        s.push_str(&format!("        {n}{sep}\n"));
+    }
+    s.push_str(&format!("    }} {ty};\n"));
+    s
+}
+
+/// The result of an event.
+const STATUSES: [(&str, &str); 5] = [
+    ("OK", "the event happened (or no event)"),
+    ("OUT_OF_RANGE", "a parameter is outside its range"),
+    (
+        "NOT_ALLOWED",
+        "the current state has no transition on the event",
+    ),
+    ("REFUSED", "no condition holds"),
+    ("RULE_BROKEN", "the result would break a range or a rule"),
+];

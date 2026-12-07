@@ -1,0 +1,11 @@
+[package]
+name = "qed-cartridge-verilog"
+description = "qed cartridge: synthesisable SystemVerilog with assertions, from the domain model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true
