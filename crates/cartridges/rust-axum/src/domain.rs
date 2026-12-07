@@ -418,12 +418,7 @@ fn initial_value(
 }
 
 fn uses_param(e: &Expr, name: &str) -> bool {
-    match e {
-        Expr::ParamRef { name: n } => n == name,
-        Expr::Unary { operand, .. } => uses_param(operand, name),
-        Expr::Binary { lhs, rhs, .. } => uses_param(lhs, name) || uses_param(rhs, name),
-        _ => false,
-    }
+    qed_model::expr::uses_param(e, name)
 }
 
 fn header(view: &View<'_>) -> String {

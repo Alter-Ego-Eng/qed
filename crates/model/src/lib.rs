@@ -28,6 +28,7 @@ pub mod bounded;
 pub mod language;
 
 pub mod canonical;
+pub mod expr;
 pub mod grammar;
 pub mod tuml;
 

@@ -14,6 +14,8 @@ A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
 
 A Severity is one of: Error, Warning.
 
+A ListOp is one of: Append, Clear.
+
 A Model has:
 > A whole model: one package of enumerations, classes and associations.
   - ir version: integer
@@ -70,6 +72,8 @@ An Attribute has:
     > The value of a new object (`initially 0`): a literal of the
     > attribute's type.
   - description: optional text
+  - length: optional integer
+    > The most characters a text holds (`text of at most 80 characters`).
 
 A TypeRef is abstract.
 > The type of an attribute or parameter.
@@ -128,6 +132,10 @@ A Transition has:
     > A boolean condition; the transition happens only when it holds.
   - effect: list of Assignment
   - description: optional text
+  - updates: list of ListUpdate
+    > Changes of list attributes (`add the amount to the doses`, `clear
+    > the doses`); like assignments, they read the values from before the
+    > event.
 
 An Event has:
   - name: text
@@ -138,6 +146,8 @@ A Parameter has:
   - type: TypeRef
   - range: optional Range
     > Checked when the event arrives: a value outside is refused.
+  - length: optional integer
+    > The most characters a text parameter holds.
 
 An Assignment has:
   - target: reference to Attribute
@@ -183,3 +193,40 @@ A Diagnostic has:
   - severity: Severity
   - message: text
   - hint: optional text
+
+A ListUpdate has:
+  - target: reference to Attribute
+  - op: ListOp
+  - value: optional Expr
+    > The element added, for `Append`.
+
+A Count is a kind of Expr and has:
+  - list: reference to Attribute
+    > `the number of the doses`: how many elements the list holds.
+
+A Sum is a kind of Expr and has:
+  - list: reference to Attribute
+    > `the sum of the doses`: the sum of a list of integers, 0 when empty.
+
+A Length is a kind of Expr and has:
+  - text: Expr
+    > `the length of the name`: how many characters the text has.
+
+A Contains is a kind of Expr and has:
+  - text: Expr
+  - part: Expr
+    > `the name contains "x"`: whether the part occurs in the text.
+
+An Exists is a kind of Expr and has:
+  - var: text
+    > The element's name in the condition (`there is a dose of the doses
+    > such that the dose is greater than 40`).
+  - list: reference to Attribute
+  - body: Expr
+
+A ForAll is a kind of Expr and has:
+  - var: text
+    > The element's name in the condition (`for each dose of the doses,
+    > the dose is at most 50`).
+  - list: reference to Attribute
+  - body: Expr

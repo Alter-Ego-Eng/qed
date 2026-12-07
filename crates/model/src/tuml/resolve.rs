@@ -16,8 +16,8 @@ use super::syntax::{
 use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Enum,
-    EnumLiteral, Event, Expr, Invariant, Model, Multiplicity, Parameter, PrimType, Range, State,
-    StateMachine, Transition, TypeRef, UnaryOp,
+    EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Parameter,
+    PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 pub fn resolve(doc: &Document) -> Result<Model, Error> {
@@ -136,7 +136,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                         id: format!("{}.{}", name.text, end_name),
                         name: end_name,
                         participant,
-                        multiplicity: multiplicity(end.mult),
+                        multiplicity: multiplicity(end.mult, None),
                         description: end.description.clone(),
                     });
                 }
@@ -171,11 +171,11 @@ struct Scope<'m> {
     params: &'m [Parameter],
 }
 
-fn multiplicity(m: Mult) -> Multiplicity {
+fn multiplicity(m: Mult, max: Option<i64>) -> Multiplicity {
     let (lower, upper) = match m {
         Mult::One => (1, Some(1)),
         Mult::Optional => (0, Some(1)),
-        Mult::List => (0, None),
+        Mult::List => (0, max),
         Mult::OneOrMore => (1, None),
     };
     Multiplicity { lower, upper }
@@ -288,8 +288,10 @@ impl Resolver {
         let name = self.name(&decl.name)?;
         let TypeSpec {
             mult,
+            max,
             reference,
             ty,
+            length,
         } = &decl.spec;
         let r#type = self.type_ref(ty)?;
         if *reference && !matches!(r#type, TypeRef::ClassTypeRef { .. }) {
@@ -304,7 +306,7 @@ impl Resolver {
                 AttrKind::Value
             },
             r#type,
-            multiplicity: multiplicity(*mult),
+            multiplicity: multiplicity(*mult, *max),
             range: decl.range.map(|r| Range {
                 min: r.min,
                 max: r.max,
@@ -313,6 +315,7 @@ impl Resolver {
                 Some(e) => Some(self.literal(e)?),
                 None => None,
             },
+            length: *length,
             description: decl.description.clone(),
         })
     }
@@ -429,7 +432,13 @@ impl Resolver {
         for t in transitions {
             let event = self.name(&t.event)?;
             let mut params = Vec::new();
-            for syntax::ParamDecl { name: p, ty, range } in &t.params {
+            for syntax::ParamDecl {
+                name: p,
+                ty,
+                range,
+                length,
+            } in &t.params
+            {
                 let pname = self.name(p)?;
                 if params.iter().any(|q: &Parameter| q.name == pname) {
                     return Err(Error::at(p.pos, "parameter declared twice"));
@@ -450,6 +459,7 @@ impl Resolver {
                         min: r.min,
                         max: r.max,
                     }),
+                    length: *length,
                 });
             }
             let id = format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text);
@@ -479,6 +489,19 @@ impl Resolver {
                     value: self.expr(&scope, value)?,
                 });
             }
+            let mut updates = Vec::new();
+            for (target, value) in &t.updates {
+                let attr = self.list_attr(&scope, target)?;
+                updates.push(ListUpdate {
+                    target: attr.id.clone(),
+                    op: if value.is_some() {
+                        ListOp::Append
+                    } else {
+                        ListOp::Clear
+                    },
+                    value: value.as_ref().map(|v| self.expr(&scope, v)).transpose()?,
+                });
+            }
             out_transitions.push(Transition {
                 id,
                 source: state_id(&t.source)?,
@@ -489,6 +512,7 @@ impl Resolver {
                 },
                 guard,
                 effect,
+                updates,
                 description: t.description.clone(),
             });
         }
@@ -545,6 +569,69 @@ impl Resolver {
         }
     }
 
+    /// A list attribute named in a scope.
+    fn list_attr<'m>(&self, scope: &Scope<'m>, name: &Name) -> Result<&'m Attribute, Error> {
+        let n = self.name(name)?;
+        let Some(attr) = self.find_attr(scope.model, scope.class, &n) else {
+            return Err(Error::at(
+                name.pos,
+                format!(
+                    "{} has no attribute \"{}\"",
+                    scope.model.classes[scope.class].name,
+                    name.words.join(" ")
+                ),
+            ));
+        };
+        if attr.multiplicity.upper == Some(1) {
+            return Err(Error::at(
+                name.pos,
+                format!(
+                    "the {} is not a list: only a list attribute (\"list of ...\") has elements",
+                    name.words.join(" ")
+                ),
+            ));
+        }
+        Ok(attr)
+    }
+
+    /// `there is a VAR of the LIST such that BODY`, `for each VAR of the LIST,
+    /// BODY`: the element is named in the body like a parameter, with the
+    /// list's type, range and length.
+    fn quantified(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        list: &Name,
+        body: &syntax::Expr,
+    ) -> Result<(String, String, Expr), Error> {
+        let attr = self.list_attr(scope, list)?;
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the element another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: attr.r#type.clone(),
+            range: attr.range.clone(),
+            length: attr.length,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+        };
+        Ok((v, attr.id.clone(), self.expr(&inner, body)?))
+    }
+
     fn expr(&self, scope: &Scope<'_>, e: &syntax::Expr) -> Result<Expr, Error> {
         use syntax::Expr as S;
         Ok(match e {
@@ -587,6 +674,35 @@ impl Resolver {
                 op: UnaryOp::Not,
                 operand: Box::new(self.expr(scope, inner)?),
             },
+            S::Count(list) => Expr::Count {
+                list: self.list_attr(scope, list)?.id.clone(),
+            },
+            S::Sum(list) => Expr::Sum {
+                list: self.list_attr(scope, list)?.id.clone(),
+            },
+            S::Length(text) => Expr::Length {
+                text: Box::new(self.expr(scope, text)?),
+            },
+            S::Contains(text, part) => Expr::Contains {
+                text: Box::new(self.expr(scope, text)?),
+                part: Box::new(self.expr(scope, part)?),
+            },
+            S::Exists(var, list, body) => {
+                let (var, list, body) = self.quantified(scope, var, list, body)?;
+                Expr::Exists {
+                    var,
+                    list,
+                    body: Box::new(body),
+                }
+            }
+            S::ForAll(var, list, body) => {
+                let (var, list, body) = self.quantified(scope, var, list, body)?;
+                Expr::ForAll {
+                    var,
+                    list,
+                    body: Box::new(body),
+                }
+            }
             S::Binary(op, l, r) => Expr::Binary {
                 op: match op {
                     BinOp::Plus => BinaryOp::Add,

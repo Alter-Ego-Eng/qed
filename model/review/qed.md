@@ -50,6 +50,11 @@ classDiagram
     Error
     Warning
   }
+  class ListOp {
+    <<enumeration>>
+    Append
+    Clear
+  }
   class Model {
     ir version: integer
     name: text
@@ -85,6 +90,7 @@ classDiagram
     name: text
     kind: AttrKind
     description: optional text
+    length: optional integer
   }
   class TypeRef {
     <<abstract>>
@@ -129,6 +135,7 @@ classDiagram
   }
   class Parameter {
     name: text
+    length: optional integer
   }
   class Assignment
   class Expr {
@@ -164,6 +171,19 @@ classDiagram
     message: text
     hint: optional text
   }
+  class ListUpdate {
+    op: ListOp
+  }
+  class Count
+  class Sum
+  class Length
+  class Contains
+  class Exists {
+    var: text
+  }
+  class ForAll {
+    var: text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -193,6 +213,7 @@ classDiagram
   Transition *-- "1" Event : event
   Transition *-- "0..1" Expr : guard
   Transition *-- "*" Assignment : effect
+  Transition *-- "*" ListUpdate : updates
   Event *-- "*" Parameter : params
   Parameter *-- "1" TypeRef : type
   Parameter *-- "0..1" Range : range
@@ -212,6 +233,23 @@ classDiagram
   Expr <|-- Binary
   Binary *-- "1" Expr : lhs
   Binary *-- "1" Expr : rhs
+  ListUpdate --> "1" Attribute : target
+  ListUpdate *-- "0..1" Expr : value
+  Expr <|-- Count
+  Count --> "1" Attribute : list
+  Expr <|-- Sum
+  Sum --> "1" Attribute : list
+  Expr <|-- Length
+  Length *-- "1" Expr : text
+  Expr <|-- Contains
+  Contains *-- "1" Expr : text
+  Contains *-- "1" Expr : part
+  Expr <|-- Exists
+  Exists --> "1" Attribute : list
+  Exists *-- "1" Expr : body
+  Expr <|-- ForAll
+  ForAll --> "1" Attribute : list
+  ForAll *-- "1" Expr : body
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -268,6 +306,13 @@ classDiagram
 
 - **Error**
 - **Warning**
+
+## ListOp
+
+*Enumeration.*
+
+- **Append**
+- **Clear**
 
 ## Model
 
@@ -379,6 +424,10 @@ Attributes:
   attribute's type.
 
 - **description**: optional text
+
+- **length**: optional integer
+
+  The most characters a text holds (`text of at most 80 characters`).
 
 ## TypeRef
 
@@ -501,6 +550,12 @@ Attributes:
 
 - **description**: optional text
 
+- **updates**: list of ListUpdate
+
+  Changes of list attributes (`add the amount to the doses`, `clear
+  the doses`); like assignments, they read the values from before the
+  event.
+
 ## Event
 
 *Class.*
@@ -523,6 +578,10 @@ Attributes:
 - **range**: optional Range
 
   Checked when the event arrives: a value outside is refused.
+
+- **length**: optional integer
+
+  The most characters a text parameter holds.
 
 ## Assignment
 
@@ -627,4 +686,90 @@ Attributes:
 - **severity**: Severity
 - **message**: text
 - **hint**: optional text
+
+## ListUpdate
+
+*Class.*
+
+Attributes:
+
+- **target**: reference to Attribute
+
+- **op**: ListOp
+
+- **value**: optional Expr
+
+  The element added, for `Append`.
+
+## Count
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **list**: reference to Attribute
+
+  `the number of the doses`: how many elements the list holds.
+
+## Sum
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **list**: reference to Attribute
+
+  `the sum of the doses`: the sum of a list of integers, 0 when empty.
+
+## Length
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **text**: Expr
+
+  `the length of the name`: how many characters the text has.
+
+## Contains
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **text**: Expr
+
+- **part**: Expr
+
+  `the name contains "x"`: whether the part occurs in the text.
+
+## Exists
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **var**: text
+
+  The element's name in the condition (`there is a dose of the doses
+  such that the dose is greater than 40`).
+
+- **list**: reference to Attribute
+
+- **body**: Expr
+
+## ForAll
+
+*Class, a kind of [Expr](#expr).*
+
+Attributes:
+
+- **var**: text
+
+  The element's name in the condition (`for each dose of the doses,
+  the dose is at most 50`).
+
+- **list**: reference to Attribute
+
+- **body**: Expr
 

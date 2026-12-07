@@ -1,0 +1,19 @@
+Model Logger, version 1.
+
+A Logger has:
+  - readings: list of at most 8 integer from 0 to 100
+    > The last readings, oldest first.
+  - label: text of at most 20 characters, initially "probe"
+  - total: integer from 0 to 1000, initially 0
+
+Rule "some low reading" for a Logger:
+  (there is a reading of the readings such that the reading is less than 10) or the number of the readings is equal to 0.
+
+Rule "readings bounded" for a Logger:
+  for each value of the readings, the value is at most 100.
+
+State machine Life for a Logger:
+  - states: Idle (initial)
+  - on record with level (integer from 0 to 100), Idle becomes Idle if the number of the readings is less than 8, then set the total to the sum of the readings and add the level to the readings
+  - on reset, Idle becomes Idle, then set the total to 0 and clear the readings
+  - on rename with name (text of at most 20 characters), Idle becomes Idle if the name contains "p" and the length of the name is at least 3, then set the label to the name

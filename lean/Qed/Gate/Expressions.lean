@@ -44,6 +44,21 @@ def Ctx.paramType (Γ : Ctx) (p : String) : Option TypeRef :=
 def Ctx.literalEnum (Γ : Ctx) (l : Id) : Option Id :=
   (Γ.literals.find? (·.1 == l)).map (·.2)
 
+/-- A list attribute (`list of ...`), for aggregates and quantifiers. -/
+def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
+  match Γ.attrs.find? (·.id == a) with
+  | some x => if x.multiplicity.upper ≠ some 1 then some x else none
+  | none => none
+
+/-- An element of a list, named in a quantifier's condition like a parameter,
+with the list's type, range and length. -/
+def elemParam (x : Attribute) (v : String) : Parameter :=
+  { name := v, type := x.type, range := x.range, length := x.length }
+
+/-- The context of a quantifier's condition: the element comes first. -/
+def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=
+  { Γ with params := elemParam x v :: Γ.params }
+
 /-! ## Typing rules (specification) -/
 
 def UnRule : UnaryOp → TypeRef → TypeRef → Prop
@@ -63,18 +78,34 @@ instance (op : UnaryOp) (a t : TypeRef) : Decidable (UnRule op a t) := by
 instance (op : BinaryOp) (a b t : TypeRef) : Decidable (BinRule op a b t) := by
   cases op <;> unfold BinRule <;> infer_instance
 
-inductive HasType (Γ : Ctx) : Expr → TypeRef → Prop
-  | bool (v : Bool) : HasType Γ (.BoolLit v) boolT
-  | int (v : Int) : HasType Γ (.IntLit v) intT
-  | decimal (v : Decimal) : HasType Γ (.DecimalLit v) decT
-  | string (v : String) : HasType Γ (.StringLit v) textT
-  | enumLit {l e : Id} : Γ.literalEnum l = some e → HasType Γ (.EnumLit l) (.EnumTypeRef e)
-  | attr {a : Id} {t : TypeRef} : Γ.attrType a = some t → HasType Γ (.AttrRef a) t
-  | param {p : String} {t : TypeRef} : Γ.paramType p = some t → HasType Γ (.ParamRef p) t
-  | unary {op : UnaryOp} {e : Expr} {a t : TypeRef} :
+inductive HasType : Ctx → Expr → TypeRef → Prop
+  | bool {Γ : Ctx} (v : Bool) : HasType Γ (.BoolLit v) boolT
+  | int {Γ : Ctx} (v : Int) : HasType Γ (.IntLit v) intT
+  | decimal {Γ : Ctx} (v : Decimal) : HasType Γ (.DecimalLit v) decT
+  | string {Γ : Ctx} (v : String) : HasType Γ (.StringLit v) textT
+  | enumLit {Γ : Ctx} {l e : Id} : Γ.literalEnum l = some e → HasType Γ (.EnumLit l) (.EnumTypeRef e)
+  | attr {Γ : Ctx} {a : Id} {t : TypeRef} : Γ.attrType a = some t → HasType Γ (.AttrRef a) t
+  | param {Γ : Ctx} {p : String} {t : TypeRef} : Γ.paramType p = some t → HasType Γ (.ParamRef p) t
+  | unary {Γ : Ctx} {op : UnaryOp} {e : Expr} {a t : TypeRef} :
       HasType Γ e a → UnRule op a t → HasType Γ (.Unary op e) t
-  | binary {op : BinaryOp} {l r : Expr} {a b t : TypeRef} :
+  | binary {Γ : Ctx} {op : BinaryOp} {l r : Expr} {a b t : TypeRef} :
       HasType Γ l a → HasType Γ r b → BinRule op a b t → HasType Γ (.Binary op l r) t
+  /-- `the number of the LIST`: an integer. -/
+  | count {Γ : Ctx} {a : Id} {x : Attribute} : Γ.listAttr a = some x → HasType Γ (.Count a) intT
+  /-- `the sum of the LIST`, for a list of integers. -/
+  | sum {Γ : Ctx} {a : Id} {x : Attribute} :
+      Γ.listAttr a = some x → x.type = intT → HasType Γ (.Sum a) intT
+  /-- `the length of TEXT`: an integer. -/
+  | length {Γ : Ctx} {e : Expr} : HasType Γ e textT → HasType Γ (.Length e) intT
+  /-- `TEXT contains PART`. -/
+  | contains {Γ : Ctx} {t p : Expr} :
+      HasType Γ t textT → HasType Γ p textT → HasType Γ (.Contains t p) boolT
+  /-- `there is a V of the LIST such that BODY`: the body is a condition on the element. -/
+  | exists_ {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
+      Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.Exists v a b) boolT
+  /-- `for each V of the LIST, BODY`. -/
+  | forAll {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
+      Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.ForAll v a b) boolT
 
 /-! ## Type inference (checker) -/
 
@@ -92,24 +123,43 @@ def unType (op : UnaryOp) (a : TypeRef) : Option TypeRef :=
 def binType (op : BinaryOp) (a b : TypeRef) : Option TypeRef :=
   if BinRule op a b (binResult op a b) then some (binResult op a b) else none
 
-def infer (Γ : Ctx) : Expr → Option TypeRef
-  | .BoolLit _ => some boolT
-  | .IntLit _ => some intT
-  | .DecimalLit _ => some decT
-  | .StringLit _ => some textT
-  | .EnumLit l => (Γ.literalEnum l).map .EnumTypeRef
-  | .AttrRef a => Γ.attrType a
-  | .ParamRef p => Γ.paramType p
-  | .Unary op e =>
+def infer : Ctx → Expr → Option TypeRef
+  | _, .BoolLit _ => some boolT
+  | _, .IntLit _ => some intT
+  | _, .DecimalLit _ => some decT
+  | _, .StringLit _ => some textT
+  | Γ, .EnumLit l => (Γ.literalEnum l).map .EnumTypeRef
+  | Γ, .AttrRef a => Γ.attrType a
+  | Γ, .ParamRef p => Γ.paramType p
+  | Γ, .Unary op e =>
     match infer Γ e with
     | some a => unType op a
     | none => none
-  | .Binary op l r =>
+  | Γ, .Binary op l r =>
     match infer Γ l with
     | some a =>
       match infer Γ r with
       | some b => binType op a b
       | none => none
+    | none => none
+  | Γ, .Count a =>
+    match Γ.listAttr a with
+    | some _ => some intT
+    | none => none
+  | Γ, .Sum a =>
+    match Γ.listAttr a with
+    | some x => if x.type = intT then some intT else none
+    | none => none
+  | Γ, .Length e => if infer Γ e = some textT then some intT else none
+  | Γ, .Contains t p =>
+    if infer Γ t = some textT ∧ infer Γ p = some textT then some boolT else none
+  | Γ, .Exists v a b =>
+    match Γ.listAttr a with
+    | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
+    | none => none
+  | Γ, .ForAll v a b =>
+    match Γ.listAttr a with
+    | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
     | none => none
 
 theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
@@ -127,7 +177,7 @@ theorem binType_sound {op : BinaryOp} {a b t : TypeRef} (h : binType op a b = so
 
 theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some t → HasType Γ e t := by
   intro e
-  induction e with
+  induction e generalizing Γ with
   | BoolLit v => intro t h; cases h; exact .bool v
   | IntLit v => intro t h; cases h; exact .int v
   | DecimalLit v => intro t h; cases h; exact .decimal v
@@ -143,7 +193,7 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     intro t h
     simp only [infer] at h
     split at h
-    next a ha => exact .unary (ih a ha) (unType_sound h)
+    next a ha => exact .unary (ih _ a ha) (unType_sound h)
     next => cases h
   | Binary op l r ihl ihr =>
     intro t h
@@ -151,7 +201,52 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     split at h
     next a ha =>
       split at h
-      next b hb => exact .binary (ihl a ha) (ihr b hb) (binType_sound h)
+      next b hb => exact .binary (ihl _ a ha) (ihr _ b hb) (binType_sound h)
+      next => cases h
+    next => cases h
+  | Count a =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx => cases h; exact .count hx
+    next => cases h
+  | Sum a =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hi => cases h; exact .sum hx hi
+      next => cases h
+    next => cases h
+  | Length e ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next he => cases h; exact .length (ih _ _ he)
+    next => cases h
+  | Contains a b iha ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next he => cases h; exact .contains (iha _ _ he.1) (ihb _ _ he.2)
+    next => cases h
+  | Exists v a b ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hb => cases h; exact .exists_ hx (ih _ _ hb)
+      next => cases h
+    next => cases h
+  | ForAll v a b ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hb => cases h; exact .forAll hx (ih _ _ hb)
       next => cases h
     next => cases h
 

@@ -1,0 +1,45 @@
+Patch for Qed, version 1.
+
+Add:
+  A ListOp is one of: Append, Clear.
+  An Attribute has:
+    - length: optional integer
+      > The most characters a text holds (`text of at most 80 characters`).
+  A Parameter has:
+    - length: optional integer
+      > The most characters a text parameter holds.
+  A Transition has:
+    - updates: list of ListUpdate
+      > Changes of list attributes (`add the amount to the doses`, `clear
+      > the doses`); like assignments, they read the values from before the
+      > event.
+  A ListUpdate has:
+    - target: reference to Attribute
+    - op: ListOp
+    - value: optional Expr
+      > The element added, for `Append`.
+  A Count is a kind of Expr and has:
+    - list: reference to Attribute
+      > `the number of the doses`: how many elements the list holds.
+  A Sum is a kind of Expr and has:
+    - list: reference to Attribute
+      > `the sum of the doses`: the sum of a list of integers, 0 when empty.
+  A Length is a kind of Expr and has:
+    - text: Expr
+      > `the length of the name`: how many characters the text has.
+  A Contains is a kind of Expr and has:
+    - text: Expr
+    - part: Expr
+      > `the name contains "x"`: whether the part occurs in the text.
+  An Exists is a kind of Expr and has:
+    - var: text
+      > The element's name in the condition (`there is a dose of the doses
+      > such that the dose is greater than 40`).
+    - list: reference to Attribute
+    - body: Expr
+  A ForAll is a kind of Expr and has:
+    - var: text
+      > The element's name in the condition (`for each dose of the doses,
+      > the dose is at most 50`).
+    - list: reference to Attribute
+    - body: Expr

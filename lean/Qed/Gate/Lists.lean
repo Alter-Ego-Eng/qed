@@ -1,0 +1,314 @@
+/-
+List and text rules (`list of at most N`, `text of at most N characters`):
+
+- R.Length: a length is stated only on a text, and is at least 1.
+- E.UpdateTarget, E.UpdateType: `add V to the L` adds a value of the list's
+  element type to a list attribute of the class; `clear the L` takes no value.
+- R.ListFull: adding never exceeds the list's maximum: the transition's
+  condition shows that the list has room (`if the number of the L is less
+  than N`). So the maximum of every list is a proved invariant, like ranges.
+- R.EffectRange: an added element lies within the range of the list's
+  elements, as for `set`.
+- R.TextLength: a text set to an attribute, or its initial value, fits the
+  attribute's length.
+
+Like assignments, list updates read the state from before the event.
+-/
+import Qed.Report
+import Qed.Model
+import Qed.Gate.Expressions
+import Qed.Gate.Ranges
+
+namespace Qed.Lists
+open Qed Qed.IR Qed.Expressions Qed.Ranges
+
+/-! ## Where the rules apply -/
+
+def classUpdates (m : Model) : List (Class × Transition × ListUpdate) :=
+  (classTransitions m).flatMap fun p => p.2.updates.toList.map (p.1, p.2, ·)
+
+def eventParams (m : Model) : List (Transition × Parameter) :=
+  (classTransitions m).flatMap fun p => p.2.event.params.toList.map (p.2, ·)
+
+def updateCtx (m : Model) (q : Class × Transition × ListUpdate) : Ctx :=
+  transitionCtx m (q.1, q.2.1)
+
+/-- The maximum of a list attribute, if it has one. -/
+def maxOf (x : Attribute) : Option Int := x.multiplicity.upper
+
+/-- The length of a text attribute, if it has one. -/
+def lengthOf (Γ : Ctx) (a : Id) : Option Int :=
+  (Γ.attrs.find? (·.id == a)).bind (·.length)
+
+/-! ## Specification -/
+
+def LengthOk (t : TypeRef) (n : Int) : Prop := t = textT ∧ 1 ≤ n
+
+instance (t : TypeRef) (n : Int) : Decidable (LengthOk t n) := by unfold LengthOk; infer_instance
+
+/-- An update is well typed: a list attribute, and an element of its type to add. -/
+def UpdateTyped (Γ : Ctx) (u : ListUpdate) : Prop :=
+  match u.op, u.value with
+  | .Append, some v => ∃ x σ, Γ.listAttr u.target = some x ∧ HasType Γ v σ ∧ Assignable x.type σ
+  | .Clear, none => ∃ x, Γ.listAttr u.target = some x
+  | _, _ => False
+
+def Spec (m : Model) : Prop :=
+  (∀ a ∈ allAttrs m, ∀ n, a.length = some n → LengthOk a.type n)
+  ∧ (∀ q ∈ eventParams m, ∀ n, q.2.length = some n → LengthOk q.2.type n)
+  ∧ (∀ q ∈ classUpdates m, UpdateTyped (updateCtx m q) q.2.2)
+  -- Adding keeps the list within its maximum.
+  ∧ (∀ q ∈ classUpdates m, q.2.2.op = .Append → ∀ x n, (updateCtx m q).listAttr q.2.2.target = some x →
+      maxOf x = some n → ∀ ρ, Fits (ctxBounds (updateCtx m q)) ρ → GuardHolds ρ q.2.1.guard →
+      ∀ xs, ρ.list q.2.2.target = some xs → (xs.length : Int) + 1 ≤ n)
+  -- An added element lies within the range of the list's elements.
+  ∧ (∀ q ∈ classUpdates m, ∀ v r, q.2.2.op = .Append → q.2.2.value = some v →
+      infer (updateCtx m q) v = some intT → targetRange (updateCtx m q) q.2.2.target = some r →
+      ∀ ρ, Fits (ctxBounds (updateCtx m q)) ρ → GuardHolds ρ q.2.1.guard →
+      ∀ k, eval ρ v = some (.int k) → (ofRange r).has k)
+  -- A text set to an attribute fits its length.
+  ∧ (∀ q ∈ classAssignments m, ∀ n, lengthOf (transitionCtx m (q.1, q.2.1)) q.2.2.target = some n →
+      ∀ ρ, Fits (ctxBounds (transitionCtx m (q.1, q.2.1))) ρ → GuardHolds ρ q.2.1.guard →
+      ∀ s, eval ρ q.2.2.value = some (.text s) → (s.length : Int) ≤ n)
+  -- And so does an initial text.
+  ∧ (∀ a ∈ allAttrs m, ∀ n s, a.length = some n → a.initial = some (.StringLit s) → (s.length : Int) ≤ n)
+
+/-! ## Checks -/
+
+def lengthCheck (element what : String) (t : TypeRef) (n : Int) : Option Diagnostic :=
+  if LengthOk t n then none
+  else if t = textT then
+    some (err element "R.Length" s!"{what} has a length of {num n} characters, but a text holds at least 1"
+      "write \"text of at most N characters\" with N at least 1")
+  else
+    some (err element "R.Length" s!"{what} has a length but is not a text"
+      "only texts have lengths: remove \"of at most ... characters\"")
+
+def attrLengthOk (a : Attribute) : Option Diagnostic :=
+  match a.length with
+  | none => none
+  | some n => lengthCheck a.id s!"the {words a.name}" a.type n
+
+def paramLengthOk (q : Transition × Parameter) : Option Diagnostic :=
+  match q.2.length with
+  | none => none
+  | some n => lengthCheck q.1.id s!"the parameter {words q.2.name}" q.2.type n
+
+def updateCheck (Γ : Ctx) (owner : Id) (u : ListUpdate) : Option Diagnostic :=
+  let what := s!"the {words (lastSegment u.target)}"
+  match Γ.listAttr u.target with
+  | none => some (err owner "E.UpdateTarget" s!"{u.target} is not a list attribute of this class"
+      "add to or clear an attribute declared as \"list of at most N ...\"")
+  | some x =>
+    match u.op, u.value with
+    | .Append, some v =>
+      match infer Γ v with
+      | none => some (err owner "E.UpdateType" s!"the value added to {what} is ill-typed: {why Γ v}"
+          "fix the value expression")
+      | some σ =>
+        if Assignable x.type σ then none
+        else some (err owner "E.UpdateType" s!"cannot add a {typeName σ} to {what} (a list of {typeName x.type})"
+          s!"add a value of type {typeName x.type}")
+    | .Clear, none => none
+    | .Append, none => some (err owner "E.UpdateType" s!"nothing is added to {what}"
+        "write \"add VALUE to the LIST\"")
+    | .Clear, some _ => some (err owner "E.UpdateType" s!"clearing {what} takes no value"
+        "write \"clear the LIST\"")
+
+def updateOk (m : Model) (q : Class × Transition × ListUpdate) : Option Diagnostic :=
+  updateCheck (updateCtx m q) q.2.1.id q.2.2
+
+def fullCheck (Γ : Ctx) (t : Transition) (u : ListUpdate) (n : Int) : Option Diagnostic :=
+  let what := s!"the {words (lastSegment u.target)}"
+  match (refineOpt (ctxBounds Γ) t.guard).count u.target with
+  | some i =>
+    if i.hi + 1 ≤ n then none
+    else some (err t.id "R.ListFull"
+      s!"adding to {what} may exceed its maximum of {n} values: it may already hold {num i.hi}"
+      s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
+  | none => some (err t.id "R.ListFull" s!"cannot show that {what} has room for one more value"
+      s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
+
+def fullOk (m : Model) (q : Class × Transition × ListUpdate) : Option Diagnostic :=
+  let Γ := updateCtx m q
+  match q.2.2.op with
+  | .Clear => none
+  | .Append =>
+    match Γ.listAttr q.2.2.target with
+    | none => none
+    | some x =>
+      match maxOf x with
+      | none => none
+      | some n => fullCheck Γ q.2.1 q.2.2 n
+
+def elementOk (m : Model) (q : Class × Transition × ListUpdate) : Option Diagnostic :=
+  let Γ := updateCtx m q
+  match q.2.2.op, q.2.2.value with
+  | .Append, some v =>
+    if infer Γ v = some intT then
+      match targetRange Γ q.2.2.target with
+      | none => none
+      | some r => effectCheck s!"a value added to the {words (lastSegment q.2.2.target)}" Γ q.2.1
+          ⟨q.2.2.target, v⟩ r
+    else none
+  | _, _ => none
+
+def textCheck (Γ : Ctx) (t : Transition) (a : Assignment) (n : Int) : Option Diagnostic :=
+  let what := s!"the {words (lastSegment a.target)}"
+  match lengthBound (refineOpt (ctxBounds Γ) t.guard) a.value with
+  | some i =>
+    if i.hi ≤ n then none
+    else some (err t.id "R.TextLength"
+      s!"{what} holds at most {num n} characters, but the text set to it may have {num i.hi}"
+      "set a text with a stated length no longer than the attribute's, or a shorter literal")
+  | none => some (err t.id "R.TextLength"
+      s!"cannot show that the text set to {what} fits its {num n} characters"
+      "set a text parameter or attribute with a stated length (\"text of at most N characters\")")
+
+def textOk (m : Model) (q : Class × Transition × Assignment) : Option Diagnostic :=
+  let Γ := transitionCtx m (q.1, q.2.1)
+  match lengthOf Γ q.2.2.target with
+  | none => none
+  | some n => textCheck Γ q.2.1 q.2.2 n
+
+def initialTextOk (a : Attribute) : Option Diagnostic :=
+  match a.length, a.initial with
+  | some n, some (.StringLit s) =>
+    if (s.length : Int) ≤ n then none
+    else some (err a.id "R.TextLength"
+      s!"the initial value of the {words a.name} has {s.length} characters, more than its {num n}"
+      "choose a shorter initial text")
+  | _, _ => none
+
+def check (m : Model) : List Diagnostic :=
+  report (allAttrs m) attrLengthOk
+  ++ report (eventParams m) paramLengthOk
+  ++ report (classUpdates m) (updateOk m)
+  ++ report (classUpdates m) (fullOk m)
+  ++ report (classUpdates m) (elementOk m)
+  ++ report (classAssignments m) (textOk m)
+  ++ report (allAttrs m) initialTextOk
+
+/-! ## Soundness -/
+
+theorem lengthCheck_sound {e w : String} {t : TypeRef} {n : Int}
+    (h : lengthCheck e w t n = none) : LengthOk t n := by
+  unfold lengthCheck at h
+  split at h
+  · assumption
+  · split at h <;> cases h
+
+theorem updateCheck_sound {Γ : Ctx} {o : Id} {u : ListUpdate} (h : updateCheck Γ o u = none) :
+    UpdateTyped Γ u := by
+  unfold updateCheck at h
+  simp only at h
+  split at h
+  · cases h
+  next x hx =>
+    unfold UpdateTyped
+    split at h
+    next v hop hv =>
+      rw [hop, hv]
+      split at h
+      · cases h
+      next σ hσ =>
+        split at h
+        next ha => exact ⟨x, σ, hx, infer_sound _ _ _ hσ, ha⟩
+        · cases h
+    next hop hv => rw [hop, hv]; exact ⟨x, hx⟩
+    · cases h
+    · cases h
+
+theorem lengthBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {i : Iv} {s : String}
+    (hb : lengthBound B e = some i) (hs : eval ρ e = some (.text s)) : i.has s.length := by
+  cases e with
+  | AttrRef a => exact hB.len a i s hb hs
+  | ParamRef p => exact hB.plen p i s hb hs
+  | StringLit s0 =>
+    simp only [lengthBound, Option.some.injEq] at hb
+    simp only [eval, Option.some.injEq, Val.text.injEq] at hs
+    subst hb; subst hs
+    exact ⟨Int.le_refl _, Int.le_refl _⟩
+  | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
+  | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ =>
+    simp [lengthBound] at hb
+
+theorem fullCheck_sound {Γ : Ctx} {t : Transition} {u : ListUpdate} {n : Int}
+    (h : fullCheck Γ t u n = none) :
+    ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
+      ∀ xs, ρ.list u.target = some xs → (xs.length : Int) + 1 ≤ n := by
+  intro ρ hB hg xs hxs
+  unfold fullCheck at h
+  simp only at h
+  split at h
+  next i hi =>
+    split at h
+    next hw =>
+      have := (refineOpt_sound hB hg).count u.target i xs hi hxs
+      unfold Iv.has at this
+      omega
+    · cases h
+  · cases h
+
+theorem textCheck_sound {Γ : Ctx} {t : Transition} {a : Assignment} {n : Int}
+    (h : textCheck Γ t a n = none) :
+    ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
+      ∀ s, eval ρ a.value = some (.text s) → (s.length : Int) ≤ n := by
+  intro ρ hB hg s hs
+  unfold textCheck at h
+  simp only at h
+  split at h
+  next i hi =>
+    split at h
+    next hw =>
+      have := lengthBound_sound (refineOpt_sound hB hg) hi hs
+      unfold Iv.has at this
+      omega
+    · cases h
+  · cases h
+
+theorem sound (m : Model) (h : check m = []) : Spec m := by
+  unfold check at h
+  have h7 := append_eq_nil_right h
+  have h6 := append_eq_nil_right (append_eq_nil_left h)
+  have h5 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h))
+  have h4 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h)))
+  have h3 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left
+    (append_eq_nil_left h))))
+  have h2 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left
+    (append_eq_nil_left (append_eq_nil_left h)))))
+  have h1 := append_eq_nil_left (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left
+    (append_eq_nil_left (append_eq_nil_left h)))))
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro a ha n hn
+    have := report_sound h1 a ha
+    unfold attrLengthOk at this; rw [hn] at this
+    exact lengthCheck_sound this
+  · intro q hq n hn
+    have := report_sound h2 q hq
+    unfold paramLengthOk at this; rw [hn] at this
+    exact lengthCheck_sound this
+  · intro q hq
+    exact updateCheck_sound (report_sound h3 q hq)
+  · intro q hq hop x n hx hn
+    have := report_sound h4 q hq
+    unfold fullOk at this; simp only at this; rw [hop, hx] at this; simp only at this
+    rw [hn] at this
+    exact fullCheck_sound this
+  · intro q hq v r hop hv hi hr
+    have := report_sound h5 q hq
+    unfold elementOk at this; simp only at this; rw [hop, hv] at this; simp only at this
+    simp only [hi, ite_true] at this; rw [hr] at this
+    exact effectCheck_sound (a := ⟨q.2.2.target, v⟩) this
+  · intro q hq n hn
+    have := report_sound h6 q hq
+    unfold textOk at this; simp only at this; rw [hn] at this
+    exact textCheck_sound this
+  · intro a ha n s hn hs
+    have := report_sound h7 a ha
+    unfold initialTextOk at this; rw [hn, hs] at this; simp only at this
+    split at this
+    · assumption
+    · cases this
+
+end Qed.Lists

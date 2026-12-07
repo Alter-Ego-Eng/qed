@@ -10,7 +10,7 @@ use super::lexer::{Pos, Tok, Token};
 /// Words that end a name, so they cannot appear inside one.
 pub const RESERVED: &[&str] = &[
     "a", "an", "the", "is", "not", "and", "or", "plus", "minus", "times", "negative", "to", "if",
-    "then", "with", "set", "on", "true", "false",
+    "then", "with", "set", "on", "true", "false", "such", "contains",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,8 +135,12 @@ pub enum Mult {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeSpec {
     pub mult: Mult,
+    /// `list of at most N`: the most elements a list holds.
+    pub max: Option<i64>,
     pub reference: bool,
     pub ty: Ident,
+    /// `text of at most N characters`.
+    pub length: Option<i64>,
 }
 
 /// `from MIN to MAX`: inclusive integer bounds.
@@ -162,6 +166,8 @@ pub struct ParamDecl {
     pub name: Name,
     pub ty: Ident,
     pub range: Option<RangeDecl>,
+    /// `text of at most N characters`.
+    pub length: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,6 +186,8 @@ pub struct TransitionDecl {
     pub target: Ident,
     pub guard: Option<Expr>,
     pub effects: Vec<(Name, Expr)>,
+    /// `add VALUE to the LIST` (a value) and `clear the LIST` (none).
+    pub updates: Vec<(Name, Option<Expr>)>,
     pub pos: Pos,
     pub description: Option<String>,
 }
@@ -219,6 +227,18 @@ pub enum Expr {
     Negative(Box<Expr>),
     Not(Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
+    /// `the number of the LIST`.
+    Count(Name),
+    /// `the sum of the LIST`.
+    Sum(Name),
+    /// `the length of VALUE`.
+    Length(Box<Expr>),
+    /// `TEXT contains PART`.
+    Contains(Box<Expr>, Box<Expr>),
+    /// `there is a VAR of the LIST such that CONDITION`.
+    Exists(Name, Name, Box<Expr>),
+    /// `for each VAR of the LIST, CONDITION`.
+    ForAll(Name, Name, Box<Expr>),
 }
 
 pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
@@ -793,6 +813,30 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// `at most N`, after `list of` or `text of`: a whole number, at least
+    /// `least`.
+    fn at_most(&mut self, least: i64, what: &str) -> Result<i64, Error> {
+        self.word("at")?;
+        self.word("most")?;
+        let pos = self.pos();
+        let n = self.bound()?;
+        if n < least {
+            return Err(Error::at(pos, format!("{what} holds at least {least}")));
+        }
+        Ok(n)
+    }
+
+    /// `of at most N characters`, after `text`.
+    fn text_length(&mut self) -> Result<Option<i64>, Error> {
+        if !self.is_word("of") {
+            return Ok(None);
+        }
+        self.bump();
+        let n = self.at_most(1, "a text")?;
+        self.word("characters")?;
+        Ok(Some(n))
+    }
+
     fn multiplicity(&mut self) -> Result<Mult, Error> {
         if self.eat_word("optional") {
             Ok(Mult::Optional)
@@ -838,6 +882,12 @@ impl<'t> Parser<'t> {
 
     fn type_spec(&mut self) -> Result<TypeSpec, Error> {
         let mult = self.multiplicity()?;
+        let max = if mult == Mult::List && self.is_word("at") {
+            // A list of at most 1 is an optional value.
+            Some(self.at_most(2, "a list (write \"optional\" for at most one)")?)
+        } else {
+            None
+        };
         let plural = matches!(mult, Mult::List | Mult::OneOrMore);
         let reference = if self.is_word("reference") || self.is_word("references") {
             let pos = self.pos();
@@ -853,10 +903,17 @@ impl<'t> Parser<'t> {
             false
         };
         let ty = self.type_name()?;
+        let length = if ty.text == "text" {
+            self.text_length()?
+        } else {
+            None
+        };
         Ok(TypeSpec {
             mult,
+            max,
             reference,
             ty,
+            length,
         })
     }
 
@@ -999,9 +1056,19 @@ impl<'t> Parser<'t> {
                 let p = self.name("a parameter name")?;
                 self.punct(Tok::LParen)?;
                 let ty = self.type_name()?;
+                let length = if ty.text == "text" {
+                    self.text_length()?
+                } else {
+                    None
+                };
                 let range = self.range()?;
                 self.punct(Tok::RParen)?;
-                params.push(ParamDecl { name: p, ty, range });
+                params.push(ParamDecl {
+                    name: p,
+                    ty,
+                    range,
+                    length,
+                });
                 if !self.eat_word("and") {
                     break;
                 }
@@ -1017,15 +1084,26 @@ impl<'t> Parser<'t> {
             None
         };
         let mut effects = Vec::new();
+        let mut updates = Vec::new();
         if self.at(&Tok::Comma) && self.is_word_at(1, "then") {
             self.bump();
             self.bump();
             loop {
-                self.word("set")?;
-                self.word("the")?;
-                let target = self.name("an attribute name")?;
-                self.word("to")?;
-                effects.push((target, self.value()?));
+                if self.eat_word("add") {
+                    let value = self.value()?;
+                    self.word("to")?;
+                    self.word("the")?;
+                    updates.push((self.name("a list attribute name")?, Some(value)));
+                } else if self.eat_word("clear") {
+                    self.word("the")?;
+                    updates.push((self.name("a list attribute name")?, None));
+                } else {
+                    self.word("set")?;
+                    self.word("the")?;
+                    let target = self.name("an attribute name")?;
+                    self.word("to")?;
+                    effects.push((target, self.value()?));
+                }
                 if !self.eat_word("and") {
                     break;
                 }
@@ -1038,6 +1116,7 @@ impl<'t> Parser<'t> {
             target,
             guard,
             effects,
+            updates,
             pos,
             description: self.description(),
         })
@@ -1098,7 +1177,49 @@ impl<'t> Parser<'t> {
         Ok(e)
     }
 
+    /// The name of a quantifier's element: the words before `of`.
+    fn element_name(&mut self) -> Result<Name, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            if w == "of" || !is_name_word(&w) {
+                break;
+            }
+            self.bump();
+            words.push(w);
+        }
+        if words.is_empty() {
+            self.probe(self.i, Expected::Name("an element name".into()));
+            return self.error("an element name");
+        }
+        Ok(Name { words, pos })
+    }
+
     fn clause(&mut self) -> Result<Expr, Error> {
+        if self.is_word("there") && self.is_word_at(1, "is") {
+            self.bump();
+            self.bump();
+            self.lower_article()?;
+            let var = self.element_name()?;
+            self.word("of")?;
+            self.word("the")?;
+            let list = self.name("a list attribute name")?;
+            self.word("such")?;
+            self.word("that")?;
+            let body = self.condition()?;
+            return Ok(Expr::Exists(var, list, Box::new(body)));
+        }
+        if self.is_word("for") && self.is_word_at(1, "each") {
+            self.bump();
+            self.bump();
+            let var = self.element_name()?;
+            self.word("of")?;
+            self.word("the")?;
+            let list = self.name("a list attribute name")?;
+            self.punct(Tok::Comma)?;
+            let body = self.condition()?;
+            return Ok(Expr::ForAll(var, list, Box::new(body)));
+        }
         if self.eat_word("not") {
             self.punct(Tok::LParen)?;
             let e = self.condition()?;
@@ -1140,6 +1261,10 @@ impl<'t> Parser<'t> {
 
     fn comparison(&mut self) -> Result<Expr, Error> {
         let lhs = self.value()?;
+        if self.eat_word("contains") {
+            let rhs = self.value()?;
+            return Ok(Expr::Contains(Box::new(lhs), Box::new(rhs)));
+        }
         self.word("is")?;
         let op = if self.eat_word("equal") {
             self.word("to")?;
@@ -1225,6 +1350,25 @@ impl<'t> Parser<'t> {
                 }
                 "the" => {
                     self.bump();
+                    for w in ["number", "sum", "length"] {
+                        self.probe(self.i, Expected::Word(w.into()));
+                    }
+                    if self.is_word_at(1, "of")
+                        && (self.is_word("number") || self.is_word("sum") || self.is_word("length"))
+                    {
+                        let what = self.bump().clone();
+                        self.bump();
+                        if matches!(&what.tok, Tok::Word(w) if w == "length") {
+                            return Ok(Expr::Length(Box::new(self.factor()?)));
+                        }
+                        self.word("the")?;
+                        let list = self.name("a list attribute name")?;
+                        return Ok(if matches!(&what.tok, Tok::Word(w) if w == "number") {
+                            Expr::Count(list)
+                        } else {
+                            Expr::Sum(list)
+                        });
+                    }
                     Ok(Expr::The(self.name("an attribute or parameter name")?))
                 }
                 _ if is_upper(&w) => Ok(Expr::Upper(self.upper("an enumeration value")?)),

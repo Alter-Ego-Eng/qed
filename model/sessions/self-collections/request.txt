@@ -1,0 +1,1 @@
+Add bounded collections and text to the action language (roadmap step 11): a maximum length for text attributes and parameters; the number of, the sum of and the length of; text containment; the quantifiers "there is a X of the L such that" and "for each X of the L,"; and list updates (add to, clear).

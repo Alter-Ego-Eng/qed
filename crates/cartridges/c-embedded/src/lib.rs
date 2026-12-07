@@ -860,6 +860,17 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), ty, false)
             }
+            Expr::Count { .. }
+            | Expr::Sum { .. }
+            | Expr::Length { .. }
+            | Expr::Contains { .. }
+            | Expr::Exists { .. }
+            | Expr::ForAll { .. } => {
+                return Err(unsupported(
+                    element,
+                    "lists and text are not supported on embedded targets yet",
+                ));
+            }
             Expr::DecimalLit { .. } => {
                 return Err(unsupported(
                     element,

@@ -13,6 +13,7 @@
             }
           },
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -33,6 +34,7 @@
           "id": "Heater.label",
           "initial": null,
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -57,6 +59,7 @@
             }
           },
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -81,6 +84,7 @@
             }
           },
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -105,6 +109,7 @@
             }
           },
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -125,6 +130,7 @@
           "id": "Heater.spare",
           "initial": null,
           "kind": "Value",
+          "length": null,
           "multiplicity": {
             "lower": 1,
             "upper": 1
@@ -188,6 +194,7 @@
               "name": "start",
               "params": [
                 {
+                  "length": null,
                   "name": "step",
                   "range": {
                     "max": 20,
@@ -204,7 +211,8 @@
             "guard": null,
             "id": "Heater.Control[Off->On on start]",
             "source": "Heater.Control.Off",
-            "target": "Heater.Control.On"
+            "target": "Heater.Control.On",
+            "updates": []
           },
           {
             "description": null,
@@ -250,6 +258,7 @@
               "name": "boost",
               "params": [
                 {
+                  "length": null,
                   "name": "factor",
                   "range": {
                     "max": 2000000000,
@@ -280,7 +289,8 @@
             },
             "id": "Heater.Control[On->On on boost]",
             "source": "Heater.Control.On",
-            "target": "Heater.Control.On"
+            "target": "Heater.Control.On",
+            "updates": []
           },
           {
             "description": null,
@@ -301,7 +311,8 @@
             "guard": null,
             "id": "Heater.Control[On->On on drift]",
             "source": "Heater.Control.On",
-            "target": "Heater.Control.On"
+            "target": "Heater.Control.On",
+            "updates": []
           },
           {
             "description": null,
@@ -310,6 +321,7 @@
               "name": "halt",
               "params": [
                 {
+                  "length": null,
                   "name": "step",
                   "range": {
                     "max": 1,
@@ -326,7 +338,8 @@
             "guard": null,
             "id": "Heater.Control[On->Off on halt]",
             "source": "Heater.Control.On",
-            "target": "Heater.Control.Off"
+            "target": "Heater.Control.Off",
+            "updates": []
           }
         ]
       },

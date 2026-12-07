@@ -165,6 +165,63 @@ attribute within its range, using the ranges of the values it reads and the
 comparisons of the transition's `if` condition. It also proves that no
 calculation leaves 32-bit integers. See [Embedded targets](embedded.md).
 
+### Bounded lists and texts
+
+A list can state the most values it holds, and a text the most characters:
+
+```tuml
+Model Logger, version 1.
+
+A Logger has:
+  - readings: list of at most 8 integer from 0 to 100
+    > The last readings, oldest first.
+  - label: text of at most 20 characters, initially "probe"
+  - total: integer from 0 to 1000, initially 0
+
+Rule "some low reading" for a Logger:
+  (there is a reading of the readings such that the reading is less than 10) or the number of the readings is equal to 0.
+
+Rule "readings bounded" for a Logger:
+  for each value of the readings, the value is at most 100.
+
+State machine Life for a Logger:
+  - states: Idle (initial)
+  - on record with level (integer from 0 to 100), Idle becomes Idle if the number of the readings is less than 8, then set the total to the sum of the readings and add the level to the readings
+  - on reset, Idle becomes Idle, then set the total to 0 and clear the readings
+  - on rename with name (text of at most 20 characters), Idle becomes Idle if the name contains "p" and the length of the name is at least 3, then set the label to the name
+```
+
+| Written | Meaning |
+| --- | --- |
+| `list of at most 8 integer from 0 to 100` | at most 8 values (N at least 2; one value is `optional`), each in the range |
+| `text of at most 20 characters` | a text of at most 20 characters (also for parameters) |
+| `the number of the readings` | how many values the list holds |
+| `the sum of the readings` | the sum of a list of integers |
+| `the length of the name` | the number of characters of a text |
+| `the name contains "p"` | one text occurs in another |
+| `there is a reading of the readings such that …` | true if the condition holds for some value |
+| `for each value of the readings, …` | true if the condition holds for every value |
+| `add the level to the readings`, `clear the readings` | effects on a list |
+
+In a quantifier, the element (`reading`, `value`) is read like a parameter,
+with the list's type and range; its name may not be the name of an attribute
+or parameter. Write a quantifier inside parentheses when it is combined with
+`and` or `or`, as `qed fmt` does.
+
+The gate proves that these bounds hold like ranges:
+
+- **R.ListFull**: `add` never exceeds the maximum: the transition's condition
+  must show there is room (`if the number of the readings is less than 8`).
+- **R.EffectRange**: an added value lies within the range of the elements,
+  as for `set`.
+- **R.TextLength**: a text set to an attribute fits its length; so does an
+  initial text.
+- **R.Aggregate**: a count, sum or length never leaves 32-bit integers (the
+  sum of 8 values from 0 to 100 is between 0 and 800).
+
+Generators for embedded, hardware and WebAssembly targets do not support lists
+and texts in behaviour yet: they refuse such models with a clear message.
+
 ## Inheritance and abstract classes
 
 ```tuml
@@ -200,6 +257,7 @@ Rule "small orders" for an Order:
 | `plus`, `minus`, `times`, `negative` | arithmetic; `times` binds tighter |
 | `and`, `or`, `not ( … )` | never mixed without parentheses |
 | `the item count` | an attribute, or a parameter of the event |
+| `the number of the L`, `the sum of the L`, `the length of T`, `T contains U` | lists and texts (see [Bounded lists and texts](#bounded-lists-and-texts)) |
 | `EUR`, `12`, `2.50`, `"text"`, `true`, `false` | literals |
 
 Rule names are lowercase words in quotes.
@@ -221,8 +279,9 @@ State machine Lifecycle for an Order:
 
 A transition is: `on <event> [with <parameter> (<type> [from MIN to MAX]) and …],
 <Source> becomes <Target> [if <condition>] [, then set the <attribute> to <value>
-and …]`. Exactly one state is `(initial)`. The effects all read the values from
-before the event.
+and …]`. Exactly one state is `(initial)`. Lists also take `add <value> to the
+<list>` and `clear the <list>`. The effects all read the values from before the
+event.
 
 ## Associations
 

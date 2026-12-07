@@ -549,6 +549,17 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
+            Expr::Count { .. }
+            | Expr::Sum { .. }
+            | Expr::Length { .. }
+            | Expr::Contains { .. }
+            | Expr::Exists { .. }
+            | Expr::ForAll { .. } => {
+                return Err(unsupported(
+                    element,
+                    "lists and text are not supported on hardware targets yet",
+                ));
+            }
             Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
                 return Err(unsupported(
                     element,

@@ -20,6 +20,7 @@
      lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
+       such contains
 *)
 
 model         = "Model" UPPER "," "version" NUMBER "." [ description ] { declaration } ;
@@ -48,9 +49,10 @@ type          = multiplicity [ ( "reference" | "references" ) "to" ] typename ;
                 (* "references" exactly when the multiplicity is unbounded *)
 multiplicity  = (* exactly one *)
               | "optional"                      (* zero or one  *)
-              | "list" "of"                     (* zero or more *)
+              | "list" "of" [ "at" "most" NUMBER ] (* zero or more; at most N, N at least 2 *)
               | "one" "or" "more" ;             (* one or more  *)
-typename      = "text" | "integer" | "decimal" | "boolean" | "identifier" | UPPER ;
+typename      = "text" [ text_length ] | "integer" | "decimal" | "boolean" | "identifier" | UPPER ;
+text_length   = "of" "at" "most" NUMBER "characters" ;   (* N at least 1 *)
 
 (* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
 rule          = "Rule" STRING "for" article UPPER ":" condition "." [ description ] ;
@@ -70,7 +72,10 @@ transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
                 UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
                 [ description ] ;
 parameter     = name "(" typename [ range ] ")" ;
-effect        = "set" "the" name "to" value ;
+effect        = "set" "the" name "to" value
+              | "add" value "to" "the" name     (* to a list; the gate proves it has room *)
+              | "clear" "the" name ;            (* empties a list *)
+                (* every effect reads the values from before the event *)
 
 (* An association:  Association Places: - customer: Customer - orders: list of Order *)
 association   = "Association" UPPER ":" [ description ] end end { end } ;
@@ -78,12 +83,18 @@ end           = "-" name ":" multiplicity UPPER [ description ] ;
 
 (* Conditions. "and" and "or" are never mixed at one level: group with parentheses. *)
 condition     = clause ( { "and" clause } | { "or" clause } ) ;
-clause        = "not" "(" condition ")"
+clause        = "there" "is" ( "a" | "an" ) name "of" "the" name "such" "that" condition
+              | "for" "each" name "of" "the" name "," condition
+                (* quantifiers over a list: the first name is its element, read
+                   like a parameter in the condition; it may not be the name of
+                   an attribute or parameter *)
+              | "not" "(" condition ")"
               | "(" condition ")"               (* unless the word after the matching ")" is
                                                    "is", "plus", "minus" or "times": then the
                                                    "(" starts the value of a comparison *)
               | comparison ;
-comparison    = value "is" relation value ;
+comparison    = value "is" relation value
+              | value "contains" value ;        (* a text contains another *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"
               | "at" "least" | "at" "most" ;
@@ -94,6 +105,9 @@ term          = factor { "times" factor } ;
 factor        = NUMBER | STRING | "true" | "false"
               | "negative" factor
               | UPPER                           (* an enumeration value, e.g. EUR *)
+              | "the" "number" "of" "the" name   (* the number of elements of a list *)
+              | "the" "sum" "of" "the" name     (* of a list of integers *)
+              | "the" "length" "of" factor      (* the number of characters of a text *)
               | "the" name                      (* an attribute, or a parameter of the event *)
               | "(" value ")" ;
 

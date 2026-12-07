@@ -98,6 +98,12 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `R.InitialRange` | attribute | an integer initial value lies within the range |
 | `R.EffectRange` | transition | every value set to a ranged attribute lies within its range, whenever the transition can happen |
 | `R.Overflow` | rule, transition | every intermediate result of a bounded calculation fits 32-bit integers |
+| `R.Aggregate` | rule, transition | every count (`the number of`), sum and length fits 32-bit integers |
+| `R.ListFull` | transition | `add … to the L` never exceeds the list's maximum: the condition shows there is room |
+| `R.TextLength` | transition, attribute | a text set to an attribute, or its initial text, fits the attribute's length |
+| `R.Length` | attribute, transition | a length is stated only on a text, and is at least 1 |
+| `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
+| `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 
@@ -108,7 +114,12 @@ Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 - `is equal to`, `is not equal to`: the same type, or two numbers.
 - `and`, `or`, `not`: true/false.
 - `negative`: a number.
-- Only single-valued attributes (upper bound 1) can be used in expressions.
+- Only single-valued attributes (upper bound 1) can be used in expressions,
+  except as the list of `the number of`, `the sum of` (integers only) and
+  the quantifiers `there is a … of the L such that …` and `for each … of the
+  L, …`, whose condition sees the element as a parameter.
+- `the length of T`: T is a text; the result is an integer. `T contains U`:
+  two texts.
 
 Range rules (`lean/Qed/Gate/Ranges.lean`) are stated over an evaluator of
 expressions (`eval`): "whenever every ranged attribute and parameter is within

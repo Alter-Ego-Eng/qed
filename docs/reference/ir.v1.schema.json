@@ -109,6 +109,14 @@
         "kind": {
           "$ref": "#/$defs/AttrKind"
         },
+        "length": {
+          "description": "The most characters a text holds (`text of at most 80 characters`).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "multiplicity": {
           "$ref": "#/$defs/Multiplicity"
         },
@@ -484,6 +492,152 @@
             "Binary"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Count": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Sum": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Sum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Length": {
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Length"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Contains": {
+              "additionalProperties": false,
+              "properties": {
+                "part": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text",
+                "part"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Contains"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Exists": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Exists"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ForAll": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ForAll"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -513,6 +667,40 @@
       ],
       "type": "object"
     },
+    "ListOp": {
+      "enum": [
+        "Append",
+        "Clear"
+      ],
+      "type": "string"
+    },
+    "ListUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "$ref": "#/$defs/ListOp"
+        },
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The element added, for `Append`."
+        }
+      },
+      "required": [
+        "target",
+        "op"
+      ],
+      "type": "object"
+    },
     "Multiplicity": {
       "additionalProperties": false,
       "properties": {
@@ -536,6 +724,14 @@
     "Parameter": {
       "additionalProperties": false,
       "properties": {
+        "length": {
+          "description": "The most characters a text parameter holds.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -695,6 +891,13 @@
         },
         "target": {
           "type": "string"
+        },
+        "updates": {
+          "description": "Changes of list attributes (`add the amount to the doses`, `clear\nthe doses`); like assignments, they read the values from before the\nevent.",
+          "items": {
+            "$ref": "#/$defs/ListUpdate"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -702,7 +905,8 @@
         "source",
         "target",
         "event",
-        "effect"
+        "effect",
+        "updates"
       ],
       "type": "object"
     },

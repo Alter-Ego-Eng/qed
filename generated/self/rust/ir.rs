@@ -52,6 +52,12 @@ pub enum Severity {
     Warning,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ListOp {
+    Append,
+    Clear,
+}
+
 /// A whole model: one package of enumerations, classes and associations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -128,6 +134,8 @@ pub struct Attribute {
     /// attribute's type.
     pub initial: Option<Expr>,
     pub description: Option<String>,
+    /// The most characters a text holds (`text of at most 80 characters`).
+    pub length: Option<i64>,
 }
 
 /// The type of an attribute or parameter.
@@ -201,6 +209,10 @@ pub struct Transition {
     pub guard: Option<Expr>,
     pub effect: Vec<Assignment>,
     pub description: Option<String>,
+    /// Changes of list attributes (`add the amount to the doses`, `clear
+    /// the doses`); like assignments, they read the values from before the
+    /// event.
+    pub updates: Vec<ListUpdate>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -217,6 +229,8 @@ pub struct Parameter {
     pub r#type: TypeRef,
     /// Checked when the event arrives: a value outside is refused.
     pub range: Option<Range>,
+    /// The most characters a text parameter holds.
+    pub length: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -260,6 +274,29 @@ pub enum Expr {
         lhs: Box<Expr>,
         rhs: Box<Expr>,
     },
+    Count {
+        list: Id,
+    },
+    Sum {
+        list: Id,
+    },
+    Length {
+        text: Box<Expr>,
+    },
+    Contains {
+        text: Box<Expr>,
+        part: Box<Expr>,
+    },
+    Exists {
+        var: String,
+        list: Id,
+        body: Box<Expr>,
+    },
+    ForAll {
+        var: String,
+        list: Id,
+        body: Box<Expr>,
+    },
 }
 
 /// A gate finding, phrased with model words.
@@ -271,4 +308,13 @@ pub struct Diagnostic {
     pub severity: Severity,
     pub message: String,
     pub hint: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ListUpdate {
+    pub target: Id,
+    pub op: ListOp,
+    /// The element added, for `Append`.
+    pub value: Option<Expr>,
 }

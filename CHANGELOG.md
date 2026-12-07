@@ -6,6 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Bounded lists and texts in the action language (step 11.1): `list of at
+  most N`, `text of at most N characters` (attributes and parameters), `the
+  number of the L`, `the sum of the L`, `the length of T`, `T contains U`,
+  `there is a X of the L such that …`, `for each X of the L, …`, and the
+  effects `add V to the L`, `clear the L`. The metamodel change is recorded as
+  the session `model/sessions/self-collections`. The Lean gate gives them a
+  semantics (lists in `Env`, sizes in `Fits`) and proves the new rules sound:
+  `R.ListFull`, `R.TextLength`, `R.Aggregate`, `R.Length`, `E.UpdateTarget`,
+  `E.UpdateType` (`lean/Qed/Gate/Lists.lean`); `R.EffectRange` covers added
+  elements. Generators refuse lists and texts in behaviour until step 11.2.
 - qed for coding agents (step 10b): `qed mcp`, an MCP server (tools
   context, grammar, check, apply, review, render, generate, complete; paths
   stay inside the project; instructions sent at start-up); one instructions

@@ -776,6 +776,17 @@ impl<'a> Core<'a> {
                     p,
                 )
             }
+            Expr::Count { .. }
+            | Expr::Sum { .. }
+            | Expr::Length { .. }
+            | Expr::Contains { .. }
+            | Expr::Exists { .. }
+            | Expr::ForAll { .. } => {
+                return Err(unsupported(
+                    element,
+                    "lists and text are not supported on no_std targets yet",
+                ));
+            }
             Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
                 return Err(unsupported(
                     element,
@@ -788,12 +799,11 @@ impl<'a> Core<'a> {
 
 /// Whether an expression reads an attribute.
 fn reads(e: &Expr, attr: &str) -> bool {
-    match e {
-        Expr::AttrRef { attr: a } => a == attr,
-        Expr::Unary { operand, .. } => reads(operand, attr),
-        Expr::Binary { lhs, rhs, .. } => reads(lhs, attr) || reads(rhs, attr),
+    qed_model::expr::any(e, &|x| match x {
+        Expr::AttrRef { attr: a } | Expr::Count { list: a } | Expr::Sum { list: a } => a == attr,
+        Expr::Exists { list, .. } | Expr::ForAll { list, .. } => list == attr,
         _ => false,
-    }
+    })
 }
 
 /// Top-level `&&`-separated parts of a condition (outside parentheses).

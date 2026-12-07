@@ -169,6 +169,17 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
             atom(text, ty)
         }
+        Expr::Count { .. }
+        | Expr::Sum { .. }
+        | Expr::Length { .. }
+        | Expr::Contains { .. }
+        | Expr::Exists { .. }
+        | Expr::ForAll { .. } => {
+            return Err(unsupported(
+                element,
+                "lists and text lengths in expressions (not generated yet for this target)".into(),
+            ));
+        }
         Expr::Unary { op, operand } => {
             let c = translate(element, operand, scope)?;
             let sym = match op {

@@ -1,0 +1,299 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Logger.readings",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 100000
+          },
+          "name": "readings",
+          "range": {
+            "max": 100000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Logger.small",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 4
+          },
+          "name": "small",
+          "range": {
+            "max": 10,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Logger.label",
+          "initial": {
+            "StringLit": {
+              "value": "a long label"
+            }
+          },
+          "kind": "Value",
+          "length": 5,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "label",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Logger.total",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "total",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Logger",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "ForAll": {
+              "body": {
+                "Binary": {
+                  "lhs": {
+                    "Binary": {
+                      "lhs": {
+                        "ParamRef": {
+                          "name": "value"
+                        }
+                      },
+                      "op": "Mul",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 100000
+                        }
+                      }
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "list": "Logger.readings",
+              "var": "value"
+            }
+          },
+          "id": "Logger.big",
+          "name": "big"
+        }
+      ],
+      "name": "Logger",
+      "statemachine": {
+        "description": null,
+        "id": "Logger.Life",
+        "initial": "Logger.Life.Idle",
+        "name": "Life",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Logger.Life.Idle",
+            "name": "Idle"
+          }
+        ],
+        "transitions": [
+          {
+            "description": null,
+            "effect": [
+              {
+                "target": "Logger.total",
+                "value": {
+                  "Sum": {
+                    "list": "Logger.readings"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "sum",
+              "params": []
+            },
+            "guard": null,
+            "id": "Logger.Life[Idle->Idle on sum]",
+            "source": "Logger.Life.Idle",
+            "target": "Logger.Life.Idle",
+            "updates": []
+          },
+          {
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "record",
+              "params": [
+                {
+                  "length": null,
+                  "name": "level",
+                  "range": null,
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "String"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Logger.readings"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 10
+                  }
+                }
+              }
+            },
+            "id": "Logger.Life[Idle->Idle on record]",
+            "source": "Logger.Life.Idle",
+            "target": "Logger.Life.Idle",
+            "updates": [
+              {
+                "op": "Append",
+                "target": "Logger.readings",
+                "value": {
+                  "ParamRef": {
+                    "name": "level"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "push",
+              "params": [
+                {
+                  "length": null,
+                  "name": "value",
+                  "range": {
+                    "max": 20,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Logger.Life[Idle->Idle on push]",
+            "source": "Logger.Life.Idle",
+            "target": "Logger.Life.Idle",
+            "updates": [
+              {
+                "op": "Append",
+                "target": "Logger.small",
+                "value": {
+                  "ParamRef": {
+                    "name": "value"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "description": null,
+            "effect": [
+              {
+                "target": "Logger.label",
+                "value": {
+                  "ParamRef": {
+                    "name": "name"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "rename",
+              "params": [
+                {
+                  "length": 9,
+                  "name": "name",
+                  "range": null,
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "String"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Logger.Life[Idle->Idle on rename]",
+            "source": "Logger.Life.Idle",
+            "target": "Logger.Life.Idle",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "name": "Logger",
+  "version": 1
+}

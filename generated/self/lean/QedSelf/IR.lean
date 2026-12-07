@@ -50,6 +50,11 @@ inductive Severity where
   | Warning
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+inductive ListOp where
+  | Append
+  | Clear
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 structure EnumLiteral where
   id : Id
   name : String
@@ -94,6 +99,12 @@ inductive Expr where
   | ParamRef (name : String)
   | Unary (op : UnaryOp) (operand : Expr)
   | Binary (op : BinaryOp) (lhs : Expr) (rhs : Expr)
+  | Count (list : Id)
+  | Sum (list : Id)
+  | Length (text : Expr)
+  | Contains (text : Expr) (part : Expr)
+  | Exists (var : String) (list : Id) (body : Expr)
+  | ForAll (var : String) (list : Id) (body : Expr)
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- A property of a class: a value, or a reference to another class. -/
@@ -108,6 +119,8 @@ structure Attribute where
     attribute's type. -/
   initial : Option Expr
   description : Option String
+  /-- The most characters a text holds (`text of at most 80 characters`). -/
+  length : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Invariant where
@@ -129,6 +142,8 @@ structure Parameter where
   type : TypeRef
   /-- Checked when the event arrives: a value outside is refused. -/
   range : Option Range
+  /-- The most characters a text parameter holds. -/
+  length : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Event where
@@ -141,6 +156,13 @@ structure Assignment where
   value : Expr
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+structure ListUpdate where
+  target : Id
+  op : ListOp
+  /-- The element added, for `Append`. -/
+  value : Option Expr
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- A change of state on an event, optionally guarded, with effects. -/
 structure Transition where
   id : Id
@@ -151,6 +173,10 @@ structure Transition where
   guard : Option Expr
   effect : Array Assignment
   description : Option String
+  /-- Changes of list attributes (`add the amount to the doses`, `clear
+    the doses`); like assignments, they read the values from before the
+    event. -/
+  updates : Array ListUpdate
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- The behaviour of a class: states and the events that move between them. -/

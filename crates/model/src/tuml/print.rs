@@ -6,8 +6,8 @@ use std::fmt;
 
 use super::names::{last_segment, words};
 use crate::ir::{
-    AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, Model, Multiplicity,
-    PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
+    AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, ListOp, Model,
+    Multiplicity, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -223,16 +223,17 @@ fn range_text(r: &Option<Range>) -> String {
     }
 }
 
-fn mult(element: &str, m: &Multiplicity) -> Result<&'static str> {
+fn mult(element: &str, m: &Multiplicity) -> Result<String> {
     Ok(match (m.lower, m.upper) {
-        (1, Some(1)) => "",
-        (0, Some(1)) => "optional ",
-        (0, None) => "list of ",
-        (1, None) => "one or more ",
+        (1, Some(1)) => String::new(),
+        (0, Some(1)) => "optional ".into(),
+        (0, None) => "list of ".into(),
+        (0, Some(n)) if n >= 2 => format!("list of at most {n} "),
+        (1, None) => "one or more ".into(),
         _ => {
             return err(
                 element,
-                "only exactly one, optional, list of, and one or more can be written",
+                "only exactly one, optional, list of, list of at most N (2 or more), and one or more can be written",
             );
         }
     })
@@ -256,14 +257,22 @@ fn attr_type(a: &Attribute) -> Result<String> {
     let m = mult(&a.id, &a.multiplicity)?;
     let reference = match a.kind {
         AttrKind::Value => "",
-        AttrKind::Ref if a.multiplicity.upper.is_none() => "references to ",
+        AttrKind::Ref if a.multiplicity.upper != Some(1) => "references to ",
         AttrKind::Ref => "reference to ",
     };
     Ok(format!(
-        "{m}{reference}{}{}",
+        "{m}{reference}{}{}{}",
         type_name(&a.r#type),
+        length_text(a.length),
         range_text(&a.range)
     ))
+}
+
+/// ` of at most 80 characters`, after `text`.
+fn length_text(length: Option<i64>) -> String {
+    length
+        .map(|n| format!(" of at most {n} characters"))
+        .unwrap_or_default()
 }
 
 fn statemachine_head(c: &Class, sm: &StateMachine) -> String {
@@ -297,9 +306,10 @@ fn event_text(t: &Transition) -> String {
             .iter()
             .map(|p| {
                 format!(
-                    "{} ({}{})",
+                    "{} ({}{}{})",
                     words(&p.name),
                     type_name(&p.r#type),
+                    length_text(p.length),
                     range_text(&p.range)
                 )
             })
@@ -315,18 +325,26 @@ fn guard_and_effects(t: &Transition) -> Result<String> {
     if let Some(g) = &t.guard {
         s.push_str(&format!(" if {}", condition(&t.id, g)?));
     }
-    if !t.effect.is_empty() {
-        let es: Vec<String> = t
-            .effect
-            .iter()
-            .map(|a| {
-                Ok(format!(
-                    "set the {} to {}",
-                    words(last_segment(&a.target)),
-                    value(&t.id, &a.value, 0)?
-                ))
-            })
-            .collect::<Result<_>>()?;
+    let mut es: Vec<String> = t
+        .effect
+        .iter()
+        .map(|a| {
+            Ok(format!(
+                "set the {} to {}",
+                words(last_segment(&a.target)),
+                value(&t.id, &a.value, 0)?
+            ))
+        })
+        .collect::<Result<_>>()?;
+    for u in &t.updates {
+        let list = words(last_segment(&u.target));
+        es.push(match (&u.op, &u.value) {
+            (ListOp::Append, Some(v)) => format!("add {} to the {list}", value(&t.id, v, 0)?),
+            (ListOp::Clear, None) => format!("clear the {list}"),
+            _ => return err(&t.id, "add takes a value, clear does not"),
+        });
+    }
+    if !es.is_empty() {
         s.push_str(&format!(", then {}", es.join(" and ")));
     }
     Ok(s)
@@ -390,6 +408,12 @@ fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> 
     Ok(s)
 }
 
+/// A condition that runs to the end of its sentence: inside `and` or `or`,
+/// it needs parentheses.
+fn is_quantifier(e: &Expr) -> bool {
+    matches!(e, Expr::Exists { .. } | Expr::ForAll { .. })
+}
+
 fn is_connector(e: &Expr) -> Option<&'static str> {
     match e {
         Expr::Binary {
@@ -415,9 +439,10 @@ fn condition(element: &str, e: &Expr) -> Result<String> {
             let l = match is_connector(lhs) {
                 Some(w) if w == word => condition(element, lhs)?,
                 Some(_) => format!("({})", condition(element, lhs)?),
+                None if is_quantifier(lhs) => format!("({})", clause(element, lhs)?),
                 None => clause(element, lhs)?,
             };
-            let r = if is_connector(rhs).is_some() {
+            let r = if is_connector(rhs).is_some() || is_quantifier(rhs) {
                 format!("({})", condition(element, rhs)?)
             } else {
                 clause(element, rhs)?
@@ -434,6 +459,26 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
             op: UnaryOp::Not,
             operand,
         } => Ok(format!("not ({})", condition(element, operand)?)),
+        Expr::Contains { text, part } => Ok(format!(
+            "{} contains {}",
+            value(element, text, 0)?,
+            value(element, part, 0)?
+        )),
+        Expr::Exists { var, list, body } => {
+            let v = words(var);
+            Ok(format!(
+                "there is {} {v} of the {} such that {}",
+                article(&v, false),
+                words(last_segment(list)),
+                condition(element, body)?
+            ))
+        }
+        Expr::ForAll { var, list, body } => Ok(format!(
+            "for each {} of the {}, {}",
+            words(var),
+            words(last_segment(list)),
+            condition(element, body)?
+        )),
         Expr::Binary { op, lhs, rhs } => {
             let rel = match op {
                 BinaryOp::Eq => "is equal to",
@@ -472,6 +517,12 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
         Expr::EnumLit { literal } => (last_segment(literal).to_string(), 3),
         Expr::AttrRef { attr } => (format!("the {}", words(last_segment(attr))), 3),
         Expr::ParamRef { name } => (format!("the {}", words(name)), 3),
+        Expr::Count { list } => (
+            format!("the number of the {}", words(last_segment(list))),
+            3,
+        ),
+        Expr::Sum { list } => (format!("the sum of the {}", words(last_segment(list))), 3),
+        Expr::Length { text } => (format!("the length of {}", value(element, text, 3)?), 3),
         Expr::Unary {
             op: UnaryOp::Neg,
             operand,

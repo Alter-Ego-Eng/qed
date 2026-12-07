@@ -90,10 +90,27 @@ inductive Val where
   | enum (l : Id)
   deriving DecidableEq
 
-/-- A state: the values of attributes, and of the event's parameters. -/
+/-- A state: the values of attributes, of the event's parameters, and the
+elements of list attributes. -/
 structure Env where
   attr : Id → Option Val
   param : String → Option Val
+  list : Id → Option (List Val)
+
+/-- The state seen by a quantifier's condition: the element named like a
+parameter. -/
+def Env.bind (ρ : Env) (v : String) (x : Val) : Env :=
+  { ρ with param := fun p => if p = v then some x else ρ.param p }
+
+/-- The sum of a list of integers; undefined if an element is not an integer. -/
+def sumVals : List Val → Option Int
+  | [] => some 0
+  | .int v :: xs => (sumVals xs).map (v + ·)
+  | _ :: _ => none
+
+/-- Whether `part` occurs in `text`. -/
+def textContains (text part : String) : Bool :=
+  part.isEmpty || (text.splitOn part).length > 1
 
 def intOp (op : BinaryOp) (x y : Int) : Option Val :=
   match op with
@@ -131,23 +148,37 @@ def binop (op : BinaryOp) : Option Val → Option Val → Option Val
 
 /-- Integer, boolean, text and enumeration expressions. Decimals are not
 evaluated here: ranges are integer ranges. -/
-def eval (ρ : Env) : Expr → Option Val
-  | .IntLit v => some (.int v)
-  | .BoolLit b => some (.bool b)
-  | .StringLit s => some (.text s)
-  | .EnumLit l => some (.enum l)
-  | .DecimalLit _ => none
-  | .AttrRef a => ρ.attr a
-  | .ParamRef p => ρ.param p
-  | .Unary .Neg e =>
+def eval : Env → Expr → Option Val
+  | _, .IntLit v => some (.int v)
+  | _, .BoolLit b => some (.bool b)
+  | _, .StringLit s => some (.text s)
+  | _, .EnumLit l => some (.enum l)
+  | _, .DecimalLit _ => none
+  | ρ, .AttrRef a => ρ.attr a
+  | ρ, .ParamRef p => ρ.param p
+  | ρ, .Unary .Neg e =>
     match eval ρ e with
     | some (.int v) => some (.int (-v))
     | _ => none
-  | .Unary .Not e =>
+  | ρ, .Unary .Not e =>
     match eval ρ e with
     | some (.bool b) => some (.bool (!b))
     | _ => none
-  | .Binary op l r => binop op (eval ρ l) (eval ρ r)
+  | ρ, .Binary op l r => binop op (eval ρ l) (eval ρ r)
+  | ρ, .Count a => (ρ.list a).map fun xs => .int xs.length
+  | ρ, .Sum a => (ρ.list a).bind fun xs => (sumVals xs).map .int
+  | ρ, .Length e =>
+    match eval ρ e with
+    | some (.text s) => some (.int s.length)
+    | _ => none
+  | ρ, .Contains t p =>
+    match eval ρ t, eval ρ p with
+    | some (.text a), some (.text b) => some (.bool (textContains a b))
+    | _, _ => none
+  | ρ, .Exists v a b =>
+    (ρ.list a).map fun xs => .bool (xs.any fun x => eval (ρ.bind v x) b == some (.bool true))
+  | ρ, .ForAll v a b =>
+    (ρ.list a).map fun xs => .bool (xs.all fun x => eval (ρ.bind v x) b == some (.bool true))
 
 theorem binop_int {op : BinaryOp} {a b : Option Val} {v : Int}
     (h : binop op a b = some (.int v)) :
@@ -201,19 +232,43 @@ theorem binop_and {a b : Option Val} (h : binop .And a b = some (.bool true)) :
 
 /-! ## Bounds from declared ranges (checker) -/
 
-/-- The declared (or narrowed) interval of each attribute and parameter. -/
+/-- The declared (or narrowed) interval of each attribute and parameter, of
+the number of elements and the elements of each list, and of the length of
+each text. -/
 structure Bounds where
   attr : Id → Option Iv
   param : String → Option Iv
+  count : Id → Option Iv
+  elem : Id → Option Iv
+  len : Id → Option Iv
+  plen : String → Option Iv
 
-/-- A state respects the bounds: every bounded integer lies in its interval. -/
-def Fits (B : Bounds) (ρ : Env) : Prop :=
-  (∀ a i v, B.attr a = some i → ρ.attr a = some (.int v) → i.has v)
-  ∧ (∀ p i v, B.param p = some i → ρ.param p = some (.int v) → i.has v)
+/-- A state respects the bounds: every bounded integer lies in its interval,
+every bounded list and text has a size within its interval, and the integer
+elements of a list lie in their interval. -/
+structure Fits (B : Bounds) (ρ : Env) : Prop where
+  attr : ∀ a i v, B.attr a = some i → ρ.attr a = some (.int v) → i.has v
+  param : ∀ p i v, B.param p = some i → ρ.param p = some (.int v) → i.has v
+  count : ∀ a i xs, B.count a = some i → ρ.list a = some xs → i.has xs.length
+  elem : ∀ a i xs, B.elem a = some i → ρ.list a = some xs → ∀ v, .int v ∈ xs → i.has v
+  len : ∀ a i s, B.len a = some i → ρ.attr a = some (.text s) → i.has s.length
+  plen : ∀ p i s, B.plen p = some i → ρ.param p = some (.text s) → i.has s.length
 
 def lift2 (f : Iv → Iv → Iv) : Option Iv → Option Iv → Option Iv
   | some i, some j => some (f i j)
   | _, _ => none
+
+/-- The sum of `k` elements each in `e`, for `k` in `c` (never negative):
+between `k` times the smallest and `k` times the largest element. -/
+def sumIv (c e : Iv) : Iv := ⟨(mulIv c ⟨e.lo, e.lo⟩).lo, (mulIv c ⟨e.hi, e.hi⟩).hi⟩
+
+/-- The length of a text: of a text attribute or parameter with a stated
+length, or of a literal. -/
+def lengthBound (B : Bounds) : Expr → Option Iv
+  | .AttrRef a => B.len a
+  | .ParamRef p => B.plen p
+  | .StringLit s => some ⟨s.length, s.length⟩
+  | _ => none
 
 def bound (B : Bounds) : Expr → Option Iv
   | .IntLit v => some ⟨v, v⟩
@@ -223,6 +278,9 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Binary .Add l r => lift2 addIv (bound B l) (bound B r)
   | .Binary .Sub l r => lift2 subIv (bound B l) (bound B r)
   | .Binary .Mul l r => lift2 mulIv (bound B l) (bound B r)
+  | .Count a => B.count a
+  | .Sum a => lift2 sumIv (B.count a) (B.elem a)
+  | .Length e => lengthBound B e
   | _ => none
 
 theorem lift2_some {f : Iv → Iv → Iv} {a b : Option Iv} {i : Iv} (h : lift2 f a b = some i) :
@@ -231,6 +289,31 @@ theorem lift2_some {f : Iv → Iv → Iv} {a b : Option Iv} {i : Iv} (h : lift2 
   | some x, some y => simp [lift2] at h; exact ⟨x, y, rfl, rfl, h.symm⟩
   | none, _ => simp [lift2] at h
   | some _, none => simp [lift2] at h
+
+/-- A sum of `n` integers between `lo` and `hi` lies between `n * lo` and `n * hi`. -/
+theorem sumVals_bounds {lo hi : Int} : ∀ (xs : List Val) (s : Int), sumVals xs = some s →
+    (∀ v, Val.int v ∈ xs → lo ≤ v ∧ v ≤ hi) →
+    (xs.length : Int) * lo ≤ s ∧ s ≤ (xs.length : Int) * hi := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro s h _
+    simp only [sumVals, Option.some.injEq] at h
+    subst h
+    simp
+  | cons x xs ih =>
+    intro s h hr
+    cases x with
+    | int v =>
+      simp only [sumVals, Option.map_eq_some_iff] at h
+      obtain ⟨t, ht, rfl⟩ := h
+      have hv := hr v (List.mem_cons_self ..)
+      have hxs := ih t ht fun w hw => hr w (List.mem_cons_of_mem _ hw)
+      simp only [List.length_cons, Int.natCast_add, Int.natCast_one, Int.add_mul, Int.one_mul]
+      generalize (xs.length : Int) * lo = a at *
+      generalize (xs.length : Int) * hi = b at *
+      omega
+    | bool _ | text _ | enum _ => simp [sumVals] at h
 
 theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     ∀ (e : Expr) (i : Iv) (v : Int), bound B e = some i → eval ρ e = some (.int v) → i.has v := by
@@ -242,8 +325,52 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     simp only [eval, Option.some.injEq, Val.int.injEq] at he
     subst hb; subst he
     exact ⟨Int.le_refl _, Int.le_refl _⟩
-  | AttrRef a => intro i v hb he; exact hB.1 a i v hb he
-  | ParamRef p => intro i v hb he; exact hB.2 p i v hb he
+  | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
+  | ParamRef p => intro i v hb he; exact hB.param p i v hb he
+  | Count a =>
+    intro i v hb he
+    simp only [bound] at hb
+    simp only [eval, Option.map_eq_some_iff] at he
+    obtain ⟨xs, hxs, hv⟩ := he
+    cases hv
+    exact hB.count a i xs hb hxs
+  | Sum a =>
+    intro i v hb he
+    simp only [bound] at hb
+    obtain ⟨c, e, hc, he', rfl⟩ := lift2_some hb
+    simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at he
+    obtain ⟨xs, hxs, w, hw, hv⟩ := he
+    have hwv : w = v := by injection hv
+    rw [hwv] at hw
+    have hn := hB.count a c xs hc hxs
+    have hs := sumVals_bounds xs v hw (hB.elem a e xs he' hxs)
+    have hlo := mulIv_sound (j := ⟨e.lo, e.lo⟩) (y := e.lo) hn ⟨Int.le_refl _, Int.le_refl _⟩
+    have hhi := mulIv_sound (j := ⟨e.hi, e.hi⟩) (y := e.hi) hn ⟨Int.le_refl _, Int.le_refl _⟩
+    unfold sumIv Iv.has at *
+    simp only at *
+    omega
+  | Length e _ =>
+    intro i v hb he
+    simp only [bound] at hb
+    simp only [eval] at he
+    split at he
+    next s hs =>
+      simp only [Option.some.injEq, Val.int.injEq] at he
+      subst he
+      cases e with
+      | AttrRef a => exact hB.len a i s hb hs
+      | ParamRef p => exact hB.plen p i s hb hs
+      | StringLit s0 =>
+        simp only [lengthBound, Option.some.injEq] at hb
+        simp only [eval, Option.some.injEq, Val.text.injEq] at hs
+        subst hb; subst hs
+        exact ⟨Int.le_refl _, Int.le_refl _⟩
+      | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
+      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ =>
+        simp [lengthBound] at hb
+    next => cases he
+  | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
+    intro i v hb _; simp [bound] at hb
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ =>
     intro i v hb _; simp [bound] at hb
   | Unary op e ih =>
@@ -323,12 +450,17 @@ def setAttr (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
 def setParam (B : Bounds) (p : String) (f : Iv → Iv) : Bounds :=
   { B with param := fun x => if x = p then (B.param p).map f else B.param x }
 
+def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
+  { B with count := fun x => if x = a then (B.count a).map f else B.count x }
+
 /-- One comparison of a variable with a number. -/
 def fact (B : Bounds) (op : BinaryOp) : Expr → Expr → Bounds
   | .AttrRef a, .IntLit k => setAttr B a (narrow op k)
   | .ParamRef p, .IntLit k => setParam B p (narrow op k)
   | .IntLit k, .AttrRef a => setAttr B a (narrow (flip op) k)
   | .IntLit k, .ParamRef p => setParam B p (narrow (flip op) k)
+  | .Count a, .IntLit k => setCount B a (narrow op k)
+  | .IntLit k, .Count a => setCount B a (narrow (flip op) k)
   | _, _ => B
 
 /-- Narrow the bounds by what a true condition establishes: its comparisons of
@@ -340,7 +472,7 @@ def refine (B : Bounds) : Expr → Bounds
 
 theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
-  refine ⟨?_, hB.2⟩
+  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen⟩
   intro x i v hx hv
   simp only [setAttr] at hx
   split at hx
@@ -348,13 +480,13 @@ theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fit
     subst he
     simp only [Option.map_eq_some_iff] at hx
     obtain ⟨j, hj, rfl⟩ := hx
-    exact hf j v hv (hB.1 x j v hj hv)
-  next => exact hB.1 x i v hx hv
+    exact hf j v hv (hB.attr x j v hj hv)
+  next => exact hB.attr x i v hx hv
 
 theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
     Fits (setParam B p f) ρ := by
-  refine ⟨hB.1, ?_⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen⟩
   intro x i v hx hv
   simp only [setParam] at hx
   split at hx
@@ -362,8 +494,22 @@ theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB 
     subst he
     simp only [Option.map_eq_some_iff] at hx
     obtain ⟨j, hj, rfl⟩ := hx
-    exact hf j v hv (hB.2 x j v hj hv)
-  next => exact hB.2 x i v hx hv
+    exact hf j v hv (hB.param x j v hj hv)
+  next => exact hB.param x i v hx hv
+
+theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
+    (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
+    Fits (setCount B a f) ρ := by
+  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen⟩
+  intro x i xs hx hxs
+  simp only [setCount] at hx
+  split at hx
+  next he =>
+    subst he
+    simp only [Option.map_eq_some_iff] at hx
+    obtain ⟨j, hj, rfl⟩ := hx
+    exact hf j xs hxs (hB.count x j xs hj hxs)
+  next => exact hB.count x i xs hx hxs
 
 theorem fact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fits B ρ)
     (h : binop op (eval ρ l) (eval ρ r) = some (.bool true)) : Fits (fact B op l r) ρ := by
@@ -385,6 +531,16 @@ theorem fact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fi
     obtain ⟨y, hy, ht⟩ := binop_intL (k := k) h
     exact setParam_sound hB fun i v hv hi => by
       simp only [eval] at hy; rw [hy] at hv; cases hv; exact narrow_sound hi (flip_sound ht)
+  next a k =>
+    obtain ⟨x, hx, ht⟩ := binop_intR (k := k) h
+    exact setCount_sound hB fun i xs hxs hi => by
+      simp only [eval, hxs, Option.map_some, Option.some.injEq, Val.int.injEq] at hx
+      subst hx; exact narrow_sound hi ht
+  next k a =>
+    obtain ⟨y, hy, ht⟩ := binop_intL (k := k) h
+    exact setCount_sound hB fun i xs hxs hi => by
+      simp only [eval, hxs, Option.map_some, Option.some.injEq, Val.int.injEq] at hy
+      subst hy; exact narrow_sound hi (flip_sound ht)
   next => exact hB
 
 theorem refine_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
@@ -415,7 +571,28 @@ def attrBounds (attrs : List Attribute) (a : Id) : Option Iv :=
 def paramBounds (params : List Parameter) (p : String) : Option Iv :=
   (params.find? (·.name == p)).bind (rangeOf ·.range)
 
-def ctxBounds (Γ : Ctx) : Bounds := ⟨attrBounds Γ.attrs, paramBounds Γ.params⟩
+/-- The number of elements of a list with a stated maximum (`list of at most N`). -/
+def countBounds (attrs : List Attribute) (a : Id) : Option Iv :=
+  (attrs.find? (·.id == a)).bind fun x =>
+    match x.multiplicity.upper with
+    | some n => if n ≠ 1 then some ⟨x.multiplicity.lower, n⟩ else none
+    | none => none
+
+/-- The elements of a list of integers with a range. -/
+def elemBounds (attrs : List Attribute) (a : Id) : Option Iv :=
+  (attrs.find? (·.id == a)).bind fun x =>
+    if x.multiplicity.upper ≠ some 1 then rangeOf x.range else none
+
+/-- The length of a text with a stated maximum (`text of at most N characters`). -/
+def lenBounds (attrs : List Attribute) (a : Id) : Option Iv :=
+  (attrs.find? (·.id == a)).bind fun x => x.length.map (⟨0, ·⟩)
+
+def plenBounds (params : List Parameter) (p : String) : Option Iv :=
+  (params.find? (·.name == p)).bind fun x => x.length.map (⟨0, ·⟩)
+
+def ctxBounds (Γ : Ctx) : Bounds :=
+  ⟨attrBounds Γ.attrs, paramBounds Γ.params, countBounds Γ.attrs, elemBounds Γ.attrs,
+    lenBounds Γ.attrs, plenBounds Γ.params⟩
 
 /-- What holds when a transition's effects run: its condition was true. -/
 def GuardHolds (ρ : Env) : Option Expr → Prop
@@ -432,12 +609,33 @@ theorem refineOpt_sound {B : Bounds} {ρ : Env} {g : Option Expr} (hB : Fits B �
   | none => exact hB
   | some g => exact refine_sound g B hB hg
 
-/-- The intermediate results of an expression: its arithmetic nodes. -/
+/-- The intermediate results of an expression: its arithmetic nodes and its
+aggregates (`the number of`, `the sum of`, `the length of`). The conditions of
+quantifiers are sites of their own (`bodies`). -/
 def arithTerms : Expr → List Expr
   | .Unary op e => (if op = .Neg then [.Unary op e] else []) ++ arithTerms e
   | .Binary op l r =>
     (if op = .Add ∨ op = .Sub ∨ op = .Mul then [.Binary op l r] else [])
       ++ arithTerms l ++ arithTerms r
+  | .Count a => [.Count a]
+  | .Sum a => [.Sum a]
+  | .Length e => [.Length e]
+  | _ => []
+
+/-- The bounds a quantifier's condition sees: its element is named like a
+parameter, within the range of the list's elements. -/
+def bindVar (B : Bounds) (v : String) (a : Id) : Bounds :=
+  { B with param := fun p => if p = v then B.elem a else B.param p,
+           plen := fun p => if p = v then none else B.plen p }
+
+/-- The conditions of the quantifiers in an expression, with their bounds. -/
+def bodies (B : Bounds) : Expr → List (Bounds × Expr)
+  | .Exists v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
+  | .ForAll v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
+  | .Unary _ e => bodies B e
+  | .Length e => bodies B e
+  | .Binary _ l r => bodies B l ++ bodies B r
+  | .Contains l r => bodies B l ++ bodies B r
   | _ => []
 
 /-- An expression that runs: a rule, a condition or a value set by an effect,
@@ -448,12 +646,21 @@ structure Site where
   guard : Option Expr
   expr : Expr
 
-def sites (m : Model) : List Site :=
+def baseSites (m : Model) : List Site :=
   (classInvariants m).map (fun p => ⟨p.2.id, ctxBounds (classCtx m p.1 []), none, p.2.expr⟩)
   ++ (classTransitions m).filterMap (fun p =>
       p.2.guard.map fun g => ⟨p.2.id, ctxBounds (transitionCtx m p), none, g⟩)
   ++ (classAssignments m).map (fun q =>
       ⟨q.2.1.id, ctxBounds (transitionCtx m (q.1, q.2.1)), q.2.1.guard, q.2.2.value⟩)
+  ++ (classTransitions m).flatMap (fun p =>
+      p.2.updates.toList.filterMap fun u =>
+        u.value.map fun e => ⟨p.2.id, ctxBounds (transitionCtx m p), p.2.guard, e⟩)
+
+/-- A site, and the conditions of its quantifiers as sites of their own. -/
+def withBodies (s : Site) : List Site :=
+  s :: (bodies s.bounds s.expr).map fun p => ⟨s.element, p.1, none, p.2⟩
+
+def sites (m : Model) : List Site := (baseSites m).flatMap withBodies
 
 def eventParams (m : Model) : List (Transition × Parameter) :=
   (classTransitions m).flatMap fun p => p.2.event.params.toList.map (p.2, ·)
@@ -560,8 +767,9 @@ def initialOk (m : Model) (a : Attribute) : Option Diagnostic :=
   | none => none
   | some e => initialCheck m a e
 
-def effectCheck (Γ : Ctx) (t : Transition) (a : Assignment) (r : Range) : Option Diagnostic :=
-  let what := s!"the {words (lastSegment a.target)}"
+/-- `what` names the value in messages: "the total", "a value added to the readings". -/
+def effectCheck (what : String) (Γ : Ctx) (t : Transition) (a : Assignment) (r : Range) :
+    Option Diagnostic :=
   match bound (refineOpt (ctxBounds Γ) t.guard) a.value with
   | none => some (err t.id "R.EffectRange"
       s!"cannot show that {what} stays within its range ({rangeText r}): the value uses a number without a range"
@@ -576,22 +784,30 @@ def effectOk (m : Model) (q : Class × Transition × Assignment) : Option Diagno
   let Γ := transitionCtx m (q.1, q.2.1)
   match targetRange Γ q.2.2.target with
   | none => none
-  | some r => effectCheck Γ q.2.1 q.2.2 r
+  | some r => effectCheck s!"the {words (lastSegment q.2.2.target)}" Γ q.2.1 q.2.2 r
 
 def fitsInt32 (B : Bounds) (n : Expr) : Bool :=
   match bound B n with
   | some i => decide (i.within int32)
   | none => true
 
+/-- The diagnostic for a term that may leave 32-bit integers. -/
+def overflowDiag (element : Id) (n : Expr) (i : Iv) : Diagnostic :=
+  match n with
+  | .Count _ | .Sum _ | .Length _ =>
+    err element "R.Aggregate"
+      s!"a count, sum or length may reach {num i.lo} to {num i.hi}, beyond 32-bit integers (from negative 2147483648 to 2147483647)"
+      "lower the list's maximum (\"list of at most N\"), the range of its elements, or the text's length"
+  | _ =>
+    err element "R.Overflow"
+      s!"a calculation may reach {num i.lo} to {num i.hi}, beyond 32-bit integers (from negative 2147483648 to 2147483647)"
+      "narrow the ranges of the values it uses, or split the calculation"
+
 def overflowOk (s : Site) : Option Diagnostic :=
   let B := refineOpt s.bounds s.guard
   match (arithTerms s.expr).find? (fun n => !fitsInt32 B n) with
   | none => none
-  | some n =>
-    let i := (bound B n).getD ⟨0, 0⟩
-    some (err s.element "R.Overflow"
-      s!"a calculation may reach {num i.lo} to {num i.hi}, beyond 32-bit integers (from negative 2147483648 to 2147483647)"
-      "narrow the ranges of the values it uses, or split the calculation")
+  | some n => some (overflowDiag s.element n ((bound B n).getD ⟨0, 0⟩))
 
 def check (m : Model) : List Diagnostic :=
   report (allAttrs m) rangeOk
@@ -636,13 +852,12 @@ theorem initialCheck_sound {m : Model} {a : Attribute} {e : Expr} (h : initialCh
           · assumption
           · cases h
 
-theorem effectCheck_sound {Γ : Ctx} {t : Transition} {a : Assignment} {r : Range}
-    (h : effectCheck Γ t a r = none) :
+theorem effectCheck_sound {w : String} {Γ : Ctx} {t : Transition} {a : Assignment} {r : Range}
+    (h : effectCheck w Γ t a r = none) :
     ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
       ∀ v, eval ρ a.value = some (.int v) → (ofRange r).has v := by
   intro ρ hB hg v hv
   unfold effectCheck at h
-  simp only at h
   split at h
   · cases h
   next i hi =>

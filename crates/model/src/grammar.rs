@@ -334,19 +334,31 @@ fn common_rules() -> Vec<(&'static str, G)> {
             "multiplicity",
             alt(vec![
                 lit("optional"),
-                phrase("list of"),
+                seq(vec![
+                    phrase("list of"),
+                    opt(seq(vec![phrase("at most"), r("NUMBER")])),
+                ]),
                 phrase("one or more"),
             ]),
         ),
         (
             "typename",
             alt(vec![
-                lit("text"),
+                seq(vec![lit("text"), opt(r("text_length"))]),
                 lit("integer"),
                 lit("decimal"),
                 lit("boolean"),
                 lit("identifier"),
                 r("UPPER"),
+            ]),
+        ),
+        (
+            "text_length",
+            seq(vec![
+                lit("of"),
+                phrase("at most"),
+                r("NUMBER"),
+                lit("characters"),
             ]),
         ),
         (
@@ -440,12 +452,22 @@ fn common_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "effect",
-            seq(vec![
-                lit("set"),
-                lit("the"),
-                r("name"),
-                lit("to"),
-                r("value"),
+            alt(vec![
+                seq(vec![
+                    lit("set"),
+                    lit("the"),
+                    r("name"),
+                    lit("to"),
+                    r("value"),
+                ]),
+                seq(vec![
+                    lit("add"),
+                    r("value"),
+                    lit("to"),
+                    lit("the"),
+                    r("name"),
+                ]),
+                seq(vec![lit("clear"), lit("the"), r("name")]),
             ]),
         ),
         (
@@ -483,6 +505,23 @@ fn common_rules() -> Vec<(&'static str, G)> {
         (
             "clause",
             alt(vec![
+                seq(vec![
+                    phrase("there is"),
+                    r("small_article"),
+                    r("name"),
+                    phrase("of the"),
+                    r("name"),
+                    phrase("such that"),
+                    r("condition"),
+                ]),
+                seq(vec![
+                    phrase("for each"),
+                    r("name"),
+                    phrase("of the"),
+                    r("name"),
+                    lit(","),
+                    r("condition"),
+                ]),
                 seq(vec![lit("not"), lit("("), r("condition"), lit(")")]),
                 seq(vec![lit("("), r("condition"), lit(")")]),
                 r("comparison"),
@@ -490,7 +529,10 @@ fn common_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "comparison",
-            seq(vec![r("value"), lit("is"), r("relation"), r("value")]),
+            alt(vec![
+                seq(vec![r("value"), lit("is"), r("relation"), r("value")]),
+                seq(vec![r("value"), lit("contains"), r("value")]),
+            ]),
         ),
         (
             "relation",
@@ -526,6 +568,9 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 lit("false"),
                 seq(vec![lit("negative"), r("factor")]),
                 r("UPPER"),
+                seq(vec![phrase("the number of the"), r("name")]),
+                seq(vec![phrase("the sum of the"), r("name")]),
+                seq(vec![phrase("the length of"), r("factor")]),
                 seq(vec![lit("the"), r("name")]),
                 seq(vec![lit("("), r("value"), lit(")")]),
             ]),

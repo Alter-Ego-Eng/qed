@@ -1,0 +1,51 @@
+[
+  {
+    "element": "Logger.big",
+    "hint": "narrow the ranges of the values it uses, or split the calculation",
+    "message": "a calculation may reach 0 to 10000000000, beyond 32-bit integers (from negative 2147483648 to 2147483647)",
+    "rule": "R.Overflow",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.Life[Idle->Idle on sum]",
+    "hint": "lower the list's maximum (\"list of at most N\"), the range of its elements, or the text's length",
+    "message": "a count, sum or length may reach 0 to 10000000000, beyond 32-bit integers (from negative 2147483648 to 2147483647)",
+    "rule": "R.Aggregate",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.Life[Idle->Idle on record]",
+    "hint": "add a value of type integer",
+    "message": "cannot add a text to the readings (a list of integer)",
+    "rule": "E.UpdateType",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.Life[Idle->Idle on push]",
+    "hint": "add a condition such as \"if the number of the small is less than 4\"",
+    "message": "adding to the small may exceed its maximum of 4 values: it may already hold 4",
+    "rule": "R.ListFull",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.Life[Idle->Idle on push]",
+    "hint": "add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter",
+    "message": "a value added to the small may become anything from 0 to 20, outside its range (from 0 to 10)",
+    "rule": "R.EffectRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.Life[Idle->Idle on rename]",
+    "hint": "set a text with a stated length no longer than the attribute's, or a shorter literal",
+    "message": "the label holds at most 5 characters, but the text set to it may have 9",
+    "rule": "R.TextLength",
+    "severity": "Error"
+  },
+  {
+    "element": "Logger.label",
+    "hint": "choose a shorter initial text",
+    "message": "the initial value of the label has 12 characters, more than its 5",
+    "rule": "R.TextLength",
+    "severity": "Error"
+  }
+]
