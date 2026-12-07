@@ -22,12 +22,42 @@ message and a deterministic fix hint:
 }
 ```
 
-`qed check FILE --json` prints the list as JSON; without `--json` it prints:
+### Locations and formats
 
-```text
-error[SM.Reachable] Order.Lifecycle.Archived: state Archived cannot be reached from the initial state
-  hint: add a transition that ends in Archived, or remove the state
-```
+For a `.tuml` model, and for `qed apply`, each diagnostic also points at the
+place where its element is written: the name that introduces it, such as the
+attribute's name, the state in the states line, the transition's line or the
+rule's head. An element added or replaced by a patch points into the patch.
+For IR JSON input there is no location.
+
+`qed check FILE [--format text|json|markdown]` (and `qed apply … --format F`):
+
+- `text` (default), compiler style, so editors can jump to the line:
+
+  ```text
+  shop.tuml:11:38: error[SM.Reachable] Order.Lifecycle.Archived: state Archived cannot be reached from the initial state
+    hint: add a transition that ends in Archived, or remove the state
+  ```
+
+- `json` (or `--json`): the list above, each item with a `location`
+  (`{"column", "file", "line"}`, or `null`).
+- `markdown`: a section per diagnostic, quoting the offending line (for a rule,
+  its head and condition) in a `tuml` block, then the message and the fix. It
+  suits pull-request comments and LLM prompts:
+
+  ````markdown
+  ## 1. Error SM.Reachable: `Order.Lifecycle.Archived`
+
+  `shop.tuml`, line 11:
+
+  ```tuml
+    - states: Draft (initial), Placed, Archived (final)
+  ```
+
+  state Archived cannot be reached from the initial state.
+
+  **Fix:** add a transition that ends in Archived, or remove the state.
+  ````
 
 Ordering and cascades:
 

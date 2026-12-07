@@ -6,6 +6,7 @@
 //! `parse(print(m)) == m` for every model `parse` can produce.
 
 mod lexer;
+mod locate;
 pub mod names;
 mod patch;
 mod print;
@@ -15,6 +16,7 @@ mod syntax;
 use std::fmt;
 
 pub use lexer::Pos;
+pub use locate::SourceMap;
 
 use crate::ir::Model;
 
@@ -64,6 +66,22 @@ pub fn apply(model_text: &str, patch_text: &str) -> Result<Model, Error> {
     let doc = syntax::parse(&lexer::tokenize(model_text)?)?;
     let patch = syntax::parse_patch(&lexer::tokenize_in(patch_text, true)?)?;
     resolve::resolve(&patch::apply(doc, &patch)?)
+}
+
+/// Parse `.tuml` text, and also return the position of every element.
+pub fn parse_located(text: &str) -> Result<(Model, SourceMap), Error> {
+    let doc = syntax::parse(&lexer::tokenize(text)?)?;
+    Ok((resolve::resolve(&doc)?, locate::positions(&doc)))
+}
+
+/// Apply a patch, and also return the position of every element of the
+/// result: in the patch (`pos.patch`) for elements the patch wrote, in the
+/// model otherwise.
+pub fn apply_located(model_text: &str, patch_text: &str) -> Result<(Model, SourceMap), Error> {
+    let doc = syntax::parse(&lexer::tokenize(model_text)?)?;
+    let patch = syntax::parse_patch(&lexer::tokenize_in(patch_text, true)?)?;
+    let doc = patch::apply(doc, &patch)?;
+    Ok((resolve::resolve(&doc)?, locate::positions(&doc)))
 }
 
 /// Print an IR model in canonical `.tuml` form.

@@ -1,0 +1,83 @@
+//! Source positions of model elements, keyed by IR identifier, so gate
+//! diagnostics (which name elements) can point at a line of the `.tuml` text,
+//! or of the patch that introduced the element.
+//!
+//! The identifiers are computed exactly as the resolver computes them; a test
+//! checks that every element of the example models has a position.
+
+use std::collections::BTreeMap;
+
+use super::lexer::Pos;
+use super::names::camel;
+use super::syntax::{Decl, Document};
+
+/// Element identifier to the position of the name that introduces it.
+pub type SourceMap = BTreeMap<String, Pos>;
+
+pub fn positions(doc: &Document) -> SourceMap {
+    let mut map = SourceMap::new();
+    let mut put = |id: String, pos: Pos| {
+        map.entry(id).or_insert(pos);
+    };
+    put(doc.name.text.clone(), doc.name.pos);
+    for decl in &doc.decls {
+        match decl {
+            Decl::Enum { name, literals, .. } => {
+                put(name.text.clone(), name.pos);
+                for l in literals {
+                    put(format!("{}.{}", name.text, l.name.text), l.name.pos);
+                }
+            }
+            Decl::Class { name, attrs, .. } => {
+                put(name.text.clone(), name.pos);
+                for a in attrs {
+                    put(
+                        format!("{}.{}", name.text, camel(&a.name.words)),
+                        a.name.pos,
+                    );
+                }
+            }
+            Decl::Rule {
+                name,
+                name_pos,
+                context,
+                ..
+            } => {
+                let words: Vec<String> = name.split(' ').map(str::to_string).collect();
+                put(format!("{}.{}", context.text, camel(&words)), *name_pos);
+            }
+            Decl::StateMachine {
+                name,
+                context,
+                states,
+                transitions,
+                ..
+            } => {
+                let sm = format!("{}.{}", context.text, name.text);
+                put(sm.clone(), name.pos);
+                for s in states {
+                    put(format!("{sm}.{}", s.name.text), s.name.pos);
+                }
+                for t in transitions {
+                    let id = format!(
+                        "{sm}[{}->{} on {}]",
+                        t.source.text,
+                        t.target.text,
+                        camel(&t.event.words)
+                    );
+                    put(id, t.pos);
+                }
+            }
+            Decl::Association { name, ends, .. } => {
+                put(name.text.clone(), name.pos);
+                for e in ends {
+                    put(
+                        format!("{}.{}", name.text, camel(&e.name.words)),
+                        e.name.pos,
+                    );
+                }
+            }
+        }
+    }
+    map
+}

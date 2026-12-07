@@ -84,26 +84,28 @@ qed: the model passes the gate
 
 Now break the meaning, not the grammar. Add a state `Shipped` to the states
 line, add the lines `on cancel, Placed becomes Draft` and `on reopen, Cancelled
-becomes Draft`, and write the rule as `the total is at least "zero"`. Every
+becomes Draft` at the end of the state machine, and write the rule as `the total is at least "zero"`. Every
 sentence still parses, but the gate reports every problem at once, each with
 a fix:
 
 ```text
-error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state
+shop.tuml:15:63: error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state
   hint: add a transition that ends in Shipped, or remove the state
-error[SM.FinalNoExit] Order.Lifecycle[Cancelled->Draft on reopen]: "on reopen, Cancelled becomes Draft" leaves the final state Cancelled
+shop.tuml:20:3: error[SM.FinalNoExit] Order.Lifecycle[Cancelled->Draft on reopen]: "on reopen, Cancelled becomes Draft" leaves the final state Cancelled
   hint: remove the transition, or make its source state not final
-error[SM.Deterministic] Order.Lifecycle[Placed->Cancelled on cancel]: "on cancel, Placed becomes Cancelled" has no "if" condition, but another transition from Placed on cancel competes with it
+shop.tuml:18:3: error[SM.Deterministic] Order.Lifecycle[Placed->Cancelled on cancel]: "on cancel, Placed becomes Cancelled" has no "if" condition, but another transition from Placed on cancel competes with it
   hint: add an "if" condition to one of them, or merge them
-error[SM.Deterministic] Order.Lifecycle[Placed->Draft on cancel]: "on cancel, Placed becomes Draft" has no "if" condition, but another transition from Placed on cancel competes with it
+shop.tuml:19:3: error[SM.Deterministic] Order.Lifecycle[Placed->Draft on cancel]: "on cancel, Placed becomes Draft" has no "if" condition, but another transition from Placed on cancel competes with it
   hint: add an "if" condition to one of them, or merge them
-error[E.RuleType] Order.nonNegativeTotal: rule "non negative total" is not a true/false condition: "is at least" cannot combine decimal and text
+shop.tuml:11:6: error[E.RuleType] Order.nonNegativeTotal: rule "non negative total" is not a true/false condition: "is at least" cannot combine decimal and text
   hint: compare values with "is equal to", "is at least", ... and combine conditions with "and"/"or"
 5 errors
 ```
 
-`qed check shop.tuml --json` gives the same list as JSON, which is what an LLM
-receives to repair its change. The rules are listed in the
+Each problem starts with the file, line and column of the element it is
+about, so editors can jump to it. `qed check shop.tuml --format markdown`
+gives the same list with each offending line quoted. `--json` gives it as
+JSON, which is what an LLM receives to repair its change. The rules are listed in the
 [diagnostics reference](../reference/diagnostics.md).
 
 ## 6. Change it with a patch

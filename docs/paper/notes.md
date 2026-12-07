@@ -64,13 +64,14 @@ that qed can fill:
 | 2026-12-07 | Descriptions on every element as `>` lines, verbatim Markdown, a black box for the gate and generators (comments, SQL `COMMENT`, tooltips) through escaping helpers | UML comments; being readable by people is a goal; free text must never inject code into targets |
 | 2026-12-07 | `qed context --detail structure\|summary\|full` | The model (plus requirements and platform settings later) is the whole LLM context; fewer tokens when descriptions are not needed |
 | 2026-12-07 | Review diffs are element by element (keyed by IR identifier), shown in the language itself, with Mermaid class/state diagrams before and after; projections are read-only and deterministic; model text is escaped for Mermaid and Markdown | People review models, not generated code; a diff in the reader's own words; a diagram must never be broken or injectable |
+| 2026-12-07 | Diagnostics keep model-level element IDs from Lean; the harness adds source locations from a source map computed on the syntax tree (into the patch for patched elements), with text/JSON/Markdown formats | Lean stays independent of concrete syntax; repair needs the exact place; the Markdown form quotes the offending sentence |
 | 2026-12-07 | qed is stricter than UML on conflicting transitions (UML 2.5.1 §14.2.3.9.3 leaves the choice open) | Generated code must not depend on an arbitrary choice |
 
 ## Experiments to run
 
 - token counts: the `.tuml` model versus the generated code, per cartridge
 - syntax errors with and without constrained decoding (open-weights and hosted)
-- round trips: all diagnostics versus first only; with and without hints; with and without cascade suppression
+- round trips: all diagnostics versus first only; with and without hints; with and without cascade suppression; JSON versus Markdown with quoted source lines
 - plain versus Markdown-decorated output from unconstrained LLMs: syntax errors, repair rounds, tokens
 - vocabulary-aware patch grammar versus free grammar: rate of out-of-vocabulary removal/replacement targets
 - gate latency per round (`qed check` wall time) versus model size

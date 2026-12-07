@@ -2,11 +2,14 @@
 
 use std::process::ExitCode;
 
+mod report;
+
 use qed_model::{
     canonical,
     ir::{Diagnostic, Model, Severity},
     tuml,
 };
+use report::{Format, Sources};
 
 const USAGE: &str = "\
 usage:
@@ -18,9 +21,11 @@ usage:
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
   qed gen PROFILE [--check] generate artifacts for profiles/PROFILE.toml
                             (--check: fail if committed output differs)
-  qed check FILE [--json]   run the Lean verification gate on a model
-                            (.tuml or IR JSON); exit 1 if any error
-  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json] [--review FILE.md]
+  qed check FILE [--format text|json|markdown]
+                            run the Lean verification gate on a model
+                            (.tuml or IR JSON); exit 1 if any error. Each
+                            problem points at its line (--json = --format json)
+  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
                             the patched model instead of writing it;
@@ -51,8 +56,8 @@ fn main() -> ExitCode {
         ["ir", "compact", file] => ir_compact(file),
         ["gen", profile] => generate(profile, false),
         ["gen", profile, "--check"] => generate(profile, true),
-        ["apply", model, patch, flags @ ..] => match apply_flags(flags) {
-            Some((dry_run, json, review)) => apply(model, patch, dry_run, json, review),
+        ["apply", model, patch, flags @ ..] => match parse_flags(flags) {
+            Some(f) => apply(model, patch, f),
             None => {
                 eprint!("{USAGE}");
                 return ExitCode::from(2);
@@ -64,8 +69,17 @@ fn main() -> ExitCode {
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["context", file] => context(file, "full"),
         ["context", file, "--detail", level] => context(file, level),
-        ["check", file] => check(file, false),
-        ["check", file, "--json"] => check(file, true),
+        ["check", file, flags @ ..] => match parse_flags(flags) {
+            Some(Flags {
+                dry_run: false,
+                review: None,
+                format,
+            }) => check(file, format),
+            _ => {
+                eprint!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        },
         ["schema"] => canonical::ir_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
@@ -239,17 +253,31 @@ fn load_model(file: &str) -> Result<Model> {
     }
 }
 
-fn check(file: &str, json: bool) -> Result<()> {
-    let diagnostics = run_gate(&load_model(file)?)?;
-    report(&diagnostics, json)
+fn check(file: &str, format: Format) -> Result<()> {
+    if file.ends_with(".tuml") {
+        let text = std::fs::read_to_string(file)?;
+        let (model, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
+        let sources = Sources {
+            model: Some((file, &text)),
+            patch: None,
+            map: Some(&map),
+        };
+        report(&run_gate(&model)?, &sources, format)
+    } else {
+        report(&run_gate(&load_model(file)?)?, &Sources::default(), format)
+    }
 }
 
 /// Print diagnostics; `Rejected` if any is an error.
-fn report(diagnostics: &[Diagnostic], json: bool) -> Result<()> {
-    if json {
-        println!("{}", serde_json::to_string_pretty(diagnostics)?);
-    } else {
-        print!("{}", render(diagnostics));
+fn report(diagnostics: &[Diagnostic], sources: &Sources<'_>, format: Format) -> Result<()> {
+    let locations: Vec<_> = diagnostics.iter().map(|d| sources.locate(d)).collect();
+    match format {
+        Format::Text => print!("{}", report::text(diagnostics, &locations)),
+        Format::Json => println!(
+            "{}",
+            serde_json::to_string_pretty(&report::json(diagnostics, &locations))?
+        ),
+        Format::Markdown => print!("{}", report::markdown(diagnostics, &locations)),
     }
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
         return Err(Rejected.into());
@@ -258,19 +286,31 @@ fn report(diagnostics: &[Diagnostic], json: bool) -> Result<()> {
 }
 
 /// Apply a patch, then run the gate; write the canonical model only if both succeed.
-/// `--dry-run`, `--json` and `--review FILE`, in any order.
-fn apply_flags<'a>(flags: &[&'a str]) -> Option<(bool, bool, Option<&'a str>)> {
-    let (mut dry_run, mut json, mut review) = (false, false, None);
+/// Options of `check` and `apply`, in any order: `--dry-run`, `--review FILE`,
+/// `--json` (the same as `--format json`), `--format text|json|markdown`.
+struct Flags<'a> {
+    dry_run: bool,
+    review: Option<&'a str>,
+    format: Format,
+}
+
+fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
+    let mut out = Flags {
+        dry_run: false,
+        review: None,
+        format: Format::Text,
+    };
     let mut it = flags.iter();
     while let Some(f) = it.next() {
         match *f {
-            "--dry-run" => dry_run = true,
-            "--json" => json = true,
-            "--review" => review = Some(*it.next()?),
+            "--dry-run" => out.dry_run = true,
+            "--json" => out.format = Format::Json,
+            "--format" => out.format = Format::parse(it.next()?)?,
+            "--review" => out.review = Some(*it.next()?),
             _ => return None,
         }
     }
-    Some((dry_run, json, review))
+    Some(out)
 }
 
 fn render_page(file: &str) -> Result<()> {
@@ -292,39 +332,38 @@ fn diff(old: &str, new: &str, json: bool) -> Result<()> {
     Ok(())
 }
 
-fn apply(
-    model_file: &str,
-    patch_file: &str,
-    dry_run: bool,
-    json: bool,
-    review: Option<&str>,
-) -> Result<()> {
+fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
     let model_text = std::fs::read_to_string(model_file)?;
     let patch_text = std::fs::read_to_string(patch_file)?;
-    let model = tuml::apply(&model_text, &patch_text).map_err(|e| {
+    let (model, map) = tuml::apply_located(&model_text, &patch_text).map_err(|e| {
         let file = if e.pos.patch { patch_file } else { model_file };
         format!("{file}: {e}")
     })?;
     let diagnostics = run_gate(&model)?;
+    let sources = Sources {
+        model: Some((model_file, &model_text)),
+        patch: Some((patch_file, &patch_text)),
+        map: Some(&map),
+    };
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
         eprintln!("qed: the patched model does not pass the gate; {model_file} is unchanged");
-        return report(&diagnostics, json);
+        return report(&diagnostics, &sources, flags.format);
     }
-    if let Some(page) = review {
+    if let Some(page) = flags.review {
         let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
         std::fs::write(page, format!("{}\n", qed_review::review(&before, &model)?))?;
     }
     let text = tuml::print(&model)?;
-    if dry_run {
+    if flags.dry_run {
         print!("{text}");
     } else {
         std::fs::write(model_file, text)?;
-        if !json {
+        if flags.format == Format::Text {
             println!("qed: patch applied; the model passes the gate");
         }
     }
-    if json {
-        println!("{}", serde_json::to_string_pretty(&diagnostics)?);
+    if flags.format != Format::Text {
+        report(&diagnostics, &sources, flags.format)?;
     }
     Ok(())
 }
@@ -346,31 +385,6 @@ fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
     }
     let stdout = String::from_utf8(output.stdout)?;
     Ok(serde_json::from_str(&stdout)?)
-}
-
-/// Human-readable report: one block per diagnostic, then a summary line.
-fn render(diagnostics: &[Diagnostic]) -> String {
-    let mut out = String::new();
-    for d in diagnostics {
-        let level = match d.severity {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-        };
-        out += &format!("{level}[{}] {}: {}\n", d.rule, d.element, d.message);
-        if let Some(h) = &d.hint {
-            out += &format!("  hint: {h}\n");
-        }
-    }
-    let errors = diagnostics
-        .iter()
-        .filter(|d| d.severity == Severity::Error)
-        .count();
-    out += &match errors {
-        0 => "qed: the model passes the gate\n".to_string(),
-        1 => "1 error\n".to_string(),
-        n => format!("{n} errors\n"),
-    };
-    out
 }
 
 fn context(file: &str, level: &str) -> Result<()> {
@@ -413,42 +427,4 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
     };
     print!("{text}");
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn diag(severity: Severity, hint: Option<&str>) -> Diagnostic {
-        Diagnostic {
-            element: "Order.Lifecycle.Shipped".into(),
-            rule: "SM.Reachable".into(),
-            severity,
-            message: "state Shipped cannot be reached from the initial state".into(),
-            hint: hint.map(Into::into),
-        }
-    }
-
-    #[test]
-    fn renders_clean_model() {
-        assert_eq!(render(&[]), "qed: the model passes the gate\n");
-    }
-
-    #[test]
-    fn renders_errors_with_hints_and_counts_only_errors() {
-        let out = render(&[
-            diag(
-                Severity::Error,
-                Some("add a transition that ends in Shipped"),
-            ),
-            diag(Severity::Warning, None),
-        ]);
-        assert_eq!(
-            out,
-            "error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n  \
-             hint: add a transition that ends in Shipped\n\
-             warning[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n\
-             1 error\n"
-        );
-    }
 }

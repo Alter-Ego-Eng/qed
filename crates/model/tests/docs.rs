@@ -34,8 +34,14 @@ fn blocks(lang: &str) -> Vec<(String, String)> {
     for file in files {
         let text = std::fs::read_to_string(&file).unwrap();
         let mut lines = text.lines().enumerate();
+        // Blocks nested in a ```` fence are examples of output, not models.
+        let mut nested = false;
         while let Some((start, line)) = lines.next() {
-            if line.trim() != fence {
+            if line.trim().starts_with("````") {
+                nested = !nested;
+                continue;
+            }
+            if nested || line.trim() != fence {
                 continue;
             }
             let mut block = String::new();

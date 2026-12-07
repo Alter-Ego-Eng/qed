@@ -14,7 +14,9 @@ def grammar(start, *extra):
 
 def blocks(lang):
     for path in ["README.md", *glob.glob("docs/**/*.md", recursive=True)]:
-        for i, m in enumerate(re.finditer(rf"```{lang}\n(.*?)```", open(path).read(), re.S)):
+        # Blocks nested in a ```` fence are examples of output, not models.
+        text = re.sub(r"````.*?````", "", open(path).read(), flags=re.S)
+        for i, m in enumerate(re.finditer(rf"^```{lang}\n(.*?)```", text, re.S | re.M)):
             yield f"{path} block {i + 1}", m.group(1)
 
 status = 0

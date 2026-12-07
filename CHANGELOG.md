@@ -37,6 +37,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`qed_cartridge_api::doc`).
 - `qed context MODEL --detail structure|summary|full`: the model as an LLM
   should see it, with no descriptions, their first sentence, or all of them.
+- Gate diagnostics carry source locations: `file:line:column` of the element
+  in the model, or in the patch that wrote it (`tuml::parse_located`,
+  `tuml::apply_located`). `qed check` and `qed apply` take
+  `--format text|json|markdown`; the Markdown report quotes the offending
+  line (a rule with its condition).
 - Review projections (`qed-review` crate), as Markdown pages with Mermaid diagrams:
   - `qed render MODEL`: a documentation page with a class diagram,
     description tooltips, state diagrams and every description;

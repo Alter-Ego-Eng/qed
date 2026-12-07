@@ -1,0 +1,254 @@
+//! Gate diagnostics for people and LLMs: plain text (compiler style, with
+//! `file:line:column`), JSON, or Markdown with the offending source line.
+
+use qed_model::ir::{Diagnostic, Severity};
+use qed_model::tuml::SourceMap;
+use serde_json::{Value, json};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Text,
+    Json,
+    Markdown,
+}
+
+impl Format {
+    pub fn parse(s: &str) -> Option<Format> {
+        match s {
+            "text" => Some(Format::Text),
+            "json" => Some(Format::Json),
+            "markdown" => Some(Format::Markdown),
+            _ => None,
+        }
+    }
+}
+
+/// Where a diagnostic's element is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Location {
+    pub file: String,
+    pub line: u32,
+    pub column: u32,
+    /// The source line (for a rule, with its condition), as written.
+    pub source: String,
+}
+
+/// The texts diagnostics can point into: the model, and the patch if any.
+#[derive(Default)]
+pub struct Sources<'a> {
+    pub model: Option<(&'a str, &'a str)>,
+    pub patch: Option<(&'a str, &'a str)>,
+    pub map: Option<&'a SourceMap>,
+}
+
+impl Sources<'_> {
+    pub fn locate(&self, d: &Diagnostic) -> Option<Location> {
+        let pos = self.map?.get(&d.element)?;
+        let (file, text) = if pos.patch { self.patch? } else { self.model? };
+        // The element's line; a rule head brings its condition, up to the
+        // line that ends with ".".
+        let mut lines = text.lines().skip(pos.line.checked_sub(1)? as usize);
+        let mut source = lines.next()?.to_string();
+        if source.trim_start().starts_with("Rule ") && source.trim_end().ends_with(':') {
+            for l in lines {
+                source.push('\n');
+                source.push_str(l);
+                if l.trim_end().ends_with('.') {
+                    break;
+                }
+            }
+        }
+        Some(Location {
+            file: file.to_string(),
+            line: pos.line,
+            column: pos.column,
+            source,
+        })
+    }
+}
+
+fn level(d: &Diagnostic) -> &'static str {
+    match d.severity {
+        Severity::Error => "error",
+        Severity::Warning => "warning",
+    }
+}
+
+fn errors(diagnostics: &[Diagnostic]) -> usize {
+    diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .count()
+}
+
+fn plural(n: usize, word: &str) -> String {
+    if n == 1 {
+        format!("1 {word}")
+    } else {
+        format!("{n} {word}s")
+    }
+}
+
+/// One block per diagnostic, then a summary line.
+pub fn text(diagnostics: &[Diagnostic], locations: &[Option<Location>]) -> String {
+    let mut out = String::new();
+    for (d, loc) in diagnostics.iter().zip(locations) {
+        if let Some(l) = loc {
+            out += &format!("{}:{}:{}: ", l.file, l.line, l.column);
+        }
+        out += &format!("{}[{}] {}: {}\n", level(d), d.rule, d.element, d.message);
+        if let Some(h) = &d.hint {
+            out += &format!("  hint: {h}\n");
+        }
+    }
+    out += &match errors(diagnostics) {
+        0 => "qed: the model passes the gate\n".to_string(),
+        n => format!("{}\n", plural(n, "error")),
+    };
+    out
+}
+
+/// The diagnostics with a `location` (or null) each.
+pub fn json(diagnostics: &[Diagnostic], locations: &[Option<Location>]) -> Value {
+    Value::Array(
+        diagnostics
+            .iter()
+            .zip(locations)
+            .map(|(d, loc)| {
+                let mut v = serde_json::to_value(d).expect("diagnostics serialize");
+                v["location"] = loc.as_ref().map_or(
+                    Value::Null,
+                    |l| json!({"file": l.file, "line": l.line, "column": l.column}),
+                );
+                v
+            })
+            .collect(),
+    )
+}
+
+/// A Markdown report: a section per diagnostic, with the source line.
+pub fn markdown(diagnostics: &[Diagnostic], locations: &[Option<Location>]) -> String {
+    let n = errors(diagnostics);
+    let mut out = if n == 0 {
+        "# qed check: the model passes the gate\n".to_string()
+    } else {
+        format!("# qed check: {}\n", plural(n, "error"))
+    };
+    for (i, (d, loc)) in diagnostics.iter().zip(locations).enumerate() {
+        let level = if d.severity == Severity::Error {
+            "Error"
+        } else {
+            "Warning"
+        };
+        out += &format!("\n## {}. {level} {}: `{}`\n\n", i + 1, d.rule, d.element);
+        if let Some(l) = loc {
+            let fence = if l.source.contains("```") {
+                "~~~"
+            } else {
+                "```"
+            };
+            out += &format!(
+                "`{}`, line {}:\n\n{fence}tuml\n{}\n{fence}\n\n",
+                l.file, l.line, l.source
+            );
+        }
+        out += &format!("{}.\n", d.message.trim_end_matches('.'));
+        if let Some(h) = &d.hint {
+            out += &format!("\n**Fix:** {h}.\n", h = h.trim_end_matches('.'));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qed_model::tuml::Pos;
+
+    fn diag(severity: Severity, hint: Option<&str>) -> Diagnostic {
+        Diagnostic {
+            element: "Order.Lifecycle.Shipped".into(),
+            rule: "SM.Reachable".into(),
+            severity,
+            message: "state Shipped cannot be reached from the initial state".into(),
+            hint: hint.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn renders_clean_model() {
+        assert_eq!(text(&[], &[]), "qed: the model passes the gate\n");
+    }
+
+    #[test]
+    fn renders_errors_with_hints_and_counts_only_errors() {
+        let out = text(
+            &[
+                diag(
+                    Severity::Error,
+                    Some("add a transition that ends in Shipped"),
+                ),
+                diag(Severity::Warning, None),
+            ],
+            &[None, None],
+        );
+        assert_eq!(
+            out,
+            "error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n  \
+             hint: add a transition that ends in Shipped\n\
+             warning[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n\
+             1 error\n"
+        );
+    }
+
+    fn located() -> (Vec<Diagnostic>, Vec<Option<Location>>) {
+        let model = "Model M, version 1.\n\nState machine L for an Order:\n  - states: Draft (initial), Shipped\n";
+        let map = SourceMap::from([(
+            "Order.Lifecycle.Shipped".to_string(),
+            Pos {
+                line: 4,
+                column: 30,
+                patch: false,
+            },
+        )]);
+        let sources = Sources {
+            model: Some(("m.tuml", model)),
+            patch: None,
+            map: Some(&map),
+        };
+        let d = diag(
+            Severity::Error,
+            Some("add a transition that ends in Shipped"),
+        );
+        let loc = sources.locate(&d);
+        (vec![d], vec![loc])
+    }
+
+    #[test]
+    fn located_text_starts_with_file_line_and_column() {
+        let (d, l) = located();
+        assert!(text(&d, &l).starts_with("m.tuml:4:30: error[SM.Reachable]"));
+    }
+
+    #[test]
+    fn json_adds_a_location() {
+        let (d, l) = located();
+        assert_eq!(
+            json(&d, &l)[0]["location"],
+            json!({"file": "m.tuml", "line": 4, "column": 30})
+        );
+        assert_eq!(json(&d, &[None])[0]["location"], Value::Null);
+    }
+
+    #[test]
+    fn markdown_quotes_the_source_line() {
+        let (d, l) = located();
+        assert_eq!(
+            markdown(&d, &l),
+            "# qed check: 1 error\n\n## 1. Error SM.Reachable: `Order.Lifecycle.Shipped`\n\n\
+             `m.tuml`, line 4:\n\n```tuml\n  - states: Draft (initial), Shipped\n```\n\n\
+             state Shipped cannot be reached from the initial state.\n\n\
+             **Fix:** add a transition that ends in Shipped.\n"
+        );
+    }
+}
