@@ -1,0 +1,56 @@
+Model Target, version 1.
+> The metamodel of target conventions: how a fixed-size target stores
+> integers, the words its language reserves, and the results of an event.
+>
+> Target models (`model/targets/*.tuml`) are written in controlled natural
+> language. The Lean target gate checks them, and the cartridges read their
+> conventions from them instead of hard-coding them.
+
+A Storage is one of: FirstType, ExactWidth, Unbounded.
+
+A Construct is one of: UnrangedInteger, WideRange, MissingInitialValue, Decimal, Text, Identifier, Reference, OptionalValue, SeveralValues, Association, Hierarchy, UnboundedList, Bridge.
+> A construct of a model that a fixed-size target may be unable to store.
+
+An Outcome is one of: Ok, InvalidArgument, OutOfRange, NotAllowed, Refused, RuleBroken.
+
+A Target has:
+> The conventions of one target language.
+  - name: text
+  - version: integer
+  - storage: Storage
+    > `FirstType`: an integer is stored in the first of the types that holds
+    > its range. `ExactWidth`: in a register exactly as wide as its range.
+    > `Unbounded`: as an integer of any size (Lean's `Int`).
+  - types: list of StorageType
+  - reserved: list of text
+    > Words of the language that generated names must avoid.
+  - escape prefix: optional text
+    > Written before a reserved word used as a name (`r#` in Rust).
+  - escape suffix: optional text
+    > Written after a reserved word used as a name (`_` in C).
+  - statuses: list of Status
+    > The results of an event, in order.
+  - refuses: list of Refusal
+    > What the target cannot store, and why: the bounded view refuses a
+    > model with these constructs, with this reason.
+  - description: optional text
+
+A StorageType has:
+> A fixed-width integer type, and the range it holds.
+  - name: text
+  - signed: boolean
+  - bits: integer
+  - min: integer
+  - max: integer
+
+A Status has:
+> One result of an event.
+  - meaning: Outcome
+  - name: text
+  - description: text
+
+A Refusal has:
+> A construct the target refuses. The reason completes a sentence about the
+> element at fault: "the count" + "needs a range (...)".
+  - construct: Construct
+  - reason: text

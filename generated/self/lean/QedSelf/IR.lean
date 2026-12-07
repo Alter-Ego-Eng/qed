@@ -144,6 +144,9 @@ structure Parameter where
   range : Option Range
   /-- The most characters a text parameter holds. -/
   length : Option Int
+  /-- The most values a list parameter of an operation holds (`list of at
+    most 8 integer`); events take single values. -/
+  capacity : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Event where
@@ -163,6 +166,15 @@ structure ListUpdate where
   value : Option Expr
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+structure Call where
+  target : Id
+  operation : Id
+  args : Array Expr
+  /-- The call says `or refuse`: if the operation refuses, so does the
+    event. -/
+  refuse : Bool
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- A change of state on an event, optionally guarded, with effects. -/
 structure Transition where
   id : Id
@@ -177,6 +189,10 @@ structure Transition where
     the doses`); like assignments, they read the values from before the
     event. -/
   updates : Array ListUpdate
+  /-- Attributes set to the result of an operation (`set the level to the
+    result of parse level with (the code) or refuse`); like assignments,
+    the arguments read the values from before the event. -/
+  calls : Array Call
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- The behaviour of a class: states and the events that move between them. -/
@@ -216,6 +232,21 @@ structure Association where
   description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- An external operation, stated by its contract: what it takes, what it
+  gives, and whether it may refuse. A target binds it to a library. -/
+structure Operation where
+  id : Id
+  name : String
+  /-- What the operation takes: their ranges, sizes and lengths are its
+    preconditions. -/
+  params : Array Parameter
+  /-- What it gives, named "result": its range is what it guarantees. -/
+  result : Parameter
+  /-- Whether it may give no result; a call must then refuse the event. -/
+  refuses : Bool
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- A whole model: one package of enumerations, classes and associations. -/
 structure Model where
   /-- Version of the IR format, not of the model. -/
@@ -227,6 +258,9 @@ structure Model where
   classes : Array Class
   associations : Array Association
   description : Option String
+  /-- Bridges: operations known only by their contract, bound per target
+    to a library. -/
+  operations : Array Operation
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- A gate finding, phrased with model words. -/

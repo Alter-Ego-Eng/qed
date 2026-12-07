@@ -102,6 +102,11 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `R.ListFull` | transition | `add … to the L` never exceeds the list's maximum: the condition shows there is room for every value the transition adds to it |
 | `R.TextLength` | transition, attribute | a text set to an attribute, or its initial text, fits the attribute's length |
 | `R.Length` | attribute, transition | a length is stated only on a text, and is at least 1 |
+| `B.Contract` | operation | a contract is bounded: every integer parameter and the result have a range, every text a length, every list parameter a maximum of at least 2; the result is one value; events take single values |
+| `B.Call` | transition | a call names an operation, passes one value per parameter of the parameter's type (a list attribute for a list), and sets a single-valued attribute of the result's type that nothing else in the transition sets |
+| `B.Pre` | transition | every value passed to an operation is within its parameter's range, length or maximum, whenever the transition can happen |
+| `B.Post` | transition | every result the contract allows fits the attribute it is set to |
+| `B.Refusal` | transition | a call to an operation that may refuse ends with `or refuse`, and only such a call does |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 

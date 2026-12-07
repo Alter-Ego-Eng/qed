@@ -16,6 +16,8 @@ A View has:
   - model: text
   - target: text
   - classes: list of BoundedClass
+  - operations: list of BoundedOperation
+    > The operations the model declares, bound by the target to a library.
 
 A BoundedClass has:
 > A class whose objects have a fixed size.
@@ -42,6 +44,8 @@ An Event has:
 A Param has:
   - name: text
   - kind: Kind
+  - capacity: optional integer
+    > The most values of a list parameter of an operation.
 
 A Range has:
 > The inclusive bounds of an integer, within 32 bits.
@@ -58,3 +62,11 @@ A BoolKind is a kind of Kind.
 
 An EnumKind is a kind of Kind and has:
   - enumeration: identifier
+
+A BoundedOperation has:
+> An operation known by its contract, with bounded parameters and result.
+  - operation: identifier
+  - params: list of Param
+  - result: Kind
+  - refuses: boolean
+    > Whether it may give no result.

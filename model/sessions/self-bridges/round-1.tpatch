@@ -1,0 +1,36 @@
+Patch for Qed, version 1.
+
+Add:
+  A Model has:
+    - operations: list of Operation
+      > Bridges: operations known only by their contract, bound per target
+      > to a library.
+  A Parameter has:
+    - capacity: optional integer
+      > The most values a list parameter of an operation holds (`list of at
+      > most 8 integer`); events take single values.
+  A Transition has:
+    - calls: list of Call
+      > Attributes set to the result of an operation (`set the level to the
+      > result of parse level with (the code) or refuse`); like assignments,
+      > the arguments read the values from before the event.
+  An Operation has:
+  > An external operation, stated by its contract: what it takes, what it
+  > gives, and whether it may refuse. A target binds it to a library.
+    - id: identifier
+    - name: text
+    - params: list of Parameter
+      > What the operation takes: their ranges, sizes and lengths are its
+      > preconditions.
+    - result: Parameter
+      > What it gives, named "result": its range is what it guarantees.
+    - refuses: boolean
+      > Whether it may give no result; a call must then refuse the event.
+    - description: optional text
+  A Call has:
+    - target: reference to Attribute
+    - operation: reference to Operation
+    - args: list of Expr
+    - refuse: boolean
+      > The call says `or refuse`: if the operation refuses, so does the
+      > event.

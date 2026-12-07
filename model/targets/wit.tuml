@@ -32,3 +32,5 @@ Refused:
     > needs a range (`integer from ... to ...`): WIT integer types have a fixed width
   - a range wider than 32 bits
     > has a range that does not fit 32-bit integers
+  - a call to an operation
+    > calls an operation of a library: components import nothing yet, so the operation cannot be bound to the host; set the value from an event's parameter

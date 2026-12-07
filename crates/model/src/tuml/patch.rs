@@ -42,6 +42,10 @@ pub fn apply(mut doc: Document, patch: &Patch) -> Result<Document, Error> {
                 }
             }
             Op::RemoveElement(name) => remove_element(&mut doc, name)?,
+            Op::RemoveOperation(name) => {
+                let i = find_operation(&doc, name).ok_or_else(|| no_operation(&doc, name))?;
+                doc.decls.remove(i);
+            }
             Op::RemoveFromType { ty, items } => {
                 for item in items {
                     remove_from_type(&mut doc, ty, item)?;
@@ -92,7 +96,29 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Association { .. } => "an association",
         Decl::Rule { .. } => "a rule",
         Decl::StateMachine { .. } => "a state machine",
+        Decl::Operation { .. } => "an operation",
     }
+}
+
+fn find_operation(doc: &Document, op: &Name) -> Option<usize> {
+    doc.decls
+        .iter()
+        .position(|d| matches!(d, Decl::Operation { name, .. } if name.words == op.words))
+}
+
+fn no_operation(doc: &Document, op: &Name) -> Error {
+    let names = doc.decls.iter().filter_map(|d| match d {
+        Decl::Operation { name, .. } => Some(words(name)),
+        _ => None,
+    });
+    Error::at(
+        op.pos,
+        format!(
+            "there is no operation \"{}\" (operations: {})",
+            words(op),
+            list(names)
+        ),
+    )
 }
 
 fn find_top(doc: &Document, name: &str) -> Option<usize> {
@@ -313,6 +339,18 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             }
             doc.decls.push(d.clone());
         }
+        Decl::Operation { name, .. } => {
+            if find_operation(doc, name).is_some() {
+                return Err(Error::at(
+                    name.pos,
+                    format!(
+                        "operation \"{}\" already exists; use \"Replace:\" or choose another name",
+                        words(name)
+                    ),
+                ));
+            }
+            doc.decls.push(d.clone());
+        }
     }
     Ok(())
 }
@@ -347,6 +385,11 @@ fn already(name: &Ident, existing: &Decl) -> Error {
 }
 
 fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
+    if let Decl::Operation { name, .. } = d {
+        let i = find_operation(doc, name).ok_or_else(|| no_operation(doc, name))?;
+        doc.decls[i] = d.clone();
+        return Ok(());
+    }
     let (found, pos, what) = match d {
         Decl::Enum { name, .. } | Decl::Class { name, .. } | Decl::Association { name, .. } => (
             find_top(doc, &name.text)
@@ -386,6 +429,7 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                 format!("state machine for {}", context.text),
             )
         }
+        Decl::Operation { .. } => unreachable!("replaced above"),
     };
     match found {
         Some(i) => {

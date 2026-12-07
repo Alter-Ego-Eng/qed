@@ -58,6 +58,9 @@ impl Cartridge for WasmComponent {
             ));
         }
         let core = Core::new(input.model)?;
+        // What the component cannot pass through its interface, for the
+        // reasons of the WIT target model.
+        qed_cartridge_api::bounded::view(input.model, targets::wit())?;
         let g = Gen {
             model: input.model,
             core: &core,

@@ -9,35 +9,38 @@ import Qed.Gate.StateMachine
 import Qed.Gate.Expressions
 import Qed.Gate.Ranges
 import Qed.Gate.Lists
+import Qed.Gate.Bridges
 
 namespace Qed
 open Qed.IR
 
 def Spec (m : Model) : Prop :=
   Names.Spec m ∧ Structure.Spec m ∧ StateMachines.Spec m ∧ Expressions.Spec m ∧ Ranges.Spec m
-  ∧ Lists.Spec m
+  ∧ Lists.Spec m ∧ Bridges.Spec m
 
 /-- All diagnostics, root causes first, without duplicates. -/
 def gate (m : Model) : List Diagnostic :=
   (Names.check m ++ Structure.check m ++ StateMachines.check m ++ Expressions.check m
-    ++ Ranges.check m ++ Lists.check m).eraseDups
+    ++ Ranges.check m ++ Lists.check m ++ Bridges.check m).eraseDups
 
 theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
   unfold gate at h
-  have h''' : Names.check m ++ Structure.check m ++ StateMachines.check m
-      ++ Expressions.check m ++ Ranges.check m ++ Lists.check m = [] := by
+  have h4 : Names.check m ++ Structure.check m ++ StateMachines.check m
+      ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m = [] := by
     cases hc : Names.check m ++ Structure.check m ++ StateMachines.check m
-      ++ Expressions.check m ++ Ranges.check m ++ Lists.check m with
+      ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m with
     | nil => rfl
     | cons d ds =>
       rw [hc, List.eraseDups_cons] at h
       cases h
-  have h'' := append_eq_nil_left h'''
-  have h' := append_eq_nil_left h''
-  exact ⟨Names.sound m (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h'))),
-    Structure.sound m (append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h'))),
-    StateMachines.sound m (append_eq_nil_right (append_eq_nil_left h')),
-    Expressions.sound m (append_eq_nil_right h'),
-    Ranges.sound m (append_eq_nil_right h''), Lists.sound m (append_eq_nil_right h''')⟩
+  have h3 := append_eq_nil_left h4
+  have h2 := append_eq_nil_left h3
+  have h1 := append_eq_nil_left h2
+  exact ⟨Names.sound m (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h1))),
+    Structure.sound m (append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h1))),
+    StateMachines.sound m (append_eq_nil_right (append_eq_nil_left h1)),
+    Expressions.sound m (append_eq_nil_right h1),
+    Ranges.sound m (append_eq_nil_right h2), Lists.sound m (append_eq_nil_right h3),
+    Bridges.sound m (append_eq_nil_right h4)⟩
 
 end Qed

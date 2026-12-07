@@ -12,13 +12,15 @@
 //! `classes` resolves the view's ids into borrowed wrappers for printers.
 
 use qed_model::ir::{
-    AttrKind, Attribute, Class, Expr, Model, Parameter, PrimType, StateMachine, Transition, TypeRef,
+    AttrKind, Attribute, Class, Expr, Model, Operation, Parameter, PrimType, StateMachine,
+    Transition, TypeRef,
 };
 use qed_model::target::{Construct, Target};
 use qed_model::tuml::target::construct_words;
 
 pub use qed_model::bounded::{
-    BoundedClass as ClassView, Event as EventView, Kind, Param, Range, Value as ValueView, View,
+    BoundedClass as ClassView, BoundedOperation as OperationView, Event as EventView, Kind, Param,
+    Range, Value as ValueView, View,
 };
 
 use crate::CartridgeError;
@@ -52,6 +54,14 @@ pub struct Event<'a> {
     /// The kind of each parameter, in order.
     pub kinds: Vec<Kind>,
     pub transitions: Vec<&'a Transition>,
+}
+
+/// An operation the model calls, bound by the target to a library.
+pub struct Bridge<'a> {
+    pub op: &'a Operation,
+    /// The kind of each parameter (of each element, for a list), in order.
+    pub kinds: Vec<Kind>,
+    pub result: Kind,
 }
 
 pub struct BoundedClass<'a> {
@@ -107,7 +117,67 @@ pub fn view(model: &Model, target: &Target) -> Result<View, CartridgeError> {
             .iter()
             .map(|c| class(c, target))
             .collect::<Result<_, _>>()?,
+        operations: model
+            .operations
+            .iter()
+            .map(|o| operation(o, target))
+            .collect::<Result<_, _>>()?,
     })
+}
+
+fn operation(o: &Operation, target: &Target) -> Result<OperationView, CartridgeError> {
+    let name = words(&o.name);
+    if target
+        .refuses
+        .iter()
+        .any(|r| r.construct == Construct::Bridge)
+    {
+        return Err(refuse(
+            target,
+            Construct::Bridge,
+            &o.id,
+            &format!("the operation {name}"),
+        ));
+    }
+    let mut params = Vec::new();
+    for p in &o.params {
+        let what = format!("the parameter {} of {name}", words(&p.name));
+        params.push(Param {
+            name: p.name.clone(),
+            kind: kind(&o.id, &what, &p.r#type, p.range.as_ref(), target)?,
+            capacity: p.capacity,
+        });
+    }
+    let what = format!("the result of {name}");
+    Ok(OperationView {
+        operation: o.id.clone(),
+        params,
+        result: kind(
+            &o.id,
+            &what,
+            &o.result.r#type,
+            o.result.range.as_ref(),
+            target,
+        )?,
+        refuses: o.refuses,
+    })
+}
+
+/// The operations of a model for a fixed-size target, with the kinds of
+/// their parameters and results.
+pub fn bridges<'a>(model: &'a Model, target: &Target) -> Result<Vec<Bridge<'a>>, CartridgeError> {
+    model
+        .operations
+        .iter()
+        .map(|o| {
+            let v = operation(o, target)?;
+            Ok(Bridge {
+                op: o,
+                kinds: v.params.into_iter().map(|p| p.kind).collect(),
+                result: v.result,
+            })
+        })
+        .collect()
 }
 
 fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
@@ -175,6 +245,7 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
                         params.push(Param {
                             name: p.name.clone(),
                             kind: kind(&t.id, &what, &p.r#type, p.range.as_ref(), target)?,
+                            capacity: None,
                         });
                     }
                     events.push(EventView {
@@ -307,11 +378,12 @@ impl Event<'_> {
     /// conditions: then the event can be refused.
     pub fn refusable(&self) -> bool {
         self.transitions.iter().any(|t| {
-            t.guard.is_some()
-                && !self
-                    .transitions
-                    .iter()
-                    .any(|u| u.source == t.source && u.guard.is_none())
+            t.calls.iter().any(|c| c.refuse)
+                || t.guard.is_some()
+                    && !self
+                        .transitions
+                        .iter()
+                        .any(|u| u.source == t.source && u.guard.is_none())
         })
     }
 
@@ -325,6 +397,9 @@ impl Event<'_> {
                     || t.updates
                         .iter()
                         .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
+                    || t.calls
+                        .iter()
+                        .any(|c| c.args.iter().any(|a| uses_param(a, &p.name)))
             })
     }
 }

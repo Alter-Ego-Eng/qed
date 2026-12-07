@@ -941,6 +941,15 @@ fn gen_event(
     let mut guarded_only: Vec<(String, Vec<&Transition>)> = Vec::new();
     let mut handled = BTreeSet::new();
     for t in &e.transitions {
+        if let Some(call) = t.calls.first() {
+            return Err(unsupported(
+                &t.id,
+                format!(
+                    "the operation {} is a bridge: services do not bind operations to libraries yet (embedded C and no_std Rust do)",
+                    tuml_words(&call.operation)
+                ),
+            ));
+        }
         let source = state_name(&t.source);
         let arm = match &t.guard {
             Some(g) => {

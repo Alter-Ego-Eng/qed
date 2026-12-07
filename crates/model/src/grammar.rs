@@ -197,6 +197,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 phrase("a list without a maximum"),
                 phrase("an association"),
                 phrase("a class hierarchy"),
+                phrase("a call to an operation"),
             ]),
         ),
         (
@@ -237,6 +238,36 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("rule"),
                 r("statemachine"),
                 r("association"),
+                r("bridge"),
+            ]),
+        ),
+        (
+            "bridge",
+            seq(vec![
+                lit("Operation"),
+                r("name"),
+                opt(seq(vec![
+                    lit("with"),
+                    r("bridge_parameter"),
+                    star(seq(vec![lit("and"), r("bridge_parameter")])),
+                ])),
+                lit("gives"),
+                r("bridge_type"),
+                opt(phrase("or refuses")),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "bridge_parameter",
+            seq(vec![r("name"), lit("("), r("bridge_type"), lit(")")]),
+        ),
+        (
+            "bridge_type",
+            seq(vec![
+                opt(seq(vec![phrase("list of at most"), r("NUMBER")])),
+                r("typename"),
+                opt(r("range")),
             ]),
         ),
         ("article", alt(vec![lit("A"), lit("An")])),
@@ -459,7 +490,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     lit("the"),
                     r("name"),
                     lit("to"),
-                    r("value"),
+                    alt(vec![r("call"), r("value")]),
                 ]),
                 seq(vec![
                     lit("add"),
@@ -469,6 +500,21 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     r("name"),
                 ]),
                 seq(vec![lit("clear"), lit("the"), r("name")]),
+            ]),
+        ),
+        (
+            "call",
+            seq(vec![
+                phrase("the result of"),
+                r("name"),
+                opt(seq(vec![
+                    lit("with"),
+                    lit("("),
+                    r("value"),
+                    star(seq(vec![lit(","), r("value")])),
+                    lit(")"),
+                ])),
+                opt(phrase("or refuse")),
             ]),
         ),
         (
@@ -607,16 +653,22 @@ fn quoted(rule_name: &str) -> String {
 }
 
 fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
+    let mut operations = vec![
+        seq(vec![lit("Add"), lit(":"), plus(r("patch_declaration"))]),
+        seq(vec![lit("Replace"), lit(":"), plus(r("replacement"))]),
+        seq(vec![lit("Remove"), r("removable"), lit(".")]),
+    ];
+    // Only a model with operations has operations to remove.
+    if vocabulary.is_none_or(|m| !m.operations.is_empty()) {
+        operations.push(seq(vec![
+            phrase("Remove operation"),
+            r("removable_operation"),
+            lit("."),
+        ]));
+    }
+    operations.push(seq(vec![phrase("Remove from"), r("removal")]));
     let mut rules = vec![
-        (
-            "operation",
-            alt(vec![
-                seq(vec![lit("Add"), lit(":"), plus(r("patch_declaration"))]),
-                seq(vec![lit("Replace"), lit(":"), plus(r("replacement"))]),
-                seq(vec![lit("Remove"), r("removable"), lit(".")]),
-                seq(vec![phrase("Remove from"), r("removal")]),
-            ]),
-        ),
+        ("operation", alt(operations)),
         (
             "patch_declaration",
             alt(vec![
@@ -625,6 +677,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("rule"),
                 r("patch_statemachine"),
                 r("association"),
+                r("bridge"),
             ]),
         ),
         (
@@ -646,9 +699,11 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("rule"),
                     r("statemachine"),
                     r("association"),
+                    r("bridge"),
                 ]),
             ),
             ("removable", r("UPPER")),
+            ("removable_operation", r("name")),
             (
                 "removal",
                 alt(vec![
@@ -813,11 +868,34 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             plus(r("end")),
         ]));
     }
-    vec![
+    let op_name = |name: &str| seq(words(name).split(' ').map(lit).collect());
+    let mut operations: Vec<G> = Vec::new();
+    for o in &m.operations {
+        operations.push(op_name(&o.name));
+        heads.push(seq(vec![
+            lit("Operation"),
+            op_name(&o.name),
+            opt(seq(vec![
+                lit("with"),
+                r("bridge_parameter"),
+                star(seq(vec![lit("and"), r("bridge_parameter")])),
+            ])),
+            lit("gives"),
+            r("bridge_type"),
+            opt(phrase("or refuses")),
+            lit("."),
+            d(),
+        ]));
+    }
+    let mut rules = vec![
         ("replacement", alt(heads)),
         ("removable", removable),
         ("removal", alt(removals)),
-    ]
+    ];
+    if !operations.is_empty() {
+        rules.push(("removable_operation", alt(operations)));
+    }
+    rules
 }
 
 // ---------------------------------------------------------------- emitters

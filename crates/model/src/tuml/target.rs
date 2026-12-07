@@ -383,7 +383,7 @@ const OUTCOMES: [(Outcome, &str); 6] = [
 ];
 
 /// The constructs a target may refuse, in words.
-const CONSTRUCTS: [(Construct, &str); 12] = [
+const CONSTRUCTS: [(Construct, &str); 13] = [
     (Construct::UnrangedInteger, "an integer without a range"),
     (Construct::WideRange, "a range wider than 32 bits"),
     (
@@ -397,6 +397,7 @@ const CONSTRUCTS: [(Construct, &str); 12] = [
     (Construct::OptionalValue, "an optional value"),
     (Construct::SeveralValues, "several values"),
     (Construct::UnboundedList, "a list without a maximum"),
+    (Construct::Bridge, "a call to an operation"),
     (Construct::Association, "an association"),
     (Construct::Hierarchy, "a class hierarchy"),
 ];

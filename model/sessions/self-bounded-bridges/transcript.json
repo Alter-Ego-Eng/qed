@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-bounded-bridges/before.tuml",
+  "change": "Add the operations a model calls (bridges, roadmap step 11b) to the bounded view: their parameters, which may be lists, their result and whether they may refuse; so that cartridges for fixed-size targets declare the library functions they call.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Bounded, version 1.\n\nAdd:\n  A View has:\n    - operations: list of BoundedOperation\n      > The operations the model declares, bound by the target to a library.\n  A Param has:\n    - capacity: optional integer\n      > The most values of a list parameter of an operation.\n  A BoundedOperation has:\n  > An operation known by its contract, with bounded parameters and result.\n    - operation: identifier\n    - params: list of Param\n    - result: Kind\n    - refuses: boolean\n      > Whether it may give no result.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

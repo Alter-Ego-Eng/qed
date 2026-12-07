@@ -260,6 +260,7 @@
         ],
         "transitions": [
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -273,6 +274,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -296,6 +298,7 @@
               "name": "pay",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "amount",
                   "range": null,
@@ -318,6 +321,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -331,6 +335,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -344,6 +349,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -357,6 +363,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -370,6 +377,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
@@ -409,5 +417,6 @@
   ],
   "irVersion": 1,
   "name": "BrokenShop",
+  "operations": [],
   "version": 1
 }

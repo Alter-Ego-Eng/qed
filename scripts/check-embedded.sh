@@ -19,7 +19,7 @@ flags=(-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
 deviations=(--suppress=misra-c2012-8.7)
 # QED_MISRA_ADDON: the path of misra.py when cppcheck does not find it by name.
 status=0
-for model in model/domain/pump.tuml model/domain/sampler.tuml; do
+for model in model/domain/pump.tuml model/domain/sampler.tuml model/domain/probe.tuml; do
   name=$(basename "$model" .tuml)
   out=$work/$name
   "$qed" gen embedded --model "$model" --out "$out" >/dev/null

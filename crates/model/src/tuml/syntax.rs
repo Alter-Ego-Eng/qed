@@ -10,7 +10,7 @@ use super::lexer::{Pos, Tok, Token};
 /// Words that end a name, so they cannot appear inside one.
 pub const RESERVED: &[&str] = &[
     "a", "an", "the", "is", "not", "and", "or", "plus", "minus", "times", "negative", "to", "if",
-    "then", "with", "set", "on", "true", "false", "such", "contains",
+    "then", "with", "set", "on", "true", "false", "such", "contains", "gives",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +74,16 @@ pub enum Decl {
         ends: Vec<EndDecl>,
         description: Option<String>,
     },
+    /// `Operation NAME with P (T) and … gives T [or refuses].`: a bridge,
+    /// known only by its contract.
+    Operation {
+        name: Name,
+        params: Vec<ParamDecl>,
+        /// What it gives; named `result`.
+        result: ParamDecl,
+        refuses: bool,
+        description: Option<String>,
+    },
 }
 
 /// A patch: changes to one model, written in the same language.
@@ -93,6 +103,8 @@ pub enum Op {
     /// `Remove Customer.`: a class (with its rules and state machine), an
     /// enumeration or an association.
     RemoveElement(Ident),
+    /// `Remove operation parse level.`
+    RemoveOperation(Name),
     /// `Remove from an Order:` / `Remove from a Currency:` followed by items.
     RemoveFromType { ty: Ident, items: Vec<TypeItem> },
     /// `Remove from state machine Lifecycle for an Order:` followed by items.
@@ -168,6 +180,17 @@ pub struct ParamDecl {
     pub range: Option<RangeDecl>,
     /// `text of at most N characters`.
     pub length: Option<i64>,
+    /// `list of at most N ...`: operations only.
+    pub capacity: Option<i64>,
+}
+
+/// `set the TARGET to the result of OPERATION with (ARG, …) [or refuse]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallDecl {
+    pub target: Name,
+    pub operation: Name,
+    pub args: Vec<Expr>,
+    pub refuse: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +211,8 @@ pub struct TransitionDecl {
     pub effects: Vec<(Name, Expr)>,
     /// `add VALUE to the LIST` (a value) and `clear the LIST` (none).
     pub updates: Vec<(Name, Option<Expr>)>,
+    /// `set the X to the result of …`.
+    pub calls: Vec<CallDecl>,
     pub pos: Pos,
     pub description: Option<String>,
 }
@@ -572,7 +597,7 @@ impl<'t> Parser<'t> {
     }
 
     fn starts_declaration(&self) -> bool {
-        ["A", "An", "Rule", "State", "Association"]
+        ["A", "An", "Rule", "State", "Association", "Operation"]
             .iter()
             .any(|w| self.is_word(w))
     }
@@ -595,6 +620,11 @@ impl<'t> Parser<'t> {
         }
         if !self.eat_word("Remove") {
             return self.error("\"Add:\", \"Replace:\" or \"Remove\"");
+        }
+        if self.eat_word("operation") {
+            let name = self.name("an operation name")?;
+            self.punct(Tok::Period)?;
+            return Ok(Op::RemoveOperation(name));
         }
         if !self.eat_word("from") {
             let name = self.upper("the name of a class, enumeration or association")?;
@@ -694,11 +724,80 @@ impl<'t> Parser<'t> {
             self.statemachine(full)
         } else if self.is_word("Association") {
             self.association()
+        } else if self.is_word("Operation") {
+            self.operation_decl()
         } else {
             self.error(
-                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\" or \"Association\")",
+                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\" or \"Operation\")",
             )
         }
+    }
+
+    /// `Operation NAME [with P (T) and …] gives T [or refuses].`
+    fn operation_decl(&mut self) -> Result<Decl, Error> {
+        self.word("Operation")?;
+        let name = self.name("an operation name")?;
+        let mut params = Vec::new();
+        if self.eat_word("with") {
+            loop {
+                let p = self.name("a parameter name")?;
+                self.punct(Tok::LParen)?;
+                params.push(self.param_type(p, true)?);
+                self.punct(Tok::RParen)?;
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
+        let pos = self.pos();
+        self.word("gives")?;
+        let result = self.param_type(
+            Name {
+                words: vec!["result".into()],
+                pos,
+            },
+            false,
+        )?;
+        let refuses = if self.eat_word("or") {
+            self.word("refuses")?;
+            true
+        } else {
+            false
+        };
+        self.punct(Tok::Period)?;
+        Ok(Decl::Operation {
+            name,
+            params,
+            result,
+            refuses,
+            description: self.description(),
+        })
+    }
+
+    /// The type of a parameter or result: `[list of at most N] TYPE [of at
+    /// most N characters] [from MIN to MAX]`; lists only where `list`.
+    fn param_type(&mut self, name: Name, list: bool) -> Result<ParamDecl, Error> {
+        let capacity = if list && self.is_word("list") {
+            self.bump();
+            self.word("of")?;
+            Some(self.at_most(2, "a list")?)
+        } else {
+            None
+        };
+        let ty = self.type_name()?;
+        let length = if ty.text == "text" {
+            self.text_length()?
+        } else {
+            None
+        };
+        let range = self.range()?;
+        Ok(ParamDecl {
+            name,
+            ty,
+            range,
+            length,
+            capacity,
+        })
     }
 
     fn enum_or_class(&mut self) -> Result<Decl, Error> {
@@ -1055,20 +1154,8 @@ impl<'t> Parser<'t> {
             loop {
                 let p = self.name("a parameter name")?;
                 self.punct(Tok::LParen)?;
-                let ty = self.type_name()?;
-                let length = if ty.text == "text" {
-                    self.text_length()?
-                } else {
-                    None
-                };
-                let range = self.range()?;
+                params.push(self.param_type(p, false)?);
                 self.punct(Tok::RParen)?;
-                params.push(ParamDecl {
-                    name: p,
-                    ty,
-                    range,
-                    length,
-                });
                 if !self.eat_word("and") {
                     break;
                 }
@@ -1085,6 +1172,7 @@ impl<'t> Parser<'t> {
         };
         let mut effects = Vec::new();
         let mut updates = Vec::new();
+        let mut calls = Vec::new();
         if self.at(&Tok::Comma) && self.is_word_at(1, "then") {
             self.bump();
             self.bump();
@@ -1102,7 +1190,14 @@ impl<'t> Parser<'t> {
                     self.word("the")?;
                     let target = self.name("an attribute name")?;
                     self.word("to")?;
-                    effects.push((target, self.value()?));
+                    if self.is_word("the")
+                        && self.is_word_at(1, "result")
+                        && self.is_word_at(2, "of")
+                    {
+                        calls.push(self.call(target)?);
+                    } else {
+                        effects.push((target, self.value()?));
+                    }
                 }
                 if !self.eat_word("and") {
                     break;
@@ -1117,8 +1212,42 @@ impl<'t> Parser<'t> {
             guard,
             effects,
             updates,
+            calls,
             pos,
             description: self.description(),
+        })
+    }
+
+    /// `the result of OPERATION [with (ARG, …)] [or refuse]`, after `set the X to`.
+    fn call(&mut self, target: Name) -> Result<CallDecl, Error> {
+        self.word("the")?;
+        self.word("result")?;
+        self.word("of")?;
+        let operation = self.name("an operation name")?;
+        let mut args = Vec::new();
+        if self.eat_word("with") {
+            self.punct(Tok::LParen)?;
+            loop {
+                args.push(self.value()?);
+                if self.at(&Tok::Comma) {
+                    self.bump();
+                } else {
+                    break;
+                }
+            }
+            self.punct(Tok::RParen)?;
+        }
+        let refuse = if self.eat_word("or") {
+            self.word("refuse")?;
+            true
+        } else {
+            false
+        };
+        Ok(CallDecl {
+            target,
+            operation,
+            args,
+            refuse,
         })
     }
 

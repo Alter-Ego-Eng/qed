@@ -11,13 +11,13 @@ use super::Error;
 use super::lexer::Pos;
 use super::names::{camel, is_valid_word};
 use super::syntax::{
-    self, AttrDecl, BinOp, Decl, Document, Ident, LiteralDecl, Mult, Name, TypeSpec,
+    self, AttrDecl, BinOp, Decl, Document, Ident, LiteralDecl, Mult, Name, ParamDecl, TypeSpec,
 };
 use crate::IR_VERSION;
 use crate::ir::{
-    Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Enum,
-    EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Parameter,
-    PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
+    Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Class, Enum,
+    EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Operation,
+    Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 pub fn resolve(doc: &Document) -> Result<Model, Error> {
@@ -31,6 +31,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
         enums: Vec::new(),
         classes: Vec::new(),
         associations: Vec::new(),
+        operations: Vec::new(),
     };
     // Enumerations and classes first, so rules and state machines can refer to them.
     for decl in &doc.decls {
@@ -59,6 +60,41 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
         }
     }
     r.check_inheritance(&model)?;
+    // Operations before state machines, which call them.
+    for decl in &doc.decls {
+        if let Decl::Operation {
+            name,
+            params,
+            result,
+            refuses,
+            description,
+        } = decl
+        {
+            let id = r.name(name)?;
+            if model.operations.iter().any(|o| o.id == id) {
+                return Err(Error::at(
+                    name.pos,
+                    format!("operation \"{}\" is already declared", name.words.join(" ")),
+                ));
+            }
+            let mut ps: Vec<Parameter> = Vec::new();
+            for p in params {
+                let q = r.param(p)?;
+                if ps.iter().any(|o| o.name == q.name) {
+                    return Err(Error::at(p.name.pos, "parameter declared twice"));
+                }
+                ps.push(q);
+            }
+            model.operations.push(Operation {
+                id: id.clone(),
+                name: id,
+                params: ps,
+                result: r.param(result)?,
+                refuses: *refuses,
+                description: description.clone(),
+            });
+        }
+    }
     for decl in &doc.decls {
         match decl {
             Decl::Rule {
@@ -147,7 +183,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                     description: description.clone(),
                 });
             }
-            Decl::Enum { .. } | Decl::Class { .. } => {}
+            Decl::Enum { .. } | Decl::Class { .. } | Decl::Operation { .. } => {}
         }
     }
     Ok(model)
@@ -226,6 +262,19 @@ impl Resolver {
             ));
         }
         Ok(camel(&name.words))
+    }
+
+    fn param(&self, p: &ParamDecl) -> Result<Parameter, Error> {
+        Ok(Parameter {
+            name: self.name(&p.name)?,
+            r#type: self.type_ref(&p.ty)?,
+            range: p.range.map(|r| Range {
+                min: r.min,
+                max: r.max,
+            }),
+            length: p.length,
+            capacity: p.capacity,
+        })
     }
 
     fn class_index(&self, id: &Ident) -> Result<usize, Error> {
@@ -432,13 +481,8 @@ impl Resolver {
         for t in transitions {
             let event = self.name(&t.event)?;
             let mut params = Vec::new();
-            for syntax::ParamDecl {
-                name: p,
-                ty,
-                range,
-                length,
-            } in &t.params
-            {
+            for decl in &t.params {
+                let p = &decl.name;
                 let pname = self.name(p)?;
                 if params.iter().any(|q: &Parameter| q.name == pname) {
                     return Err(Error::at(p.pos, "parameter declared twice"));
@@ -452,15 +496,7 @@ impl Resolver {
                         ),
                     ));
                 }
-                params.push(Parameter {
-                    name: pname,
-                    r#type: self.type_ref(ty)?,
-                    range: range.map(|r| Range {
-                        min: r.min,
-                        max: r.max,
-                    }),
-                    length: *length,
-                });
+                params.push(self.param(decl)?);
             }
             let id = format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text);
             if out_transitions.iter().any(|o| o.id == id) {
@@ -502,6 +538,36 @@ impl Resolver {
                     value: value.as_ref().map(|v| self.expr(&scope, v)).transpose()?,
                 });
             }
+            let mut calls = Vec::new();
+            for c in &t.calls {
+                let tname = self.name(&c.target)?;
+                let Some(attr) = self.find_attr(model, class, &tname) else {
+                    return Err(Error::at(
+                        c.target.pos,
+                        format!(
+                            "{class_name} has no attribute \"{}\"",
+                            c.target.words.join(" ")
+                        ),
+                    ));
+                };
+                let oname = self.name(&c.operation)?;
+                let Some(op) = model.operations.iter().find(|o| o.id == oname) else {
+                    return Err(Error::at(
+                        c.operation.pos,
+                        format!("there is no operation \"{}\"", c.operation.words.join(" ")),
+                    ));
+                };
+                calls.push(Call {
+                    target: attr.id.clone(),
+                    operation: op.id.clone(),
+                    args: c
+                        .args
+                        .iter()
+                        .map(|a| self.expr(&scope, a))
+                        .collect::<Result<_, _>>()?,
+                    refuse: c.refuse,
+                });
+            }
             out_transitions.push(Transition {
                 id,
                 source: state_id(&t.source)?,
@@ -513,6 +579,7 @@ impl Resolver {
                 guard,
                 effect,
                 updates,
+                calls,
                 description: t.description.clone(),
             });
         }
@@ -623,6 +690,7 @@ impl Resolver {
             r#type: attr.r#type.clone(),
             range: attr.range.clone(),
             length: attr.length,
+            capacity: None,
         });
         let inner = Scope {
             model: scope.model,

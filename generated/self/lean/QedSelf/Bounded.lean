@@ -38,6 +38,8 @@ structure Value where
 structure Param where
   name : String
   kind : Kind
+  /-- The most values of a list parameter of an operation. -/
+  capacity : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- An event of the class's state machine: every transition on it, with the
@@ -56,11 +58,22 @@ structure BoundedClass where
   events : Array Event
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- An operation known by its contract, with bounded parameters and result. -/
+structure BoundedOperation where
+  operation : Id
+  params : Array Param
+  result : Kind
+  /-- Whether it may give no result. -/
+  refuses : Bool
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- The bounded view of one model for one target. -/
 structure View where
   model : String
   target : String
   classes : Array BoundedClass
+  /-- The operations the model declares, bound by the target to a library. -/
+  operations : Array BoundedOperation
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 end Qed.Bounded

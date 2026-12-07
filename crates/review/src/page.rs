@@ -194,7 +194,11 @@ fn element_text(model: &Model, id: &str) -> Result<String, PrintError> {
 /// Where an element's line goes in a review diff, within its owner.
 fn section(kind: ElementKind) -> u8 {
     match kind {
-        ElementKind::Model | ElementKind::Enum | ElementKind::Class | ElementKind::Association => 0,
+        ElementKind::Model
+        | ElementKind::Enum
+        | ElementKind::Class
+        | ElementKind::Association
+        | ElementKind::Operation => 0,
         ElementKind::Literal | ElementKind::Attribute | ElementKind::End => 1,
         ElementKind::Rule => 2,
         ElementKind::StateMachine => 3,

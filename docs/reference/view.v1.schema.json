@@ -33,6 +33,35 @@
       ],
       "type": "object"
     },
+    "BoundedOperation": {
+      "additionalProperties": false,
+      "description": "An operation known by its contract, with bounded parameters and result.",
+      "properties": {
+        "operation": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "#/$defs/Param"
+          },
+          "type": "array"
+        },
+        "refuses": {
+          "description": "Whether it may give no result.",
+          "type": "boolean"
+        },
+        "result": {
+          "$ref": "#/$defs/Kind"
+        }
+      },
+      "required": [
+        "operation",
+        "params",
+        "result",
+        "refuses"
+      ],
+      "type": "object"
+    },
     "Event": {
       "additionalProperties": false,
       "description": "An event of the class's state machine: every transition on it, with the\nparameters they share.",
@@ -116,6 +145,14 @@
     "Param": {
       "additionalProperties": false,
       "properties": {
+        "capacity": {
+          "description": "The most values of a list parameter of an operation.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "kind": {
           "$ref": "#/$defs/Kind"
         },
@@ -188,6 +225,13 @@
     "model": {
       "type": "string"
     },
+    "operations": {
+      "description": "The operations the model declares, bound by the target to a library.",
+      "items": {
+        "$ref": "#/$defs/BoundedOperation"
+      },
+      "type": "array"
+    },
     "target": {
       "type": "string"
     }
@@ -195,7 +239,8 @@
   "required": [
     "model",
     "target",
-    "classes"
+    "classes",
+    "operations"
   ],
   "title": "qed bounded view v1",
   "type": "object"

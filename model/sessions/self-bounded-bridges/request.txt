@@ -1,0 +1,1 @@
+Add the operations a model calls (bridges, roadmap step 11b) to the bounded view: their parameters, which may be lists, their result and whether they may refuse; so that cartridges for fixed-size targets declare the library functions they call.

@@ -147,6 +147,7 @@
         ],
         "transitions": [
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -169,12 +170,14 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
               "name": "record",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "level",
                   "range": null,
@@ -217,12 +220,14 @@
             ]
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
               "name": "push",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "value",
                   "range": {
@@ -254,6 +259,7 @@
             ]
           },
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -269,6 +275,7 @@
               "name": "rename",
               "params": [
                 {
+                  "capacity": null,
                   "length": 9,
                   "name": "name",
                   "range": null,
@@ -295,5 +302,6 @@
   "enums": [],
   "irVersion": 1,
   "name": "Logger",
+  "operations": [],
   "version": 1
 }

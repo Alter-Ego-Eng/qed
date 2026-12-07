@@ -32,6 +32,7 @@ pub enum Construct {
     Association,
     Hierarchy,
     UnboundedList,
+    Bridge,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

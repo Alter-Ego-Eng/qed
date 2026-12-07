@@ -56,3 +56,5 @@ Refused:
     > needs storage for links between objects; not supported on SystemVerilog targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on SystemVerilog targets yet
+  - a call to an operation
+    > calls an operation of a library, which SystemVerilog targets cannot bind yet: compute the value in the model, or set it from an event's parameter

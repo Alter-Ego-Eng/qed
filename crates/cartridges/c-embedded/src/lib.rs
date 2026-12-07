@@ -32,7 +32,8 @@ use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{
-    Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef, UnaryOp,
+    Attribute, BinaryOp, Call, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef,
+    UnaryOp,
 };
 
 pub struct CEmbedded;
@@ -169,6 +170,8 @@ struct Gen<'a> {
     /// `pump`: file names and the status type.
     prefix: String,
     classes: Vec<ClassGen<'a>>,
+    /// The operations the model calls: functions the integrator provides.
+    bridges: Vec<bounded::Bridge<'a>>,
     /// Static functions (sums, quantifiers) of the class being written, by name.
     helpers: RefCell<Vec<(String, String)>>,
     /// The elements of the quantifiers being written, innermost last: model
@@ -183,6 +186,7 @@ impl<'a> Gen<'a> {
             model,
             prefix: snake(&model.name),
             classes: Vec::new(),
+            bridges: bounded::bridges(model, targets::c())?,
             helpers: RefCell::new(Vec::new()),
             scope: RefCell::new(Vec::new()),
         };
@@ -291,6 +295,9 @@ impl<'a> Gen<'a> {
                 add(self.enum_literal(&l.id).unwrap_or_default(), &l.id)?;
             }
         }
+        for b in &self.bridges {
+            add(self.bridge_function(b), &b.op.id)?;
+        }
         for c in &self.classes {
             add(format!("{}_t", c.prefix), &c.class.id)?;
             add(format!("{}_init", c.prefix), &c.class.id)?;
@@ -372,11 +379,103 @@ impl<'a> Gen<'a> {
             s.push_str(&format!("}} {};\n", self.enum_type(&e.id)));
         }
 
+        for b in &self.bridges {
+            s.push_str(&self.bridge_header(b));
+        }
         for c in &self.classes {
             s.push_str(&self.class_header(c));
         }
         s.push_str(&format!("\n#endif /* {guard} */\n"));
         Ok(s)
+    }
+
+    /// `probe_median`: the function of an operation, which the integrator
+    /// implements with a library.
+    fn bridge_function(&self, b: &bounded::Bridge<'_>) -> String {
+        format!("{}_{}", self.prefix, c_ident(&snake(&b.op.name)))
+    }
+
+    fn bridge_c_type(&self, k: &Kind) -> String {
+        match k {
+            Kind::IntKind { .. } => "int32_t".to_string(),
+            Kind::BoolKind => "bool".to_string(),
+            Kind::EnumKind { enumeration } => self.enum_type(enumeration),
+        }
+    }
+
+    fn bridge_params(&self, b: &bounded::Bridge<'_>) -> Vec<String> {
+        let mut params = Vec::new();
+        for (p, k) in b.op.params.iter().zip(&b.kinds) {
+            let name = c_ident(&snake(&p.name));
+            let ty = self.bridge_c_type(k);
+            if p.capacity.is_some() {
+                params.push(format!("const {ty} {name}[]"));
+                params.push(format!("uint32_t {name}_count"));
+            } else {
+                params.push(format!("{ty} {name}"));
+            }
+        }
+        if b.op.refuses {
+            params.push(format!("{} *result", self.bridge_c_type(&b.result)));
+        }
+        params
+    }
+
+    /// The declaration of an operation's function, with its contract.
+    fn bridge_header(&self, b: &bounded::Bridge<'_>) -> String {
+        let mut text =
+            b.op.description
+                .clone()
+                .unwrap_or_else(|| format!("The operation `{}`.", tuml_words(&b.op.name)));
+        text.push_str(&format!(
+            "\n\nModel element `{}`. Provided by the integrator, with a library of the\ntarget; the generated code checks its result against the contract.",
+            b.op.id
+        ));
+        let bounds = |r: &Option<qed_model::ir::Range>| match r {
+            Some(r) => format!(" from {} to {}", words_num(r.min), words_num(r.max)),
+            None => String::new(),
+        };
+        let mut lines = Vec::new();
+        for p in &b.op.params {
+            let name = c_ident(&snake(&p.name));
+            if let Some(n) = p.capacity {
+                let each = match &p.range {
+                    Some(_) => format!(", each{}", bounds(&p.range)),
+                    None => String::new(),
+                };
+                lines.push(format!("@param {name} at most {n} values{each}"));
+                lines.push(format!("@param {name}_count how many values {name} holds"));
+            } else {
+                lines.push(format!("@param {name}{}", bounds(&p.range)));
+            }
+        }
+        if b.op.refuses {
+            lines.push(format!(
+                "@param result the result{}",
+                bounds(&b.op.result.range)
+            ));
+            lines.push(
+                "@return true with a result; false when it refuses (the event is then refused)"
+                    .to_string(),
+            );
+        } else {
+            lines.push(format!("@return the result{}", bounds(&b.op.result.range)));
+        }
+        text.push('\n');
+        for l in lines {
+            text.push_str(&format!("\n{l}"));
+        }
+        let ret = if b.op.refuses {
+            "bool".to_string()
+        } else {
+            self.bridge_c_type(&b.result)
+        };
+        format!(
+            "\n{}{ret} {}({});\n",
+            comment(&text, ""),
+            self.bridge_function(b),
+            self.bridge_params(b).join(", ")
+        )
     }
 
     fn class_header(&self, c: &ClassGen<'_>) -> String {
@@ -744,6 +843,9 @@ impl<'a> Gen<'a> {
                         || t.updates
                             .iter()
                             .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
+                        || t.calls
+                            .iter()
+                            .any(|call| call.args.iter().any(|a| uses_param(a, &p.name)))
                 });
             if !used {
                 s.push_str(&format!("    (void){};\n", self.param_ident(p)));
@@ -892,6 +994,9 @@ impl<'a> Gen<'a> {
                     self.status(Outcome::RuleBroken)
                 ));
             }
+            for call in &t.calls {
+                s.push_str(&self.call(c, e, &t.id, call)?);
+            }
         }
         for source in guarded_only {
             if handled.contains(source) {
@@ -918,6 +1023,159 @@ impl<'a> Gen<'a> {
             c.prefix,
             self.status(Outcome::RuleBroken)
         ));
+        Ok(s)
+    }
+
+    /// A call of an operation's function, after the transition's other
+    /// effects: a refusal refuses the event, and a result outside the
+    /// contract breaks a rule (the target cannot trust the library).
+    fn call(
+        &self,
+        c: &ClassGen<'_>,
+        e: &EventView<'_>,
+        element: &str,
+        call: &Call,
+    ) -> Result<String, CartridgeError> {
+        let b = self
+            .bridges
+            .iter()
+            .find(|b| b.op.id == call.operation)
+            .ok_or_else(|| unsupported(element, format!("no operation {}", call.operation)))?;
+        let target = c
+            .fields
+            .iter()
+            .find(|f| f.attr.id == call.target && f.capacity.is_none())
+            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.target)))?;
+        let op = c_ident(&snake(&b.op.name));
+        let mut s = String::new();
+        let mut args = Vec::new();
+        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.args) {
+            let name = c_ident(&snake(&p.name));
+            if let Some(n) = p.capacity {
+                let Expr::AttrRef { attr } = a else {
+                    return Err(unsupported(element, "a list is passed as `the L`"));
+                };
+                let f = list_field(c, element, attr)?;
+                // The values, in the parameter's type; the rest is zero.
+                let local = format!("{op}_{name}");
+                let ty = self.bridge_c_type(k);
+                let value = if matches!(k, Kind::IntKind { .. }) {
+                    format!("({ty})self->{}[position]", f.ident)
+                } else {
+                    format!("self->{}[position]", f.ident)
+                };
+                let (cap, _) = f.capacity.expect("a list field");
+                let zero = if matches!(k, Kind::IntKind { .. }) {
+                    "0"
+                } else {
+                    "false"
+                };
+                if !matches!(k, Kind::IntKind { .. } | Kind::BoolKind) {
+                    return Err(unsupported(
+                        element,
+                        "lists of enumeration values are not passed to operations yet",
+                    ));
+                }
+                // Within the list's array too, when it is smaller.
+                let within = if cap < n {
+                    format!(
+                        "(position < (uint32_t)self->{}) && (position < {cap}U)",
+                        f.count()
+                    )
+                } else {
+                    format!("position < (uint32_t)self->{}", f.count())
+                };
+                s.push_str(&format!(
+                    "            {ty} {local}[{n}];\n            for (uint32_t position = 0U; position < {n}U; position++) {{\n                {local}[position] = ({within}) ? {value} : {zero};\n            }}\n"
+                ));
+                args.push(local);
+                args.push(format!("(uint32_t)self->{}", f.count()));
+            } else {
+                let (text, ty, _) = self.expr(c, e.params, element, a, "self->")?;
+                if ty != cty(k) {
+                    return Err(unsupported(
+                        element,
+                        "the value does not have the parameter's type",
+                    ));
+                }
+                args.push(text);
+            }
+        }
+        let function = self.bridge_function(b);
+        let result = format!("{op}_result");
+        let rty = self.bridge_c_type(&b.result);
+        let contract = match (&b.result, &b.op.result.range) {
+            (Kind::IntKind { .. }, Some(r)) => {
+                let mut checks = Vec::new();
+                if r.min > INT32_MIN {
+                    checks.push(format!("({result} < {})", int_lit(r.min).0));
+                }
+                if r.max < INT32_MAX {
+                    checks.push(format!("({result} > {})", int_lit(r.max).0));
+                }
+                (!checks.is_empty()).then(|| checks.join(" || "))
+            }
+            _ => None,
+        };
+        let store = if target.ty == CTy::Int {
+            format!("({}){result}", target.c_type)
+        } else {
+            result.clone()
+        };
+        let zero = match &b.result {
+            Kind::IntKind { .. } => "0".to_string(),
+            Kind::BoolKind => "false".to_string(),
+            Kind::EnumKind { enumeration } => self
+                .model
+                .enums
+                .iter()
+                .find(|x| &x.id == enumeration)
+                .and_then(|x| x.literals.first())
+                .and_then(|l| self.enum_literal(&l.id))
+                .unwrap_or_default(),
+        };
+        let mut branches = Vec::new();
+        if b.op.refuses {
+            args.push(format!("&{result}"));
+            s.push_str(&format!("            {rty} {result} = {zero};\n"));
+            branches.push((
+                format!("!{function}({})", args.join(", ")),
+                format!(
+                    "/* {} refuses: so does the event. */\n                status = {};",
+                    tuml_words(&b.op.name),
+                    self.status(Outcome::Refused)
+                ),
+            ));
+        } else {
+            s.push_str(&format!(
+                "            const {rty} {result} = {function}({});\n",
+                args.join(", ")
+            ));
+        }
+        if let Some(check) = contract {
+            branches.push((
+                check,
+                format!(
+                    "/* The library broke the contract of {}. */\n                status = {};",
+                    tuml_words(&b.op.name),
+                    self.status(Outcome::RuleBroken)
+                ),
+            ));
+        }
+        let assign = format!("next.{} = {store};", target.ident);
+        if branches.is_empty() {
+            s.push_str(&format!("            {assign}\n"));
+        } else {
+            for (i, (cond, body)) in branches.iter().enumerate() {
+                let open = if i == 0 { "if" } else { "} else if" };
+                s.push_str(&format!(
+                    "            {open} ({cond}) {{\n                {body}\n"
+                ));
+            }
+            s.push_str(&format!(
+                "            }} else {{\n                {assign}\n            }}\n"
+            ));
+        }
         Ok(s)
     }
 

@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-target-bridges/before.tuml",
+  "change": "Add the construct \"a call to an operation\" (a bridge, roadmap step 11b), so that a target model can refuse models that call operations bound to a library.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Target, version 1.\n\nAdd:\n  A Construct is one of: Bridge.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

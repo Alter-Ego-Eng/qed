@@ -1,0 +1,1 @@
+Add bridges to the action language (roadmap step 11b): operations declared by their contract only (parameters with their ranges, sizes and lengths, a result with its range, and whether they may refuse), bound per target to a library; and calls in a transition's effects that set an attribute to the result of an operation, saying "or refuse" when the operation may refuse.

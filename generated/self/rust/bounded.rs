@@ -17,6 +17,8 @@ pub struct View {
     pub model: String,
     pub target: String,
     pub classes: Vec<BoundedClass>,
+    /// The operations the model declares, bound by the target to a library.
+    pub operations: Vec<BoundedOperation>,
 }
 
 /// A class whose objects have a fixed size.
@@ -55,6 +57,8 @@ pub struct Event {
 pub struct Param {
     pub name: String,
     pub kind: Kind,
+    /// The most values of a list parameter of an operation.
+    pub capacity: Option<i64>,
 }
 
 /// The inclusive bounds of an integer, within 32 bits.
@@ -72,4 +76,15 @@ pub enum Kind {
     IntKind { range: Range },
     BoolKind,
     EnumKind { enumeration: Id },
+}
+
+/// An operation known by its contract, with bounded parameters and result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BoundedOperation {
+    pub operation: Id,
+    pub params: Vec<Param>,
+    pub result: Kind,
+    /// Whether it may give no result.
+    pub refuses: bool,
 }

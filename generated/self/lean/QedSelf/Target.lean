@@ -33,6 +33,7 @@ inductive Construct where
   | Association
   | Hierarchy
   | UnboundedList
+  | Bridge
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 inductive Outcome where

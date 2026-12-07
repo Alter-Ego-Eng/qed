@@ -169,6 +169,7 @@
         ],
         "transitions": [
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -194,6 +195,7 @@
               "name": "start",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "step",
                   "range": {
@@ -215,6 +217,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -258,6 +261,7 @@
               "name": "boost",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "factor",
                   "range": {
@@ -293,6 +297,7 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [
               {
@@ -315,12 +320,14 @@
             "updates": []
           },
           {
+            "calls": [],
             "description": null,
             "effect": [],
             "event": {
               "name": "halt",
               "params": [
                 {
+                  "capacity": null,
                   "length": null,
                   "name": "step",
                   "range": {
@@ -350,5 +357,6 @@
   "enums": [],
   "irVersion": 1,
   "name": "Heater",
+  "operations": [],
   "version": 1
 }

@@ -53,7 +53,7 @@ def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
 /-- An element of a list, named in a quantifier's condition like a parameter,
 with the list's type, range and length. -/
 def elemParam (x : Attribute) (v : String) : Parameter :=
-  { name := v, type := x.type, range := x.range, length := x.length }
+  { name := v, type := x.type, range := x.range, length := x.length, capacity := none }
 
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=

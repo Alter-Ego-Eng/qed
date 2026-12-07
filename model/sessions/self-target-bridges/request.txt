@@ -1,0 +1,1 @@
+Add the construct "a call to an operation" (a bridge, roadmap step 11b), so that a target model can refuse models that call operations bound to a library.

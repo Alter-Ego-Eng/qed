@@ -301,6 +301,47 @@ Association Places:
   - orders: list of Order
 ```
 
+## Bridges: operations of libraries
+
+A model can use what it does not define: a median filter of a DSP library,
+the calibration of a board. An **operation** names it and states its
+contract; qed never sees its code.
+
+```tuml
+Model Filter, version 1.
+
+Operation median with values (list of at most 5 integer from 0 to 4095) gives integer from 0 to 4095 or refuses.
+> The median of the values; it refuses when there are fewer than three.
+
+A Probe has:
+  - samples: list of at most 5 integer from 0 to 4095
+  - filtered: integer from 0 to 4095, initially 0
+
+State machine Reading for a Probe:
+  - states: Sampling (initial), Filtering
+  - on sample with raw (integer from 0 to 4095), Sampling becomes Filtering if the number of the samples is less than 5, then add the raw to the samples
+  - on filter, Filtering becomes Sampling, then set the filtered to the result of median with (the samples) or refuse and clear the samples
+```
+
+- The ranges of the parameters are **preconditions**: the gate proves every
+  call meets them (`B.Pre`), like any value set to a ranged attribute.
+- The range of the result is the **postcondition**: the model relies on it,
+  and the gate proves it fits the attribute the call sets (`B.Post`). A
+  contract is bounded: every integer has a range, every text a length, every
+  list a maximum (`B.Contract`).
+- `or refuses` says that the operation may give no result. A call to such an
+  operation ends with `or refuse`, and the event is then refused and changes
+  nothing (`B.Refusal`).
+- Calls are effects: they read the values from before the event, happen after
+  the transition's other effects, and set one attribute each (`B.Call`).
+  They are not values, so rules and conditions stay free of calls.
+
+Each target binds operations its own way (`docs/guide/embedded.md`): a
+function the integrator provides in C, a `Library` trait in `no_std` Rust.
+Generated code checks every result against the contract, because a library
+is not proved: a result outside it breaks a rule and changes nothing. Targets
+that cannot bind operations yet refuse the model with a reason.
+
 ## Errors and completion
 
 The parser never backtracks, so at every point it knows exactly which words,
@@ -318,6 +359,5 @@ These come from the research ([design report](../research/llm-model-driven-gener
 - grouped transitions (`Draft or Placed becomes Cancelled`)
 - navigation and quantifiers (`the name of the customer`, `every order …`)
 - packages and imports across files
-- bounded collections and text, bridges to libraries with contracts, and
-  library models proved against their contracts: steps 11 to 11c of the
+- library models proved against their contracts: step 11c of the
   [roadmap](../roadmap.md)

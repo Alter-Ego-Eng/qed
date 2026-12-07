@@ -655,6 +655,9 @@ def baseSites (m : Model) : List Site :=
   ++ (classTransitions m).flatMap (fun p =>
       p.2.updates.toList.filterMap fun u =>
         u.value.map fun e => ⟨p.2.id, ctxBounds (transitionCtx m p), p.2.guard, e⟩)
+  ++ (classTransitions m).flatMap (fun p =>
+      p.2.calls.toList.flatMap fun c =>
+        c.args.toList.map fun e => ⟨p.2.id, ctxBounds (transitionCtx m p), p.2.guard, e⟩)
 
 /-- A site, and the conditions of its quantifiers as sites of their own. -/
 def withBodies (s : Site) : List Site :=

@@ -27,7 +27,7 @@ use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, w
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Parameter, UnaryOp};
+use qed_model::ir::{BinaryOp, Call, Expr, ListOp, Model, Parameter, UnaryOp};
 
 pub struct RustNoStd;
 
@@ -140,6 +140,8 @@ fn ty(k: &Kind) -> Ty {
 pub struct Core<'a> {
     model: &'a Model,
     classes: Vec<BoundedClass<'a>>,
+    /// The operations the model calls: the methods of `Library`.
+    bridges: Vec<bounded::Bridge<'a>>,
     /// The elements of the quantifiers being written, innermost last.
     scope: RefCell<Vec<(String, Ty)>>,
 }
@@ -147,9 +149,11 @@ pub struct Core<'a> {
 impl<'a> Core<'a> {
     pub fn new(model: &'a Model) -> Result<Core<'a>, CartridgeError> {
         let classes = bounded::classes(model, targets::rust())?;
+        let bridges = bounded::bridges(model, targets::rust())?;
         let core = Core {
             model,
             classes,
+            bridges,
             scope: RefCell::new(Vec::new()),
         };
         core.check_unique()?;
@@ -176,6 +180,9 @@ impl<'a> Core<'a> {
         };
         for e in &self.model.enums {
             add(pascal(&e.name), &e.id)?;
+        }
+        if let Some(b) = self.bridges.first() {
+            add("Library".to_string(), &b.op.id)?;
         }
         for c in &self.classes {
             add(pascal(&c.class.name), &c.class.id)?;
@@ -272,10 +279,102 @@ impl<'a> Core<'a> {
             }
             s.push_str("}\n");
         }
+        s.push_str(&self.library());
         for c in &self.classes {
             s.push_str(&self.class(c)?);
         }
         Ok(s)
+    }
+
+    /// The type of an operation's parameter or result in `Library`.
+    fn bridge_type(&self, k: &Kind) -> String {
+        match k {
+            Kind::IntKind { .. } => "i32".to_string(),
+            other => rust_type(self.model, other),
+        }
+    }
+
+    /// `Library`: the operations of the model, one method each, documented
+    /// with their contracts; the integrator implements it with libraries.
+    fn library(&self) -> String {
+        if self.bridges.is_empty() {
+            return String::new();
+        }
+        let mut s = String::from(
+            "\n/// The operations the model calls, known by their contracts: implement them\n\
+             /// with the libraries of the target. Integers are passed as `i32`, within the\n\
+             /// stated ranges; a result outside its contract breaks a rule, and the event\n\
+             /// is refused.\npub trait Library {\n",
+        );
+        for (i, b) in self.bridges.iter().enumerate() {
+            if i > 0 {
+                s.push('\n');
+            }
+            let mut text =
+                b.op.description
+                    .clone()
+                    .unwrap_or_else(|| format!("The operation `{}`.", words(&b.op.name)));
+            text.push_str(&format!("\n\nModel element `{}`.", b.op.id));
+            if !b.op.params.is_empty() {
+                text.push('\n');
+            }
+            let mut params = vec!["&self".to_string()];
+            for (p, k) in b.op.params.iter().zip(&b.kinds) {
+                let name = local(&p.name);
+                let ty = self.bridge_type(k);
+                let mut line = format!("\n- `{name}`: ");
+                if let Some(n) = p.capacity {
+                    line.push_str(&format!("at most {n} values"));
+                    if let Some(r) = &p.range {
+                        line.push_str(&format!(
+                            ", each from {} to {}",
+                            words_num(r.min),
+                            words_num(r.max)
+                        ));
+                    }
+                    params.push(format!("{name}: impl Iterator<Item = {ty}>"));
+                } else {
+                    match &p.range {
+                        Some(r) => line.push_str(&format!(
+                            "from {} to {}",
+                            words_num(r.min),
+                            words_num(r.max)
+                        )),
+                        None => line.push_str("any value"),
+                    }
+                    params.push(format!("{name}: {ty}"));
+                }
+                line.push('.');
+                text.push_str(&line);
+            }
+            let result = self.bridge_type(&b.result);
+            let gives = match &b.op.result.range {
+                Some(r) => format!("a value from {} to {}", words_num(r.min), words_num(r.max)),
+                None => "a value".to_string(),
+            };
+            if b.op.refuses {
+                text.push_str(&format!(
+                    "\n\nGives {gives}, or `None` when it refuses (the event is then refused)."
+                ));
+            } else {
+                text.push_str(&format!("\n\nGives {gives}."));
+            }
+            s.push_str(&doc::rust(&text, "    "));
+            let ret = if b.op.refuses {
+                format!(" -> Option<{result}>")
+            } else {
+                format!(" -> {result}")
+            };
+            s.push_str(&signature_end(
+                4,
+                &format!("fn {}", ident(&snake(&b.op.name))),
+                &params,
+                &ret,
+                ";",
+            ));
+        }
+        s.push_str("}\n");
+        s
     }
 
     /// Whether any effect converts a calculation back to a stored type.
@@ -295,6 +394,14 @@ impl<'a> Core<'a> {
                         {
                             return Ok(true);
                         }
+                    }
+                    // An integer result is stored with `fit`.
+                    if t.calls.iter().any(|call| {
+                        c.values.iter().any(|v| {
+                            v.attr.id == call.target && matches!(v.kind, Kind::IntKind { .. })
+                        })
+                    }) {
+                        return Ok(true);
                     }
                 }
             }
@@ -338,6 +445,19 @@ impl<'a> Core<'a> {
                             ListOp::Append => "push",
                             ListOp::Clear => "clear",
                         });
+                    }
+                    exprs.extend(t.calls.iter().flat_map(|call| call.args.iter()));
+                    // A list passed to an operation: its values.
+                    for call in &t.calls {
+                        let b = self.bridges.iter().find(|b| b.op.id == call.operation);
+                        for (p, a) in b.iter().flat_map(|b| b.op.params.iter().zip(&call.args)) {
+                            if let (Some(_), Expr::AttrRef { attr }) = (p.capacity, a) {
+                                let int = c.values.iter().any(|v| {
+                                    v.attr.id == *attr && matches!(v.kind, Kind::IntKind { .. })
+                                });
+                                uses.borrow_mut().insert(if int { "ints" } else { "items" });
+                            }
+                        }
                     }
                 }
             }
@@ -758,9 +878,28 @@ impl<'a> Core<'a> {
             "\n- `Refusal::{}` in a state without a transition on it;",
             refusal_name(Outcome::NotAllowed)
         ));
-        if e.refusable() {
+        let calls_refuse = e
+            .transitions
+            .iter()
+            .any(|t| t.calls.iter().any(|call| call.refuse));
+        let guards_refuse = e.transitions.iter().any(|t| {
+            t.guard.is_some()
+                && !e
+                    .transitions
+                    .iter()
+                    .any(|u| u.source == t.source && u.guard.is_none())
+        });
+        let why = match (guards_refuse, calls_refuse) {
+            (true, true) => {
+                Some("when none of its conditions holds, or an operation it calls refuses")
+            }
+            (true, false) => Some("when none of its conditions holds"),
+            (false, true) => Some("when an operation it calls refuses"),
+            (false, false) => None,
+        };
+        if let Some(why) = why {
             text.push_str(&format!(
-                "\n- `Refusal::{}` when none of its conditions holds;",
+                "\n- `Refusal::{}` {why};",
                 refusal_name(Outcome::Refused)
             ));
         }
@@ -775,6 +914,9 @@ impl<'a> Core<'a> {
             let name = local(&p.name);
             let name = if e.uses(p) { name } else { format!("_{name}") };
             params.push(format!("{name}: {}", self.param_type(k)));
+        }
+        if e.transitions.iter().any(|t| !t.calls.is_empty()) {
+            params.push("library: &impl Library".to_string());
         }
         s.push_str(&signature(
             4,
@@ -797,6 +939,7 @@ impl<'a> Core<'a> {
             exprs.extend(t.guard.iter());
             exprs.extend(t.effect.iter().map(|a| &a.value));
             exprs.extend(t.updates.iter().filter_map(|u| u.value.as_ref()));
+            exprs.extend(t.calls.iter().flat_map(|call| call.args.iter()));
         }
         s.push_str(&self.bindings(c, &exprs, "self"));
         s.push_str("        let mut next = *self;\n");
@@ -854,6 +997,9 @@ impl<'a> Core<'a> {
                     }
                 };
                 s.push_str(&statement(12, &format!("next.{field} = "), &value, ";"));
+            }
+            for call in &t.calls {
+                s.push_str(&self.call(c, e, &t.id, call)?);
             }
             for u in &t.updates {
                 let v = c
@@ -923,6 +1069,85 @@ impl<'a> Core<'a> {
             words(&e.name),
             refusal_name(Outcome::NotAllowed)
         ));
+        Ok(s)
+    }
+
+    /// A call of an operation of `Library`, setting an attribute of `next`:
+    /// refused if the operation refuses, and the result checked against the
+    /// contract, which the target cannot trust the library to meet.
+    fn call(
+        &self,
+        c: &BoundedClass<'_>,
+        e: &Event<'_>,
+        element: &str,
+        call: &Call,
+    ) -> Result<String, CartridgeError> {
+        let b = self
+            .bridges
+            .iter()
+            .find(|b| b.op.id == call.operation)
+            .ok_or_else(|| unsupported(element, format!("no operation {}", call.operation)))?;
+        let target = c
+            .values
+            .iter()
+            .find(|v| v.attr.id == call.target && v.capacity.is_none())
+            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.target)))?;
+        let mut args = Vec::new();
+        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.args) {
+            if p.capacity.is_some() {
+                let Expr::AttrRef { attr } = a else {
+                    return Err(unsupported(element, "a list is passed as `the L`"));
+                };
+                let list = self.list(c, element, attr)?;
+                let items = if matches!(k, Kind::IntKind { .. }) {
+                    "ints"
+                } else {
+                    "items"
+                };
+                args.push(format!("self.{}.{items}()", ident(&snake(&list.attr.name))));
+            } else {
+                let (text, t, _) = self.expr(c, Some(e), element, a, "self")?;
+                if t != ty(k) {
+                    return Err(unsupported(
+                        element,
+                        "the value does not have the parameter's type",
+                    ));
+                }
+                args.push(text);
+            }
+        }
+        let op = ident(&snake(&b.op.name));
+        let call = format!("{op}({})", args.join(", "));
+        let value = if b.op.refuses {
+            let refused = format!("ok_or(Refusal::{})?", refusal_name(Outcome::Refused));
+            // As rustfmt does: a chain longer than 60 characters, one call per line.
+            if format!("library.{call}.{refused};").len() > 60 {
+                format!("library\n                .{call}\n                .{refused}")
+            } else {
+                format!("library.{call}.{refused}")
+            }
+        } else {
+            format!("library.{call}")
+        };
+        let field = ident(&snake(&target.attr.name));
+        let mut s = String::new();
+        match (&b.result, &b.op.result.range) {
+            (Kind::IntKind { .. }, Some(r)) => {
+                let local = format!("{}_result", snake(&b.op.name));
+                s.push_str(&statement(12, &format!("let {local} = "), &value, ";"));
+                s.push_str(&format!(
+                    "            // The contract of {}: from {} to {}.\n            if !({}..={}).contains(&{local}) {{\n                return Err(Refusal::{});\n            }}\n",
+                    words(&b.op.name),
+                    words_num(r.min),
+                    words_num(r.max),
+                    r.min,
+                    r.max,
+                    refusal_name(Outcome::RuleBroken)
+                ));
+                s.push_str(&format!("            next.{field} = fit({local})?;\n"));
+            }
+            _ => s.push_str(&statement(12, &format!("next.{field} = "), &value, ";")),
+        }
         Ok(s)
     }
 
@@ -1123,7 +1348,10 @@ fn branch(first: bool, cond: &str) -> String {
 fn statement(indent: usize, prefix: &str, value: &str, suffix: &str) -> String {
     let pad = " ".repeat(indent);
     let one = format!("{pad}{prefix}{value}{suffix}");
-    if one.len() <= WIDTH {
+    // A value laid out on several lines (a chain) starts on the first.
+    if one.lines().next().is_some_and(|l| l.len() <= WIDTH) && value.contains('\n')
+        || one.len() <= WIDTH
+    {
         return format!("{one}\n");
     }
     format!("{pad}{}\n{pad}    {value}{suffix}\n", prefix.trim_end())
@@ -1131,8 +1359,13 @@ fn statement(indent: usize, prefix: &str, value: &str, suffix: &str) -> String {
 
 /// A function signature, one parameter per line when it does not fit.
 fn signature(indent: usize, head: &str, params: &[String], ret: &str) -> String {
+    signature_end(indent, head, params, ret, " {")
+}
+
+/// A signature ending with `end`: ` {` for a body, `;` for a declaration.
+fn signature_end(indent: usize, head: &str, params: &[String], ret: &str, end: &str) -> String {
     let pad = " ".repeat(indent);
-    let one = format!("{pad}{head}({}){ret} {{", params.join(", "));
+    let one = format!("{pad}{head}({}){ret}{end}", params.join(", "));
     if one.len() <= WIDTH {
         return format!("{one}\n");
     }
@@ -1140,7 +1373,7 @@ fn signature(indent: usize, head: &str, params: &[String], ret: &str) -> String 
     for p in params {
         s.push_str(&format!("{pad}    {p},\n"));
     }
-    s.push_str(&format!("{pad}){ret} {{\n"));
+    s.push_str(&format!("{pad}){ret}{end}\n"));
     s
 }
 

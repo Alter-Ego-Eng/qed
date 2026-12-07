@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-bridges/before.tuml",
+  "change": "Add bridges to the action language (roadmap step 11b): operations declared by their contract only (parameters with their ranges, sizes and lengths, a result with its range, and whether they may refuse), bound per target to a library; and calls in a transition's effects that set an attribute to the result of an operation, saying \"or refuse\" when the operation may refuse.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Qed, version 1.\n\nAdd:\n  A Model has:\n    - operations: list of Operation\n      > Bridges: operations known only by their contract, bound per target\n      > to a library.\n  A Parameter has:\n    - capacity: optional integer\n      > The most values a list parameter of an operation holds (`list of at\n      > most 8 integer`); events take single values.\n  A Transition has:\n    - calls: list of Call\n      > Attributes set to the result of an operation (`set the level to the\n      > result of parse level with (the code) or refuse`); like assignments,\n      > the arguments read the values from before the event.\n  An Operation has:\n  > An external operation, stated by its contract: what it takes, what it\n  > gives, and whether it may refuse. A target binds it to a library.\n    - id: identifier\n    - name: text\n    - params: list of Parameter\n      > What the operation takes: their ranges, sizes and lengths are its\n      > preconditions.\n    - result: Parameter\n      > What it gives, named \"result\": its range is what it guarantees.\n    - refuses: boolean\n      > Whether it may give no result; a call must then refuse the event.\n    - description: optional text\n  A Call has:\n    - target: reference to Attribute\n    - operation: reference to Operation\n    - args: list of Expr\n    - refuse: boolean\n      > The call says `or refuse`: if the operation refuses, so does the\n      > event.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

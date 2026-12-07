@@ -51,6 +51,7 @@ Operations run in order. Each one is one of:
 | --- | --- |
 | `Add:` followed by declarations | New elements are added. An element that already exists is **extended**: new values for an enumeration, new attributes for a class, new states and transitions for a state machine. Adding something that already exists is an error that points to `Replace:`. |
 | `Replace:` followed by declarations | Each declaration replaces the existing element of the same name, in place: a whole enumeration, class (its kind and attributes), rule, state machine or association. |
+| `Remove operation median.` | Removes an operation (a bridge); the gate then reports every call left to it. |
 | `Remove Customer.` | Removes a class (with its rules and state machine), an enumeration or an association. |
 | `Remove from an Order:` then items | Removes attributes (`- item count`), rules (`- Rule "non negative total"`) or the state machine (`- State machine Lifecycle`) of a class, or values of an enumeration (`- USD`). |
 | `Remove from state machine Lifecycle for an Order:` then items | Removes states (`- state Shipped`, together with its transitions) and transitions, written as in the model without condition and effects (`- on cancel, Placed becomes Cancelled`). |

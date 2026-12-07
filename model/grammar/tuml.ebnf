@@ -20,12 +20,12 @@
      lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
-       such contains
+       such contains gives
 *)
 
 model         = "Model" UPPER "," "version" NUMBER "." [ description ] { declaration } ;
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
-declaration   = enumeration | class | rule | statemachine | association ;
+declaration   = enumeration | class | rule | statemachine | association | bridge ;
 article       = "A" | "An" ;                    (* canonical: "An" before a vowel *)
 
 (* An enumeration:  A Currency is one of: EUR, USD. *)
@@ -72,10 +72,24 @@ transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
                 UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
                 [ description ] ;
 parameter     = name "(" typename [ range ] ")" ;
-effect        = "set" "the" name "to" value
+effect        = "set" "the" name "to" ( call | value )
               | "add" value "to" "the" name     (* to a list; the gate proves it has room *)
               | "clear" "the" name ;            (* empties a list *)
                 (* every effect reads the values from before the event *)
+call          = "the" "result" "of" name [ "with" "(" value { "," value } ")" ] [ "or" "refuse" ] ;
+                (* "or refuse" is required exactly when the operation refuses: a
+                   refusal refuses the event; calls happen after the other effects *)
+
+(* A bridge: an operation of a library, known only by its contract.
+     Operation median with values (list of at most 5 integer from 0 to 4095)
+       gives integer from 0 to 4095 or refuses.
+   Ranges of parameters are preconditions the gate proves at every call;
+   the range of the result is what the model may rely on, and generated code
+   checks it at run time (the library is not trusted). *)
+bridge        = "Operation" name [ "with" bridgeparam { "and" bridgeparam } ]
+                "gives" bridgetype [ "or" "refuses" ] "." [ description ] ;
+bridgeparam   = name "(" bridgetype ")" ;
+bridgetype    = [ "list" "of" "at" "most" NUMBER ] typename [ range ] ;
 
 (* An association:  Association Places: - customer: Customer - orders: list of Order *)
 association   = "Association" UPPER ":" [ description ] end end { end } ;
@@ -126,10 +140,11 @@ patch         = "Patch" "for" UPPER "," "version" NUMBER "." operation { operati
 operation     = "Add" ":" patchdecl { patchdecl }
               | "Replace" ":" declaration { declaration }
               | "Remove" UPPER "."                                  (* a class, enumeration or association *)
+              | "Remove" "operation" name "."
               | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
               | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
                   machineitem { machineitem } ;
-patchdecl     = enumeration | class | rule | association
+patchdecl     = enumeration | class | rule | association | bridge
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)
 typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;

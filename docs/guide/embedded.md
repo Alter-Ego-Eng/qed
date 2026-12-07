@@ -192,6 +192,31 @@ within the elements' range.
 
 Texts are not stored on embedded targets yet.
 
+## Bridges to libraries
+
+An operation (`Operation median with values (list of at most 5 integer from
+0 to 4095) gives integer from 0 to 4095 or refuses.`, see the language
+guide) is code qed does not generate: the integrator binds it to a library.
+`model/domain/probe.tuml` filters samples with a DSP median and converts the
+result with the board's calibration.
+
+- In C, the binding is the linker. The header declares one function per
+  operation, documented with its contract:
+  `bool probe_median(const int32_t values[], uint32_t values_count, int32_t *result);`
+  (`false` when it refuses) and `int32_t probe_celsius(int32_t raw);`. A list
+  is copied into an `int32_t` array first.
+- In `no_std` Rust, the crate declares a `Library` trait with one method per
+  operation (`fn median(&self, values: impl Iterator<Item = i32>) -> Option<i32>`),
+  and every event that calls one takes `library: &impl Library`. Tests and
+  boards provide different libraries.
+
+Values cross the boundary as 32-bit integers. The gate proved the arguments
+meet the preconditions; the generated code checks the result against the
+postcondition, since the library is not proved: a result outside it is
+`RULE_BROKEN` and a refusal `REFUSED`, and the object is unchanged in both
+cases. Hardware and WebAssembly components refuse operations, for the reasons
+in their target models.
+
 ## Checks
 
 `scripts/check-embedded.sh`, run in CI:
@@ -200,9 +225,10 @@ Texts are not stored on embedded targets yet.
   -Wsign-conversion -Wshadow -Wcast-qual -Wstrict-prototypes
   -Wmissing-prototypes -Wundef -Werror`;
 - hand-written test programs (`crates/cartridges/c-embedded/tests/c/pump_test.c`,
-  `sampler_test.c`) check the behaviour against the model: ranges, refusals,
-  rollback, the whole infusion and the alarm limit; the sampler's window,
-  sums and quantifiers;
+  `sampler_test.c`, `probe_test.c`) check the behaviour against the model:
+  ranges, refusals, rollback, the whole infusion and the alarm limit; the
+  sampler's window, sums and quantifiers; the probe's libraries meeting,
+  refusing and breaking their contracts;
 - the MISRA C:2012 checker of cppcheck reports nothing beyond the deviations
   below;
 - the Rust crate is rustfmt-clean and `clippy::pedantic`-clean, passes a

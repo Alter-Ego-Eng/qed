@@ -71,6 +71,9 @@ pub struct Model {
     pub classes: Vec<Class>,
     pub associations: Vec<Association>,
     pub description: Option<String>,
+    /// Bridges: operations known only by their contract, bound per target
+    /// to a library.
+    pub operations: Vec<Operation>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -213,6 +216,10 @@ pub struct Transition {
     /// the doses`); like assignments, they read the values from before the
     /// event.
     pub updates: Vec<ListUpdate>,
+    /// Attributes set to the result of an operation (`set the level to the
+    /// result of parse level with (the code) or refuse`); like assignments,
+    /// the arguments read the values from before the event.
+    pub calls: Vec<Call>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -231,6 +238,9 @@ pub struct Parameter {
     pub range: Option<Range>,
     /// The most characters a text parameter holds.
     pub length: Option<i64>,
+    /// The most values a list parameter of an operation holds (`list of at
+    /// most 8 integer`); events take single values.
+    pub capacity: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -317,4 +327,32 @@ pub struct ListUpdate {
     pub op: ListOp,
     /// The element added, for `Append`.
     pub value: Option<Expr>,
+}
+
+/// An external operation, stated by its contract: what it takes, what it
+/// gives, and whether it may refuse. A target binds it to a library.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Operation {
+    pub id: Id,
+    pub name: String,
+    /// What the operation takes: their ranges, sizes and lengths are its
+    /// preconditions.
+    pub params: Vec<Parameter>,
+    /// What it gives, named "result": its range is what it guarantees.
+    pub result: Parameter,
+    /// Whether it may give no result; a call must then refuse the event.
+    pub refuses: bool,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Call {
+    pub target: Id,
+    pub operation: Id,
+    pub args: Vec<Expr>,
+    /// The call says `or refuse`: if the operation refuses, so does the
+    /// event.
+    pub refuse: bool,
 }

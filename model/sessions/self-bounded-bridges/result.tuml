@@ -1,0 +1,72 @@
+Model Bounded, version 1.
+> The bounded view of a model: what a cartridge for a fixed-size target
+> (embedded C, `no_std` Rust, hardware, WebAssembly) generates from. Every
+> stored value has a kind of fixed width and an initial value, every integer a
+> range within 32 bits, and the transitions of a state machine are grouped by
+> event, with typed parameters.
+>
+> Like AndroMDA's metafacades, the shape of the view is generated from this
+> metamodel by the `self` cartridge; the logic that computes it from a model,
+> and refuses what a target states it cannot store, is hand-written
+> (`qed_cartridge_api::bounded`). `qed view MODEL --target NAME` prints it.
+> Elements of the model are named by their qualified ids.
+
+A View has:
+> The bounded view of one model for one target.
+  - model: text
+  - target: text
+  - classes: list of BoundedClass
+  - operations: list of BoundedOperation
+    > The operations the model declares, bound by the target to a library.
+
+A BoundedClass has:
+> A class whose objects have a fixed size.
+  - class: identifier
+  - values: list of Value
+  - machine: optional identifier
+  - events: list of Event
+
+A Value has:
+> A stored attribute.
+  - attribute: identifier
+  - kind: Kind
+  - capacity: optional integer
+    > The most elements of a list (`list of at most 8 ...`): stored as an
+    > array of that many elements and a count. Absent for a single value.
+
+An Event has:
+> An event of the class's state machine: every transition on it, with the
+> parameters they share.
+  - name: text
+  - params: list of Param
+  - transitions: list of identifier
+
+A Param has:
+  - name: text
+  - kind: Kind
+  - capacity: optional integer
+    > The most values of a list parameter of an operation.
+
+A Range has:
+> The inclusive bounds of an integer, within 32 bits.
+  - min: integer
+  - max: integer
+
+A Kind is abstract.
+> What a value or parameter holds.
+
+An IntKind is a kind of Kind and has:
+  - range: Range
+
+A BoolKind is a kind of Kind.
+
+An EnumKind is a kind of Kind and has:
+  - enumeration: identifier
+
+A BoundedOperation has:
+> An operation known by its contract, with bounded parameters and result.
+  - operation: identifier
+  - params: list of Param
+  - result: Kind
+  - refuses: boolean
+    > Whether it may give no result.

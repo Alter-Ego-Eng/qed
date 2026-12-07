@@ -162,6 +162,34 @@
       ],
       "type": "string"
     },
+    "Call": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "items": {
+            "$ref": "#/$defs/Expr"
+          },
+          "type": "array"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "refuse": {
+          "description": "The call says `or refuse`: if the operation refuses, so does the\nevent.",
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "operation",
+        "args",
+        "refuse"
+      ],
+      "type": "object"
+    },
     "Class": {
       "additionalProperties": false,
       "properties": {
@@ -721,9 +749,58 @@
       ],
       "type": "object"
     },
+    "Operation": {
+      "additionalProperties": false,
+      "description": "An external operation, stated by its contract: what it takes, what it\ngives, and whether it may refuse. A target binds it to a library.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "description": "What the operation takes: their ranges, sizes and lengths are its\npreconditions.",
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "type": "array"
+        },
+        "refuses": {
+          "description": "Whether it may give no result; a call must then refuse the event.",
+          "type": "boolean"
+        },
+        "result": {
+          "$ref": "#/$defs/Parameter",
+          "description": "What it gives, named \"result\": its range is what it guarantees."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "params",
+        "result",
+        "refuses"
+      ],
+      "type": "object"
+    },
     "Parameter": {
       "additionalProperties": false,
       "properties": {
+        "capacity": {
+          "description": "The most values a list parameter of an operation holds (`list of at\nmost 8 integer`); events take single values.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "length": {
           "description": "The most characters a text parameter holds.",
           "format": "int64",
@@ -857,6 +934,13 @@
       "additionalProperties": false,
       "description": "A change of state on an event, optionally guarded, with effects.",
       "properties": {
+        "calls": {
+          "description": "Attributes set to the result of an operation (`set the level to the\nresult of parse level with (the code) or refuse`); like assignments,\nthe arguments read the values from before the event.",
+          "items": {
+            "$ref": "#/$defs/Call"
+          },
+          "type": "array"
+        },
         "description": {
           "type": [
             "string",
@@ -906,7 +990,8 @@
         "target",
         "event",
         "effect",
-        "updates"
+        "updates",
+        "calls"
       ],
       "type": "object"
     },
@@ -1023,6 +1108,13 @@
     "name": {
       "type": "string"
     },
+    "operations": {
+      "description": "Bridges: operations known only by their contract, bound per target\nto a library.",
+      "items": {
+        "$ref": "#/$defs/Operation"
+      },
+      "type": "array"
+    },
     "version": {
       "description": "The model version; patches name it.",
       "format": "int64",
@@ -1035,7 +1127,8 @@
     "version",
     "enums",
     "classes",
-    "associations"
+    "associations",
+    "operations"
   ],
   "title": "qed IR v1",
   "type": "object"

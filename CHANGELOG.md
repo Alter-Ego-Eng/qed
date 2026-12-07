@@ -6,6 +6,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Bridges (step 11b): `Operation NAME with P (T) and ... gives T [or refuses].`
+  declares an operation of a library by its contract, and a transition calls
+  it with `set the X to the result of NAME with (A, B) [or refuse]`. Lean gate
+  rules `B.Contract`, `B.Call`, `B.Pre`, `B.Post` and `B.Refusal`
+  (`lean/Qed/Gate/Bridges.lean`, with soundness theorems); call arguments are
+  also checked for overflow (`R.Overflow`). Patches add, replace and remove
+  operations (`Remove operation NAME.`). Embedded C declares one function per
+  operation for the integrator; no_std Rust declares a `Library` trait passed
+  to the events that call one; both check each result against the contract
+  and turn a refusal into the event's refusal. New target construct "a call
+  to an operation", refused by SystemVerilog and WIT; services refuse calls
+  for now. IR: `Model.operations`, `Transition.calls`, `Parameter.capacity`;
+  bounded view: `operations`. Example `model/domain/probe.tuml`, generated
+  into `generated/embedded/probe`, with C and Rust behaviour tests.
 - Generation of bounded lists and texts (step 11.2). Services: arrays
   (`bigint[]`, `text[]` restricted to an enumeration's values) checked with
   `cardinality`, `varchar(N)`, `Vec`/`String` fields whose sizes, element

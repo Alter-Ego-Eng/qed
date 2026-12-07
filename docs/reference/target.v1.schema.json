@@ -14,7 +14,8 @@
         "SeveralValues",
         "Association",
         "Hierarchy",
-        "UnboundedList"
+        "UnboundedList",
+        "Bridge"
       ],
       "type": "string"
     },

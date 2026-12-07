@@ -1,0 +1,329 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Box.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Box.name",
+          "initial": {
+            "StringLit": {
+              "value": "a"
+            }
+          },
+          "kind": "Value",
+          "length": 4,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Box.items",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 5
+          },
+          "name": "items",
+          "range": {
+            "max": 50,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Box.flag",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "flag",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Box",
+      "invariants": [],
+      "name": "Box",
+      "statemachine": {
+        "description": null,
+        "id": "Box.Life",
+        "initial": "Box.Life.Idle",
+        "name": "Life",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Box.Life.Idle",
+            "name": "Idle"
+          }
+        ],
+        "transitions": [
+          {
+            "calls": [
+              {
+                "args": [
+                  {
+                    "ParamRef": {
+                      "name": "x"
+                    }
+                  },
+                  {
+                    "AttrRef": {
+                      "attr": "Box.name"
+                    }
+                  }
+                ],
+                "operation": "scale",
+                "refuse": false,
+                "target": "Box.level"
+              }
+            ],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "go",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "x",
+                  "range": {
+                    "max": 9000,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Box.Life[Idle->Idle on go]",
+            "source": "Box.Life.Idle",
+            "target": "Box.Life.Idle",
+            "updates": []
+          },
+          {
+            "calls": [
+              {
+                "args": [
+                  {
+                    "AttrRef": {
+                      "attr": "Box.items"
+                    }
+                  }
+                ],
+                "operation": "pick",
+                "refuse": true,
+                "target": "Box.flag"
+              }
+            ],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "pick",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "y",
+                  "range": {
+                    "max": 5,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Box.Life[Idle->Idle on pick]",
+            "source": "Box.Life.Idle",
+            "target": "Box.Life.Idle",
+            "updates": []
+          },
+          {
+            "calls": [
+              {
+                "args": [
+                  {
+                    "AttrRef": {
+                      "attr": "Box.items"
+                    }
+                  },
+                  {
+                    "IntLit": {
+                      "value": 3
+                    }
+                  }
+                ],
+                "operation": "pick",
+                "refuse": false,
+                "target": "Box.level"
+              }
+            ],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "two",
+              "params": []
+            },
+            "guard": null,
+            "id": "Box.Life[Idle->Idle on two]",
+            "source": "Box.Life.Idle",
+            "target": "Box.Life.Idle",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "name": "Broken",
+  "operations": [
+    {
+      "description": null,
+      "id": "scale",
+      "name": "scale",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "raw",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "capacity": null,
+          "length": null,
+          "name": "label",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "refuses": true,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 5000,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "description": null,
+      "id": "pick",
+      "name": "pick",
+      "params": [
+        {
+          "capacity": 3,
+          "length": null,
+          "name": "values",
+          "range": {
+            "max": 10,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 10,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "version": 1
+}

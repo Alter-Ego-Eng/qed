@@ -1,0 +1,65 @@
+[
+  {
+    "element": "scale",
+    "hint": "write \"integer from MIN to MAX\"",
+    "message": "the parameter raw of scale is an integer without a range: a contract states the bounds of what it takes and gives",
+    "rule": "B.Contract",
+    "severity": "Error"
+  },
+  {
+    "element": "scale",
+    "hint": "write \"text of at most N characters\"",
+    "message": "the parameter label of scale is a text without a length: a contract states the bounds of what it takes and gives",
+    "rule": "B.Contract",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on pick]",
+    "hint": "set an attribute of the result's type",
+    "message": "the flag cannot hold the result of pick (integer)",
+    "rule": "B.Call",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on two]",
+    "hint": "pass one value per parameter, in order: \"with (A, B)\"",
+    "message": "pick takes 1 value, but the call passes 2",
+    "rule": "B.Call",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on go]",
+    "hint": "end the call with \"or refuse\": the event is then refused",
+    "message": "scale may refuse, and the call does not say what then",
+    "rule": "B.Refusal",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on pick]",
+    "hint": "remove \"or refuse\"",
+    "message": "pick never refuses",
+    "rule": "B.Refusal",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on go]",
+    "hint": "widen the range or length of the level, or narrow the result of scale",
+    "message": "scale may give anything from 0 to 5000, but the level holds values from 0 to 100",
+    "rule": "B.Post",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on pick]",
+    "hint": "pass \"the L\" for a list attribute declared as \"list of at most N integer\" that fits",
+    "message": "the items (at most 5 values from 0 to 50) does not fit: the parameter values of pick takes at most 3 values from 0 to 10",
+    "rule": "B.Pre",
+    "severity": "Error"
+  },
+  {
+    "element": "Box.Life[Idle->Idle on two]",
+    "hint": "pass \"the L\" for a list attribute declared as \"list of at most N integer\" that fits",
+    "message": "the items (at most 5 values from 0 to 50) does not fit: the parameter values of pick takes at most 3 values from 0 to 10",
+    "rule": "B.Pre",
+    "severity": "Error"
+  }
+]

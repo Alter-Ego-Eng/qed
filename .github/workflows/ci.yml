@@ -67,6 +67,7 @@ jobs:
           target/debug/qed gen cloud --model model/domain/shop.tuml --check
           target/debug/qed gen embedded --model model/domain/pump.tuml --check
           target/debug/qed gen embedded --model model/domain/sampler.tuml --check
+          target/debug/qed gen embedded --model model/domain/probe.tuml --check
           target/debug/qed gen hardware --model model/domain/pump.tuml --check
           target/debug/qed gen wasm --model model/domain/pump.tuml --check
           target/debug/qed gen wasm --model model/domain/sampler.tuml --check

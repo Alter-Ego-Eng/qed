@@ -136,6 +136,7 @@ classDiagram
   class Parameter {
     name: text
     length: optional integer
+    capacity: optional integer
   }
   class Assignment
   class Expr {
@@ -184,9 +185,19 @@ classDiagram
   class ForAll {
     var: text
   }
+  class Operation {
+    id: identifier
+    name: text
+    refuses: boolean
+    description: optional text
+  }
+  class Call {
+    refuse: boolean
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
+  Model *-- "*" Operation : operations
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -214,6 +225,7 @@ classDiagram
   Transition *-- "0..1" Expr : guard
   Transition *-- "*" Assignment : effect
   Transition *-- "*" ListUpdate : updates
+  Transition *-- "*" Call : calls
   Event *-- "*" Parameter : params
   Parameter *-- "1" TypeRef : type
   Parameter *-- "0..1" Range : range
@@ -250,6 +262,11 @@ classDiagram
   Expr <|-- ForAll
   ForAll --> "1" Attribute : list
   ForAll *-- "1" Expr : body
+  Operation *-- "*" Parameter : params
+  Operation *-- "1" Parameter : result
+  Call --> "1" Attribute : target
+  Call --> "1" Operation : operation
+  Call *-- "*" Expr : args
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -258,6 +275,7 @@ classDiagram
   click Transition href "#transition" "A change of state on an event, optionally guarded, with effects."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
   click Diagnostic href "#diagnostic" "A gate finding, phrased with model words."
+  click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
 ```
 
 ## PrimType
@@ -339,6 +357,11 @@ Attributes:
 - **associations**: list of Association
 
 - **description**: optional text
+
+- **operations**: list of Operation
+
+  Bridges: operations known only by their contract, bound per target
+  to a library.
 
 ## Enum
 
@@ -556,6 +579,12 @@ Attributes:
   the doses`); like assignments, they read the values from before the
   event.
 
+- **calls**: list of Call
+
+  Attributes set to the result of an operation (`set the level to the
+  result of parse level with (the code) or refuse`); like assignments,
+  the arguments read the values from before the event.
+
 ## Event
 
 *Class.*
@@ -582,6 +611,11 @@ Attributes:
 - **length**: optional integer
 
   The most characters a text parameter holds.
+
+- **capacity**: optional integer
+
+  The most values a list parameter of an operation holds (`list of at
+  most 8 integer`); events take single values.
 
 ## Assignment
 
@@ -772,4 +806,49 @@ Attributes:
 - **list**: reference to Attribute
 
 - **body**: Expr
+
+## Operation
+
+*Class.*
+
+An external operation, stated by its contract: what it takes, what it
+gives, and whether it may refuse. A target binds it to a library.
+
+Attributes:
+
+- **id**: identifier
+
+- **name**: text
+
+- **params**: list of Parameter
+
+  What the operation takes: their ranges, sizes and lengths are its
+  preconditions.
+
+- **result**: Parameter
+
+  What it gives, named "result": its range is what it guarantees.
+
+- **refuses**: boolean
+
+  Whether it may give no result; a call must then refuse the event.
+
+- **description**: optional text
+
+## Call
+
+*Class.*
+
+Attributes:
+
+- **target**: reference to Attribute
+
+- **operation**: reference to Operation
+
+- **args**: list of Expr
+
+- **refuse**: boolean
+
+  The call says `or refuse`: if the operation refuses, so does the
+  event.
 

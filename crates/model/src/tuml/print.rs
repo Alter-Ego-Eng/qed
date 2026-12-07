@@ -7,7 +7,8 @@ use std::fmt;
 use super::names::{last_segment, words};
 use crate::ir::{
     AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, ListOp, Model,
-    Multiplicity, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
+    Multiplicity, Operation, Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef,
+    UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -122,6 +123,11 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
             );
             desc(&mut s, &e.description, "", detail);
         }
+        blocks.push(s);
+    }
+    for o in &model.operations {
+        let mut s = format!("{}\n", operation_line(o));
+        desc(&mut s, &o.description, "", detail);
         blocks.push(s);
     }
     for c in &model.classes {
@@ -297,6 +303,37 @@ fn state_line(sm: &StateMachine, st: &State) -> String {
 }
 
 /// The event with its parameters, e.g. `pay with amount (decimal)`.
+/// A parameter's type: `list of at most 8 integer from 0 to 1000`.
+fn param_type(p: &Parameter) -> String {
+    format!(
+        "{}{}{}{}",
+        p.capacity
+            .map_or(String::new(), |n| format!("list of at most {n} ")),
+        type_name(&p.r#type),
+        length_text(p.length),
+        range_text(&p.range)
+    )
+}
+
+/// `Operation median with values (…) gives integer from 0 to 4095 or refuses.`
+pub fn operation_line(o: &Operation) -> String {
+    let mut s = format!("Operation {}", words(&o.name));
+    if !o.params.is_empty() {
+        let ps: Vec<String> = o
+            .params
+            .iter()
+            .map(|p| format!("{} ({})", words(&p.name), param_type(p)))
+            .collect();
+        s.push_str(&format!(" with {}", ps.join(" and ")));
+    }
+    s.push_str(&format!(" gives {}", param_type(&o.result)));
+    if o.refuses {
+        s.push_str(" or refuses");
+    }
+    s.push('.');
+    s
+}
+
 fn event_text(t: &Transition) -> String {
     let mut s = words(&t.event.name);
     if !t.event.params.is_empty() {
@@ -304,15 +341,7 @@ fn event_text(t: &Transition) -> String {
             .event
             .params
             .iter()
-            .map(|p| {
-                format!(
-                    "{} ({}{}{})",
-                    words(&p.name),
-                    type_name(&p.r#type),
-                    length_text(p.length),
-                    range_text(&p.range)
-                )
-            })
+            .map(|p| format!("{} ({})", words(&p.name), param_type(p)))
             .collect();
         s.push_str(&format!(" with {}", ps.join(" and ")));
     }
@@ -336,6 +365,25 @@ fn guard_and_effects(t: &Transition) -> Result<String> {
             ))
         })
         .collect::<Result<_>>()?;
+    for c in &t.calls {
+        let mut call = format!(
+            "set the {} to the result of {}",
+            words(last_segment(&c.target)),
+            words(&c.operation)
+        );
+        if !c.args.is_empty() {
+            let args: Vec<String> = c
+                .args
+                .iter()
+                .map(|a| value(&t.id, a, 0))
+                .collect::<Result<_>>()?;
+            call.push_str(&format!(" with ({})", args.join(", ")));
+        }
+        if c.refuse {
+            call.push_str(" or refuse");
+        }
+        es.push(call);
+    }
     for u in &t.updates {
         let list = words(last_segment(&u.target));
         es.push(match (&u.op, &u.value) {
@@ -606,6 +654,7 @@ pub enum ElementKind {
     Transition,
     Association,
     End,
+    Operation,
 }
 
 impl ElementKind {
@@ -623,6 +672,7 @@ impl ElementKind {
             ElementKind::Transition => "transition",
             ElementKind::Association => "association",
             ElementKind::End => "association end",
+            ElementKind::Operation => "operation",
         }
     }
 }
@@ -678,6 +728,15 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
                 &l.description,
             );
         }
+    }
+    for o in &model.operations {
+        push(
+            &o.id,
+            &o.id,
+            ElementKind::Operation,
+            operation_line(o),
+            &o.description,
+        );
     }
     for c in &model.classes {
         push(

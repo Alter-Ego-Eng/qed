@@ -27,6 +27,9 @@ A Model has:
   - classes: list of Class
   - associations: list of Association
   - description: optional text
+  - operations: list of Operation
+    > Bridges: operations known only by their contract, bound per target
+    > to a library.
 
 An Enum has:
   - id: identifier
@@ -136,6 +139,10 @@ A Transition has:
     > Changes of list attributes (`add the amount to the doses`, `clear
     > the doses`); like assignments, they read the values from before the
     > event.
+  - calls: list of Call
+    > Attributes set to the result of an operation (`set the level to the
+    > result of parse level with (the code) or refuse`); like assignments,
+    > the arguments read the values from before the event.
 
 An Event has:
   - name: text
@@ -148,6 +155,9 @@ A Parameter has:
     > Checked when the event arrives: a value outside is refused.
   - length: optional integer
     > The most characters a text parameter holds.
+  - capacity: optional integer
+    > The most values a list parameter of an operation holds (`list of at
+    > most 8 integer`); events take single values.
 
 An Assignment has:
   - target: reference to Attribute
@@ -230,3 +240,25 @@ A ForAll is a kind of Expr and has:
     > the dose is at most 50`).
   - list: reference to Attribute
   - body: Expr
+
+An Operation has:
+> An external operation, stated by its contract: what it takes, what it
+> gives, and whether it may refuse. A target binds it to a library.
+  - id: identifier
+  - name: text
+  - params: list of Parameter
+    > What the operation takes: their ranges, sizes and lengths are its
+    > preconditions.
+  - result: Parameter
+    > What it gives, named "result": its range is what it guarantees.
+  - refuses: boolean
+    > Whether it may give no result; a call must then refuse the event.
+  - description: optional text
+
+A Call has:
+  - target: reference to Attribute
+  - operation: reference to Operation
+  - args: list of Expr
+  - refuse: boolean
+    > The call says `or refuse`: if the operation refuses, so does the
+    > event.
