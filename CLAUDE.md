@@ -59,7 +59,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - **Canonical IR:** `target/debug/qed ir fmt FILE`, `target/debug/qed ir check-fmt FILES...`.
 - **Cartridges:** `target/debug/qed cartridges`; `target/debug/qed gen local --model model/domain/shop.tuml [--check]`.
 - **Embedded C:** `target/debug/qed gen embedded --model model/domain/pump.tuml [--check]`; `scripts/check-embedded.sh` (gcc strict warnings, C behaviour test, cppcheck MISRA; no_std Rust tests, clippy pedantic, Cortex-M build).
-- **Hardware:** `target/debug/qed gen hardware --model model/domain/pump.tuml [--check]`; `scripts/check-hardware.sh` (Verilator lint and simulation, Yosys synthesis).
+- **Hardware:** `target/debug/qed gen hardware --model model/domain/pump.tuml [--check]`; `scripts/check-hardware.sh` (Verilator lint and simulation, Yosys synthesis); `scripts/check-formal.sh` (proofs: Yosys, yosys-smtbmc, z3; base case, k-induction, covers, a mutation self-test).
 - **WebAssembly:** `target/debug/qed gen wasm --model model/domain/pump.tuml [--check]`; `scripts/check-wasm.sh` (heavy: wasmtime host; CI or `aec`).
 - **Change loop:** `target/debug/qed change MODEL.tuml --request TEXT (--patches FILE... | --command CMD | --claude)`; `scripts/check-sessions.sh` replays `model/sessions/` (`QED_BLESS=1` records). Never call the Claude API in tests or CI.
 - **Generated services (heavy, CI or `aec`):** `scripts/check-generated-services.sh` (compile + clippy), `scripts/e2e-local.sh` (Docker Compose end to end).

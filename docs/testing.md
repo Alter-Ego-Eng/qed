@@ -28,7 +28,10 @@ Planned:
   unsafe models are refused (`crates/cartridges/c-embedded/tests`)
 - hardware: the generated SystemVerilog lints without warnings (Verilator
   `-Wall`), a hand-written testbench simulates the pump with assertions
-  enabled, and Yosys synthesises it (`scripts/check-hardware.sh`)
+  enabled, and Yosys synthesises it (`scripts/check-hardware.sh`); its
+  ranges, rules, encodings and casts are proved by k-induction and every
+  transition is covered, with a mutation that must make the proof fail
+  (`scripts/check-formal.sh`)
 - `no_std` Rust: rustfmt, `clippy::pedantic`, a hand-written behaviour test
   with a random walk over all events, and a Cortex-M build
   (`scripts/check-embedded.sh`)

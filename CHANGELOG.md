@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Formal proofs of the generated SystemVerilog (`scripts/check-formal.sh`,
+  in CI): a `` `ifdef FORMAL `` section states, from reset, that ranges, rules
+  and enumerated encodings hold, that every narrowing cast is lossless, and
+  covers every transition; Yosys and yosys-smtbmc (z3) prove the base case and
+  k-induction and reach the covers; a weakened condition must make the proof
+  fail (self-test).
 - The change loop, `qed change`: a source proposes a patch, the grammar and
   the Lean gate check it, every problem goes back (Markdown report), up to N
   rounds; the model is written only by a patch that passes. Sources: recorded

@@ -57,9 +57,48 @@ rule_never_more_than_programmed: assert property (@(posedge clk) disable iff (rs
 ```
 
 The gate proves these properties for the model; the assertions check them on
-the design itself, in simulation and with formal tools such as SymbiYosys.
+the design itself, in simulation.
+
+## Formal proofs
+
+The design is also proved, for every input sequence of any length, not only
+for the scenarios of a testbench. A formal section (`` `ifdef FORMAL ``, never
+synthesised nor simulated) states, from reset:
+
+- **invariants**: every range and rule holds in every cycle, and every
+  enumerated register (the alarm, the state, the status) holds a declared
+  value;
+- **lossless casts**: wherever a computed value is narrowed to its register,
+  the 32-bit value and the register agree. This is the gate's `R.EffectRange`
+  proof, checked on the hardware: the truncation in `13'(...)` never loses a
+  bit. The transactional rollback cannot hide a wrap here, because the check
+  is made where the value is computed;
+- **covers**: every transition can happen and is kept (no rule undoes it),
+  the hardware counterpart of the gate's reachability rule.
+
+```systemverilog
+remaining_d = 13'($signed(32'(remaining)) - tick_dose);
+`ifdef FORMAL
+if (!rst) assert ($signed(32'(remaining_d)) == ($signed(32'(remaining)) - tick_dose)); // the value fits remaining
+`endif
+```
+
+`scripts/check-formal.sh` proves them with Yosys and `yosys-smtbmc` (the
+engine SymbiYosys drives) and an SMT solver (z3 by default,
+`QED_SMT_SOLVER`): the base case from reset, then k-induction, which makes the
+proof hold for runs of any length, then the covers. For the pump, the 16
+assertions are proved in under a second by induction (they are 1-inductive:
+the design keeps them by construction), and the 14 transitions are reached
+within 30 cycles (the deepest is the ninth alarm, which puts the pump out of
+service).
+
+The script ends with a self-test: it weakens the condition of a tick (only 50
+left instead of more than 100), and the proof must fail. It does, on the
+lossless cast of `remaining`, which the rollback would otherwise have hidden.
 
 ## Checks
+
+`scripts/check-formal.sh`, run in CI, proves the design (above).
 
 `scripts/check-hardware.sh`, run in CI:
 

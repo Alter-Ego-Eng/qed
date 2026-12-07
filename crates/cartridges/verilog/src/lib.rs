@@ -169,6 +169,13 @@ struct ClassGen<'a> {
 }
 
 impl ClassGen<'_> {
+    /// The transitions of the class, numbered from 1 in the order of the
+    /// events (0: none), and the width of that number.
+    fn transition_bits(&self) -> u32 {
+        let n: usize = self.b.events.iter().map(|e| e.transitions.len()).sum();
+        enum_bits(n + 1)
+    }
+
     fn state_literal(&self, id: &str) -> String {
         let m = self.b.machine.unwrap();
         format!(
@@ -698,6 +705,12 @@ impl<'a> Gen<'a> {
             "    {} status_d;\n    logic accepted;\n    logic rules_ok;\n",
             self.q(self.status_type())
         ));
+        if c.state.is_some() {
+            s.push_str(&format!(
+                "`ifdef FORMAL\n    // The transition taken in this cycle (0: none), for the covers.\n    logic [{}:0] f_transition;\n`endif\n",
+                c.transition_bits() - 1
+            ));
+        }
 
         s.push_str("\n    always_comb begin\n");
         for r in &c.regs {
@@ -708,6 +721,10 @@ impl<'a> Gen<'a> {
         }
         s.push_str("        status_d = status;\n        accepted = 1'b0;\n");
         if c.state.is_some() {
+            s.push_str(&format!(
+                "`ifdef FORMAL\n        f_transition = {}'d0;\n`endif\n",
+                c.transition_bits()
+            ));
             s.push_str(&self.events(c)?);
         }
 
@@ -767,9 +784,10 @@ impl<'a> Gen<'a> {
         // Assertions
         let ranges = self.range_checks(c, "");
         let rules = self.rule_checks(c, "")?;
+        s.push_str(&self.formal(c, &ranges, &rules)?);
         if !ranges.is_empty() || !rules.is_empty() {
             s.push_str(
-                "\n`ifndef SYNTHESIS\n    // The ranges and rules hold in every cycle after reset (the gate proves\n    // it for the model; these check the design).\n",
+                "`else\n`ifndef SYNTHESIS\n    // The ranges and rules hold in every cycle after reset (the gate proves\n    // it for the model; these check the design in simulation).\n",
             );
             for (check, name, note) in &ranges {
                 s.push_str(&format!(
@@ -784,8 +802,105 @@ impl<'a> Gen<'a> {
             }
             s.push_str("`endif\n");
         }
+        s.push_str("`endif\n");
         s.push_str(&format!("\nendmodule : {}\n", c.prefix));
         Ok(s)
+    }
+
+    /// The formal section (`ifdef FORMAL`, read by Yosys for
+    /// `scripts/check-formal.sh`): from reset, for every input sequence,
+    /// the ranges, the rules and the encodings of enumerated registers hold
+    /// (proved by k-induction), and every transition can happen and is kept.
+    /// The casts that narrow a value to its register are checked where they
+    /// are made, in the events.
+    fn formal(
+        &self,
+        c: &ClassGen<'_>,
+        ranges: &[(String, String, String)],
+        rules: &[(String, String)],
+    ) -> Result<String, CartridgeError> {
+        let mut s = String::from(
+            "\n`ifdef FORMAL\n    // Formal verification (scripts/check-formal.sh): every run starts in\n    // reset, then any input may come in any cycle.\n    initial assume (rst);\n",
+        );
+        // Enumerated inputs hold one of their values (their ports are typed).
+        let mut assumes = Vec::new();
+        for e in &c.b.events {
+            for p in e.params {
+                if let qed_model::ir::TypeRef::EnumTypeRef { target } = &p.r#type {
+                    if let Some(last) = self.last_literal(target) {
+                        assumes.push(format!("{} <= {last}", c.param_port(e, p)));
+                    }
+                }
+            }
+        }
+        let mut valid = Vec::new();
+        for r in &c.regs {
+            if let Kind::EnumKind { enumeration } = &r.value.kind {
+                if let Some(last) = self.last_literal(enumeration) {
+                    valid.push((format!("{} <= {last}", r.name), r.value.attr.id.clone()));
+                }
+            }
+        }
+        if let (Some((name, _)), Some(m)) = (&c.state, c.b.machine) {
+            if !m.states.len().is_power_of_two() {
+                let last = m.states.last().expect("a state machine has states");
+                valid.push((format!("{name} <= {}", self.qsl(c, &last.id)), m.id.clone()));
+            }
+        }
+        let statuses = &targets::systemverilog().statuses;
+        if !statuses.len().is_power_of_two() {
+            let last = statuses.last().expect("the target has statuses");
+            valid.push((
+                format!("status <= {}", self.q(self.status_named(&last.name))),
+                "the status".to_string(),
+            ));
+        }
+        s.push_str("    always_comb begin\n");
+        for a in &assumes {
+            s.push_str(&format!("        assume ({a});\n"));
+        }
+        s.push_str("        if (!rst) begin\n");
+        for (check, _, note) in ranges {
+            s.push_str(&format!("            assert ({check}); // {note}\n"));
+        }
+        for (check, note) in rules {
+            s.push_str(&format!("            assert ({check}); // {note}\n"));
+        }
+        for (check, note) in &valid {
+            s.push_str(&format!(
+                "            assert ({check}); // {note}: a declared value\n"
+            ));
+        }
+        s.push_str("        end\n    end\n");
+        if c.state.is_some() {
+            s.push_str(
+                "    // Every transition can happen, and is kept (no rule undoes it).\n    always_comb begin\n        if (!rst && accepted && rules_ok) begin\n",
+            );
+            let bits = c.transition_bits();
+            let mut k = 0;
+            for e in &c.b.events {
+                for t in &e.transitions {
+                    k += 1;
+                    s.push_str(&format!(
+                        "            cover (f_transition == {bits}'d{k}); // {}\n",
+                        t.id
+                    ));
+                }
+            }
+            s.push_str("        end\n    end\n");
+        }
+        Ok(s)
+    }
+
+    /// The last value of an enumeration, qualified, when the type's width
+    /// also holds undeclared values.
+    fn last_literal(&self, enumeration: &str) -> Option<String> {
+        let e = self.model.enums.iter().find(|e| e.id == enumeration)?;
+        if e.literals.len().is_power_of_two() {
+            return None;
+        }
+        let last = e.literals.last()?;
+        Some(self.q(self.enum_literal(&last.id)?))
     }
 
     fn initial(&self, c: &ClassGen<'_>, r: &Reg<'_>) -> Result<String, CartridgeError> {
@@ -809,6 +924,8 @@ impl<'a> Gen<'a> {
         let m = c.b.machine.unwrap();
         let state = &c.state.as_ref().unwrap().0;
         let mut s = String::from("        case (ev)\n");
+        let bits = c.transition_bits();
+        let mut k = 0;
         for e in &c.b.events {
             s.push_str(&format!("            {}: begin\n", self.qel(c, Some(e))));
             let mut first = true;
@@ -859,6 +976,7 @@ impl<'a> Gen<'a> {
                 };
                 open(&mut s, &cond);
                 s.push_str(&format!("                    // {}\n", t.id));
+                let mut lossless: Vec<String> = Vec::new();
                 for a in &t.effect {
                     let r = c
                         .regs
@@ -878,16 +996,29 @@ impl<'a> Gen<'a> {
                             ));
                         }
                         if vt == Ty::Int {
-                            // The gate proved the value fits the register.
+                            // The gate proved the value fits the register;
+                            // the formal check proves the cast loses nothing.
+                            let read = if r.signed {
+                                format!("32'({}_d)", r.name)
+                            } else {
+                                format!("$signed(32'({}_d))", r.name)
+                            };
+                            lossless.push(format!(
+                                "`ifdef FORMAL\n                    if (!rst) assert ({read} == ({text})); // the value fits {}\n`endif\n",
+                                r.name
+                            ));
                             format!("{}'({text})", r.width)
                         } else {
                             text
                         }
                     };
                     s.push_str(&format!("                    {}_d = {value};\n", r.name));
+                    s.push_str(&lossless.join(""));
+                    lossless.clear();
                 }
+                k += 1;
                 s.push_str(&format!(
-                    "                    {state}_d = {};\n                    status_d = {};\n                    accepted = 1'b1;\n",
+                    "                    {state}_d = {};\n                    status_d = {};\n                    accepted = 1'b1;\n`ifdef FORMAL\n                    f_transition = {bits}'d{k};\n`endif\n",
                     self.qsl(c, &t.target),
                     self.qs(Outcome::Ok)
                 ));

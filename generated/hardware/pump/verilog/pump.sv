@@ -30,6 +30,10 @@ module pump (
     pump_pkg::pump_status_t status_d;
     logic accepted;
     logic rules_ok;
+`ifdef FORMAL
+    // The transition taken in this cycle (0: none), for the covers.
+    logic [3:0] f_transition;
+`endif
 
     always_comb begin
         rate_d = rate;
@@ -40,6 +44,9 @@ module pump (
         therapy_d = therapy;
         status_d = status;
         accepted = 1'b0;
+`ifdef FORMAL
+        f_transition = 4'd0;
+`endif
         case (ev)
             pump_pkg::PUMP_EV_PROGRAM: begin
                 if ((program_new_rate < 32'sd1) || (program_new_rate > 32'sd1200) || (program_volume < 32'sd1) || (program_volume > 32'sd5000)) begin
@@ -47,12 +54,21 @@ module pump (
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_IDLE)) begin
                     // Pump.Therapy[Idle->Programmed on program]
                     rate_d = 11'(program_new_rate);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(rate_d)) == (program_new_rate)); // the value fits rate
+`endif
                     remaining_d = 13'(program_volume);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(remaining_d)) == (program_volume)); // the value fits remaining
+`endif
                     delivered_d = 13'd0;
                     alarm_count_d = 4'd0;
                     therapy_d = pump_pkg::PUMP_THERAPY_PROGRAMMED;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd1;
+`endif
                 end else begin
                     // Pump.Therapy: program is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -64,6 +80,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_RUNNING;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd2;
+`endif
                 end else begin
                     // Pump.Therapy: start is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -75,17 +94,32 @@ module pump (
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING) && (($signed(32'(remaining)) > 32'sd100) && ($signed(32'(delivered)) <= 32'sd4900))) begin
                     // Pump.Therapy[Running->Running on tick]
                     remaining_d = 13'($signed(32'(remaining)) - tick_dose);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(remaining_d)) == ($signed(32'(remaining)) - tick_dose)); // the value fits remaining
+`endif
                     delivered_d = 13'($signed(32'(delivered)) + tick_dose);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(delivered_d)) == ($signed(32'(delivered)) + tick_dose)); // the value fits delivered
+`endif
                     therapy_d = pump_pkg::PUMP_THERAPY_RUNNING;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd3;
+`endif
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING) && (($signed(32'(remaining)) <= 32'sd100) && ($signed(32'(delivered)) <= 32'sd4900))) begin
                     // Pump.Therapy[Running->Done on tick]
                     delivered_d = 13'($signed(32'(delivered)) + $signed(32'(remaining)));
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(delivered_d)) == ($signed(32'(delivered)) + $signed(32'(remaining)))); // the value fits delivered
+`endif
                     remaining_d = 13'd0;
                     therapy_d = pump_pkg::PUMP_THERAPY_DONE;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd4;
+`endif
                 end else if (therapy == pump_pkg::PUMP_THERAPY_RUNNING) begin
                     // tick in Running: no condition holds
                     status_d = pump_pkg::PUMP_REFUSED;
@@ -100,9 +134,15 @@ module pump (
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING)) begin
                     // Pump.Therapy[Running->Running on adjust]
                     rate_d = 11'(adjust_new_rate);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(rate_d)) == (adjust_new_rate)); // the value fits rate
+`endif
                     therapy_d = pump_pkg::PUMP_THERAPY_RUNNING;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd5;
+`endif
                 end else begin
                     // Pump.Therapy: adjust is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -114,6 +154,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_PAUSED;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd6;
+`endif
                 end else begin
                     // Pump.Therapy: pause is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -125,6 +168,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_RUNNING;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd7;
+`endif
                 end else begin
                     // Pump.Therapy: resume is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -135,15 +181,24 @@ module pump (
                     // Pump.Therapy[Running->Alarmed on occlusion]
                     alarm_d = pump_pkg::ALARM_OCCLUSION;
                     alarm_count_d = 4'($signed(32'(alarm_count)) + 32'sd1);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(alarm_count_d)) == ($signed(32'(alarm_count)) + 32'sd1)); // the value fits alarm_count
+`endif
                     therapy_d = pump_pkg::PUMP_THERAPY_ALARMED;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd8;
+`endif
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING) && ($signed(32'(alarm_count)) >= 32'sd9)) begin
                     // Pump.Therapy[Running->OutOfService on occlusion]
                     alarm_d = pump_pkg::ALARM_OCCLUSION;
                     therapy_d = pump_pkg::PUMP_THERAPY_OUT_OF_SERVICE;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd9;
+`endif
                 end else if (therapy == pump_pkg::PUMP_THERAPY_RUNNING) begin
                     // occlusion in Running: no condition holds
                     status_d = pump_pkg::PUMP_REFUSED;
@@ -157,15 +212,24 @@ module pump (
                     // Pump.Therapy[Running->Alarmed on airDetected]
                     alarm_d = pump_pkg::ALARM_AIR_IN_LINE;
                     alarm_count_d = 4'($signed(32'(alarm_count)) + 32'sd1);
+`ifdef FORMAL
+                    if (!rst) assert ($signed(32'(alarm_count_d)) == ($signed(32'(alarm_count)) + 32'sd1)); // the value fits alarm_count
+`endif
                     therapy_d = pump_pkg::PUMP_THERAPY_ALARMED;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd10;
+`endif
                 end else if ((therapy == pump_pkg::PUMP_THERAPY_RUNNING) && ($signed(32'(alarm_count)) >= 32'sd9)) begin
                     // Pump.Therapy[Running->OutOfService on airDetected]
                     alarm_d = pump_pkg::ALARM_AIR_IN_LINE;
                     therapy_d = pump_pkg::PUMP_THERAPY_OUT_OF_SERVICE;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd11;
+`endif
                 end else if (therapy == pump_pkg::PUMP_THERAPY_RUNNING) begin
                     // air detected in Running: no condition holds
                     status_d = pump_pkg::PUMP_REFUSED;
@@ -181,6 +245,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_PAUSED;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd12;
+`endif
                 end else begin
                     // Pump.Therapy: acknowledge is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -194,6 +261,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_IDLE;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd13;
+`endif
                 end else begin
                     // Pump.Therapy: stop is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -206,6 +276,9 @@ module pump (
                     therapy_d = pump_pkg::PUMP_THERAPY_IDLE;
                     status_d = pump_pkg::PUMP_OK;
                     accepted = 1'b1;
+`ifdef FORMAL
+                    f_transition = 4'd14;
+`endif
                 end else begin
                     // Pump.Therapy: finish is not allowed in this state
                     status_d = pump_pkg::PUMP_NOT_ALLOWED;
@@ -258,9 +331,45 @@ module pump (
         end
     end
 
+`ifdef FORMAL
+    // Formal verification (scripts/check-formal.sh): every run starts in
+    // reset, then any input may come in any cycle.
+    initial assume (rst);
+    always_comb begin
+        if (!rst) begin
+            assert (($signed(32'(rate)) <= 32'sd1200)); // Pump.rate: from 0 to 1200
+            assert (($signed(32'(remaining)) <= 32'sd5000)); // Pump.remaining: from 0 to 5000
+            assert (($signed(32'(delivered)) <= 32'sd5000)); // Pump.delivered: from 0 to 5000
+            assert (($signed(32'(alarm_count)) <= 32'sd9)); // Pump.alarmCount: from 0 to 9
+            assert (($signed(32'(delivered)) + $signed(32'(remaining))) <= 32'sd5000); // Pump.neverMoreThanProgrammed: rule "never more than programmed"
+            assert (alarm <= pump_pkg::ALARM_AIR_IN_LINE); // Pump.alarm: a declared value
+            assert (therapy <= pump_pkg::PUMP_THERAPY_OUT_OF_SERVICE); // Pump.Therapy: a declared value
+            assert (status <= pump_pkg::PUMP_RULE_BROKEN); // the status: a declared value
+        end
+    end
+    // Every transition can happen, and is kept (no rule undoes it).
+    always_comb begin
+        if (!rst && accepted && rules_ok) begin
+            cover (f_transition == 4'd1); // Pump.Therapy[Idle->Programmed on program]
+            cover (f_transition == 4'd2); // Pump.Therapy[Programmed->Running on start]
+            cover (f_transition == 4'd3); // Pump.Therapy[Running->Running on tick]
+            cover (f_transition == 4'd4); // Pump.Therapy[Running->Done on tick]
+            cover (f_transition == 4'd5); // Pump.Therapy[Running->Running on adjust]
+            cover (f_transition == 4'd6); // Pump.Therapy[Running->Paused on pause]
+            cover (f_transition == 4'd7); // Pump.Therapy[Paused->Running on resume]
+            cover (f_transition == 4'd8); // Pump.Therapy[Running->Alarmed on occlusion]
+            cover (f_transition == 4'd9); // Pump.Therapy[Running->OutOfService on occlusion]
+            cover (f_transition == 4'd10); // Pump.Therapy[Running->Alarmed on airDetected]
+            cover (f_transition == 4'd11); // Pump.Therapy[Running->OutOfService on airDetected]
+            cover (f_transition == 4'd12); // Pump.Therapy[Alarmed->Paused on acknowledge]
+            cover (f_transition == 4'd13); // Pump.Therapy[Paused->Idle on stop]
+            cover (f_transition == 4'd14); // Pump.Therapy[Done->Idle on finish]
+        end
+    end
+`else
 `ifndef SYNTHESIS
     // The ranges and rules hold in every cycle after reset (the gate proves
-    // it for the model; these check the design).
+    // it for the model; these check the design in simulation).
     // Pump.rate: from 0 to 1200
     rate_in_range: assert property (@(posedge clk) disable iff (rst) ($signed(32'(rate)) <= 32'sd1200));
     // Pump.remaining: from 0 to 5000
@@ -271,6 +380,7 @@ module pump (
     alarm_count_in_range: assert property (@(posedge clk) disable iff (rst) ($signed(32'(alarm_count)) <= 32'sd9));
     // Pump.neverMoreThanProgrammed: rule "never more than programmed"
     rule_never_more_than_programmed: assert property (@(posedge clk) disable iff (rst) (($signed(32'(delivered)) + $signed(32'(remaining))) <= 32'sd5000));
+`endif
 `endif
 
 endmodule : pump

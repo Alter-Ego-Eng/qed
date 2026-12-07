@@ -87,3 +87,29 @@ fn unsafe_models_are_refused_with_the_element() {
     assert_eq!(e, "Box.label");
     assert!(r.contains("SystemVerilog targets do not store"), "{r}");
 }
+
+#[test]
+fn the_formal_section_covers_every_transition_and_cast() {
+    let model = qed_model::tuml::parse(
+        &std::fs::read_to_string(root().join("model/domain/pump.tuml")).unwrap(),
+    )
+    .unwrap();
+    let out = generate("model/domain/pump.tuml");
+    let sv = &out.files()["pump.sv"];
+    let transitions = model.classes[0]
+        .statemachine
+        .as_ref()
+        .unwrap()
+        .transitions
+        .len();
+    assert_eq!(sv.matches("cover (f_transition == ").count(), transitions);
+    // One check per cast that narrows a computed value: 8 in the pump.
+    assert_eq!(sv.matches("// the value fits ").count(), 8);
+    assert!(sv.contains("initial assume (rst);"));
+    // The formal section is never synthesised nor simulated.
+    let formal = sv
+        .find("`ifdef FORMAL\n    // Formal verification")
+        .unwrap();
+    let rest = &sv[formal..];
+    assert!(rest.find("`else\n`ifndef SYNTHESIS").unwrap() < rest.find("assert property").unwrap());
+}

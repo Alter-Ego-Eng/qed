@@ -69,8 +69,10 @@ jobs:
           scripts/check-embedded.sh
       - name: Generated SystemVerilog lints cleanly, simulates as modelled, and synthesises
         run: |
-          sudo apt-get install -y --no-install-recommends verilator yosys
+          sudo apt-get install -y --no-install-recommends verilator yosys z3
           scripts/check-hardware.sh
+      - name: Generated SystemVerilog is proved (k-induction, covers, self-test)
+        run: scripts/check-formal.sh
       - name: Published IR, platform and target schemas are up to date
         run: |
           target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
