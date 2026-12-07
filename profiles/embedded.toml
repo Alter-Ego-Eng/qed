@@ -5,4 +5,4 @@
 # The gate proves every effect keeps its value in range and that no
 # calculation overflows 32-bit integers.
 name = "embedded"
-cartridges = ["c-embedded"]
+cartridges = ["c-embedded", "rust-no-std"]

@@ -29,4 +29,10 @@ Planned:
 - hardware: the generated SystemVerilog lints without warnings (Verilator
   `-Wall`), a hand-written testbench simulates the pump with assertions
   enabled, and Yosys synthesises it (`scripts/check-hardware.sh`)
+- `no_std` Rust: rustfmt, `clippy::pedantic`, a hand-written behaviour test
+  with a random walk over all events, and a Cortex-M build
+  (`scripts/check-embedded.sh`)
+- WebAssembly: the component builds for `wasm32-wasip2` and a wasmtime host
+  with an empty linker runs the pump scenarios through the WIT interface
+  (`scripts/check-wasm.sh`)
 - the self-hosting fixed point

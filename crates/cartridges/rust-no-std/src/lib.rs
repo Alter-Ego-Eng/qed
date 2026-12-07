@@ -1,0 +1,886 @@
+//! The `rust-no-std` cartridge: a `#![no_std]` Rust crate from the domain
+//! model, for microcontrollers and as the core of WebAssembly components.
+//!
+//! - No heap, no `unsafe` (`#![forbid(unsafe_code)]`), no panics: every event
+//!   returns `Result<(), Refusal>`.
+//! - Fixed-width integer types chosen from the ranges; fields are private, so
+//!   the ranges and rules can only change through events.
+//! - Calculations in `i32`, which the gate proves cannot overflow
+//!   (`R.Overflow`); results converted back with `TryFrom`, which the gate
+//!   proves cannot fail (`R.EffectRange`): a failure would be refused as a
+//!   broken rule, never a panic.
+//! - An event works on a copy: effects read the values from before the
+//!   event, the rules are checked on the copy, and the object changes only
+//!   if they hold.
+//! - Each branch carries the id of the transition it implements.
+//!
+//! The output is rustfmt- and clippy-clean.
+
+use std::collections::BTreeSet;
+
+use qed_cartridge_api::bounded::{
+    self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
+};
+use qed_cartridge_api::rust::{ident, pascal, snake};
+use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
+use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
+
+pub struct RustNoStd;
+
+impl Cartridge for RustNoStd {
+    fn id(&self) -> &'static str {
+        "rust-no-std"
+    }
+    fn version(&self) -> &'static str {
+        "0.1.0"
+    }
+    fn profiles(&self) -> &'static [&'static str] {
+        &["embedded", "wasm"]
+    }
+    fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
+        let core = Core::new(input.model)?;
+        out.emit("Cargo.toml", core.cargo_toml())?;
+        out.emit(".gitignore", "/target\n/Cargo.lock\n")?;
+        out.emit("src/lib.rs", core.lib_rs()?)?;
+        Ok(())
+    }
+}
+
+/// Longest line rustfmt allows by default.
+const WIDTH: usize = 100;
+
+/// Names the generated code declares itself.
+const LOCALS: &[&str] = &["next", "self"];
+
+/// The crate name of a model's core: `pump-model` (`pump_model` in code).
+pub fn crate_name(model: &Model) -> String {
+    format!("{}-model", snake(&model.name).replace('_', "-"))
+}
+
+/// The smallest integer type for a range (wider unsigned types are not
+/// used: every value must also be an `i32`).
+pub fn int_type(r: &Range) -> &'static str {
+    if r.min >= 0 && r.max <= 255 {
+        "u8"
+    } else if r.min >= 0 && r.max <= 65_535 {
+        "u16"
+    } else if r.min >= -128 && r.max <= 127 {
+        "i8"
+    } else if r.min >= -32_768 && r.max <= 32_767 {
+        "i16"
+    } else {
+        "i32"
+    }
+}
+
+/// The bounds a Rust integer type holds itself.
+fn type_bounds(t: &str) -> (i64, i64) {
+    match t {
+        "u8" => (0, 255),
+        "u16" => (0, 65_535),
+        "i8" => (-128, 127),
+        "i16" => (-32_768, 32_767),
+        _ => (INT32_MIN, INT32_MAX),
+    }
+}
+
+/// A local name that does not hide the generated code's own names.
+fn local(name: &str) -> String {
+    let n = ident(&snake(name));
+    if LOCALS.contains(&n.as_str()) {
+        format!("{n}_value")
+    } else {
+        n
+    }
+}
+
+/// The Rust type of a kind.
+pub fn rust_type(model: &Model, k: &Kind) -> String {
+    match k {
+        Kind::Int(r) => int_type(r).to_string(),
+        Kind::Bool => "bool".to_string(),
+        Kind::Enum(e) => pascal(
+            model
+                .enums
+                .iter()
+                .find(|x| x.id == *e)
+                .map_or(e.as_str(), |x| x.name.as_str()),
+        ),
+    }
+}
+
+/// Type names in the crate: the class, its state enumeration, the model's
+/// enumerations and `Refusal`.
+pub fn state_type(c: &BoundedClass<'_>) -> Option<String> {
+    c.machine
+        .map(|m| format!("{}{}", pascal(&c.class.name), pascal(&m.name)))
+}
+
+/// Expression precedence, as Rust parses it.
+const OR: u8 = 1;
+const AND: u8 = 2;
+const CMP: u8 = 3;
+const ADD: u8 = 4;
+const MUL: u8 = 5;
+const UNARY: u8 = 6;
+const ATOM: u8 = 7;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Ty {
+    Int,
+    Bool,
+    Enum(String),
+}
+
+fn ty(k: &Kind) -> Ty {
+    match k {
+        Kind::Int(_) => Ty::Int,
+        Kind::Bool => Ty::Bool,
+        Kind::Enum(e) => Ty::Enum(e.clone()),
+    }
+}
+
+pub struct Core<'a> {
+    model: &'a Model,
+    classes: Vec<BoundedClass<'a>>,
+}
+
+impl<'a> Core<'a> {
+    pub fn new(model: &'a Model) -> Result<Core<'a>, CartridgeError> {
+        let classes = bounded::classes(model, "no_std")?;
+        let core = Core { model, classes };
+        core.check_unique()?;
+        Ok(core)
+    }
+
+    pub fn classes(&self) -> &[BoundedClass<'a>] {
+        &self.classes
+    }
+
+    fn check_unique(&self) -> Result<(), CartridgeError> {
+        let mut types = BTreeSet::from(["Refusal".to_string()]);
+        let mut add = |name: String, element: &str| {
+            if types.insert(name.clone()) {
+                Ok(())
+            } else {
+                Err(unsupported(
+                    element,
+                    format!(
+                        "the generated Rust type `{name}` is declared twice; rename an element"
+                    ),
+                ))
+            }
+        };
+        for e in &self.model.enums {
+            add(pascal(&e.name), &e.id)?;
+        }
+        for c in &self.classes {
+            add(pascal(&c.class.name), &c.class.id)?;
+            if let Some(t) = state_type(c) {
+                add(t, &c.class.id)?;
+            }
+            // Methods: getters, events and the generated ones.
+            let mut methods = BTreeSet::from(["new", "rules_hold", "commit"].map(String::from));
+            let mut method = |name: String, element: &str| {
+                if methods.insert(name.clone()) {
+                    Ok(())
+                } else {
+                    Err(unsupported(
+                        element,
+                        format!(
+                            "the generated method `{name}` is declared twice; rename an element"
+                        ),
+                    ))
+                }
+            };
+            for v in &c.values {
+                method(ident(&snake(&v.attr.name)), &v.attr.id)?;
+            }
+            if let Some(m) = c.machine {
+                method(ident(&snake(&m.name)), &m.id)?;
+            }
+            for e in &c.events {
+                method(ident(&snake(&e.name)), &e.transitions[0].id)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn cargo_toml(&self) -> String {
+        format!(
+            "# @generated by qed cartridge `rust-no-std` from the model `{}`, version {}.\n\
+             # Do not edit: change the model, then run `qed gen`.\n\
+             [package]\n\
+             name = \"{}\"\n\
+             version = \"{}.0.0\"\n\
+             edition = \"2024\"\n\
+             publish = false\n\
+             \n\
+             # A project of its own, outside any enclosing workspace.\n\
+             [workspace]\n",
+            self.model.name,
+            self.model.version,
+            crate_name(self.model),
+            self.model.version
+        )
+    }
+
+    pub fn lib_rs(&self) -> Result<String, CartridgeError> {
+        let mut s = format!(
+            "// @generated by qed cartridge `rust-no-std` from the model `{}`, version {}.\n\
+             // Do not edit: change the model, then run `qed gen`.\n",
+            self.model.name, self.model.version
+        );
+        if let Some(d) = &self.model.description {
+            s.push_str(&doc::rust(d, "").replace("///", "//!"));
+            s.push_str("//!\n");
+        }
+        s.push_str(
+            "//! No heap, no `unsafe`, no panics: every event returns `Result<(), Refusal>`.\n\
+             //! The ranges and rules of the model always hold: the gate proves that no\n\
+             //! event can break a range, and each event checks the rules on its result.\n\
+             #![no_std]\n#![forbid(unsafe_code)]\n",
+        );
+        s.push_str(REFUSAL);
+        if self.uses_fit()? {
+            s.push_str(FIT);
+        }
+        for e in &self.model.enums {
+            s.push('\n');
+            s.push_str(&doc::rust(
+                &format!(
+                    "{}\n\nModel element `{}`.",
+                    e.description.as_deref().unwrap_or(&e.name),
+                    e.id
+                ),
+                "",
+            ));
+            s.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n");
+            s.push_str(&format!("pub enum {} {{\n", pascal(&e.name)));
+            for l in &e.literals {
+                if let Some(d) = &l.description {
+                    s.push_str(&doc::rust(d, "    "));
+                }
+                s.push_str(&format!("    {},\n", pascal(&l.name)));
+            }
+            s.push_str("}\n");
+        }
+        for c in &self.classes {
+            s.push_str(&self.class(c)?);
+        }
+        Ok(s)
+    }
+
+    /// Whether any effect converts a calculation back to a stored type.
+    fn uses_fit(&self) -> Result<bool, CartridgeError> {
+        for c in &self.classes {
+            for e in &c.events {
+                for t in &e.transitions {
+                    for a in &t.effect {
+                        let v = c.values.iter().find(|v| v.attr.id == a.target);
+                        if v.is_some_and(|v| matches!(v.kind, Kind::Int(_)))
+                            && !matches!(a.value, Expr::IntLit { .. })
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn enum_literal(&self, id: &str) -> Option<String> {
+        let e = self
+            .model
+            .enums
+            .iter()
+            .find(|e| e.literals.iter().any(|l| l.id == id))?;
+        let l = e.literals.iter().find(|l| l.id == id)?;
+        Some(format!("{}::{}", pascal(&e.name), pascal(&l.name)))
+    }
+
+    fn state_literal(&self, c: &BoundedClass<'_>, id: &str) -> String {
+        format!("{}::{}", state_type(c).unwrap(), pascal(c.state_name(id)))
+    }
+
+    fn class(&self, c: &BoundedClass<'_>) -> Result<String, CartridgeError> {
+        let name = pascal(&c.class.name);
+        let mut s = String::from("\n");
+        if let Some(m) = c.machine {
+            s.push_str(&doc::rust(
+                &format!(
+                    "{}\n\nModel element `{}`.",
+                    m.description
+                        .clone()
+                        .unwrap_or_else(|| format!("The states of {} {}.", m.name, c.class.name)),
+                    m.id
+                ),
+                "",
+            ));
+            s.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n");
+            s.push_str(&format!("pub enum {} {{\n", state_type(c).unwrap()));
+            for st in &m.states {
+                if let Some(d) = &st.description {
+                    s.push_str(&doc::rust(d, "    "));
+                }
+                s.push_str(&format!("    {},\n", pascal(&st.name)));
+            }
+            s.push_str("}\n\n");
+        }
+        s.push_str(&doc::rust(
+            &format!(
+                "{}\n\nModel element `{}`. Its values change only through its events.",
+                c.class
+                    .description
+                    .clone()
+                    .unwrap_or_else(|| format!("A {}.", c.class.name)),
+                c.class.id
+            ),
+            "",
+        ));
+        s.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n");
+        s.push_str(&format!("pub struct {name} {{\n"));
+        for v in &c.values {
+            s.push_str(&format!(
+                "    {}: {},\n",
+                ident(&snake(&v.attr.name)),
+                rust_type(self.model, &v.kind)
+            ));
+        }
+        if let Some(m) = c.machine {
+            s.push_str(&format!(
+                "    {}: {},\n",
+                ident(&snake(&m.name)),
+                state_type(c).unwrap()
+            ));
+        }
+        s.push_str("}\n");
+
+        s.push_str(&format!("\nimpl {name} {{\n"));
+        // new
+        s.push_str(&format!(
+            "    /// A new {} with its initial values{}.\n    ///\n    /// # Errors\n    ///\n    /// `Refusal::RuleBroken` if the initial values break a rule.\n",
+            c.class.name,
+            if c.machine.is_some() {
+                ", in its initial state"
+            } else {
+                ""
+            }
+        ));
+        s.push_str("    pub fn new() -> Result<Self, Refusal> {\n");
+        let var = local(&c.class.name);
+        s.push_str(&format!("        let {var} = {name} {{\n"));
+        for v in &c.values {
+            s.push_str(&format!(
+                "            {}: {},\n",
+                ident(&snake(&v.attr.name)),
+                self.initial(v)?
+            ));
+        }
+        if let Some(m) = c.machine {
+            s.push_str(&format!(
+                "            {}: {},\n",
+                ident(&snake(&m.name)),
+                self.state_literal(c, &m.initial)
+            ));
+        }
+        s.push_str(&format!(
+            "        }};\n        if {var}.rules_hold() {{\n            Ok({var})\n        }} else {{\n            Err(Refusal::RuleBroken)\n        }}\n    }}\n"
+        ));
+
+        // getters
+        for v in &c.values {
+            let mut text =
+                v.attr.description.clone().unwrap_or_else(|| {
+                    format!("The {} of the {}.", words(&v.attr.name), c.class.name)
+                });
+            if let Kind::Int(r) = &v.kind {
+                text.push_str(&format!(
+                    "\n\nFrom {} to {}.",
+                    words_num(r.min),
+                    words_num(r.max)
+                ));
+            }
+            s.push('\n');
+            s.push_str(&doc::rust(&text, "    "));
+            let f = ident(&snake(&v.attr.name));
+            s.push_str(&format!(
+                "    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
+                rust_type(self.model, &v.kind)
+            ));
+        }
+        if let Some(m) = c.machine {
+            let f = ident(&snake(&m.name));
+            s.push_str(&format!(
+                "\n    /// The current state of `{}`.\n    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
+                m.name,
+                state_type(c).unwrap()
+            ));
+        }
+
+        s.push_str(&self.rules_hold(c)?);
+        for e in &c.events {
+            s.push_str(&self.event(c, e)?);
+        }
+        if !c.events.is_empty() {
+            s.push_str(
+                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: Self) -> Result<(), Refusal> {\n        if next.rules_hold() {\n            *self = next;\n            Ok(())\n        } else {\n            Err(Refusal::RuleBroken)\n        }\n    }\n",
+            );
+        }
+        s.push_str("}\n");
+        Ok(s)
+    }
+
+    fn initial(&self, v: &bounded::Value<'_>) -> Result<String, CartridgeError> {
+        Ok(match (v.initial, &v.kind) {
+            (Expr::IntLit { value }, Kind::Int(_)) => value.to_string(),
+            (Expr::BoolLit { value }, Kind::Bool) => value.to_string(),
+            (Expr::EnumLit { literal }, Kind::Enum(_)) => self
+                .enum_literal(literal)
+                .ok_or_else(|| unsupported(&v.attr.id, "unknown initial value"))?,
+            _ => {
+                return Err(unsupported(
+                    &v.attr.id,
+                    "the initial value does not match the type",
+                ));
+            }
+        })
+    }
+
+    /// `let rate = i32::from(self.rate);` for each integer attribute read.
+    fn bindings(&self, c: &BoundedClass<'_>, exprs: &[&Expr], obj: &str) -> String {
+        let mut s = String::new();
+        for v in &c.values {
+            let Kind::Int(r) = &v.kind else { continue };
+            if !exprs.iter().any(|e| reads(e, &v.attr.id)) {
+                continue;
+            }
+            let field = format!("{obj}.{}", ident(&snake(&v.attr.name)));
+            let read = if int_type(r) == "i32" {
+                field
+            } else {
+                format!("i32::from({field})")
+            };
+            s.push_str(&format!("        let {} = {read};\n", local(&v.attr.name)));
+        }
+        s
+    }
+
+    fn rules_hold(&self, c: &BoundedClass<'_>) -> Result<String, CartridgeError> {
+        let mut s = String::from(
+            "\n    /// Whether the ranges and rules of the model hold.\n    #[must_use]\n    pub fn rules_hold(&self) -> bool {\n",
+        );
+        let mut checks: Vec<(String, String)> = Vec::new();
+        for v in &c.values {
+            let Kind::Int(r) = &v.kind else { continue };
+            let (lo, hi) = type_bounds(int_type(r));
+            let x = local(&v.attr.name);
+            let check = match (r.min > lo, r.max < hi) {
+                (true, true) => format!("({}..={}).contains(&{x})", r.min, r.max),
+                (true, false) => format!("{x} >= {}", r.min),
+                (false, true) => format!("{x} <= {}", r.max),
+                (false, false) => continue,
+            };
+            checks.push((
+                check,
+                format!(
+                    "{}: from {} to {}",
+                    v.attr.id,
+                    words_num(r.min),
+                    words_num(r.max)
+                ),
+            ));
+        }
+        for inv in &c.class.invariants {
+            let (text, t, _) = self.expr(c, None, &inv.id, &inv.expr, "self")?;
+            if t != Ty::Bool {
+                return Err(unsupported(&inv.id, "a rule is a true/false condition"));
+            }
+            checks.push((text, format!("{}: rule \"{}\"", inv.id, words(&inv.name))));
+        }
+        if checks.is_empty() {
+            s.push_str("        true\n    }\n");
+            return Ok(s);
+        }
+        // Integer values read by the checks.
+        let mut exprs: Vec<Expr> = Vec::new();
+        for v in &c.values {
+            if let Kind::Int(r) = &v.kind {
+                let (lo, hi) = type_bounds(int_type(r));
+                if r.min > lo || r.max < hi {
+                    exprs.push(Expr::AttrRef {
+                        attr: v.attr.id.clone(),
+                    });
+                }
+            }
+        }
+        exprs.extend(c.class.invariants.iter().map(|i| i.expr.clone()));
+        let refs: Vec<&Expr> = exprs.iter().collect();
+        s.push_str(&self.bindings(c, &refs, "self"));
+        s.push_str("        let mut holds = true;\n");
+        for (check, note) in checks {
+            s.push_str(&format!("        // {note}\n"));
+            s.push_str(&statement(8, "holds &= ", &check, ";"));
+        }
+        s.push_str("        holds\n    }\n");
+        Ok(s)
+    }
+
+    fn param_type(&self, k: &Kind) -> String {
+        match k {
+            Kind::Int(_) => "i32".to_string(),
+            other => rust_type(self.model, other),
+        }
+    }
+
+    fn event(&self, c: &BoundedClass<'_>, e: &Event<'_>) -> Result<String, CartridgeError> {
+        let m = c.machine.unwrap();
+        let state = format!("self.{}", ident(&snake(&m.name)));
+        let mut text = format!("The event `{}`.", words(&e.name));
+        for t in &e.transitions {
+            text.push_str(&format!("\n\n- `{}`", t.id));
+            if let Some(d) = &t.description {
+                text.push(':');
+                for line in doc::lines(d) {
+                    text.push_str(&format!("\n  {line}"));
+                }
+            }
+        }
+        let ranged: Vec<String> = e
+            .params
+            .iter()
+            .filter_map(|p| {
+                p.range.as_ref().map(|r| {
+                    format!(
+                        "the {} is from {} to {}",
+                        words(&p.name),
+                        words_num(r.min),
+                        words_num(r.max)
+                    )
+                })
+            })
+            .collect();
+        text.push_str("\n\n# Errors\n\nThe object is unchanged, and the event refused with:");
+        if !ranged.is_empty() {
+            text.push_str(&format!(
+                "\n- `Refusal::OutOfRange` unless {};",
+                ranged.join("; ")
+            ));
+        }
+        text.push_str("\n- `Refusal::NotAllowed` in a state without a transition on it;");
+        if e.refusable() {
+            text.push_str("\n- `Refusal::Refused` when none of its conditions holds;");
+        }
+        text.push_str("\n- `Refusal::RuleBroken` if its result would break a rule.");
+        let mut s = String::from("\n");
+        s.push_str(&doc::rust(&text, "    "));
+        let mut params = vec!["&mut self".to_string()];
+        for (p, k) in e.params.iter().zip(&e.kinds) {
+            let name = local(&p.name);
+            let name = if e.uses(p) { name } else { format!("_{name}") };
+            params.push(format!("{name}: {}", self.param_type(k)));
+        }
+        s.push_str(&signature(
+            4,
+            &format!("pub fn {}", ident(&snake(&e.name))),
+            &params,
+            " -> Result<(), Refusal>",
+        ));
+        for p in e.params {
+            let Some(r) = &p.range else { continue };
+            s.push_str(&format!(
+                "        if !({}..={}).contains(&{}) {{\n            return Err(Refusal::OutOfRange);\n        }}\n",
+                r.min,
+                r.max,
+                local(&p.name)
+            ));
+        }
+        let mut exprs: Vec<&Expr> = Vec::new();
+        for t in &e.transitions {
+            exprs.extend(t.guard.iter());
+            exprs.extend(t.effect.iter().map(|a| &a.value));
+        }
+        s.push_str(&self.bindings(c, &exprs, "self"));
+        s.push_str("        let mut next = *self;\n");
+        let mut first = true;
+        let mut handled = BTreeSet::new();
+        let mut guarded: Vec<&str> = Vec::new();
+        for t in &e.transitions {
+            let in_source = format!("{state} == {}", self.state_literal(c, &t.source));
+            let cond = match &t.guard {
+                Some(g) => {
+                    let (text, gt, prec) = self.expr(c, Some(e), &t.id, g, "self")?;
+                    if gt != Ty::Bool {
+                        return Err(unsupported(&t.id, "a condition is true or false"));
+                    }
+                    if !guarded.contains(&t.source.as_str()) {
+                        guarded.push(t.source.as_str());
+                    }
+                    let g = if prec >= AND {
+                        text
+                    } else {
+                        format!("({text})")
+                    };
+                    format!("{in_source} && {g}")
+                }
+                None => {
+                    handled.insert(t.source.as_str());
+                    in_source
+                }
+            };
+            s.push_str(&branch(first, &cond));
+            first = false;
+            s.push_str(&format!("            // {}\n", t.id));
+            for a in &t.effect {
+                let v = c
+                    .values
+                    .iter()
+                    .find(|v| v.attr.id == a.target)
+                    .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
+                let field = ident(&snake(&v.attr.name));
+                let value = match (&a.value, &v.kind) {
+                    (Expr::IntLit { value }, Kind::Int(_)) => value.to_string(),
+                    _ => {
+                        let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "self")?;
+                        if vt != ty(&v.kind) {
+                            return Err(unsupported(
+                                &t.id,
+                                "the value does not have the attribute's type",
+                            ));
+                        }
+                        if vt == Ty::Int {
+                            format!("fit({text})?")
+                        } else {
+                            text
+                        }
+                    }
+                };
+                s.push_str(&statement(12, &format!("next.{field} = "), &value, ";"));
+            }
+            s.push_str(&format!(
+                "            next.{} = {};\n",
+                ident(&snake(&m.name)),
+                self.state_literal(c, &t.target)
+            ));
+        }
+        for source in guarded {
+            if handled.contains(source) {
+                continue;
+            }
+            s.push_str(&branch(
+                false,
+                &format!("{state} == {}", self.state_literal(c, source)),
+            ));
+            s.push_str(&format!(
+                "            // {} in {}: no condition holds\n            return Err(Refusal::Refused);\n",
+                words(&e.name),
+                c.state_name(source)
+            ));
+        }
+        s.push_str(&format!(
+            "        }} else {{\n            // {}: {} is not allowed in this state\n            return Err(Refusal::NotAllowed);\n        }}\n        self.commit(next)\n    }}\n",
+            m.id,
+            words(&e.name)
+        ));
+        Ok(s)
+    }
+
+    /// An expression in `i32` arithmetic: its text, type and precedence.
+    fn expr(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        x: &Expr,
+        obj: &str,
+    ) -> Result<(String, Ty, u8), CartridgeError> {
+        let wrap = |r: &(String, Ty, u8), min: u8| {
+            if r.2 >= min {
+                r.0.clone()
+            } else {
+                format!("({})", r.0)
+            }
+        };
+        Ok(match x {
+            Expr::IntLit { value } if *value < 0 => (value.to_string(), Ty::Int, UNARY),
+            Expr::IntLit { value } => (value.to_string(), Ty::Int, ATOM),
+            Expr::BoolLit { value } => (value.to_string(), Ty::Bool, ATOM),
+            Expr::EnumLit { literal } => {
+                let l = self
+                    .enum_literal(literal)
+                    .ok_or_else(|| unsupported(element, format!("unknown value {literal}")))?;
+                let owner = literal.rsplit_once('.').map_or("", |p| p.0).to_string();
+                (l, Ty::Enum(owner), ATOM)
+            }
+            Expr::AttrRef { attr } => {
+                let v = c
+                    .values
+                    .iter()
+                    .find(|v| v.attr.id == *attr)
+                    .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
+                match &v.kind {
+                    Kind::Int(_) => (local(&v.attr.name), Ty::Int, ATOM),
+                    k => (
+                        format!("{obj}.{}", ident(&snake(&v.attr.name))),
+                        ty(k),
+                        ATOM,
+                    ),
+                }
+            }
+            Expr::ParamRef { name } => {
+                let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
+                let i = e
+                    .params
+                    .iter()
+                    .position(|p| p.name == *name)
+                    .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
+                (local(name), ty(&e.kinds[i]), ATOM)
+            }
+            Expr::Unary { op, operand } => {
+                let r = self.expr(c, e, element, operand, obj)?;
+                match op {
+                    UnaryOp::Not => (format!("!{}", wrap(&r, UNARY)), Ty::Bool, UNARY),
+                    UnaryOp::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
+                }
+            }
+            Expr::Binary { op, lhs, rhs } => {
+                let l = self.expr(c, e, element, lhs, obj)?;
+                let r = self.expr(c, e, element, rhs, obj)?;
+                let (sym, t, p) = match op {
+                    BinaryOp::Add => ("+", Ty::Int, ADD),
+                    BinaryOp::Sub => ("-", Ty::Int, ADD),
+                    BinaryOp::Mul => ("*", Ty::Int, MUL),
+                    BinaryOp::Eq => ("==", Ty::Bool, CMP),
+                    BinaryOp::Ne => ("!=", Ty::Bool, CMP),
+                    BinaryOp::Lt => ("<", Ty::Bool, CMP),
+                    BinaryOp::Le => ("<=", Ty::Bool, CMP),
+                    BinaryOp::Gt => (">", Ty::Bool, CMP),
+                    BinaryOp::Ge => (">=", Ty::Bool, CMP),
+                    BinaryOp::And => ("&&", Ty::Bool, AND),
+                    BinaryOp::Or => ("||", Ty::Bool, OR),
+                };
+                // Comparisons do not chain; the right operand of `-` binds tighter.
+                let lmin = if p == CMP { p + 1 } else { p };
+                (
+                    format!("{} {sym} {}", wrap(&l, lmin), wrap(&r, p + 1)),
+                    t,
+                    p,
+                )
+            }
+            Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
+                return Err(unsupported(
+                    element,
+                    "decimals and text are not supported on no_std targets",
+                ));
+            }
+        })
+    }
+}
+
+/// Whether an expression reads an attribute.
+fn reads(e: &Expr, attr: &str) -> bool {
+    match e {
+        Expr::AttrRef { attr: a } => a == attr,
+        Expr::Unary { operand, .. } => reads(operand, attr),
+        Expr::Binary { lhs, rhs, .. } => reads(lhs, attr) || reads(rhs, attr),
+        _ => false,
+    }
+}
+
+/// Top-level `&&`-separated parts of a condition (outside parentheses).
+fn and_parts(cond: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let (mut depth, mut start) = (0i32, 0);
+    for (i, ch) in cond.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ' ' if depth == 0 && cond[i..].starts_with(" && ") => {
+                parts.push(&cond[start..i]);
+                start = i + 4;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&cond[start..]);
+    parts
+}
+
+/// `if cond {` / `} else if cond {`, as rustfmt lays it out: on one line if
+/// it fits, otherwise one `&&` operand per line and the brace on its own.
+fn branch(first: bool, cond: &str) -> String {
+    let open = if first {
+        "        if "
+    } else {
+        "        } else if "
+    };
+    let one = format!("{open}{cond} {{\n");
+    if one.len() - 1 <= WIDTH {
+        return one;
+    }
+    let parts = and_parts(cond);
+    let mut s = format!("{open}{}\n", parts[0]);
+    for p in &parts[1..] {
+        s.push_str(&format!("            && {p}\n"));
+    }
+    s.push_str("        {\n");
+    s
+}
+
+/// `prefix value suffix` at `indent`, breaking after `=` as rustfmt does
+/// when the line is too long.
+fn statement(indent: usize, prefix: &str, value: &str, suffix: &str) -> String {
+    let pad = " ".repeat(indent);
+    let one = format!("{pad}{prefix}{value}{suffix}");
+    if one.len() <= WIDTH {
+        return format!("{one}\n");
+    }
+    format!("{pad}{}\n{pad}    {value}{suffix}\n", prefix.trim_end())
+}
+
+/// A function signature, one parameter per line when it does not fit.
+fn signature(indent: usize, head: &str, params: &[String], ret: &str) -> String {
+    let pad = " ".repeat(indent);
+    let one = format!("{pad}{head}({}){ret} {{", params.join(", "));
+    if one.len() <= WIDTH {
+        return format!("{one}\n");
+    }
+    let mut s = format!("{pad}{head}(\n");
+    for p in params {
+        s.push_str(&format!("{pad}    {p},\n"));
+    }
+    s.push_str(&format!("{pad}){ret} {{\n"));
+    s
+}
+
+const REFUSAL: &str = "
+/// Why an event did not happen. The object is then unchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// A parameter is outside its range.
+    OutOfRange,
+    /// The current state has no transition on the event.
+    NotAllowed,
+    /// No condition of the event's transitions holds.
+    Refused,
+    /// The result would break a range or a rule of the model.
+    RuleBroken,
+}
+";
+
+const FIT: &str = "
+/// A calculated value in its attribute's type. The gate proved that it fits
+/// (rule `R.EffectRange`); if it did not, the event would be refused as a
+/// broken rule, never panic.
+fn fit<T: TryFrom<i32>>(value: i32) -> Result<T, Refusal> {
+    T::try_from(value).map_err(|_| Refusal::RuleBroken)
+}
+";
+
+pub use bounded::words as model_words;
+
+/// The parameters of an event, for other cartridges (the component wrapper).
+pub fn param_local(p: &Parameter) -> String {
+    local(&p.name)
+}

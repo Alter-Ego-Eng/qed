@@ -16,6 +16,7 @@
 - [Generated services](guide/services.md)
 - [Embedded targets](guide/embedded.md)
 - [Hardware targets](guide/hardware.md)
+- [WebAssembly components](guide/wasm.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)

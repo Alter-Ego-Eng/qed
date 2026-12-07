@@ -77,6 +77,8 @@ that qed can fill:
 | 2026-12-07 | Embedded C: every calculation in `int32_t`, named before the cast back (MISRA 10.8), single exit, final `else`, transactional copy, ids in comments | Regular code that a MISRA checker accepts with one documented advisory deviation; traceability from requirement to code |
 | 2026-12-07 | One model, two safety-critical targets: C firmware and SystemVerilog RTL from the same proved model; registers sized from ranges; rules become SVA assertions; package names qualified (Yosys lacks imports) | Shows the profile/cartridge split on very different targets; the gate's proofs justify truncation in both; assertions carry the model's properties into simulation and formal tools |
 | 2026-12-07 | After hardware, favour Rust targets (WebAssembly components, `no_std`) over Python/TypeScript/Java; keep axum for microservices | The user's focus: mission-critical, resource-friendly, fast Rust; axum's tower ecosystem suits microservices |
+| 2026-12-07 | Next (8e): scaffold cartridges from metamodels, as AndroMDA did: metafacades become the bounded view modelled in `.tuml`; namespace properties and mapping files become CNL target models; templates are not adopted (printing stays in Rust) | Proofs of mapping rules once for all models (type holds range, names injective), readable target conventions for safety reviewers, new targets (Ada/SPARK, VHDL) mostly as data; template languages drift into unverified code |
+| 2026-12-07 | One `no_std` Rust core for microcontrollers and WebAssembly; the component wrapper is `no_std` too, so it imports nothing (`std` pulled in WASI CLI, I/O and clock imports) | Capability safety by construction: a host grants nothing; one proved core, several deployments; 16 KB instead of 56 KB |
 | 2026-12-07 | Cartridges refuse what they cannot generate safely (unranged integers, missing initial values, decimals on embedded) with the element at fault | Better a diagnostic at generation than undefined behaviour on the target |
 
 ## Experiments to run
@@ -94,6 +96,7 @@ that qed can fill:
 - context detail levels: success rate and tokens with `structure`, `summary` and `full` contexts on the same tasks
 - non-developer reading study: answer questions from the `.tuml` model and diagrams
 - range proofs: on embedded models written by an LLM, how often the gate's `R.EffectRange`/`R.Overflow` catch real overflow defects, and how many repair rounds the hint needs
+- WebAssembly: component size and call latency versus a hand-written component; capability surface (imports) of LLM-written components versus qed's
 - hardware: area (cells, flip-flops) of qed's RTL versus RTL written directly by an LLM from the same requirements; assertion violations found by simulation in LLM-written RTL that the gate rules out by construction
 - embedded: MISRA findings and compiler warnings in qed's C versus C written directly by an LLM from the same requirements
 - review study: time and accuracy to spot a seeded defect in a qed review page versus a code diff of the generated artifacts

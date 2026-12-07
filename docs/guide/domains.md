@@ -19,8 +19,8 @@ A domain is added as a **domain pack**:
 
 | Domain | Example artifacts | Status |
 | --- | --- | --- |
-| Embedded firmware | C11 (MISRA C:2012 oriented), fixed-width types from ranges | `embedded` profile, `c-embedded` cartridge |
-| Software | Rust services, SQL, Docker Compose, Kubernetes; Python, TypeScript, Java | Rust, PostgreSQL, Compose, Kubernetes done |
+| Embedded firmware | C11 (MISRA C:2012 oriented) and `no_std` Rust, fixed-width types from ranges | `embedded` profile, `c-embedded` and `rust-no-std` cartridges |
+| Software | Rust services, SQL, Docker Compose, Kubernetes; WebAssembly components; Python, TypeScript, Java | Rust (axum), PostgreSQL, Compose, Kubernetes; `wasm` profile (`wasm-component`) |
 | Digital hardware | SystemVerilog with assertions; VHDL | `hardware` profile, `verilog` cartridge (registers as wide as the ranges, rules as assertions) |
 | Systems and real time | SysML v2 textual models; timing models | planned |
 | Electronics | Netlists for KiCad or SKiDL | planned |

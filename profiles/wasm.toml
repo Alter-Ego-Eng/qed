@@ -1,0 +1,7 @@
+# Target profile: a WebAssembly component (WASI 0.2 component model).
+# No platform model: the component imports nothing and is hosted by any
+# runtime of the component model (wasmtime, jco, Spin, wasmCloud). The domain
+# logic is the no_std Rust core of `rust-no-std`; `wasm-component` adds the
+# WIT interface, generated from the model, and a thin wrapper.
+name = "wasm"
+cartridges = ["rust-no-std", "wasm-component"]

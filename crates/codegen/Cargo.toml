@@ -16,3 +16,5 @@ qed-cartridge-deploy-compose.workspace = true
 qed-cartridge-deploy-k8s.workspace = true
 qed-cartridge-c-embedded.workspace = true
 qed-cartridge-verilog.workspace = true
+qed-cartridge-rust-no-std.workspace = true
+qed-cartridge-wasm-component.workspace = true

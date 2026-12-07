@@ -1,0 +1,12 @@
+[package]
+name = "qed-cartridge-wasm-component"
+description = "qed cartridge: a WebAssembly component (WIT interface and Rust bindings) from the domain model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true
+qed-cartridge-rust-no-std.workspace = true

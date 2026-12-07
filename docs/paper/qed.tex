@@ -336,7 +336,10 @@ review. Two cartridges rely on these proofs: embedded C computes in
 and SystemVerilog computes in 32-bit signed arithmetic and truncates to
 registers exactly as wide as the ranges (the infusion pump example
 synthesises to 49 flip-flops), with the ranges and rules restated as
-assertions for simulation and formal tools.
+assertions for simulation and formal tools. A third, \texttt{no\_std} Rust,
+converts each result back with \texttt{TryFrom}, which the proofs guarantee
+cannot fail; the same crate is the core of a WebAssembly component whose WIT
+interface is generated from the model and which imports nothing.
 
 \paragraph{Diagnostics for repair.} Each diagnostic carries the element's
 qualified identifier, a stable rule identifier, a message in the model's own

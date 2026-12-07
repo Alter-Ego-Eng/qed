@@ -10,7 +10,12 @@ network and no heap. The example is an infusion pump controller,
 qed check model/domain/pump.tuml
 qed gen embedded --model model/domain/pump.tuml
 # writes generated/embedded/pump/c-embedded/pump.h and pump.c
+#    and generated/embedded/pump/rust-no-std/ (Cargo.toml, src/lib.rs)
 ```
+
+The profile has two cartridges: `c-embedded` for C11 and `rust-no-std` for a
+`#![no_std]` Rust crate ([below](#no_std-rust)). Both come from the same model
+and the same proofs.
 
 ## Ranges make the model precise
 
@@ -113,6 +118,41 @@ fault: an integer without a range, a value without an initial value, a
 decimal (use an integer in tenths or hundredths), text, references,
 associations and class hierarchies.
 
+## no_std Rust
+
+The `rust-no-std` cartridge generates a crate with no heap, no `unsafe`
+(`#![forbid(unsafe_code)]`) and no panics:
+
+- each class is a `Copy` struct whose fields are private, with the smallest
+  integer type that holds each range (`u8`, `u16`, `i8`, `i16`, `i32`). Its
+  values change only through its events, so the ranges and rules always hold;
+- `new()` returns the initial values; each event is a method returning
+  `Result<(), Refusal>` (`OutOfRange`, `NotAllowed`, `Refused`, `RuleBroken`),
+  which leaves the object unchanged when refused;
+- calculations are in `i32`, which the gate proves cannot overflow, and
+  results go back to their type through `TryFrom`, which the gate proves cannot
+  fail (a failure would be refused as a broken rule, never a panic).
+
+```rust
+pub fn tick(&mut self, dose: i32) -> Result<(), Refusal> {
+    if !(1..=100).contains(&dose) {
+        return Err(Refusal::OutOfRange);
+    }
+    let remaining = i32::from(self.remaining);
+    let delivered = i32::from(self.delivered);
+    let mut next = *self;
+    if self.therapy == PumpTherapy::Running && remaining > 100 && delivered <= 4900 {
+        // Pump.Therapy[Running->Running on tick]
+        next.remaining = fit(remaining - dose)?;
+        next.delivered = fit(delivered + dose)?;
+        next.therapy = PumpTherapy::Running;
+    } else if ...
+    self.commit(next)
+}
+```
+
+The same crate is the core of [WebAssembly components](wasm.md).
+
 ## Checks
 
 `scripts/check-embedded.sh`, run in CI:
@@ -124,7 +164,12 @@ associations and class hierarchies.
   checks the behaviour against the model: ranges, refusals, rollback, the whole
   infusion and the alarm limit;
 - the MISRA C:2012 checker of cppcheck reports nothing beyond the deviations
-  below.
+  below;
+- the Rust crate is rustfmt-clean and `clippy::pedantic`-clean, passes a
+  hand-written test (`crates/cartridges/rust-no-std/tests/rust/pump.rs`: the
+  same scenarios, plus a 100,000-event random walk checking that the rules
+  hold after every event and that refused events change nothing), and builds
+  for a bare-metal Cortex-M4F (`thumbv7em-none-eabihf`).
 
 ### MISRA C:2012 deviations
 

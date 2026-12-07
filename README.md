@@ -56,8 +56,9 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 | MDA lowering for `local` and `cloud`, checked by a Lean platform gate (security by design) | |
 | Self-hosting: qed regenerates its own IR and platform metamodel byte for byte | |
 | Generated services: Rust (axum) with PostgreSQL, OIDC or token auth, OpenTelemetry; Docker Compose and Kubernetes; tested end to end | |
-| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | WebAssembly components and `no_std` Rust |
+| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | `qed apply` end to end, LLM adapters |
 | Hardware: synthesisable SystemVerilog from the same model, registers as wide as the ranges, rules as assertions | |
+| Rust for mission-critical targets: a `no_std` crate (no heap, no `unsafe`, no panics) and a 16 KB WebAssembly component that imports nothing, with its WIT interface generated from the model | |
 
 ## Quick start (from source)
 
@@ -71,6 +72,7 @@ target/release/qed lower model/domain/shop.tuml --profile local --format markdow
 target/release/qed gen local --model model/domain/shop.tuml   # service + deployment
 target/release/qed gen embedded --model model/domain/pump.tuml # C for a microcontroller
 target/release/qed gen hardware --model model/domain/pump.tuml # SystemVerilog for an FPGA
+target/release/qed gen wasm --model model/domain/pump.tuml     # a WebAssembly component
 ```
 
 Then follow the [tutorial](docs/tutorial/01-first-model.md).

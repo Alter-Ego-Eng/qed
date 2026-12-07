@@ -98,6 +98,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-cartridge-rust-no-std"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+]
+
+[[package]]
 name = "qed-cartridge-self"
 version = "0.0.1"
 dependencies = [
@@ -122,6 +130,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-cartridge-wasm-component"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-cartridge-rust-no-std",
+ "qed-model",
+]
+
+[[package]]
 name = "qed-codegen"
 version = "0.0.1"
 dependencies = [
@@ -130,9 +147,11 @@ dependencies = [
  "qed-cartridge-deploy-compose",
  "qed-cartridge-deploy-k8s",
  "qed-cartridge-rust-axum",
+ "qed-cartridge-rust-no-std",
  "qed-cartridge-self",
  "qed-cartridge-sql-postgres",
  "qed-cartridge-verilog",
+ "qed-cartridge-wasm-component",
  "qed-model",
 ]
 

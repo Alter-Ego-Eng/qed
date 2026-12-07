@@ -112,6 +112,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   rules as SystemVerilog assertions. The pump's RTL is committed; CI lints it
   with Verilator `-Wall`, simulates a hand-written testbench and synthesises
   it with Yosys (`scripts/check-hardware.sh`).
+- `rust-no-std` cartridge (in the `embedded` and `wasm` profiles): a
+  `#![no_std]`, `#![forbid(unsafe_code)]` crate with private fields of the
+  smallest type for each range, `Result<(), Refusal>` events that change
+  nothing when refused, `i32` calculations and `TryFrom` conversions that the
+  gate proves safe. rustfmt- and `clippy::pedantic`-clean; a hand-written test
+  with a 100,000-event random walk; builds for `thumbv7em-none-eabihf`.
+- `wasm` profile and `wasm-component` cartridge: a WIT interface generated
+  from the model (enums, one resource per class, events returning
+  `result<_, refusal>`, model descriptions as documentation) and a `no_std`
+  wrapper around the same core. The pump component is about 16 KB and imports
+  nothing; CI runs it in a wasmtime host with an empty linker
+  (`scripts/check-wasm.sh`).
 - `qed_cartridge_api::bounded`: the bounded view of a model shared by the C
   and SystemVerilog cartridges, with the same refusals for both.
 

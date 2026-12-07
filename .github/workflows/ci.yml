@@ -15,6 +15,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: thumbv7em-none-eabihf
       - uses: Swatinem/rust-cache@v2
 
       - name: Install Lean (elan)
@@ -51,13 +52,14 @@ jobs:
           python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
-      - name: Generated code is up to date (services, deployments, embedded C, hardware)
+      - name: Generated code is up to date (services, deployments, embedded, hardware, wasm)
         run: |
           target/debug/qed gen local --model model/domain/shop.tuml --check
           target/debug/qed gen cloud --model model/domain/shop.tuml --check
           target/debug/qed gen embedded --model model/domain/pump.tuml --check
           target/debug/qed gen hardware --model model/domain/pump.tuml --check
-      - name: Embedded C compiles cleanly, behaves as modelled, and passes the MISRA C checker
+          target/debug/qed gen wasm --model model/domain/pump.tuml --check
+      - name: Embedded C and no_std Rust compile cleanly, behave as modelled; MISRA C checker
         run: |
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends cppcheck
           scripts/check-embedded.sh
@@ -78,6 +80,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: wasm32-wasip2
       - uses: Swatinem/rust-cache@v2
       - name: Install Lean (elan)
         run: |
@@ -94,6 +97,8 @@ jobs:
         run: cargo build -p qed-harness && scripts/check-generated-services.sh
       - name: The local shop runs as its model says (Docker Compose, end to end)
         run: scripts/e2e-local.sh
+      - name: The pump component imports nothing and behaves as modelled in wasmtime
+        run: QED_WASM_TARGET_DIR=target/wasm scripts/check-wasm.sh
 
   docs:
     runs-on: ubuntu-latest

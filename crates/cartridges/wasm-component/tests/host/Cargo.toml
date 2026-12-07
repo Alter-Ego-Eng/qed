@@ -1,0 +1,14 @@
+# A wasmtime host that runs the generated pump component through its WIT
+# interface, with the same scenarios as the other targets' tests.
+# Run by scripts/check-wasm.sh (in CI: it compiles wasmtime).
+[package]
+name = "qed-wasm-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+wasmtime = "51"
+
+# A project of its own, outside the qed workspace.
+[workspace]

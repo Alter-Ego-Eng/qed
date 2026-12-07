@@ -1,0 +1,11 @@
+[package]
+name = "qed-cartridge-rust-no-std"
+description = "qed cartridge: no_std Rust (no heap, no unsafe, no panics) from the domain model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true
