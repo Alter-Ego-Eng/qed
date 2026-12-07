@@ -1,0 +1,9 @@
+[package]
+name = "qed-mda"
+description = "qed PIM-to-PSM lowering and cross-cutting passes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

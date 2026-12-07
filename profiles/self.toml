@@ -1,0 +1,5 @@
+# Self-hosting profile: generates qed's own IR from model/self/qed.tuml.
+name = "self"
+model = "model/self/qed.tuml"
+cartridges = ["self"]
+output = "generated/self"

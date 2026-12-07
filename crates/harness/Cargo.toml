@@ -1,0 +1,16 @@
+[package]
+name = "qed-harness"
+description = "qed command-line harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-codegen.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "qed"
+path = "src/main.rs"

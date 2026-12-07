@@ -1,0 +1,754 @@
+//! Recursive-descent parser for `.tuml`, one function per production of
+//! `model/grammar/tuml.ebnf`. Produces an unresolved syntax tree; names are
+//! resolved to IR ids afterwards (`resolve.rs`). No backtracking: every
+//! decision is made from the next token(s), with one bounded scan to tell a
+//! parenthesized condition from a parenthesized value.
+
+use super::Error;
+use super::lexer::{Pos, Tok, Token};
+
+/// Words that end a name, so they cannot appear inside one.
+pub const RESERVED: &[&str] = &[
+    "a", "an", "the", "is", "not", "and", "or", "plus", "minus", "times", "negative", "to", "if",
+    "then", "with", "set", "on", "true", "false",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ident {
+    pub text: String,
+    pub pos: Pos,
+}
+
+/// A multi-word lowercase name, e.g. `item count`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Name {
+    pub words: Vec<String>,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Document {
+    pub name: Ident,
+    pub version: i64,
+    pub decls: Vec<Decl>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decl {
+    Enum {
+        name: Ident,
+        literals: Vec<Ident>,
+    },
+    Class {
+        name: Ident,
+        is_abstract: bool,
+        superclass: Option<Ident>,
+        attrs: Vec<AttrDecl>,
+    },
+    Rule {
+        name: String,
+        name_pos: Pos,
+        context: Ident,
+        condition: Expr,
+    },
+    StateMachine {
+        name: Ident,
+        context: Ident,
+        states: Vec<StateDecl>,
+        transitions: Vec<TransitionDecl>,
+    },
+    Association {
+        name: Ident,
+        ends: Vec<EndDecl>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mult {
+    One,
+    Optional,
+    List,
+    OneOrMore,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeSpec {
+    pub mult: Mult,
+    pub reference: bool,
+    pub ty: Ident,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttrDecl {
+    pub name: Name,
+    pub spec: TypeSpec,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateDecl {
+    pub name: Ident,
+    pub initial: bool,
+    pub is_final: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransitionDecl {
+    pub event: Name,
+    pub params: Vec<(Name, Ident)>,
+    pub source: Ident,
+    pub target: Ident,
+    pub guard: Option<Expr>,
+    pub effects: Vec<(Name, Expr)>,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndDecl {
+    pub name: Name,
+    pub mult: Mult,
+    pub participant: Ident,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Plus,
+    Minus,
+    Times,
+    Eq,
+    Ne,
+    Gt,
+    Lt,
+    Ge,
+    Le,
+    And,
+    Or,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expr {
+    Number(String, Pos),
+    Text(String),
+    Bool(bool),
+    /// An enumeration value such as `EUR`.
+    Upper(Ident),
+    /// `the <name>`: an attribute or an event parameter.
+    The(Name),
+    Negative(Box<Expr>),
+    Not(Box<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+}
+
+pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
+    Parser { tokens, i: 0 }.document()
+}
+
+struct Parser<'t> {
+    tokens: &'t [Token],
+    i: usize,
+}
+
+fn describe(tok: &Tok) -> String {
+    match tok {
+        Tok::Word(w) => format!("\"{w}\""),
+        Tok::Number(n) => format!("the number {n}"),
+        Tok::Str(_) => "text in quotes".into(),
+        Tok::Colon => "\":\"".into(),
+        Tok::Comma => "\",\"".into(),
+        Tok::Period => "\".\"".into(),
+        Tok::LParen => "\"(\"".into(),
+        Tok::RParen => "\")\"".into(),
+        Tok::Dash => "\"-\"".into(),
+        Tok::Eof => "the end of the file".into(),
+    }
+}
+
+fn is_upper(w: &str) -> bool {
+    w.starts_with(|c: char| c.is_ascii_uppercase())
+}
+
+fn is_name_word(w: &str) -> bool {
+    w.starts_with(|c: char| c.is_ascii_lowercase()) && !RESERVED.contains(&w)
+}
+
+impl<'t> Parser<'t> {
+    fn peek(&self) -> &Tok {
+        &self.tokens[self.i].tok
+    }
+    fn peek_at(&self, k: usize) -> &Tok {
+        &self.tokens[(self.i + k).min(self.tokens.len() - 1)].tok
+    }
+    fn pos(&self) -> Pos {
+        self.tokens[self.i].pos
+    }
+    fn bump(&mut self) -> &Token {
+        let t = &self.tokens[self.i];
+        if self.i + 1 < self.tokens.len() {
+            self.i += 1;
+        }
+        t
+    }
+    fn is_word(&self, w: &str) -> bool {
+        matches!(self.peek(), Tok::Word(x) if x == w)
+    }
+    fn is_word_at(&self, k: usize, w: &str) -> bool {
+        matches!(self.peek_at(k), Tok::Word(x) if x == w)
+    }
+    fn eat_word(&mut self, w: &str) -> bool {
+        let yes = self.is_word(w);
+        if yes {
+            self.bump();
+        }
+        yes
+    }
+    fn error<T>(&self, expected: &str) -> Result<T, Error> {
+        Err(Error::at(
+            self.pos(),
+            format!("expected {expected}, found {}", describe(self.peek())),
+        ))
+    }
+    fn word(&mut self, w: &str) -> Result<(), Error> {
+        if self.eat_word(w) {
+            Ok(())
+        } else {
+            self.error(&format!("\"{w}\""))
+        }
+    }
+    fn punct(&mut self, t: Tok) -> Result<(), Error> {
+        if *self.peek() == t {
+            self.bump();
+            Ok(())
+        } else {
+            self.error(&describe(&t))
+        }
+    }
+    fn upper(&mut self, what: &str) -> Result<Ident, Error> {
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Word(w) if is_upper(&w) => {
+                self.bump();
+                Ok(Ident { text: w, pos })
+            }
+            _ => self.error(&format!("{what} starting with a capital letter")),
+        }
+    }
+    fn name(&mut self, what: &str) -> Result<Name, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek() {
+            if !is_name_word(w) {
+                break;
+            }
+            words.push(w.clone());
+            self.bump();
+        }
+        if words.is_empty() {
+            return self.error(what);
+        }
+        Ok(Name { words, pos })
+    }
+    fn article(&mut self) -> Result<(), Error> {
+        if self.eat_word("A") || self.eat_word("An") {
+            Ok(())
+        } else {
+            self.error("\"A\" or \"An\"")
+        }
+    }
+    fn lower_article(&mut self) -> Result<(), Error> {
+        if self.eat_word("a") || self.eat_word("an") {
+            Ok(())
+        } else {
+            self.error("\"a\" or \"an\"")
+        }
+    }
+
+    fn document(&mut self) -> Result<Document, Error> {
+        self.word("Model")?;
+        let name = self.upper("a model name")?;
+        self.punct(Tok::Comma)?;
+        self.word("version")?;
+        let version = match self.peek().clone() {
+            Tok::Number(n) if !n.contains('.') => {
+                self.bump();
+                n.parse()
+                    .map_err(|_| Error::at(name.pos, "version number too large"))?
+            }
+            _ => return self.error("a whole version number"),
+        };
+        self.punct(Tok::Period)?;
+        let mut decls = Vec::new();
+        while *self.peek() != Tok::Eof {
+            decls.push(self.declaration()?);
+        }
+        Ok(Document {
+            name,
+            version,
+            decls,
+        })
+    }
+
+    fn declaration(&mut self) -> Result<Decl, Error> {
+        if self.is_word("A") || self.is_word("An") {
+            self.enum_or_class()
+        } else if self.is_word("Rule") {
+            self.rule()
+        } else if self.is_word("State") {
+            self.statemachine()
+        } else if self.is_word("Association") {
+            self.association()
+        } else {
+            self.error(
+                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\" or \"Association\")",
+            )
+        }
+    }
+
+    fn enum_or_class(&mut self) -> Result<Decl, Error> {
+        self.article()?;
+        let name = self.upper("a type name")?;
+        if self.eat_word("has") {
+            self.punct(Tok::Colon)?;
+            let attrs = self.attributes()?;
+            return Ok(Decl::Class {
+                name,
+                is_abstract: false,
+                superclass: None,
+                attrs,
+            });
+        }
+        self.word("is")?;
+        if self.eat_word("one") {
+            self.word("of")?;
+            self.punct(Tok::Colon)?;
+            let mut literals = vec![self.upper("an enumeration value")?];
+            while *self.peek() == Tok::Comma {
+                self.bump();
+                literals.push(self.upper("an enumeration value")?);
+            }
+            self.punct(Tok::Period)?;
+            return Ok(Decl::Enum { name, literals });
+        }
+        let (is_abstract, superclass) = if self.eat_word("abstract") {
+            (true, None)
+        } else if self.is_word("a") || self.is_word("an") {
+            self.lower_article()?;
+            let is_abstract = self.eat_word("abstract");
+            self.word("kind")?;
+            self.word("of")?;
+            (is_abstract, Some(self.upper("a type name")?))
+        } else {
+            return self.error("\"one of\", \"abstract\" or \"a kind of\"");
+        };
+        let attrs = if self.eat_word("and") {
+            self.word("has")?;
+            self.punct(Tok::Colon)?;
+            self.attributes()?
+        } else {
+            self.punct(Tok::Period)?;
+            Vec::new()
+        };
+        Ok(Decl::Class {
+            name,
+            is_abstract,
+            superclass,
+            attrs,
+        })
+    }
+
+    fn attributes(&mut self) -> Result<Vec<AttrDecl>, Error> {
+        let mut attrs = Vec::new();
+        loop {
+            self.punct(Tok::Dash)?;
+            let name = self.name("an attribute name")?;
+            self.punct(Tok::Colon)?;
+            let spec = self.type_spec()?;
+            attrs.push(AttrDecl { name, spec });
+            if *self.peek() != Tok::Dash {
+                return Ok(attrs);
+            }
+        }
+    }
+
+    fn multiplicity(&mut self) -> Result<Mult, Error> {
+        if self.eat_word("optional") {
+            Ok(Mult::Optional)
+        } else if self.is_word("list") {
+            self.bump();
+            self.word("of")?;
+            Ok(Mult::List)
+        } else if self.is_word("one") {
+            self.bump();
+            self.word("or")?;
+            self.word("more")?;
+            Ok(Mult::OneOrMore)
+        } else {
+            Ok(Mult::One)
+        }
+    }
+
+    fn type_spec(&mut self) -> Result<TypeSpec, Error> {
+        let mult = self.multiplicity()?;
+        let plural = matches!(mult, Mult::List | Mult::OneOrMore);
+        let reference = if self.is_word("reference") || self.is_word("references") {
+            let pos = self.pos();
+            let used_plural = self.is_word("references");
+            self.bump();
+            if used_plural != plural {
+                let want = if plural { "references" } else { "reference" };
+                return Err(Error::at(pos, format!("write \"{want} to\" here")));
+            }
+            self.word("to")?;
+            true
+        } else {
+            false
+        };
+        let ty = self.type_name()?;
+        Ok(TypeSpec {
+            mult,
+            reference,
+            ty,
+        })
+    }
+
+    fn type_name(&mut self) -> Result<Ident, Error> {
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Word(w)
+                if is_upper(&w)
+                    || ["text", "integer", "decimal", "boolean", "identifier"]
+                        .contains(&w.as_str()) =>
+            {
+                self.bump();
+                Ok(Ident { text: w, pos })
+            }
+            _ => self.error("a type (text, integer, decimal, boolean, identifier or a type name)"),
+        }
+    }
+
+    fn rule(&mut self) -> Result<Decl, Error> {
+        self.word("Rule")?;
+        let name_pos = self.pos();
+        let name = match self.peek().clone() {
+            Tok::Str(s) => {
+                self.bump();
+                s
+            }
+            _ => return self.error("the rule name in quotes"),
+        };
+        let ok = !name.is_empty()
+            && name
+                .split(' ')
+                .all(|w| !w.is_empty() && w.starts_with(|c: char| c.is_ascii_lowercase()))
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ');
+        if !ok {
+            return Err(Error::at(
+                name_pos,
+                "a rule name is lowercase words separated by single spaces",
+            ));
+        }
+        self.word("for")?;
+        self.lower_article()?;
+        let context = self.upper("a type name")?;
+        self.punct(Tok::Colon)?;
+        let condition = self.condition()?;
+        self.punct(Tok::Period)?;
+        Ok(Decl::Rule {
+            name,
+            name_pos,
+            context,
+            condition,
+        })
+    }
+
+    fn statemachine(&mut self) -> Result<Decl, Error> {
+        self.word("State")?;
+        self.word("machine")?;
+        let name = self.upper("a state machine name")?;
+        self.word("for")?;
+        self.lower_article()?;
+        let context = self.upper("a type name")?;
+        self.punct(Tok::Colon)?;
+        self.punct(Tok::Dash)?;
+        self.word("states")?;
+        self.punct(Tok::Colon)?;
+        let mut states = vec![self.state()?];
+        while *self.peek() == Tok::Comma {
+            self.bump();
+            states.push(self.state()?);
+        }
+        let mut transitions = Vec::new();
+        while *self.peek() == Tok::Dash {
+            transitions.push(self.transition()?);
+        }
+        Ok(Decl::StateMachine {
+            name,
+            context,
+            states,
+            transitions,
+        })
+    }
+
+    fn state(&mut self) -> Result<StateDecl, Error> {
+        let name = self.upper("a state name")?;
+        let (mut initial, mut is_final) = (false, false);
+        if *self.peek() == Tok::LParen {
+            self.bump();
+            if self.eat_word("initial") {
+                initial = true;
+                if self.eat_word("and") {
+                    self.word("final")?;
+                    is_final = true;
+                }
+            } else if self.eat_word("final") {
+                is_final = true;
+            } else {
+                return self.error("\"initial\" or \"final\"");
+            }
+            self.punct(Tok::RParen)?;
+        }
+        Ok(StateDecl {
+            name,
+            initial,
+            is_final,
+        })
+    }
+
+    fn transition(&mut self) -> Result<TransitionDecl, Error> {
+        let pos = self.pos();
+        self.punct(Tok::Dash)?;
+        self.word("on")?;
+        let event = self.name("an event name")?;
+        let mut params = Vec::new();
+        if self.eat_word("with") {
+            loop {
+                let p = self.name("a parameter name")?;
+                self.punct(Tok::LParen)?;
+                let ty = self.type_name()?;
+                self.punct(Tok::RParen)?;
+                params.push((p, ty));
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
+        self.punct(Tok::Comma)?;
+        let source = self.upper("a state name")?;
+        self.word("becomes")?;
+        let target = self.upper("a state name")?;
+        let guard = if self.eat_word("if") {
+            Some(self.condition()?)
+        } else {
+            None
+        };
+        let mut effects = Vec::new();
+        if *self.peek() == Tok::Comma && self.is_word_at(1, "then") {
+            self.bump();
+            self.bump();
+            loop {
+                self.word("set")?;
+                self.word("the")?;
+                let target = self.name("an attribute name")?;
+                self.word("to")?;
+                effects.push((target, self.value()?));
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
+        Ok(TransitionDecl {
+            event,
+            params,
+            source,
+            target,
+            guard,
+            effects,
+            pos,
+        })
+    }
+
+    fn association(&mut self) -> Result<Decl, Error> {
+        self.word("Association")?;
+        let name = self.upper("an association name")?;
+        self.punct(Tok::Colon)?;
+        let mut ends = Vec::new();
+        while *self.peek() == Tok::Dash {
+            self.bump();
+            let end_name = self.name("an association end name")?;
+            self.punct(Tok::Colon)?;
+            let mult = self.multiplicity()?;
+            let participant = self.upper("a type name")?;
+            ends.push(EndDecl {
+                name: end_name,
+                mult,
+                participant,
+            });
+        }
+        if ends.len() < 2 {
+            return self.error("\"-\" (an association has at least two ends)");
+        }
+        Ok(Decl::Association { name, ends })
+    }
+
+    // ---- conditions -------------------------------------------------------
+
+    fn condition(&mut self) -> Result<Expr, Error> {
+        let mut e = self.clause()?;
+        let connector = if self.is_word("and") {
+            Some(("and", BinOp::And, "or"))
+        } else if self.is_word("or") {
+            Some(("or", BinOp::Or, "and"))
+        } else {
+            None
+        };
+        if let Some((word, op, other)) = connector {
+            while self.eat_word(word) {
+                let rhs = self.clause()?;
+                e = Expr::Binary(op, Box::new(e), Box::new(rhs));
+            }
+            if self.is_word(other) {
+                return Err(Error::at(
+                    self.pos(),
+                    "\"and\" and \"or\" cannot be mixed without parentheses: group the parts with ( )",
+                ));
+            }
+        }
+        Ok(e)
+    }
+
+    fn clause(&mut self) -> Result<Expr, Error> {
+        if self.eat_word("not") {
+            self.punct(Tok::LParen)?;
+            let e = self.condition()?;
+            self.punct(Tok::RParen)?;
+            return Ok(Expr::Not(Box::new(e)));
+        }
+        if *self.peek() == Tok::LParen && !self.paren_group_is_value() {
+            self.bump();
+            let e = self.condition()?;
+            self.punct(Tok::RParen)?;
+            return Ok(e);
+        }
+        self.comparison()
+    }
+
+    /// Bounded scan: a "(" starts a value when the word after its matching ")"
+    /// continues a value or a comparison ("is", "plus", "minus", "times"), as in
+    /// "(the a plus the b) times 2 is at least 3". Otherwise it groups a condition.
+    fn paren_group_is_value(&self) -> bool {
+        let mut depth = 0usize;
+        let mut k = 0usize;
+        loop {
+            match self.peek_at(k) {
+                Tok::LParen => depth += 1,
+                Tok::RParen => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return ["is", "plus", "minus", "times"]
+                            .iter()
+                            .any(|w| self.is_word_at(k + 1, w));
+                    }
+                }
+                Tok::Eof => return false,
+                _ => {}
+            }
+            k += 1;
+        }
+    }
+
+    fn comparison(&mut self) -> Result<Expr, Error> {
+        let lhs = self.value()?;
+        self.word("is")?;
+        let op = if self.eat_word("equal") {
+            self.word("to")?;
+            BinOp::Eq
+        } else if self.eat_word("not") {
+            self.word("equal")?;
+            self.word("to")?;
+            BinOp::Ne
+        } else if self.eat_word("greater") {
+            self.word("than")?;
+            BinOp::Gt
+        } else if self.eat_word("less") {
+            self.word("than")?;
+            BinOp::Lt
+        } else if self.eat_word("at") {
+            if self.eat_word("least") {
+                BinOp::Ge
+            } else if self.eat_word("most") {
+                BinOp::Le
+            } else {
+                return self.error("\"least\" or \"most\"");
+            }
+        } else {
+            return self.error(
+                "a comparison (\"equal to\", \"not equal to\", \"greater than\", \"less than\", \"at least\", \"at most\")",
+            );
+        };
+        let rhs = self.value()?;
+        Ok(Expr::Binary(op, Box::new(lhs), Box::new(rhs)))
+    }
+
+    // ---- values -----------------------------------------------------------
+
+    fn value(&mut self) -> Result<Expr, Error> {
+        let mut e = self.term()?;
+        loop {
+            let op = if self.eat_word("plus") {
+                BinOp::Plus
+            } else if self.eat_word("minus") {
+                BinOp::Minus
+            } else {
+                return Ok(e);
+            };
+            let rhs = self.term()?;
+            e = Expr::Binary(op, Box::new(e), Box::new(rhs));
+        }
+    }
+
+    fn term(&mut self) -> Result<Expr, Error> {
+        let mut e = self.factor()?;
+        while self.eat_word("times") {
+            let rhs = self.factor()?;
+            e = Expr::Binary(BinOp::Times, Box::new(e), Box::new(rhs));
+        }
+        Ok(e)
+    }
+
+    fn factor(&mut self) -> Result<Expr, Error> {
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Number(n) => {
+                self.bump();
+                Ok(Expr::Number(n, pos))
+            }
+            Tok::Str(s) => {
+                self.bump();
+                Ok(Expr::Text(s))
+            }
+            Tok::LParen => {
+                self.bump();
+                let e = self.value()?;
+                self.punct(Tok::RParen)?;
+                Ok(e)
+            }
+            Tok::Word(w) => match w.as_str() {
+                "true" | "false" => {
+                    self.bump();
+                    Ok(Expr::Bool(w == "true"))
+                }
+                "negative" => {
+                    self.bump();
+                    Ok(Expr::Negative(Box::new(self.factor()?)))
+                }
+                "the" => {
+                    self.bump();
+                    Ok(Expr::The(self.name("an attribute or parameter name")?))
+                }
+                _ if is_upper(&w) => Ok(Expr::Upper(self.upper("an enumeration value")?)),
+                _ => self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")"),
+            },
+            _ => self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")"),
+        }
+    }
+}

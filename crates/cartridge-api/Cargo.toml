@@ -1,0 +1,10 @@
+[package]
+name = "qed-cartridge-api"
+description = "qed cartridge trait and deterministic emitter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true

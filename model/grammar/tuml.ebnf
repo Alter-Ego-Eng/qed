@@ -1,0 +1,85 @@
+(* qed textual model language (.tuml): controlled natural language, NRL-inspired.
+   Readable by non-developers, parsed deterministically (LL, no backtracking) by
+   crates/model/src/tuml. Every construct has exactly one canonical spelling,
+   produced by the printer (`qed fmt`).
+
+   Lexical rules
+     UPPER   = [A-Z][A-Za-z0-9]*          type, enum value, state, state machine, association names
+     LOWER   = [a-z][a-z0-9]*             words of attribute, parameter and event names
+     NUMBER  = [0-9]+ ("." [0-9]+)?       a "." is part of a number only when a digit follows
+     STRING  = '"' { char | '\"' | '\\' } '"'
+     Whitespace and line breaks only separate tokens. There are no comments yet:
+     descriptions will become model data so they also appear in diagrams.
+
+   Names
+     A name is one or more LOWER words, e.g. "item count". In the IR it becomes
+     lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
+     not be referred to in rules):
+       a an the is not and or plus minus times negative to if then with set on true false
+*)
+
+model         = "Model" UPPER "," "version" NUMBER "." { declaration } ;
+declaration   = enumeration | class | rule | statemachine | association ;
+article       = "A" | "An" ;                    (* canonical: "An" before a vowel *)
+
+(* An enumeration:  A Currency is one of: EUR, USD. *)
+enumeration   = article UPPER "is" "one" "of" ":" UPPER { "," UPPER } "." ;
+
+(* A class:  An Order has: - total: decimal ...
+             An Expr is abstract.
+             A Binary is a kind of Expr and has: - op: BinaryOp ... *)
+class         = article UPPER ( "has" ":" attributes
+                              | "is" kind ( "and" "has" ":" attributes | "." ) ) ;
+kind          = "abstract" | ( "a" | "an" ) [ "abstract" ] "kind" "of" UPPER ;
+attributes    = attribute { attribute } ;
+attribute     = "-" name ":" type ;
+type          = multiplicity [ ( "reference" | "references" ) "to" ] typename ;
+                (* "references" exactly when the multiplicity is unbounded *)
+multiplicity  = (* exactly one *)
+              | "optional"                      (* zero or one  *)
+              | "list" "of"                     (* zero or more *)
+              | "one" "or" "more" ;             (* one or more  *)
+typename      = "text" | "integer" | "decimal" | "boolean" | "identifier" | UPPER ;
+
+(* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
+rule          = "Rule" STRING "for" article UPPER ":" condition "." ;
+                (* the STRING holds lowercase words separated by single spaces *)
+
+(* A state machine:
+     State machine Lifecycle for an Order:
+       - states: Draft (initial), Placed, Paid, Delivered (final), Cancelled (final)
+       - on place, Draft becomes Placed if the item count is greater than 0
+       - on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total,
+         then set the paid amount to the amount *)
+statemachine  = "State" "machine" UPPER "for" article UPPER ":" states { transition } ;
+states        = "-" "states" ":" state { "," state } ;
+state         = UPPER [ "(" ( "initial" [ "and" "final" ] | "final" ) ")" ] ;
+transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
+                UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ] ;
+parameter     = name "(" typename ")" ;
+effect        = "set" "the" name "to" value ;
+
+(* An association:  Association Places: - customer: Customer - orders: list of Order *)
+association   = "Association" UPPER ":" end end { end } ;
+end           = "-" name ":" multiplicity UPPER ;
+
+(* Conditions. "and" and "or" are never mixed at one level: group with parentheses. *)
+condition     = clause ( { "and" clause } | { "or" clause } ) ;
+clause        = "not" "(" condition ")"
+              | "(" condition ")"               (* unless the word after the matching ")" is
+                                                   "is", "plus", "minus" or "times": then the
+                                                   "(" starts the value of a comparison *)
+              | comparison ;
+comparison    = value "is" relation value ;
+relation      = "equal" "to" | "not" "equal" "to"
+              | "greater" "than" | "less" "than"
+              | "at" "least" | "at" "most" ;
+
+(* Values: usual precedence, "times" binds tighter than "plus" and "minus". *)
+value         = term { ( "plus" | "minus" ) term } ;
+term          = factor { "times" factor } ;
+factor        = NUMBER | STRING | "true" | "false"
+              | "negative" factor
+              | UPPER                           (* an enumeration value, e.g. EUR *)
+              | "the" name                      (* an attribute, or a parameter of the event *)
+              | "(" value ")" ;

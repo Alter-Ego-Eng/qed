@@ -1,0 +1,11 @@
+[package]
+name = "qed-cartridge-self"
+description = "qed self-hosting cartridge: generates qed's own IR from model/self/qed.tuml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true

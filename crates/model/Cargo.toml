@@ -1,0 +1,12 @@
+[package]
+name = "qed-model"
+description = "qed canonical IR (generated from model/self/qed.tuml), .tuml parser and patch layer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true

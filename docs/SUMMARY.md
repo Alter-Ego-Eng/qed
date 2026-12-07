@@ -1,0 +1,31 @@
+# Summary
+
+[Introduction](README.md)
+
+# Getting started
+
+- [Installation](install.md)
+- [Tutorial: your first model](tutorial/01-first-model.md)
+
+# User guide
+
+- [The model language](guide/language.md)
+- [Command line](guide/cli.md)
+- [Architecture](guide/architecture.md)
+- [Engineering domains and profiles](guide/domains.md)
+- [Self-hosting](guide/self-hosting.md)
+
+# Reference
+
+- [Grammar (EBNF)](reference/grammar.md)
+- [IR and JSON Schema](reference/ir.md)
+- [Diagnostics](reference/diagnostics.md)
+
+# Project
+
+- [Roadmap](roadmap.md)
+- [Testing](testing.md)
+- [Packaging and releases](packaging.md)
+- [Benchmarks](benchmarks/plan.md)
+- [Research and references](research/README.md)
+- [Paper notes](paper/notes.md)

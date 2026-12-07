@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Lean (elan)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake
+          key: lake-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.lean', 'lean/lake-manifest.json') }}
+
+      - name: Rust format
+        run: cargo fmt --all --check
+      - name: Rust lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Rust tests
+        run: cargo test --workspace
+      - name: Lean build (specs, checkers, proofs)
+        working-directory: lean
+        run: lake build
+      - name: Rust and Lean agree on the IR
+        run: cargo build -p qed-harness && scripts/check-ir-agreement.sh
+      - name: IR fixtures are canonical
+        run: target/debug/qed ir check-fmt model/fixtures/*.ir.json
+      - name: Models are in canonical form and parse to the fixtures
+        run: |
+          target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml
+          target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
+      - name: Published IR schema is up to date
+        run: target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mdBook
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSL https://github.com/rust-lang/mdBook/releases/download/v0.4.52/mdbook-v0.4.52-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Build the documentation
+        run: mdbook build docs

@@ -1,0 +1,8 @@
+[book]
+title = "qed: trust by design"
+language = "en"
+src = "."
+
+[build]
+build-dir = "book"
+create-missing = false

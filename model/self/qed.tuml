@@ -1,0 +1,145 @@
+Model Qed, version 1.
+
+A PrimType is one of: Bool, Int, Decimal, String, Id.
+
+An AttrKind is one of: Value, Ref.
+
+A UnaryOp is one of: Not, Neg.
+
+A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
+
+A Severity is one of: Error, Warning.
+
+A Model has:
+  - ir version: integer
+  - name: text
+  - version: integer
+  - enums: list of Enum
+  - classes: list of Class
+  - associations: list of Association
+
+An Enum has:
+  - id: identifier
+  - name: text
+  - literals: list of EnumLiteral
+
+An EnumLiteral has:
+  - id: identifier
+  - name: text
+
+A Class has:
+  - id: identifier
+  - name: text
+  - abstract: boolean
+  - superclass: optional reference to Class
+  - attrs: list of Attribute
+  - invariants: list of Invariant
+  - statemachine: optional StateMachine
+
+A Multiplicity has:
+  - lower: integer
+  - upper: optional integer
+
+An Attribute has:
+  - id: identifier
+  - name: text
+  - kind: AttrKind
+  - type: TypeRef
+  - multiplicity: Multiplicity
+
+A TypeRef is abstract.
+
+A PrimTypeRef is a kind of TypeRef and has:
+  - prim: PrimType
+
+An EnumTypeRef is a kind of TypeRef and has:
+  - target: reference to Enum
+
+A ClassTypeRef is a kind of TypeRef and has:
+  - target: reference to Class
+
+An Association has:
+  - id: identifier
+  - name: text
+  - ends: list of AssociationEnd
+
+An AssociationEnd has:
+  - id: identifier
+  - name: text
+  - participant: reference to Class
+  - multiplicity: Multiplicity
+
+An Invariant has:
+  - id: identifier
+  - name: text
+  - expr: Expr
+
+A StateMachine has:
+  - id: identifier
+  - name: text
+  - initial: reference to State
+  - states: list of State
+  - transitions: list of Transition
+
+A State has:
+  - id: identifier
+  - name: text
+  - final: boolean
+
+A Transition has:
+  - id: identifier
+  - source: reference to State
+  - target: reference to State
+  - event: Event
+  - guard: optional Expr
+  - effect: list of Assignment
+
+An Event has:
+  - name: text
+  - params: list of Parameter
+
+A Parameter has:
+  - name: text
+  - type: TypeRef
+
+An Assignment has:
+  - target: reference to Attribute
+  - value: Expr
+
+An Expr is abstract.
+
+A BoolLit is a kind of Expr and has:
+  - value: boolean
+
+An IntLit is a kind of Expr and has:
+  - value: integer
+
+A DecimalLit is a kind of Expr and has:
+  - value: decimal
+
+A StringLit is a kind of Expr and has:
+  - value: text
+
+An EnumLit is a kind of Expr and has:
+  - literal: reference to EnumLiteral
+
+An AttrRef is a kind of Expr and has:
+  - attr: reference to Attribute
+
+A ParamRef is a kind of Expr and has:
+  - name: text
+
+A Unary is a kind of Expr and has:
+  - op: UnaryOp
+  - operand: Expr
+
+A Binary is a kind of Expr and has:
+  - op: BinaryOp
+  - lhs: Expr
+  - rhs: Expr
+
+A Diagnostic has:
+  - element: identifier
+  - rule: text
+  - severity: Severity
+  - message: text

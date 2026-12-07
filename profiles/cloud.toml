@@ -1,0 +1,19 @@
+# Target profile: vendor-neutral Kubernetes.
+name = "cloud"
+cartridges = ["rust-axum", "python-fastapi", "typescript-fastify", "java-spring", "deploy-k8s"]
+
+[security]
+auth = "oidc"
+tls = true
+network_policy = "default-deny"
+secrets = "external"         # Secret references only, never values
+
+[observability]
+logs = "json-stdout"
+traces = "otlp"
+metrics = "otlp"
+
+[scaling]
+min_replicas = 2
+max_replicas = 10
+target_cpu_percent = 70

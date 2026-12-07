@@ -1,0 +1,711 @@
+{
+  "$defs": {
+    "Assignment": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "target",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Association": {
+      "additionalProperties": false,
+      "properties": {
+        "ends": {
+          "items": {
+            "$ref": "#/$defs/AssociationEnd"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ends"
+      ],
+      "type": "object"
+    },
+    "AssociationEnd": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        },
+        "name": {
+          "type": "string"
+        },
+        "participant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "participant",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "AttrKind": {
+      "enum": [
+        "Value",
+        "Ref"
+      ],
+      "type": "string"
+    },
+    "Attribute": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AttrKind"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/Multiplicity"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeRef"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "type",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "BinaryOp": {
+      "enum": [
+        "Add",
+        "Sub",
+        "Mul",
+        "Eq",
+        "Ne",
+        "Lt",
+        "Le",
+        "Gt",
+        "Ge",
+        "And",
+        "Or"
+      ],
+      "type": "string"
+    },
+    "Class": {
+      "additionalProperties": false,
+      "properties": {
+        "abstract": {
+          "type": "boolean"
+        },
+        "attrs": {
+          "items": {
+            "$ref": "#/$defs/Attribute"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "invariants": {
+          "items": {
+            "$ref": "#/$defs/Invariant"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "statemachine": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StateMachine"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "superclass": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "abstract",
+        "attrs",
+        "invariants"
+      ],
+      "type": "object"
+    },
+    "Enum": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "literals": {
+          "items": {
+            "$ref": "#/$defs/EnumLiteral"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "literals"
+      ],
+      "type": "object"
+    },
+    "EnumLiteral": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "#/$defs/Parameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "params"
+      ],
+      "type": "object"
+    },
+    "Expr": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "BoolLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "BoolLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "IntLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "IntLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DecimalLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DecimalLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StringLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "StringLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "EnumLit": {
+              "additionalProperties": false,
+              "properties": {
+                "literal": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "literal"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EnumLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "AttrRef": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "AttrRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ParamRef": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ParamRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Unary": {
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "$ref": "#/$defs/UnaryOp"
+                },
+                "operand": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "op",
+                "operand"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Binary": {
+              "additionalProperties": false,
+              "properties": {
+                "lhs": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "op": {
+                  "$ref": "#/$defs/BinaryOp"
+                },
+                "rhs": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "op",
+                "lhs",
+                "rhs"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Binary"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Invariant": {
+      "additionalProperties": false,
+      "properties": {
+        "expr": {
+          "$ref": "#/$defs/Expr"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "expr"
+      ],
+      "type": "object"
+    },
+    "Multiplicity": {
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "upper": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "lower"
+      ],
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeRef"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "type": "object"
+    },
+    "PrimType": {
+      "enum": [
+        "Bool",
+        "Int",
+        "Decimal",
+        "String",
+        "Id"
+      ],
+      "type": "string"
+    },
+    "State": {
+      "additionalProperties": false,
+      "properties": {
+        "final": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "final"
+      ],
+      "type": "object"
+    },
+    "StateMachine": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/State"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "initial",
+        "states",
+        "transitions"
+      ],
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "properties": {
+        "effect": {
+          "items": {
+            "$ref": "#/$defs/Assignment"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "guard": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target",
+        "event",
+        "effect"
+      ],
+      "type": "object"
+    },
+    "TypeRef": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "PrimTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "prim": {
+                  "$ref": "#/$defs/PrimType"
+                }
+              },
+              "required": [
+                "prim"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "PrimTypeRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "EnumTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EnumTypeRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ClassTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ClassTypeRef"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "UnaryOp": {
+      "enum": [
+        "Not",
+        "Neg"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "associations": {
+      "items": {
+        "$ref": "#/$defs/Association"
+      },
+      "type": "array"
+    },
+    "classes": {
+      "items": {
+        "$ref": "#/$defs/Class"
+      },
+      "type": "array"
+    },
+    "enums": {
+      "items": {
+        "$ref": "#/$defs/Enum"
+      },
+      "type": "array"
+    },
+    "irVersion": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "irVersion",
+    "name",
+    "version",
+    "enums",
+    "classes",
+    "associations"
+  ],
+  "title": "qed IR v1",
+  "type": "object"
+}

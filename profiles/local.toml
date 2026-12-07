@@ -1,0 +1,16 @@
+# Target profile: a developer machine or a single on-premises host.
+# Read by crates/mda (non-functional policies) and crates/codegen (cartridge selection).
+name = "local"
+cartridges = ["rust-axum", "python-fastapi", "typescript-fastify", "java-spring", "deploy-compose"]
+
+[security]
+auth = "static-token"        # replaced by OIDC in the cloud profile
+tls = false
+
+[observability]
+logs = "json-stdout"
+traces = "otlp"              # to the collector started by Docker Compose
+metrics = "otlp"
+
+[scaling]
+replicas = 1
