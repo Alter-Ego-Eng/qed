@@ -1,0 +1,1 @@
+Let a paid order be refunded, never for more than was paid; a placed order can no longer be cancelled.

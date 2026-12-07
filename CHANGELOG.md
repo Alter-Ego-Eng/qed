@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The change loop, `qed change`: a source proposes a patch, the grammar and
+  the Lean gate check it, every problem goes back (Markdown report), up to N
+  rounds; the model is written only by a patch that passes. Sources: recorded
+  patches, any command (JSON on stdin), the Claude Messages API (cached
+  prompt, append-only rounds, adaptive thinking, server-side fallback; feature
+  `claude`). Transcripts record each round and its tokens; recorded sessions in
+  `model/sessions/` replay byte for byte in CI (`scripts/check-sessions.sh`).
 - Workspace scaffolding: `qed` command, cartridge API, Lean project, CI.
 - Self-hosting seed: IR generated from `model/self/qed.tuml` (Rust, Lean).
 - Canonical IR JSON, identical in Rust and Lean; JSON Schema (`qed schema`).

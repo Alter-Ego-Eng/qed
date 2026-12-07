@@ -1,0 +1,1 @@
+Count the alarms acknowledged by the nurse in the alarm count too.

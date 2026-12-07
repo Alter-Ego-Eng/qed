@@ -44,3 +44,4 @@ qed-cartridge-rust-no-std = { path = "crates/cartridges/rust-no-std" }
 qed-cartridge-wasm-component = { path = "crates/cartridges/wasm-component" }
 qed-review = { path = "crates/review" }
 qed-mda = { path = "crates/mda" }
+qed-adapters = { path = "crates/adapters", default-features = false }

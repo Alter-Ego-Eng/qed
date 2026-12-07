@@ -1,0 +1,24 @@
+{
+  "model": "model/domain/pump.tuml",
+  "change": "Count the alarms acknowledged by the nurse in the alarm count too.",
+  "source": "patches",
+  "accepted": false,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Pump, version 1.\n\nReplace:\n  State machine Therapy for a Pump:\n    - on acknowledge, Alarmed becomes Paused, then set the alarm to None and set the alarm count to the alarm count plus 1\n",
+      "outcome": "invalid",
+      "rules": [],
+      "feedback": "The patch does not follow the grammar or does not apply to the model: the patch, line 4, column 17: a replacing state machine needs its \"- states:\" line.\n"
+    },
+    {
+      "round": 2,
+      "patch": "Patch for Pump, version 1.\n\nAdd:\n  State machine Therapy for a Pump:\n    - on acknowledge, Paused becomes Paused, then set the alarm count to the alarm count plus 1\n",
+      "outcome": "rejected",
+      "rules": [
+        "R.EffectRange"
+      ],
+      "feedback": "# qed check: 1 error\n\n## 1. Error R.EffectRange: `Pump.Therapy[Paused->Paused on acknowledge]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on acknowledge, Paused becomes Paused, then set the alarm count to the alarm count plus 1\n```\n\nthe alarm count may become anything from 1 to 10, outside its range (from 0 to 9).\n\n**Fix:** add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter.\n"
+    }
+  ]
+}

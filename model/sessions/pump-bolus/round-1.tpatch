@@ -1,0 +1,5 @@
+Patch for Pump, version 1.
+
+Add:
+  State machine Therapy for a Pump:
+    - on bolus with amount (integer between 1 and 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount

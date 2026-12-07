@@ -28,7 +28,7 @@ Core architectural principles:
   - `codegen/` — Explicit cartridge registry and artifact writer.
   - `cartridge-api/` — `Cartridge` trait and deterministic in-memory `Emitter`.
   - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`, `c-embedded`, `verilog`, `rust-no-std`, `wasm-component`; later: `python-fastapi`, `typescript-fastify`, `java-spring`). Fixed-size targets share `cartridge-api/src/bounded.rs`. Shared Rust generation: `cartridge-api/src/rust.rs`.
-  - `adapters/` — `PatchSource` trait: file and stdin/JSON sources now, LLM providers later.
+  - `adapters/` — `PatchSource` trait: recorded patches, commands (JSON on stdin), the Claude Messages API (feature `claude`).
 - `profiles/` — `local.toml`, `cloud.toml`, `embedded.toml`, `hardware.toml`, `wasm.toml` (no platform model), `self.toml`.
 - `generated/self/` — qed's own IR (Rust, Lean, JSON Schema), committed; `generated/<profile>/<service>/<cartridge>/` — domain outputs (`qed gen local|cloud --model FILE`). Never hand-edit.
 - `docs/` — Markdown documentation for people and LLM agents.
@@ -61,6 +61,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - **Embedded C:** `target/debug/qed gen embedded --model model/domain/pump.tuml [--check]`; `scripts/check-embedded.sh` (gcc strict warnings, C behaviour test, cppcheck MISRA; no_std Rust tests, clippy pedantic, Cortex-M build).
 - **Hardware:** `target/debug/qed gen hardware --model model/domain/pump.tuml [--check]`; `scripts/check-hardware.sh` (Verilator lint and simulation, Yosys synthesis).
 - **WebAssembly:** `target/debug/qed gen wasm --model model/domain/pump.tuml [--check]`; `scripts/check-wasm.sh` (heavy: wasmtime host; CI or `aec`).
+- **Change loop:** `target/debug/qed change MODEL.tuml --request TEXT (--patches FILE... | --command CMD | --claude)`; `scripts/check-sessions.sh` replays `model/sessions/` (`QED_BLESS=1` records). Never call the Claude API in tests or CI.
 - **Generated services (heavy, CI or `aec`):** `scripts/check-generated-services.sh` (compile + clippy), `scripts/e2e-local.sh` (Docker Compose end to end).
 
 ---

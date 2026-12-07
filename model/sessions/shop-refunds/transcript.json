@@ -1,0 +1,15 @@
+{
+  "model": "model/domain/shop.tuml",
+  "change": "Let a paid order be refunded, never for more than was paid; a placed order can no longer be cancelled.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Shop, version 1.\n\nAdd:\n  An Order has:\n    - refunded amount: decimal\n\n  Rule \"refund within payment\" for an Order:\n    the refunded amount is at most the paid amount.\n\n  State machine Lifecycle for an Order:\n    - states: Refunded (final)\n    - on refund with amount (decimal), Paid becomes Refunded if the amount is at most the paid amount, then set the refunded amount to the amount\n\nRemove from state machine Lifecycle for an Order:\n  - on cancel, Placed becomes Cancelled\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

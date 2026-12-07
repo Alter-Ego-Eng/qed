@@ -34,6 +34,9 @@ runs the Lean gate. **The model file is rewritten only if all of this
 succeeds**, in canonical form. Otherwise nothing changes and every problem is
 reported, as with `qed check`.
 
+To have an LLM (or any program) write the patch, and repair it until the gate
+accepts it, use [the change loop](change-loop.md): `qed change`.
+
 ## The header
 
 `Patch for Shop, version 1.` names the model and the version the patch was

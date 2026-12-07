@@ -1,0 +1,5 @@
+Patch for Pump, version 1.
+
+Add:
+  State machine Therapy for a Pump:
+    - on acknowledge, Paused becomes Paused, then set the alarm count to the alarm count plus 1

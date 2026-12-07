@@ -15,6 +15,12 @@ toml.workspace = true
 qed-cartridge-api.workspace = true
 qed-review.workspace = true
 qed-mda.workspace = true
+qed-adapters = { workspace = true, default-features = false }
+
+[features]
+default = ["claude"]
+# `qed change --claude`: the Claude Messages API (HTTPS).
+claude = ["qed-adapters/claude"]
 
 [[bin]]
 name = "qed"

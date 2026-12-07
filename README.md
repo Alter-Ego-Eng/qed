@@ -56,8 +56,9 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 | MDA lowering for `local` and `cloud`, checked by a Lean platform gate (security by design) | |
 | Self-hosting: qed regenerates its own IR and platform metamodel byte for byte | |
 | Generated services: Rust (axum) with PostgreSQL, OIDC or token auth, OpenTelemetry; Docker Compose and Kubernetes; tested end to end | |
-| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | `qed apply` end to end, LLM adapters |
+| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | Formal proofs of the generated hardware (SymbiYosys) |
 | Hardware: synthesisable SystemVerilog from the same model, registers as wide as the ranges, rules as assertions | |
+| The change loop: `qed change` asks an LLM (Claude, or any command) for a patch and repairs it with the gate's diagnostics until it passes; recorded sessions replay in CI | |
 | Rust for mission-critical targets: a `no_std` crate (no heap, no `unsafe`, no panics) and a 16 KB WebAssembly component that imports nothing, with its WIT interface generated from the model | |
 
 ## Quick start (from source)

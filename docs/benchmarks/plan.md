@@ -46,3 +46,9 @@ generation.
 - Runs on GitHub Actions or the shared VM (`aec`), never on a laptop.
 
 The harness will live in `crates/bench` and results in `docs/benchmarks/results/`.
+
+For qed, one run is one `qed change` session: its transcript
+(`--transcript`) already records rounds, outcomes, the rules broken and the
+tokens of each round (including cache reads), so the per-run metrics come from
+transcripts without timing noise. Other LLM providers join through
+`--command`.

@@ -1,9 +1,17 @@
 [package]
 name = "qed-adapters"
-description = "qed patch sources: file, stdin/JSON, later LLM providers"
+description = "qed patch sources: recorded files, commands, the Claude API"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["claude"]
+# The Claude Messages API over HTTPS (rustls).
+claude = ["dep:ureq"]
+
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls", "json"], optional = true }

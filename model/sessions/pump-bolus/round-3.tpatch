@@ -1,0 +1,6 @@
+Patch for Pump, version 1.
+
+Add:
+  State machine Therapy for a Pump:
+    - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than the amount and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
+      > An extra dose given by the nurse, taken from the remaining volume.

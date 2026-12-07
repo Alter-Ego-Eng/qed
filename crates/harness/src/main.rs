@@ -2,6 +2,7 @@
 
 use std::process::ExitCode;
 
+mod change;
 mod report;
 
 use qed_model::{
@@ -31,6 +32,15 @@ usage:
                             a target model or *.target.json: the target gate);
                             exit 1 if any error. Each problem points at its
                             line (--json = --format json)
+  qed change MODEL.tuml (--request TEXT | --request-file FILE) SOURCE
+             [--rounds N] [--transcript FILE.json] [--review FILE.md] [--dry-run]
+                            the change loop: a source proposes a patch, the
+                            grammar and the Lean gate check it, every problem
+                            goes back to the source, up to N rounds (default
+                            3); MODEL is rewritten only by a patch that passes.
+                            SOURCE: --patches FILE... (recorded, one per round)
+                            | --command CMD (JSON request on stdin, patch on
+                            stdout) | --claude [--llm-model ID] [--effort E]
   qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
@@ -79,6 +89,7 @@ fn main() -> ExitCode {
                 return ExitCode::from(2);
             }
         },
+        ["change", model, rest @ ..] => change::run(model, rest),
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),

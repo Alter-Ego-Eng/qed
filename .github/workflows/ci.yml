@@ -48,6 +48,8 @@ jobs:
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
       - name: Lean gates (no sorry, valid models pass and lower, golden diagnostics)
         run: scripts/check-gate.sh
+      - name: Recorded change sessions replay exactly (qed change, patches and command sources)
+        run: scripts/check-sessions.sh
       - name: Exported grammars accept every model, patch and example
         run: |
           python3 -m pip install --quiet lark==1.2.2

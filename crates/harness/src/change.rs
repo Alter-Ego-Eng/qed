@@ -1,0 +1,261 @@
+//! `qed change`: the change loop. A source proposes a whole patch for the
+//! requested change; qed parses it against the grammar, applies it to the
+//! model and runs the Lean gate. A refused patch is answered with every
+//! problem at once (the Markdown report, with the offending lines quoted), and
+//! the source tries again on the same, unchanged model, up to a number of
+//! rounds. The model file is written only when a patch passes.
+//!
+//! The transcript (`--transcript FILE`) records each round: the patch, the
+//! outcome, the rules broken, the feedback, and the tokens an LLM used. Replayed
+//! from recorded patches (`--patches`), it is deterministic, and golden tests
+//! compare it byte for byte.
+
+use qed_adapters::{CommandSource, FileSource, PatchSource, Request, Usage};
+use qed_model::grammar::{self, Start};
+use qed_model::ir::{Diagnostic, Severity};
+use qed_model::tuml;
+use serde::Serialize;
+
+use crate::report::{self, Sources};
+use crate::{Rejected, Result, USAGE, run_gate};
+
+#[derive(Default)]
+struct Options<'a> {
+    change: Option<String>,
+    patches: Vec<&'a str>,
+    command: Option<&'a str>,
+    claude: bool,
+    llm_model: Option<&'a str>,
+    effort: Option<&'a str>,
+    rounds: u32,
+    transcript: Option<&'a str>,
+    review: Option<&'a str>,
+    dry_run: bool,
+}
+
+fn options<'a>(args: &[&'a str]) -> Result<Options<'a>> {
+    let mut o = Options {
+        rounds: 3,
+        ..Options::default()
+    };
+    let mut it = args.iter().copied().peekable();
+    let value = |next: Option<&'a str>, flag: &str| -> Result<&'a str> {
+        next.ok_or_else(|| format!("{flag} needs a value").into())
+    };
+    while let Some(flag) = it.next() {
+        match flag {
+            "--request" => o.change = Some(value(it.next(), flag)?.to_string()),
+            "--request-file" => o.change = Some(std::fs::read_to_string(value(it.next(), flag)?)?),
+            "--patches" => {
+                while let Some(p) = it.next_if(|a| !a.starts_with("--")) {
+                    o.patches.push(p);
+                }
+            }
+            "--command" => o.command = Some(value(it.next(), flag)?),
+            "--claude" => o.claude = true,
+            "--llm-model" => o.llm_model = Some(value(it.next(), flag)?),
+            "--effort" => o.effort = Some(value(it.next(), flag)?),
+            "--rounds" => {
+                o.rounds = value(it.next(), flag)?
+                    .parse()
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or("--rounds needs a positive number")?;
+            }
+            "--transcript" => o.transcript = Some(value(it.next(), flag)?),
+            "--review" => o.review = Some(value(it.next(), flag)?),
+            "--dry-run" => o.dry_run = true,
+            other => return Err(format!("unexpected argument {other:?}\n{USAGE}").into()),
+        }
+    }
+    let sources = usize::from(!o.patches.is_empty())
+        + usize::from(o.command.is_some())
+        + usize::from(o.claude);
+    if sources != 1 {
+        return Err(
+            format!("give exactly one source: --patches, --command or --claude\n{USAGE}").into(),
+        );
+    }
+    if o.change.is_none() {
+        return Err(format!("give the change: --request or --request-file\n{USAGE}").into());
+    }
+    Ok(o)
+}
+
+fn source(o: &Options<'_>) -> Result<(Box<dyn PatchSource>, String)> {
+    if !o.patches.is_empty() {
+        return Ok((
+            Box::new(FileSource::new(o.patches.clone())),
+            "patches".into(),
+        ));
+    }
+    if let Some(c) = o.command {
+        return Ok((Box::new(CommandSource::new(c)), "command".into()));
+    }
+    claude(o)
+}
+
+#[cfg(feature = "claude")]
+fn claude(o: &Options<'_>) -> Result<(Box<dyn PatchSource>, String)> {
+    let s = qed_adapters::ClaudeSource::from_env(o.llm_model, o.effort)?;
+    let name = format!(
+        "claude:{}",
+        o.llm_model.unwrap_or(qed_adapters::claude::DEFAULT_MODEL)
+    );
+    Ok((Box::new(s), name))
+}
+
+#[cfg(not(feature = "claude"))]
+fn claude(_: &Options<'_>) -> Result<(Box<dyn PatchSource>, String)> {
+    Err("this qed was built without the `claude` feature".into())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Outcome {
+    /// The patch passed the grammar and the gate, and was applied.
+    Accepted,
+    /// The patch does not follow the grammar, or does not apply to the model.
+    Invalid,
+    /// The patched model does not pass the gate.
+    Rejected,
+}
+
+#[derive(Serialize)]
+struct Round {
+    round: u32,
+    patch: String,
+    outcome: Outcome,
+    /// The gate rules broken (errors only), in the gate's order.
+    rules: Vec<String>,
+    /// What the source was told (empty when accepted).
+    feedback: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    usage: Option<Usage>,
+}
+
+#[derive(Serialize)]
+struct Transcript<'a> {
+    model: &'a str,
+    change: &'a str,
+    source: &'a str,
+    accepted: bool,
+    rounds: Vec<Round>,
+}
+
+/// Run the change loop.
+pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
+    let o = options(args)?;
+    let change = o.change.as_deref().unwrap_or_default().trim().to_string();
+    let model_text = std::fs::read_to_string(model_file)?;
+    let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
+    let grammar_text = grammar::ebnf(&grammar::rules(Start::Patch, Some(&before)));
+    let (mut src, source_name) = source(&o)?;
+
+    let mut rounds = Vec::new();
+    let mut feedback: Option<String> = None;
+    let mut accepted = None;
+    for round in 1..=o.rounds {
+        let request = Request {
+            round,
+            change: &change,
+            model: &model_text,
+            grammar: &grammar_text,
+            feedback: feedback.as_deref(),
+        };
+        let Some(proposal) = src.propose(&request)? else {
+            eprintln!("qed: round {round}: the source has no more patches");
+            break;
+        };
+        let patch_name = format!("patch, round {round}");
+        let (outcome, rules, fb, model) = match tuml::apply_located(&model_text, &proposal.patch) {
+            Err(e) => {
+                let where_ = if e.pos.patch { "the patch" } else { model_file };
+                let fb = format!(
+                    "The patch does not follow the grammar or does not apply to the model: \
+                         {where_}, line {}, column {}: {}.\n",
+                    e.pos.line,
+                    e.pos.column,
+                    e.message.trim_end_matches('.')
+                );
+                (Outcome::Invalid, Vec::new(), fb, None)
+            }
+            Ok((model, map)) => {
+                let diagnostics = run_gate(&model)?;
+                let errors: Vec<&Diagnostic> = diagnostics
+                    .iter()
+                    .filter(|d| d.severity == Severity::Error)
+                    .collect();
+                if errors.is_empty() {
+                    (Outcome::Accepted, Vec::new(), String::new(), Some(model))
+                } else {
+                    let sources = Sources {
+                        model: Some((model_file, &model_text)),
+                        patch: Some((&patch_name, &proposal.patch)),
+                        map: Some(&map),
+                    };
+                    let locations: Vec<_> = diagnostics.iter().map(|d| sources.locate(d)).collect();
+                    let rules = errors.iter().map(|d| d.rule.clone()).collect();
+                    let fb = report::markdown(&diagnostics, &locations);
+                    (Outcome::Rejected, rules, fb, None)
+                }
+            }
+        };
+        match &outcome {
+            Outcome::Accepted => eprintln!("qed: round {round}: the patch passes the gate"),
+            Outcome::Invalid => eprintln!("qed: round {round}: invalid patch: {}", fb.trim()),
+            Outcome::Rejected => eprintln!(
+                "qed: round {round}: the gate refuses the patch: {}",
+                rules.join(", ")
+            ),
+        }
+        if let Some(u) = &proposal.usage {
+            eprintln!(
+                "qed: round {round}: tokens: {} in ({} cached, {} written to cache), {} out",
+                u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens,
+                u.cache_read_input_tokens,
+                u.cache_creation_input_tokens,
+                u.output_tokens
+            );
+        }
+        rounds.push(Round {
+            round,
+            patch: proposal.patch.clone(),
+            outcome,
+            rules,
+            feedback: fb.clone(),
+            usage: proposal.usage,
+        });
+        if let Some(m) = model {
+            accepted = Some(m);
+            break;
+        }
+        feedback = Some(fb);
+    }
+
+    if let Some(path) = o.transcript {
+        let t = Transcript {
+            model: model_file,
+            change: &change,
+            source: &source_name,
+            accepted: accepted.is_some(),
+            rounds,
+        };
+        std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&t)?))?;
+    }
+    let Some(model) = accepted else {
+        eprintln!("qed: no patch passed; {model_file} is unchanged");
+        return Err(Rejected.into());
+    };
+    if let Some(page) = o.review {
+        std::fs::write(page, format!("{}\n", qed_review::review(&before, &model)?))?;
+    }
+    let text = tuml::print(&model)?;
+    if o.dry_run {
+        print!("{text}");
+    } else {
+        std::fs::write(model_file, text)?;
+        eprintln!("qed: {model_file} changed; it passes the gate");
+    }
+    Ok(())
+}
