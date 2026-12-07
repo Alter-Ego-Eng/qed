@@ -13,14 +13,14 @@ wasmtime::component::bindgen!({
 use exports::qed::pump::model::{Alarm, GuestPump, PumpTherapy as T, Refusal};
 
 struct Pump<'a> {
-    api: &'a GuestPump,
+    api: GuestPump<'a>,
     store: Store<()>,
     p: ResourceAny,
 }
 
 impl Pump<'_> {
     fn ev(&mut self, name: &str) -> Result<std::result::Result<(), Refusal>> {
-        let (a, s, p) = (self.api, &mut self.store, self.p);
+        let (a, s, p) = (&self.api, &mut self.store, self.p);
         match name {
             "start" => a.call_start(s, p),
             "pause" => a.call_pause(s, p),
@@ -34,7 +34,7 @@ impl Pump<'_> {
         }
     }
     fn values(&mut self) -> Result<(T, u16, u16, u16, Alarm, u8)> {
-        let (a, p) = (self.api, self.p);
+        let (a, p) = (&self.api, self.p);
         Ok((
             a.call_therapy(&mut self.store, p)?,
             a.call_rate(&mut self.store, p)?,
@@ -62,26 +62,26 @@ fn main() -> Result<()> {
     assert_eq!(pump.values()?, (T::Idle, 0, 0, 0, Alarm::None, 0));
     assert_eq!(pump.ev("start")?, Err(Refusal::NotAllowed));
     for (rate, volume) in [(0, 100), (1201, 100), (600, 5001), (-5, 100), (i32::MIN, i32::MAX)] {
-        let r = api.call_program(&mut pump.store, p, rate, volume)?;
+        let r = pump.api.call_program(&mut pump.store, p, rate, volume)?;
         assert_eq!(r, Err(Refusal::OutOfRange), "program({rate}, {volume})");
     }
     assert_eq!(pump.values()?, (T::Idle, 0, 0, 0, Alarm::None, 0));
 
     // A whole infusion.
-    assert_eq!(api.call_program(&mut pump.store, p, 600, 250)?, ok);
+    assert_eq!(pump.api.call_program(&mut pump.store, p, 600, 250)?, ok);
     assert_eq!(pump.ev("start")?, ok);
-    assert_eq!(api.call_tick(&mut pump.store, p, 101)?, Err(Refusal::OutOfRange));
-    assert_eq!(api.call_tick(&mut pump.store, p, 100)?, ok);
-    assert_eq!(api.call_adjust(&mut pump.store, p, 1200)?, ok);
-    assert_eq!(api.call_tick(&mut pump.store, p, 100)?, ok);
-    assert_eq!(api.call_tick(&mut pump.store, p, 100)?, ok);
+    assert_eq!(pump.api.call_tick(&mut pump.store, p, 101)?, Err(Refusal::OutOfRange));
+    assert_eq!(pump.api.call_tick(&mut pump.store, p, 100)?, ok);
+    assert_eq!(pump.api.call_adjust(&mut pump.store, p, 1200)?, ok);
+    assert_eq!(pump.api.call_tick(&mut pump.store, p, 100)?, ok);
+    assert_eq!(pump.api.call_tick(&mut pump.store, p, 100)?, ok);
     assert_eq!(pump.values()?, (T::Done, 1200, 0, 250, Alarm::None, 0));
-    assert_eq!(api.call_tick(&mut pump.store, p, 10)?, Err(Refusal::NotAllowed));
+    assert_eq!(pump.api.call_tick(&mut pump.store, p, 10)?, Err(Refusal::NotAllowed));
     assert_eq!(pump.ev("finish")?, ok);
     assert_eq!(pump.values()?.0, T::Idle);
 
     // Nine alarms are acknowledged; the tenth puts the pump out of service.
-    assert_eq!(api.call_program(&mut pump.store, p, 1200, 5000)?, ok);
+    assert_eq!(pump.api.call_program(&mut pump.store, p, 1200, 5000)?, ok);
     assert_eq!(pump.ev("start")?, ok);
     for _ in 0..9 {
         assert_eq!(pump.ev("occlusion")?, ok);
@@ -91,7 +91,7 @@ fn main() -> Result<()> {
     }
     assert_eq!(pump.ev("air-detected")?, ok);
     assert_eq!(pump.values()?, (T::OutOfService, 1200, 5000, 0, Alarm::AirInLine, 9));
-    assert_eq!(api.call_program(&mut pump.store, p, 1, 1)?, Err(Refusal::NotAllowed));
+    assert_eq!(pump.api.call_program(&mut pump.store, p, 1, 1)?, Err(Refusal::NotAllowed));
     for e in ["start", "pause", "stop"] {
         assert_eq!(pump.ev(e)?, Err(Refusal::NotAllowed), "{e}");
     }
