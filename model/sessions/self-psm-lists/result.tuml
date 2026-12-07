@@ -1,0 +1,183 @@
+Model Psm, version 1.
+> The platform-specific model (PSM) of a service: what the `local` and
+> `cloud` profiles lower a domain model to.
+>
+> The lowering in `crates/mda` is deterministic. Platform decisions (tables,
+> endpoints, security, observability, scaling and deployment) are made here,
+> once, so cartridges only print them and the Lean gate can check them.
+
+A SqlType is one of:
+> Column types; cartridges map them to each database's spelling.
+  - Uuid
+  - Text
+  - BigInt
+  - Numeric
+    > Exact decimal, without a fixed precision.
+  - Boolean
+
+A DatabaseEngine is one of: Postgres.
+
+An OperationKind is one of:
+> What an API operation does.
+  - Health
+    > Liveness: the only operation that needs no authentication.
+  - List
+  - Create
+  - Read
+  - Update
+  - Delete
+  - Event
+    > Fires an event of the resource's state machine.
+
+A HttpMethod is one of: Get, Post, Patch, Delete.
+
+An AuthKind is one of:
+  - StaticToken
+    > A bearer token from a secret; for a developer machine.
+  - Oidc
+    > OpenID Connect bearer tokens, checked against the issuer.
+
+A NetworkPolicy is one of:
+  - Open
+  - DefaultDeny
+    > Only declared connections between components are allowed.
+
+A SecretSource is one of:
+  - Generated
+    > Created on the machine at first start; never committed.
+  - External
+    > Provided by the operator, for example from a secret manager.
+
+An Exporter is one of: Otlp, Off.
+
+A LogFormat is one of: JsonStdout.
+
+A DeployTarget is one of: Compose, Kubernetes.
+
+A ComponentKind is one of: Service, Database, Collector.
+
+A Platform has:
+> The whole PSM of one domain model for one profile.
+  - name: text
+    > The service name, from the model name.
+  - profile: text
+  - model version: integer
+  - comment: optional text
+    > The domain model's description.
+  - database: Database
+  - api: Api
+  - security: Security
+  - observability: Observability
+  - scaling: Scaling
+  - deployment: Deployment
+
+A Database has:
+  - engine: DatabaseEngine
+  - tables: list of Table
+
+A Table has:
+> One table per concrete class, and one per many-to-many association.
+  - id: identifier
+  - name: text
+  - source: identifier
+    > The class or association it stores.
+  - columns: list of Column
+  - foreign keys: list of ForeignKey
+  - comment: optional text
+    > From the description of its source; becomes `COMMENT ON TABLE`.
+
+A Column has:
+  - id: identifier
+  - name: text
+  - type: SqlType
+  - nullable: boolean
+  - primary key: boolean
+  - allowed: list of text
+    > The only values the column may hold (enumerations and states), as a
+    > check constraint; empty for any value.
+  - initial value: optional text
+  - source: optional identifier
+    > The attribute, association end or state machine it stores.
+  - comment: optional text
+  - max elements: optional integer
+    > For a list (`list of at most 8 integer`): the column is an array of
+    > values of its type, holding at most this many.
+  - max length: optional integer
+    > For a text with a length (`text of at most 80 characters`): the most
+    > characters it holds.
+
+A ForeignKey has:
+  - id: identifier
+  - column: text
+  - target: text
+    > The referenced table; the referenced column is always its key.
+  - cascade: boolean
+    > Delete the row when the referenced row is deleted (composition).
+
+An Api has:
+  - base path: text
+  - operations: list of Operation
+
+An Operation has:
+  - id: identifier
+  - kind: OperationKind
+  - method: HttpMethod
+  - path: text
+  - resource: optional text
+    > The table the operation works on.
+  - source: optional identifier
+  - event: optional text
+  - authenticated: boolean
+    > Set by the security pass.
+  - span: text
+    > The trace span name, set by the observability pass.
+
+A Security has:
+  - auth: AuthKind
+  - tls: boolean
+  - network policy: NetworkPolicy
+  - secrets: list of Secret
+
+A Secret has:
+> A secret is referred to by name; its value never appears in a model or in
+> generated files.
+  - name: text
+  - source: SecretSource
+  - purpose: text
+
+An Observability has:
+  - service name: text
+  - logs: LogFormat
+  - traces: Exporter
+  - metrics: Exporter
+
+A Scaling has:
+  - min replicas: integer
+  - max replicas: integer
+  - target cpu percent: optional integer
+
+A Deployment has:
+  - target: DeployTarget
+  - components: list of Component
+
+A Component has:
+> A running part of the system: the service, its database, a telemetry
+> collector.
+  - name: text
+  - kind: ComponentKind
+  - image: text
+  - port: optional integer
+  - replicas: integer
+  - cpu millicores: optional integer
+    > CPU reserved for each replica; an autoscaler's target percentage is
+    > relative to it.
+  - memory mebibytes: optional integer
+    > Memory reserved for each replica, and its limit.
+  - settings: list of Setting
+
+A Setting has:
+> An environment setting of a component: a value, a secret reference, or
+> neither when the operator provides it at deployment.
+  - name: text
+  - value: optional text
+  - secret: optional text

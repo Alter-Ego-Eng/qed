@@ -33,6 +33,10 @@ def eventParams (m : Model) : List (Transition × Parameter) :=
 def updateCtx (m : Model) (q : Class × Transition × ListUpdate) : Ctx :=
   transitionCtx m (q.1, q.2.1)
 
+/-- How many values a transition adds to a list. -/
+def adds (t : Transition) (a : Id) : Int :=
+  (t.updates.toList.filter fun u => u.target == a && u.op == .Append).length
+
 /-- The maximum of a list attribute, if it has one. -/
 def maxOf (x : Attribute) : Option Int := x.multiplicity.upper
 
@@ -57,10 +61,11 @@ def Spec (m : Model) : Prop :=
   (∀ a ∈ allAttrs m, ∀ n, a.length = some n → LengthOk a.type n)
   ∧ (∀ q ∈ eventParams m, ∀ n, q.2.length = some n → LengthOk q.2.type n)
   ∧ (∀ q ∈ classUpdates m, UpdateTyped (updateCtx m q) q.2.2)
-  -- Adding keeps the list within its maximum.
+  -- Adding keeps the list within its maximum, counting every value the
+  -- transition adds to it.
   ∧ (∀ q ∈ classUpdates m, q.2.2.op = .Append → ∀ x n, (updateCtx m q).listAttr q.2.2.target = some x →
       maxOf x = some n → ∀ ρ, Fits (ctxBounds (updateCtx m q)) ρ → GuardHolds ρ q.2.1.guard →
-      ∀ xs, ρ.list q.2.2.target = some xs → (xs.length : Int) + 1 ≤ n)
+      ∀ xs, ρ.list q.2.2.target = some xs → (xs.length : Int) + adds q.2.1 q.2.2.target ≤ n)
   -- An added element lies within the range of the list's elements.
   ∧ (∀ q ∈ classUpdates m, ∀ v r, q.2.2.op = .Append → q.2.2.value = some v →
       infer (updateCtx m q) v = some intT → targetRange (updateCtx m q) q.2.2.target = some r →
@@ -122,9 +127,9 @@ def fullCheck (Γ : Ctx) (t : Transition) (u : ListUpdate) (n : Int) : Option Di
   let what := s!"the {words (lastSegment u.target)}"
   match (refineOpt (ctxBounds Γ) t.guard).count u.target with
   | some i =>
-    if i.hi + 1 ≤ n then none
+    if i.hi + adds t u.target ≤ n then none
     else some (err t.id "R.ListFull"
-      s!"adding to {what} may exceed its maximum of {n} values: it may already hold {num i.hi}"
+      s!"{if adds t u.target = 1 then "adding a value" else s!"adding {adds t u.target} values"} to {what} may exceed its maximum of {n} values: it may already hold {num i.hi}"
       s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
   | none => some (err t.id "R.ListFull" s!"cannot show that {what} has room for one more value"
       s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
@@ -236,7 +241,7 @@ theorem lengthBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {i
 theorem fullCheck_sound {Γ : Ctx} {t : Transition} {u : ListUpdate} {n : Int}
     (h : fullCheck Γ t u n = none) :
     ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
-      ∀ xs, ρ.list u.target = some xs → (xs.length : Int) + 1 ≤ n := by
+      ∀ xs, ρ.list u.target = some xs → (xs.length : Int) + adds t u.target ≤ n := by
   intro ρ hB hg xs hxs
   unfold fullCheck at h
   simp only at h

@@ -13,7 +13,8 @@
         "OptionalValue",
         "SeveralValues",
         "Association",
-        "Hierarchy"
+        "Hierarchy",
+        "UnboundedList"
       ],
       "type": "string"
     },

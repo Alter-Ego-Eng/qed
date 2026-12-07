@@ -146,5 +146,8 @@ identity provider out.
   model version refuses to start on an older database; migrations come later.
 - Rules and conditions cannot use optional attributes yet. Generation refuses
   them and names the element.
+- Lists of values need a maximum (`list of at most N`): they are stored as
+  arrays, returned as JSON arrays, empty unless given, and checked (size,
+  element ranges, text lengths) with the other rules.
 - `local` and `cloud` services are Rust. Python, TypeScript and Java
   cartridges are planned.

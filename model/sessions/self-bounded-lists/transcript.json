@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-bounded-lists/before.tuml",
+  "change": "Let fixed-size targets store bounded lists (roadmap step 11.2): a stored value of the bounded view states the most elements it holds, when it is a list (list of at most N), and holds exactly one value otherwise.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Bounded, version 1.\n\nAdd:\n  A Value has:\n    - capacity: optional integer\n      > The most elements of a list (`list of at most 8 ...`): stored as an\n      > array of that many elements and a count. Absent for a single value.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

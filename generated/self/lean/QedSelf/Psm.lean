@@ -100,6 +100,12 @@ structure Column where
   /-- The attribute, association end or state machine it stores. -/
   source : Option Id
   comment : Option String
+  /-- For a list (`list of at most 8 integer`): the column is an array of
+    values of its type, holding at most this many. -/
+  maxElements : Option Int
+  /-- For a text with a length (`text of at most 80 characters`): the most
+    characters it holds. -/
+  maxLength : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure ForeignKey where

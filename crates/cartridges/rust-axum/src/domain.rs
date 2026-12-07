@@ -189,6 +189,12 @@ impl<'a> View<'a> {
                     };
                     (Role::Plain, base)
                 };
+                // A bounded list: a `Vec`, whose size the rules check.
+                let base = if column.max_elements.is_some() {
+                    format!("Vec<{base}>")
+                } else {
+                    base
+                };
                 let ty = if column.nullable {
                     format!("Option<{base}>")
                 } else {
@@ -321,10 +327,20 @@ impl Scope for ClassScope<'_, '_> {
             .iter()
             .find(|f| f.attr.is_some_and(|a| a.id == id))?;
         let a = f.attr?;
-        if f.column.nullable || a.kind != AttrKind::Value {
+        if f.column.nullable || a.kind != AttrKind::Value || f.column.max_elements.is_some() {
             return None;
         }
         let (_, ty) = prim_type(self.view.model, &a.r#type)?;
+        Some((format!("self.{}", f.ident), ty))
+    }
+    fn list(&self, id: &str) -> Option<(String, Ty)> {
+        let f = self
+            .class
+            .fields
+            .iter()
+            .find(|f| f.attr.is_some_and(|a| a.id == id))?;
+        f.column.max_elements?;
+        let (_, ty) = prim_type(self.view.model, &f.attr?.r#type)?;
         Some((format!("self.{}", f.ident), ty))
     }
     fn param(&self, name: &str) -> Option<(String, Ty)> {
@@ -345,6 +361,33 @@ impl Scope for ClassScope<'_, '_> {
             e.id.clone(),
         ))
     }
+}
+
+/// The operands of the top-level `||` (or else `&&`) of a condition, outside
+/// parentheses, each with the operator before it (empty for the first).
+fn top_level(cond: &str) -> Vec<(&'static str, &str)> {
+    for op in ["||", "&&"] {
+        let sep = format!(" {op} ");
+        let mut parts: Vec<(&'static str, &str)> = Vec::new();
+        let (mut depth, mut start, mut prev) = (0i32, 0usize, "");
+        for (i, ch) in cond.char_indices() {
+            match ch {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ' ' if depth == 0 && cond[i..].starts_with(&sep) => {
+                    parts.push((prev, &cond[start..i]));
+                    prev = op;
+                    start = i + sep.len();
+                }
+                _ => {}
+            }
+        }
+        if !parts.is_empty() {
+            parts.push((prev, &cond[start..]));
+            return parts;
+        }
+    }
+    vec![("", cond)]
 }
 
 /// A number as the model writes it: `negative 40`.
@@ -512,7 +555,8 @@ fn gen_struct(c: &ClassView<'_>) -> String {
             s.push_str(&format!("    pub {}: Option<{}>,\n", f.ident, f.ty));
             continue;
         }
-        if f.column.nullable {
+        // A list is empty unless given.
+        if f.column.nullable || f.column.max_elements.is_some() {
             s.push_str("    #[serde(default)]\n");
         }
         s.push_str(&format!("    pub {}: {},\n", f.ident, f.ty));
@@ -665,12 +709,68 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
             Some((f, a, a.range.as_ref()?))
         })
         .collect();
-    if c.rules.is_empty() && ranged.is_empty() {
+    // Sizes: the most values of a list, the most characters of a text.
+    let sized: Vec<(&Field<'_>, &Attribute)> = c
+        .fields
+        .iter()
+        .filter_map(|f| {
+            let a = f.attr?;
+            (f.column.max_elements.is_some() || f.column.max_length.is_some()).then_some((f, a))
+        })
+        .collect();
+    if c.rules.is_empty() && ranged.is_empty() && sized.is_empty() {
         s.push_str("        Vec::new()\n    }\n");
     } else {
         s.push_str("        let mut violations = Vec::new();\n");
+        for (f, a) in &sized {
+            let mut checks = Vec::new();
+            if let Some(n) = f.column.max_elements {
+                checks.push((
+                    format!("self.{}.len() > {n}", f.ident),
+                    format!("the {} must hold at most {n} values", tuml_words(&a.name)),
+                ));
+            }
+            if let Some(n) = f.column.max_length {
+                let cond = match (f.column.max_elements.is_some(), f.column.nullable) {
+                    (true, _) => {
+                        format!("self.{}.iter().any(|v| v.chars().count() > {n})", f.ident)
+                    }
+                    (false, true) => {
+                        format!(
+                            "self.{}.as_ref().is_some_and(|v| v.chars().count() > {n})",
+                            f.ident
+                        )
+                    }
+                    (false, false) => format!("self.{}.chars().count() > {n}", f.ident),
+                };
+                checks.push((
+                    cond,
+                    format!(
+                        "the {} must have at most {n} characters",
+                        tuml_words(&a.name)
+                    ),
+                ));
+            }
+            for (cond, message) in checks {
+                s.push_str(&format!("        if {cond} {{\n"));
+                let call = layout::list(
+                    12,
+                    "violations.push(Violation::rule(",
+                    &[rust::string(&a.id), rust::string(&message)],
+                    "));",
+                    CALL - "Violation::rule()".len(),
+                );
+                s.push_str(&format!("            {call}\n        }}\n"));
+            }
+        }
         for (f, a, r) in &ranged {
-            let cond = if f.column.nullable {
+            let cond = if f.column.max_elements.is_some() {
+                format!(
+                    "self.{}.iter().any(|v| !{}.contains(v))",
+                    f.ident,
+                    range_expr(r)
+                )
+            } else if f.column.nullable {
                 format!(
                     "self.{}.is_some_and(|v| !{}.contains(&v))",
                     f.ident,
@@ -704,8 +804,22 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
                 qed_model::tuml::rule_condition(r).map_err(|e| unsupported(&r.id, e.message))?;
             let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
             let holds = format!("let holds = {cond};");
+            let parts = top_level(&cond);
             if 8 + holds.len() <= layout::WIDTH {
                 s.push_str(&format!("        {holds}\n"));
+            } else if parts.len() > 1
+                && 20 + parts[0].1.len() <= layout::WIDTH
+                && parts[1..]
+                    .iter()
+                    .all(|(op, p)| 12 + op.len() + 1 + p.len() < layout::WIDTH)
+            {
+                // As rustfmt does: one operand of the `||` or `&&` per line.
+                s.push_str(&format!("        let holds = {}\n", parts[0].1));
+                let last = parts.len() - 1;
+                for (i, (op, p)) in parts[1..].iter().enumerate() {
+                    let end = if i + 1 == last { ";" } else { "" };
+                    s.push_str(&format!("            {op} {p}{end}\n"));
+                }
             } else {
                 s.push_str(&format!("        let holds =\n            {cond};\n"));
             }
@@ -754,9 +868,13 @@ fn gen_event(
         let (ty, _) = prim_type(view.model, &p.r#type)
             .ok_or_else(|| unsupported(&m.id, format!("parameter {} has a class type", p.name)))?;
         let used = p.range.is_some()
+            || p.length.is_some()
             || e.transitions.iter().any(|t| {
                 t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
                     || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
+                    || t.updates
+                        .iter()
+                        .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
             });
         let name = rust::ident(&rust::snake(&p.name));
         params.push(if used {
@@ -792,6 +910,26 @@ fn gen_event(
         );
         s.push_str(&format!("            {call}\n        }}\n"));
     }
+    // Texts longer than their length are refused too.
+    for p in e.params {
+        let Some(n) = p.length else { continue };
+        let name = rust::ident(&rust::snake(&p.name));
+        s.push_str(&format!("        if {name}.chars().count() > {n} {{\n"));
+        let call = layout::list(
+            12,
+            "return refuse(",
+            &[
+                rust::string(&e.transitions[0].id),
+                rust::string(&format!(
+                    "the {} must have at most {n} characters",
+                    tuml_words(&p.name)
+                )),
+            ],
+            ");",
+            CALL,
+        );
+        s.push_str(&format!("            {call}\n        }}\n"));
+    }
     s.push_str(&format!("        match self.{state} {{\n"));
     let scope = ClassScope {
         view,
@@ -819,7 +957,7 @@ fn gen_event(
         }
         s.push_str(&format!("            {arm}\n"));
         // Effects see the values from before the event.
-        let mut assigns = Vec::new();
+        let mut assigns: Vec<(String, String, &str)> = Vec::new();
         for a in &t.effect {
             let f = c
                 .fields
@@ -842,17 +980,52 @@ fn gen_event(
             if f.column.nullable {
                 value = format!("Some({value})");
             }
-            assigns.push((f.ident.clone(), value));
+            assigns.push((format!("self.{} = ", f.ident), value, ";"));
         }
-        if assigns.len() == 1 {
-            let (field, value) = &assigns[0];
-            s.push_str(&format!("                self.{field} = {value};\n"));
-        } else {
-            for (i, (_, value)) in assigns.iter().enumerate() {
-                s.push_str(&format!("                let value_{i} = {value};\n"));
+        for u in &t.updates {
+            let f = c
+                .fields
+                .iter()
+                .find(|f| {
+                    f.attr.is_some_and(|x| x.id == u.target) && f.column.max_elements.is_some()
+                })
+                .ok_or_else(|| unsupported(&t.id, format!("{} is not a stored list", u.target)))?;
+            let Some(x) = &u.value else {
+                assigns.push((format!("self.{}.clear()", f.ident), String::new(), ";"));
+                continue;
+            };
+            let (_, target_ty) = prim_type(view.model, &f.attr.unwrap().r#type)
+                .ok_or_else(|| unsupported(&t.id, "only values can be added to a list"))?;
+            let (mut value, ty) = rust::expr(&t.id, x, &scope)?;
+            if target_ty == Ty::Decimal && ty == Ty::Int {
+                value = format!("Decimal::from({value})");
             }
-            for (i, (field, _)) in assigns.iter().enumerate() {
-                s.push_str(&format!("                self.{field} = value_{i};\n"));
+            if ty == Ty::Text {
+                value = match x {
+                    Expr::StringLit { .. } => format!("{value}.to_string()"),
+                    _ => format!("{value}.clone()"),
+                };
+            }
+            assigns.push((format!("self.{}.push(", f.ident), value, ");"));
+        }
+        // Effects read the values from before the event: with more than one,
+        // every value is computed first.
+        if assigns.len() == 1 {
+            for (head, value, tail) in &assigns {
+                s.push_str(&format!("                {head}{value}{tail}\n"));
+            }
+        } else {
+            let mut names = Vec::new();
+            for (i, (_, value, _)) in assigns.iter().enumerate() {
+                if value.is_empty() {
+                    names.push(String::new());
+                } else {
+                    s.push_str(&format!("                let value_{i} = {value};\n"));
+                    names.push(format!("value_{i}"));
+                }
+            }
+            for ((head, _, tail), name) in assigns.iter().zip(&names) {
+                s.push_str(&format!("                {head}{name}{tail}\n"));
             }
         }
         s.push_str(&format!(

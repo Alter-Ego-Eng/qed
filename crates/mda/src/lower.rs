@@ -229,6 +229,8 @@ fn column(table: &str, name: &str, r#type: SqlType) -> Column {
         initial_value: None,
         source: None,
         comment: None,
+        max_elements: None,
+        max_length: None,
     }
 }
 
@@ -322,6 +324,7 @@ fn storage(ctx: &Ctx<'_>) -> Result<Database> {
                     (TypeRef::PrimTypeRef { prim }, true) => {
                         let mut x = column(&name, &col, sql_type(prim));
                         x.nullable = a.multiplicity.lower == 0;
+                        x.max_length = a.length;
                         x.source = Some(a.id.clone());
                         x.comment = a.description.clone();
                         add_column(&mut t, x)?;
@@ -350,10 +353,34 @@ fn storage(ctx: &Ctx<'_>) -> Result<Database> {
                         )?;
                     }
                     (TypeRef::PrimTypeRef { .. } | TypeRef::EnumTypeRef { .. }, false) => {
-                        return fail(
-                            &a.id,
-                            "a list of values cannot be stored yet; make it a list of a class with one attribute",
-                        );
+                        // A list with a maximum: an array column, empty at first.
+                        let Some(max) = a.multiplicity.upper else {
+                            return fail(
+                                &a.id,
+                                "a list of values needs a maximum to be stored: write `list of at most N ...`",
+                            );
+                        };
+                        let mut x = match &a.r#type {
+                            TypeRef::PrimTypeRef { prim } => column(&name, &col, sql_type(prim)),
+                            TypeRef::EnumTypeRef { target } => {
+                                let mut x = column(&name, &col, SqlType::Text);
+                                x.allowed = ctx
+                                    .model
+                                    .enums
+                                    .iter()
+                                    .find(|e| &e.name == target || &e.id == target)
+                                    .map(|e| e.literals.iter().map(|l| l.name.clone()).collect())
+                                    .unwrap_or_default();
+                                x
+                            }
+                            TypeRef::ClassTypeRef { .. } => unreachable!("matched above"),
+                        };
+                        x.max_elements = Some(max);
+                        x.max_length = a.length;
+                        x.initial_value = Some("{}".into());
+                        x.source = Some(a.id.clone());
+                        x.comment = a.description.clone();
+                        add_column(&mut t, x)?;
                     }
                     (TypeRef::ClassTypeRef { .. }, false) => {} // phase 2
                 }

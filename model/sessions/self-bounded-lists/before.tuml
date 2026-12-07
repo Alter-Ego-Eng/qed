@@ -1,0 +1,57 @@
+Model Bounded, version 1.
+> The bounded view of a model: what a cartridge for a fixed-size target
+> (embedded C, `no_std` Rust, hardware, WebAssembly) generates from. Every
+> stored value has a kind of fixed width and an initial value, every integer a
+> range within 32 bits, and the transitions of a state machine are grouped by
+> event, with typed parameters.
+>
+> Like AndroMDA's metafacades, the shape of the view is generated from this
+> metamodel by the `self` cartridge; the logic that computes it from a model,
+> and refuses what a target states it cannot store, is hand-written
+> (`qed_cartridge_api::bounded`). `qed view MODEL --target NAME` prints it.
+> Elements of the model are named by their qualified ids.
+
+A View has:
+> The bounded view of one model for one target.
+  - model: text
+  - target: text
+  - classes: list of BoundedClass
+
+A BoundedClass has:
+> A class whose objects have a fixed size.
+  - class: identifier
+  - values: list of Value
+  - machine: optional identifier
+  - events: list of Event
+
+A Value has:
+> A stored attribute.
+  - attribute: identifier
+  - kind: Kind
+
+An Event has:
+> An event of the class's state machine: every transition on it, with the
+> parameters they share.
+  - name: text
+  - params: list of Param
+  - transitions: list of identifier
+
+A Param has:
+  - name: text
+  - kind: Kind
+
+A Range has:
+> The inclusive bounds of an integer, within 32 bits.
+  - min: integer
+  - max: integer
+
+A Kind is abstract.
+> What a value or parameter holds.
+
+An IntKind is a kind of Kind and has:
+  - range: Range
+
+A BoolKind is a kind of Kind.
+
+An EnumKind is a kind of Kind and has:
+  - enumeration: identifier

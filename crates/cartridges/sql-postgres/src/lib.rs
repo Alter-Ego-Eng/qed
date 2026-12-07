@@ -40,20 +40,40 @@ fn sql_type(t: &SqlType) -> &'static str {
 fn create(t: &Table) -> String {
     let mut lines = Vec::new();
     for c in &t.columns {
-        let mut line = format!("  {} {}", quote(&c.name), sql_type(&c.r#type));
+        let base = match (&c.r#type, c.max_length) {
+            (SqlType::Text, Some(n)) => format!("varchar({n})"),
+            (t, _) => sql_type(t).to_string(),
+        };
+        // A bounded list: an array of at most `max_elements` values.
+        let ty = match c.max_elements {
+            Some(_) => format!("{base}[]"),
+            None => base,
+        };
+        let mut line = format!("  {} {ty}", quote(&c.name));
         if !c.nullable {
             line.push_str(" NOT NULL");
         }
         if let Some(v) = &c.initial_value {
             line.push_str(&format!(" DEFAULT {}", doc::sql_string(v)));
         }
+        if let Some(n) = c.max_elements {
+            line.push_str(&format!(" CHECK (cardinality({}) <= {n})", quote(&c.name)));
+        }
         if !c.allowed.is_empty() {
             let values: Vec<String> = c.allowed.iter().map(|v| doc::sql_string(v)).collect();
-            line.push_str(&format!(
-                " CHECK ({} IN ({}))",
-                quote(&c.name),
-                values.join(", ")
-            ));
+            if c.max_elements.is_some() {
+                line.push_str(&format!(
+                    " CHECK ({} <@ ARRAY[{}]::text[])",
+                    quote(&c.name),
+                    values.join(", ")
+                ));
+            } else {
+                line.push_str(&format!(
+                    " CHECK ({} IN ({}))",
+                    quote(&c.name),
+                    values.join(", ")
+                ));
+            }
         }
         lines.push(line);
     }

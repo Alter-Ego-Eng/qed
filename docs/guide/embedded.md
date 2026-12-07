@@ -153,6 +153,45 @@ pub fn tick(&mut self, dose: i32) -> Result<(), Refusal> {
 
 The same crate is the core of [WebAssembly components](wasm.md).
 
+## Bounded lists
+
+A list with a maximum (`list of at most 8 integer from 0 to 1000`) is stored
+without a heap: an array of 8 elements and a count. `model/domain/sampler.tuml`
+keeps a window of sensor readings:
+
+```tuml
+Model Window, version 1.
+
+A Window has:
+  - readings: list of at most 4 integer from 0 to 1000
+  - total: integer from 0 to 4000, initially 0
+
+Rule "the total is the sum" for a Window:
+  the total is equal to the sum of the readings.
+
+State machine Filling for a Window:
+  - states: Open (initial)
+  - on sample with value (integer from 0 to 1000), Open becomes Open if the number of the readings is less than 4, then set the total to the sum of the readings plus the value and add the value to the readings
+  - on reset, Open becomes Open, then set the total to 0 and clear the readings
+```
+
+The gate proves that `add` never exceeds the maximum (`R.ListFull`: the
+condition `if the number of the readings is less than 4` shows there is
+room), that the sum fits 32 bits (`R.Aggregate`) and that every added value is
+within the elements' range.
+
+- In C, the structure holds `uint16_t readings[4]` and `uint8_t
+  readings_count`. Sums and quantifiers (`there is a ... such that`, `for each
+  ...`) become static functions with one bounded loop each; identical ones
+  are written once. Adding checks the room before writing (the gate proved it
+  is there), so no write can leave the array.
+- In `no_std` Rust, the field is a `List<u16, 4>`: an array and a length,
+  generated into the crate with only the operations the model uses;
+  `readings()` returns a slice; quantifiers are `self.readings.ints().any(|reading| ...)`.
+  Two lists are equal when their values are, whatever was cleared before.
+
+Texts are not stored on embedded targets yet.
+
 ## Checks
 
 `scripts/check-embedded.sh`, run in CI:
@@ -160,9 +199,10 @@ The same crate is the core of [WebAssembly components](wasm.md).
 - the C compiles with `gcc -std=c11 -Wall -Wextra -Wpedantic -Wconversion
   -Wsign-conversion -Wshadow -Wcast-qual -Wstrict-prototypes
   -Wmissing-prototypes -Wundef -Werror`;
-- a hand-written test program (`crates/cartridges/c-embedded/tests/c/pump_test.c`)
-  checks the behaviour against the model: ranges, refusals, rollback, the whole
-  infusion and the alarm limit;
+- hand-written test programs (`crates/cartridges/c-embedded/tests/c/pump_test.c`,
+  `sampler_test.c`) check the behaviour against the model: ranges, refusals,
+  rollback, the whole infusion and the alarm limit; the sampler's window,
+  sums and quantifiers;
 - the MISRA C:2012 checker of cppcheck reports nothing beyond the deviations
   below;
 - the Rust crate is rustfmt-clean and `clippy::pedantic`-clean, passes a

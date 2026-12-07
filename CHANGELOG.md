@@ -6,6 +6,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Generation of bounded lists and texts (step 11.2). Services: arrays
+  (`bigint[]`, `text[]` restricted to an enumeration's values) checked with
+  `cardinality`, `varchar(N)`, `Vec`/`String` fields whose sizes, element
+  ranges and lengths are checked with the rules, parameters longer than their
+  length refused, `add`/`clear` effects; new PSM column fields `maxElements`
+  and `maxLength` with the platform rule `P.Column`. Embedded: C stores a list
+  as an array and a count, with one static function per sum or quantifier;
+  no_std Rust generates a heapless `List<T, N>`; the target construct "a list
+  without a maximum" (refused by C and Rust, which now accept bounded lists).
+  WebAssembly components return lists as `list<T>`. The bounded view, target
+  and platform metamodel changes are the sessions `self-bounded-lists`,
+  `self-target-lists`, `self-psm-lists`. New example `model/domain/sampler.tuml`
+  with C and Rust behaviour tests. `R.ListFull` now counts every value one
+  transition adds.
 - Bounded lists and texts in the action language (step 11.1): `list of at
   most N`, `text of at most N characters` (attributes and parameters), `the
   number of the L`, `the sum of the L`, `the length of T`, `T contains U`,
@@ -15,7 +29,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   semantics (lists in `Env`, sizes in `Fits`) and proves the new rules sound:
   `R.ListFull`, `R.TextLength`, `R.Aggregate`, `R.Length`, `E.UpdateTarget`,
   `E.UpdateType` (`lean/Qed/Gate/Lists.lean`); `R.EffectRange` covers added
-  elements. Generators refuse lists and texts in behaviour until step 11.2.
+  elements.
 - qed for coding agents (step 10b): `qed mcp`, an MCP server (tools
   context, grammar, check, apply, review, render, generate, complete; paths
   stay inside the project; instructions sent at start-up); one instructions

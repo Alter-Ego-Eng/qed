@@ -169,7 +169,7 @@ def mustRefuse : List Construct := [.UnrangedInteger, .WideRange]
 
 def allConstructs : List Construct :=
   [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier,
-   .Reference, .OptionalValue, .SeveralValues, .Association, .Hierarchy]
+   .Reference, .OptionalValue, .SeveralValues, .UnboundedList, .Association, .Hierarchy]
 
 def refused (t : Target) : List Construct := t.refuses.toList.map (·.construct)
 
@@ -191,6 +191,7 @@ def constructWords : Construct → String
   | .Reference => "a reference to an object"
   | .OptionalValue => "an optional value"
   | .SeveralValues => "several values"
+  | .UnboundedList => "a list without a maximum"
   | .Association => "an association"
   | .Hierarchy => "a class hierarchy"
 

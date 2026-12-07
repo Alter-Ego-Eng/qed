@@ -99,7 +99,7 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `R.EffectRange` | transition | every value set to a ranged attribute lies within its range, whenever the transition can happen |
 | `R.Overflow` | rule, transition | every intermediate result of a bounded calculation fits 32-bit integers |
 | `R.Aggregate` | rule, transition | every count (`the number of`), sum and length fits 32-bit integers |
-| `R.ListFull` | transition | `add … to the L` never exceeds the list's maximum: the condition shows there is room |
+| `R.ListFull` | transition | `add … to the L` never exceeds the list's maximum: the condition shows there is room for every value the transition adds to it |
 | `R.TextLength` | transition, attribute | a text set to an attribute, or its initial text, fits the attribute's length |
 | `R.Length` | attribute, transition | a length is stated only on a text, and is at least 1 |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
@@ -147,6 +147,7 @@ profile. The specifications, checkers and the theorem
 | `P.Tls` | platform | a Kubernetes deployment uses TLS |
 | `P.Route` | operation | no two operations share a method and a path |
 | `P.PrimaryKey` | table | the table has a primary key |
+| `P.Column` | column | an array column (a bounded list) holds at least 2 values and is not part of a key; a length is on a text column and at least 1 |
 | `P.ForeignKey` | foreign key | it joins an existing column to an existing table |
 | `P.Replicas` | platform, service | `1 <= min <= max`, and the service starts within these bounds |
 

@@ -194,6 +194,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 phrase("a reference to an object"),
                 phrase("an optional value"),
                 phrase("several values"),
+                phrase("a list without a maximum"),
                 phrase("an association"),
                 phrase("a class hierarchy"),
             ]),

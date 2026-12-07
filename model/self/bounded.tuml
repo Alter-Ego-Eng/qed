@@ -28,6 +28,9 @@ A Value has:
 > A stored attribute.
   - attribute: identifier
   - kind: Kind
+  - capacity: optional integer
+    > The most elements of a list (`list of at most 8 ...`): stored as an
+    > array of that many elements and a count. Absent for a single value.
 
 An Event has:
 > An event of the class's state machine: every transition on it, with the

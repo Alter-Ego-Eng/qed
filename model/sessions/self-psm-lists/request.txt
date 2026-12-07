@@ -1,0 +1,1 @@
+Let platform models store bounded lists and texts (roadmap step 11.2): a column can hold an array of at most N values (list of at most N) and a text of at most N characters.

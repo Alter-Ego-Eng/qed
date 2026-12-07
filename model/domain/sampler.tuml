@@ -1,0 +1,29 @@
+Model Sampler, version 1.
+> A sensor sampler for a small controller: it keeps a window of the last
+> readings and raises an alarm when one of them is above the limit.
+
+A Level is one of: Normal, Alarm.
+
+A Sampler has:
+  - readings: list of at most 8 integer from 0 to 1000
+    > The readings of the current window, oldest first.
+  - limit: integer from 0 to 1000, initially 800
+    > A reading above the limit raises the alarm.
+  - level: Level, initially Normal
+  - total: integer from 0 to 8000, initially 0
+    > The sum of the readings of the window.
+
+Rule "an alarm has a cause" for a Sampler:
+  the level is equal to Normal or (there is a reading of the readings such that the reading is greater than the limit).
+
+Rule "the total is the sum" for a Sampler:
+  the total is equal to the sum of the readings.
+
+State machine Sampling for a Sampler:
+  - states: Collecting (initial), Full, Alarmed
+  - on sample with value (integer from 0 to 1000), Collecting becomes Collecting if the number of the readings is less than 7, then set the total to the sum of the readings plus the value and add the value to the readings
+  - on sample with value (integer from 0 to 1000), Collecting becomes Full if the number of the readings is equal to 7, then set the total to the sum of the readings plus the value and add the value to the readings
+  - on check, Full becomes Alarmed if there is a reading of the readings such that the reading is greater than the limit, then set the level to Alarm
+  - on check, Full becomes Full if for each reading of the readings, the reading is at most the limit
+  - on reset, Full becomes Collecting, then set the total to 0 and clear the readings
+  - on reset, Alarmed becomes Collecting, then set the total to 0 and set the level to Normal and clear the readings

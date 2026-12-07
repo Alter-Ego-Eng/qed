@@ -15,7 +15,13 @@
 //! An event runs on a copy of the object (`next`): its effects read the values
 //! from before the event, the rules are checked on the copy, and the object
 //! changes only if they hold (transactional).
+//!
+//! A list (`list of at most N`) is an array of N elements and a count. Sums
+//! and quantifiers (`there is`, `for each`) are static functions with one
+//! bounded loop each; adding checks the room the gate proved (`R.ListFull`)
+//! before writing, so no write can leave the array.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
@@ -50,7 +56,7 @@ impl Cartridge for CEmbedded {
 }
 
 /// Names a generated function uses for itself: parameters must not hide them.
-const LOCALS: &[&str] = &["self", "next", "status"];
+const LOCALS: &[&str] = &["self", "next", "status", "position", "found", "sum"];
 
 /// A name as a C identifier, escaped if it is a reserved word of
 /// `model/targets/c.tuml`.
@@ -108,10 +114,20 @@ enum CTy {
 struct Field<'a> {
     attr: &'a Attribute,
     ident: String,
+    /// The type of the value, or of each element of a list.
     ty: CTy,
-    /// The C type.
+    /// The C type (of each element, for a list).
     c_type: String,
     range: Option<Range>,
+    /// The most elements of a list, and the C type of its count.
+    capacity: Option<(i64, &'static str)>,
+}
+
+impl Field<'_> {
+    /// `readings_count`: the field holding how many elements a list holds.
+    fn count(&self) -> String {
+        format!("{}_count", self.ident)
+    }
 }
 
 struct EventView<'a> {
@@ -151,6 +167,11 @@ struct Gen<'a> {
     /// `pump`: file names and the status type.
     prefix: String,
     classes: Vec<ClassGen<'a>>,
+    /// Static functions (sums, quantifiers) of the class being written, by name.
+    helpers: RefCell<Vec<(String, String)>>,
+    /// The elements of the quantifiers being written, innermost last: model
+    /// name, C name, type.
+    scope: RefCell<Vec<(String, String, CTy)>>,
 }
 
 impl<'a> Gen<'a> {
@@ -160,6 +181,8 @@ impl<'a> Gen<'a> {
             model,
             prefix: snake(&model.name),
             classes: Vec::new(),
+            helpers: RefCell::new(Vec::new()),
+            scope: RefCell::new(Vec::new()),
         };
         for b in bounded {
             let cg = g.class(b)?;
@@ -204,6 +227,9 @@ impl<'a> Gen<'a> {
                 ty: cty(&v.kind),
                 c_type: self.c_type(&v.kind),
                 range: bounded::range(&v.kind).cloned(),
+                capacity: v
+                    .capacity
+                    .map(|n| (n, storage(&Range { min: 0, max: n }).0)),
             });
         }
         let machine = b.machine;
@@ -386,20 +412,35 @@ impl<'a> Gen<'a> {
         s.push_str("typedef struct {\n");
         for f in &c.fields {
             let mut text = f.attr.description.clone().unwrap_or_default();
-            if let Some(r) = &f.range {
+            let bounds = match (&f.range, f.capacity) {
+                (Some(r), None) => format!("From {} to {}.", words_num(r.min), words_num(r.max)),
+                (Some(r), Some((n, _))) => format!(
+                    "At most {n} values, each from {} to {}: the first `{}` elements.",
+                    words_num(r.min),
+                    words_num(r.max),
+                    f.count()
+                ),
+                (None, Some((n, _))) => {
+                    format!("At most {n} values: the first `{}` elements.", f.count())
+                }
+                (None, None) => String::new(),
+            };
+            if !bounds.is_empty() {
                 if !text.is_empty() {
                     text.push_str("\n\n");
                 }
-                text.push_str(&format!(
-                    "From {} to {}.",
-                    words_num(r.min),
-                    words_num(r.max)
-                ));
+                text.push_str(&bounds);
             }
             if !text.is_empty() {
                 s.push_str(&comment(&text, "    "));
             }
-            s.push_str(&format!("    {} {};\n", f.c_type, f.ident));
+            match f.capacity {
+                Some((n, count_type)) => {
+                    s.push_str(&format!("    {} {}[{n}];\n", f.c_type, f.ident));
+                    s.push_str(&format!("    {count_type} {};\n", f.count()));
+                }
+                None => s.push_str(&format!("    {} {};\n", f.c_type, f.ident)),
+            }
         }
         if c.machine.is_some() {
             s.push_str(&format!("    {} {};\n", c.state_type, c.state_field));
@@ -532,11 +573,16 @@ impl<'a> Gen<'a> {
             self.prefix
         ));
         for c in &self.classes {
-            s.push_str(&self.rules_hold(c)?);
-            s.push_str(&self.init(c)?);
+            let mut body = self.rules_hold(c)?;
+            body.push_str(&self.init(c)?);
             for e in &c.events {
-                s.push_str(&self.event(c, e)?);
+                body.push_str(&self.event(c, e)?);
             }
+            // Static functions first: C needs them declared before use.
+            for (_, helper) in self.helpers.borrow_mut().drain(..) {
+                s.push_str(&helper);
+            }
+            s.push_str(&body);
         }
         Ok(s)
     }
@@ -547,24 +593,47 @@ impl<'a> Gen<'a> {
             c.prefix, c.prefix
         );
         for f in &c.fields {
+            if let Some((n, _)) = f.capacity {
+                s.push_str(&format!(
+                    "        /* {}: at most {n} values */\n        holds = holds && (self->{} <= {n}U);\n",
+                    f.attr.id,
+                    f.count()
+                ));
+            }
             let Some(r) = &f.range else { continue };
             let (_, lo, hi) = storage(r);
+            let element = match f.capacity {
+                Some(_) => format!("{}[position]", f.ident),
+                None => f.ident.clone(),
+            };
             let mut checks = Vec::new();
             if r.min > lo {
                 checks.push(format!(
-                    "((int32_t)self->{} >= {})",
-                    f.ident,
+                    "((int32_t)self->{element} >= {})",
                     int_lit(r.min).0
                 ));
             }
             if r.max < hi {
                 checks.push(format!(
-                    "((int32_t)self->{} <= {})",
-                    f.ident,
+                    "((int32_t)self->{element} <= {})",
                     int_lit(r.max).0
                 ));
             }
             if checks.is_empty() {
+                continue;
+            }
+            if let Some((n, count_type)) = f.capacity {
+                s.push_str(&format!(
+                    "        /* {}: each from {} to {} */\n        for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n",
+                    f.attr.id,
+                    words_num(r.min),
+                    words_num(r.max),
+                    f.count()
+                ));
+                for check in checks {
+                    s.push_str(&format!("            holds = holds && {check};\n"));
+                }
+                s.push_str("        }\n");
                 continue;
             }
             s.push_str(&format!(
@@ -603,6 +672,27 @@ impl<'a> Gen<'a> {
             self.status(Outcome::InvalidArgument),
         );
         for f in &c.fields {
+            if let Some((n, count_type)) = f.capacity {
+                // A list starts empty; its elements hold a value of the type.
+                let fill = match &f.ty {
+                    CTy::Int => literal(f, 0),
+                    CTy::Bool => "false".to_string(),
+                    CTy::Enum(e) => self
+                        .model
+                        .enums
+                        .iter()
+                        .find(|x| x.id == *e)
+                        .and_then(|x| x.literals.first())
+                        .and_then(|l| self.enum_literal(&l.id))
+                        .ok_or_else(|| unsupported(&f.attr.id, "an enumeration without values"))?,
+                };
+                s.push_str(&format!(
+                    "        for ({count_type} position = 0U; position < {n}U; position++) {{\n            self->{}[position] = {fill};\n        }}\n        self->{} = 0U;\n",
+                    f.ident,
+                    f.count()
+                ));
+                continue;
+            }
             let e = f.attr.initial.as_ref().unwrap();
             let value = match (e, &f.ty) {
                 (Expr::IntLit { value }, CTy::Int) => literal(f, *value),
@@ -649,6 +739,9 @@ impl<'a> Gen<'a> {
                 || e.transitions.iter().any(|t| {
                     t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
                         || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
+                        || t.updates
+                            .iter()
+                            .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
                 });
             if !used {
                 s.push_str(&format!("    (void){};\n", self.param_ident(p)));
@@ -751,6 +844,48 @@ impl<'a> Gen<'a> {
                 c.state_literal(&t.target),
                 self.status(Outcome::Ok)
             ));
+            for u in &t.updates {
+                let f = c
+                    .fields
+                    .iter()
+                    .find(|f| f.attr.id == u.target && f.capacity.is_some())
+                    .ok_or_else(|| unsupported(&t.id, format!("{} is not a list", u.target)))?;
+                let (n, _) = f.capacity.unwrap();
+                let Some(x) = &u.value else {
+                    s.push_str(&format!("            next.{} = 0U;\n", f.count()));
+                    continue;
+                };
+                // The gate proved there is room (rule R.ListFull); the check
+                // keeps every write inside the array regardless.
+                s.push_str(&format!("            if (next.{} < {n}U) {{\n", f.count()));
+                let (text, ty, atomic) = self.expr(c, e.params, &t.id, x, "self->")?;
+                if ty != f.ty {
+                    return Err(unsupported(
+                        &t.id,
+                        "the value does not have the type of the list's elements",
+                    ));
+                }
+                let value = if let Expr::IntLit { value } = x {
+                    literal(f, *value)
+                } else if ty == CTy::Int && !atomic {
+                    let local = format!("{}_value", f.ident);
+                    s.push_str(&format!(
+                        "                const int32_t {local} = {text};\n"
+                    ));
+                    format!("({}){local}", f.c_type)
+                } else if ty == CTy::Int {
+                    format!("({}){text}", f.c_type)
+                } else {
+                    text
+                };
+                s.push_str(&format!(
+                    "                next.{}[next.{}] = {value};\n                next.{}++;\n            }} else {{\n                /* Unreachable: the gate proved there is room. */\n                status = {};\n            }}\n",
+                    f.ident,
+                    f.count(),
+                    f.count(),
+                    self.status(Outcome::RuleBroken)
+                ));
+            }
         }
         for source in guarded_only {
             if handled.contains(source) {
@@ -778,6 +913,30 @@ impl<'a> Gen<'a> {
             self.status(Outcome::RuleBroken)
         ));
         Ok(s)
+    }
+
+    /// Add a static function, once: `text` writes its name as `{NAME}`. A
+    /// function identical to one already written is not written again; the
+    /// name to call is returned.
+    fn helper(&self, name: &str, text: String) -> String {
+        let mut helpers = self.helpers.borrow_mut();
+        if let Some((n, _)) = helpers
+            .iter()
+            .find(|(n, t)| *n == name || *t == text.replace("{NAME}", n))
+        {
+            return n.clone();
+        }
+        helpers.push((name.to_string(), text.replace("{NAME}", name)));
+        name.to_string()
+    }
+
+    /// The C type of a value of this type in a calculation.
+    fn scalar_c_type(&self, t: &CTy) -> String {
+        match t {
+            CTy::Int => "int32_t".to_string(),
+            CTy::Bool => "bool".to_string(),
+            CTy::Enum(e) => self.enum_type(e),
+        }
     }
 
     /// An expression: its text, its type, and whether it is a single operand
@@ -816,6 +975,11 @@ impl<'a> Gen<'a> {
                     CTy::Int => (format!("(int32_t){obj}{}", f.ident), CTy::Int, true),
                     _ => (format!("{obj}{}", f.ident), f.ty.clone(), true),
                 }
+            }
+            Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _, _)| v == name) => {
+                let scope = self.scope.borrow();
+                let (_, local, ty) = scope.iter().rev().find(|(v, _, _)| v == name).unwrap();
+                (local.clone(), ty.clone(), true)
             }
             Expr::ParamRef { name } => {
                 let p = params
@@ -860,15 +1024,108 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), ty, false)
             }
-            Expr::Count { .. }
-            | Expr::Sum { .. }
-            | Expr::Length { .. }
-            | Expr::Contains { .. }
-            | Expr::Exists { .. }
-            | Expr::ForAll { .. } => {
+            Expr::Count { list } => {
+                let f = list_field(c, element, list)?;
+                (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
+            }
+            Expr::Sum { list } => {
+                let f = list_field(c, element, list)?;
+                let (n, count_type) = f.capacity.unwrap();
+                let name = format!("{}_{}_sum", c.prefix, f.ident);
+                let name = self.helper(
+                    &name,
+                    format!(
+                        "\n/* {}: the sum of its values, which the gate proved fits (rule R.Aggregate). */\nstatic int32_t {{NAME}}(const {}_t *self)\n{{\n    int32_t sum = 0;\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n        sum += (int32_t)self->{}[position];\n    }}\n    return sum;\n}}\n",
+                        f.attr.id,
+                        c.prefix,
+                        f.count(),
+                        f.ident
+                    ),
+                );
+                (format!("{name}({})", pointer(obj)), CTy::Int, true)
+            }
+            Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+                let exists = matches!(e, Expr::Exists { .. });
+                let f = list_field(c, element, list)?;
+                let (n, count_type) = f.capacity.unwrap();
+                let name = format!(
+                    "{}_{}_{}",
+                    c.prefix,
+                    if exists { "exists" } else { "for_each" },
+                    self.helpers
+                        .borrow()
+                        .iter()
+                        .filter(|(n, _)| n.contains("_exists_") || n.contains("_for_each_"))
+                        .count()
+                        + 1
+                );
+                // What the condition reads besides the object: event
+                // parameters and the elements of enclosing quantifiers.
+                let mut args = Vec::new();
+                let mut decls = vec![format!("const {}_t *self", c.prefix)];
+                for p in params {
+                    let shadowed = self.scope.borrow().iter().any(|(v, _, _)| *v == p.name);
+                    if !shadowed && p.name != *var && uses_param(body, &p.name) {
+                        args.push(self.param_ident(p));
+                        decls.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
+                    }
+                }
+                for (v, local, ty) in self.scope.borrow().iter() {
+                    if v != var && uses_param(body, v) {
+                        args.push(local.clone());
+                        decls.push(format!("{} {local}", self.scalar_c_type(ty)));
+                    }
+                }
+                let mut local = c_ident(&snake(var));
+                if LOCALS.contains(&local.as_str()) {
+                    local.push_str("_value");
+                }
+                let (elem, elem_ty) = match &f.ty {
+                    CTy::Int => (
+                        format!("(int32_t)self->{}[position]", f.ident),
+                        "int32_t".to_string(),
+                    ),
+                    other => (
+                        format!("self->{}[position]", f.ident),
+                        self.scalar_c_type(other),
+                    ),
+                };
+                self.scope
+                    .borrow_mut()
+                    .push((var.clone(), local.clone(), f.ty.clone()));
+                let b = self.expr(c, params, element, body, "self->");
+                self.scope.borrow_mut().pop();
+                let (b, bt, atomic) = b?;
+                let b = if atomic { b } else { format!("({b})") };
+                if bt != CTy::Bool {
+                    return Err(unsupported(element, "a condition is true or false"));
+                }
+                let (flag, start, cond) = if exists {
+                    ("found", "false", "!found")
+                } else {
+                    ("all", "true", "all")
+                };
+                let what = if exists {
+                    format!("whether some value of {} meets the condition", f.attr.id)
+                } else {
+                    format!("whether every value of {} meets the condition", f.attr.id)
+                };
+                let name = self.helper(
+                    &name,
+                    format!(
+                        "\n/* {what}. */\nstatic bool {{NAME}}({})\n{{\n    bool {flag} = {start};\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U) && {cond}; position++) {{\n        const {elem_ty} {local} = {elem};\n        {flag} = {b};\n    }}\n    return {flag};\n}}\n",
+                        decls.join(", "),
+                        f.count(),
+                    ),
+                );
+                let mut call = vec![pointer(obj)];
+                call.extend(args);
+                (format!("{name}({})", call.join(", ")), CTy::Bool, true)
+            }
+            Expr::Length { .. } | Expr::Contains { .. } => {
                 return Err(unsupported(
                     element,
-                    "lists and text are not supported on embedded targets yet",
+                    "text is not supported on embedded targets",
                 ));
             }
             Expr::DecimalLit { .. } => {
@@ -884,6 +1141,26 @@ impl<'a> Gen<'a> {
                 ));
             }
         })
+    }
+}
+
+/// The list a sum or quantifier reads.
+fn list_field<'c, 'a>(
+    c: &'c ClassGen<'a>,
+    element: &str,
+    id: &str,
+) -> Result<&'c Field<'a>, CartridgeError> {
+    c.fields
+        .iter()
+        .find(|f| f.attr.id == id && f.capacity.is_some())
+        .ok_or_else(|| unsupported(element, format!("{id} is not a stored list")))
+}
+
+/// The object as a pointer: `self->` gives `self`, `next.` gives `&next`.
+fn pointer(obj: &str) -> String {
+    match obj.strip_suffix("->") {
+        Some(p) => p.to_string(),
+        None => format!("&{}", obj.trim_end_matches('.')),
     }
 }
 

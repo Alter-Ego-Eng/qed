@@ -35,6 +35,9 @@ pub struct BoundedClass {
 pub struct Value {
     pub attribute: Id,
     pub kind: Kind,
+    /// The most elements of a list (`list of at most 8 ...`): stored as an
+    /// array of that many elements and a count. Absent for a single value.
+    pub capacity: Option<i64>,
 }
 
 /// An event of the class's state machine: every transition on it, with the

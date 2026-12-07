@@ -47,6 +47,11 @@ always quotes identifiers, so a table may be called `order`.
 - Each concrete class gets a table, with a `uuid` key `id`. The columns are its
   attributes, inherited ones first. Abstract classes get no table.
 - An optional attribute gets a nullable column.
+- A list of values with a maximum (`list of at most 8 integer`) gets an array
+  column, empty at first, checked to hold at most that many values
+  (`bigint[] ... CHECK (cardinality(...) <= 8)`); a list of enumeration values
+  is a `text[]` restricted to its values. A text with a length (`text of at
+  most 80 characters`) is a `varchar(80)`.
 - An enumeration is stored as `text`, restricted to its values. A state
   machine gets a `text` column named after it, restricted to its states and
   starting in the initial state.
@@ -61,7 +66,8 @@ always quotes identifiers, so a table may be called `order`.
 
 Lowering refuses, with the element and a fix, what it cannot store:
 - a reference to an abstract class;
-- a list of values, such as `list of text`;
+- a list of values without a maximum, such as `list of text` (write `list of
+  at most N text`);
 - two things stored in one column, such as an attribute named `id`.
 
 **2. API.**

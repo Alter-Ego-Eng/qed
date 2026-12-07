@@ -219,8 +219,10 @@ The gate proves that these bounds hold like ranges:
 - **R.Aggregate**: a count, sum or length never leaves 32-bit integers (the
   sum of 8 values from 0 to 100 is between 0 and 800).
 
-Generators for embedded, hardware and WebAssembly targets do not support lists
-and texts in behaviour yet: they refuse such models with a clear message.
+Services store lists as arrays and texts as `varchar(N)`
+([lowering](lowering.md)); embedded targets store lists as fixed arrays with
+a count ([embedded](embedded.md)). Hardware and WebAssembly targets, and texts
+on embedded targets, refuse them with a clear message for now.
 
 ## Inheritance and abstract classes
 

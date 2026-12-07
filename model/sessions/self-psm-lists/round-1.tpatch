@@ -1,0 +1,10 @@
+Patch for Psm, version 1.
+
+Add:
+  A Column has:
+    - max elements: optional integer
+      > For a list (`list of at most 8 integer`): the column is an array of
+      > values of its type, holding at most this many.
+    - max length: optional integer
+      > For a text with a length (`text of at most 80 characters`): the most
+      > characters it holds.

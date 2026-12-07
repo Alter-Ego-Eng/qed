@@ -61,8 +61,10 @@ Refused:
   style. Cartridges ask for a meaning, never for a spelling.
 - **Refused** constructs, and why: an integer without a range, a range wider
   than 32 bits, a value without an initial value, a decimal, text, an
-  identifier, a reference to an object, an optional value, several values, an
-  association, a class hierarchy. The reason completes a sentence about the
+  identifier, a reference to an object, an optional value, several values (any
+  list), a list without a maximum, an association, a class hierarchy. A
+  fixed-size target that stores bounded lists refuses only lists without a
+  maximum: they are stored as an array of N elements and a count. The reason completes a sentence about the
   element at fault: "the count" + "needs a range ...". A model with such a
   construct is refused with exactly this text.
 

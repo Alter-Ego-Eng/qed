@@ -69,6 +69,25 @@ def keyOk (t : Table) : Option Diagnostic :=
     (err t.id "P.PrimaryKey" s!"table {t.name} has no primary key"
       "mark at least one column as part of the primary key")
 
+/-! ## P.Column: arrays and lengths are well formed -/
+
+def columns (p : Platform) : List Column := (tables p).flatMap (·.columns.toList)
+
+/-- An array (a bounded list) holds at least two values and is not part of a
+key; a length is on a text and at least one character. -/
+def ColumnOk (c : Column) : Prop :=
+  (∀ n, c.maxElements = some n → 2 ≤ n ∧ c.primaryKey = false)
+  ∧ (∀ n, c.maxLength = some n → 1 ≤ n ∧ c.type = .Text)
+
+instance (c : Column) : Decidable (ColumnOk c) := by
+  unfold ColumnOk
+  cases c.maxElements <;> cases c.maxLength <;> simp <;> infer_instance
+
+def columnOk (c : Column) : Option Diagnostic :=
+  require (ColumnOk c)
+    (err c.id "P.Column" s!"column {c.name}: an array holds at least 2 values and is not a key, and a length is on a text column and at least 1"
+      "state the list's maximum (at least 2) and the text's length (at least 1) in the domain model")
+
 /-! ## P.ForeignKey: every foreign key joins existing columns and tables -/
 
 def tableNames (p : Platform) : List String := (tables p).map (·.name)
@@ -156,6 +175,7 @@ def Spec (p : Platform) : Prop :=
   ∧ (∀ op ∈ operations p, RouteOk p op)
   ∧ TlsOk p
   ∧ (∀ t ∈ tables p, KeyOk t)
+  ∧ (∀ c ∈ columns p, ColumnOk c)
   ∧ (∀ tf ∈ keys p, FkOk p tf)
   ∧ (∀ cs ∈ settings p, SecretRefOk p cs)
   ∧ (∀ cs ∈ settings p, SecretValueOk cs)
@@ -170,6 +190,7 @@ def gate (p : Platform) : List Diagnostic :=
   ++ report [p] tlsOk
   ++ report (operations p) (routeOk p)
   ++ report (tables p) keyOk
+  ++ report (columns p) columnOk
   ++ report (keys p) (fkOk p)
   ++ report [p] scalingOk
   ++ report p.deployment.components.toList (replicasOk p)
@@ -177,12 +198,13 @@ def gate (p : Platform) : List Diagnostic :=
 theorem platform_gate_sound (p : Platform) (h : gate p = []) : Spec p := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hAuth, hVal⟩, hRef⟩, hTls⟩, hRoute⟩, hKey⟩, hFk⟩, hScale⟩, hRep⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hAuth, hVal⟩, hRef⟩, hTls⟩, hRoute⟩, hKey⟩, hCol⟩, hFk⟩, hScale⟩, hRep⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun op hop => require_sound (report_sound hAuth op hop)
   · exact fun op hop => require_sound (report_sound hRoute op hop)
   · exact require_sound (report_sound hTls p (List.mem_singleton.mpr rfl))
   · exact fun t ht => require_sound (report_sound hKey t ht)
+  · exact fun c hc => require_sound (report_sound hCol c hc)
   · exact fun tf htf => require_sound (report_sound hFk tf htf)
   · exact fun cs hcs => require_sound (report_sound hRef cs hcs)
   · exact fun cs hcs => require_sound (report_sound hVal cs hcs)

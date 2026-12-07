@@ -58,6 +58,22 @@
             "null"
           ]
         },
+        "maxElements": {
+          "description": "For a list (`list of at most 8 integer`): the column is an array of\nvalues of its type, holding at most this many.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxLength": {
+          "description": "For a text with a length (`text of at most 80 characters`): the most\ncharacters it holds.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },

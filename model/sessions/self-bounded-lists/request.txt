@@ -1,0 +1,1 @@
+Let fixed-size targets store bounded lists (roadmap step 11.2): a stored value of the bounded view states the most elements it holds, when it is a list (list of at most N), and holds exactly one value otherwise.

@@ -48,8 +48,8 @@ Refused:
     > refers to an object: not supported on C targets yet
   - an optional value
     > is optional: C objects hold exactly one value per attribute
-  - several values
-    > holds several values: C objects hold exactly one value per attribute
+  - a list without a maximum
+    > holds a list without a maximum: write `list of at most N`, so the list is stored as an array of N elements and a count
   - an association
     > needs storage for links between objects; not supported on C targets yet
   - a class hierarchy

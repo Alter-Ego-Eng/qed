@@ -1,0 +1,1 @@
+Fixed-size targets can store lists with a stated maximum (roadmap step 11.2): add the construct of a list without a maximum, which they refuse, so "several values" is left to targets that store no list at all.

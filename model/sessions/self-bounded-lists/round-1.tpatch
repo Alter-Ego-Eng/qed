@@ -1,0 +1,7 @@
+Patch for Bounded, version 1.
+
+Add:
+  A Value has:
+    - capacity: optional integer
+      > The most elements of a list (`list of at most 8 ...`): stored as an
+      > array of that many elements and a count. Absent for a single value.

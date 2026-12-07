@@ -13,7 +13,7 @@ qed=target/debug/qed
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export CARGO_TARGET_DIR=$(realpath -m "${QED_WASM_TARGET_DIR:-$work/target}")
-for model in model/domain/pump.tuml; do
+for model in model/domain/pump.tuml model/domain/sampler.tuml; do
   name=$(basename "$model" .tuml)
   "$qed" gen wasm --model "$model" --out "$work/$name" >/dev/null
   crate=$work/$name/wasm-component
@@ -35,7 +35,8 @@ for model in model/domain/pump.tuml; do
   else
     echo "wasm-tools not found: interface check skipped (it runs in CI)"
   fi
-  if [ "${QED_SKIP_WASM_HOST:-0}" != 1 ]; then
+  # The host runs the pump's scenario.
+  if [ "$name" = pump ] && [ "${QED_SKIP_WASM_HOST:-0}" != 1 ]; then
     (cd crates/cartridges/wasm-component/tests/host && cargo run -q --release -- "$wasm")
   fi
 done

@@ -23,7 +23,7 @@
   {
     "element": "Logger.Life[Idle->Idle on push]",
     "hint": "add a condition such as \"if the number of the small is less than 4\"",
-    "message": "adding to the small may exceed its maximum of 4 values: it may already hold 4",
+    "message": "adding a value to the small may exceed its maximum of 4 values: it may already hold 4",
     "rule": "R.ListFull",
     "severity": "Error"
   },

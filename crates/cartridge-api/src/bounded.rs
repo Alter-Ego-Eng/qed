@@ -37,8 +37,12 @@ pub fn range(kind: &Kind) -> Option<&Range> {
 /// A stored attribute.
 pub struct Value<'a> {
     pub attr: &'a Attribute,
+    /// The kind of the value, or of each element of a list.
     pub kind: Kind,
-    pub initial: &'a Expr,
+    /// The initial value; absent for a list, which starts empty.
+    pub initial: Option<&'a Expr>,
+    /// The most elements of a list; absent for a single value.
+    pub capacity: Option<i64>,
 }
 
 /// An event: every transition on it, with the parameters they share.
@@ -121,18 +125,25 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
         if a.kind != AttrKind::Value {
             return Err(refuse(target, Construct::Reference, &a.id, &what));
         }
-        match (a.multiplicity.lower, a.multiplicity.upper) {
-            (1, Some(1)) => {}
+        let refuses = |c: Construct| target.refuses.iter().any(|r| r.construct == c);
+        let capacity = match (a.multiplicity.lower, a.multiplicity.upper) {
+            (1, Some(1)) => None,
             (0, Some(1)) => return Err(refuse(target, Construct::OptionalValue, &a.id, &what)),
-            _ => return Err(refuse(target, Construct::SeveralValues, &a.id, &what)),
-        }
-        if a.initial.is_none() {
+            _ if refuses(Construct::SeveralValues) => {
+                return Err(refuse(target, Construct::SeveralValues, &a.id, &what));
+            }
+            // A list with a maximum: an array and a count; it starts empty.
+            (0, Some(n)) => Some(n),
+            _ => return Err(refuse(target, Construct::UnboundedList, &a.id, &what)),
+        };
+        if capacity.is_none() && a.initial.is_none() {
             return Err(refuse(target, Construct::MissingInitialValue, &a.id, &what));
         }
         let kind = kind(&a.id, &what, &a.r#type, a.range.as_ref(), target)?;
         values.push(ValueView {
             attribute: a.id.clone(),
             kind,
+            capacity,
         });
     }
     let mut events: Vec<EventView> = Vec::new();
@@ -255,10 +266,8 @@ pub fn classes<'a>(
                     Value {
                         attr,
                         kind: v.kind,
-                        initial: attr
-                            .initial
-                            .as_ref()
-                            .expect("the view checked initial values"),
+                        initial: attr.initial.as_ref(),
+                        capacity: v.capacity,
                     }
                 })
                 .collect();
@@ -313,6 +322,9 @@ impl Event<'_> {
             || self.transitions.iter().any(|t| {
                 t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
                     || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
+                    || t.updates
+                        .iter()
+                        .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
             })
     }
 }

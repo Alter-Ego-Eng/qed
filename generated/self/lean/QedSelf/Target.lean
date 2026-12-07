@@ -32,6 +32,7 @@ inductive Construct where
   | SeveralValues
   | Association
   | Hierarchy
+  | UnboundedList
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 inductive Outcome where

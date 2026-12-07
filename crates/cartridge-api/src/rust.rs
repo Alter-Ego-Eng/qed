@@ -58,6 +58,39 @@ pub trait Scope {
     fn param(&self, name: &str) -> Option<(String, Ty)>;
     /// An enumeration literal, by id: its Rust path and its enumeration's id.
     fn literal(&self, id: &str) -> Option<(String, String)>;
+    /// A list attribute (`list of at most N ...`), by id: its Rust expression
+    /// (a `Vec`) and the type of its elements.
+    fn list(&self, _id: &str) -> Option<(String, Ty)> {
+        None
+    }
+}
+
+/// The scope of a quantifier's condition: its element, named like a
+/// parameter, then the enclosing scope.
+struct Element<'s> {
+    inner: &'s dyn Scope,
+    var: &'s str,
+    local: String,
+    ty: Ty,
+}
+
+impl Scope for Element<'_> {
+    fn attr(&self, id: &str) -> Option<(String, Ty)> {
+        self.inner.attr(id)
+    }
+    fn param(&self, name: &str) -> Option<(String, Ty)> {
+        if name == self.var {
+            Some((self.local.clone(), self.ty.clone()))
+        } else {
+            self.inner.param(name)
+        }
+    }
+    fn literal(&self, id: &str) -> Option<(String, String)> {
+        self.inner.literal(id)
+    }
+    fn list(&self, id: &str) -> Option<(String, Ty)> {
+        self.inner.list(id)
+    }
 }
 
 /// A translated expression with its precedence (higher binds tighter).
@@ -95,6 +128,15 @@ fn wrap(c: &Code, min: u8) -> String {
         format!("({})", c.text)
     } else {
         c.text.clone()
+    }
+}
+
+/// A text as `&str`: literals are already.
+fn as_str(c: &Code) -> String {
+    if c.text.starts_with('"') {
+        c.text.clone()
+    } else {
+        format!("{}.as_str()", wrap(c, ATOM))
     }
 }
 
@@ -169,16 +211,63 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
             atom(text, ty)
         }
-        Expr::Count { .. }
-        | Expr::Sum { .. }
-        | Expr::Length { .. }
-        | Expr::Contains { .. }
-        | Expr::Exists { .. }
-        | Expr::ForAll { .. } => {
-            return Err(unsupported(
-                element,
-                "lists and text lengths in expressions (not generated yet for this target)".into(),
-            ));
+        Expr::Count { list } | Expr::Sum { list } => {
+            let (text, ty) = scope
+                .list(list)
+                .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
+            if matches!(e, Expr::Count { .. }) {
+                // Lists hold at most a few values (`list of at most N`).
+                atom(format!("({text}.len() as i64)"), Ty::Int)
+            } else {
+                let sum = match ty {
+                    Ty::Decimal => "Decimal",
+                    _ => "i64",
+                };
+                atom(format!("{text}.iter().sum::<{sum}>()"), ty)
+            }
+        }
+        Expr::Length { text } => {
+            let c = translate(element, text, scope)?;
+            atom(
+                format!("({}.chars().count() as i64)", wrap(&c, ATOM)),
+                Ty::Int,
+            )
+        }
+        Expr::Contains { text, part } => {
+            let t = translate(element, text, scope)?;
+            let p = translate(element, part, scope)?;
+            atom(
+                format!("{}.contains({})", wrap(&t, ATOM), as_str(&p)),
+                Ty::Bool,
+            )
+        }
+        Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+            let (text, ty) = scope
+                .list(list)
+                .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
+            let local = ident(&snake(var));
+            let inner = Element {
+                inner: scope,
+                var,
+                local: local.clone(),
+                ty: ty.clone(),
+            };
+            let b = translate(element, body, &inner)?;
+            // Texts are borrowed; other values are copied.
+            let pattern = if ty == Ty::Text {
+                local
+            } else {
+                format!("&{local}")
+            };
+            let quantifier = if matches!(e, Expr::Exists { .. }) {
+                "any"
+            } else {
+                "all"
+            };
+            atom(
+                format!("{text}.iter().{quantifier}(|{pattern}| {})", b.text),
+                Ty::Bool,
+            )
         }
         Expr::Unary { op, operand } => {
             let c = translate(element, operand, scope)?;
@@ -250,6 +339,69 @@ mod tests {
     }
     fn bin(op: BinaryOp, lhs: Box<Expr>, rhs: Box<Expr>) -> Box<Expr> {
         Box::new(Expr::Binary { op, lhs, rhs })
+    }
+
+    struct L;
+    impl Scope for L {
+        fn attr(&self, id: &str) -> Option<(String, Ty)> {
+            (id == "A.name").then(|| ("self.name".into(), Ty::Text))
+        }
+        fn param(&self, name: &str) -> Option<(String, Ty)> {
+            (name == "limit").then(|| ("limit".into(), Ty::Int))
+        }
+        fn literal(&self, _: &str) -> Option<(String, String)> {
+            None
+        }
+        fn list(&self, id: &str) -> Option<(String, Ty)> {
+            match id {
+                "A.xs" => Some(("self.xs".into(), Ty::Int)),
+                "A.tags" => Some(("self.tags".into(), Ty::Text)),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn lists_and_texts() {
+        let x = |e: Expr| expr("A", &e, &L).unwrap().0;
+        let p = |n: &str| Box::new(Expr::ParamRef { name: n.into() });
+        assert_eq!(
+            x(Expr::Count {
+                list: "A.xs".into()
+            }),
+            "(self.xs.len() as i64)"
+        );
+        assert_eq!(
+            x(Expr::Sum {
+                list: "A.xs".into()
+            }),
+            "self.xs.iter().sum::<i64>()"
+        );
+        assert_eq!(
+            x(Expr::Exists {
+                var: "x".into(),
+                list: "A.xs".into(),
+                body: bin(BinaryOp::Gt, p("x"), p("limit")),
+            }),
+            "self.xs.iter().any(|&x| x > limit)"
+        );
+        assert_eq!(
+            x(Expr::ForAll {
+                var: "tag".into(),
+                list: "A.tags".into(),
+                body: Box::new(Expr::Contains {
+                    text: p("tag"),
+                    part: Box::new(Expr::StringLit { value: "a".into() }),
+                }),
+            }),
+            "self.tags.iter().all(|tag| tag.contains(\"a\"))"
+        );
+        assert_eq!(
+            x(Expr::Length {
+                text: attr("A.name")
+            }),
+            "(self.name.chars().count() as i64)"
+        );
     }
 
     #[test]

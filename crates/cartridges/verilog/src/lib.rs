@@ -917,7 +917,13 @@ impl<'a> Gen<'a> {
     fn initial(&self, c: &ClassGen<'_>, r: &Reg<'_>) -> Result<String, CartridgeError> {
         let id = &r.value.attr.id;
         let _ = c;
-        Ok(match (r.value.initial, &r.value.kind) {
+        let Some(initial) = r.value.initial else {
+            return Err(unsupported(
+                &r.value.attr.id,
+                "a value without an initial value",
+            ));
+        };
+        Ok(match (initial, &r.value.kind) {
             (Expr::IntLit { value }, Kind::IntKind { .. }) => lit_w(*value, r.width, r.signed),
             (Expr::BoolLit { value }, Kind::BoolKind) => {
                 if *value { "1'b1" } else { "1'b0" }.to_string()

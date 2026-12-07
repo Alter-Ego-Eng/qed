@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-target-lists/before.tuml",
+  "change": "Fixed-size targets can store lists with a stated maximum (roadmap step 11.2): add the construct of a list without a maximum, which they refuse, so \"several values\" is left to targets that store no list at all.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Target, version 1.\n\nAdd:\n  A Construct is one of: UnboundedList.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

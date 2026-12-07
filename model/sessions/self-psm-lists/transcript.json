@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-psm-lists/before.tuml",
+  "change": "Let platform models store bounded lists and texts (roadmap step 11.2): a column can hold an array of at most N values (list of at most N) and a text of at most N characters.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Psm, version 1.\n\nAdd:\n  A Column has:\n    - max elements: optional integer\n      > For a list (`list of at most 8 integer`): the column is an array of\n      > values of its type, holding at most this many.\n    - max length: optional integer\n      > For a text with a length (`text of at most 80 characters`): the most\n      > characters it holds.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

@@ -13,9 +13,13 @@
 //!   event, the rules are checked on the copy, and the object changes only
 //!   if they hold.
 //! - Each branch carries the id of the transition it implements.
+//! - A list (`list of at most N`) is a `List<T, N>`: an array and a length,
+//!   with no heap; the gate proves that adding never exceeds the maximum
+//!   (`R.ListFull`).
 //!
 //! The output is rustfmt- and clippy-clean.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
@@ -23,7 +27,7 @@ use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, w
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Expr, Model, Parameter, UnaryOp};
+use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Parameter, UnaryOp};
 
 pub struct RustNoStd;
 
@@ -94,6 +98,14 @@ pub fn rust_type(model: &Model, k: &Kind) -> String {
     }
 }
 
+/// The type of a stored value: `List<T, N>` for a list.
+pub fn value_type(model: &Model, v: &bounded::Value<'_>) -> String {
+    match v.capacity {
+        Some(n) => format!("List<{}, {n}>", rust_type(model, &v.kind)),
+        None => rust_type(model, &v.kind),
+    }
+}
+
 /// Type names in the crate: the class, its state enumeration, the model's
 /// enumerations and `Refusal`.
 pub fn state_type(c: &BoundedClass<'_>) -> Option<String> {
@@ -128,12 +140,18 @@ fn ty(k: &Kind) -> Ty {
 pub struct Core<'a> {
     model: &'a Model,
     classes: Vec<BoundedClass<'a>>,
+    /// The elements of the quantifiers being written, innermost last.
+    scope: RefCell<Vec<(String, Ty)>>,
 }
 
 impl<'a> Core<'a> {
     pub fn new(model: &'a Model) -> Result<Core<'a>, CartridgeError> {
         let classes = bounded::classes(model, targets::rust())?;
-        let core = Core { model, classes };
+        let core = Core {
+            model,
+            classes,
+            scope: RefCell::new(Vec::new()),
+        };
         core.check_unique()?;
         Ok(core)
     }
@@ -233,6 +251,7 @@ impl<'a> Core<'a> {
                 refusal_name(Outcome::RuleBroken)
             ));
         }
+        s.push_str(&self.list_type());
         for e in &self.model.enums {
             s.push('\n');
             s.push_str(&doc::rust(
@@ -264,10 +283,15 @@ impl<'a> Core<'a> {
         for c in &self.classes {
             for e in &c.events {
                 for t in &e.transitions {
-                    for a in &t.effect {
-                        let v = c.values.iter().find(|v| v.attr.id == a.target);
+                    let values = t.effect.iter().map(|a| (&a.target, &a.value)).chain(
+                        t.updates
+                            .iter()
+                            .filter_map(|u| u.value.as_ref().map(|v| (&u.target, v))),
+                    );
+                    for (target, value) in values {
+                        let v = c.values.iter().find(|v| v.attr.id == *target);
                         if v.is_some_and(|v| matches!(v.kind, Kind::IntKind { .. }))
-                            && !matches!(a.value, Expr::IntLit { .. })
+                            && !matches!(value, Expr::IntLit { .. })
                         {
                             return Ok(true);
                         }
@@ -276,6 +300,127 @@ impl<'a> Core<'a> {
             }
         }
         Ok(false)
+    }
+
+    /// The list attribute an aggregate or quantifier reads.
+    fn list<'c>(
+        &self,
+        c: &'c BoundedClass<'_>,
+        element: &str,
+        id: &str,
+    ) -> Result<&'c bounded::Value<'c>, CartridgeError> {
+        c.values
+            .iter()
+            .find(|v| v.attr.id == id && v.capacity.is_some())
+            .ok_or_else(|| unsupported(element, format!("{id} is not a stored list")))
+    }
+
+    /// `List<T, N>`, with only the operations the model uses (so none is
+    /// dead code), or nothing if the model has no list.
+    fn list_type(&self) -> String {
+        let lists = self
+            .classes
+            .iter()
+            .any(|c| c.values.iter().any(|v| v.capacity.is_some()));
+        if !lists {
+            return String::new();
+        }
+        let uses = RefCell::new(BTreeSet::new());
+        for c in &self.classes {
+            let mut exprs: Vec<&Expr> = c.class.invariants.iter().map(|i| &i.expr).collect();
+            for e in &c.events {
+                for t in &e.transitions {
+                    exprs.extend(t.guard.iter());
+                    exprs.extend(t.effect.iter().map(|a| &a.value));
+                    exprs.extend(t.updates.iter().filter_map(|u| u.value.as_ref()));
+                    for u in &t.updates {
+                        uses.borrow_mut().insert(match u.op {
+                            ListOp::Append => "push",
+                            ListOp::Clear => "clear",
+                        });
+                    }
+                }
+            }
+            for x in exprs {
+                qed_model::expr::any(x, &|y| {
+                    match y {
+                        Expr::Count { .. } => {
+                            uses.borrow_mut().insert("count");
+                        }
+                        Expr::Sum { .. } => {
+                            uses.borrow_mut().insert("sum");
+                        }
+                        Expr::Exists { list, .. } | Expr::ForAll { list, .. } => {
+                            let int = c.values.iter().any(|v| {
+                                v.attr.id == *list && matches!(v.kind, Kind::IntKind { .. })
+                            });
+                            uses.borrow_mut().insert(if int { "ints" } else { "items" });
+                        }
+                        _ => {}
+                    }
+                    false
+                });
+            }
+        }
+        let uses = uses.into_inner();
+        let mut s = String::from(
+            "\n/// A list of at most `N` values, oldest first: the first `len` elements of\n\
+             /// `items`. No heap; the gate proves that adding never exceeds the maximum\n\
+             /// (rule `R.ListFull`).\n\
+             #[derive(Debug, Clone, Copy)]\n\
+             pub struct List<T: Copy, const N: usize> {\n    items: [T; N],\n    len: usize,\n}\n\
+             \n\
+             impl<T: Copy, const N: usize> List<T, N> {\n\
+             \x20   const fn new(fill: T) -> Self {\n\
+             \x20       List {\n            items: [fill; N],\n            len: 0,\n        }\n    }\n\
+             \n\
+             \x20   /// The values, oldest first.\n\
+             \x20   #[must_use]\n\
+             \x20   pub fn as_slice(&self) -> &[T] {\n\
+             \x20       self.items.get(..self.len).unwrap_or(&[])\n    }\n",
+        );
+        let ops: [(&str, String); 4] = [
+            (
+                "items",
+                "\n    fn items(&self) -> impl Iterator<Item = T> + '_ {\n        self.as_slice().iter().copied()\n    }\n".to_string(),
+            ),
+            (
+                "count",
+                "\n    fn count(&self) -> i32 {\n        i32::try_from(self.len).unwrap_or(i32::MAX)\n    }\n".to_string(),
+            ),
+            (
+                "push",
+                format!(
+                    "\n    /// Add a value; refused if the list is full, which the gate proved\n    /// cannot happen.\n    fn push(&mut self, value: T) -> Result<(), Refusal> {{\n        let slot = self.items.get_mut(self.len).ok_or(Refusal::{})?;\n        *slot = value;\n        self.len += 1;\n        Ok(())\n    }}\n",
+                    refusal_name(Outcome::RuleBroken)
+                ),
+            ),
+            (
+                "clear",
+                "\n    fn clear(&mut self) {\n        self.len = 0;\n    }\n".to_string(),
+            ),
+        ];
+        for (op, text) in &ops {
+            if uses.contains(op) {
+                s.push_str(text);
+            }
+        }
+        s.push_str("}\n");
+        if uses.contains("ints") || uses.contains("sum") {
+            s.push_str("\nimpl<T: Copy, const N: usize> List<T, N>\nwhere\n    i32: From<T>,\n{");
+            if uses.contains("ints") {
+                s.push_str("\n    fn ints(&self) -> impl Iterator<Item = i32> + '_ {\n        self.as_slice().iter().copied().map(i32::from)\n    }\n");
+            }
+            if uses.contains("sum") {
+                s.push('\n');
+                s.push_str("    /// The sum, which the gate proved fits (rule `R.Aggregate`).\n    fn sum(&self) -> i32 {\n        self.as_slice().iter().copied().map(i32::from).sum()\n    }\n");
+            }
+            s.push_str("}\n");
+        }
+        s.push_str(
+            "\nimpl<T: Copy + PartialEq, const N: usize> PartialEq for List<T, N> {\n    fn eq(&self, other: &Self) -> bool {\n        self.as_slice() == other.as_slice()\n    }\n}\n\nimpl<T: Copy + Eq, const N: usize> Eq for List<T, N> {}\n",
+        );
+        s
     }
 
     fn enum_literal(&self, id: &str) -> Option<String> {
@@ -333,7 +478,7 @@ impl<'a> Core<'a> {
             s.push_str(&format!(
                 "    {}: {},\n",
                 ident(&snake(&v.attr.name)),
-                rust_type(self.model, &v.kind)
+                value_type(self.model, v)
             ));
         }
         if let Some(m) = c.machine {
@@ -385,20 +530,34 @@ impl<'a> Core<'a> {
                 v.attr.description.clone().unwrap_or_else(|| {
                     format!("The {} of the {}.", words(&v.attr.name), c.class.name)
                 });
-            if let Kind::IntKind { range: r } = &v.kind {
-                text.push_str(&format!(
+            match (&v.kind, v.capacity) {
+                (Kind::IntKind { range: r }, None) => text.push_str(&format!(
                     "\n\nFrom {} to {}.",
                     words_num(r.min),
                     words_num(r.max)
-                ));
+                )),
+                (Kind::IntKind { range: r }, Some(n)) => text.push_str(&format!(
+                    "\n\nAt most {n} values, each from {} to {}.",
+                    words_num(r.min),
+                    words_num(r.max)
+                )),
+                (_, Some(n)) => text.push_str(&format!("\n\nAt most {n} values.")),
+                _ => {}
             }
             s.push('\n');
             s.push_str(&doc::rust(&text, "    "));
             let f = ident(&snake(&v.attr.name));
-            s.push_str(&format!(
-                "    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
-                rust_type(self.model, &v.kind)
-            ));
+            if v.capacity.is_some() {
+                s.push_str(&format!(
+                    "    #[must_use]\n    pub fn {f}(&self) -> &[{}] {{\n        self.{f}.as_slice()\n    }}\n",
+                    rust_type(self.model, &v.kind)
+                ));
+            } else {
+                s.push_str(&format!(
+                    "    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
+                    rust_type(self.model, &v.kind)
+                ));
+            }
         }
         if let Some(m) = c.machine {
             let f = ident(&snake(&m.name));
@@ -424,7 +583,26 @@ impl<'a> Core<'a> {
     }
 
     fn initial(&self, v: &bounded::Value<'_>) -> Result<String, CartridgeError> {
-        Ok(match (v.initial, &v.kind) {
+        if v.capacity.is_some() {
+            // A list starts empty; the unused elements hold a value of the type.
+            let fill = match &v.kind {
+                Kind::IntKind { .. } => "0".to_string(),
+                Kind::BoolKind => "false".to_string(),
+                Kind::EnumKind { enumeration } => self
+                    .model
+                    .enums
+                    .iter()
+                    .find(|e| e.id == *enumeration)
+                    .and_then(|e| e.literals.first())
+                    .and_then(|l| self.enum_literal(&l.id))
+                    .ok_or_else(|| unsupported(&v.attr.id, "an enumeration without values"))?,
+            };
+            return Ok(format!("List::new({fill})"));
+        }
+        let Some(initial) = v.initial else {
+            return Err(unsupported(&v.attr.id, "a value without an initial value"));
+        };
+        Ok(match (initial, &v.kind) {
             (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
             (Expr::BoolLit { value }, Kind::BoolKind) => value.to_string(),
             (Expr::EnumLit { literal }, Kind::EnumKind { .. }) => self
@@ -446,7 +624,7 @@ impl<'a> Core<'a> {
             let Kind::IntKind { range: r } = &v.kind else {
                 continue;
             };
-            if !exprs.iter().any(|e| reads(e, &v.attr.id)) {
+            if v.capacity.is_some() || !exprs.iter().any(|e| reads(e, &v.attr.id)) {
                 continue;
             }
             let field = format!("{obj}.{}", ident(&snake(&v.attr.name)));
@@ -470,12 +648,24 @@ impl<'a> Core<'a> {
                 continue;
             };
             let (lo, hi) = (storage(r).min, storage(r).max);
-            let x = local(&v.attr.name);
+            let x = if v.capacity.is_some() {
+                "x".to_string()
+            } else {
+                local(&v.attr.name)
+            };
             let check = match (r.min > lo, r.max < hi) {
                 (true, true) => format!("({}..={}).contains(&{x})", r.min, r.max),
                 (true, false) => format!("{x} >= {}", r.min),
                 (false, true) => format!("{x} <= {}", r.max),
                 (false, false) => continue,
+            };
+            let check = if v.capacity.is_some() {
+                format!(
+                    "self.{}.ints().all(|x| {check})",
+                    ident(&snake(&v.attr.name))
+                )
+            } else {
+                check
             };
             checks.push((
                 check,
@@ -501,7 +691,7 @@ impl<'a> Core<'a> {
         // Integer values read by the checks.
         let mut exprs: Vec<Expr> = Vec::new();
         for v in &c.values {
-            if let Kind::IntKind { range: r } = &v.kind {
+            if let (Kind::IntKind { range: r }, None) = (&v.kind, v.capacity) {
                 let (lo, hi) = (storage(r).min, storage(r).max);
                 if r.min > lo || r.max < hi {
                     exprs.push(Expr::AttrRef {
@@ -606,6 +796,7 @@ impl<'a> Core<'a> {
         for t in &e.transitions {
             exprs.extend(t.guard.iter());
             exprs.extend(t.effect.iter().map(|a| &a.value));
+            exprs.extend(t.updates.iter().filter_map(|u| u.value.as_ref()));
         }
         s.push_str(&self.bindings(c, &exprs, "self"));
         s.push_str("        let mut next = *self;\n");
@@ -663,6 +854,47 @@ impl<'a> Core<'a> {
                     }
                 };
                 s.push_str(&statement(12, &format!("next.{field} = "), &value, ";"));
+            }
+            for u in &t.updates {
+                let v = c
+                    .values
+                    .iter()
+                    .find(|v| v.attr.id == u.target && v.capacity.is_some())
+                    .ok_or_else(|| unsupported(&t.id, format!("{} is not a list", u.target)))?;
+                let field = ident(&snake(&v.attr.name));
+                match (&u.op, &u.value) {
+                    (ListOp::Clear, _) => {
+                        s.push_str(&format!("            next.{field}.clear();\n"))
+                    }
+                    (ListOp::Append, Some(x)) => {
+                        let value = match (x, &v.kind) {
+                            (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
+                            _ => {
+                                let (text, vt, _) = self.expr(c, Some(e), &t.id, x, "self")?;
+                                if vt != ty(&v.kind) {
+                                    return Err(unsupported(
+                                        &t.id,
+                                        "the value does not have the type of the list's elements",
+                                    ));
+                                }
+                                if vt == Ty::Int {
+                                    format!("fit({text})?")
+                                } else {
+                                    text
+                                }
+                            }
+                        };
+                        s.push_str(&statement(
+                            12,
+                            &format!("next.{field}.push("),
+                            &value,
+                            ")?;",
+                        ));
+                    }
+                    (ListOp::Append, None) => {
+                        return Err(unsupported(&t.id, "nothing is added to the list"));
+                    }
+                }
             }
             s.push_str(&format!(
                 "            next.{} = {};\n",
@@ -736,6 +968,11 @@ impl<'a> Core<'a> {
                     ),
                 }
             }
+            Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _)| v == name) => {
+                let scope = self.scope.borrow();
+                let (_, t) = scope.iter().rev().find(|(v, _)| v == name).unwrap();
+                (local(name), t.clone(), ATOM)
+            }
             Expr::ParamRef { name } => {
                 let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
                 let i = e
@@ -776,15 +1013,50 @@ impl<'a> Core<'a> {
                     p,
                 )
             }
-            Expr::Count { .. }
-            | Expr::Sum { .. }
-            | Expr::Length { .. }
-            | Expr::Contains { .. }
-            | Expr::Exists { .. }
-            | Expr::ForAll { .. } => {
+            Expr::Count { list } | Expr::Sum { list } => {
+                let v = self.list(c, element, list)?;
+                let op = if matches!(x, Expr::Count { .. }) {
+                    "count"
+                } else {
+                    "sum"
+                };
+                (
+                    format!("{obj}.{}.{op}()", ident(&snake(&v.attr.name))),
+                    Ty::Int,
+                    ATOM,
+                )
+            }
+            Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+                let v = self.list(c, element, list)?;
+                let elements = if matches!(v.kind, Kind::IntKind { .. }) {
+                    "ints"
+                } else {
+                    "items"
+                };
+                self.scope.borrow_mut().push((var.clone(), ty(&v.kind)));
+                let b = self.expr(c, e, element, body, obj);
+                self.scope.borrow_mut().pop();
+                let b = b?;
+                let quantifier = if matches!(x, Expr::Exists { .. }) {
+                    "any"
+                } else {
+                    "all"
+                };
+                (
+                    format!(
+                        "{obj}.{}.{elements}().{quantifier}(|{}| {})",
+                        ident(&snake(&v.attr.name)),
+                        local(var),
+                        b.0
+                    ),
+                    Ty::Bool,
+                    ATOM,
+                )
+            }
+            Expr::Length { .. } | Expr::Contains { .. } => {
                 return Err(unsupported(
                     element,
-                    "lists and text are not supported on no_std targets yet",
+                    "text is not supported on no_std targets",
                 ));
             }
             Expr::DecimalLit { .. } | Expr::StringLit { .. } => {

@@ -299,18 +299,30 @@ impl Gen<'_> {
                 v.attr.description.clone().unwrap_or_else(|| {
                     format!("The {} of the {}.", words(&v.attr.name), c.class.name)
                 });
-            if let Kind::IntKind { range: r } = &v.kind {
-                text.push_str(&format!(
+            match (&v.kind, v.capacity) {
+                (Kind::IntKind { range: r }, None) => text.push_str(&format!(
                     " From {} to {}.",
                     words_num(r.min),
                     words_num(r.max)
-                ));
+                )),
+                (Kind::IntKind { range: r }, Some(n)) => text.push_str(&format!(
+                    " At most {n} values, each from {} to {}.",
+                    words_num(r.min),
+                    words_num(r.max)
+                )),
+                (_, Some(n)) => text.push_str(&format!(" At most {n} values.")),
+                _ => {}
             }
             s.push_str(&doc::rust(&text, "        "));
+            let ty = self.wit_type(&v.kind)?;
             s.push_str(&format!(
                 "        {}: func() -> {};\n",
                 wit_ident(&v.attr.name),
-                self.wit_type(&v.kind)?
+                if v.capacity.is_some() {
+                    format!("list<{ty}>")
+                } else {
+                    ty
+                }
             ));
         }
         if let (Some(m), Some(t)) = (c.machine, state_type(c)) {
@@ -446,6 +458,17 @@ impl Gen<'_> {
         let core_mod = core_path(self.model);
         let package = kebab(&self.model.name);
         let mut s = self.header("//");
+        // `Vec` for the lists the getters return.
+        let alloc = if self
+            .core
+            .classes()
+            .iter()
+            .any(|c| c.values.iter().any(|v| v.capacity.is_some()))
+        {
+            "\nextern crate alloc;\n\nuse alloc::vec::Vec;"
+        } else {
+            ""
+        };
         s.push_str(&format!(
             "//! The model `{}` as a WebAssembly component: a thin wrapper that converts\n\
              //! the types of `wit/{package}.wit` and calls the `no_std` core, `{core_mod}`.\n\
@@ -454,7 +477,7 @@ impl Gen<'_> {
              //! code is the canonical ABI glue of `wit-bindgen`, in `bindings`.\n\
              #![no_std]\n\
              #![deny(unsafe_code)]\n\
-             \n\
+             {alloc}\n\
              use core::cell::Cell;\n\
              \n\
              #[global_allocator]\n\
@@ -490,11 +513,26 @@ impl Gen<'_> {
             }
         }
         uses.sort();
-        s.push_str(&format!(
-            "use bindings::exports::qed::{}::model::{{{}}};\n",
-            snake(&self.model.name),
-            uses.join(", ")
-        ));
+        let path = format!(
+            "use bindings::exports::qed::{}::model::",
+            snake(&self.model.name)
+        );
+        let one = format!("{path}{{{}}};", uses.join(", "));
+        if one.len() <= 100 {
+            s.push_str(&format!("{one}\n"));
+        } else {
+            // As rustfmt does: the names on the next lines, filled up to the width.
+            s.push_str(&format!("{path}{{\n"));
+            let mut line = String::from("   ");
+            for u in &uses {
+                if line.len() + 1 + u.len() + 1 > 100 {
+                    s.push_str(&format!("{line}\n"));
+                    line = String::from("   ");
+                }
+                line.push_str(&format!(" {u},"));
+            }
+            s.push_str(&format!("{line}\n}};\n"));
+        }
         s.push_str("\n/// The component: one implementation per resource of the interface.\nstruct Component;\n");
         s.push_str("\nimpl Guest for Component {\n");
         for c in self.core.classes() {
@@ -587,9 +625,15 @@ impl Gen<'_> {
                 Kind::BoolKind => "bool".to_string(),
             };
             let read = format!("self.0.get().{core_f}()");
-            let body = match enum_fn(&v.kind) {
-                Some(conv) => format!("{conv}_out({read})"),
-                None => read,
+            let (ty, body) = match (enum_fn(&v.kind), v.capacity) {
+                (Some(conv), None) => (ty, format!("{conv}_out({read})")),
+                (None, None) => (ty, read),
+                // A list: a copy of its values.
+                (Some(conv), Some(_)) => (
+                    format!("Vec<{ty}>"),
+                    format!("{read}.iter().map(|&v| {conv}_out(v)).collect()"),
+                ),
+                (None, Some(_)) => (format!("Vec<{ty}>"), format!("{read}.to_vec()")),
             };
             s.push_str(&format!(
                 "\n    fn {f}(&self) -> {ty} {{\n        {body}\n    }}\n"
@@ -635,13 +679,19 @@ impl Gen<'_> {
                 x.push_str("    ) -> Result<(), Refusal> {");
                 x
             };
+            // The object's copy: a name no parameter has.
+            let names: Vec<String> = e.params.iter().map(|p| bindgen_fn(&p.name)).collect();
+            let local = ["value", "object", "current"]
+                .into_iter()
+                .find(|n| !names.iter().any(|p| p == n))
+                .unwrap_or("this_object");
             let call = format!(
-                "        let result = value.{}({});",
+                "        let result = {local}.{}({});",
                 ident(&snake(&e.name)),
                 args.join(", ")
             );
             s.push_str(&format!(
-                "\n{sig}\n        let mut value = self.0.get();\n{call}\n        self.0.set(value);\n        result.map_err(refusal)\n    }}\n"
+                "\n{sig}\n        let mut {local} = self.0.get();\n{call}\n        self.0.set({local});\n        result.map_err(refusal)\n    }}\n"
             ));
         }
         s.push_str("}\n");

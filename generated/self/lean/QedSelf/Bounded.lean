@@ -30,6 +30,9 @@ inductive Kind where
 structure Value where
   «attribute» : Id
   kind : Kind
+  /-- The most elements of a list (`list of at most 8 ...`): stored as an
+    array of that many elements and a count. Absent for a single value. -/
+  capacity : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Param where

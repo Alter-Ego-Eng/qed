@@ -175,11 +175,31 @@ fn a_reference_to_an_abstract_class_cannot_be_stored() {
 }
 
 #[test]
-fn a_list_of_values_cannot_be_stored_yet() {
+fn a_list_of_values_needs_a_maximum() {
     let e = error("Model M, version 1.\n\nAn Order has:\n  - notes: list of text\n");
     assert!(
-        e.starts_with("Order.notes: a list of values cannot be stored yet"),
+        e.starts_with("Order.notes: a list of values needs a maximum"),
         "{e}"
+    );
+}
+
+#[test]
+fn bounded_lists_and_texts_become_arrays_and_lengths() {
+    let p = lowered(
+        "Model M, version 1.\n\nA Level is one of: Low, High.\n\nAn Order has:\n  - notes: list of at most 3 text of at most 40 characters\n  - levels: list of at most 4 Level\n  - code: text of at most 8 characters\n",
+    );
+    let t = &p.database.tables[0];
+    let col = |n: &str| t.columns.iter().find(|c| c.name == n).unwrap();
+    assert_eq!(
+        (col("notes").max_elements, col("notes").max_length),
+        (Some(3), Some(40))
+    );
+    assert_eq!(col("notes").initial_value.as_deref(), Some("{}"));
+    assert_eq!(col("levels").max_elements, Some(4));
+    assert_eq!(col("levels").allowed, ["Low", "High"]);
+    assert_eq!(
+        (col("code").max_elements, col("code").max_length),
+        (None, Some(8))
     );
 }
 
