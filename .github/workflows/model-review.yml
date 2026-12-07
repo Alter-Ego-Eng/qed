@@ -1,0 +1,55 @@
+name: model review
+
+# On a pull request that changes a model, post the review of the change: what
+# changed, in the model's own sentences, and the class and state diagrams
+# before and after (Mermaid, rendered by GitHub). One comment per pull
+# request, updated on every push; also in the job summary.
+on:
+  pull_request:
+    paths:
+      - "model/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build qed (without the Claude API)
+        run: cargo build -p qed-harness --no-default-features
+      - name: Review the changed models
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scripts/review-changes.sh "$(git merge-base "$BASE" "$HEAD")" "$HEAD" >review.md
+          cat review.md >>"$GITHUB_STEP_SUMMARY"
+      - name: Post or update the review comment
+        # A pull request from a fork gets a read-only token: the review is
+        # then in the job summary only.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # GitHub limits a comment to 65536 characters.
+          if [ "$(wc -c <review.md)" -gt 60000 ]; then
+            { head -c 60000 review.md; printf '\n\n*The review is too long for a comment: see the [job summary](%s).*\n' "$RUN"; } >comment.md
+          else
+            cp review.md comment.md
+          fi
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                 --jq '[.[] | select(.body | startswith("<!-- qed model review -->"))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md >/dev/null
+          else
+            gh pr comment "$PR" --body-file comment.md
+          fi

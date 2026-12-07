@@ -76,6 +76,25 @@ documentation changes too.
 whether it is an addition, removal or change, the element kind, its
 identifier and owner, and its text and description before and after.
 
+## On pull requests
+
+The `model review` workflow (`.github/workflows/model-review.yml`) runs on
+every pull request that changes a file under `model/`. It posts the review of
+each changed model as one comment, updated on every push: the change in the
+model's own sentences, then the diagrams before and after, which GitHub
+renders. Reviewers see what a change means without installing anything. The
+same page is in the run's job summary, which is all there is for a pull
+request from a fork (its token cannot comment).
+
+Locally, `scripts/review-changes.sh BASE [HEAD]` prints the same page for the
+models changed since `BASE` (by default, in the working tree):
+
+```sh
+scripts/review-changes.sh origin/main
+```
+
+Target models and recorded sessions are left out: they have their own checks.
+
 ## Safety
 
 Model text can quote any string, such as a rule comparing a name with

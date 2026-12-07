@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `model review` workflow: on a pull request that changes a model, one
+  comment (updated on each push, also in the job summary) with the review of
+  each changed model, sentences and Mermaid diagrams before and after
+  (`scripts/review-changes.sh BASE [HEAD]`).
 - Formal proofs of the generated SystemVerilog (`scripts/check-formal.sh`,
   in CI): a `` `ifdef FORMAL `` section states, from reset, that ranges, rules
   and enumerated encodings hold, that every narrowing cast is lossless, and
