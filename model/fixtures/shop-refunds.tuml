@@ -1,0 +1,32 @@
+Model Shop, version 1.
+
+A Currency is one of: EUR, USD.
+
+A Customer has:
+  - name: text
+  - email: text
+
+An Order has:
+  - total: decimal
+  - item count: integer
+  - paid amount: decimal
+  - currency: Currency
+  - refunded amount: decimal
+
+Rule "non negative total" for an Order:
+  the total is at least 0.
+
+Rule "refund within payment" for an Order:
+  the refunded amount is at most the paid amount.
+
+State machine Lifecycle for an Order:
+  - states: Draft (initial), Placed, Paid, Delivered (final), Cancelled (final), Refunded (final)
+  - on place, Draft becomes Placed if the item count is greater than 0
+  - on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total, then set the paid amount to the amount
+  - on deliver, Paid becomes Delivered
+  - on cancel, Draft becomes Cancelled
+  - on refund with amount (decimal), Paid becomes Refunded if the amount is at most the paid amount, then set the refunded amount to the amount
+
+Association Places:
+  - customer: Customer
+  - orders: list of Order

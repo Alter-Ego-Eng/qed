@@ -1,0 +1,562 @@
+//! Patches: apply `Add`, `Replace` and `Remove` operations to a model's syntax
+//! tree. The result is resolved again as a whole, so a patch can never leave a
+//! dangling reference unnoticed; the Lean gate then checks the meaning.
+//!
+//! Deterministic: added declarations go after the existing ones, merged
+//! attributes, values, states and transitions go after the existing ones of
+//! the same element, and replaced declarations keep their place.
+
+use super::Error;
+use super::names::camel;
+use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TypeItem};
+
+pub fn apply(mut doc: Document, patch: &Patch) -> Result<Document, Error> {
+    if patch.model.text != doc.name.text {
+        return Err(Error::at(
+            patch.model.pos,
+            format!(
+                "this patch is for model {}, but the model is {}",
+                patch.model.text, doc.name.text
+            ),
+        ));
+    }
+    if patch.version != doc.version {
+        return Err(Error::at(
+            patch.model.pos,
+            format!(
+                "this patch is for version {} of {}, but the model is at version {}",
+                patch.version, doc.name.text, doc.version
+            ),
+        ));
+    }
+    for op in &patch.ops {
+        match op {
+            Op::Add(decls) => {
+                for d in decls {
+                    add(&mut doc, d)?;
+                }
+            }
+            Op::Replace(decls) => {
+                for d in decls {
+                    replace(&mut doc, d)?;
+                }
+            }
+            Op::RemoveElement(name) => remove_element(&mut doc, name)?,
+            Op::RemoveFromType { ty, items } => {
+                for item in items {
+                    remove_from_type(&mut doc, ty, item)?;
+                }
+            }
+            Op::RemoveFromMachine {
+                machine,
+                context,
+                items,
+            } => {
+                let idx = find_machine(&doc, machine, context)?;
+                for item in items {
+                    remove_from_machine(&mut doc.decls[idx], item)?;
+                }
+            }
+        }
+    }
+    Ok(doc)
+}
+
+fn words(name: &Name) -> String {
+    name.words.join(" ")
+}
+
+fn list(items: impl IntoIterator<Item = String>) -> String {
+    let v: Vec<String> = items.into_iter().collect();
+    if v.is_empty() {
+        "none".into()
+    } else {
+        v.join(", ")
+    }
+}
+
+/// The top-level name of a declaration, for enumerations, classes and associations.
+fn top_name(d: &Decl) -> Option<&str> {
+    match d {
+        Decl::Enum { name, .. } | Decl::Class { name, .. } | Decl::Association { name, .. } => {
+            Some(&name.text)
+        }
+        _ => None,
+    }
+}
+
+fn kind(d: &Decl) -> &'static str {
+    match d {
+        Decl::Enum { .. } => "an enumeration",
+        Decl::Class { .. } => "a class",
+        Decl::Association { .. } => "an association",
+        Decl::Rule { .. } => "a rule",
+        Decl::StateMachine { .. } => "a state machine",
+    }
+}
+
+fn find_top(doc: &Document, name: &str) -> Option<usize> {
+    doc.decls.iter().position(|d| top_name(d) == Some(name))
+}
+
+fn find_rule(doc: &Document, rule: &str, context: &str) -> Option<usize> {
+    doc.decls.iter().position(
+        |d| matches!(d, Decl::Rule { name, context: c, .. } if name == rule && c.text == context),
+    )
+}
+
+fn find_machine_of(doc: &Document, context: &str) -> Option<usize> {
+    doc.decls
+        .iter()
+        .position(|d| matches!(d, Decl::StateMachine { context: c, .. } if c.text == context))
+}
+
+fn find_machine(doc: &Document, machine: &Ident, context: &Ident) -> Result<usize, Error> {
+    match find_machine_of(doc, &context.text) {
+        Some(i) => match &doc.decls[i] {
+            Decl::StateMachine { name, .. } if name.text == machine.text => Ok(i),
+            Decl::StateMachine { name, .. } => Err(Error::at(
+                machine.pos,
+                format!(
+                    "the state machine of {} is {}, not {}",
+                    context.text, name.text, machine.text
+                ),
+            )),
+            _ => unreachable!(),
+        },
+        None => Err(Error::at(
+            context.pos,
+            format!("{} has no state machine", context.text),
+        )),
+    }
+}
+
+fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
+    match d {
+        Decl::Enum { name, literals } => match find_top(doc, &name.text) {
+            None => doc.decls.push(d.clone()),
+            Some(i) => {
+                let Decl::Enum { literals: old, .. } = &mut doc.decls[i] else {
+                    return Err(already(name, &doc.decls[i]));
+                };
+                for l in literals {
+                    if old.iter().any(|o| o.text == l.text) {
+                        return Err(Error::at(
+                            l.pos,
+                            format!("{} is already a value of {}", l.text, name.text),
+                        ));
+                    }
+                    old.push(l.clone());
+                }
+            }
+        },
+        Decl::Class {
+            name,
+            is_abstract,
+            superclass,
+            attrs,
+        } => match find_top(doc, &name.text) {
+            None => doc.decls.push(d.clone()),
+            Some(i) => {
+                let Decl::Class {
+                    is_abstract: old_abstract,
+                    superclass: old_super,
+                    attrs: old,
+                    ..
+                } = &mut doc.decls[i]
+                else {
+                    return Err(already(name, &doc.decls[i]));
+                };
+                let same_super =
+                    superclass.as_ref().map(|s| &s.text) == old_super.as_ref().map(|s| &s.text);
+                let kind_given = *is_abstract || superclass.is_some();
+                if kind_given && (*is_abstract != *old_abstract || !same_super) {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "{} already exists with another kind; use \"Replace:\" to change what it is a kind of",
+                            name.text
+                        ),
+                    ));
+                }
+                for a in attrs {
+                    if old
+                        .iter()
+                        .any(|o| camel(&o.name.words) == camel(&a.name.words))
+                    {
+                        return Err(Error::at(
+                            a.name.pos,
+                            format!(
+                                "{} already has \"{}\"; use \"Replace:\" to change it",
+                                name.text,
+                                words(&a.name)
+                            ),
+                        ));
+                    }
+                    old.push(a.clone());
+                }
+            }
+        },
+        Decl::Rule {
+            name,
+            name_pos,
+            context,
+            ..
+        } => {
+            if find_rule(doc, name, &context.text).is_some() {
+                return Err(Error::at(
+                    *name_pos,
+                    format!(
+                        "rule \"{name}\" already exists for {}; use \"Replace:\" to change it",
+                        context.text
+                    ),
+                ));
+            }
+            doc.decls.push(d.clone());
+        }
+        Decl::StateMachine {
+            name,
+            context,
+            states,
+            transitions,
+        } => match find_machine_of(doc, &context.text) {
+            None => {
+                if states.is_empty() {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "{} has no state machine yet: a new state machine needs a \"- states:\" line",
+                            context.text
+                        ),
+                    ));
+                }
+                doc.decls.push(d.clone());
+            }
+            Some(i) => {
+                let Decl::StateMachine {
+                    name: old_name,
+                    states: old_states,
+                    transitions: old_transitions,
+                    ..
+                } = &mut doc.decls[i]
+                else {
+                    unreachable!()
+                };
+                if old_name.text != name.text {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "{} already has the state machine {}; add to it under that name",
+                            context.text, old_name.text
+                        ),
+                    ));
+                }
+                for s in states {
+                    if old_states.iter().any(|o| o.name.text == s.name.text) {
+                        return Err(Error::at(
+                            s.name.pos,
+                            format!("{} is already a state of {}", s.name.text, name.text),
+                        ));
+                    }
+                    if s.initial && old_states.iter().any(|o| o.initial) {
+                        return Err(Error::at(
+                            s.name.pos,
+                            format!(
+                                "{} already has an initial state; use \"Replace:\" to change it",
+                                name.text
+                            ),
+                        ));
+                    }
+                    old_states.push(s.clone());
+                }
+                for t in transitions {
+                    let key = (camel(&t.event.words), &t.source.text, &t.target.text);
+                    if old_transitions
+                        .iter()
+                        .any(|o| (camel(&o.event.words), &o.source.text, &o.target.text) == key)
+                    {
+                        return Err(Error::at(
+                            t.pos,
+                            format!(
+                                "\"on {}, {} becomes {}\" already exists; use \"Replace:\" to change it",
+                                words(&t.event),
+                                t.source.text,
+                                t.target.text
+                            ),
+                        ));
+                    }
+                    old_transitions.push(t.clone());
+                }
+            }
+        },
+        Decl::Association { name, .. } => {
+            if let Some(i) = find_top(doc, &name.text) {
+                return Err(already(name, &doc.decls[i]));
+            }
+            doc.decls.push(d.clone());
+        }
+    }
+    Ok(())
+}
+
+fn already(name: &Ident, existing: &Decl) -> Error {
+    Error::at(
+        name.pos,
+        format!(
+            "{} already exists as {}; use \"Replace:\" or choose another name",
+            name.text,
+            kind(existing)
+        ),
+    )
+}
+
+fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
+    let (found, pos, what) = match d {
+        Decl::Enum { name, .. } | Decl::Class { name, .. } | Decl::Association { name, .. } => (
+            find_top(doc, &name.text)
+                .filter(|&i| std::mem::discriminant(&doc.decls[i]) == std::mem::discriminant(d)),
+            name.pos,
+            format!(
+                "{} {}",
+                kind(d).split_once(' ').map_or("", |k| k.1),
+                name.text
+            ),
+        ),
+        Decl::Rule {
+            name,
+            name_pos,
+            context,
+            ..
+        } => (
+            find_rule(doc, name, &context.text),
+            *name_pos,
+            format!("rule \"{name}\" for {}", context.text),
+        ),
+        Decl::StateMachine {
+            name,
+            context,
+            states,
+            ..
+        } => {
+            if states.is_empty() {
+                return Err(Error::at(
+                    name.pos,
+                    "a replacing state machine needs its \"- states:\" line",
+                ));
+            }
+            (
+                find_machine_of(doc, &context.text),
+                name.pos,
+                format!("state machine for {}", context.text),
+            )
+        }
+    };
+    match found {
+        Some(i) => {
+            if let Decl::Class { name, attrs, .. } = d
+                && attrs.is_empty()
+                && let Decl::Class { attrs: old, .. } = &doc.decls[i]
+                && !old.is_empty()
+            {
+                // `An X is a kind of Y.` replaces the kind and keeps no attributes:
+                // say so, since dropping every attribute is rarely intended.
+                return Err(Error::at(
+                    name.pos,
+                    format!(
+                        "this would remove every attribute of {}; list the attributes, or remove them explicitly",
+                        name.text
+                    ),
+                ));
+            }
+            doc.decls[i] = d.clone();
+            Ok(())
+        }
+        None => Err(Error::at(
+            pos,
+            format!("there is no {what} to replace; use \"Add:\""),
+        )),
+    }
+}
+
+fn remove_element(doc: &mut Document, name: &Ident) -> Result<(), Error> {
+    let Some(i) = find_top(doc, &name.text) else {
+        let names = doc.decls.iter().filter_map(top_name).map(str::to_string);
+        return Err(Error::at(
+            name.pos,
+            format!(
+                "there is no class, enumeration or association {}; there are: {}",
+                name.text,
+                list(names)
+            ),
+        ));
+    };
+    let is_class = matches!(doc.decls[i], Decl::Class { .. });
+    doc.decls.remove(i);
+    if is_class {
+        // Rules and the state machine belong to the class.
+        doc.decls.retain(|d| match d {
+            Decl::Rule { context, .. } | Decl::StateMachine { context, .. } => {
+                context.text != name.text
+            }
+            _ => true,
+        });
+    }
+    Ok(())
+}
+
+fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(), Error> {
+    let Some(i) = find_top(doc, &ty.text) else {
+        return Err(Error::at(
+            ty.pos,
+            format!("there is no class or enumeration {}", ty.text),
+        ));
+    };
+    match (item, &mut doc.decls[i]) {
+        (TypeItem::Attribute(a), Decl::Class { attrs, .. }) => {
+            let key = camel(&a.words);
+            let Some(k) = attrs.iter().position(|o| camel(&o.name.words) == key) else {
+                let names = attrs.iter().map(|o| words(&o.name));
+                return Err(Error::at(
+                    a.pos,
+                    format!(
+                        "{} has no attribute \"{}\"; its attributes are: {}",
+                        ty.text,
+                        words(a),
+                        list(names)
+                    ),
+                ));
+            };
+            attrs.remove(k);
+        }
+        (TypeItem::Literal(l), Decl::Enum { literals, .. }) => {
+            let Some(k) = literals.iter().position(|o| o.text == l.text) else {
+                let names = literals.iter().map(|o| o.text.clone());
+                return Err(Error::at(
+                    l.pos,
+                    format!(
+                        "{} is not a value of {}; its values are: {}",
+                        l.text,
+                        ty.text,
+                        list(names)
+                    ),
+                ));
+            };
+            literals.remove(k);
+        }
+        (TypeItem::Rule(r, pos), Decl::Class { .. }) => {
+            let Some(k) = find_rule(doc, r, &ty.text) else {
+                let names = doc.decls.iter().filter_map(|d| match d {
+                    Decl::Rule { name, context, .. } if context.text == ty.text => {
+                        Some(format!("\"{name}\""))
+                    }
+                    _ => None,
+                });
+                return Err(Error::at(
+                    *pos,
+                    format!(
+                        "{} has no rule \"{r}\"; its rules are: {}",
+                        ty.text,
+                        list(names)
+                    ),
+                ));
+            };
+            doc.decls.remove(k);
+        }
+        (TypeItem::StateMachine(m), Decl::Class { .. }) => {
+            let k = find_machine(doc, m, ty)?;
+            doc.decls.remove(k);
+        }
+        (TypeItem::Literal(l), Decl::Class { .. }) => {
+            return Err(Error::at(
+                l.pos,
+                format!(
+                    "{} is a class: write an attribute name, \"Rule\" \"name\" or \"State machine\" Name",
+                    ty.text
+                ),
+            ));
+        }
+        (item, _) => {
+            let pos = match item {
+                TypeItem::Attribute(n) => n.pos,
+                TypeItem::Rule(_, p) => *p,
+                TypeItem::Literal(i) | TypeItem::StateMachine(i) => i.pos,
+            };
+            return Err(Error::at(
+                pos,
+                format!(
+                    "{} is an enumeration: list the values to remove, such as \"- EUR\"",
+                    ty.text
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn remove_from_machine(decl: &mut Decl, item: &MachineItem) -> Result<(), Error> {
+    let Decl::StateMachine {
+        name,
+        states,
+        transitions,
+        ..
+    } = decl
+    else {
+        unreachable!()
+    };
+    match item {
+        MachineItem::State(s) => {
+            let Some(k) = states.iter().position(|o| o.name.text == s.text) else {
+                let names = states.iter().map(|o| o.name.text.clone());
+                return Err(not_found_state(s, &name.text, names));
+            };
+            states.remove(k);
+            // Transitions cannot exist without both of their states.
+            transitions.retain(|t| t.source.text != s.text && t.target.text != s.text);
+        }
+        MachineItem::Transition {
+            event,
+            source,
+            target,
+            pos,
+        } => {
+            let key = (camel(&event.words), &source.text, &target.text);
+            let Some(k) = transitions
+                .iter()
+                .position(|o| (camel(&o.event.words), &o.source.text, &o.target.text) == key)
+            else {
+                let names = transitions.iter().map(|o| {
+                    format!(
+                        "\"on {}, {} becomes {}\"",
+                        words(&o.event),
+                        o.source.text,
+                        o.target.text
+                    )
+                });
+                return Err(Error::at(
+                    *pos,
+                    format!(
+                        "{} has no transition \"on {}, {} becomes {}\"; its transitions are: {}",
+                        name.text,
+                        words(event),
+                        source.text,
+                        target.text,
+                        list(names)
+                    ),
+                ));
+            };
+            transitions.remove(k);
+        }
+    }
+    Ok(())
+}
+
+fn not_found_state(s: &Ident, machine: &str, names: impl Iterator<Item = String>) -> Error {
+    Error::at(
+        s.pos,
+        format!(
+            "{} is not a state of {machine}; its states are: {}",
+            s.text,
+            list(names)
+        ),
+    )
+}

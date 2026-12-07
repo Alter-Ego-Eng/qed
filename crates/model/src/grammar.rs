@@ -1,0 +1,765 @@
+//! The model and patch grammar as data, exported for grammar-constrained
+//! decoding: EBNF (people, prompts), GBNF (llama.cpp and compatible engines)
+//! and Lark (Earley parsers and hosted CFG decoding).
+//!
+//! The exported grammars accept a superset of what the Rust parser accepts
+//! (spacing is free, and two context rules of the parser are not expressed):
+//! they prevent malformed output, the parser stays normative.
+//!
+//! With a vocabulary (a model), the positions that must name existing elements
+//! (what a patch removes or replaces, and the model name and version) only
+//! accept the model's names: an LLM cannot invent a target.
+
+use crate::ir::Model;
+use crate::tuml::names::{last_segment, words};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum G {
+    /// A keyword or punctuation, written as is.
+    Lit(String),
+    /// Another rule, or a terminal (UPPER, LOWER, NUMBER, STRING).
+    Ref(&'static str),
+    Seq(Vec<G>),
+    Alt(Vec<G>),
+    Opt(Box<G>),
+    /// Zero or more.
+    Star(Box<G>),
+}
+
+fn lit(s: &str) -> G {
+    G::Lit(s.to_string())
+}
+fn r(name: &'static str) -> G {
+    G::Ref(name)
+}
+fn opt(g: G) -> G {
+    G::Opt(Box::new(g))
+}
+fn star(g: G) -> G {
+    G::Star(Box::new(g))
+}
+/// One or more.
+fn plus(g: G) -> G {
+    G::Seq(vec![g.clone(), star(g)])
+}
+/// A sequence of words and punctuation from a phrase: `"is one of :"`.
+fn words_of(phrase: &str) -> Vec<G> {
+    phrase.split(' ').map(lit).collect()
+}
+fn seq(items: Vec<G>) -> G {
+    G::Seq(items)
+}
+fn phrase(p: &str) -> G {
+    seq(words_of(p))
+}
+fn alt(items: Vec<G>) -> G {
+    G::Alt(items)
+}
+
+pub const TERMINALS: [&str; 4] = ["UPPER", "LOWER", "NUMBER", "STRING"];
+
+/// Start symbol: a whole model or a patch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Model,
+    Patch,
+}
+
+/// The grammar rules, in order; the first rule is the start symbol.
+pub fn rules(start: Start, vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
+    let mut rules = vec![];
+    match start {
+        Start::Model => rules.push(("model", model_rule())),
+        Start::Patch => rules.push(("patch", patch_rule(vocabulary))),
+    }
+    rules.extend(common_rules());
+    if start == Start::Patch {
+        rules.extend(patch_rules(vocabulary));
+    }
+    rules
+}
+
+fn model_rule() -> G {
+    seq(vec![
+        lit("Model"),
+        r("UPPER"),
+        lit(","),
+        lit("version"),
+        r("NUMBER"),
+        lit("."),
+        star(r("declaration")),
+    ])
+}
+
+fn common_rules() -> Vec<(&'static str, G)> {
+    vec![
+        (
+            "declaration",
+            alt(vec![
+                r("enumeration"),
+                r("class"),
+                r("rule"),
+                r("statemachine"),
+                r("association"),
+            ]),
+        ),
+        ("article", alt(vec![lit("A"), lit("An")])),
+        ("small_article", alt(vec![lit("a"), lit("an")])),
+        (
+            "enumeration",
+            seq(vec![
+                r("article"),
+                r("UPPER"),
+                phrase("is one of :"),
+                r("UPPER"),
+                star(seq(vec![lit(","), r("UPPER")])),
+                lit("."),
+            ]),
+        ),
+        (
+            "class",
+            seq(vec![
+                r("article"),
+                r("UPPER"),
+                alt(vec![
+                    seq(vec![lit("has"), lit(":"), r("attributes")]),
+                    seq(vec![
+                        lit("is"),
+                        r("kind"),
+                        alt(vec![
+                            seq(vec![lit("and"), lit("has"), lit(":"), r("attributes")]),
+                            lit("."),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "kind",
+            alt(vec![
+                lit("abstract"),
+                seq(vec![
+                    r("small_article"),
+                    opt(lit("abstract")),
+                    phrase("kind of"),
+                    r("UPPER"),
+                ]),
+            ]),
+        ),
+        ("attributes", plus(r("attribute"))),
+        (
+            "attribute",
+            seq(vec![lit("-"), r("name"), lit(":"), r("type")]),
+        ),
+        (
+            "type",
+            seq(vec![
+                opt(r("multiplicity")),
+                opt(seq(vec![
+                    alt(vec![lit("reference"), lit("references")]),
+                    lit("to"),
+                ])),
+                r("typename"),
+            ]),
+        ),
+        (
+            "multiplicity",
+            alt(vec![
+                lit("optional"),
+                phrase("list of"),
+                phrase("one or more"),
+            ]),
+        ),
+        (
+            "typename",
+            alt(vec![
+                lit("text"),
+                lit("integer"),
+                lit("decimal"),
+                lit("boolean"),
+                lit("identifier"),
+                r("UPPER"),
+            ]),
+        ),
+        (
+            "rule",
+            seq(vec![
+                lit("Rule"),
+                r("STRING"),
+                lit("for"),
+                r("small_article"),
+                r("UPPER"),
+                lit(":"),
+                r("condition"),
+                lit("."),
+            ]),
+        ),
+        (
+            "statemachine",
+            seq(vec![r("machine_head"), r("states"), star(r("transition"))]),
+        ),
+        (
+            "machine_head",
+            seq(vec![
+                phrase("State machine"),
+                r("UPPER"),
+                lit("for"),
+                r("small_article"),
+                r("UPPER"),
+                lit(":"),
+            ]),
+        ),
+        (
+            "states",
+            seq(vec![
+                phrase("- states :"),
+                r("state"),
+                star(seq(vec![lit(","), r("state")])),
+            ]),
+        ),
+        (
+            "state",
+            seq(vec![
+                r("UPPER"),
+                opt(seq(vec![
+                    lit("("),
+                    alt(vec![
+                        seq(vec![lit("initial"), opt(phrase("and final"))]),
+                        lit("final"),
+                    ]),
+                    lit(")"),
+                ])),
+            ]),
+        ),
+        (
+            "transition",
+            seq(vec![
+                lit("-"),
+                lit("on"),
+                r("name"),
+                opt(seq(vec![
+                    lit("with"),
+                    r("parameter"),
+                    star(seq(vec![lit("and"), r("parameter")])),
+                ])),
+                lit(","),
+                r("UPPER"),
+                lit("becomes"),
+                r("UPPER"),
+                opt(seq(vec![lit("if"), r("condition")])),
+                opt(seq(vec![
+                    lit(","),
+                    lit("then"),
+                    r("effect"),
+                    star(seq(vec![lit("and"), r("effect")])),
+                ])),
+            ]),
+        ),
+        (
+            "parameter",
+            seq(vec![r("name"), lit("("), r("typename"), lit(")")]),
+        ),
+        (
+            "effect",
+            seq(vec![
+                lit("set"),
+                lit("the"),
+                r("name"),
+                lit("to"),
+                r("value"),
+            ]),
+        ),
+        (
+            "association",
+            seq(vec![
+                lit("Association"),
+                r("UPPER"),
+                lit(":"),
+                r("end"),
+                plus(r("end")),
+            ]),
+        ),
+        (
+            "end",
+            seq(vec![
+                lit("-"),
+                r("name"),
+                lit(":"),
+                opt(r("multiplicity")),
+                r("UPPER"),
+            ]),
+        ),
+        (
+            "condition",
+            seq(vec![
+                r("clause"),
+                opt(alt(vec![
+                    plus(seq(vec![lit("and"), r("clause")])),
+                    plus(seq(vec![lit("or"), r("clause")])),
+                ])),
+            ]),
+        ),
+        (
+            "clause",
+            alt(vec![
+                seq(vec![lit("not"), lit("("), r("condition"), lit(")")]),
+                seq(vec![lit("("), r("condition"), lit(")")]),
+                r("comparison"),
+            ]),
+        ),
+        (
+            "comparison",
+            seq(vec![r("value"), lit("is"), r("relation"), r("value")]),
+        ),
+        (
+            "relation",
+            alt(vec![
+                phrase("equal to"),
+                phrase("not equal to"),
+                phrase("greater than"),
+                phrase("less than"),
+                phrase("at least"),
+                phrase("at most"),
+            ]),
+        ),
+        (
+            "value",
+            seq(vec![
+                r("term"),
+                star(seq(vec![alt(vec![lit("plus"), lit("minus")]), r("term")])),
+            ]),
+        ),
+        (
+            "term",
+            seq(vec![
+                r("factor"),
+                star(seq(vec![lit("times"), r("factor")])),
+            ]),
+        ),
+        (
+            "factor",
+            alt(vec![
+                r("NUMBER"),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                seq(vec![lit("negative"), r("factor")]),
+                r("UPPER"),
+                seq(vec![lit("the"), r("name")]),
+                seq(vec![lit("("), r("value"), lit(")")]),
+            ]),
+        ),
+        ("name", plus(r("LOWER"))),
+    ]
+}
+
+fn patch_rule(vocabulary: Option<&Model>) -> G {
+    let (name, version) = match vocabulary {
+        Some(m) => (lit(&m.name), lit(&m.version.to_string())),
+        None => (r("UPPER"), r("NUMBER")),
+    };
+    seq(vec![
+        lit("Patch"),
+        lit("for"),
+        name,
+        lit(","),
+        lit("version"),
+        version,
+        lit("."),
+        plus(r("operation")),
+    ])
+}
+
+fn article_for(name: &str) -> &'static str {
+    let first = name.chars().next().unwrap_or('x').to_ascii_lowercase();
+    if "aeiou".contains(first) { "an" } else { "a" }
+}
+
+fn quoted(rule_name: &str) -> String {
+    format!("\"{}\"", words(rule_name))
+}
+
+fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
+    let mut rules = vec![
+        (
+            "operation",
+            alt(vec![
+                seq(vec![lit("Add"), lit(":"), plus(r("patch_declaration"))]),
+                seq(vec![lit("Replace"), lit(":"), plus(r("replacement"))]),
+                seq(vec![lit("Remove"), r("removable"), lit(".")]),
+                seq(vec![phrase("Remove from"), r("removal")]),
+            ]),
+        ),
+        (
+            "patch_declaration",
+            alt(vec![
+                r("enumeration"),
+                r("class"),
+                r("rule"),
+                r("patch_statemachine"),
+                r("association"),
+            ]),
+        ),
+        (
+            "patch_statemachine",
+            seq(vec![
+                r("machine_head"),
+                opt(r("states")),
+                star(r("transition")),
+            ]),
+        ),
+    ];
+    match vocabulary {
+        None => rules.extend([
+            (
+                "replacement",
+                alt(vec![
+                    r("enumeration"),
+                    r("class"),
+                    r("rule"),
+                    r("statemachine"),
+                    r("association"),
+                ]),
+            ),
+            ("removable", r("UPPER")),
+            (
+                "removal",
+                alt(vec![
+                    seq(vec![
+                        phrase("state machine"),
+                        r("UPPER"),
+                        lit("for"),
+                        r("small_article"),
+                        r("UPPER"),
+                        lit(":"),
+                        plus(seq(vec![lit("-"), r("machine_item")])),
+                    ]),
+                    seq(vec![
+                        r("small_article"),
+                        r("UPPER"),
+                        lit(":"),
+                        plus(seq(vec![lit("-"), r("type_item")])),
+                    ]),
+                ]),
+            ),
+            (
+                "machine_item",
+                alt(vec![
+                    seq(vec![lit("state"), r("UPPER")]),
+                    seq(vec![
+                        lit("on"),
+                        r("name"),
+                        lit(","),
+                        r("UPPER"),
+                        lit("becomes"),
+                        r("UPPER"),
+                    ]),
+                ]),
+            ),
+            (
+                "type_item",
+                alt(vec![
+                    seq(vec![lit("Rule"), r("STRING")]),
+                    seq(vec![phrase("State machine"), r("UPPER")]),
+                    r("UPPER"),
+                    r("name"),
+                ]),
+            ),
+        ]),
+        Some(m) => rules.extend(vocabulary_rules(m)),
+    }
+    rules
+}
+
+/// Removal and replacement targets restricted to the elements of `m`.
+fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
+    let mut top: Vec<String> = m.enums.iter().map(|e| e.name.clone()).collect();
+    top.extend(m.classes.iter().map(|c| c.name.clone()));
+    top.extend(m.associations.iter().map(|a| a.name.clone()));
+    let removable = alt(top.iter().map(|n| lit(n)).collect());
+
+    let mut removals = Vec::new();
+    for e in &m.enums {
+        let items = e.literals.iter().map(|l| lit(&l.name)).collect();
+        removals.push(seq(vec![
+            lit(article_for(&e.name)),
+            lit(&e.name),
+            lit(":"),
+            plus(seq(vec![lit("-"), alt(items)])),
+        ]));
+    }
+    for c in &m.classes {
+        let mut items: Vec<G> = c
+            .attrs
+            .iter()
+            .map(|a| seq(words(&a.name).split(' ').map(lit).collect()))
+            .collect();
+        items.extend(
+            c.invariants
+                .iter()
+                .map(|i| seq(vec![lit("Rule"), lit(&quoted(&i.name))])),
+        );
+        if let Some(sm) = &c.statemachine {
+            items.push(seq(vec![phrase("State machine"), lit(&sm.name)]));
+            let mut sm_items: Vec<G> = sm
+                .states
+                .iter()
+                .map(|s| seq(vec![lit("state"), lit(&s.name)]))
+                .collect();
+            for t in &sm.transitions {
+                let mut g = vec![lit("on")];
+                g.extend(words(&t.event.name).split(' ').map(lit));
+                g.extend([
+                    lit(","),
+                    lit(last_segment(&t.source)),
+                    lit("becomes"),
+                    lit(last_segment(&t.target)),
+                ]);
+                sm_items.push(seq(g));
+            }
+            removals.push(seq(vec![
+                phrase("state machine"),
+                lit(&sm.name),
+                lit("for"),
+                lit(article_for(&c.name)),
+                lit(&c.name),
+                lit(":"),
+                plus(seq(vec![lit("-"), alt(sm_items)])),
+            ]));
+        }
+        if !items.is_empty() {
+            removals.push(seq(vec![
+                lit(article_for(&c.name)),
+                lit(&c.name),
+                lit(":"),
+                plus(seq(vec![lit("-"), alt(items)])),
+            ]));
+        }
+    }
+
+    // Replacements: the head of each replaced element names an existing one.
+    let mut heads = Vec::new();
+    for e in &m.enums {
+        heads.push(seq(vec![
+            r("article"),
+            lit(&e.name),
+            phrase("is one of :"),
+            r("UPPER"),
+            star(seq(vec![lit(","), r("UPPER")])),
+            lit("."),
+        ]));
+    }
+    for c in &m.classes {
+        heads.push(seq(vec![
+            r("article"),
+            lit(&c.name),
+            alt(vec![
+                seq(vec![lit("has"), lit(":"), r("attributes")]),
+                seq(vec![
+                    lit("is"),
+                    r("kind"),
+                    alt(vec![
+                        seq(vec![lit("and"), lit("has"), lit(":"), r("attributes")]),
+                        lit("."),
+                    ]),
+                ]),
+            ]),
+        ]));
+        for i in &c.invariants {
+            heads.push(seq(vec![
+                lit("Rule"),
+                lit(&quoted(&i.name)),
+                lit("for"),
+                lit(article_for(&c.name)),
+                lit(&c.name),
+                lit(":"),
+                r("condition"),
+                lit("."),
+            ]));
+        }
+        if let Some(sm) = &c.statemachine {
+            heads.push(seq(vec![
+                phrase("State machine"),
+                lit(&sm.name),
+                lit("for"),
+                lit(article_for(&c.name)),
+                lit(&c.name),
+                lit(":"),
+                r("states"),
+                star(r("transition")),
+            ]));
+        }
+    }
+    for a in &m.associations {
+        heads.push(seq(vec![
+            lit("Association"),
+            lit(&a.name),
+            lit(":"),
+            r("end"),
+            plus(r("end")),
+        ]));
+    }
+    vec![
+        ("replacement", alt(heads)),
+        ("removable", removable),
+        ("removal", alt(removals)),
+    ]
+}
+
+// ---------------------------------------------------------------- emitters
+
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// ISO-style EBNF, as in `model/grammar/tuml.ebnf`.
+pub fn ebnf(rules: &[(&'static str, G)]) -> String {
+    fn go(g: &G, top: bool) -> String {
+        match g {
+            G::Lit(s) => quote(s),
+            G::Ref(n) => n.to_string(),
+            G::Seq(v) => v.iter().map(|x| go(x, false)).collect::<Vec<_>>().join(" "),
+            G::Alt(v) => {
+                let s = v
+                    .iter()
+                    .map(|x| go(x, false))
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                if top { s } else { format!("( {s} )") }
+            }
+            G::Opt(x) => format!("[ {} ]", go(x, true)),
+            G::Star(x) => format!("{{ {} }}", go(x, true)),
+        }
+    }
+    let mut out = String::from(
+        "(* Generated by `qed grammar`. Terminals:\n   UPPER = [A-Z][A-Za-z0-9]* ; LOWER = [a-z][a-z0-9]* (not a reserved word) ;\n   NUMBER = [0-9]+ [\".\" [0-9]+] ; STRING = '\"' ... '\"' *)\n\n",
+    );
+    for (name, g) in rules {
+        out += &format!("{name} = {} ;\n", go(g, true));
+    }
+    out
+}
+
+/// GBNF for llama.cpp-compatible engines. Spacing is optional between tokens.
+pub fn gbnf(rules: &[(&'static str, G)]) -> String {
+    fn name(n: &str) -> String {
+        match n {
+            "UPPER" => "upper".into(),
+            "LOWER" => "lower".into(),
+            "NUMBER" => "number".into(),
+            "STRING" => "string".into(),
+            other => other.replace('_', "-"),
+        }
+    }
+    fn go(g: &G) -> String {
+        match g {
+            G::Lit(s) => format!("{} ws", quote(s)),
+            G::Ref(n) => name(n),
+            G::Seq(v) => v.iter().map(go).collect::<Vec<_>>().join(" "),
+            G::Alt(v) => format!("( {} )", v.iter().map(go).collect::<Vec<_>>().join(" | ")),
+            G::Opt(x) => format!("( {} )?", go(x)),
+            G::Star(x) => format!("( {} )*", go(x)),
+        }
+    }
+    let mut out = String::from("# Generated by `qed grammar --format gbnf`.\n");
+    out += &format!("root ::= ws {}\n", name(rules[0].0));
+    for (n, g) in rules {
+        out += &format!("{} ::= {}\n", name(n), go(g));
+    }
+    out += "upper ::= [A-Z] [A-Za-z0-9]* ws\n";
+    out += "lower ::= [a-z] [a-z0-9]* ws\n";
+    out += "number ::= [0-9]+ (\".\" [0-9]+)? ws\n";
+    out += "string ::= \"\\\"\" ( [^\"\\\\] | \"\\\\\" [\"\\\\] )* \"\\\"\" ws\n";
+    out += "ws ::= [ \\t\\n]*\n";
+    out
+}
+
+/// Lark grammar (Earley). Whitespace is ignored between tokens.
+pub fn lark(rules: &[(&'static str, G)]) -> String {
+    fn go(g: &G) -> String {
+        match g {
+            G::Lit(s) => quote(s),
+            G::Ref(n) => n.to_string(),
+            G::Seq(v) => v.iter().map(go).collect::<Vec<_>>().join(" "),
+            G::Alt(v) => format!("({})", v.iter().map(go).collect::<Vec<_>>().join(" | ")),
+            G::Opt(x) => format!("[{}]", go(x)),
+            G::Star(x) => format!("({})*", go(x)),
+        }
+    }
+    let mut out = String::from("// Generated by `qed grammar --format lark`.\n");
+    out += &format!("start: {}\n", rules[0].0);
+    for (n, g) in rules {
+        out += &format!("{n}: {}\n", go(g));
+    }
+    out += "UPPER: /[A-Z][A-Za-z0-9]*/\n";
+    out += "LOWER: /[a-z][a-z0-9]*/\n";
+    out += "NUMBER: /[0-9]+(\\.[0-9]+)?/\n";
+    out += "STRING: /\"([^\"\\\\]|\\\\[\"\\\\])*\"/\n";
+    out += "%import common.WS\n%ignore WS\n";
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refs(g: &G, out: &mut Vec<&'static str>) {
+        match g {
+            G::Lit(_) => {}
+            G::Ref(n) => out.push(n),
+            G::Seq(v) | G::Alt(v) => v.iter().for_each(|x| refs(x, out)),
+            G::Opt(x) | G::Star(x) => refs(x, out),
+        }
+    }
+
+    fn shop() -> Model {
+        let text = include_str!("../../../model/domain/shop.tuml");
+        crate::tuml::parse(text).unwrap()
+    }
+
+    #[test]
+    fn every_reference_is_defined_once() {
+        let m = shop();
+        for start in [Start::Model, Start::Patch] {
+            for vocabulary in [None, Some(&m)] {
+                let rules = rules(start, vocabulary);
+                let names: Vec<_> = rules.iter().map(|r| r.0).collect();
+                for (i, n) in names.iter().enumerate() {
+                    assert!(!names[..i].contains(n), "rule {n} defined twice");
+                }
+                for (n, g) in &rules {
+                    let mut used = Vec::new();
+                    refs(g, &mut used);
+                    for u in used {
+                        assert!(
+                            names.contains(&u) || TERMINALS.contains(&u),
+                            "{n} refers to undefined {u}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn exports_are_deterministic_and_name_every_rule() {
+        let m = shop();
+        let rules = rules(Start::Patch, Some(&m));
+        for text in [ebnf(&rules), gbnf(&rules), lark(&rules)] {
+            for (n, _) in &rules {
+                assert!(text.contains(&n.replace('_', "-")) || text.contains(n));
+            }
+        }
+        assert_eq!(gbnf(&rules), gbnf(&super::rules(Start::Patch, Some(&m))));
+        assert!(gbnf(&rules).starts_with("# Generated"));
+        assert!(gbnf(&rules).contains("root ::= ws patch\n"));
+    }
+
+    #[test]
+    fn vocabulary_restricts_removals_to_existing_names() {
+        let m = shop();
+        let text = lark(&rules(Start::Patch, Some(&m)));
+        assert!(text.contains("removable: (\"Currency\" | \"Customer\" | \"Order\" | \"Places\")"));
+        assert!(text.contains("\"Patch\" \"for\" \"Shop\" \",\" \"version\" \"1\""));
+    }
+}

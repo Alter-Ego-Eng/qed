@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""The exported grammars accept every model and patch in the repository, and
+reject malformed input. Usage: check-grammar.py QED_BINARY (needs `pip install lark`)."""
+import glob, re, subprocess, sys
+from lark import Lark
+from lark.exceptions import LarkError
+
+qed = sys.argv[1]
+
+def grammar(start, *extra):
+    text = subprocess.run([qed, "grammar", start, "--format", "lark", *extra],
+                          check=True, capture_output=True, text=True).stdout
+    return Lark(text, parser="earley")
+
+def blocks(lang):
+    for path in ["README.md", *glob.glob("docs/**/*.md", recursive=True)]:
+        for i, m in enumerate(re.finditer(rf"```{lang}\n(.*?)```", open(path).read(), re.S)):
+            yield f"{path} block {i + 1}", m.group(1)
+
+status = 0
+def expect(parser, label, text, ok):
+    global status
+    try:
+        parser.parse(text)
+        accepted = True
+    except LarkError:
+        accepted = False
+    verdict = "accepts" if accepted else "rejects"
+    good = accepted == ok
+    if not good:
+        status = 1
+    print(f"{'ok' if good else 'FAIL'}: {verdict} {label}")
+
+model = grammar("model")
+for path in sorted(glob.glob("model/**/*.tuml", recursive=True)):
+    expect(model, path, open(path).read(), True)
+for label, text in blocks("tuml"):
+    expect(model, label, text, True)
+expect(model, "a model without a version (invalid)", "Model Shop.\n", False)
+
+patch = grammar("patch")
+patches = sorted(glob.glob("model/patches/*.tpatch"))
+for path in patches:
+    expect(patch, path, open(path).read(), True)
+for label, text in blocks("tpatch"):
+    expect(patch, label, text, True)
+expect(patch, "an unknown operation (invalid)", "Patch for Shop, version 1.\nDelete Order.\n", False)
+
+shop = grammar("patch", "--vocabulary", "model/domain/shop.tuml")
+for path in patches:
+    expect(shop, f"{path} with the shop vocabulary", open(path).read(), True)
+expect(shop, "removing an attribute that does not exist (vocabulary)",
+       "Patch for Shop, version 1.\nRemove from an Order:\n  - discount\n", False)
+expect(shop, "a patch for another version (vocabulary)",
+       "Patch for Shop, version 2.\nRemove Customer.\n", False)
+expect(shop, "removing a transition that exists (vocabulary)",
+       "Patch for Shop, version 1.\nRemove from state machine Lifecycle for an Order:\n  - on cancel, Placed becomes Cancelled\n", True)
+sys.exit(status)

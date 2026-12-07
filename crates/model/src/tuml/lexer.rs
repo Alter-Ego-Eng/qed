@@ -16,11 +16,13 @@ pub enum Tok {
     Eof,
 }
 
-/// 1-based source position.
+/// 1-based source position, in the model or in a patch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Pos {
     pub line: u32,
     pub column: u32,
+    /// True for positions in a patch, false for positions in the model.
+    pub patch: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,12 +32,21 @@ pub struct Token {
 }
 
 pub fn tokenize(text: &str) -> Result<Vec<Token>, Error> {
+    tokenize_in(text, false)
+}
+
+/// Tokenize, marking positions as patch positions when `patch` is true.
+pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let (mut i, mut line, mut col) = (0usize, 1u32, 1u32);
     while i < chars.len() {
         let c = chars[i];
-        let pos = Pos { line, column: col };
+        let pos = Pos {
+            line,
+            column: col,
+            patch,
+        };
         let start = i;
         let tok = match c {
             '\n' => {
@@ -131,7 +142,11 @@ pub fn tokenize(text: &str) -> Result<Vec<Token>, Error> {
     }
     out.push(Token {
         tok: Tok::Eof,
-        pos: Pos { line, column: col },
+        pos: Pos {
+            line,
+            column: col,
+            patch,
+        },
     });
     Ok(out)
 }

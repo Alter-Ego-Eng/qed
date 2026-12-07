@@ -106,7 +106,34 @@ error[E.RuleType] Order.nonNegativeTotal: rule "non negative total" is not a tru
 receives to repair its change. The rules are listed in the
 [diagnostics reference](../reference/diagnostics.md).
 
+## 6. Change it with a patch
+
+Put the model back as it was in step 1 and write `discount.tpatch`:
+
+```tpatch
+Patch for Shop, version 1.
+
+Add:
+  An Order has:
+    - discount: decimal
+
+  Rule "discount within total" for an Order:
+    the discount is at most the total.
+```
+
+```sh
+qed apply shop.tuml discount.tpatch
+```
+
+```text
+qed: patch applied; the model passes the gate
+```
+
+`shop.tuml` now has the attribute and the rule, in canonical form. A patch that
+breaks the model is refused, and `shop.tuml` stays as it was. The
+[patch guide](../guide/patches.md) lists every operation.
+
 ## Next steps (planned)
 
-- Change the model with a patch and review the diagram diff.
+- Review a change as a diagram diff.
 - Generate a service for the `local` profile.

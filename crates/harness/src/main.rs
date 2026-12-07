@@ -20,6 +20,13 @@ usage:
                             (--check: fail if committed output differs)
   qed check FILE [--json]   run the Lean verification gate on a model
                             (.tuml or IR JSON); exit 1 if any error
+  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json]
+                            apply a patch, run the gate, and rewrite the
+                            model only if the gate passes (--dry-run: print
+                            the patched model instead of writing it)
+  qed grammar model|patch [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
+                            print the grammar for constrained decoding; with a
+                            vocabulary, patch targets must be the model's names
   qed schema                print the JSON Schema of the IR
   qed cartridges            list registered cartridges
 ";
@@ -36,6 +43,17 @@ fn main() -> ExitCode {
         ["ir", "compact", file] => ir_compact(file),
         ["gen", profile] => generate(profile, false),
         ["gen", profile, "--check"] => generate(profile, true),
+        ["apply", model, patch, flags @ ..]
+            if flags.iter().all(|f| ["--dry-run", "--json"].contains(f)) =>
+        {
+            apply(
+                model,
+                patch,
+                flags.contains(&"--dry-run"),
+                flags.contains(&"--json"),
+            )
+        }
+        ["grammar", start, flags @ ..] => grammar(start, flags),
         ["check", file] => check(file, false),
         ["check", file, "--json"] => check(file, true),
         ["schema"] => canonical::ir_schema()
@@ -212,9 +230,55 @@ fn load_model(file: &str) -> Result<Model> {
 }
 
 fn check(file: &str, json: bool) -> Result<()> {
-    let model = load_model(file)?;
+    let diagnostics = run_gate(&load_model(file)?)?;
+    report(&diagnostics, json)
+}
+
+/// Print diagnostics; `Rejected` if any is an error.
+fn report(diagnostics: &[Diagnostic], json: bool) -> Result<()> {
+    if json {
+        println!("{}", serde_json::to_string_pretty(diagnostics)?);
+    } else {
+        print!("{}", render(diagnostics));
+    }
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Rejected.into());
+    }
+    Ok(())
+}
+
+/// Apply a patch, then run the gate; write the canonical model only if both succeed.
+fn apply(model_file: &str, patch_file: &str, dry_run: bool, json: bool) -> Result<()> {
+    let model_text = std::fs::read_to_string(model_file)?;
+    let patch_text = std::fs::read_to_string(patch_file)?;
+    let model = tuml::apply(&model_text, &patch_text).map_err(|e| {
+        let file = if e.pos.patch { patch_file } else { model_file };
+        format!("{file}: {e}")
+    })?;
+    let diagnostics = run_gate(&model)?;
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        eprintln!("qed: the patched model does not pass the gate; {model_file} is unchanged");
+        return report(&diagnostics, json);
+    }
+    let text = tuml::print(&model)?;
+    if dry_run {
+        print!("{text}");
+    } else {
+        std::fs::write(model_file, text)?;
+        if !json {
+            println!("qed: patch applied; the model passes the gate");
+        }
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&diagnostics)?);
+    }
+    Ok(())
+}
+
+/// Run the Lean gate on a model and return its diagnostics.
+fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
     let ir = std::env::temp_dir().join(format!("qed-check-{}.ir.json", std::process::id()));
-    std::fs::write(&ir, canonical::to_string(&model)?)?;
+    std::fs::write(&ir, canonical::to_string(model)?)?;
     let gate = gate_command();
     let output = std::process::Command::new(&gate).arg(&ir).output();
     let _ = std::fs::remove_file(&ir);
@@ -227,16 +291,7 @@ fn check(file: &str, json: bool) -> Result<()> {
         .into());
     }
     let stdout = String::from_utf8(output.stdout)?;
-    let diagnostics: Vec<Diagnostic> = serde_json::from_str(&stdout)?;
-    if json {
-        println!("{}", serde_json::to_string_pretty(&diagnostics)?);
-    } else {
-        print!("{}", render(&diagnostics));
-    }
-    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
-        return Err(Rejected.into());
-    }
-    Ok(())
+    Ok(serde_json::from_str(&stdout)?)
 }
 
 /// Human-readable report: one block per diagnostic, then a summary line.
@@ -262,6 +317,33 @@ fn render(diagnostics: &[Diagnostic]) -> String {
         n => format!("{n} errors\n"),
     };
     out
+}
+
+fn grammar(start: &str, flags: &[&str]) -> Result<()> {
+    use qed_model::grammar::{self, Start};
+    let start = match start {
+        "model" => Start::Model,
+        "patch" => Start::Patch,
+        other => return Err(format!("unknown start symbol {other:?}: use model or patch").into()),
+    };
+    let (mut format, mut vocabulary) = ("ebnf", None);
+    let mut rest = flags.iter();
+    while let Some(flag) = rest.next() {
+        match (*flag, rest.next()) {
+            ("--format", Some(f)) => format = f,
+            ("--vocabulary", Some(file)) => vocabulary = Some(load_model(file)?),
+            _ => return Err(format!("unexpected argument {flag:?}").into()),
+        }
+    }
+    let rules = grammar::rules(start, vocabulary.as_ref());
+    let text = match format {
+        "ebnf" => grammar::ebnf(&rules),
+        "gbnf" => grammar::gbnf(&rules),
+        "lark" => grammar::lark(&rules),
+        other => return Err(format!("unknown format {other:?}: use ebnf, gbnf or lark").into()),
+    };
+    print!("{text}");
+    Ok(())
 }
 
 #[cfg(test)]

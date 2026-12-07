@@ -7,6 +7,8 @@
 | `qed fmt --check FILE…` | Fail if a model is not canonical (use in CI) |
 | `qed gen PROFILE [--check]` | Run the profile's cartridges (`profiles/PROFILE.toml`). `--check` fails if the committed output differs. Today: `self` |
 | `qed check FILE [--json]` | Run the Lean verification gate on a model (`.tuml` or IR JSON) and print every problem with a fix hint. Exit 1 if there is an error. Finds the gate in `$QED_CHECK`, `lean/.lake/build/bin/qed-check`, or on `PATH` |
+| `qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json]` | Apply a [patch](patches.md), run the gate, and rewrite the model in canonical form only if the gate passes. `--dry-run` prints the result instead |
+| `qed grammar model\|patch [--format ebnf\|gbnf\|lark] [--vocabulary MODEL.tuml]` | Print the grammar for grammar-constrained decoding. With a vocabulary, the targets of a patch must be the model's names |
 | `qed schema` | Print the JSON Schema of the IR |
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |
 | `qed ir check-fmt FILE…` | Fail if an IR JSON file is not canonical |
@@ -16,6 +18,5 @@
 
 Exit codes: 0 success, 1 failure, 2 usage error.
 
-Planned: `qed apply PATCH`, `qed render`, `qed gen --profile P`,
-`qed grammar export --format gbnf|lark|ebnf [--vocabulary MODEL]`,
-`qed vocabulary CLASS`.
+Planned: `qed render`, `qed fmt` for patches, `qed explain` (paraphrase a rule
+with every group made explicit).

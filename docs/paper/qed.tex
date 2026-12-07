@@ -222,6 +222,33 @@ Design rules:
 \todo{Grammar size; comparison with NRL, ACE and Alf; comprehension study with
 non-developers.}
 
+\subsection{Patches}
+
+The LLM never rewrites a model; it writes a \emph{patch} in the same language.
+A patch names the model and the version it was written against, then lists
+operations: \texttt{Add:} with ordinary declarations (merged into existing
+elements of the same name), \texttt{Replace:} (in place), and \texttt{Remove}
+with targets written as in the model, for example a transition as its
+sentence \emph{on cancel, Placed becomes Cancelled}. A patch is applied to the
+syntax tree, the whole model is resolved again and the gate is run; the model
+file is rewritten, in canonical form, only if every step succeeds. When a
+target does not exist, the error lists the existing ones, so that a repair
+needs no further round trip.
+
+\subsection{Grammars for constrained decoding}
+
+The grammar is defined once, as data in Rust, and exported as EBNF (for
+prompts), GBNF (token masking on open-weights models) and Lark (Earley parsing
+and hosted CFG decoding). The exports over-approximate the parser, which stays
+normative. Following the evidence that constraining identifiers to those in
+scope matters more than the context-free grammar alone~\citep{grammarprompting,typeconstrained},
+a \emph{vocabulary-aware} export specialises the patch grammar to one model:
+the header must name the model and its current version, and every removal or
+replacement target is a choice among the model's own elements (attributes per
+class, states and transitions per state machine, rules, enumeration values).
+Continuous integration parses every model, patch and documentation example
+with the Lark export and checks that out-of-vocabulary targets are rejected.
+
 \section{Verification gate}
 
 The gate is a Lean~4 program that decodes the canonical IR and returns a list

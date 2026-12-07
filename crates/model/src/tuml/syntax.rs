@@ -63,6 +63,54 @@ pub enum Decl {
     },
 }
 
+/// A patch: changes to one model, written in the same language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Patch {
+    pub model: Ident,
+    pub version: i64,
+    pub ops: Vec<Op>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    /// `Add:` declarations; merged into existing elements of the same name.
+    Add(Vec<Decl>),
+    /// `Replace:` declarations; each replaces the existing element of the same name.
+    Replace(Vec<Decl>),
+    /// `Remove Customer.`: a class (with its rules and state machine), an
+    /// enumeration or an association.
+    RemoveElement(Ident),
+    /// `Remove from an Order:` / `Remove from a Currency:` followed by items.
+    RemoveFromType { ty: Ident, items: Vec<TypeItem> },
+    /// `Remove from state machine Lifecycle for an Order:` followed by items.
+    RemoveFromMachine {
+        machine: Ident,
+        context: Ident,
+        items: Vec<MachineItem>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeItem {
+    Attribute(Name),
+    Rule(String, Pos),
+    Literal(Ident),
+    StateMachine(Ident),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MachineItem {
+    /// A state, together with every transition into or out of it.
+    State(Ident),
+    /// A transition, written as in the model without condition and effects.
+    Transition {
+        event: Name,
+        source: Ident,
+        target: Ident,
+        pos: Pos,
+    },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mult {
     One,
@@ -140,6 +188,10 @@ pub enum Expr {
 
 pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
     Parser { tokens, i: 0 }.document()
+}
+
+pub fn parse_patch(tokens: &[Token]) -> Result<Patch, Error> {
+    Parser { tokens, i: 0 }.patch()
 }
 
 struct Parser<'t> {
@@ -266,14 +318,7 @@ impl<'t> Parser<'t> {
         let name = self.upper("a model name")?;
         self.punct(Tok::Comma)?;
         self.word("version")?;
-        let version = match self.peek().clone() {
-            Tok::Number(n) if !n.contains('.') => {
-                self.bump();
-                n.parse()
-                    .map_err(|_| Error::at(name.pos, "version number too large"))?
-            }
-            _ => return self.error("a whole version number"),
-        };
+        let version = self.version(&name)?;
         self.punct(Tok::Period)?;
         let mut decls = Vec::new();
         while *self.peek() != Tok::Eof {
@@ -286,13 +331,160 @@ impl<'t> Parser<'t> {
         })
     }
 
+    fn version(&mut self, after: &Ident) -> Result<i64, Error> {
+        match self.peek().clone() {
+            Tok::Number(n) if !n.contains('.') => {
+                self.bump();
+                n.parse()
+                    .map_err(|_| Error::at(after.pos, "version number too large"))
+            }
+            _ => self.error("a whole version number"),
+        }
+    }
+
+    fn patch(&mut self) -> Result<Patch, Error> {
+        self.word("Patch")?;
+        self.word("for")?;
+        let model = self.upper("a model name")?;
+        self.punct(Tok::Comma)?;
+        self.word("version")?;
+        let version = self.version(&model)?;
+        self.punct(Tok::Period)?;
+        let mut ops = Vec::new();
+        while *self.peek() != Tok::Eof {
+            ops.push(self.operation()?);
+        }
+        if ops.is_empty() {
+            return self.error("\"Add:\", \"Replace:\" or \"Remove\"");
+        }
+        Ok(Patch {
+            model,
+            version,
+            ops,
+        })
+    }
+
+    fn starts_declaration(&self) -> bool {
+        ["A", "An", "Rule", "State", "Association"]
+            .iter()
+            .any(|w| self.is_word(w))
+    }
+
+    fn declarations(&mut self) -> Result<Vec<Decl>, Error> {
+        self.punct(Tok::Colon)?;
+        let mut decls = vec![self.declaration_in(false)?];
+        while self.starts_declaration() {
+            decls.push(self.declaration_in(false)?);
+        }
+        Ok(decls)
+    }
+
+    fn operation(&mut self) -> Result<Op, Error> {
+        if self.eat_word("Add") {
+            return Ok(Op::Add(self.declarations()?));
+        }
+        if self.eat_word("Replace") {
+            return Ok(Op::Replace(self.declarations()?));
+        }
+        if !self.eat_word("Remove") {
+            return self.error("\"Add:\", \"Replace:\" or \"Remove\"");
+        }
+        if !self.eat_word("from") {
+            let name = self.upper("the name of a class, enumeration or association")?;
+            self.punct(Tok::Period)?;
+            return Ok(Op::RemoveElement(name));
+        }
+        if self.eat_word("state") {
+            self.word("machine")?;
+            let machine = self.upper("a state machine name")?;
+            self.word("for")?;
+            self.lower_article()?;
+            let context = self.upper("a type name")?;
+            self.punct(Tok::Colon)?;
+            let mut items = Vec::new();
+            loop {
+                self.punct(Tok::Dash)?;
+                items.push(self.machine_item()?);
+                if *self.peek() != Tok::Dash {
+                    break;
+                }
+            }
+            return Ok(Op::RemoveFromMachine {
+                machine,
+                context,
+                items,
+            });
+        }
+        self.lower_article()?;
+        let ty = self.upper("a type name")?;
+        self.punct(Tok::Colon)?;
+        let mut items = Vec::new();
+        loop {
+            self.punct(Tok::Dash)?;
+            items.push(self.type_item()?);
+            if *self.peek() != Tok::Dash {
+                break;
+            }
+        }
+        Ok(Op::RemoveFromType { ty, items })
+    }
+
+    fn type_item(&mut self) -> Result<TypeItem, Error> {
+        if self.eat_word("Rule") {
+            let pos = self.pos();
+            return match self.peek().clone() {
+                Tok::Str(s) => {
+                    self.bump();
+                    Ok(TypeItem::Rule(s, pos))
+                }
+                _ => self.error("the rule name in quotes"),
+            };
+        }
+        if self.is_word("State") && self.is_word_at(1, "machine") {
+            self.bump();
+            self.bump();
+            return Ok(TypeItem::StateMachine(self.upper("a state machine name")?));
+        }
+        if matches!(self.peek(), Tok::Word(w) if is_upper(w)) {
+            return Ok(TypeItem::Literal(self.upper("an enumeration value")?));
+        }
+        Ok(TypeItem::Attribute(self.name(
+            "an attribute name, \"Rule\" \"name\", \"State machine\" Name or an enumeration value",
+        )?))
+    }
+
+    fn machine_item(&mut self) -> Result<MachineItem, Error> {
+        if self.eat_word("state") {
+            return Ok(MachineItem::State(self.upper("a state name")?));
+        }
+        let pos = self.pos();
+        self.word("on")?;
+        let event = self.name("an event name")?;
+        self.punct(Tok::Comma)?;
+        let source = self.upper("a state name")?;
+        self.word("becomes")?;
+        let target = self.upper("a state name")?;
+        Ok(MachineItem::Transition {
+            event,
+            source,
+            target,
+            pos,
+        })
+    }
+
     fn declaration(&mut self) -> Result<Decl, Error> {
+        self.declaration_in(true)
+    }
+
+    /// `full`: a complete declaration as in a model. In a patch (`full` false),
+    /// a state machine may omit its states line when only transitions are added.
+    fn declaration_in(&mut self, full: bool) -> Result<Decl, Error> {
         if self.is_word("A") || self.is_word("An") {
             self.enum_or_class()
         } else if self.is_word("Rule") {
             self.rule()
         } else if self.is_word("State") {
-            self.statemachine()
+            self.statemachine(full)
         } else if self.is_word("Association") {
             self.association()
         } else {
@@ -461,7 +653,7 @@ impl<'t> Parser<'t> {
         })
     }
 
-    fn statemachine(&mut self) -> Result<Decl, Error> {
+    fn statemachine(&mut self, full: bool) -> Result<Decl, Error> {
         self.word("State")?;
         self.word("machine")?;
         let name = self.upper("a state machine name")?;
@@ -469,13 +661,16 @@ impl<'t> Parser<'t> {
         self.lower_article()?;
         let context = self.upper("a type name")?;
         self.punct(Tok::Colon)?;
-        self.punct(Tok::Dash)?;
-        self.word("states")?;
-        self.punct(Tok::Colon)?;
-        let mut states = vec![self.state()?];
-        while *self.peek() == Tok::Comma {
-            self.bump();
+        let mut states = Vec::new();
+        if full || (*self.peek() == Tok::Dash && self.is_word_at(1, "states")) {
+            self.punct(Tok::Dash)?;
+            self.word("states")?;
+            self.punct(Tok::Colon)?;
             states.push(self.state()?);
+            while *self.peek() == Tok::Comma {
+                self.bump();
+                states.push(self.state()?);
+            }
         }
         let mut transitions = Vec::new();
         while *self.peek() == Tok::Dash {

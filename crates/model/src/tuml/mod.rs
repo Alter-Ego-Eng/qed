@@ -7,6 +7,7 @@
 
 mod lexer;
 pub mod names;
+mod patch;
 mod print;
 mod resolve;
 mod syntax;
@@ -37,8 +38,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "line {}, column {}: {}",
-            self.pos.line, self.pos.column, self.message
+            "{}line {}, column {}: {}",
+            if self.pos.patch { "patch " } else { "" },
+            self.pos.line,
+            self.pos.column,
+            self.message
         )
     }
 }
@@ -50,6 +54,16 @@ pub fn parse(text: &str) -> Result<Model, Error> {
     let tokens = lexer::tokenize(text)?;
     let doc = syntax::parse(&tokens)?;
     resolve::resolve(&doc)
+}
+
+/// Apply a patch (`.tpatch` text) to a model (`.tuml` text) and resolve the
+/// result. Errors in the patch have `pos.patch` set; errors in the model that
+/// the patch causes (for example a rule that refers to a removed attribute)
+/// point into the model.
+pub fn apply(model_text: &str, patch_text: &str) -> Result<Model, Error> {
+    let doc = syntax::parse(&lexer::tokenize(model_text)?)?;
+    let patch = syntax::parse_patch(&lexer::tokenize_in(patch_text, true)?)?;
+    resolve::resolve(&patch::apply(doc, &patch)?)
 }
 
 /// Print an IR model in canonical `.tuml` form.

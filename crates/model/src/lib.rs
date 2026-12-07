@@ -8,6 +8,7 @@
 pub mod ir;
 
 pub mod canonical;
+pub mod grammar;
 pub mod tuml;
 
 /// Version of the IR exchange format, stored in `Model::ir_version`.

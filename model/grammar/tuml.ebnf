@@ -83,3 +83,28 @@ factor        = NUMBER | STRING | "true" | "false"
               | UPPER                           (* an enumeration value, e.g. EUR *)
               | "the" name                      (* an attribute, or a parameter of the event *)
               | "(" value ")" ;
+
+(* ---------------------------------------------------------------------------
+   Patches (.tpatch): changes to one model, in the same language.
+     Patch for Shop, version 1.
+     Add:
+       An Order has:
+         - discount: decimal
+     Remove from state machine Lifecycle for an Order:
+       - on cancel, Placed becomes Cancelled
+   "Add" extends elements that already exist; "Replace" replaces them in place.
+   Exported for constrained decoding by `qed grammar patch`. *)
+
+patch         = "Patch" "for" UPPER "," "version" NUMBER "." operation { operation } ;
+operation     = "Add" ":" patchdecl { patchdecl }
+              | "Replace" ":" declaration { declaration }
+              | "Remove" UPPER "."                                  (* a class, enumeration or association *)
+              | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
+              | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
+                  machineitem { machineitem } ;
+patchdecl     = enumeration | class | rule | association
+              | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
+                (* the states line may be left out when only transitions are added *)
+typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;
+                (* a rule, the state machine, an enumeration value, or an attribute *)
+machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;

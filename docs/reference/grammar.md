@@ -9,7 +9,34 @@ It is the contract for LLMs (constrained decoding) and for people.
 - Context-sensitive checks (unknown names, plural `references`, one initial state)
   produce errors with a line and a column, never a different parse.
 
-Planned: exports in GBNF (llama.cpp), Lark (OpenAI custom tools, LLGuidance) and
-JSON-Schema patch forms, including per-request grammars that allow only the
-model's existing names. A conformance test will check that the EBNF and the
-parser accept the same sentences.
+## Patches
+
+Patches (`.tpatch`, see the [patch guide](../guide/patches.md)) reuse the
+declarations of the model language; their productions are at the end of
+`tuml.ebnf`.
+
+## Exports for constrained decoding
+
+`qed grammar model|patch --format ebnf|gbnf|lark` prints the grammar from a
+single definition in Rust (`crates/model/src/grammar.rs`):
+
+- **GBNF** for llama.cpp and compatible engines (token masking on open-weights
+  models). Spacing between tokens is optional.
+- **Lark** for Earley parsers and hosted CFG decoding. Whitespace is ignored.
+- **EBNF** for prompts ("grammar prompting") and people.
+
+The exports accept a superset of what the parser accepts: they leave spacing
+free and do not express the parser's two context rules (the bounded `(` scan
+and plural `references`). The parser stays normative; the exports prevent
+malformed output.
+
+**Vocabulary-aware grammars.** `--vocabulary MODEL.tuml` specialises the patch
+grammar to one model: the header must be `Patch for <model>, version <n>.`, and
+every removal and replacement target is a choice among the model's own
+elements: types, attributes per class, rules, states and transitions per state
+machine, enumeration values. Names introduced by `Add:` stay free.
+
+**Conformance.** CI parses every model, patch and documentation example with
+the Lark export and checks that malformed and out-of-vocabulary inputs are
+rejected (`scripts/check-grammar.py`). A JSON-Schema form of patches for hosted
+APIs without CFG support is planned.

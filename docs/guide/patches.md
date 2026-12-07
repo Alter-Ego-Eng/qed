@@ -1,0 +1,88 @@
+# Patches
+
+A patch is the only way an LLM changes a model, and the easiest way for a
+person to propose one. It is written in the same language as the model, in a
+`.tpatch` file:
+
+```tpatch
+Patch for Shop, version 1.
+
+Add:
+  An Order has:
+    - refunded amount: decimal
+
+  Rule "refund within payment" for an Order:
+    the refunded amount is at most the paid amount.
+
+  State machine Lifecycle for an Order:
+    - states: Refunded (final)
+    - on refund with amount (decimal), Paid becomes Refunded if the amount is at most the paid amount, then set the refunded amount to the amount
+
+Remove from state machine Lifecycle for an Order:
+  - on cancel, Placed becomes Cancelled
+```
+
+Apply it with:
+
+```sh
+qed apply shop.tuml refunds.tpatch            # rewrites shop.tuml if the gate passes
+qed apply shop.tuml refunds.tpatch --dry-run  # prints the result instead
+```
+
+`qed apply` parses the patch, applies it, resolves the whole model again and
+runs the Lean gate. **The model file is rewritten only if all of this
+succeeds**, in canonical form. Otherwise nothing changes and every problem is
+reported, as with `qed check`.
+
+## The header
+
+`Patch for Shop, version 1.` names the model and the version the patch was
+written against. qed refuses a patch for another model or another version, so a
+stale patch cannot be applied by mistake.
+
+## Operations
+
+Operations run in order. Each one is one of:
+
+| Operation | Effect |
+| --- | --- |
+| `Add:` followed by declarations | New elements are added. An element that already exists is **extended**: new values for an enumeration, new attributes for a class, new states and transitions for a state machine. Adding something that already exists is an error that points to `Replace:`. |
+| `Replace:` followed by declarations | Each declaration replaces the existing element of the same name, in place: a whole enumeration, class (its kind and attributes), rule, state machine or association. |
+| `Remove Customer.` | Removes a class (with its rules and state machine), an enumeration or an association. |
+| `Remove from an Order:` then items | Removes attributes (`- item count`), rules (`- Rule "non negative total"`) or the state machine (`- State machine Lifecycle`) of a class, or values of an enumeration (`- USD`). |
+| `Remove from state machine Lifecycle for an Order:` then items | Removes states (`- state Shipped`, together with its transitions) and transitions, written as in the model without condition and effects (`- on cancel, Placed becomes Cancelled`). |
+
+When only transitions are added to an existing state machine, the states line
+can be left out:
+
+```tpatch
+Patch for Shop, version 1.
+
+Add:
+  State machine Lifecycle for an Order:
+    - on reopen, Cancelled becomes Draft
+```
+
+## Errors
+
+Errors in a patch point into the patch (`patch line 4, column 5`). When a
+target does not exist, the message lists what does, so the next attempt can be
+right:
+
+```text
+qed: refunds.tpatch: patch line 4, column 5: Order has no attribute "itemcount"; its attributes are: total, item count, paid amount, currency
+```
+
+If the patch is well formed but breaks the model (for example, it removes an
+attribute that a rule still uses), the error points into the model. If the
+model is well formed but wrong (an unreachable state, a rule that is not a
+true/false condition), the gate reports it.
+
+## Grammar for constrained decoding
+
+`qed grammar patch --format gbnf|lark|ebnf` prints the patch grammar for an LLM
+engine that supports grammar-constrained decoding. With
+`--vocabulary shop.tuml`, the header must name the model and its version, and
+everything a patch removes or replaces must be an element of the model: the
+grammar itself rules out targets that do not exist. New names (in `Add:`) stay
+free. See the [command line](cli.md).

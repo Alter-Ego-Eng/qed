@@ -45,6 +45,10 @@ jobs:
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
       - name: Lean gate (no sorry, valid models pass, golden diagnostics)
         run: scripts/check-gate.sh
+      - name: Exported grammars accept every model, patch and example
+        run: |
+          python3 -m pip install --quiet lark==1.2.2
+          python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
       - name: Published IR schema is up to date

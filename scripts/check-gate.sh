@@ -24,4 +24,12 @@ for f in model/fixtures/gate/*.ir.json; do
     echo "FAIL (diagnostics differ): $f"; status=1
   fi
 done
+for p in model/patches/*.tpatch; do
+  expected=model/fixtures/$(basename "${p%.tpatch}").tuml
+  if QED_CHECK=$gate "$qed" apply model/domain/shop.tuml "$p" --dry-run | diff - "$expected" >/dev/null; then
+    echo "patch applies and passes the gate: $p"
+  else
+    echo "FAIL (patch): $p"; status=1
+  fi
+done
 exit $status

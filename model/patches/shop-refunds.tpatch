@@ -1,0 +1,15 @@
+Patch for Shop, version 1.
+
+Add:
+  An Order has:
+    - refunded amount: decimal
+
+  Rule "refund within payment" for an Order:
+    the refunded amount is at most the paid amount.
+
+  State machine Lifecycle for an Order:
+    - states: Refunded (final)
+    - on refund with amount (decimal), Paid becomes Refunded if the amount is at most the paid amount, then set the refunded amount to the amount
+
+Remove from state machine Lifecycle for an Order:
+  - on cancel, Placed becomes Cancelled
