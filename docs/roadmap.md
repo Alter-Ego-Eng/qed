@@ -10,8 +10,19 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 3 | Lean gate: specifications, checks, soundness proofs | done (16 rules; more per domain pack) |
 | 4 | `self` cartridge; fixed point against the seed | done |
 | 5 | Patches in the same language; grammar export | done (patch `fmt` and JSON-Schema form planned) |
-| 6 | Mermaid diagrams, IR diff, Markdown diagnostics | |
+| 5b | Descriptions on every element; `qed context` detail levels | done (parameters with operations) |
+| 6 | Mermaid diagrams (descriptions as tooltips), IR diff, Markdown diagnostics | |
 | 7 | MDA lowering for `local` and `cloud` | |
 | 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | |
 | 9 | `qed apply` end to end; adapters; golden tests | |
 | 10 | Packaging, documentation site, benchmarks | ongoing |
+
+## The model is the whole context
+
+The model, together with the other MDA documents (requirements, platform
+settings, descriptions), must hold everything an LLM knows about a project.
+`qed context` is the single entry point that builds that context, at three
+levels of detail. Planned additions:
+- requirements as model elements, traced to the elements that satisfy them;
+- the profile and platform settings of the target;
+- slices: only the elements a change touches, plus their neighbours.

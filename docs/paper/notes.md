@@ -61,6 +61,8 @@ that qed can fill:
 | 2026-12-07 | One grammar definition in Rust, exported as EBNF/GBNF/Lark; vocabulary mode restricts removal and replacement targets | Research: identifiers in scope matter more than the CFG alone (Wang et al.; Agrawal et al.) |
 | 2026-12-07 | Markdown presentation is layout in the lexer (not a text pre-pass, not the generators); strict errors for markers inside words or unbalanced; free heading titles rejected | LLMs write Markdown naturally; positions stay exact; nothing can leak into names; `qed fmt` must never drop content a person wrote |
 | 2026-12-07 | Gate rule `S.Identifier` | Defence in depth: IR from other tools cannot carry markup into generated names |
+| 2026-12-07 | Descriptions on every element as `>` lines, verbatim Markdown, a black box for the gate and generators (comments, SQL `COMMENT`, tooltips) through escaping helpers | UML comments; being readable by people is a goal; free text must never inject code into targets |
+| 2026-12-07 | `qed context --detail structure\|summary\|full` | The model (plus requirements and platform settings later) is the whole LLM context; fewer tokens when descriptions are not needed |
 | 2026-12-07 | qed is stricter than UML on conflicting transitions (UML 2.5.1 §14.2.3.9.3 leaves the choice open) | Generated code must not depend on an arbitrary choice |
 
 ## Experiments to run
@@ -73,4 +75,5 @@ that qed can fill:
 - gate latency per round (`qed check` wall time) versus model size
 - completeness of the gate: prove or test that each checker reports whenever its specification fails (property tests on random IR)
 - patch versus full regeneration on change tasks
+- context detail levels: success rate and tokens with `structure`, `summary` and `full` contexts on the same tasks
 - non-developer reading study: answer questions from the `.tuml` model and diagrams

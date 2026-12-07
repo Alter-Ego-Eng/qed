@@ -19,6 +19,12 @@
     "Association": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "ends": {
           "items": {
             "$ref": "#/$defs/AssociationEnd"
@@ -42,6 +48,12 @@
     "AssociationEnd": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -72,7 +84,14 @@
     },
     "Attribute": {
       "additionalProperties": false,
+      "description": "A property of a class: a value, or a reference to another class.",
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -126,6 +145,12 @@
           },
           "type": "array"
         },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -167,6 +192,12 @@
     "Enum": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -190,6 +221,12 @@
     "EnumLiteral": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -223,6 +260,7 @@
       "type": "object"
     },
     "Expr": {
+      "description": "A side-effect-free expression of the bounded action language.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -431,6 +469,12 @@
     "Invariant": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "expr": {
           "$ref": "#/$defs/Expr"
         },
@@ -497,6 +541,12 @@
     "State": {
       "additionalProperties": false,
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "final": {
           "type": "boolean"
         },
@@ -516,11 +566,19 @@
     },
     "StateMachine": {
       "additionalProperties": false,
+      "description": "The behaviour of a class: states and the events that move between them.",
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
         "initial": {
+          "description": "The state a new object starts in.",
           "type": "string"
         },
         "name": {
@@ -550,7 +608,14 @@
     },
     "Transition": {
       "additionalProperties": false,
+      "description": "A change of state on an event, optionally guarded, with effects.",
       "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "effect": {
           "items": {
             "$ref": "#/$defs/Assignment"
@@ -568,7 +633,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "A boolean condition; the transition happens only when it holds."
         },
         "id": {
           "type": "string"
@@ -590,6 +656,7 @@
       "type": "object"
     },
     "TypeRef": {
+      "description": "The type of an attribute or parameter.",
       "oneOf": [
         {
           "additionalProperties": false,
@@ -667,6 +734,7 @@
   "$id": "https://qed.dev/schema/ir/v1.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "description": "A whole model: one package of enumerations, classes and associations.",
   "properties": {
     "associations": {
       "items": {
@@ -680,6 +748,12 @@
       },
       "type": "array"
     },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "enums": {
       "items": {
         "$ref": "#/$defs/Enum"
@@ -687,6 +761,7 @@
       "type": "array"
     },
     "irVersion": {
+      "description": "Version of the IR format, not of the model.",
       "format": "int64",
       "type": "integer"
     },
@@ -694,6 +769,7 @@
       "type": "string"
     },
     "version": {
+      "description": "The model version; patches name it.",
       "format": "int64",
       "type": "integer"
     }

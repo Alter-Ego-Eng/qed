@@ -55,37 +55,95 @@ fn article(name: &str, capital: bool) -> &'static str {
     }
 }
 
+/// How much of each description to print.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    /// No descriptions: the structure only.
+    Structure,
+    /// The first sentence (or first line) of each description.
+    Summary,
+    /// Descriptions in full. This is the canonical form.
+    Full,
+}
+
 pub fn print(model: &Model) -> Result<String> {
-    let mut blocks: Vec<String> = vec![format!(
-        "Model {}, version {}.\n",
-        model.name, model.version
-    )];
+    print_with(model, Detail::Full)
+}
+
+/// The first sentence of a description, or its first line if shorter.
+fn summary(text: &str) -> String {
+    let line = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+    let line = line.trim_start_matches('#').trim();
+    match line.find(". ") {
+        Some(i) => line[..=i].to_string(),
+        None => line.to_string(),
+    }
+}
+
+/// Description lines, each prefixed with `indent` and `> `.
+fn desc(out: &mut String, text: &Option<String>, indent: &str, detail: Detail) {
+    let Some(text) = text else { return };
+    let text = match detail {
+        Detail::Structure => return,
+        Detail::Summary => summary(text),
+        Detail::Full => text.clone(),
+    };
+    for line in text.lines() {
+        if line.is_empty() {
+            out.push_str(&format!("{indent}>\n"));
+        } else {
+            out.push_str(&format!("{indent}> {line}\n"));
+        }
+    }
+}
+
+pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
+    let mut head = format!("Model {}, version {}.\n", model.name, model.version);
+    desc(&mut head, &model.description, "", detail);
+    let mut blocks: Vec<String> = vec![head];
     for e in &model.enums {
-        let lits: Vec<&str> = e.literals.iter().map(|l| l.name.as_str()).collect();
-        blocks.push(format!(
-            "{} {} is one of: {}.\n",
-            article(&e.name, true),
-            e.name,
-            lits.join(", ")
-        ));
+        let long =
+            detail != Detail::Structure && e.literals.iter().any(|l| l.description.is_some());
+        let mut s;
+        if long {
+            s = format!("{} {} is one of:\n", article(&e.name, true), e.name);
+            desc(&mut s, &e.description, "", detail);
+            for l in &e.literals {
+                s.push_str(&format!("  - {}\n", l.name));
+                desc(&mut s, &l.description, "    ", detail);
+            }
+        } else {
+            let lits: Vec<&str> = e.literals.iter().map(|l| l.name.as_str()).collect();
+            s = format!(
+                "{} {} is one of: {}.\n",
+                article(&e.name, true),
+                e.name,
+                lits.join(", ")
+            );
+            desc(&mut s, &e.description, "", detail);
+        }
+        blocks.push(s);
     }
     for c in &model.classes {
-        blocks.push(class(c)?);
+        blocks.push(class(c, detail)?);
         for inv in &c.invariants {
-            blocks.push(format!(
+            let mut s = format!(
                 "Rule \"{}\" for {} {}:\n  {}.\n",
                 words(&inv.name),
                 article(&c.name, false),
                 c.name,
                 condition(&inv.id, &inv.expr)?
-            ));
+            );
+            desc(&mut s, &inv.description, "", detail);
+            blocks.push(s);
         }
         if let Some(sm) = &c.statemachine {
-            blocks.push(statemachine(c, sm)?);
+            blocks.push(statemachine(c, sm, detail)?);
         }
     }
     for a in &model.associations {
         let mut s = format!("Association {}:\n", a.name);
+        desc(&mut s, &a.description, "", detail);
         for end in &a.ends {
             s.push_str(&format!(
                 "  - {}: {}{}\n",
@@ -93,13 +151,14 @@ pub fn print(model: &Model) -> Result<String> {
                 mult(&end.id, &end.multiplicity)?,
                 end.participant
             ));
+            desc(&mut s, &end.description, "    ", detail);
         }
         blocks.push(s);
     }
     Ok(blocks.join("\n"))
 }
 
-fn class(c: &Class) -> Result<String> {
+fn class(c: &Class, detail: Detail) -> Result<String> {
     let mut s = format!("{} {} ", article(&c.name, true), c.name);
     match (&c.superclass, c.r#abstract) {
         (None, false) => {
@@ -122,8 +181,10 @@ fn class(c: &Class) -> Result<String> {
             " and has:\n"
         });
     }
+    desc(&mut s, &c.description, "", detail);
     for a in &c.attrs {
         s.push_str(&format!("  - {}: {}\n", words(&a.name), attr_type(a)?));
+        desc(&mut s, &a.description, "    ", detail);
     }
     Ok(s)
 }
@@ -167,13 +228,14 @@ fn attr_type(a: &Attribute) -> Result<String> {
     Ok(format!("{m}{reference}{}", type_name(&a.r#type)))
 }
 
-fn statemachine(c: &Class, sm: &StateMachine) -> Result<String> {
+fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> {
     let mut s = format!(
         "State machine {} for {} {}:\n",
         sm.name,
         article(&c.name, false),
         c.name
     );
+    desc(&mut s, &sm.description, "", detail);
     let states: Vec<String> = sm
         .states
         .iter()
@@ -188,7 +250,15 @@ fn statemachine(c: &Class, sm: &StateMachine) -> Result<String> {
             format!("{}{marker}", st.name)
         })
         .collect();
-    s.push_str(&format!("  - states: {}\n", states.join(", ")));
+    if detail != Detail::Structure && sm.states.iter().any(|st| st.description.is_some()) {
+        s.push_str("  - states:\n");
+        for (line, st) in states.iter().zip(&sm.states) {
+            s.push_str(&format!("    - {line}\n"));
+            desc(&mut s, &st.description, "      ", detail);
+        }
+    } else {
+        s.push_str(&format!("  - states: {}\n", states.join(", ")));
+    }
     for t in &sm.transitions {
         let mut line = format!("  - on {}", words(&t.event.name));
         if !t.event.params.is_empty() {
@@ -224,6 +294,7 @@ fn statemachine(c: &Class, sm: &StateMachine) -> Result<String> {
         }
         s.push_str(&line);
         s.push('\n');
+        desc(&mut s, &t.description, "    ", detail);
     }
     Ok(s)
 }

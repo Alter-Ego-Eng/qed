@@ -133,17 +133,27 @@ fn find_machine(doc: &Document, machine: &Ident, context: &Ident) -> Result<usiz
 
 fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
     match d {
-        Decl::Enum { name, literals } => match find_top(doc, &name.text) {
+        Decl::Enum {
+            name,
+            literals,
+            description,
+        } => match find_top(doc, &name.text) {
             None => doc.decls.push(d.clone()),
             Some(i) => {
-                let Decl::Enum { literals: old, .. } = &mut doc.decls[i] else {
+                let Decl::Enum {
+                    literals: old,
+                    description: old_description,
+                    ..
+                } = &mut doc.decls[i]
+                else {
                     return Err(already(name, &doc.decls[i]));
                 };
+                describe(old_description, description, name)?;
                 for l in literals {
-                    if old.iter().any(|o| o.text == l.text) {
+                    if old.iter().any(|o| o.name.text == l.name.text) {
                         return Err(Error::at(
-                            l.pos,
-                            format!("{} is already a value of {}", l.text, name.text),
+                            l.name.pos,
+                            format!("{} is already a value of {}", l.name.text, name.text),
                         ));
                     }
                     old.push(l.clone());
@@ -155,6 +165,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             is_abstract,
             superclass,
             attrs,
+            description,
         } => match find_top(doc, &name.text) {
             None => doc.decls.push(d.clone()),
             Some(i) => {
@@ -162,11 +173,13 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                     is_abstract: old_abstract,
                     superclass: old_super,
                     attrs: old,
+                    description: old_description,
                     ..
                 } = &mut doc.decls[i]
                 else {
                     return Err(already(name, &doc.decls[i]));
                 };
+                describe(old_description, description, name)?;
                 let same_super =
                     superclass.as_ref().map(|s| &s.text) == old_super.as_ref().map(|s| &s.text);
                 let kind_given = *is_abstract || superclass.is_some();
@@ -219,6 +232,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             context,
             states,
             transitions,
+            description,
         } => match find_machine_of(doc, &context.text) {
             None => {
                 if states.is_empty() {
@@ -237,11 +251,15 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                     name: old_name,
                     states: old_states,
                     transitions: old_transitions,
+                    description: old_description,
                     ..
                 } = &mut doc.decls[i]
                 else {
                     unreachable!()
                 };
+                if old_name.text == name.text {
+                    describe(old_description, description, name)?;
+                }
                 if old_name.text != name.text {
                     return Err(Error::at(
                         name.pos,
@@ -297,6 +315,24 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// `Add:` on an existing element may give it a description it does not have yet.
+fn describe(old: &mut Option<String>, new: &Option<String>, name: &Ident) -> Result<(), Error> {
+    match (old.as_ref(), new) {
+        (_, None) => Ok(()),
+        (None, Some(text)) => {
+            *old = Some(text.clone());
+            Ok(())
+        }
+        (Some(_), Some(_)) => Err(Error::at(
+            name.pos,
+            format!(
+                "{} already has a description; use \"Replace:\" to change it",
+                name.text
+            ),
+        )),
+    }
 }
 
 fn already(name: &Ident, existing: &Decl) -> Error {
@@ -429,8 +465,8 @@ fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(
             attrs.remove(k);
         }
         (TypeItem::Literal(l), Decl::Enum { literals, .. }) => {
-            let Some(k) = literals.iter().position(|o| o.text == l.text) else {
-                let names = literals.iter().map(|o| o.text.clone());
+            let Some(k) = literals.iter().position(|o| o.name.text == l.text) else {
+                let names = literals.iter().map(|o| o.name.text.clone());
                 return Err(Error::at(
                     l.pos,
                     format!(

@@ -63,6 +63,15 @@ Add:
     - on reopen, Cancelled becomes Draft
 ```
 
+## Descriptions in patches
+
+Descriptions (`>` lines, see [the language](language.md#descriptions)) travel
+with the elements they describe:
+- `Add:` on a new element adds it with its descriptions.
+- `Add:` on an existing element gives it a description only if it has none.
+  If it already has one, the patch is rejected; use `Replace:` to change it.
+- `Replace:` replaces the element and its description together.
+
 ## Errors
 
 Errors in a patch point into the patch (`patch line 4, column 5`). When a

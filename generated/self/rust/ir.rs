@@ -52,15 +52,19 @@ pub enum Severity {
     Warning,
 }
 
+/// A whole model: one package of enumerations, classes and associations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Model {
+    /// Version of the IR format, not of the model.
     pub ir_version: i64,
     pub name: String,
+    /// The model version; patches name it.
     pub version: i64,
     pub enums: Vec<Enum>,
     pub classes: Vec<Class>,
     pub associations: Vec<Association>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -69,6 +73,7 @@ pub struct Enum {
     pub id: Id,
     pub name: String,
     pub literals: Vec<EnumLiteral>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -76,6 +81,7 @@ pub struct Enum {
 pub struct EnumLiteral {
     pub id: Id,
     pub name: String,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -88,6 +94,7 @@ pub struct Class {
     pub attrs: Vec<Attribute>,
     pub invariants: Vec<Invariant>,
     pub statemachine: Option<StateMachine>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -97,6 +104,7 @@ pub struct Multiplicity {
     pub upper: Option<i64>,
 }
 
+/// A property of a class: a value, or a reference to another class.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Attribute {
@@ -105,8 +113,10 @@ pub struct Attribute {
     pub kind: AttrKind,
     pub r#type: TypeRef,
     pub multiplicity: Multiplicity,
+    pub description: Option<String>,
 }
 
+/// The type of an attribute or parameter.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum TypeRef {
@@ -121,6 +131,7 @@ pub struct Association {
     pub id: Id,
     pub name: String,
     pub ends: Vec<AssociationEnd>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -130,6 +141,7 @@ pub struct AssociationEnd {
     pub name: String,
     pub participant: Id,
     pub multiplicity: Multiplicity,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -138,16 +150,20 @@ pub struct Invariant {
     pub id: Id,
     pub name: String,
     pub expr: Expr,
+    pub description: Option<String>,
 }
 
+/// The behaviour of a class: states and the events that move between them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StateMachine {
     pub id: Id,
     pub name: String,
+    /// The state a new object starts in.
     pub initial: Id,
     pub states: Vec<State>,
     pub transitions: Vec<Transition>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -156,8 +172,10 @@ pub struct State {
     pub id: Id,
     pub name: String,
     pub r#final: bool,
+    pub description: Option<String>,
 }
 
+/// A change of state on an event, optionally guarded, with effects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Transition {
@@ -165,8 +183,10 @@ pub struct Transition {
     pub source: Id,
     pub target: Id,
     pub event: Event,
+    /// A boolean condition; the transition happens only when it holds.
     pub guard: Option<Expr>,
     pub effect: Vec<Assignment>,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -190,6 +210,7 @@ pub struct Assignment {
     pub value: Expr,
 }
 
+/// A side-effect-free expression of the bounded action language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum Expr {
@@ -225,6 +246,7 @@ pub enum Expr {
     },
 }
 
+/// A gate finding, phrased with model words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Diagnostic {

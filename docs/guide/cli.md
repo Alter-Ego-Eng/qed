@@ -8,6 +8,7 @@
 | `qed gen PROFILE [--check]` | Run the profile's cartridges (`profiles/PROFILE.toml`). `--check` fails if the committed output differs. Today: `self` |
 | `qed check FILE [--json]` | Run the Lean verification gate on a model (`.tuml` or IR JSON) and print every problem with a fix hint. Exit 1 if there is an error. Finds the gate in `$QED_CHECK`, `lean/.lake/build/bin/qed-check`, or on `PATH` |
 | `qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json]` | Apply a [patch](patches.md), run the gate, and rewrite the model in canonical form only if the gate passes. `--dry-run` prints the result instead |
+| `qed context MODEL.tuml [--detail structure\|summary\|full]` | Print the model as an LLM should see it: `structure` drops descriptions, `summary` keeps the first sentence of each, `full` (the default) keeps them whole. The output is still a valid model |
 | `qed grammar model\|patch [--format ebnf\|gbnf\|lark] [--vocabulary MODEL.tuml]` | Print the grammar for grammar-constrained decoding. With a vocabulary, the targets of a patch must be the model's names |
 | `qed schema` | Print the JSON Schema of the IR |
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |

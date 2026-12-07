@@ -7,6 +7,9 @@
 //! refer to the original text. Strictness: markers inside a word, unbalanced
 //! markers and stray markers are errors, never guesses. Text in quotes is
 //! taken literally. `qed fmt` prints the canonical form, without markup.
+//!
+//! Descriptions are the exception: consecutive lines that start with `>` form
+//! one `Description` token whose text is kept verbatim (Markdown included).
 
 use super::Error;
 
@@ -21,6 +24,9 @@ pub enum Tok {
     LParen,
     RParen,
     Dash,
+    /// A description: consecutive lines starting with `>`, without the `>`
+    /// and one following space. Raw Markdown, never interpreted.
+    Description(String),
     Eof,
 }
 
@@ -67,6 +73,25 @@ pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
                     format!("\"{m}\" is not closed on this line"),
                 ));
             }
+        } else if line_start && c == '>' {
+            let (text, consumed, lines) = description(&chars, i);
+            if text.is_empty() {
+                return Err(Error::at(pos, "a description needs text after \">\""));
+            }
+            out.push(Token {
+                tok: Tok::Description(text),
+                pos,
+            });
+            i += consumed;
+            line += lines;
+            // `i` is now at the end of the last description line.
+            col = 1 + chars[..i]
+                .iter()
+                .rev()
+                .take_while(|&&ch| ch != '\n')
+                .count() as u32;
+            line_start = false;
+            continue;
         } else if !c.is_whitespace() {
             if let Some(skip) = markup(&chars, i, line_start, &mut open, pos)? {
                 if skip.bullet {
@@ -283,4 +308,45 @@ fn markup(
         len: n - i,
         bullet: false,
     }))
+}
+
+/// Read the description starting at `chars[i] == '>'`: the text, the number of
+/// characters consumed (up to the end of its last line, excluding the line
+/// break), and the number of line breaks crossed.
+fn description(chars: &[char], i: usize) -> (String, usize, u32) {
+    let mut lines: Vec<String> = Vec::new();
+    let mut k = i;
+    let mut breaks = 0;
+    loop {
+        // chars[k] == '>'
+        k += 1;
+        if chars.get(k) == Some(&' ') {
+            k += 1;
+        }
+        let start = k;
+        while k < chars.len() && chars[k] != '\n' {
+            k += 1;
+        }
+        let line: String = chars[start..k].iter().collect();
+        lines.push(line.trim_end().to_string());
+        // Continue if the next line starts (after spaces) with '>'.
+        let mut j = k + 1;
+        while j < chars.len() && (chars[j] == ' ' || chars[j] == '\t') {
+            j += 1;
+        }
+        if k < chars.len() && chars.get(j) == Some(&'>') {
+            k = j;
+            breaks += 1;
+        } else {
+            break;
+        }
+    }
+    while lines.last().is_some_and(String::is_empty) {
+        lines.pop();
+    }
+    let first = lines
+        .iter()
+        .position(|l| !l.is_empty())
+        .unwrap_or(lines.len());
+    (lines[first..].join("\n"), k - i, breaks)
 }

@@ -3,6 +3,8 @@
 //! registered explicitly in `qed-codegen` (no dynamic loading, so output stays
 //! deterministic and auditable).
 
+pub mod doc;
+
 use std::collections::BTreeMap;
 use std::fmt;
 

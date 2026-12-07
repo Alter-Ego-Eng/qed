@@ -118,8 +118,11 @@ impl<'m> Meta<'m> {
         const DERIVE: &str =
             "#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]\n";
         for e in &self.model.enums {
-            s.push_str(&format!("\n{DERIVE}pub enum {} {{\n", e.name));
+            s.push('\n');
+            s.push_str(&rust_doc(&e.description, ""));
+            s.push_str(&format!("{DERIVE}pub enum {} {{\n", e.name));
             for l in &e.literals {
+                s.push_str(&rust_doc(&l.description, "    "));
                 s.push_str(&format!("    {},\n", l.name));
             }
             s.push_str("}\n");
@@ -128,12 +131,14 @@ impl<'m> Meta<'m> {
             if self.is_variant(c) {
                 continue;
             }
+            s.push('\n');
+            s.push_str(&rust_doc(&c.description, ""));
             if c.r#abstract {
                 s.push_str(&format!(
-                    "\n{DERIVE}#[serde(rename_all_fields = \"camelCase\", deny_unknown_fields)]\npub enum {} {{\n",
+                    "{DERIVE}#[serde(rename_all_fields = \"camelCase\", deny_unknown_fields)]\npub enum {} {{\n",
                     c.name
                 ));
-                let rendered: Vec<(String, Vec<String>)> = self.variants[c.name.as_str()]
+                let rendered: Vec<(String, Vec<String>, String)> = self.variants[c.name.as_str()]
                     .iter()
                     .map(|v| {
                         let fields = self
@@ -147,7 +152,7 @@ impl<'m> Meta<'m> {
                                 )
                             })
                             .collect();
-                        (v.name.clone(), fields)
+                        (v.name.clone(), fields, rust_doc(&v.description, "    "))
                     })
                     .collect();
                 // rustfmt keeps struct variants on one line only when every
@@ -159,8 +164,9 @@ impl<'m> Meta<'m> {
                         format!("{name} {{ {} }}", fields.join(", "))
                     }
                 };
-                let compact = rendered.iter().all(|(n, f)| one_line(n, f).len() <= 35);
-                for (name, fields) in &rendered {
+                let compact = rendered.iter().all(|(n, f, _)| one_line(n, f).len() <= 35);
+                for (name, fields, doc) in &rendered {
+                    s.push_str(doc);
                     if compact || fields.is_empty() {
                         s.push_str(&format!("    {},\n", one_line(name, fields)));
                     } else {
@@ -174,10 +180,11 @@ impl<'m> Meta<'m> {
                 s.push_str("}\n");
             } else {
                 s.push_str(&format!(
-                    "\n{DERIVE}#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\npub struct {} {{\n",
+                    "{DERIVE}#[serde(rename_all = \"camelCase\", deny_unknown_fields)]\npub struct {} {{\n",
                     c.name
                 ));
                 for a in self.fields(c) {
+                    s.push_str(&rust_doc(&a.description, "    "));
                     s.push_str(&format!(
                         "    pub {}: {},\n",
                         rust_ident(&snake(&a.name)),
@@ -265,16 +272,22 @@ impl<'m> Meta<'m> {
              abbrev Decimal := String\n",
         );
         for e in &self.model.enums {
-            s.push_str(&format!("\ninductive {} where\n", e.name));
+            s.push('\n');
+            s.push_str(&lean_doc(&e.description, ""));
+            s.push_str(&format!("inductive {} where\n", e.name));
             for l in &e.literals {
+                s.push_str(&lean_doc(&l.description, "  "));
                 s.push_str(&format!("  | {}\n", l.name));
             }
             s.push_str(DERIVING);
         }
         for c in self.lean_order()? {
+            s.push('\n');
+            s.push_str(&lean_doc(&c.description, ""));
             if c.r#abstract {
-                s.push_str(&format!("\ninductive {} where\n", c.name));
+                s.push_str(&format!("inductive {} where\n", c.name));
                 for v in &self.variants[c.name.as_str()] {
+                    s.push_str(&lean_doc(&v.description, "  "));
                     s.push_str(&format!("  | {}", v.name));
                     for a in self.fields(v) {
                         s.push_str(&format!(" ({} : {})", a.name, lean_type(a)));
@@ -287,8 +300,9 @@ impl<'m> Meta<'m> {
                 }) {
                     return Err(unsupported(&c.id, "a concrete class that contains itself"));
                 }
-                s.push_str(&format!("\nstructure {} where\n", c.name));
+                s.push_str(&format!("structure {} where\n", c.name));
                 for a in self.fields(c) {
+                    s.push_str(&lean_doc(&a.description, "  "));
                     s.push_str(&format!("  {} : {}\n", a.name, lean_type(a)));
                 }
             }
@@ -300,6 +314,18 @@ impl<'m> Meta<'m> {
 }
 
 /// `itemCount` -> `item_count`.
+fn rust_doc(text: &Option<String>, indent: &str) -> String {
+    text.as_deref()
+        .map(|t| qed_cartridge_api::doc::rust(t, indent))
+        .unwrap_or_default()
+}
+
+fn lean_doc(text: &Option<String>, indent: &str) -> String {
+    text.as_deref()
+        .map(|t| qed_cartridge_api::doc::lean(t, indent))
+        .unwrap_or_default()
+}
+
 fn snake(camel: &str) -> String {
     let mut out = String::new();
     for c in camel.chars() {

@@ -40,6 +40,65 @@ qed never guesses. A marker inside a word (`item_count`, `Or**der`), a marker
 that is not closed on its line, or a marker that stands alone is an error at
 its exact position. Text in quotes is literal: `"**vip**"` keeps its stars.
 
+## Descriptions
+
+Every element can carry a description: free text for people, in lines that
+start with `>`, right after the line of the element it describes. Like a UML
+comment, a description never changes what the model means. The Lean gate
+ignores it, and generators only copy it into comments (Rust `///`, Lean
+`/-- -/`, SQL `COMMENT`) or tooltips.
+
+```tuml
+Model Shop, version 1.
+> Orders and payments of the **web shop**.
+>
+> ## Scope
+> Online sales only.
+
+A Currency is one of:
+> ISO 4217 codes.
+  - EUR
+    > The euro.
+  - USD
+
+An Order has:
+> What a customer buys in one checkout.
+  - total: decimal
+    > Sum of the item prices, *taxes included*.
+  - item count: integer
+
+Rule "non negative total" for an Order:
+  the total is at least 0.
+> Refunds are separate orders, never negative totals.
+
+State machine Lifecycle for an Order:
+  - states:
+    - Draft (initial)
+      > Being filled in; the warehouse does not see it.
+    - Placed
+  - on place, Draft becomes Placed if the item count is greater than 0
+    > Empty orders cannot be placed.
+```
+
+- **Where it goes:** a description follows the line that introduces its
+  element:
+  - the model header;
+  - a class, enumeration, state machine or association head;
+  - an attribute, transition or association end line.
+
+  A rule's description follows its condition, because a description written
+  between a rule head and its condition would read as part of the condition.
+- **What it contains:** anything, including Markdown headings, lists and
+  emphasis. The text is kept exactly as written, and the Markdown rules of the
+  model language (see below) do not apply inside it.
+- **States and values:** to describe a single state or enumeration value,
+  write the list one item per line. `qed fmt` uses that long form only when one
+  of the items has a description.
+
+The text after `>` and one space is stored; trailing spaces and leading or
+trailing blank lines are not. To see a model without its descriptions, or with
+only their first sentence, use `qed context` (see [Command line](cli.md)).
+
 ## Model header
 
 ```tuml
@@ -157,6 +216,5 @@ Association Places:
 These come from the research ([design report](../research/llm-model-driven-generation.md)):
 - inline constraints on attributes (`- total: decimal, at least 0`)
 - grouped transitions (`Draft or Placed becomes Cancelled`)
-- `Note:` descriptions stored in the model
 - navigation and quantifiers (`the name of the customer`, `every order …`)
 - packages and imports across files

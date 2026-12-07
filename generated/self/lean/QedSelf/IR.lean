@@ -53,14 +53,17 @@ inductive Severity where
 structure EnumLiteral where
   id : Id
   name : String
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Enum where
   id : Id
   name : String
   literals : Array EnumLiteral
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- The type of an attribute or parameter. -/
 inductive TypeRef where
   | PrimTypeRef (prim : PrimType)
   | EnumTypeRef (target : Id)
@@ -72,14 +75,17 @@ structure Multiplicity where
   upper : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A property of a class: a value, or a reference to another class. -/
 structure Attribute where
   id : Id
   name : String
   kind : AttrKind
   type : TypeRef
   multiplicity : Multiplicity
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A side-effect-free expression of the bounded action language. -/
 inductive Expr where
   | BoolLit (value : Bool)
   | IntLit (value : Int)
@@ -96,12 +102,14 @@ structure Invariant where
   id : Id
   name : String
   expr : Expr
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure State where
   id : Id
   name : String
   final : Bool
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Parameter where
@@ -119,21 +127,27 @@ structure Assignment where
   value : Expr
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A change of state on an event, optionally guarded, with effects. -/
 structure Transition where
   id : Id
   source : Id
   target : Id
   event : Event
+  /-- A boolean condition; the transition happens only when it holds. -/
   guard : Option Expr
   effect : Array Assignment
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- The behaviour of a class: states and the events that move between them. -/
 structure StateMachine where
   id : Id
   name : String
+  /-- The state a new object starts in. -/
   initial : Id
   states : Array State
   transitions : Array Transition
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Class where
@@ -144,6 +158,7 @@ structure Class where
   attrs : Array Attribute
   invariants : Array Invariant
   statemachine : Option StateMachine
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure AssociationEnd where
@@ -151,23 +166,30 @@ structure AssociationEnd where
   name : String
   participant : Id
   multiplicity : Multiplicity
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Association where
   id : Id
   name : String
   ends : Array AssociationEnd
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A whole model: one package of enumerations, classes and associations. -/
 structure Model where
+  /-- Version of the IR format, not of the model. -/
   irVersion : Int
   name : String
+  /-- The model version; patches name it. -/
   version : Int
   enums : Array Enum
   classes : Array Class
   associations : Array Association
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A gate finding, phrased with model words. -/
 structure Diagnostic where
   element : Id
   rule : String

@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Error;
 use super::lexer::Pos;
 use super::names::{camel, is_valid_word};
-use super::syntax::{self, AttrDecl, BinOp, Decl, Document, Ident, Mult, Name, TypeSpec};
+use super::syntax::{
+    self, AttrDecl, BinOp, Decl, Document, Ident, LiteralDecl, Mult, Name, TypeSpec,
+};
 use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Enum,
@@ -25,6 +27,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
         ir_version: IR_VERSION,
         name: doc.name.text.clone(),
         version: doc.version,
+        description: doc.description.clone(),
         enums: Vec::new(),
         classes: Vec::new(),
         associations: Vec::new(),
@@ -32,15 +35,26 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
     // Enumerations and classes first, so rules and state machines can refer to them.
     for decl in &doc.decls {
         match decl {
-            Decl::Enum { name, literals } => model.enums.push(r.enumeration(name, literals)?),
+            Decl::Enum {
+                name,
+                literals,
+                description,
+            } => {
+                let mut e = r.enumeration(name, literals)?;
+                e.description = description.clone();
+                model.enums.push(e);
+            }
             Decl::Class {
                 name,
                 is_abstract,
                 superclass,
                 attrs,
-            } => model
-                .classes
-                .push(r.class(name, *is_abstract, superclass.as_ref(), attrs)?),
+                description,
+            } => {
+                let mut c = r.class(name, *is_abstract, superclass.as_ref(), attrs)?;
+                c.description = description.clone();
+                model.classes.push(c);
+            }
             _ => {}
         }
     }
@@ -52,6 +66,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                 name_pos,
                 context,
                 condition,
+                description,
             } => {
                 let idx = r.class_index(context)?;
                 let words: Vec<String> = name.split(' ').map(str::to_string).collect();
@@ -73,6 +88,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                     id,
                     name: rule_name,
                     expr,
+                    description: description.clone(),
                 });
             }
             Decl::StateMachine {
@@ -80,6 +96,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                 context,
                 states,
                 transitions,
+                description,
             } => {
                 let idx = r.class_index(context)?;
                 if model.classes[idx].statemachine.is_some() {
@@ -88,10 +105,15 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                         format!("{} already has a state machine", context.text),
                     ));
                 }
-                let sm = r.statemachine(&model, idx, name, states, transitions)?;
+                let mut sm = r.statemachine(&model, idx, name, states, transitions)?;
+                sm.description = description.clone();
                 model.classes[idx].statemachine = Some(sm);
             }
-            Decl::Association { name, ends } => {
+            Decl::Association {
+                name,
+                ends,
+                description,
+            } => {
                 r.declare_unique(&name.text, name.pos)?;
                 let mut out = Vec::new();
                 let mut seen = BTreeSet::new();
@@ -115,12 +137,14 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                         name: end_name,
                         participant,
                         multiplicity: multiplicity(end.mult),
+                        description: end.description.clone(),
                     });
                 }
                 model.associations.push(Association {
                     id: name.text.clone(),
                     name: name.text.clone(),
                     ends: out,
+                    description: description.clone(),
                 });
             }
             Decl::Enum { .. } | Decl::Class { .. } => {}
@@ -170,11 +194,11 @@ impl Resolver {
         let mut class_count = 0;
         for decl in &doc.decls {
             match decl {
-                Decl::Enum { name, literals } => {
+                Decl::Enum { name, literals, .. } => {
                     self.declare_unique(&name.text, name.pos)?;
                     self.enums.insert(
                         name.text.clone(),
-                        literals.iter().map(|l| l.text.clone()).collect(),
+                        literals.iter().map(|l| l.name.text.clone()).collect(),
                     );
                 }
                 Decl::Class {
@@ -211,22 +235,28 @@ impl Resolver {
             .ok_or_else(|| Error::at(id.pos, format!("unknown class {}", id.text)))
     }
 
-    fn enumeration(&self, name: &Ident, literals: &[Ident]) -> Result<Enum, Error> {
+    fn enumeration(&self, name: &Ident, literals: &[LiteralDecl]) -> Result<Enum, Error> {
         let mut seen = BTreeSet::new();
         let mut out = Vec::new();
-        for l in literals {
+        for LiteralDecl {
+            name: l,
+            description,
+        } in literals
+        {
             if !seen.insert(&l.text) {
                 return Err(Error::at(l.pos, format!("{} is listed twice", l.text)));
             }
             out.push(EnumLiteral {
                 id: format!("{}.{}", name.text, l.text),
                 name: l.text.clone(),
+                description: description.clone(),
             });
         }
         Ok(Enum {
             id: name.text.clone(),
             name: name.text.clone(),
             literals: out,
+            description: None,
         })
     }
 
@@ -275,6 +305,7 @@ impl Resolver {
             },
             r#type,
             multiplicity: multiplicity(*mult),
+            description: decl.description.clone(),
         })
     }
 
@@ -306,6 +337,7 @@ impl Resolver {
             attrs: out,
             invariants: Vec::new(),
             statemachine: None,
+            description: None,
         })
     }
 
@@ -372,6 +404,7 @@ impl Resolver {
                 id,
                 name: s.name.text.clone(),
                 r#final: s.is_final,
+                description: s.description.clone(),
             });
         }
         let Some(initial) = initial else {
@@ -444,6 +477,7 @@ impl Resolver {
                 },
                 guard,
                 effect,
+                description: t.description.clone(),
             });
         }
         Ok(StateMachine {
@@ -452,6 +486,7 @@ impl Resolver {
             initial,
             states: out_states,
             transitions: out_transitions,
+            description: None,
         })
     }
 

@@ -56,7 +56,12 @@ fn alt(items: Vec<G>) -> G {
     G::Alt(items)
 }
 
-pub const TERMINALS: [&str; 4] = ["UPPER", "LOWER", "NUMBER", "STRING"];
+pub const TERMINALS: [&str; 5] = ["UPPER", "LOWER", "NUMBER", "STRING", "DESCLINE"];
+
+/// An optional description: lines starting with `>`.
+fn d() -> G {
+    opt(r("description"))
+}
 
 /// Start symbol: a whole model or a patch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,12 +92,14 @@ fn model_rule() -> G {
         lit("version"),
         r("NUMBER"),
         lit("."),
+        d(),
         star(r("declaration")),
     ])
 }
 
 fn common_rules() -> Vec<(&'static str, G)> {
     vec![
+        ("description", plus(r("DESCLINE"))),
         (
             "declaration",
             alt(vec![
@@ -111,25 +118,35 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("article"),
                 r("UPPER"),
                 phrase("is one of :"),
-                r("UPPER"),
-                star(seq(vec![lit(","), r("UPPER")])),
-                lit("."),
+                r("literals"),
+            ]),
+        ),
+        (
+            "literals",
+            alt(vec![
+                seq(vec![
+                    r("UPPER"),
+                    star(seq(vec![lit(","), r("UPPER")])),
+                    lit("."),
+                    d(),
+                ]),
+                seq(vec![d(), plus(seq(vec![lit("-"), r("UPPER"), d()]))]),
             ]),
         ),
         (
             "class",
-            seq(vec![
-                r("article"),
-                r("UPPER"),
-                alt(vec![
-                    seq(vec![lit("has"), lit(":"), r("attributes")]),
-                    seq(vec![
-                        lit("is"),
-                        r("kind"),
-                        alt(vec![
-                            seq(vec![lit("and"), lit("has"), lit(":"), r("attributes")]),
-                            lit("."),
-                        ]),
+            seq(vec![r("article"), r("UPPER"), r("class_body")]),
+        ),
+        (
+            "class_body",
+            alt(vec![
+                seq(vec![lit("has"), lit(":"), d(), r("attributes")]),
+                seq(vec![
+                    lit("is"),
+                    r("kind"),
+                    alt(vec![
+                        seq(vec![lit("and"), lit("has"), lit(":"), d(), r("attributes")]),
+                        seq(vec![lit("."), d()]),
                     ]),
                 ]),
             ]),
@@ -149,7 +166,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
         ("attributes", plus(r("attribute"))),
         (
             "attribute",
-            seq(vec![lit("-"), r("name"), lit(":"), r("type")]),
+            seq(vec![lit("-"), r("name"), lit(":"), r("type"), d()]),
         ),
         (
             "type",
@@ -192,6 +209,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 lit(":"),
                 r("condition"),
                 lit("."),
+                d(),
             ]),
         ),
         (
@@ -207,14 +225,17 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("small_article"),
                 r("UPPER"),
                 lit(":"),
+                d(),
             ]),
         ),
         (
             "states",
             seq(vec![
                 phrase("- states :"),
-                r("state"),
-                star(seq(vec![lit(","), r("state")])),
+                alt(vec![
+                    seq(vec![r("state"), star(seq(vec![lit(","), r("state")]))]),
+                    plus(seq(vec![lit("-"), r("state"), d()])),
+                ]),
             ]),
         ),
         (
@@ -253,6 +274,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     r("effect"),
                     star(seq(vec![lit("and"), r("effect")])),
                 ])),
+                d(),
             ]),
         ),
         (
@@ -275,6 +297,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 lit("Association"),
                 r("UPPER"),
                 lit(":"),
+                d(),
                 r("end"),
                 plus(r("end")),
             ]),
@@ -287,6 +310,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 lit(":"),
                 opt(r("multiplicity")),
                 r("UPPER"),
+                d(),
             ]),
         ),
         (
@@ -544,27 +568,11 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             r("article"),
             lit(&e.name),
             phrase("is one of :"),
-            r("UPPER"),
-            star(seq(vec![lit(","), r("UPPER")])),
-            lit("."),
+            r("literals"),
         ]));
     }
     for c in &m.classes {
-        heads.push(seq(vec![
-            r("article"),
-            lit(&c.name),
-            alt(vec![
-                seq(vec![lit("has"), lit(":"), r("attributes")]),
-                seq(vec![
-                    lit("is"),
-                    r("kind"),
-                    alt(vec![
-                        seq(vec![lit("and"), lit("has"), lit(":"), r("attributes")]),
-                        lit("."),
-                    ]),
-                ]),
-            ]),
-        ]));
+        heads.push(seq(vec![r("article"), lit(&c.name), r("class_body")]));
         for i in &c.invariants {
             heads.push(seq(vec![
                 lit("Rule"),
@@ -575,6 +583,7 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
                 lit(":"),
                 r("condition"),
                 lit("."),
+                d(),
             ]));
         }
         if let Some(sm) = &c.statemachine {
@@ -585,6 +594,7 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
                 lit(article_for(&c.name)),
                 lit(&c.name),
                 lit(":"),
+                d(),
                 r("states"),
                 star(r("transition")),
             ]));
@@ -595,6 +605,7 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             lit("Association"),
             lit(&a.name),
             lit(":"),
+            d(),
             r("end"),
             plus(r("end")),
         ]));
@@ -632,7 +643,7 @@ pub fn ebnf(rules: &[(&'static str, G)]) -> String {
         }
     }
     let mut out = String::from(
-        "(* Generated by `qed grammar`. Terminals:\n   UPPER = [A-Z][A-Za-z0-9]* ; LOWER = [a-z][a-z0-9]* (not a reserved word) ;\n   NUMBER = [0-9]+ [\".\" [0-9]+] ; STRING = '\"' ... '\"' *)\n\n",
+        "(* Generated by `qed grammar`. Terminals:\n   UPPER = [A-Z][A-Za-z0-9]* ; LOWER = [a-z][a-z0-9]* (not a reserved word) ;\n   NUMBER = [0-9]+ [\".\" [0-9]+] ; STRING = '\"' ... '\"' ;\n   DESCLINE = a line starting with \">\" (free Markdown text) *)\n\n",
     );
     for (name, g) in rules {
         out += &format!("{name} = {} ;\n", go(g, true));
@@ -648,6 +659,7 @@ pub fn gbnf(rules: &[(&'static str, G)]) -> String {
             "LOWER" => "lower".into(),
             "NUMBER" => "number".into(),
             "STRING" => "string".into(),
+            "DESCLINE" => "descline".into(),
             other => other.replace('_', "-"),
         }
     }
@@ -670,6 +682,7 @@ pub fn gbnf(rules: &[(&'static str, G)]) -> String {
     out += "lower ::= [a-z] [a-z0-9]* ws\n";
     out += "number ::= [0-9]+ (\".\" [0-9]+)? ws\n";
     out += "string ::= \"\\\"\" ( [^\"\\\\] | \"\\\\\" [\"\\\\] )* \"\\\"\" ws\n";
+    out += "descline ::= \">\" [^\\n]* ws\n";
     out += "ws ::= [ \\t\\n]*\n";
     out
 }
@@ -695,6 +708,7 @@ pub fn lark(rules: &[(&'static str, G)]) -> String {
     out += "LOWER: /[a-z][a-z0-9]*/\n";
     out += "NUMBER: /[0-9]+(\\.[0-9]+)?/\n";
     out += "STRING: /\"([^\"\\\\]|\\\\[\"\\\\])*\"/\n";
+    out += "DESCLINE: />[^\\n]*/\n";
     out += "%import common.WS\n%ignore WS\n";
     out
 }

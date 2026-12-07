@@ -30,36 +30,49 @@ pub struct Name {
 pub struct Document {
     pub name: Ident,
     pub version: i64,
+    pub description: Option<String>,
     pub decls: Vec<Decl>,
+}
+
+/// An enumeration value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiteralDecl {
+    pub name: Ident,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decl {
     Enum {
         name: Ident,
-        literals: Vec<Ident>,
+        literals: Vec<LiteralDecl>,
+        description: Option<String>,
     },
     Class {
         name: Ident,
         is_abstract: bool,
         superclass: Option<Ident>,
         attrs: Vec<AttrDecl>,
+        description: Option<String>,
     },
     Rule {
         name: String,
         name_pos: Pos,
         context: Ident,
         condition: Expr,
+        description: Option<String>,
     },
     StateMachine {
         name: Ident,
         context: Ident,
         states: Vec<StateDecl>,
         transitions: Vec<TransitionDecl>,
+        description: Option<String>,
     },
     Association {
         name: Ident,
         ends: Vec<EndDecl>,
+        description: Option<String>,
     },
 }
 
@@ -130,6 +143,7 @@ pub struct TypeSpec {
 pub struct AttrDecl {
     pub name: Name,
     pub spec: TypeSpec,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +151,7 @@ pub struct StateDecl {
     pub name: Ident,
     pub initial: bool,
     pub is_final: bool,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,6 +163,7 @@ pub struct TransitionDecl {
     pub guard: Option<Expr>,
     pub effects: Vec<(Name, Expr)>,
     pub pos: Pos,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,6 +171,7 @@ pub struct EndDecl {
     pub name: Name,
     pub mult: Mult,
     pub participant: Ident,
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,6 +227,7 @@ fn describe(tok: &Tok) -> String {
         Tok::LParen => "\"(\"".into(),
         Tok::RParen => "\")\"".into(),
         Tok::Dash => "\"-\"".into(),
+        Tok::Description(_) => "a description (\">\")".into(),
         Tok::Eof => "the end of the file".into(),
     }
 }
@@ -253,6 +271,14 @@ impl<'t> Parser<'t> {
         yes
     }
     fn error<T>(&self, expected: &str) -> Result<T, Error> {
+        if matches!(self.peek(), Tok::Description(_)) {
+            return Err(Error::at(
+                self.pos(),
+                format!(
+                    "expected {expected}, found a description: a description (\">\") goes right after the line of the element it describes (for a rule, after its condition)"
+                ),
+            ));
+        }
         Err(Error::at(
             self.pos(),
             format!("expected {expected}, found {}", describe(self.peek())),
@@ -298,6 +324,17 @@ impl<'t> Parser<'t> {
         }
         Ok(Name { words, pos })
     }
+    /// An optional description token.
+    fn description(&mut self) -> Option<String> {
+        match self.peek().clone() {
+            Tok::Description(text) => {
+                self.bump();
+                Some(text)
+            }
+            _ => None,
+        }
+    }
+
     fn article(&mut self) -> Result<(), Error> {
         if self.eat_word("A") || self.eat_word("An") {
             Ok(())
@@ -320,6 +357,7 @@ impl<'t> Parser<'t> {
         self.word("version")?;
         let version = self.version(&name)?;
         self.punct(Tok::Period)?;
+        let description = self.description();
         let mut decls = Vec::new();
         while *self.peek() != Tok::Eof {
             decls.push(self.declaration()?);
@@ -327,6 +365,7 @@ impl<'t> Parser<'t> {
         Ok(Document {
             name,
             version,
+            description,
             decls,
         })
     }
@@ -499,25 +538,54 @@ impl<'t> Parser<'t> {
         let name = self.upper("a type name")?;
         if self.eat_word("has") {
             self.punct(Tok::Colon)?;
+            let description = self.description();
             let attrs = self.attributes()?;
             return Ok(Decl::Class {
                 name,
                 is_abstract: false,
                 superclass: None,
                 attrs,
+                description,
             });
         }
         self.word("is")?;
         if self.eat_word("one") {
             self.word("of")?;
             self.punct(Tok::Colon)?;
-            let mut literals = vec![self.upper("an enumeration value")?];
-            while *self.peek() == Tok::Comma {
-                self.bump();
-                literals.push(self.upper("an enumeration value")?);
+            let mut description = self.description();
+            let mut literals = Vec::new();
+            if *self.peek() == Tok::Dash {
+                // Long form: one value per line, each with an optional description.
+                while *self.peek() == Tok::Dash {
+                    self.bump();
+                    let name = self.upper("an enumeration value")?;
+                    literals.push(LiteralDecl {
+                        name,
+                        description: self.description(),
+                    });
+                }
+            } else {
+                if description.is_some() {
+                    return self.error("an enumeration value (a description of a one-line enumeration goes after its \".\")");
+                }
+                loop {
+                    literals.push(LiteralDecl {
+                        name: self.upper("an enumeration value")?,
+                        description: None,
+                    });
+                    if *self.peek() != Tok::Comma {
+                        break;
+                    }
+                    self.bump();
+                }
+                self.punct(Tok::Period)?;
+                description = self.description();
             }
-            self.punct(Tok::Period)?;
-            return Ok(Decl::Enum { name, literals });
+            return Ok(Decl::Enum {
+                name,
+                literals,
+                description,
+            });
         }
         let (is_abstract, superclass) = if self.eat_word("abstract") {
             (true, None)
@@ -530,19 +598,21 @@ impl<'t> Parser<'t> {
         } else {
             return self.error("\"one of\", \"abstract\" or \"a kind of\"");
         };
-        let attrs = if self.eat_word("and") {
+        let (attrs, description) = if self.eat_word("and") {
             self.word("has")?;
             self.punct(Tok::Colon)?;
-            self.attributes()?
+            let description = self.description();
+            (self.attributes()?, description)
         } else {
             self.punct(Tok::Period)?;
-            Vec::new()
+            (Vec::new(), self.description())
         };
         Ok(Decl::Class {
             name,
             is_abstract,
             superclass,
             attrs,
+            description,
         })
     }
 
@@ -553,7 +623,12 @@ impl<'t> Parser<'t> {
             let name = self.name("an attribute name")?;
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
-            attrs.push(AttrDecl { name, spec });
+            let description = self.description();
+            attrs.push(AttrDecl {
+                name,
+                spec,
+                description,
+            });
             if *self.peek() != Tok::Dash {
                 return Ok(attrs);
             }
@@ -645,11 +720,13 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Colon)?;
         let condition = self.condition()?;
         self.punct(Tok::Period)?;
+        let description = self.description();
         Ok(Decl::Rule {
             name,
             name_pos,
             context,
             condition,
+            description,
         })
     }
 
@@ -661,15 +738,28 @@ impl<'t> Parser<'t> {
         self.lower_article()?;
         let context = self.upper("a type name")?;
         self.punct(Tok::Colon)?;
+        let description = self.description();
         let mut states = Vec::new();
         if full || (*self.peek() == Tok::Dash && self.is_word_at(1, "states")) {
             self.punct(Tok::Dash)?;
             self.word("states")?;
             self.punct(Tok::Colon)?;
-            states.push(self.state()?);
-            while *self.peek() == Tok::Comma {
-                self.bump();
+            if *self.peek() == Tok::Dash {
+                // Long form: one state per line, each with an optional description.
+                while *self.peek() == Tok::Dash
+                    && matches!(self.peek_at(1), Tok::Word(w) if is_upper(w))
+                {
+                    self.bump();
+                    let mut s = self.state()?;
+                    s.description = self.description();
+                    states.push(s);
+                }
+            } else {
                 states.push(self.state()?);
+                while *self.peek() == Tok::Comma {
+                    self.bump();
+                    states.push(self.state()?);
+                }
             }
         }
         let mut transitions = Vec::new();
@@ -681,6 +771,7 @@ impl<'t> Parser<'t> {
             context,
             states,
             transitions,
+            description,
         })
     }
 
@@ -706,6 +797,7 @@ impl<'t> Parser<'t> {
             name,
             initial,
             is_final,
+            description: None,
         })
     }
 
@@ -759,6 +851,7 @@ impl<'t> Parser<'t> {
             guard,
             effects,
             pos,
+            description: self.description(),
         })
     }
 
@@ -766,6 +859,7 @@ impl<'t> Parser<'t> {
         self.word("Association")?;
         let name = self.upper("an association name")?;
         self.punct(Tok::Colon)?;
+        let description = self.description();
         let mut ends = Vec::new();
         while *self.peek() == Tok::Dash {
             self.bump();
@@ -777,12 +871,17 @@ impl<'t> Parser<'t> {
                 name: end_name,
                 mult,
                 participant,
+                description: self.description(),
             });
         }
         if ends.len() < 2 {
             return self.error("\"-\" (an association has at least two ends)");
         }
-        Ok(Decl::Association { name, ends })
+        Ok(Decl::Association {
+            name,
+            ends,
+            description,
+        })
     }
 
     // ---- conditions -------------------------------------------------------

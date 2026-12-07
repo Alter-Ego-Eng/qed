@@ -217,6 +217,14 @@ a word and unbalanced markers are errors, positions still refer to the original
 text, and the printer emits the canonical form without markup. A gate rule
 checks independently that every name in the IR is an identifier.
 
+\paragraph{Descriptions.} As UML comments do, every element may carry a
+description: lines starting with \texttt{>} right after the element's line,
+kept verbatim as Markdown. The gate ignores descriptions; generators only copy
+them into comments or tooltips, through shared helpers that escape each target's
+comment and string syntax, so prose cannot inject code. The same model can be
+printed at three levels of detail (no descriptions, first sentences, full) to
+trade context tokens against domain knowledge for the LLM.
+
 Design rules:
 \begin{itemize}
   \item \textbf{One spelling per meaning.} A canonical printer defines the

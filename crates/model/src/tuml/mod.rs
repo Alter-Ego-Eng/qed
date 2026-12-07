@@ -71,4 +71,9 @@ pub fn print(model: &Model) -> Result<String, print::PrintError> {
     print::print(model)
 }
 
-pub use print::PrintError;
+pub use print::{Detail, PrintError};
+
+/// Print an IR model with descriptions in full, as a summary, or not at all.
+pub fn print_with(model: &Model, detail: Detail) -> Result<String, PrintError> {
+    print::print_with(model, detail)
+}

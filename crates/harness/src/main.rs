@@ -24,6 +24,9 @@ usage:
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
                             the patched model instead of writing it)
+  qed context MODEL [--detail structure|summary|full]
+                            print the model as an LLM should see it: without
+                            descriptions, with their first sentence, or in full
   qed grammar model|patch [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
@@ -54,6 +57,8 @@ fn main() -> ExitCode {
             )
         }
         ["grammar", start, flags @ ..] => grammar(start, flags),
+        ["context", file] => context(file, "full"),
+        ["context", file, "--detail", level] => context(file, level),
         ["check", file] => check(file, false),
         ["check", file, "--json"] => check(file, true),
         ["schema"] => canonical::ir_schema()
@@ -317,6 +322,21 @@ fn render(diagnostics: &[Diagnostic]) -> String {
         n => format!("{n} errors\n"),
     };
     out
+}
+
+fn context(file: &str, level: &str) -> Result<()> {
+    let detail = match level {
+        "structure" => tuml::Detail::Structure,
+        "summary" => tuml::Detail::Summary,
+        "full" => tuml::Detail::Full,
+        other => {
+            return Err(
+                format!("unknown detail level {other:?}: use structure, summary or full").into(),
+            );
+        }
+    };
+    print!("{}", tuml::print_with(&load_model(file)?, detail)?);
+    Ok(())
 }
 
 fn grammar(start: &str, flags: &[&str]) -> Result<()> {

@@ -1,8 +1,10 @@
 {
   "associations": [
     {
+      "description": null,
       "ends": [
         {
+          "description": null,
           "id": "Places.customer",
           "multiplicity": {
             "lower": 1,
@@ -12,6 +14,7 @@
           "participant": "Customer"
         },
         {
+          "description": null,
           "id": "Places.orders",
           "multiplicity": {
             "lower": 0,
@@ -30,6 +33,7 @@
       "abstract": false,
       "attrs": [
         {
+          "description": null,
           "id": "Customer.name",
           "kind": "Value",
           "multiplicity": {
@@ -44,6 +48,7 @@
           }
         },
         {
+          "description": null,
           "id": "Customer.email",
           "kind": "Value",
           "multiplicity": {
@@ -58,6 +63,7 @@
           }
         }
       ],
+      "description": null,
       "id": "Customer",
       "invariants": [],
       "name": "**customer**",
@@ -68,6 +74,7 @@
       "abstract": false,
       "attrs": [
         {
+          "description": null,
           "id": "Order.total",
           "kind": "Value",
           "multiplicity": {
@@ -82,6 +89,7 @@
           }
         },
         {
+          "description": null,
           "id": "Order.itemCount",
           "kind": "Value",
           "multiplicity": {
@@ -96,6 +104,7 @@
           }
         },
         {
+          "description": null,
           "id": "Order.paidAmount",
           "kind": "Value",
           "multiplicity": {
@@ -110,6 +119,7 @@
           }
         },
         {
+          "description": null,
           "id": "Order.currency",
           "kind": "Value",
           "multiplicity": {
@@ -124,9 +134,11 @@
           }
         }
       ],
+      "description": null,
       "id": "Order",
       "invariants": [
         {
+          "description": null,
           "expr": {
             "Binary": {
               "lhs": {
@@ -148,31 +160,37 @@
       ],
       "name": "Order",
       "statemachine": {
+        "description": null,
         "id": "Order.Lifecycle",
         "initial": "Order.Lifecycle.Draft",
         "name": "Lifecycle",
         "states": [
           {
+            "description": null,
             "final": false,
             "id": "Order.Lifecycle.Draft",
             "name": "Draft"
           },
           {
+            "description": null,
             "final": false,
             "id": "Order.Lifecycle.Placed",
             "name": "Placed"
           },
           {
+            "description": null,
             "final": false,
             "id": "Order.Lifecycle.Paid",
             "name": "Paid"
           },
           {
+            "description": null,
             "final": true,
             "id": "Order.Lifecycle.Delivered",
             "name": "Delivered"
           },
           {
+            "description": null,
             "final": true,
             "id": "Order.Lifecycle.Cancelled",
             "name": "Cancelled"
@@ -180,6 +198,7 @@
         ],
         "transitions": [
           {
+            "description": null,
             "effect": [],
             "event": {
               "name": "place",
@@ -205,6 +224,7 @@
             "target": "Order.Lifecycle.Placed"
           },
           {
+            "description": null,
             "effect": [
               {
                 "target": "Order.paidAmount",
@@ -248,6 +268,7 @@
             "target": "Order.Lifecycle.Paid"
           },
           {
+            "description": null,
             "effect": [],
             "event": {
               "name": "deliver",
@@ -259,6 +280,7 @@
             "target": "Order.Lifecycle.Delivered"
           },
           {
+            "description": null,
             "effect": [],
             "event": {
               "name": "cancel",
@@ -270,6 +292,7 @@
             "target": "Order.Lifecycle.Cancelled"
           },
           {
+            "description": null,
             "effect": [],
             "event": {
               "name": "cancel",
@@ -285,15 +308,19 @@
       "superclass": null
     }
   ],
+  "description": null,
   "enums": [
     {
+      "description": null,
       "id": "Currency",
       "literals": [
         {
+          "description": null,
           "id": "Currency.EUR",
           "name": "EUR"
         },
         {
+          "description": null,
           "id": "Currency.USD",
           "name": "USD"
         }

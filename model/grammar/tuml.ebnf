@@ -11,8 +11,9 @@
      Whitespace and line breaks only separate tokens. Markdown presentation is
      layout too: "#".."######" + space at the start of a line, "*" + space at the
      start of a line (the same as "-"), and *, **, ***, _, __, ` around whole
-     words, balanced on one line. Markers inside a word are errors. There are no comments yet:
-     descriptions will become model data so they also appear in diagrams.
+     words, balanced on one line. Markers inside a word are errors.
+     DESCLINE = a line whose first non-space character is ">": free text
+     (Markdown), kept verbatim; markup rules do not apply inside it.
 
    Names
      A name is one or more LOWER words, e.g. "item count". In the IR it becomes
@@ -21,21 +22,25 @@
        a an the is not and or plus minus times negative to if then with set on true false
 *)
 
-model         = "Model" UPPER "," "version" NUMBER "." { declaration } ;
+model         = "Model" UPPER "," "version" NUMBER "." [ description ] { declaration } ;
+description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
 declaration   = enumeration | class | rule | statemachine | association ;
 article       = "A" | "An" ;                    (* canonical: "An" before a vowel *)
 
 (* An enumeration:  A Currency is one of: EUR, USD. *)
-enumeration   = article UPPER "is" "one" "of" ":" UPPER { "," UPPER } "." ;
+enumeration   = article UPPER "is" "one" "of" ":" literals ;
+literals      = UPPER { "," UPPER } "." [ description ]
+              | [ description ] "-" UPPER [ description ] { "-" UPPER [ description ] } ;
 
 (* A class:  An Order has: - total: decimal ...
              An Expr is abstract.
              A Binary is a kind of Expr and has: - op: BinaryOp ... *)
-class         = article UPPER ( "has" ":" attributes
-                              | "is" kind ( "and" "has" ":" attributes | "." ) ) ;
+class         = article UPPER ( "has" ":" [ description ] attributes
+                              | "is" kind ( "and" "has" ":" [ description ] attributes
+                                          | "." [ description ] ) ) ;
 kind          = "abstract" | ( "a" | "an" ) [ "abstract" ] "kind" "of" UPPER ;
 attributes    = attribute { attribute } ;
-attribute     = "-" name ":" type ;
+attribute     = "-" name ":" type [ description ] ;
 type          = multiplicity [ ( "reference" | "references" ) "to" ] typename ;
                 (* "references" exactly when the multiplicity is unbounded *)
 multiplicity  = (* exactly one *)
@@ -45,7 +50,7 @@ multiplicity  = (* exactly one *)
 typename      = "text" | "integer" | "decimal" | "boolean" | "identifier" | UPPER ;
 
 (* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
-rule          = "Rule" STRING "for" article UPPER ":" condition "." ;
+rule          = "Rule" STRING "for" article UPPER ":" condition "." [ description ] ;
                 (* the STRING holds lowercase words separated by single spaces *)
 
 (* A state machine:
@@ -54,17 +59,19 @@ rule          = "Rule" STRING "for" article UPPER ":" condition "." ;
        - on place, Draft becomes Placed if the item count is greater than 0
        - on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total,
          then set the paid amount to the amount *)
-statemachine  = "State" "machine" UPPER "for" article UPPER ":" states { transition } ;
-states        = "-" "states" ":" state { "," state } ;
+statemachine  = "State" "machine" UPPER "for" article UPPER ":" [ description ] states { transition } ;
+states        = "-" "states" ":" ( state { "," state }
+                                 | "-" state [ description ] { "-" state [ description ] } ) ;
 state         = UPPER [ "(" ( "initial" [ "and" "final" ] | "final" ) ")" ] ;
 transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
-                UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ] ;
+                UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
+                [ description ] ;
 parameter     = name "(" typename ")" ;
 effect        = "set" "the" name "to" value ;
 
 (* An association:  Association Places: - customer: Customer - orders: list of Order *)
-association   = "Association" UPPER ":" end end { end } ;
-end           = "-" name ":" multiplicity UPPER ;
+association   = "Association" UPPER ":" [ description ] end end { end } ;
+end           = "-" name ":" multiplicity UPPER [ description ] ;
 
 (* Conditions. "and" and "or" are never mixed at one level: group with parentheses. *)
 condition     = clause ( { "and" clause } | { "or" clause } ) ;

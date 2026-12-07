@@ -29,6 +29,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   heading markers, `*` bullets, emphasis and code markers around words.
   Markers inside a word, unbalanced or stray markers are errors with exact
   positions; `qed fmt` removes the decoration.
+- Descriptions: free Markdown text on every element (`>` lines), kept
+  verbatim and ignored by the gate. `qed fmt` prints them canonically, using
+  one-item-per-line states and values when needed. Patches add or replace
+  them. The grammar exports describe them, and the `self` cartridge turns
+  them into Rust and Lean doc comments, through shared escaping helpers
+  (`qed_cartridge_api::doc`).
+- `qed context MODEL --detail structure|summary|full`: the model as an LLM
+  should see it, with no descriptions, their first sentence, or all of them.
 - Gate rule `S.Identifier`: every name in the IR is an identifier (16 rules).
 - Reference library notes (`docs/research/library.md`,
   `docs/research/notes/executable_uml_and_standards.md`).
