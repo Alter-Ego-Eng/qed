@@ -23,13 +23,18 @@ usage:
                             (--check: fail if committed output differs)
   qed check FILE [--format text|json|markdown]
                             run the Lean verification gate on a model
-                            (.tuml or IR JSON); exit 1 if any error. Each
-                            problem points at its line (--json = --format json)
+                            (.tuml or IR JSON; *.psm.json: the platform gate);
+                            exit 1 if any error. Each problem points at its
+                            line (--json = --format json)
   qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
                             the patched model instead of writing it;
                             --review: write the review page of the change)
+  qed lower MODEL --profile NAME [--format json|markdown]
+                            run the gate, lower the model for
+                            profiles/NAME.toml to its platform-specific model,
+                            and run the platform gate on the result
   qed render MODEL          print the documentation page of a model
                             (Markdown with Mermaid diagrams)
   qed diff OLD NEW [--json] print the review page of a change: every changed
@@ -40,7 +45,8 @@ usage:
   qed grammar model|patch [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
-  qed schema                print the JSON Schema of the IR
+  qed schema [--platform]   print the JSON Schema of the IR (or of the
+                            platform-specific model)
   qed cartridges            list registered cartridges
 ";
 
@@ -64,6 +70,8 @@ fn main() -> ExitCode {
             }
         },
         ["render", file] => render_page(file),
+        ["lower", file, "--profile", profile] => lower(file, profile, "json"),
+        ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
         ["diff", old, new] => diff(old, new, false),
         ["diff", old, new, "--json"] => diff(old, new, true),
         ["grammar", start, flags @ ..] => grammar(start, flags),
@@ -81,6 +89,9 @@ fn main() -> ExitCode {
             }
         },
         ["schema"] => canonical::ir_schema()
+            .map(|s| print!("{s}"))
+            .map_err(Into::into),
+        ["schema", "--platform"] => canonical::platform_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
         ["cartridges"] => {
@@ -106,9 +117,19 @@ fn main() -> ExitCode {
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+/// Canonical form of an IR file: a platform model for `*.psm.json`, a domain
+/// model otherwise.
+fn reformat(file: &str, text: &str) -> Result<String> {
+    Ok(if file.ends_with(".psm.json") {
+        canonical::reformat::<qed_model::psm::Platform>(text)?
+    } else {
+        canonical::reformat::<Model>(text)?
+    })
+}
+
 fn ir_fmt(file: &str) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
-    std::fs::write(file, canonical::reformat::<Model>(&text)?)?;
+    std::fs::write(file, reformat(file, &text)?)?;
     Ok(())
 }
 
@@ -116,7 +137,7 @@ fn ir_check_fmt(files: &[&str]) -> Result<()> {
     let mut bad = Vec::new();
     for file in files {
         let text = std::fs::read_to_string(file)?;
-        if canonical::reformat::<Model>(&text)? != text {
+        if reformat(file, &text)? != text {
             bad.push(*file);
         }
     }
@@ -128,8 +149,13 @@ fn ir_check_fmt(files: &[&str]) -> Result<()> {
 }
 
 fn ir_compact(file: &str) -> Result<()> {
-    let model: Model = canonical::from_str(&std::fs::read_to_string(file)?)?;
-    println!("{}", serde_json::to_string(&serde_json::to_value(&model)?)?);
+    let text = std::fs::read_to_string(file)?;
+    let value = if file.ends_with(".psm.json") {
+        serde_json::to_value(canonical::from_str::<qed_model::psm::Platform>(&text)?)?
+    } else {
+        serde_json::to_value(canonical::from_str::<Model>(&text)?)?
+    };
+    println!("{}", serde_json::to_string(&value)?);
     Ok(())
 }
 
@@ -160,52 +186,46 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
     }
 }
 
-/// The part of a profile that generation needs today.
-#[derive(serde::Deserialize)]
-struct Profile {
-    name: String,
-    model: Option<String>,
-    output: Option<String>,
-    cartridges: Vec<String>,
-}
-
+/// Generate the artifacts of a self-hosting profile (its metamodels).
 fn generate(profile: &str, check: bool) -> Result<()> {
     let path = format!("profiles/{profile}.toml");
-    let p: Profile =
-        toml::from_str(&std::fs::read_to_string(&path)?).map_err(|e| format!("{path}: {e}"))?;
-    let (Some(model_path), Some(output)) = (p.model, p.output) else {
+    let p = load_profile(profile)?;
+    let Some(output) = p.output else {
         return Err(format!(
-            "{path}: profile `{}` has no model and output yet (MDA lowering is build step 7)",
+            "{path}: profile `{}` has no models and output; domain generation reads a model (`qed lower`)",
             p.name
         )
         .into());
     };
-    let model = tuml::parse(&std::fs::read_to_string(&model_path)?)
-        .map_err(|e| format!("{model_path}: {e}"))?;
     let mut stale = Vec::new();
-    for id in &p.cartridges {
-        let cartridge = qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
-        let mut out = qed_cartridge_api::Emitter::default();
-        cartridge.generate(
-            &qed_cartridge_api::Input {
-                model: &model,
-                profile,
-            },
-            &mut out,
-        )?;
-        for (rel, contents) in out.files() {
-            let target = std::path::Path::new(&output).join(rel);
-            let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
-            if check {
-                if !same {
-                    stale.push(target.display().to_string());
+    for model_path in &p.models {
+        let model = tuml::parse(&std::fs::read_to_string(model_path)?)
+            .map_err(|e| format!("{model_path}: {e}"))?;
+        for id in &p.cartridges {
+            let cartridge =
+                qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
+            let mut out = qed_cartridge_api::Emitter::default();
+            cartridge.generate(
+                &qed_cartridge_api::Input {
+                    model: &model,
+                    profile,
+                },
+                &mut out,
+            )?;
+            for (rel, contents) in out.files() {
+                let target = std::path::Path::new(&output).join(rel);
+                let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
+                if check {
+                    if !same {
+                        stale.push(target.display().to_string());
+                    }
+                } else if !same {
+                    if let Some(dir) = target.parent() {
+                        std::fs::create_dir_all(dir)?;
+                    }
+                    std::fs::write(&target, contents)?;
+                    println!("wrote {}", target.display());
                 }
-            } else if !same {
-                if let Some(dir) = target.parent() {
-                    std::fs::create_dir_all(dir)?;
-                }
-                std::fs::write(&target, contents)?;
-                println!("wrote {}", target.display());
             }
         }
     }
@@ -254,6 +274,11 @@ fn load_model(file: &str) -> Result<Model> {
 }
 
 fn check(file: &str, format: Format) -> Result<()> {
+    if file.ends_with(".psm.json") {
+        let platform: qed_model::psm::Platform =
+            canonical::from_str(&std::fs::read_to_string(file)?)?;
+        return report(&run_platform_gate(&platform)?, &Sources::default(), format);
+    }
     if file.ends_with(".tuml") {
         let text = std::fs::read_to_string(file)?;
         let (model, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
@@ -313,6 +338,53 @@ fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
     Some(out)
 }
 
+fn load_profile(name: &str) -> Result<qed_mda::Profile> {
+    let path = format!("profiles/{name}.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+    Ok(qed_mda::Profile::parse(&text).map_err(|e| format!("{path}: {e}"))?)
+}
+
+fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
+    if !["json", "markdown"].contains(&format) {
+        return Err(format!("unknown format {format:?}: use json or markdown").into());
+    }
+    let profile = load_profile(profile)?;
+    // Only a model that passes the gate is lowered.
+    let text = std::fs::read_to_string(file)?;
+    let (model, map) = if file.ends_with(".tuml") {
+        let (m, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
+        (m, Some(map))
+    } else {
+        (canonical::from_str(&text)?, None)
+    };
+    let diagnostics = run_gate(&model)?;
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        eprintln!("qed: the model does not pass the gate, so it is not lowered");
+        let sources = Sources {
+            model: Some((file, &text)),
+            patch: None,
+            map: map.as_ref(),
+        };
+        return report(&diagnostics, &sources, Format::Text);
+    }
+    let platform = qed_mda::lower(&model, &profile).map_err(|e| format!("{file}: {e}"))?;
+    // The platform gate checks the result independently of the lowering:
+    // a profile cannot weaken security by design without being stopped.
+    let diagnostics = run_platform_gate(&platform)?;
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        eprintln!(
+            "qed: the platform model for profile `{}` does not pass the platform gate",
+            profile.name
+        );
+        return report(&diagnostics, &Sources::default(), Format::Text);
+    }
+    match format {
+        "json" => print!("{}", canonical::to_string(&platform)?),
+        _ => println!("{}", qed_review::platform(&platform)),
+    }
+    Ok(())
+}
+
 fn render_page(file: &str) -> Result<()> {
     println!("{}", qed_review::document(&load_model(file)?)?);
     Ok(())
@@ -370,10 +442,22 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
 
 /// Run the Lean gate on a model and return its diagnostics.
 fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
-    let ir = std::env::temp_dir().join(format!("qed-check-{}.ir.json", std::process::id()));
-    std::fs::write(&ir, canonical::to_string(model)?)?;
+    run_checker(&[], &canonical::to_string(model)?)
+}
+
+/// Run the Lean platform gate on a platform-specific model.
+fn run_platform_gate(platform: &qed_model::psm::Platform) -> Result<Vec<Diagnostic>> {
+    run_checker(&["--platform"], &canonical::to_string(platform)?)
+}
+
+fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
+    let ir = std::env::temp_dir().join(format!("qed-check-{}.json", std::process::id()));
+    std::fs::write(&ir, json)?;
     let gate = gate_command();
-    let output = std::process::Command::new(&gate).arg(&ir).output();
+    let output = std::process::Command::new(&gate)
+        .args(args)
+        .arg(&ir)
+        .output();
     let _ = std::fs::remove_file(&ir);
     let output = output.map_err(|e| format!("cannot run the Lean gate {}: {e}", gate.display()))?;
     if output.status.code() == Some(2) {

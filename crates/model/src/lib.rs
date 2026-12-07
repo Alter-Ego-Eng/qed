@@ -7,6 +7,11 @@
 #[path = "../../../generated/self/rust/ir.rs"]
 pub mod ir;
 
+/// The platform-specific model (PSM) that MDA lowering produces, generated
+/// from `model/self/psm.tuml` in the same way as the IR.
+#[path = "../../../generated/self/rust/psm.rs"]
+pub mod psm;
+
 pub mod canonical;
 pub mod grammar;
 pub mod tuml;

@@ -1,0 +1,65 @@
+[
+  {
+    "element": "order.read",
+    "hint": "authenticate every operation except the health check",
+    "message": "operation order.read (/api/orders/{id}) can be called without authentication",
+    "rule": "P.Auth",
+    "severity": "Error"
+  },
+  {
+    "element": "shop.DB_PASSWORD",
+    "hint": "refer to a secret instead of writing its value",
+    "message": "setting DB_PASSWORD of shop holds a credential as a plain value",
+    "rule": "P.SecretValue",
+    "severity": "Error"
+  },
+  {
+    "element": "shop.API_TOKEN",
+    "hint": "declare the secret in the security section, or fix its name",
+    "message": "setting API_TOKEN of shop refers to a secret that is not declared",
+    "rule": "P.SecretRef",
+    "severity": "Error"
+  },
+  {
+    "element": "shop",
+    "hint": "set tls = true in the profile's [security] section",
+    "message": "the service is deployed on Kubernetes without TLS",
+    "rule": "P.Tls",
+    "severity": "Error"
+  },
+  {
+    "element": "customer.list",
+    "hint": "give each operation its own method and path",
+    "message": "another operation also answers /api/customers with the same method",
+    "rule": "P.Route",
+    "severity": "Error"
+  },
+  {
+    "element": "customer.read",
+    "hint": "give each operation its own method and path",
+    "message": "another operation also answers /api/customers with the same method",
+    "rule": "P.Route",
+    "severity": "Error"
+  },
+  {
+    "element": "customer",
+    "hint": "mark at least one column as part of the primary key",
+    "message": "table customer has no primary key",
+    "rule": "P.PrimaryKey",
+    "severity": "Error"
+  },
+  {
+    "element": "order.customer_id",
+    "hint": "refer to an existing table, from an existing column",
+    "message": "the foreign key order.customer_id refers to a table or column that does not exist",
+    "rule": "P.ForeignKey",
+    "severity": "Error"
+  },
+  {
+    "element": "shop",
+    "hint": "start the service within the scaling bounds",
+    "message": "shop runs 2 replicas, outside 3 to 10",
+    "rule": "P.Replicas",
+    "severity": "Error"
+  }
+]

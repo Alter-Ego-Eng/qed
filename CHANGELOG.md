@@ -37,6 +37,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`qed_cartridge_api::doc`).
 - `qed context MODEL --detail structure|summary|full`: the model as an LLM
   should see it, with no descriptions, their first sentence, or all of them.
+- MDA lowering (`qed-mda`, `qed lower MODEL --profile local|cloud`): a domain
+  model becomes a platform-specific model (PSM) with tables, columns, keys
+  and comments, an API (CRUD plus one operation per state-machine event),
+  security, observability, scaling and deployment components. Typed profiles
+  reject unknown keys.
+- PSM metamodel `model/self/psm.tuml`, generated into Rust and Lean by the
+  `self` cartridge, which now generates every model a profile lists. Rust and
+  Lean agree on PSM JSON. `qed schema --platform` prints its JSON Schema.
+- Lean platform gate: 8 rules (`P.Auth`, `P.SecretValue`, `P.SecretRef`,
+  `P.Tls`, `P.Route`, `P.PrimaryKey`, `P.ForeignKey`, `P.Replicas`) with
+  `platform_gate_sound`. `qed lower` runs it on every result, and
+  `qed check FILE.psm.json` runs it on any PSM. Review page of a PSM
+  (`--format markdown`) with an entity-relationship diagram.
 - Gate diagnostics carry source locations: `file:line:column` of the element
   in the model, or in the patch that wrote it (`tuml::parse_located`,
   `tuml::apply_located`). `qed check` and `qed apply` take

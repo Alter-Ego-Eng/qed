@@ -7,6 +7,8 @@
 pub mod diff;
 pub mod mermaid;
 pub mod page;
+mod platform;
 
 pub use diff::{Change, ChangeKind, diff};
 pub use page::{document, review};
+pub use platform::platform;

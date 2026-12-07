@@ -85,6 +85,7 @@ version = "0.0.1"
 dependencies = [
  "qed-cartridge-api",
  "qed-codegen",
+ "qed-mda",
  "qed-model",
  "qed-review",
  "serde",
@@ -95,6 +96,12 @@ dependencies = [
 [[package]]
 name = "qed-mda"
 version = "0.0.1"
+dependencies = [
+ "qed-model",
+ "serde",
+ "serde_json",
+ "toml",
+]
 
 [[package]]
 name = "qed-model"
@@ -109,6 +116,7 @@ dependencies = [
 name = "qed-review"
 version = "0.0.1"
 dependencies = [
+ "qed-mda",
  "qed-model",
  "serde_json",
 ]

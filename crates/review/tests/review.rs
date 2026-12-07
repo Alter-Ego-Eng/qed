@@ -136,3 +136,32 @@ fn description_headings_nest_under_the_page_headings() {
     assert!(page.contains("\n### Scope\n"), "{page}");
     assert!(!page.contains("\n## Scope\n"), "{page}");
 }
+
+#[test]
+fn committed_platform_pages_are_up_to_date() {
+    for (source, profile, page) in [
+        (
+            "model/domain/shop.tuml",
+            "local",
+            "model/review/shop.local.md",
+        ),
+        (
+            "model/domain/shop.tuml",
+            "cloud",
+            "model/review/shop.cloud.md",
+        ),
+        (
+            "model/fixtures/described.tuml",
+            "cloud",
+            "model/review/described.cloud.md",
+        ),
+    ] {
+        let p = qed_mda::Profile::parse(&committed(&format!("profiles/{profile}.toml"))).unwrap();
+        let platform = qed_mda::lower(&model(source), &p).unwrap();
+        assert_eq!(
+            format!("{}\n", qed_review::platform(&platform)),
+            committed(page),
+            "{page} is stale: run `qed lower {source} --profile {profile} --format markdown > {page}`"
+        );
+    }
+}

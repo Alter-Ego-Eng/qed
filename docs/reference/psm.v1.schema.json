@@ -1,0 +1,585 @@
+{
+  "$defs": {
+    "Api": {
+      "additionalProperties": false,
+      "properties": {
+        "basePath": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "basePath",
+        "operations"
+      ],
+      "type": "object"
+    },
+    "AuthKind": {
+      "oneOf": [
+        {
+          "const": "StaticToken",
+          "description": "A bearer token from a secret; for a developer machine.",
+          "type": "string"
+        },
+        {
+          "const": "Oidc",
+          "description": "OpenID Connect bearer tokens, checked against the issuer.",
+          "type": "string"
+        }
+      ]
+    },
+    "Column": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed": {
+          "description": "The only values the column may hold (enumerations and states), as a\ncheck constraint; empty for any value.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "initialValue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "primaryKey": {
+          "type": "boolean"
+        },
+        "source": {
+          "description": "The attribute, association end or state machine it stores.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/SqlType"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "nullable",
+        "primaryKey",
+        "allowed"
+      ],
+      "type": "object"
+    },
+    "Component": {
+      "additionalProperties": false,
+      "description": "A running part of the system: the service, its database, a telemetry\ncollector.",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ComponentKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "port": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "replicas": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/Setting"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "image",
+        "replicas",
+        "settings"
+      ],
+      "type": "object"
+    },
+    "ComponentKind": {
+      "enum": [
+        "Service",
+        "Database",
+        "Collector"
+      ],
+      "type": "string"
+    },
+    "Database": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/DatabaseEngine"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/Table"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "engine",
+        "tables"
+      ],
+      "type": "object"
+    },
+    "DatabaseEngine": {
+      "enum": [
+        "Postgres"
+      ],
+      "type": "string"
+    },
+    "DeployTarget": {
+      "enum": [
+        "Compose",
+        "Kubernetes"
+      ],
+      "type": "string"
+    },
+    "Deployment": {
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "type": "array"
+        },
+        "target": {
+          "$ref": "#/$defs/DeployTarget"
+        }
+      },
+      "required": [
+        "target",
+        "components"
+      ],
+      "type": "object"
+    },
+    "Exporter": {
+      "enum": [
+        "Otlp",
+        "Off"
+      ],
+      "type": "string"
+    },
+    "ForeignKey": {
+      "additionalProperties": false,
+      "properties": {
+        "cascade": {
+          "description": "Delete the row when the referenced row is deleted (composition).",
+          "type": "boolean"
+        },
+        "column": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "description": "The referenced table; the referenced column is always its key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "column",
+        "target",
+        "cascade"
+      ],
+      "type": "object"
+    },
+    "HttpMethod": {
+      "enum": [
+        "Get",
+        "Post",
+        "Patch",
+        "Delete"
+      ],
+      "type": "string"
+    },
+    "LogFormat": {
+      "enum": [
+        "JsonStdout"
+      ],
+      "type": "string"
+    },
+    "NetworkPolicy": {
+      "oneOf": [
+        {
+          "enum": [
+            "Open"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "DefaultDeny",
+          "description": "Only declared connections between components are allowed.",
+          "type": "string"
+        }
+      ]
+    },
+    "Observability": {
+      "additionalProperties": false,
+      "properties": {
+        "logs": {
+          "$ref": "#/$defs/LogFormat"
+        },
+        "metrics": {
+          "$ref": "#/$defs/Exporter"
+        },
+        "serviceName": {
+          "type": "string"
+        },
+        "traces": {
+          "$ref": "#/$defs/Exporter"
+        }
+      },
+      "required": [
+        "serviceName",
+        "logs",
+        "traces",
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "properties": {
+        "authenticated": {
+          "description": "Set by the security pass.",
+          "type": "boolean"
+        },
+        "event": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/OperationKind"
+        },
+        "method": {
+          "$ref": "#/$defs/HttpMethod"
+        },
+        "path": {
+          "type": "string"
+        },
+        "resource": {
+          "description": "The table the operation works on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "span": {
+          "description": "The trace span name, set by the observability pass.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "method",
+        "path",
+        "authenticated",
+        "span"
+      ],
+      "type": "object"
+    },
+    "OperationKind": {
+      "description": "What an API operation does.",
+      "oneOf": [
+        {
+          "enum": [
+            "List",
+            "Create",
+            "Read",
+            "Update",
+            "Delete"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Health",
+          "description": "Liveness: the only operation that needs no authentication.",
+          "type": "string"
+        },
+        {
+          "const": "Event",
+          "description": "Fires an event of the resource's state machine.",
+          "type": "string"
+        }
+      ]
+    },
+    "Scaling": {
+      "additionalProperties": false,
+      "properties": {
+        "maxReplicas": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "minReplicas": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "targetCpuPercent": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "minReplicas",
+        "maxReplicas"
+      ],
+      "type": "object"
+    },
+    "Secret": {
+      "additionalProperties": false,
+      "description": "A secret is referred to by name; its value never appears in a model or in\ngenerated files.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SecretSource"
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "purpose"
+      ],
+      "type": "object"
+    },
+    "SecretSource": {
+      "oneOf": [
+        {
+          "const": "Generated",
+          "description": "Created on the machine at first start; never committed.",
+          "type": "string"
+        },
+        {
+          "const": "External",
+          "description": "Provided by the operator, for example from a secret manager.",
+          "type": "string"
+        }
+      ]
+    },
+    "Security": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "$ref": "#/$defs/AuthKind"
+        },
+        "networkPolicy": {
+          "$ref": "#/$defs/NetworkPolicy"
+        },
+        "secrets": {
+          "items": {
+            "$ref": "#/$defs/Secret"
+          },
+          "type": "array"
+        },
+        "tls": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "auth",
+        "tls",
+        "networkPolicy",
+        "secrets"
+      ],
+      "type": "object"
+    },
+    "Setting": {
+      "additionalProperties": false,
+      "description": "An environment setting of a component: a value, a secret reference, or\nneither when the operator provides it at deployment.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "secret": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "SqlType": {
+      "description": "Column types; cartridges map them to each database's spelling.",
+      "oneOf": [
+        {
+          "enum": [
+            "Uuid",
+            "Text",
+            "BigInt",
+            "Boolean"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "Numeric",
+          "description": "Exact decimal, without a fixed precision.",
+          "type": "string"
+        }
+      ]
+    },
+    "Table": {
+      "additionalProperties": false,
+      "description": "One table per concrete class, and one per many-to-many association.",
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Column"
+          },
+          "type": "array"
+        },
+        "comment": {
+          "description": "From the description of its source; becomes `COMMENT ON TABLE`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "foreignKeys": {
+          "items": {
+            "$ref": "#/$defs/ForeignKey"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The class or association it stores.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "source",
+        "columns",
+        "foreignKeys"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/psm/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The whole PSM of one domain model for one profile.",
+  "properties": {
+    "api": {
+      "$ref": "#/$defs/Api"
+    },
+    "comment": {
+      "description": "The domain model's description.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "database": {
+      "$ref": "#/$defs/Database"
+    },
+    "deployment": {
+      "$ref": "#/$defs/Deployment"
+    },
+    "modelVersion": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "name": {
+      "description": "The service name, from the model name.",
+      "type": "string"
+    },
+    "observability": {
+      "$ref": "#/$defs/Observability"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "scaling": {
+      "$ref": "#/$defs/Scaling"
+    },
+    "security": {
+      "$ref": "#/$defs/Security"
+    }
+  },
+  "required": [
+    "name",
+    "profile",
+    "modelVersion",
+    "database",
+    "api",
+    "security",
+    "observability",
+    "scaling",
+    "deployment"
+  ],
+  "title": "qed platform-specific model v1",
+  "type": "object"
+}

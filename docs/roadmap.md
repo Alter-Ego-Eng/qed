@@ -12,7 +12,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 5 | Patches in the same language; grammar export | done (patch `fmt` and JSON-Schema form planned) |
 | 5b | Descriptions on every element; `qed context` detail levels | done (parameters with operations) |
 | 6 | Mermaid diagrams (descriptions as tooltips), review diffs, documentation pages | done |
-| 7 | MDA lowering for `local` and `cloud` | |
+| 7 | MDA lowering for `local` and `cloud`; platform gate | done (PSM metamodel self-hosted; 8 platform rules proved sound) |
 | 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | |
 | 9 | `qed apply` end to end; adapters; golden tests | |
 | 10 | Packaging, documentation site, benchmarks | ongoing |

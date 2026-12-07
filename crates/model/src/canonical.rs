@@ -31,3 +31,11 @@ pub fn ir_schema() -> serde_json::Result<String> {
     schema.insert("title".into(), "qed IR v1".into());
     to_string(&schema)
 }
+
+/// JSON Schema (draft 2020-12) of the platform-specific model, in canonical form.
+pub fn platform_schema() -> serde_json::Result<String> {
+    let mut schema = schemars::schema_for!(crate::psm::Platform);
+    schema.insert("$id".into(), "https://qed.dev/schema/psm/v1.json".into());
+    schema.insert("title".into(), "qed platform-specific model v1".into());
+    to_string(&schema)
+}

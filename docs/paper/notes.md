@@ -65,6 +65,8 @@ that qed can fill:
 | 2026-12-07 | `qed context --detail structure\|summary\|full` | The model (plus requirements and platform settings later) is the whole LLM context; fewer tokens when descriptions are not needed |
 | 2026-12-07 | Review diffs are element by element (keyed by IR identifier), shown in the language itself, with Mermaid class/state diagrams before and after; projections are read-only and deterministic; model text is escaped for Mermaid and Markdown | People review models, not generated code; a diff in the reader's own words; a diagram must never be broken or injectable |
 | 2026-12-07 | Diagnostics keep model-level element IDs from Lean; the harness adds source locations from a source map computed on the syntax tree (into the patch for patched elements), with text/JSON/Markdown formats | Lean stays independent of concrete syntax; repair needs the exact place; the Markdown form quotes the offending sentence |
+| 2026-12-07 | The PSM is a self-hosted metamodel (`psm.tuml`); lowering is Rust, but its result is checked by a Lean platform gate (auth, secrets, TLS, keys, routes, replicas) | Security by design must be verified on the output, not trusted from the transformation; a profile cannot weaken it silently |
+| 2026-12-07 | Objects with a state machine get event operations and no delete | A life cycle ends in a final state; deleting would bypass it |
 | 2026-12-07 | qed is stricter than UML on conflicting transitions (UML 2.5.1 §14.2.3.9.3 leaves the choice open) | Generated code must not depend on an arbitrary choice |
 
 ## Experiments to run
@@ -77,6 +79,7 @@ that qed can fill:
 - gate latency per round (`qed check` wall time) versus model size
 - completeness of the gate: prove or test that each checker reports whenever its specification fails (property tests on random IR)
 - patch versus full regeneration on change tasks
+- platform gate: seed security defects into PSMs written by an LLM directly (no lowering) and count what the gate catches
 - context detail levels: success rate and tokens with `structure`, `summary` and `full` contexts on the same tasks
 - non-developer reading study: answer questions from the `.tuml` model and diagrams
 - review study: time and accuracy to spot a seeded defect in a qed review page versus a code diff of the generated artifacts

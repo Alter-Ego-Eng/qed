@@ -38,12 +38,12 @@ jobs:
       - name: Rust and Lean agree on the IR
         run: cargo build -p qed-harness && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical
-        run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json
+        run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json model/fixtures/*.psm.json model/fixtures/platform/*.psm.json
       - name: Models are in canonical form and parse to the fixtures
         run: |
           target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml model/fixtures/*.tuml
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
-      - name: Lean gate (no sorry, valid models pass, golden diagnostics)
+      - name: Lean gates (no sorry, valid models pass and lower, golden diagnostics)
         run: scripts/check-gate.sh
       - name: Exported grammars accept every model, patch and example
         run: |
@@ -51,8 +51,10 @@ jobs:
           python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
-      - name: Published IR schema is up to date
-        run: target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
+      - name: Published IR and platform schemas are up to date
+        run: |
+          target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
+          target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
 
   docs:
     runs-on: ubuntu-latest

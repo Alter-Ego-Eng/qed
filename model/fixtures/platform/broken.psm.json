@@ -1,0 +1,396 @@
+{
+  "api": {
+    "basePath": "/api",
+    "operations": [
+      {
+        "authenticated": false,
+        "event": null,
+        "id": "health",
+        "kind": "Health",
+        "method": "Get",
+        "path": "/health",
+        "resource": null,
+        "source": null,
+        "span": "GET /health"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "customer.list",
+        "kind": "List",
+        "method": "Get",
+        "path": "/api/customers",
+        "resource": "customer",
+        "source": "Customer",
+        "span": "GET /api/customers"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "customer.create",
+        "kind": "Create",
+        "method": "Post",
+        "path": "/api/customers",
+        "resource": "customer",
+        "source": "Customer",
+        "span": "POST /api/customers"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "customer.read",
+        "kind": "Read",
+        "method": "Get",
+        "path": "/api/customers",
+        "resource": "customer",
+        "source": "Customer",
+        "span": "GET /api/customers/{id}"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "customer.update",
+        "kind": "Update",
+        "method": "Patch",
+        "path": "/api/customers/{id}",
+        "resource": "customer",
+        "source": "Customer",
+        "span": "PATCH /api/customers/{id}"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "customer.delete",
+        "kind": "Delete",
+        "method": "Delete",
+        "path": "/api/customers/{id}",
+        "resource": "customer",
+        "source": "Customer",
+        "span": "DELETE /api/customers/{id}"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.list",
+        "kind": "List",
+        "method": "Get",
+        "path": "/api/orders",
+        "resource": "order",
+        "source": "Order",
+        "span": "GET /api/orders"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.create",
+        "kind": "Create",
+        "method": "Post",
+        "path": "/api/orders",
+        "resource": "order",
+        "source": "Order",
+        "span": "POST /api/orders"
+      },
+      {
+        "authenticated": false,
+        "event": null,
+        "id": "order.read",
+        "kind": "Read",
+        "method": "Get",
+        "path": "/api/orders/{id}",
+        "resource": "order",
+        "source": "Order",
+        "span": "GET /api/orders/{id}"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.update",
+        "kind": "Update",
+        "method": "Patch",
+        "path": "/api/orders/{id}",
+        "resource": "order",
+        "source": "Order",
+        "span": "PATCH /api/orders/{id}"
+      },
+      {
+        "authenticated": true,
+        "event": "place",
+        "id": "order.event.place",
+        "kind": "Event",
+        "method": "Post",
+        "path": "/api/orders/{id}/place",
+        "resource": "order",
+        "source": "Order.Lifecycle",
+        "span": "POST /api/orders/{id}/place"
+      },
+      {
+        "authenticated": true,
+        "event": "pay",
+        "id": "order.event.pay",
+        "kind": "Event",
+        "method": "Post",
+        "path": "/api/orders/{id}/pay",
+        "resource": "order",
+        "source": "Order.Lifecycle",
+        "span": "POST /api/orders/{id}/pay"
+      },
+      {
+        "authenticated": true,
+        "event": "deliver",
+        "id": "order.event.deliver",
+        "kind": "Event",
+        "method": "Post",
+        "path": "/api/orders/{id}/deliver",
+        "resource": "order",
+        "source": "Order.Lifecycle",
+        "span": "POST /api/orders/{id}/deliver"
+      },
+      {
+        "authenticated": true,
+        "event": "cancel",
+        "id": "order.event.cancel",
+        "kind": "Event",
+        "method": "Post",
+        "path": "/api/orders/{id}/cancel",
+        "resource": "order",
+        "source": "Order.Lifecycle",
+        "span": "POST /api/orders/{id}/cancel"
+      }
+    ]
+  },
+  "comment": null,
+  "database": {
+    "engine": "Postgres",
+    "tables": [
+      {
+        "columns": [
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "customer.id",
+            "initialValue": null,
+            "name": "id",
+            "nullable": false,
+            "primaryKey": false,
+            "source": null,
+            "type": "Uuid"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "customer.name",
+            "initialValue": null,
+            "name": "name",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Customer.name",
+            "type": "Text"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "customer.email",
+            "initialValue": null,
+            "name": "email",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Customer.email",
+            "type": "Text"
+          }
+        ],
+        "comment": null,
+        "foreignKeys": [],
+        "id": "customer",
+        "name": "customer",
+        "source": "Customer"
+      },
+      {
+        "columns": [
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "order.id",
+            "initialValue": null,
+            "name": "id",
+            "nullable": false,
+            "primaryKey": true,
+            "source": null,
+            "type": "Uuid"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "order.total",
+            "initialValue": null,
+            "name": "total",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Order.total",
+            "type": "Numeric"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "order.item_count",
+            "initialValue": null,
+            "name": "item_count",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Order.itemCount",
+            "type": "BigInt"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "order.paid_amount",
+            "initialValue": null,
+            "name": "paid_amount",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Order.paidAmount",
+            "type": "Numeric"
+          },
+          {
+            "allowed": [
+              "EUR",
+              "USD"
+            ],
+            "comment": null,
+            "id": "order.currency",
+            "initialValue": null,
+            "name": "currency",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Order.currency",
+            "type": "Text"
+          },
+          {
+            "allowed": [
+              "Draft",
+              "Placed",
+              "Paid",
+              "Delivered",
+              "Cancelled"
+            ],
+            "comment": null,
+            "id": "order.lifecycle",
+            "initialValue": "Draft",
+            "name": "lifecycle",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Order.Lifecycle",
+            "type": "Text"
+          },
+          {
+            "allowed": [],
+            "comment": null,
+            "id": "order.customer_id",
+            "initialValue": null,
+            "name": "customer_id",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Places.customer",
+            "type": "Uuid"
+          }
+        ],
+        "comment": null,
+        "foreignKeys": [
+          {
+            "cascade": false,
+            "column": "customer_id",
+            "id": "order.customer_id",
+            "target": "client"
+          }
+        ],
+        "id": "order",
+        "name": "order",
+        "source": "Order"
+      }
+    ]
+  },
+  "deployment": {
+    "components": [
+      {
+        "image": "shop:1",
+        "kind": "Service",
+        "name": "shop",
+        "port": 8080,
+        "replicas": 2,
+        "settings": [
+          {
+            "name": "API_TOKEN",
+            "secret": "api-tokn",
+            "value": null
+          },
+          {
+            "name": "DATABASE_URL",
+            "secret": "database-url",
+            "value": null
+          },
+          {
+            "name": "DB_PASSWORD",
+            "secret": null,
+            "value": "hunter2"
+          },
+          {
+            "name": "LOG_FORMAT",
+            "secret": null,
+            "value": "json"
+          },
+          {
+            "name": "OIDC_AUDIENCE",
+            "secret": null,
+            "value": null
+          },
+          {
+            "name": "OIDC_ISSUER",
+            "secret": null,
+            "value": null
+          },
+          {
+            "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "secret": null,
+            "value": null
+          },
+          {
+            "name": "OTEL_SERVICE_NAME",
+            "secret": null,
+            "value": "shop"
+          },
+          {
+            "name": "PORT",
+            "secret": null,
+            "value": "8080"
+          }
+        ]
+      }
+    ],
+    "target": "Kubernetes"
+  },
+  "modelVersion": 1,
+  "name": "shop",
+  "observability": {
+    "logs": "JsonStdout",
+    "metrics": "Otlp",
+    "serviceName": "shop",
+    "traces": "Otlp"
+  },
+  "profile": "cloud",
+  "scaling": {
+    "maxReplicas": 10,
+    "minReplicas": 3,
+    "targetCpuPercent": 70
+  },
+  "security": {
+    "auth": "Oidc",
+    "networkPolicy": "DefaultDeny",
+    "secrets": [
+      {
+        "name": "database-url",
+        "purpose": "connection string of the database, with its credentials",
+        "source": "External"
+      }
+    ],
+    "tls": false
+  }
+}

@@ -14,6 +14,7 @@ serde.workspace = true
 toml.workspace = true
 qed-cartridge-api.workspace = true
 qed-review.workspace = true
+qed-mda.workspace = true
 
 [[bin]]
 name = "qed"

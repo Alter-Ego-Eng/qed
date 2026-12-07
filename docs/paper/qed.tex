@@ -332,8 +332,24 @@ fails), domain-pack rules, and the latency of the gate per round.}
 
 \section{Generation, profiles and domains}
 
-\todo{MDA passes; cartridge API; local and cloud profiles; domain packs (profile,
-Lean rules, cartridges); hardware, systems, electronics and civil case studies.}
+A profile chooses a platform, and lowering turns the platform-independent model
+into a platform-specific model (PSM). For services, the PSM holds tables and
+keys, an API with one operation per state-machine event, authentication, TLS,
+secret references, telemetry, replicas and the components to deploy. Every
+platform decision is taken there, once, so cartridges only print. The PSM's
+metamodel is itself a qed model, generated into Rust and Lean by qed.
+
+Lowering is deterministic Rust code, but the security properties of its
+result are not taken on trust. A second Lean gate checks every PSM, whatever
+produced it: every operation except a health check is authenticated,
+credentials appear only as secret references, cluster deployments use TLS, and
+keys, routes and replica bounds are consistent. Its eight rules are proved
+sound like the model gate's (\texttt{platform\_gate\_sound}). A profile that
+would weaken them, such as a cluster profile without TLS, is rejected before
+anything is generated.
+
+\todo{Cartridge API; domain packs (profile, Lean rules, cartridges); hardware,
+systems, electronics and civil case studies.}
 
 \section{Self-hosting}
 

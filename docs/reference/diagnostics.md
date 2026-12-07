@@ -104,6 +104,26 @@ Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 - `negative`: a number.
 - Only single-valued attributes (upper bound 1) can be used in expressions.
 
+## Platform gate
+
+`qed lower` runs it on every platform-specific model it produces, and
+`qed check FILE.psm.json` runs it on any PSM. Its rules hold for every
+profile. The specifications, checkers and the theorem
+`Qed.PlatformGate.platform_gate_sound` are in `lean/Qed/PlatformGate.lean`.
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `P.Auth` | operation | every operation except the health check requires authentication |
+| `P.SecretValue` | setting | a setting whose name holds `PASSWORD`, `TOKEN` or `SECRET`, or ends with `_URL`, has no plain value |
+| `P.SecretRef` | setting | a secret reference names a declared secret |
+| `P.Tls` | platform | a Kubernetes deployment uses TLS |
+| `P.Route` | operation | no two operations share a method and a path |
+| `P.PrimaryKey` | table | the table has a primary key |
+| `P.ForeignKey` | foreign key | it joins an existing column to an existing table |
+| `P.Replicas` | platform, service | `1 <= min <= max`, and the service starts within these bounds |
+
+Golden diagnostics: `model/fixtures/platform/`.
+
 ## Planned
 
 - `expected` / `actual` fields and a `cause` link from follow-on errors to
