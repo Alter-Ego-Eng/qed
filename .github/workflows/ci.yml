@@ -39,7 +39,7 @@ jobs:
         working-directory: lean
         run: lake build
       - name: Rust and Lean agree on the IR
-        run: cargo build -p qed-harness && scripts/check-ir-agreement.sh
+        run: cargo build -p qed-cli && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical
         run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json model/fixtures/*.psm.json model/fixtures/platform/*.psm.json model/fixtures/targets/*.target.json
       - name: Models are in canonical form and parse to the fixtures
@@ -127,7 +127,7 @@ jobs:
         working-directory: lean
         run: lake build
       - name: Every model generates a service that compiles and passes clippy
-        run: cargo build -p qed-harness && scripts/check-generated-services.sh
+        run: cargo build -p qed-cli && scripts/check-generated-services.sh
       - name: The local shop runs as its model says (Docker Compose, end to end)
         run: scripts/e2e-local.sh
       - uses: taiki-e/install-action@v2

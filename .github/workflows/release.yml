@@ -1,0 +1,127 @@
+name: release
+
+# Release archives: `qed` and the compiled Lean gate `qed-check`, side by side
+# (qed finds the gate next to itself), per platform, with SHA-256 checksums,
+# and a container image with both.
+#
+# - Run by hand (workflow_dispatch): builds and tests everything, publishes
+#   nothing; the archives are workflow artifacts.
+# - On a tag v*: also creates a *draft* GitHub release with the archives, and
+#   pushes the image to ghcr.io; a maintainer publishes the release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-14
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: Install Lean (elan)
+        if: runner.os != 'Windows'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Lean (elan, Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/leanprover/elan/master/elan-init.ps1 -OutFile elan-init.ps1
+          .\elan-init.ps1 -NoPrompt 1 -DefaultToolchain none
+          "$env:USERPROFILE\.elan\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Build the Lean gate
+        working-directory: lean
+        run: lake build qed-check
+      - name: Build qed
+        run: cargo build --release --locked -p qed-cli
+      - name: Package
+        id: package
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print([p for p in json.load(sys.stdin)["packages"] if p["name"]=="qed-cli"][0]["version"])')
+          name="qed-$version-${{ matrix.target }}"
+          exe=""; [ "${{ runner.os }}" = Windows ] && exe=.exe
+          mkdir -p "dist/$name"
+          cp "target/release/qed$exe" "lean/.lake/build/bin/qed-check$exe" "dist/$name/"
+          cp LICENSE README.md CHANGELOG.md "dist/$name/"
+          # Smoke test: the packaged qed finds the packaged gate, from anywhere.
+          (cd "dist/$name" && env -u QED_CHECK PATH=/usr/bin:/bin ./qed$exe language --check)
+          cd dist
+          if [ "${{ runner.os }}" = Windows ]; then
+            7z a -tzip "$name.zip" "$name" >/dev/null; file="$name.zip"
+          else
+            tar -czf "$name.tar.gz" "$name"; file="$name.tar.gz"
+          fi
+          python3 -c "import hashlib,sys; f=sys.argv[1]; print(hashlib.sha256(open(f,'rb').read()).hexdigest()+'  '+f)" "$file" > "$file.sha256"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            dist/${{ steps.package.outputs.file }}
+            dist/${{ steps.package.outputs.file }}.sha256
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t qed:test .
+      - name: The image checks a model
+        run: |
+          docker run --rm qed:test language --check
+          docker run --rm -v "$PWD/model:/work/model:ro" qed:test check model/domain/pump.tuml
+      - name: Push to ghcr.io (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag qed:test "$image:${GITHUB_REF_NAME}"
+          docker tag qed:test "$image:latest"
+          docker push "$image:${GITHUB_REF_NAME}"
+          docker push "$image:latest"
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [archive, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag \
+            --title "qed $GITHUB_REF_NAME" \
+            --notes "Archives of \`qed\` and the Lean gate \`qed-check\` per platform, with SHA-256 checksums; image \`ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_REF_NAME\`. See CHANGELOG.md."

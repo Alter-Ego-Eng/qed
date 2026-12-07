@@ -23,7 +23,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build qed (without the Claude API)
-        run: cargo build -p qed-harness --no-default-features
+        run: cargo build -p qed-cli --no-default-features
       - name: Review the changed models
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

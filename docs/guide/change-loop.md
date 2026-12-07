@@ -67,7 +67,7 @@ so repair rounds are mostly cache reads. qed prints the tokens of each round
 and records them in the transcript. Thinking is adaptive; a reply that is
 declined or cut short is an error, never a patch. `ANTHROPIC_BASE_URL` points
 the source at a proxy. qed can be built without HTTPS:
-`cargo build -p qed-harness --no-default-features`.
+`cargo build -p qed-cli --no-default-features`.
 
 ## Transcripts and recorded sessions
 

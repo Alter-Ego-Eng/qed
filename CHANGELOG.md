@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Packaging: release workflow (archives of `qed` and `qed-check` for Linux,
+  macOS and Windows with checksums, smoke-tested; draft release on `v*`
+  tags), container image (`Dockerfile`, ghcr.io on tags); `qed` finds the
+  gate next to its executable; `qed --help`, `qed --version`. The CLI
+  package is now `qed-cli` (crates.io naming scheme).
 - Language metamodel `model/self/language.tuml` (generated Rust and Lean
   types): `qed language` computes the words and their roles (opener,
   connector, type word, value) from the grammar; the TextMate grammar and

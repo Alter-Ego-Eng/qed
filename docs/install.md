@@ -13,7 +13,21 @@ cargo build --release            # builds the `qed` command
 target/release/qed --help
 ```
 
-## Packages (planned)
+## Release archives
 
-See [Packaging and releases](packaging.md): prebuilt binaries that bundle the
-compiled Lean gate, `cargo install`, Homebrew, and a container image.
+Each release has an archive per platform with `qed` and the Lean gate
+`qed-check` side by side: unpack it and put the directory on `PATH`. Check
+it with the `.sha256` file next to the archive.
+
+```sh
+tar -xzf qed-0.1.0-x86_64-unknown-linux-gnu.tar.gz
+qed-0.1.0-x86_64-unknown-linux-gnu/qed language --check
+```
+
+## Container image
+
+```sh
+docker run --rm -v "$PWD:/work" ghcr.io/alter-ego-eng/qed check model/domain/pump.tuml
+```
+
+See [Packaging and releases](packaging.md) for how releases are made.

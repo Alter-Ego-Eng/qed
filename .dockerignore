@@ -1,0 +1,7 @@
+target
+**/node_modules
+lean/.lake
+editors/vscode/*.vsix
+docs/book
+generated/local
+generated/cloud

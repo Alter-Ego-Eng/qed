@@ -1,5 +1,5 @@
 [package]
-name = "qed-harness"
+name = "qed-cli"
 description = "qed command-line harness"
 version.workspace = true
 edition.workspace = true

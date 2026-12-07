@@ -504,6 +504,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-cli"
+version = "0.0.1"
+dependencies = [
+ "qed-adapters",
+ "qed-cartridge-api",
+ "qed-codegen",
+ "qed-mda",
+ "qed-model",
+ "qed-review",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "qed-codegen"
 version = "0.0.1"
 dependencies = [
@@ -518,21 +533,6 @@ dependencies = [
  "qed-cartridge-verilog",
  "qed-cartridge-wasm-component",
  "qed-model",
-]
-
-[[package]]
-name = "qed-harness"
-version = "0.0.1"
-dependencies = [
- "qed-adapters",
- "qed-cartridge-api",
- "qed-codegen",
- "qed-mda",
- "qed-model",
- "qed-review",
- "serde",
- "serde_json",
- "toml",
 ]
 
 [[package]]

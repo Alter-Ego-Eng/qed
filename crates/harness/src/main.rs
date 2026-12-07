@@ -99,6 +99,14 @@ fn main() -> ExitCode {
         },
         ["change", model, rest @ ..] => change::run(model, rest),
         ["lsp"] => lsp::run(),
+        ["--help" | "-h" | "help"] => {
+            print!("{USAGE}");
+            Ok(())
+        }
+        ["--version" | "-V"] => {
+            println!("qed {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         ["language", rest @ ..] => language(rest),
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
@@ -401,7 +409,12 @@ fn gate_command() -> std::path::PathBuf {
     if local.exists() {
         return local.into();
     }
-    "qed-check".into()
+    // A release archive puts the gate next to qed.
+    let beside = std::env::current_exe().ok().and_then(|exe| {
+        let p = exe.with_file_name(format!("qed-check{}", std::env::consts::EXE_SUFFIX));
+        p.exists().then_some(p)
+    });
+    beside.unwrap_or_else(|| "qed-check".into())
 }
 
 fn load_model(file: &str) -> Result<Model> {

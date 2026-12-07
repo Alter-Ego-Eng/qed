@@ -55,7 +55,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 
 - **Rust:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
 - **Lean gate (specs, checkers, proofs):** `cd lean && lake build`; run `lean/.lake/build/bin/qed-check IR.json`.
-- **Rust/Lean IR agreement:** `cargo build -p qed-harness && scripts/check-ir-agreement.sh`.
+- **Rust/Lean IR agreement:** `cargo build -p qed-cli && scripts/check-ir-agreement.sh`.
 - **Models:** `target/debug/qed parse FILE.tuml` (IR JSON), `target/debug/qed fmt [--check] FILE.tuml...`.
 - **Canonical IR:** `target/debug/qed ir fmt FILE`, `target/debug/qed ir check-fmt FILES...`.
 - **Cartridges:** `target/debug/qed cartridges`; `target/debug/qed gen local --model model/domain/shop.tuml [--check]`.
