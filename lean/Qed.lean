@@ -4,4 +4,6 @@ import Qed.Model
 import Qed.Gate
 import Qed.PlatformGate
 import Qed.TargetGate
+import Qed.LanguageGate
 import QedSelf.Bounded
+import QedSelf.Language

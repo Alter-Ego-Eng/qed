@@ -1,0 +1,35 @@
+Model Language, version 1.
+> The words of qed's controlled natural language, and the role each plays.
+>
+> `qed language` computes an instance from the grammar (the one the parser
+> follows and `qed grammar` prints), so it never drifts from the language.
+> Editor support is generated from it: the TextMate grammar for syntax
+> colouring and the editor's language settings. The Lean language gate checks
+> it: every word is spelled once and canonically, and the type words are
+> exactly the built-in types of the IR.
+
+A Role is one of: Opener, Connector, TypeWord, Value.
+> `Opener`: starts a declaration or a patch operation, capitalised (`Rule`,
+> `Add`). `Connector`: joins the parts of a sentence (`becomes`, `from`).
+> `TypeWord`: names a built-in type (`integer`). `Value`: a literal written
+> as a word (`true`).
+
+A Grammar is one of: ModelText, PatchText, TargetText.
+> The kind of text a word is used in: models, patches, or target models.
+
+A Language has:
+> The language: its words, and how editors recognise its files.
+  - name: text
+  - scope: text
+    > The TextMate scope of the language (`source.tuml`).
+  - extensions: list of text
+    > File extensions, without the dot.
+  - description marker: text
+    > The symbol that starts a description line, written in Markdown.
+  - words: list of Word
+
+A Word has:
+> A word of the language.
+  - spelling: text
+  - role: Role
+  - grammars: list of Grammar

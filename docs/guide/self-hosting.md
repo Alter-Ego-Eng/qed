@@ -10,7 +10,13 @@ Schemas) from both into `generated/self/`: `rust/ir.rs` and
 ([Target models](targets.md)) are instances of a third metamodel,
 [`model/self/target.tuml`](../../model/self/target.tuml), generated into
 `rust/target.rs` and `lean/QedSelf/Target.lean`, and the bounded view of
-fixed-size cartridges has its own, [`model/self/bounded.tuml`](../../model/self/bounded.tuml).
+fixed-size cartridges has its own, [`model/self/bounded.tuml`](../../model/self/bounded.tuml),
+and so do the words of the language,
+[`model/self/language.tuml`](../../model/self/language.tuml): `qed language`
+computes them from the grammar, the Lean language gate checks them
+(`qed language --check`), and the editor support is generated from them
+(`--format textmate` for syntax colouring, `--format editor` for the editor
+settings).
 Lean names that are Lean keywords are escaped (`«class»`) with the reserved
 words of [`model/targets/lean.tuml`](../../model/targets/lean.tuml).
 

@@ -79,8 +79,11 @@ jobs:
           target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
           target/debug/qed schema --target | diff - docs/reference/target.v1.schema.json
           target/debug/qed schema --view | diff - docs/reference/view.v1.schema.json
-      - name: The editor's syntax grammar is generated from the language grammar
-        run: target/debug/qed grammar model --format textmate | diff - editors/vscode/syntaxes/tuml.tmLanguage.json
+      - name: The words of the language pass the Lean language gate; editor files are generated from them
+        run: |
+          target/debug/qed language --check
+          target/debug/qed language --format textmate | diff - editors/vscode/syntaxes/tuml.tmLanguage.json
+          target/debug/qed language --format editor | diff - editors/vscode/language-configuration.json
 
   editor:
     runs-on: ubuntu-latest

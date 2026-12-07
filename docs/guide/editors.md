@@ -19,7 +19,7 @@ gives everything the parser knows.
 ## VS Code
 
 `editors/vscode` is a thin extension around `qed lsp`, with syntax colouring
-generated from the grammar (`qed grammar model --format textmate`; CI checks
+generated from the grammar (`qed language --format textmate`; CI checks
 it is current) and a command, **qed: Show the model as a document**, that
 renders the model with its diagrams next to the editor. CI builds the
 installable `.vsix` (artifact `qed-vscode`); to build it locally:

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Rust and Lean must decode and re-encode every IR fixture to identical bytes:
 # domain models (*.ir.json), platform models (*.psm.json) and target models
-# (*.target.json, and every model/targets/*.tuml parsed to JSON).
+# (*.target.json, and every model/targets/*.tuml parsed to JSON), bounded
+# views (*.view.json) and the words of the language (`qed language`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 qed=target/debug/qed
@@ -15,11 +16,14 @@ done
 for target in c rust systemverilog; do
   "$qed" view model/domain/pump.tuml --target "$target" >"$work/pump.$target.view.json"
 done
+"$qed" language >"$work/tuml.language.json"
 for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json \
          model/fixtures/*.psm.json model/fixtures/platform/*.psm.json \
-         model/fixtures/targets/*.target.json "$work"/*.target.json "$work"/*.view.json; do
+         model/fixtures/targets/*.target.json "$work"/*.target.json "$work"/*.view.json \
+         "$work"/*.language.json; do
   case $f in
     *.view.json) mode=--view-roundtrip ;;
+    *.language.json) mode=--language-roundtrip ;;
     *.psm.json) mode=--platform-roundtrip ;;
     *.target.json) mode=--target-roundtrip ;;
     *) mode=--roundtrip ;;

@@ -17,7 +17,7 @@ Editing support for [qed](https://github.com/Alter-Ego-Eng/qed) models
   support, such as the *Markdown Preview Mermaid Support* extension.
 
 Syntax colouring is generated from qed's grammar
-(`qed grammar model --format textmate`), so it knows exactly the language's
+(`qed language --format textmate`), so it knows exactly the language's
 words.
 
 ## Settings

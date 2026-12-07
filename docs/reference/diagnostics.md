@@ -160,6 +160,20 @@ Golden diagnostics: `model/fixtures/platform/`.
 
 Golden diagnostics: `model/fixtures/targets/`.
 
+## Language gate
+
+`qed language --check` checks the words of the language
+(`model/self/language.tuml`, computed from the grammar), from which editor
+support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `L.Unique` | word | listed once |
+| `L.Spelling` | word | letters and digits, starting with a letter; capitalised exactly when it opens a declaration or operation |
+| `L.Grammars` | word | used in at least one kind of text (models, patches, target models), each listed once |
+| `L.Types` | language | the type words are exactly the IR's built-in types, one each |
+| `L.Values` | language | the value words are exactly `true` and `false` |
+
 ## Planned
 
 - `expected` / `actual` fields and a `cause` link from follow-on errors to

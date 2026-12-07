@@ -42,6 +42,10 @@ usage:
                             SOURCE: --patches FILE... (recorded, one per round)
                             | --command CMD (JSON request on stdin, patch on
                             stdout) | --claude [--llm-model ID] [--effort E]
+  qed language [--format json|textmate|editor] [--check]
+                            the words of the language and their roles, from
+                            the grammar; editor support generated from them;
+                            --check runs the Lean language gate
   qed lsp                   a language server for .tuml and .tpatch files
                             (standard input and output): diagnostics,
                             completion, hover, definition, outline
@@ -95,6 +99,7 @@ fn main() -> ExitCode {
         },
         ["change", model, rest @ ..] => change::run(model, rest),
         ["lsp"] => lsp::run(),
+        ["language", rest @ ..] => language(rest),
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
@@ -191,6 +196,8 @@ fn ir_compact(file: &str) -> Result<()> {
         serde_json::to_value(canonical::from_str::<qed_model::target::Target>(&text)?)?
     } else if file.ends_with(".view.json") {
         serde_json::to_value(canonical::from_str::<qed_model::bounded::View>(&text)?)?
+    } else if file.ends_with(".language.json") {
+        serde_json::to_value(canonical::from_str::<qed_model::language::Language>(&text)?)?
     } else {
         serde_json::to_value(canonical::from_str::<Model>(&text)?)?
     };
@@ -617,6 +624,36 @@ fn run_platform_gate(platform: &qed_model::psm::Platform) -> Result<Vec<Diagnost
     run_checker(&["--platform"], &canonical::to_string(platform)?)
 }
 
+/// `qed language [--format json|textmate|editor] [--check]`: the words of
+/// the language and their roles (computed from the grammar), the editor
+/// support generated from them, or the Lean language gate's verdict.
+fn language(args: &[&str]) -> Result<()> {
+    let mut format = "json";
+    let mut check = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--format" => format = it.next().ok_or("--format needs a value")?,
+            "--check" => check = true,
+            other => return Err(format!("unexpected argument {other:?}").into()),
+        }
+    }
+    let language = qed_model::grammar::language();
+    if check {
+        let diagnostics = run_checker(&["--language"], &canonical::to_string(&language)?)?;
+        return report(&diagnostics, &Sources::default(), Format::Text);
+    }
+    match format {
+        "json" => print!("{}", canonical::to_string(&language)?),
+        "textmate" => print!("{}", qed_model::grammar::textmate(&language)),
+        "editor" => print!("{}", qed_model::grammar::editor_settings(&language)),
+        other => {
+            return Err(format!("unknown format {other:?}: use json, textmate or editor").into());
+        }
+    }
+    Ok(())
+}
+
 /// Run the Lean target gate on a target model.
 fn run_target_gate(target: &qed_model::target::Target) -> Result<Vec<Diagnostic>> {
     run_checker(&["--target"], &canonical::to_string(target)?)
@@ -691,25 +728,13 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
             _ => return Err(format!("unexpected argument {flag:?}").into()),
         }
     }
-    if format == "textmate" {
-        // One grammar for every file kind: models, patches, target models.
-        let sets: Vec<_> = [Start::Model, Start::Patch, Start::Target]
-            .into_iter()
-            .map(|s| grammar::rules(s, None))
-            .collect();
-        let refs: Vec<&[_]> = sets.iter().map(Vec::as_slice).collect();
-        print!("{}", grammar::textmate(&refs));
-        return Ok(());
-    }
     let rules = grammar::rules(start, vocabulary.as_ref());
     let text = match format {
         "ebnf" => grammar::ebnf(&rules),
         "gbnf" => grammar::gbnf(&rules),
         "lark" => grammar::lark(&rules),
         other => {
-            return Err(
-                format!("unknown format {other:?}: use ebnf, gbnf, lark or textmate").into(),
-            );
+            return Err(format!("unknown format {other:?}: use ebnf, gbnf or lark").into());
         }
     };
     print!("{text}");

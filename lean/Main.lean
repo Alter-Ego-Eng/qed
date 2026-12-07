@@ -21,6 +21,11 @@ def decodeView (text : String) : Except String Qed.Bounded.View := do
   let json ← Json.parse text
   fromJson? json
 
+/-- Decode the words of the language from canonical JSON (`qed language`). -/
+def decodeLanguage (text : String) : Except String Qed.Language.Language := do
+  let json ← Json.parse text
+  fromJson? json
+
 /-- Print the diagnostics as JSON; exit 1 if any is an error. -/
 def emit (diagnostics : List Diagnostic) : IO UInt32 := do
   IO.println (toJson diagnostics.toArray).compress
@@ -30,7 +35,8 @@ def usage : String :=
   "usage: qed-check IR.json | qed-check --roundtrip IR.json\n" ++
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
-  "       qed-check --view-roundtrip VIEW.json"
+  "       qed-check --view-roundtrip VIEW.json\n" ++
+  "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -83,6 +89,22 @@ def main (args : List String) : IO UInt32 := do
     | .ok t =>
       -- `Qed.TargetGate.target_gate_sound`: no diagnostics means `Spec t`.
       emit (Qed.TargetGate.gate t)
+  | ["--language-roundtrip", path] =>
+    match decodeLanguage (← IO.FS.readFile path) with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode a language from {path}: {err}"
+      return 2
+    | .ok l =>
+      IO.println (toJson l).compress
+      return 0
+  | ["--language", path] =>
+    match decodeLanguage (← IO.FS.readFile path) with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode a language from {path}: {err}"
+      return 2
+    | .ok l =>
+      -- `Qed.LanguageGate.language_gate_sound`: no diagnostics means `Spec l`.
+      emit (Qed.LanguageGate.gate l)
   | [path] =>
     match decodeModel (← IO.FS.readFile path) with
     | .error err =>

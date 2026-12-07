@@ -21,6 +21,11 @@ pub mod target;
 /// `model/self/bounded.tuml`; computed by `qed_cartridge_api::bounded`.
 #[path = "../../../generated/self/rust/bounded.rs"]
 pub mod bounded;
+/// The words of the `.tuml` language and their roles, generated from
+/// `model/self/language.tuml`; computed from the grammar by
+/// `qed_model::grammar::language`.
+#[path = "../../../generated/self/rust/language.rs"]
+pub mod language;
 
 pub mod canonical;
 pub mod grammar;
