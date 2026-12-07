@@ -334,7 +334,6 @@ impl<'m> Meta<'m> {
     }
 }
 
-/// `itemCount` -> `item_count`.
 fn rust_doc(text: &Option<String>, indent: &str) -> String {
     text.as_deref()
         .map(|t| qed_cartridge_api::doc::rust(t, indent))
@@ -347,34 +346,7 @@ fn lean_doc(text: &Option<String>, indent: &str) -> String {
         .unwrap_or_default()
 }
 
-fn snake(camel: &str) -> String {
-    let mut out = String::new();
-    for c in camel.chars() {
-        if c.is_ascii_uppercase() {
-            out.push('_');
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-const RUST_KEYWORDS: &[&str] = &[
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized",
-    "use", "virtual", "where", "while", "yield",
-];
-
-fn rust_ident(name: &str) -> String {
-    if RUST_KEYWORDS.contains(&name) {
-        format!("r#{name}")
-    } else {
-        name.to_string()
-    }
-}
+use qed_cartridge_api::rust::{ident as rust_ident, snake};
 
 fn base_type(a: &Attribute, rust: bool) -> String {
     if a.kind == AttrKind::Ref {

@@ -156,6 +156,23 @@ It also shows the class diagram before and after, with `Order` highlighted as
 changed. `qed render shop.tuml` prints the documentation page of the whole
 model. See [Diagrams and review](../guide/review.md).
 
+## 8. Run it
+
+Generate the service for your machine and start it with Docker. Run this
+from the qed repository, where `profiles/` holds the `local` profile:
+
+```sh
+qed gen local --model shop.tuml
+cd generated/local/shop/deploy-compose
+sh secrets.sh
+docker compose up --build
+```
+
+`http://127.0.0.1:8080/api/orders` now serves orders. An order with a negative
+total is refused with the name of your rule, and `place` is refused while
+the item count is 0. See [Generated services](../guide/services.md).
+
 ## Next steps (planned)
 
-- Generate a service for the `local` profile.
+- Deploy the same model to Kubernetes with the `cloud` profile.
+- Services in Python, TypeScript and Java.

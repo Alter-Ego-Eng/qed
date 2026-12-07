@@ -19,8 +19,12 @@ usage:
   qed ir fmt FILE           rewrite an IR JSON file in canonical form
   qed ir check-fmt FILE...  fail if any IR JSON file is not canonical
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
-  qed gen PROFILE [--check] generate artifacts for profiles/PROFILE.toml
-                            (--check: fail if committed output differs)
+  qed gen PROFILE [--model MODEL] [--out DIR] [--check]
+                            generate artifacts for profiles/PROFILE.toml; a
+                            deployment profile lowers MODEL (gates included)
+                            into generated/PROFILE/<service>/<cartridge>/
+                            (or DIR/<cartridge>/); --check: fail if the
+                            committed output differs
   qed check FILE [--format text|json|markdown]
                             run the Lean verification gate on a model
                             (.tuml or IR JSON; *.psm.json: the platform gate);
@@ -60,8 +64,7 @@ fn main() -> ExitCode {
         ["ir", "fmt", file] => ir_fmt(file),
         ["ir", "check-fmt", files @ ..] if !files.is_empty() => ir_check_fmt(files),
         ["ir", "compact", file] => ir_compact(file),
-        ["gen", profile] => generate(profile, false),
-        ["gen", profile, "--check"] => generate(profile, true),
+        ["gen", profile, rest @ ..] => gen_command(profile, rest),
         ["apply", model, patch, flags @ ..] => match parse_flags(flags) {
             Some(f) => apply(model, patch, f),
             None => {
@@ -186,58 +189,122 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
     }
 }
 
-/// Generate the artifacts of a self-hosting profile (its metamodels).
-fn generate(profile: &str, check: bool) -> Result<()> {
-    let path = format!("profiles/{profile}.toml");
-    let p = load_profile(profile)?;
-    let Some(output) = p.output else {
-        return Err(format!(
-            "{path}: profile `{}` has no models and output; domain generation reads a model (`qed lower`)",
-            p.name
-        )
-        .into());
-    };
-    let mut stale = Vec::new();
-    for model_path in &p.models {
-        let model = tuml::parse(&std::fs::read_to_string(model_path)?)
-            .map_err(|e| format!("{model_path}: {e}"))?;
-        for id in &p.cartridges {
-            let cartridge =
-                qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
-            let mut out = qed_cartridge_api::Emitter::default();
-            cartridge.generate(
-                &qed_cartridge_api::Input {
-                    model: &model,
-                    profile,
-                },
-                &mut out,
-            )?;
-            for (rel, contents) in out.files() {
-                let target = std::path::Path::new(&output).join(rel);
-                let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
-                if check {
-                    if !same {
-                        stale.push(target.display().to_string());
-                    }
-                } else if !same {
-                    if let Some(dir) = target.parent() {
-                        std::fs::create_dir_all(dir)?;
-                    }
-                    std::fs::write(&target, contents)?;
-                    println!("wrote {}", target.display());
-                }
+/// Generate artifacts. A self-hosting profile generates from its own
+/// metamodels into its `output`; a deployment profile lowers `model` and writes
+/// each cartridge's files to `generated/<profile>/<service>/<cartridge>/`.
+/// `qed gen PROFILE [--model MODEL] [--out DIR] [--check]`.
+fn gen_command(profile: &str, args: &[&str]) -> Result<()> {
+    let (mut model, mut out, mut check) = (None, None, false);
+    let mut i = 0;
+    while i < args.len() {
+        match (args[i], args.get(i + 1)) {
+            ("--model", Some(m)) => {
+                model = Some(*m);
+                i += 1;
             }
+            ("--out", Some(d)) => {
+                out = Some(*d);
+                i += 1;
+            }
+            ("--check", _) => check = true,
+            (other, _) => return Err(format!("qed gen: unexpected argument {other:?}").into()),
+        }
+        i += 1;
+    }
+    generate(profile, model, out, check)
+}
+
+fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) -> Result<()> {
+    let p = load_profile(profile)?;
+    let mut stale = Vec::new();
+    if let Some(output) = &p.output {
+        if model.is_some() || out.is_some() {
+            return Err(format!("profile `{profile}` generates from its own models").into());
+        }
+        for model_path in &p.models {
+            let model = tuml::parse(&std::fs::read_to_string(model_path)?)
+                .map_err(|e| format!("{model_path}: {e}"))?;
+            for id in &p.cartridges {
+                let files = run_cartridge(id, &model, profile, None, &p.cartridges)?;
+                sync_files(&files, std::path::Path::new(output), check, &mut stale)?;
+            }
+        }
+    } else {
+        let Some(model_path) = model else {
+            return Err(
+                format!("profile `{profile}` lowers a domain model: add --model FILE").into(),
+            );
+        };
+        let (model, platform) = lower_checked(model_path, &p)?;
+        let base = match out {
+            Some(dir) => std::path::PathBuf::from(dir),
+            None => std::path::Path::new("generated")
+                .join(profile)
+                .join(&platform.name),
+        };
+        for id in &p.cartridges {
+            let files = run_cartridge(id, &model, profile, Some(&platform), &p.cartridges)?;
+            sync_files(&files, &base.join(id), check, &mut stale)?;
         }
     }
     if stale.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "not up to date (run `qed gen {profile}`): {}",
-            stale.join(", ")
-        )
-        .into())
+        let again = match model {
+            Some(m) => format!("qed gen {profile} --model {m}"),
+            None => format!("qed gen {profile}"),
+        };
+        Err(format!("not up to date (run `{again}`): {}", stale.join(", ")).into())
     }
+}
+
+fn run_cartridge(
+    id: &str,
+    model: &Model,
+    profile: &str,
+    platform: Option<&qed_model::psm::Platform>,
+    cartridges: &[String],
+) -> Result<std::collections::BTreeMap<String, String>> {
+    let cartridge = qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
+    let mut out = qed_cartridge_api::Emitter::default();
+    cartridge
+        .generate(
+            &qed_cartridge_api::Input {
+                model,
+                profile,
+                platform,
+                cartridges,
+            },
+            &mut out,
+        )
+        .map_err(|e| format!("cartridge `{id}`: {e}"))?;
+    Ok(out.files().clone())
+}
+
+/// Write files under `base`, or with `check`, record those that differ.
+fn sync_files(
+    files: &std::collections::BTreeMap<String, String>,
+    base: &std::path::Path,
+    check: bool,
+    stale: &mut Vec<String>,
+) -> Result<()> {
+    for (rel, contents) in files {
+        let target = base.join(rel);
+        let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
+        if same {
+            continue;
+        }
+        if check {
+            stale.push(target.display().to_string());
+        } else {
+            if let Some(dir) = target.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(&target, contents)?;
+            println!("wrote {}", target.display());
+        }
+    }
+    Ok(())
 }
 
 /// The gate rejected the model; diagnostics are already printed.
@@ -348,8 +415,20 @@ fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
     if !["json", "markdown"].contains(&format) {
         return Err(format!("unknown format {format:?}: use json or markdown").into());
     }
-    let profile = load_profile(profile)?;
-    // Only a model that passes the gate is lowered.
+    let (_, platform) = lower_checked(file, &load_profile(profile)?)?;
+    match format {
+        "json" => print!("{}", canonical::to_string(&platform)?),
+        _ => println!("{}", qed_review::platform(&platform)),
+    }
+    Ok(())
+}
+
+/// Run the gate on a model, lower it for a profile, and run the platform gate
+/// on the result. Diagnostics are printed when a gate rejects.
+fn lower_checked(
+    file: &str,
+    profile: &qed_mda::Profile,
+) -> Result<(Model, qed_model::psm::Platform)> {
     let text = std::fs::read_to_string(file)?;
     let (model, map) = if file.ends_with(".tuml") {
         let (m, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
@@ -365,9 +444,9 @@ fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
             patch: None,
             map: map.as_ref(),
         };
-        return report(&diagnostics, &sources, Format::Text);
+        report(&diagnostics, &sources, Format::Text)?;
     }
-    let platform = qed_mda::lower(&model, &profile).map_err(|e| format!("{file}: {e}"))?;
+    let platform = qed_mda::lower(&model, profile).map_err(|e| format!("{file}: {e}"))?;
     // The platform gate checks the result independently of the lowering:
     // a profile cannot weaken security by design without being stopped.
     let diagnostics = run_platform_gate(&platform)?;
@@ -376,13 +455,9 @@ fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
             "qed: the platform model for profile `{}` does not pass the platform gate",
             profile.name
         );
-        return report(&diagnostics, &Sources::default(), Format::Text);
+        report(&diagnostics, &Sources::default(), Format::Text)?;
     }
-    match format {
-        "json" => print!("{}", canonical::to_string(&platform)?),
-        _ => println!("{}", qed_review::platform(&platform)),
-    }
-    Ok(())
+    Ok((model, platform))
 }
 
 fn render_page(file: &str) -> Result<()> {

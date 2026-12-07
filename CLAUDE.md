@@ -26,10 +26,10 @@ Core architectural principles:
   - `mda/` — PIM-to-PSM lowering and cross-cutting passes (security, observability, scaling).
   - `codegen/` — Explicit cartridge registry and artifact writer.
   - `cartridge-api/` — `Cartridge` trait and deterministic in-memory `Emitter`.
-  - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `rust-axum`, `python-fastapi`, `typescript-fastify`, `java-spring`, `deploy-compose`, `deploy-k8s`).
+  - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`; planned: `python-fastapi`, `typescript-fastify`, `java-spring`). Shared Rust generation: `cartridge-api/src/rust.rs`.
   - `adapters/` — `PatchSource` trait: file and stdin/JSON sources now, LLM providers later.
 - `profiles/` — `local.toml`, `cloud.toml`, `self.toml`.
-- `generated/self/` — qed's own IR (Rust, Lean, JSON Schema), committed; `generated/<profile>/<cartridge>/` — domain outputs. Never hand-edit.
+- `generated/self/` — qed's own IR (Rust, Lean, JSON Schema), committed; `generated/<profile>/<service>/<cartridge>/` — domain outputs (`qed gen local|cloud --model FILE`). Never hand-edit.
 - `docs/` — Markdown documentation for people and LLM agents.
 
 ---
@@ -56,7 +56,8 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - **Rust/Lean IR agreement:** `cargo build -p qed-harness && scripts/check-ir-agreement.sh`.
 - **Models:** `target/debug/qed parse FILE.tuml` (IR JSON), `target/debug/qed fmt [--check] FILE.tuml...`.
 - **Canonical IR:** `target/debug/qed ir fmt FILE`, `target/debug/qed ir check-fmt FILES...`.
-- **Cartridges:** `target/debug/qed cartridges`.
+- **Cartridges:** `target/debug/qed cartridges`; `target/debug/qed gen local --model model/domain/shop.tuml [--check]`.
+- **Generated services (heavy, CI or `aec`):** `scripts/check-generated-services.sh` (compile + clippy), `scripts/e2e-local.sh` (Docker Compose end to end).
 
 ---
 

@@ -92,11 +92,27 @@
       "additionalProperties": false,
       "description": "A running part of the system: the service, its database, a telemetry\ncollector.",
       "properties": {
+        "cpuMillicores": {
+          "description": "CPU reserved for each replica; an autoscaler's target percentage is\nrelative to it.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "image": {
           "type": "string"
         },
         "kind": {
           "$ref": "#/$defs/ComponentKind"
+        },
+        "memoryMebibytes": {
+          "description": "Memory reserved for each replica, and its limit.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "name": {
           "type": "string"

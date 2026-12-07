@@ -15,6 +15,8 @@ fn generated_self_is_a_fixed_point() {
             &Input {
                 model: &model,
                 profile: "self",
+                platform: None,
+                cartridges: &[],
             },
             &mut out,
         )

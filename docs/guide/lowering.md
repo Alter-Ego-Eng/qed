@@ -79,7 +79,7 @@ Lowering refuses, with the element and a fix, what it cannot store:
   name: their values never appear in a model or a generated file.
 
 **4. Observability.** Logs are JSON on standard output. Traces and metrics go
-to OTLP. Each operation has a span named `METHOD path`, as in OpenTelemetry's
+to OTLP over HTTP (port 4318). Each operation has a span named `METHOD path`, as in OpenTelemetry's
 HTTP convention.
 
 **5. Scaling and deployment.** There are three components: the service, its

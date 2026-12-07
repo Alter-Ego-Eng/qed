@@ -1,0 +1,11 @@
+[package]
+name = "qed-cartridge-deploy-compose"
+description = "qed cartridge: deployment manifests (compose) from the platform-specific model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true

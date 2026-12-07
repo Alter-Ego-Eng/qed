@@ -311,8 +311,10 @@
   "deployment": {
     "components": [
       {
+        "cpuMillicores": null,
         "image": "shop:1",
         "kind": "Service",
+        "memoryMebibytes": null,
         "name": "shop",
         "port": 8080,
         "replicas": 1,
@@ -335,7 +337,12 @@
           {
             "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
             "secret": null,
-            "value": "http://collector:4317"
+            "value": "http://collector:4318"
+          },
+          {
+            "name": "OTEL_EXPORTER_OTLP_PROTOCOL",
+            "secret": null,
+            "value": "http/protobuf"
           },
           {
             "name": "OTEL_SERVICE_NAME",
@@ -350,8 +357,10 @@
         ]
       },
       {
+        "cpuMillicores": null,
         "image": "postgres:17.2-alpine",
         "kind": "Database",
+        "memoryMebibytes": null,
         "name": "database",
         "port": 5432,
         "replicas": 1,
@@ -369,10 +378,12 @@
         ]
       },
       {
-        "image": "otel/opentelemetry-collector-contrib:0.116.0",
+        "cpuMillicores": null,
+        "image": "otel/opentelemetry-collector-contrib:0.140.0",
         "kind": "Collector",
+        "memoryMebibytes": null,
         "name": "collector",
-        "port": 4317,
+        "port": 4318,
         "replicas": 1,
         "settings": []
       }

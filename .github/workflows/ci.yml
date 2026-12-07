@@ -51,10 +51,39 @@ jobs:
           python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
+      - name: Generated services and deployments are up to date (local and cloud)
+        run: |
+          target/debug/qed gen local --model model/domain/shop.tuml --check
+          target/debug/qed gen cloud --model model/domain/shop.tuml --check
       - name: Published IR and platform schemas are up to date
         run: |
           target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
           target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
+
+  services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Lean (elan)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: lean/.lake
+          key: lake-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.lean', 'lean/lake-manifest.json') }}
+      - name: Lean gates
+        working-directory: lean
+        run: lake build
+      - name: Every model generates a service that compiles and passes clippy
+        run: cargo build -p qed-harness && scripts/check-generated-services.sh
+      - name: The local shop runs as its model says (Docker Compose, end to end)
+        run: scripts/e2e-local.sh
 
   docs:
     runs-on: ubuntu-latest

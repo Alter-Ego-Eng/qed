@@ -112,6 +112,7 @@ Settings of `shop`:
 - `OIDC_AUDIENCE`: provided by the operator at deployment
 - `OIDC_ISSUER`: provided by the operator at deployment
 - `OTEL_EXPORTER_OTLP_ENDPOINT`: provided by the operator at deployment
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `http/protobuf`
 - `OTEL_SERVICE_NAME`: `shop`
 - `PORT`: `8080`
 

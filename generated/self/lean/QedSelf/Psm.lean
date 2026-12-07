@@ -192,6 +192,11 @@ structure Component where
   image : String
   port : Option Int
   replicas : Int
+  /-- CPU reserved for each replica; an autoscaler's target percentage is
+    relative to it. -/
+  cpuMillicores : Option Int
+  /-- Memory reserved for each replica, and its limit. -/
+  memoryMebibytes : Option Int
   settings : Array Setting
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 

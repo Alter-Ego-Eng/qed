@@ -13,6 +13,7 @@
 - [Patches](guide/patches.md)
 - [Diagrams and review](guide/review.md)
 - [Lowering to a platform](guide/lowering.md)
+- [Generated services](guide/services.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)

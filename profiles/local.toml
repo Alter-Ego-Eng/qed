@@ -2,7 +2,7 @@
 # Read by crates/mda (platform decisions) and crates/codegen (cartridges).
 # Unknown keys are errors.
 name = "local"
-cartridges = ["rust-axum", "python-fastapi", "typescript-fastify", "java-spring", "deploy-compose"]
+cartridges = ["sql-postgres", "rust-axum", "deploy-compose"]
 
 [deployment]
 target = "compose"
@@ -23,7 +23,7 @@ secrets = "generated"            # created on the machine, never committed
 logs = "json-stdout"
 traces = "otlp"
 metrics = "otlp"
-collector_image = "otel/opentelemetry-collector-contrib:0.116.0"
+collector_image = "otel/opentelemetry-collector-contrib:0.140.0"
 
 [scaling]
 min_replicas = 1

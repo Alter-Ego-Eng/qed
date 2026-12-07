@@ -47,13 +47,14 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 
 | Works today | Coming next |
 | --- | --- |
-| `.tuml` language: deterministic parser, canonical formatter, precise errors, descriptions | Cartridges: services, SQL, Compose, Kubernetes |
+| `.tuml` language: deterministic parser, canonical formatter, precise errors, descriptions | Python, TypeScript and Java services |
 | Patches in the same language; grammars for constrained decoding | Packaging and benchmarks |
 | Canonical IR JSON, identical in Rust and Lean, with a published [JSON Schema](docs/reference/ir.v1.schema.json) | |
 | Lean gate: 16 rules, all problems in one pass, each pointing at its line, [proved sound](docs/reference/diagnostics.md) | |
 | Diagrams, documentation pages and review diffs | |
 | MDA lowering for `local` and `cloud`, checked by a Lean platform gate (security by design) | |
 | Self-hosting: qed regenerates its own IR and platform metamodel byte for byte | |
+| Generated services: Rust (axum) with PostgreSQL, OIDC or token auth, OpenTelemetry; Docker Compose and Kubernetes; tested end to end | |
 
 ## Quick start (from source)
 
@@ -64,6 +65,7 @@ target/release/qed parse model/domain/shop.tuml         # model -> IR JSON
 (cd lean && lake build)                                  # build the Lean gate
 target/release/qed check model/domain/shop.tuml         # verify the model
 target/release/qed lower model/domain/shop.tuml --profile local --format markdown
+target/release/qed gen local --model model/domain/shop.tuml   # service + deployment
 ```
 
 Then follow the [tutorial](docs/tutorial/01-first-model.md).

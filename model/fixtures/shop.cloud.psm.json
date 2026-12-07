@@ -311,8 +311,10 @@
   "deployment": {
     "components": [
       {
+        "cpuMillicores": 250,
         "image": "shop:1",
         "kind": "Service",
+        "memoryMebibytes": 256,
         "name": "shop",
         "port": 8080,
         "replicas": 2,
@@ -341,6 +343,11 @@
             "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
             "secret": null,
             "value": null
+          },
+          {
+            "name": "OTEL_EXPORTER_OTLP_PROTOCOL",
+            "secret": null,
+            "value": "http/protobuf"
           },
           {
             "name": "OTEL_SERVICE_NAME",

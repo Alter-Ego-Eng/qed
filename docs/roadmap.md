@@ -13,7 +13,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 5b | Descriptions on every element; `qed context` detail levels | done (parameters with operations) |
 | 6 | Mermaid diagrams (descriptions as tooltips), review diffs, documentation pages | done |
 | 7 | MDA lowering for `local` and `cloud`; platform gate | done (PSM metamodel self-hosted; 8 platform rules proved sound) |
-| 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | |
+| 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | Rust (axum), PostgreSQL, Docker Compose and Kubernetes done, tested end to end; Python, TypeScript, Java next |
 | 9 | `qed apply` end to end; adapters; golden tests | |
 | 10 | Packaging, documentation site, benchmarks | ongoing |
 

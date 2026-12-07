@@ -1,0 +1,15 @@
+[package]
+name = "qed-cartridge-rust-axum"
+description = "qed cartridge: a Rust service (axum, PostgreSQL, OpenTelemetry) from the platform-specific model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true
+qed-cartridge-sql-postgres.workspace = true
+
+[dev-dependencies]
+qed-mda.workspace = true

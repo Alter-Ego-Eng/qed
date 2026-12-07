@@ -1,0 +1,136 @@
+"""Checks of the generated shop service through its HTTP API.
+
+Every expectation comes from the model (model/domain/shop.tuml) and the
+`local` profile: authentication, rules, the order life cycle and references.
+"""
+
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BASE = "http://127.0.0.1:8080"
+TOKEN = open(sys.argv[1]).read().strip()
+AFTER_RESTART = "--after-restart" in sys.argv
+failures = []
+
+
+def call(method, path, body=None, token=TOKEN):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(BASE + path, data=data, method=method)
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    if token is not None:
+        request.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as r:
+            text = r.read().decode()
+            return r.status, json.loads(text) if text else None
+    except urllib.error.HTTPError as e:
+        text = e.read().decode()
+        try:
+            return e.code, json.loads(text)
+        except ValueError:
+            return e.code, text
+
+
+def check(what, condition, detail=""):
+    print(("ok   " if condition else "FAIL ") + what)
+    if not condition:
+        failures.append(what)
+        print("     ", detail)
+
+
+def wait_until_healthy():
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        try:
+            status, body = call("GET", "/health", token=None)
+            if status == 200:
+                return body
+        except (urllib.error.URLError, ConnectionError, OSError):
+            pass
+        time.sleep(1)
+    sys.exit("the service did not become healthy")
+
+
+body = wait_until_healthy()
+check("health answers without a token", body == {"status": "ok"}, body)
+
+if AFTER_RESTART:
+    status, orders = call("GET", "/api/orders")
+    check("orders survive a restart", status == 200 and len(orders) == 1, orders)
+    if failures:
+        sys.exit(1)
+    sys.exit(0)
+
+status, _ = call("GET", "/api/customers", token=None)
+check("no token: 401", status == 401, status)
+status, _ = call("GET", "/api/customers", token="wrong-token-0123456789")
+check("wrong token: 401", status == 401, status)
+
+status, customer = call("POST", "/api/customers", {"name": "Ada", "email": "ada@example.org"})
+check("create a customer: 201", status == 201, customer)
+cid = customer["id"]
+
+order = {
+    "total": "10.00",
+    "item_count": 0,
+    "paid_amount": "0",
+    "currency": "EUR",
+    "customer_id": cid,
+}
+status, o = call("POST", "/api/orders", order)
+check("create an order: 201, in its initial state", status == 201 and o["lifecycle"] == "Draft", o)
+oid = o["id"]
+
+status, body = call("POST", "/api/orders", dict(order, total="-1"))
+check(
+    "rule 'non negative total' refuses a negative total: 422",
+    status == 422 and body["violations"][0]["element"] == "Order.nonNegativeTotal",
+    body,
+)
+status, body = call("POST", "/api/orders", dict(order, currency="GBP"))
+check("an unknown currency is refused: 422", status == 422, body)
+status, body = call(
+    "POST", "/api/orders", dict(order, customer_id="00000000-0000-4000-8000-000000000000")
+)
+check("an order of a missing customer is refused: 409", status == 409 and body["error"] == "reference", body)
+
+status, body = call("POST", f"/api/orders/{oid}/place")
+check(
+    "place needs items: 409 naming the transition",
+    status == 409 and body["element"] == "Order.Lifecycle[Draft->Placed on place]",
+    body,
+)
+status, body = call("PATCH", f"/api/orders/{oid}", {"lifecycle": "Paid"})
+check("the state cannot be set directly: 422", status == 422, body)
+status, o = call("PATCH", f"/api/orders/{oid}", {"item_count": 2})
+check("update the item count: 200", status == 200 and o["item_count"] == 2, o)
+status, o = call("POST", f"/api/orders/{oid}/place")
+check("place: Placed", status == 200 and o["lifecycle"] == "Placed", o)
+status, body = call("POST", f"/api/orders/{oid}/pay", {"amount": "5"})
+check("pay a wrong amount: 409", status == 409 and body["error"] == "refused", body)
+status, o = call("POST", f"/api/orders/{oid}/pay", {"amount": "10.00"})
+check(
+    "pay the total: Paid, paid amount set by the effect",
+    status == 200 and o["lifecycle"] == "Paid" and o["paid_amount"] == "10.00",
+    o,
+)
+status, body = call("POST", f"/api/orders/{oid}/cancel")
+check("cancel a paid order: 409", status == 409 and "cannot happen" in body["message"], body)
+status, o = call("POST", f"/api/orders/{oid}/deliver")
+check("deliver: Delivered", status == 200 and o["lifecycle"] == "Delivered", o)
+status, _ = call("DELETE", f"/api/orders/{oid}")
+check("orders are never deleted: 405", status == 405, status)
+status, body = call("DELETE", f"/api/customers/{cid}")
+check("a customer with orders cannot be deleted: 409", status == 409, body)
+status, body = call("GET", "/api/customers/00000000-0000-4000-8000-000000000000")
+check("a missing customer: 404", status == 404, body)
+status, orders = call("GET", "/api/orders")
+check("list the orders", status == 200 and len(orders) == 1, orders)
+
+if failures:
+    print(f"{len(failures)} checks failed")
+    sys.exit(1)

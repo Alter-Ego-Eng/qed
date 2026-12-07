@@ -1,0 +1,318 @@
+//! Rust generation shared by every cartridge that writes Rust: the `self`
+//! cartridge (qed's own crates, toward full self-hosting) and service
+//! cartridges such as `rust-axum`.
+//!
+//! Generated Rust must be rustfmt-clean and deterministic, so expressions are
+//! printed with the fewest parentheses Rust's precedence needs.
+
+use qed_model::ir::{BinaryOp, Expr, UnaryOp};
+
+use crate::CartridgeError;
+
+pub use qed_mda::{plural, snake};
+
+const KEYWORDS: &[&str] = &[
+    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
+    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
+    "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref",
+    "return", "static", "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized",
+    "use", "virtual", "where", "while", "yield",
+];
+
+/// A field, variable or function name: `type` becomes `r#type`.
+pub fn ident(name: &str) -> String {
+    if KEYWORDS.contains(&name) {
+        format!("r#{name}")
+    } else {
+        name.to_string()
+    }
+}
+
+/// A type or variant name in UpperCamelCase: `EUR` becomes `Eur`, `place`
+/// becomes `Place`, `itemCount` becomes `ItemCount`.
+pub fn pascal(name: &str) -> String {
+    let all_upper = name.chars().all(|c| !c.is_ascii_lowercase());
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if i == 0 {
+            out.push(c.to_ascii_uppercase());
+        } else if all_upper {
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A Rust string literal.
+pub fn string(text: &str) -> String {
+    format!("{text:?}")
+}
+
+/// Types of model expressions, as far as Rust generation needs them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ty {
+    Bool,
+    Int,
+    Decimal,
+    Text,
+    /// An enumeration, by its model id.
+    Enum(String),
+}
+
+/// How the names in an expression are written in the generated code.
+pub trait Scope {
+    /// An attribute, by id: its Rust expression and type.
+    fn attr(&self, id: &str) -> Option<(String, Ty)>;
+    /// An event parameter, by name.
+    fn param(&self, name: &str) -> Option<(String, Ty)>;
+    /// An enumeration literal, by id: its Rust path and its enumeration's id.
+    fn literal(&self, id: &str) -> Option<(String, String)>;
+}
+
+/// A translated expression with its precedence (higher binds tighter).
+struct Code {
+    text: String,
+    ty: Ty,
+    prec: u8,
+}
+
+const OR: u8 = 1;
+const AND: u8 = 2;
+const CMP: u8 = 3;
+const ADD: u8 = 4;
+const MUL: u8 = 5;
+const UNARY: u8 = 6;
+const ATOM: u8 = 7;
+
+/// Translate a gate-checked model expression to Rust. Integers are `i64`,
+/// decimals `rust_decimal::Decimal` (an integer meeting a decimal is
+/// converted, as the gate's typing allows).
+pub fn expr(element: &str, e: &Expr, scope: &dyn Scope) -> Result<(String, Ty), CartridgeError> {
+    let c = translate(element, e, scope)?;
+    Ok((c.text, c.ty))
+}
+
+fn unsupported(element: &str, reason: String) -> CartridgeError {
+    CartridgeError::Unsupported {
+        element: element.to_string(),
+        reason,
+    }
+}
+
+fn wrap(c: &Code, min: u8) -> String {
+    if c.prec < min {
+        format!("({})", c.text)
+    } else {
+        c.text.clone()
+    }
+}
+
+fn as_decimal(c: Code) -> Code {
+    if c.ty == Ty::Int {
+        Code {
+            text: format!("Decimal::from({})", c.text),
+            ty: Ty::Decimal,
+            prec: ATOM,
+        }
+    } else {
+        c
+    }
+}
+
+/// `"-12.50"` as `Decimal::from_i128_with_scale(-1250, 2)`.
+fn decimal_literal(element: &str, value: &str) -> Result<String, CartridgeError> {
+    let (neg, digits) = match value.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, value),
+    };
+    let (int, frac) = digits.split_once('.').unwrap_or((digits, ""));
+    let all = format!("{int}{frac}");
+    let ok = !int.is_empty() && all.chars().all(|c| c.is_ascii_digit()) && all.len() <= 28;
+    if !ok {
+        return Err(unsupported(element, format!("decimal literal {value:?}")));
+    }
+    let mantissa: i128 = all
+        .parse()
+        .map_err(|_| unsupported(element, format!("decimal literal {value:?}")))?;
+    let sign = if neg { "-" } else { "" };
+    Ok(format!(
+        "Decimal::from_i128_with_scale({sign}{mantissa}, {})",
+        frac.len()
+    ))
+}
+
+fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, CartridgeError> {
+    let atom = |text: String, ty: Ty| Code {
+        text,
+        ty,
+        prec: ATOM,
+    };
+    Ok(match e {
+        Expr::BoolLit { value } => atom(value.to_string(), Ty::Bool),
+        Expr::IntLit { value } if *value < 0 => Code {
+            text: value.to_string(),
+            ty: Ty::Int,
+            prec: UNARY,
+        },
+        Expr::IntLit { value } => atom(value.to_string(), Ty::Int),
+        Expr::DecimalLit { value } => atom(decimal_literal(element, value)?, Ty::Decimal),
+        Expr::StringLit { value } => atom(string(value), Ty::Text),
+        Expr::EnumLit { literal } => {
+            let (path, en) = scope
+                .literal(literal)
+                .ok_or_else(|| unsupported(element, format!("unknown literal {literal}")))?;
+            atom(path, Ty::Enum(en))
+        }
+        Expr::AttrRef { attr } => {
+            let (text, ty) = scope.attr(attr).ok_or_else(|| {
+                unsupported(
+                    element,
+                    format!("{attr} cannot be used in a generated expression (optional, a list or a reference)"),
+                )
+            })?;
+            atom(text, ty)
+        }
+        Expr::ParamRef { name } => {
+            let (text, ty) = scope
+                .param(name)
+                .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
+            atom(text, ty)
+        }
+        Expr::Unary { op, operand } => {
+            let c = translate(element, operand, scope)?;
+            let sym = match op {
+                UnaryOp::Not => "!",
+                UnaryOp::Neg => "-",
+            };
+            Code {
+                text: format!("{sym}{}", wrap(&c, UNARY)),
+                ty: c.ty,
+                prec: UNARY,
+            }
+        }
+        Expr::Binary { op, lhs, rhs } => {
+            let mut l = translate(element, lhs, scope)?;
+            let mut r = translate(element, rhs, scope)?;
+            let numeric = |t: &Ty| matches!(t, Ty::Int | Ty::Decimal);
+            if numeric(&l.ty) && numeric(&r.ty) && l.ty != r.ty {
+                l = as_decimal(l);
+                r = as_decimal(r);
+            }
+            let (sym, prec, ty) = match op {
+                BinaryOp::Or => ("||", OR, Ty::Bool),
+                BinaryOp::And => ("&&", AND, Ty::Bool),
+                BinaryOp::Eq => ("==", CMP, Ty::Bool),
+                BinaryOp::Ne => ("!=", CMP, Ty::Bool),
+                BinaryOp::Lt => ("<", CMP, Ty::Bool),
+                BinaryOp::Le => ("<=", CMP, Ty::Bool),
+                BinaryOp::Gt => (">", CMP, Ty::Bool),
+                BinaryOp::Ge => (">=", CMP, Ty::Bool),
+                BinaryOp::Add => ("+", ADD, l.ty.clone()),
+                BinaryOp::Sub => ("-", ADD, l.ty.clone()),
+                BinaryOp::Mul => ("*", MUL, l.ty.clone()),
+            };
+            // Left-associative operators; comparisons do not chain in Rust.
+            let left_min = if prec == CMP { CMP + 1 } else { prec };
+            Code {
+                text: format!("{} {sym} {}", wrap(&l, left_min), wrap(&r, prec + 1)),
+                ty,
+                prec,
+            }
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct S;
+    impl Scope for S {
+        fn attr(&self, id: &str) -> Option<(String, Ty)> {
+            match id {
+                "A.total" => Some(("self.total".into(), Ty::Decimal)),
+                "A.count" => Some(("self.count".into(), Ty::Int)),
+                _ => None,
+            }
+        }
+        fn param(&self, name: &str) -> Option<(String, Ty)> {
+            (name == "amount").then(|| ("amount".into(), Ty::Decimal))
+        }
+        fn literal(&self, _: &str) -> Option<(String, String)> {
+            None
+        }
+    }
+
+    fn attr(id: &str) -> Box<Expr> {
+        Box::new(Expr::AttrRef { attr: id.into() })
+    }
+    fn bin(op: BinaryOp, lhs: Box<Expr>, rhs: Box<Expr>) -> Box<Expr> {
+        Box::new(Expr::Binary { op, lhs, rhs })
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(ident("type"), "r#type");
+        assert_eq!(pascal("EUR"), "Eur");
+        assert_eq!(pascal("place"), "Place");
+        assert_eq!(pascal("itemCount"), "ItemCount");
+        assert_eq!(string("a\"b"), "\"a\\\"b\"");
+    }
+
+    #[test]
+    fn precedence_and_numbers() {
+        // (count + 1) * total >= 0 and not (count = 2)
+        let e = bin(
+            BinaryOp::And,
+            bin(
+                BinaryOp::Ge,
+                bin(
+                    BinaryOp::Mul,
+                    bin(
+                        BinaryOp::Add,
+                        attr("A.count"),
+                        Box::new(Expr::IntLit { value: 1 }),
+                    ),
+                    attr("A.total"),
+                ),
+                Box::new(Expr::DecimalLit {
+                    value: "-0.50".into(),
+                }),
+            ),
+            Box::new(Expr::Unary {
+                op: UnaryOp::Not,
+                operand: bin(
+                    BinaryOp::Eq,
+                    attr("A.count"),
+                    Box::new(Expr::IntLit { value: 2 }),
+                ),
+            }),
+        );
+        let (text, ty) = expr("x", &e, &S).unwrap();
+        assert_eq!(ty, Ty::Bool);
+        assert_eq!(
+            text,
+            "Decimal::from(self.count + 1) * self.total >= Decimal::from_i128_with_scale(-50, 2) && !(self.count == 2)"
+        );
+        let e = bin(
+            BinaryOp::Sub,
+            attr("A.count"),
+            bin(BinaryOp::Sub, attr("A.count"), attr("A.count")),
+        );
+        assert_eq!(
+            expr("x", &e, &S).unwrap().0,
+            "self.count - (self.count - self.count)"
+        );
+        let e = bin(
+            BinaryOp::Eq,
+            Box::new(Expr::ParamRef {
+                name: "amount".into(),
+            }),
+            attr("A.total"),
+        );
+        assert_eq!(expr("x", &e, &S).unwrap().0, "amount == self.total");
+        assert!(expr("x", &attr("A.missing"), &S).is_err());
+    }
+}

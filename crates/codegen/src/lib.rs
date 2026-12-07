@@ -4,7 +4,13 @@ use qed_cartridge_api::Cartridge;
 
 /// All cartridges known to this build of qed, in registry order.
 pub fn registry() -> Vec<Box<dyn Cartridge>> {
-    vec![Box::new(qed_cartridge_self::SelfCartridge)]
+    vec![
+        Box::new(qed_cartridge_self::SelfCartridge),
+        Box::new(qed_cartridge_sql_postgres::SqlPostgres),
+        Box::new(qed_cartridge_rust_axum::RustAxum),
+        Box::new(qed_cartridge_deploy_compose::DeployCompose),
+        Box::new(qed_cartridge_deploy_k8s::DeployK8s),
+    ]
 }
 
 /// Find a cartridge by id.

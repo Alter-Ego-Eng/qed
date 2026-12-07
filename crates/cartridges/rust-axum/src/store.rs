@@ -1,0 +1,242 @@
+//! The storage module of the service (`src/store.rs`): SQL for each class
+//! table of the platform model, and the text form of stored enumerations.
+
+use qed_cartridge_api::rust;
+use qed_cartridge_sql_postgres::quote;
+
+use crate::domain::{ClassView, View, header_for};
+use crate::layout::{self, ARRAY, CALL};
+
+fn raw(sql: &str) -> String {
+    format!("r#\"{sql}\"#")
+}
+
+fn constant(name: &str, sql: &str) -> String {
+    layout::const_str(name, &raw(sql))
+}
+
+fn table(c: &ClassView<'_>) -> String {
+    let t = c.table;
+    let up = c.var.to_ascii_uppercase();
+    let cols: Vec<String> = c.fields.iter().map(|f| quote(&f.column.name)).collect();
+    let select = format!("SELECT {} FROM {}", cols.join(", "), quote(&t.name));
+    let mut s = String::from("\n");
+    s.push_str(&constant(
+        &format!("{up}_LIST"),
+        &format!("{select} ORDER BY \"id\""),
+    ));
+    s.push_str(&constant(
+        &format!("{up}_GET"),
+        &format!("{select} WHERE \"id\" = $1"),
+    ));
+    s.push_str(&constant(
+        &format!("{up}_GET_FOR_UPDATE"),
+        &format!("{select} WHERE \"id\" = $1 FOR UPDATE"),
+    ));
+    let placeholders: Vec<String> = (1..=cols.len()).map(|i| format!("${i}")).collect();
+    s.push_str(&constant(
+        &format!("{up}_INSERT"),
+        &format!(
+            "INSERT INTO {} ({}) VALUES ({})",
+            quote(&t.name),
+            cols.join(", "),
+            placeholders.join(", ")
+        ),
+    ));
+    let sets: Vec<String> = c
+        .fields
+        .iter()
+        .enumerate()
+        .skip(1)
+        .map(|(i, f)| format!("{} = ${}", quote(&f.column.name), i + 1))
+        .collect();
+    let sets = if sets.is_empty() {
+        "\"id\" = $1".to_string()
+    } else {
+        sets.join(", ")
+    };
+    s.push_str(&constant(
+        &format!("{up}_UPDATE"),
+        &format!("UPDATE {} SET {sets} WHERE \"id\" = $1", quote(&t.name)),
+    ));
+    if c.machine.is_none() {
+        s.push_str(&constant(
+            &format!("{up}_DELETE"),
+            &format!("DELETE FROM {} WHERE \"id\" = $1", quote(&t.name)),
+        ));
+    }
+
+    let name = &c.name;
+    let var = &c.var;
+    // Row to object.
+    s.push_str(&format!(
+        "\nfn {var}_from(row: &Row) -> Result<{name}, tokio_postgres::Error> {{\n"
+    ));
+    let inits: Vec<String> = c
+        .fields
+        .iter()
+        .map(|f| {
+            format!(
+                "{}: row.try_get({})?",
+                f.ident,
+                rust::string(&f.column.name)
+            )
+        })
+        .collect();
+    s.push_str(&format!(
+        "    Ok({})\n}}\n",
+        layout::struct_lit(4, name, &inits)
+    ));
+
+    let db = "db: &(impl GenericClient + Sync)".to_string();
+    s.push_str(&format!("\n/// Every {}, by id.\n", c.class.name));
+    s.push_str(&layout::signature(
+        0,
+        &format!("pub async fn {var}_list"),
+        std::slice::from_ref(&db),
+        &format!(" -> Result<Vec<{name}>, ApiError>"),
+    ));
+    s.push_str(&format!(
+        "    let rows = db.query({up}_LIST, &[]).await?;\n    Ok(rows.iter().map({var}_from).collect::<Result<_, _>>()?)\n}}\n"
+    ));
+
+    s.push_str(&format!(
+        "\n/// One {}; `lock` holds it until the transaction ends.\n",
+        c.class.name
+    ));
+    s.push_str(&layout::signature(
+        0,
+        &format!("pub async fn {var}_get"),
+        &[db.clone(), "id: Uuid".into(), "lock: bool".into()],
+        &format!(" -> Result<{name}, ApiError>"),
+    ));
+    let choice = format!("if lock {{ {up}_GET_FOR_UPDATE }} else {{ {up}_GET }}");
+    if choice.len() <= 50 {
+        s.push_str(&format!("    let sql = {choice};\n"));
+    } else {
+        s.push_str(&format!(
+            "    let sql = if lock {{\n        {up}_GET_FOR_UPDATE\n    }} else {{\n        {up}_GET\n    }};\n"
+        ));
+    }
+    s.push_str(&format!(
+        "    match db.query_opt(sql, &[&id]).await? {{\n        Some(row) => Ok({var}_from(&row)?),\n        None => Err(ApiError::NotFound),\n    }}\n}}\n"
+    ));
+
+    let params: Vec<String> = c
+        .fields
+        .iter()
+        .map(|f| format!("&item.{}", f.ident))
+        .collect();
+    let array = layout::list(4, "[", &params, "]", ARRAY);
+    let n = params.len();
+    for (what, doc) in [
+        ("INSERT", "Store a new"),
+        ("UPDATE", "Store the changes of a"),
+    ] {
+        let fname = if what == "INSERT" { "insert" } else { "update" };
+        s.push_str(&format!("\n/// {doc} {}.\n", c.class.name));
+        s.push_str(&layout::signature(
+            0,
+            &format!("pub async fn {var}_{fname}"),
+            &[db.clone(), format!("item: &{name}")],
+            " -> Result<(), ApiError>",
+        ));
+        let used = if what == "UPDATE" && c.fields.len() == 1 {
+            "[&item.id]".to_string()
+        } else {
+            array.clone()
+        };
+        let count = if what == "UPDATE" && c.fields.len() == 1 {
+            1
+        } else {
+            n
+        };
+        s.push_str(&format!(
+            "    let params: [&(dyn ToSql + Sync); {count}] = {used};\n    db.execute({up}_{what}, &params).await?;\n    Ok(())\n}}\n"
+        ));
+    }
+
+    if c.machine.is_none() {
+        s.push_str(&format!(
+            "\n/// Delete a {}; false if there was none.\n",
+            c.class.name
+        ));
+        s.push_str(&layout::signature(
+            0,
+            &format!("pub async fn {var}_delete"),
+            &[db.clone(), "id: Uuid".into()],
+            " -> Result<bool, ApiError>",
+        ));
+        s.push_str(&format!(
+            "    Ok(db.execute({up}_DELETE, &[&id]).await? == 1)\n}}\n"
+        ));
+    }
+    s
+}
+
+const ENUM_SQL: &str = r#"
+impl ToSql for NAME {
+    fn to_sql(&self, ty: &Type, out: &mut BytesMut) -> Result<IsNull, BoxError> {
+        self.as_str().to_sql(ty, out)
+    }
+
+    fn accepts(ty: &Type) -> bool {
+        <&str as ToSql>::accepts(ty)
+    }
+
+    to_sql_checked!();
+}
+
+impl<'a> FromSql<'a> for NAME {
+    fn from_sql(ty: &Type, raw: &'a [u8]) -> Result<Self, BoxError> {
+        Ok(<&str as FromSql>::from_sql(ty, raw)?.parse()?)
+    }
+
+    fn accepts(ty: &Type) -> bool {
+        <&str as FromSql>::accepts(ty)
+    }
+}
+"#;
+
+/// `src/store.rs`.
+pub fn store_rs(view: &View<'_>) -> String {
+    let mut s = header_for(view);
+    s.push_str(
+        "//! Storage in PostgreSQL: one table per class, as in `schema.sql`.\n\
+         //! Identifiers are always quoted: a table may be called `order`.\n\n",
+    );
+    let stored: Vec<&str> = view
+        .enums
+        .iter()
+        .filter(|e| e.stored)
+        .map(|e| e.name.as_str())
+        .collect();
+    if !stored.is_empty() {
+        s.push_str("use bytes::BytesMut;\n");
+    }
+    if stored.is_empty() {
+        s.push_str("use tokio_postgres::types::ToSql;\n");
+    } else {
+        s.push_str("use tokio_postgres::types::{FromSql, IsNull, ToSql, Type, to_sql_checked};\n");
+    }
+    s.push_str("use tokio_postgres::{GenericClient, Row};\nuse uuid::Uuid;\n\n");
+    s.push_str("use crate::error::ApiError;\n");
+    let mut names: Vec<&str> = view.classes.iter().map(|c| c.name.as_str()).collect();
+    names.extend(stored.iter().copied());
+    names.sort_unstable();
+    let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+    let import = layout::use_list("crate::model::", &names);
+    s.push_str(&import);
+    s.push('\n');
+    if !stored.is_empty() {
+        s.push_str("\ntype BoxError = Box<dyn std::error::Error + Sync + Send>;\n");
+    }
+    for e in &stored {
+        s.push_str(&ENUM_SQL.replace("NAME", e));
+    }
+    for c in &view.classes {
+        s.push_str(&table(c));
+    }
+    let _ = CALL;
+    s
+}

@@ -110,14 +110,15 @@ flowchart LR
 | --- | --- | --- | --- |
 | `shop` | `shop:1` | 8080 | 1 |
 | `database` | `postgres:17.2-alpine` | 5432 | 1 |
-| `collector` | `otel/opentelemetry-collector-contrib:0.116.0` | 4317 | 1 |
+| `collector` | `otel/opentelemetry-collector-contrib:0.140.0` | 4318 | 1 |
 
 Settings of `shop`:
 
 - `API_TOKEN`: the secret `api-token`
 - `DATABASE_URL`: the secret `database-url`
 - `LOG_FORMAT`: `json`
-- `OTEL_EXPORTER_OTLP_ENDPOINT`: `http://collector:4317`
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: `http://collector:4318`
+- `OTEL_EXPORTER_OTLP_PROTOCOL`: `http/protobuf`
 - `OTEL_SERVICE_NAME`: `shop`
 - `PORT`: `8080`
 

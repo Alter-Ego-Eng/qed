@@ -1,0 +1,18 @@
+Model M, version 1.
+
+A Tag has:
+  - label: text
+
+An Order has:
+  - lines: list of Line
+  - tags: list of references to Tag
+
+A Line has:
+  - quantity: integer
+
+A Customer has:
+  - name: text
+
+Association Follows:
+  - followers: list of Customer
+  - followed: list of Order

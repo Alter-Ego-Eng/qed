@@ -4,17 +4,34 @@
 //! deterministic and auditable).
 
 pub mod doc;
+pub mod rust;
+pub mod yaml;
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use qed_model::ir::Model;
+use qed_model::psm::Platform;
 
-/// What a cartridge receives. Domain cartridges will get the lowered PSM
-/// (build step 7); the `self` cartridge works on the metamodel PIM directly.
+/// What a cartridge receives: the domain model (PIM) and, for deployment
+/// profiles, its platform-specific model (PSM), which holds every platform
+/// decision. The `self` cartridge works on a metamodel alone.
 pub struct Input<'a> {
     pub model: &'a Model,
     pub profile: &'a str,
+    pub platform: Option<&'a Platform>,
+    /// Every cartridge the profile runs, in order, so that a deployment
+    /// cartridge can find the service it deploys (for example `rust-axum`).
+    pub cartridges: &'a [String],
+}
+
+impl Input<'_> {
+    /// The PSM, or an error for cartridges that need one.
+    pub fn platform(&self) -> Result<&Platform, CartridgeError> {
+        self.platform.ok_or(CartridgeError::NotImplemented(
+            "this cartridge needs a deployment profile (with a platform model)",
+        ))
+    }
 }
 
 /// Collects generated files in memory, ordered by path, before anything is

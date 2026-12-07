@@ -1,0 +1,281 @@
+//! The HTTP module of the service (`src/api.rs`): one route and one handler
+//! per operation of the platform model, with its span name.
+
+use qed_cartridge_api::{CartridgeError, rust};
+use qed_model::psm::{HttpMethod, Operation, OperationKind};
+
+use crate::domain::{ClassView, View, header_for, unsupported};
+use crate::layout::{self, WIDTH};
+
+fn method(m: &HttpMethod) -> &'static str {
+    match m {
+        HttpMethod::Get => "get",
+        HttpMethod::Post => "post",
+        HttpMethod::Patch => "patch",
+        HttpMethod::Delete => "delete",
+    }
+}
+
+fn handler_name(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
+    if op.kind == OperationKind::Health {
+        return Ok("health".into());
+    }
+    let c = class_of(view, op)?;
+    Ok(match op.kind {
+        OperationKind::Event => format!(
+            "{}_{}",
+            c.var,
+            rust::snake(op.event.as_deref().unwrap_or_default())
+        ),
+        OperationKind::List => format!("{}_list", c.var),
+        OperationKind::Create => format!("{}_create", c.var),
+        OperationKind::Read => format!("{}_read", c.var),
+        OperationKind::Update => format!("{}_update", c.var),
+        OperationKind::Delete => format!("{}_delete", c.var),
+        OperationKind::Health => unreachable!(),
+    })
+}
+
+fn class_of<'v, 'a>(
+    view: &'v View<'a>,
+    op: &Operation,
+) -> Result<&'v ClassView<'a>, CartridgeError> {
+    let resource = op.resource.as_deref().unwrap_or_default();
+    view.classes
+        .iter()
+        .find(|c| c.table.name == resource)
+        .ok_or_else(|| {
+            unsupported(
+                &op.id,
+                format!("no class is stored in the table {resource}"),
+            )
+        })
+}
+
+fn instrument(op: &Operation) -> String {
+    format!(
+        "#[tracing::instrument(name = {}, skip_all)]\n",
+        rust::string(&op.span)
+    )
+}
+
+fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
+    let name = handler_name(view, op)?;
+    let mut s = format!("\n/// `{}`: operation `{}`.\n", op.span, op.id);
+    s.push_str(&instrument(op));
+    if op.kind == OperationKind::Health {
+        s.push_str(
+            "async fn health() -> Json<serde_json::Value> {\n    Json(serde_json::json!({ \"status\": \"ok\" }))\n}\n",
+        );
+        return Ok(s);
+    }
+    let c = class_of(view, op)?;
+    let ty = &c.name;
+    let var = &c.var;
+    let state = "State(app): State<App>".to_string();
+    let path = "Path(id): Path<Uuid>".to_string();
+    let head = format!("async fn {name}");
+    match op.kind {
+        OperationKind::List => {
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &[state],
+                &format!(" -> Result<Json<Vec<{ty}>>, ApiError>"),
+            ));
+            s.push_str(&format!(
+                "    let db = app.pool.get().await?;\n    Ok(Json(store::{var}_list(&**db).await?))\n}}\n"
+            ));
+        }
+        OperationKind::Create => {
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &[state, format!("Json(new): Json<{}>", c.new_name())],
+                &format!(" -> Result<(StatusCode, Json<{ty}>), ApiError>"),
+            ));
+            s.push_str(&format!(
+                "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let db = app.pool.get().await?;\n    store::{var}_insert(&**db, &item).await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
+            ));
+        }
+        OperationKind::Read => {
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &[state, path],
+                &format!(" -> Result<Json<{ty}>, ApiError>"),
+            ));
+            s.push_str(&format!(
+                "    let db = app.pool.get().await?;\n    Ok(Json(store::{var}_get(&**db, id, false).await?))\n}}\n"
+            ));
+        }
+        OperationKind::Update => {
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &[
+                    state,
+                    path,
+                    format!("Json(changes): Json<{}>", c.changes_name()),
+                ],
+                &format!(" -> Result<Json<{ty}>, ApiError>"),
+            ));
+            s.push_str(&format!(
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+            ));
+        }
+        OperationKind::Delete => {
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &[state, path],
+                " -> Result<StatusCode, ApiError>",
+            ));
+            s.push_str(&format!(
+                "    let db = app.pool.get().await?;\n    if store::{var}_delete(&**db, id).await? {{\n        Ok(StatusCode::NO_CONTENT)\n    }} else {{\n        Err(ApiError::NotFound)\n    }}\n}}\n"
+            ));
+        }
+        OperationKind::Event => {
+            let event = op.event.as_deref().unwrap_or_default();
+            let e = c
+                .events
+                .iter()
+                .find(|e| e.name == event)
+                .ok_or_else(|| unsupported(&op.id, format!("{ty} has no event {event}")))?;
+            let mut params = vec![state, path];
+            let mut args = Vec::new();
+            if !e.params.is_empty() {
+                params.push(format!("Json(params): Json<{}>", c.params_name(e)));
+                for p in e.params {
+                    args.push(format!("params.{}", rust::ident(&rust::snake(&p.name))));
+                }
+            }
+            s.push_str(&layout::signature(
+                0,
+                &head,
+                &params,
+                &format!(" -> Result<Json<{ty}>, ApiError>"),
+            ));
+            let fire = format!("    item.{}({})?;", e.method, args.join(", "));
+            if fire.len() > WIDTH {
+                return Err(unsupported(
+                    &op.id,
+                    "too many parameters for the generated layout",
+                ));
+            }
+            s.push_str(&format!(
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+            ));
+        }
+        OperationKind::Health => unreachable!(),
+    }
+    Ok(s)
+}
+
+/// `src/api.rs`.
+pub fn api_rs(view: &View<'_>, metrics_or_logs: bool) -> Result<String, CartridgeError> {
+    let ops = &view.platform.api.operations;
+    let mut s = header_for(view);
+    s.push_str("//! The HTTP API: one route per operation of the platform model.\n\n");
+    s.push_str("use std::sync::Arc;\n\n");
+    let mut extract = vec!["State"];
+    if ops.iter().any(|o| o.path.contains("{id}")) {
+        extract.insert(0, "Path");
+    }
+    s.push_str(&format!("use axum::extract::{{{}}};\n", extract.join(", ")));
+    if ops
+        .iter()
+        .any(|o| matches!(o.kind, OperationKind::Create | OperationKind::Delete))
+    {
+        s.push_str("use axum::http::StatusCode;\n");
+    }
+    let mut methods: Vec<&str> = ops.iter().map(|o| method(&o.method)).collect();
+    methods.sort_unstable();
+    methods.dedup();
+    s.push_str(&format!("use axum::routing::{{{}}};\n", methods.join(", ")));
+    s.push_str("use axum::{Json, Router, middleware};\nuse deadpool_postgres::Pool;\n");
+    if ops.iter().any(|o| o.kind != OperationKind::Health) {
+        s.push_str("use uuid::Uuid;\n");
+    }
+    s.push_str("\nuse crate::auth::{self, Auth};\nuse crate::error::ApiError;\n");
+    let mut names = vec!["Violation".to_string()];
+    for c in &view.classes {
+        names.push(c.name.clone());
+        names.push(c.new_name());
+        names.push(c.changes_name());
+        for e in &c.events {
+            if !e.params.is_empty() {
+                names.push(c.params_name(e));
+            }
+        }
+    }
+    names.sort_unstable();
+    s.push_str(&layout::use_list("crate::model::", &names));
+    s.push('\n');
+    s.push_str("use crate::{store, telemetry};\n");
+    let _ = metrics_or_logs;
+
+    s.push_str(
+        r#"
+/// What every handler shares.
+#[derive(Clone)]
+pub struct App {
+    pub pool: Pool,
+    pub auth: Arc<Auth>,
+}
+
+impl App {
+    pub fn new(pool: Pool, auth: Auth) -> App {
+        App {
+            pool,
+            auth: Arc::new(auth),
+        }
+    }
+}
+
+/// Refuse a change that breaks rules of the model.
+fn ensure(violations: Vec<Violation>) -> Result<(), ApiError> {
+    if violations.is_empty() {
+        Ok(())
+    } else {
+        Err(ApiError::Rules(violations))
+    }
+}
+"#,
+    );
+    // The router: authenticated operations behind the authentication layer.
+    s.push_str("\npub fn router(app: App) -> Router {\n    let api = Router::new()\n");
+    let mut open = Vec::new();
+    for op in ops {
+        let line = format!(
+            "        .route({}, {}({}))\n",
+            rust::string(&op.path),
+            method(&op.method),
+            handler_name(view, op)?
+        );
+        if op.authenticated {
+            if line.len() > WIDTH + 1 {
+                s.push_str(&format!(
+                    "        .route(\n            {},\n            {}({}),\n        )\n",
+                    rust::string(&op.path),
+                    method(&op.method),
+                    handler_name(view, op)?
+                ));
+            } else {
+                s.push_str(&line);
+            }
+        } else {
+            open.push(line);
+        }
+    }
+    s.push_str("        .route_layer(middleware::from_fn_with_state(\n            app.clone(),\n            auth::authenticate,\n        ));\n");
+    s.push_str("    Router::new()\n");
+    for line in open {
+        s.push_str(&line);
+    }
+    s.push_str("        .merge(api)\n        .layer(middleware::from_fn(telemetry::observe))\n        .with_state(app)\n}\n");
+    for op in ops {
+        s.push_str(&handler(view, op)?);
+    }
+    Ok(s)
+}

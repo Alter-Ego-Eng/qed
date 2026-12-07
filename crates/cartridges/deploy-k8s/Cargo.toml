@@ -1,0 +1,11 @@
+[package]
+name = "qed-cartridge-deploy-k8s"
+description = "qed cartridge: deployment manifests (k8s) from the platform-specific model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true

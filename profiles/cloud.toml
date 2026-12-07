@@ -2,7 +2,7 @@
 # Read by crates/mda (platform decisions) and crates/codegen (cartridges).
 # Unknown keys are errors.
 name = "cloud"
-cartridges = ["rust-axum", "python-fastapi", "typescript-fastify", "java-spring", "deploy-k8s"]
+cartridges = ["sql-postgres", "rust-axum", "deploy-k8s"]
 
 [deployment]
 target = "kubernetes"
@@ -28,3 +28,5 @@ metrics = "otlp"
 min_replicas = 2
 max_replicas = 10
 target_cpu_percent = 70
+cpu_millicores = 250
+memory_mebibytes = 256

@@ -59,6 +59,33 @@ version = "0.0.1"
 name = "qed-cartridge-api"
 version = "0.0.1"
 dependencies = [
+ "qed-mda",
+ "qed-model",
+]
+
+[[package]]
+name = "qed-cartridge-deploy-compose"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+]
+
+[[package]]
+name = "qed-cartridge-deploy-k8s"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+]
+
+[[package]]
+name = "qed-cartridge-rust-axum"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-cartridge-sql-postgres",
+ "qed-mda",
  "qed-model",
 ]
 
@@ -71,11 +98,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-cartridge-sql-postgres"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+]
+
+[[package]]
 name = "qed-codegen"
 version = "0.0.1"
 dependencies = [
  "qed-cartridge-api",
+ "qed-cartridge-deploy-compose",
+ "qed-cartridge-deploy-k8s",
+ "qed-cartridge-rust-axum",
  "qed-cartridge-self",
+ "qed-cartridge-sql-postgres",
  "qed-model",
 ]
 

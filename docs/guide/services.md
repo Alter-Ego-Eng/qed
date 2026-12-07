@@ -1,0 +1,150 @@
+# Generated services
+
+`qed gen` turns a model into a running system. The model gate checks the
+model first, lowering turns it into a [platform model](lowering.md), and the
+platform gate checks that. Then the profile's **cartridges** write the
+artifacts:
+
+```sh
+qed gen local --model shop.tuml   # into generated/local/shop/
+qed gen cloud --model shop.tuml   # into generated/cloud/shop/
+```
+
+| Cartridge | Output | Profiles |
+| --- | --- | --- |
+| `sql-postgres` | `schema.sql`: tables, keys, allowed values, comments from descriptions | `local`, `cloud` |
+| `rust-axum` | A Rust service (axum, PostgreSQL, OpenTelemetry), its `Dockerfile` and its schema | `local`, `cloud` |
+| `deploy-compose` | `compose.yaml` for one machine, the collector's configuration, `secrets.sh` | `local` |
+| `deploy-k8s` | `kubernetes.yaml`: Deployment, Service, autoscaler, disruption budget, network policy, Ingress | `cloud` |
+
+Cartridges decide nothing. Every decision is already in the platform model
+(the routes, tables, secrets, replicas and images), so two cartridges
+cannot disagree. The output is deterministic: CI regenerates the committed
+shop with `qed gen ... --check` and fails if one byte differs. Never edit
+`generated/`: change the model or the profile, and generate again.
+
+## Run it on your machine
+
+You need Docker with the compose plugin.
+
+```sh
+qed gen local --model shop.tuml
+cd generated/local/shop/deploy-compose
+sh secrets.sh                  # once: creates the secrets on this machine
+docker compose up --build
+```
+
+The service answers on `http://127.0.0.1:8080`. Every call except `/health`
+needs the token in `secrets/api-token`:
+
+```sh
+TOKEN=$(cat secrets/api-token)
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/orders
+```
+
+## The API
+
+Each class has these routes:
+- `GET /api/<plural>` lists its objects and `POST` creates one.
+- `GET`, `PATCH` and `DELETE /api/<plural>/{id}` read, change and delete one.
+  There is no `DELETE` for objects with a life cycle: they reach a final state
+  instead.
+- Each event has `POST /api/<plural>/{id}/<event>`, with the event's
+  parameters as JSON.
+
+Objects are JSON, with the column names of the platform model:
+
+```json
+{
+  "id": "6f1c…",
+  "total": "10.00",
+  "item_count": 2,
+  "paid_amount": "0",
+  "currency": "EUR",
+  "lifecycle": "Draft",
+  "customer_id": "0b7e…"
+}
+```
+
+Decimals are strings, so they stay exact. A `PATCH` changes only the fields it
+names; `null` clears an optional field. The state never changes through
+`PATCH`, only through events, and unknown fields are refused.
+
+What the model says is enforced on every change, inside one transaction:
+
+| The model | The service |
+| --- | --- |
+| `Rule "non negative total" …` | A change that breaks a rule is refused: `422`, with each broken rule's id and condition |
+| `… if the amount is equal to the total` | An event whose condition does not hold is refused: `409`, naming the transition |
+| `on deliver, Paid becomes Delivered` | An event that cannot happen in the current state is refused: `409` |
+| `then set the paid amount to the amount` | The effect runs, then the rules are checked on the result |
+| `Association Places` | A reference to a missing object, or deleting an object still referred to: `409` |
+
+```json
+{
+  "error": "rules",
+  "message": "the change breaks rules of the model",
+  "violations": [
+    {
+      "element": "Order.nonNegativeTotal",
+      "message": "rule \"non negative total\": the total is at least 0"
+    }
+  ]
+}
+```
+
+The domain logic is in `src/model.rs`: one type per class, with its rules and
+one method per event. It is plain Rust with no database or HTTP code, so you
+can read it next to the model.
+
+## Settings and secrets
+
+The service reads its settings from the environment. For a secret, it can
+also read the file named by `NAME_FILE`, which is how Compose and Kubernetes
+mount secrets.
+
+| Setting | Purpose |
+| --- | --- |
+| `PORT` | The HTTP port |
+| `DATABASE_URL` | The PostgreSQL connection string (a secret) |
+| `API_TOKEN` | `local`: the bearer token (a secret, at least 16 characters) |
+| `OIDC_ISSUER`, `OIDC_AUDIENCE` | `cloud`: tokens must be JWTs from this issuer, for this audience |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME` | Where traces and metrics go (OTLP over HTTP) |
+| `RUST_LOG` | Log filter (default `info`) |
+
+With `tls = true`, as in `cloud`, the database connection uses TLS. With OIDC,
+only asymmetric signatures are accepted, and the issuer's keys are fetched
+again, at most once a minute, when a token names an unknown key.
+
+## Observability
+
+- **Logs.** One JSON object per line on standard output, with one line per
+  request (method, route, status, duration).
+- **Traces.** One span per operation, named `METHOD route`, as the platform
+  model lists them.
+- **Metrics.** `http.server.request.duration`.
+
+Traces and metrics go to OTLP over HTTP. On `local`, the generated collector
+prints them.
+
+## Kubernetes
+
+`generated/cloud/shop/deploy-k8s/kubernetes.yaml` begins with what the
+operator must provide:
+- the Secrets (key `value`);
+- the ConfigMap for settings the profile leaves to the operator (the OIDC
+  issuer and audience, the telemetry endpoint);
+- the TLS certificate of the Ingress.
+
+The pods run as non-root with a read-only file system and no capabilities. A
+network policy allows only HTTP in, and only DNS, the database, OTLP and the
+identity provider out.
+
+## Limits today
+
+- The schema is created when the database is empty. A service for a newer
+  model version refuses to start on an older database; migrations come later.
+- Rules and conditions cannot use optional attributes yet. Generation refuses
+  them and names the element.
+- `local` and `cloud` services are Rust. Python, TypeScript and Java
+  cartridges are planned.

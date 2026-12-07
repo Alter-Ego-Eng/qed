@@ -8,6 +8,10 @@ members = [
     "crates/cartridge-api",
     "crates/adapters",
     "crates/cartridges/self",
+    "crates/cartridges/sql-postgres",
+    "crates/cartridges/rust-axum",
+    "crates/cartridges/deploy-compose",
+    "crates/cartridges/deploy-k8s",
     "crates/review",
 ]
 
@@ -26,5 +30,9 @@ qed-model = { path = "crates/model" }
 qed-codegen = { path = "crates/codegen" }
 qed-cartridge-api = { path = "crates/cartridge-api" }
 qed-cartridge-self = { path = "crates/cartridges/self" }
+qed-cartridge-sql-postgres = { path = "crates/cartridges/sql-postgres" }
+qed-cartridge-rust-axum = { path = "crates/cartridges/rust-axum" }
+qed-cartridge-deploy-compose = { path = "crates/cartridges/deploy-compose" }
+qed-cartridge-deploy-k8s = { path = "crates/cartridges/deploy-k8s" }
 qed-review = { path = "crates/review" }
 qed-mda = { path = "crates/mda" }

@@ -315,6 +315,11 @@ fn transition_line(t: &Transition) -> Result<String> {
 
 /// A transition as a diagram label: the event, guard and effects without the
 /// states, e.g. `place if the item count is greater than 0`.
+/// The `if` condition of a transition, in controlled natural language.
+pub fn guard_condition(t: &Transition) -> Result<Option<String>> {
+    t.guard.as_ref().map(|g| condition(&t.id, g)).transpose()
+}
+
 pub fn transition_label(t: &Transition) -> Result<String> {
     Ok(format!("{}{}", event_text(t), guard_and_effects(t)?))
 }

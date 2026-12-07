@@ -162,6 +162,11 @@ A Component has:
   - image: text
   - port: optional integer
   - replicas: integer
+  - cpu millicores: optional integer
+    > CPU reserved for each replica; an autoscaler's target percentage is
+    > relative to it.
+  - memory mebibytes: optional integer
+    > Memory reserved for each replica, and its limit.
   - settings: list of Setting
 
 A Setting has:

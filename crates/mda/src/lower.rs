@@ -96,6 +96,20 @@ impl<'p> Settings<'p> {
                 format!("target_cpu_percent must be 1 to 100 (got {cpu})"),
             );
         }
+        if sc.target_cpu_percent.is_some() && sc.cpu_millicores.is_none() {
+            return fail(
+                &element,
+                "target_cpu_percent is relative to the reserved CPU: set cpu_millicores too",
+            );
+        }
+        for (key, v) in [
+            ("cpu_millicores", sc.cpu_millicores),
+            ("memory_mebibytes", sc.memory_mebibytes),
+        ] {
+            if v.is_some_and(|v| v < 1) {
+                return fail(&element, format!("{key} must be positive"));
+            }
+        }
         if !(1..=65535).contains(&s.deployment.service_port) {
             return fail(&element, "service_port must be 1 to 65535");
         }
@@ -697,9 +711,11 @@ fn deployment(
     }
     if observability.traces == Exporter::Otlp || observability.metrics == Exporter::Otlp {
         settings.push(match collector {
-            Some(_) => value("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4317"),
+            Some(_) => value("OTEL_EXPORTER_OTLP_ENDPOINT", "http://collector:4318"),
             None => operator("OTEL_EXPORTER_OTLP_ENDPOINT"),
         });
+        // OTLP over HTTP: the one transport every OpenTelemetry SDK ships.
+        settings.push(value("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"));
         settings.push(value("OTEL_SERVICE_NAME", service));
     }
     settings.sort_by(|a, b| a.name.cmp(&b.name));
@@ -709,6 +725,8 @@ fn deployment(
         image: format!("{service}:{}", model.version),
         port: Some(port),
         replicas: s.scaling.min_replicas,
+        cpu_millicores: s.scaling.cpu_millicores,
+        memory_mebibytes: s.scaling.memory_mebibytes,
         settings,
     }];
     if !s.database.managed {
@@ -718,6 +736,8 @@ fn deployment(
             image: s.database.image.clone(),
             port: Some(5432),
             replicas: 1,
+            cpu_millicores: None,
+            memory_mebibytes: None,
             settings: vec![
                 value("POSTGRES_DB", &service.replace('-', "_")),
                 secret_ref("POSTGRES_PASSWORD", "database-password"),
@@ -729,8 +749,10 @@ fn deployment(
             name: "collector".into(),
             kind: ComponentKind::Collector,
             image: image.clone(),
-            port: Some(4317),
+            port: Some(4318),
             replicas: 1,
+            cpu_millicores: None,
+            memory_mebibytes: None,
             settings: Vec::new(),
         });
     }

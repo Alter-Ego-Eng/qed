@@ -125,4 +125,8 @@ pub struct Scaling {
     pub min_replicas: i64,
     pub max_replicas: i64,
     pub target_cpu_percent: Option<i64>,
+    /// CPU reserved for each service replica, in thousandths of a core.
+    pub cpu_millicores: Option<i64>,
+    /// Memory reserved for each service replica (and its limit), in MiB.
+    pub memory_mebibytes: Option<i64>,
 }

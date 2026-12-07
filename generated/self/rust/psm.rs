@@ -239,6 +239,11 @@ pub struct Component {
     pub image: String,
     pub port: Option<i64>,
     pub replicas: i64,
+    /// CPU reserved for each replica; an autoscaler's target percentage is
+    /// relative to it.
+    pub cpu_millicores: Option<i64>,
+    /// Memory reserved for each replica, and its limit.
+    pub memory_mebibytes: Option<i64>,
     pub settings: Vec<Setting>,
 }
 

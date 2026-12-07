@@ -18,7 +18,7 @@ flowchart LR
 | Verification gate | `lean/` | Specifications, decidable checks, soundness proofs |
 | Harness | `crates/harness` | The `qed` command and the change loop |
 | MDA | `crates/mda`, `profiles/` | Platform-independent to platform-specific model; security, observability and scaling |
-| Cartridges | `crates/cartridge-api`, `crates/cartridges/*` | Deterministic generators, one per language, stack or domain |
+| Cartridges | `crates/cartridge-api`, `crates/cartridges/*` | Deterministic generators, one per language, stack or domain: `self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`. Shared Rust generation (names, expressions, rustfmt layout) lives in `qed_cartridge_api::rust`, used by `self` and `rust-axum` alike |
 | Adapters | `crates/adapters` | Where patches come from: files, stdin, LLM providers |
 
 **Determinism.** Given the same model, profile and generator version, every step

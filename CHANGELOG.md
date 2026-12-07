@@ -37,6 +37,19 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`qed_cartridge_api::doc`).
 - `qed context MODEL --detail structure|summary|full`: the model as an LLM
   should see it, with no descriptions, their first sentence, or all of them.
+- Cartridges for deployment profiles (`qed gen local|cloud --model MODEL
+  [--out DIR]`, gates included): `sql-postgres` (schema with comments from
+  descriptions), `rust-axum` (a complete service: domain types, rules and
+  life cycles as pure Rust; CRUD and event routes; static-token or OIDC
+  authentication; JSON logs; OTLP traces and metrics; schema creation),
+  `deploy-compose` (Compose, collector, generated secrets) and `deploy-k8s`
+  (Deployment, Service, autoscaler, disruption budget, network policy, TLS
+  Ingress). Generated Rust is rustfmt- and clippy-clean; CI builds every
+  model's service and runs the shop end to end with Docker Compose.
+- `qed_cartridge_api::rust`: Rust names and expression translation shared by
+  the `self` and `rust-axum` cartridges (toward qed generating its own crates).
+- Platform model: reserved CPU and memory per service replica (profile keys
+  `cpu_millicores`, `memory_mebibytes`); OTLP goes over HTTP (port 4318).
 - MDA lowering (`qed-mda`, `qed lower MODEL --profile local|cloud`): a domain
   model becomes a platform-specific model (PSM) with tables, columns, keys
   and comments, an API (CRUD plus one operation per state-machine event),

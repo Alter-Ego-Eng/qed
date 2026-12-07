@@ -348,8 +348,18 @@ sound like the model gate's (\texttt{platform\_gate\_sound}). A profile that
 would weaken them, such as a cluster profile without TLS, is rejected before
 anything is generated.
 
-\todo{Cartridge API; domain packs (profile, Lean rules, cartridges); hardware,
-systems, electronics and civil case studies.}
+Cartridges then only print the PSM. For services, \texttt{rust-axum} writes a
+complete Rust service whose domain logic is a pure module: one type per class,
+each rule as a check, each event as a method that matches the current state,
+tests the guard and applies the effects. Storage, HTTP, authentication and
+telemetry come from the PSM. Rules are checked after effects, in the
+transaction that stores the change, and every refusal names the rule or
+transition of the model. The shop example, 30 lines of model, becomes a
+service and its Compose and Kubernetes deployments; an end-to-end test checks
+in CI that the running service refuses what the model forbids.
+
+\todo{Domain packs (profile, Lean rules, cartridges); hardware, systems,
+electronics and civil case studies.}
 
 \section{Self-hosting}
 

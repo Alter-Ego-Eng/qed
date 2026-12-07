@@ -16,5 +16,10 @@ Planned:
 - property-based round-trip tests (random IR, then print, then parse)
 - grammar conformance (random sentences from the EBNF)
 - fuzzing the parser
-- golden tests for every cartridge
+- golden tests for every cartridge: the committed `generated/` output is
+  regenerated in CI (`qed gen ... --check`)
+- every model's generated Rust is rustfmt-clean (`crates/cartridges/rust-axum/tests`),
+  compiles and passes clippy (`scripts/check-generated-services.sh`)
+- end to end: the shop service runs with Docker Compose and its API behaves
+  as the model says (`scripts/e2e-local.sh`)
 - the self-hosting fixed point
