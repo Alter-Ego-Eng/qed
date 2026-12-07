@@ -1,5 +1,10 @@
 # Paper notes
 
+The paper draft is [`qed.tex`](qed.tex), with bibliography
+[`references.bib`](references.bib). Build it with `make` in `docs/paper`
+(pdflatex + bibtex through latexmk). The PDF is not committed. It goes to arXiv
+once qed has good scores on known benchmarks.
+
 Working notes for the paper on qed. Add to them as the work goes on; record
 decisions with their date and reason.
 
@@ -43,6 +48,8 @@ that qed can fill:
 | 2026-12-07 | Externally tagged unions in the IR JSON | Matches Lean's derived instances; no custom code |
 | 2026-12-07 | Cartridges as Rust crates in an explicit registry | Determinism; auditability |
 | 2026-12-07 | Any engineering domain through profile packs | Product scope |
+| 2026-12-07 | S1 fixed point reached: the generated IR regenerates itself byte for byte | Self-hosting evidence |
+| 2026-12-07 | Name: `qed` is taken on crates.io (compile-time assertions); proposed package `qed-cli`, binary `qed`, libraries `qed-*` | Availability |
 
 ## Experiments to run
 

@@ -43,6 +43,8 @@ jobs:
         run: |
           target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
+      - name: Self-hosting fixed point (qed regenerates its own IR)
+        run: target/debug/qed gen self --check
       - name: Published IR schema is up to date
         run: target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
 

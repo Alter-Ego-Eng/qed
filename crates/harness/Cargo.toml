@@ -10,6 +10,9 @@ rust-version.workspace = true
 qed-model.workspace = true
 qed-codegen.workspace = true
 serde_json.workspace = true
+serde.workspace = true
+toml.workspace = true
+qed-cartridge-api.workspace = true
 
 [[bin]]
 name = "qed"

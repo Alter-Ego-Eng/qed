@@ -11,4 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Canonical IR JSON, identical in Rust and Lean; JSON Schema (`qed schema`).
 - `.tuml` controlled natural language: deterministic parser, canonical printer,
   error messages with positions (`qed parse`, `qed fmt`).
+- `self` cartridge and `qed gen PROFILE [--check]`: qed regenerates its own IR
+  (Rust and Lean) from `model/self/qed.tuml`, and CI checks the fixed point.
+- Paper draft (`docs/paper/qed.tex`, pdflatex) with a bibliography taken from
+  the research notes.
 - Documentation: user guide, tutorial, reference, research bibliography, paper notes.

@@ -5,6 +5,7 @@
 | `qed parse FILE.tuml` | Print the canonical IR JSON of a model |
 | `qed fmt FILE.tuml…` | Rewrite models in canonical form |
 | `qed fmt --check FILE…` | Fail if a model is not canonical (use in CI) |
+| `qed gen PROFILE [--check]` | Run the profile's cartridges (`profiles/PROFILE.toml`). `--check` fails if the committed output differs. Today: `self` |
 | `qed schema` | Print the JSON Schema of the IR |
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |
 | `qed ir check-fmt FILE…` | Fail if an IR JSON file is not canonical |

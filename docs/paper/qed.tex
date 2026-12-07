@@ -1,0 +1,271 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+
+% Draft markers: every TODO must be resolved before submission.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\lstdefinelanguage{tuml}{
+  morekeywords={Model,version,A,An,has,is,one,of,optional,list,more,reference,references,to,
+    Rule,for,State,machine,states,initial,final,on,with,becomes,if,then,set,the,
+    Association,and,or,not,equal,greater,less,than,at,least,most,plus,minus,times,
+    negative,kind,abstract},
+  sensitive=true,
+  morestring=[b]",
+}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries,
+  columns=fullflexible,
+  frame=single,
+  breaklines=true,
+}
+
+\title{qed: Verified Models as the Interface between\\Large Language Models and Engineering Artifacts}
+\author{Luca Dall'Olio \and \todo{co-authors and affiliations}}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) write code fluently, but their output is hard to
+trust, expensive to review, and drifts from its specification. We present
+\emph{qed}, a model-based development framework in which the LLM never edits
+generated artifacts. It proposes changes to a compact, human-readable model,
+written in a controlled natural language with a published BNF grammar, so
+output can be grammar-constrained.
+
+A verification gate written in Lean~4 checks every change and returns all
+violations in one structured report. The checks are accompanied by soundness
+proofs. Deterministic, model-driven generators written in Rust then lower the
+verified model to artifacts for a target profile.
+
+Domains are added as packs: a UML profile, domain rules and generators. The
+same mechanism is intended for software, digital hardware, systems models,
+electronics and civil engineering. qed is self-hosting: its own intermediate
+representation is generated from a qed model, and the generator reproduces
+itself byte for byte.
+
+\todo{Summarize benchmark results once available: correctness, tokens, round
+trips and syntax errors, compared with direct generation and other frameworks.}
+\end{abstract}
+
+\section{Introduction}
+
+LLM-assisted development today mostly edits code directly, guided by prose
+specifications and tests. Three problems follow.
+\begin{itemize}
+  \item \textbf{Correctness is checked late.} It depends on tests that the LLM
+    may also have written.
+  \item \textbf{Specification and code drift apart.} Prose and code evolve
+    separately.
+  \item \textbf{Cost grows with the size of the code.} The model must read and
+    rewrite large contexts, and long contexts degrade accuracy~\citep{longcodebench}.
+\end{itemize}
+
+Model-driven engineering (MDE) offers a different split. A model states
+\emph{what} the system is, and deterministic transformations produce \emph{how}.
+Recent evidence suggests the split suits LLMs. When an LLM fills a small,
+constrained intermediate form and deterministic tools do the lowering, results
+beat direct generation of the final artifact in every comparison we found:
+\begin{itemize}
+  \item UML/OCL to code~\citep{xue2025mde};
+  \item planning with a planning language and a classical planner~\citep{llmp};
+  \item program-analysis queries through a JSON intermediate form~\citep{narasimhan2026};
+  \item electronic schematics~\citep{schgen};
+  \item SysML~v2 models with a conformance checker~\citep{lavoie2026sysml}.
+\end{itemize}
+
+qed combines this split with three further ideas.
+\begin{enumerate}
+  \item A \textbf{controlled natural language} for models, readable by
+    non-developers, with one canonical spelling per meaning and a published
+    grammar for constrained decoding~\citep{grammarprompting,syncode}.
+  \item A \textbf{proof-backed verification gate} in Lean~4 that reports all
+    problems at once, structured for repair~\citep{autoverus,olausson2024}.
+  \item \textbf{Deterministic, self-hosting generation} through extensible
+    generators (\emph{cartridges}), with domains added as UML profiles,
+    following the MARTE precedent~\citep{marte2008}.
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item The qed architecture and its invariants: the LLM edits only models;
+    gate before generation; determinism.
+  \item A deterministic controlled natural language for UML models, with a
+    published grammar.
+  \item A Lean~4 gate with machine-checked soundness of its checks.
+    \todo{status}
+  \item A self-hosting bootstrap of the intermediate representation that
+    reaches a byte-identical fixed point.
+  \item A benchmark comparison with direct generation and with other
+    frameworks. \todo{results}
+\end{itemize}
+
+\section{Background and related work}
+
+\paragraph{Grammar-constrained decoding.}
+Token-masking engines drive syntax errors to nearly zero at little cost:
+\begin{itemize}
+  \item SynCode~\citep{syncode} and XGrammar~\citep{xgrammar};
+  \item DOMINO~\citep{domino}, which shows that naive masking at terminal
+    boundaries hurts accuracy;
+  \item grammar-aligned decoding~\citep{gad}, which corrects distribution
+    distortion.
+\end{itemize}
+Grammar prompting~\citep{grammarprompting} shows that putting the relevant
+grammar subset in the prompt matters more than enforcement alone. Type-aware
+constraints more than halve compilation errors~\citep{typeconstrained}. Hosted
+APIs offer only partial schema coverage~\citep{jsonschemabench}.
+
+\paragraph{LLMs and model-driven engineering.}
+A systematic mapping study of 86 studies finds the field concentrated on model
+generation, with lightweight textual outputs and few baselines~\citep{zhang2026mde}.
+Retrieval and model history support model completion~\citep{ramc}. Low-resource
+notations such as SysML~v2 remain hard for LLMs~\citep{sysmbench}.
+See also the roadmap of Di~Rocco et al.~\citep{dirocco2024}.
+
+\paragraph{Verifier feedback and repair.}
+Structured feedback outperforms bare pass/fail signals~\citep{selfdebug,feedbackeval}.
+Most of the gain comes in the first one to three repair rounds~\citep{leanrepair,dafnybench}.
+At a fixed budget, more initial samples beat deeper repair~\citep{olausson2024}.
+Error-specific, prioritized repair reduces model calls by an order of
+magnitude~\citep{autoverus}.
+
+\paragraph{Engineering domains.}
+In hardware, representation matters more than model choice~\citep{fu2026representation},
+and benchmarks exist for RTL generation~\citep{verilogeval}. In electronics,
+semantic representations with pin-level checks outperform raw tool
+formats~\citep{schgen}. MARTE defines a domain metamodel first and then maps it
+to a UML profile~\citep{marte2008}.
+
+\paragraph{Languages.}
+qed's model language takes its vocabulary from the Natural Rule
+Language~\citep{nrl}. Its action semantics are kept within fUML, the semantic
+base of OMG Alf~\citep{alf}.
+
+\section{Architecture}
+
+\todo{Figure: the loop. Person or LLM, then parser, IR, Lean gate (with
+diagnostics returned), review, MDA, cartridges, artifacts.}
+
+The canonical model is text under version control. The Rust parser turns it
+into an intermediate representation (IR) serialized as canonical JSON: keys
+sorted, absent values written explicitly, abstract classes as externally tagged
+unions. The Rust and Lean implementations decode and re-encode every fixture to
+identical bytes.
+
+The Lean gate consumes the IR. Platform-independent models are lowered to
+platform-specific ones per target profile, and the profiles carry cross-cutting
+policy: security, observability and scaling. Cartridges, which implement a Rust
+trait and are registered explicitly, emit artifacts into an in-memory, ordered
+file map before anything is written.
+
+\section{The model language}
+
+Listing~\ref{lst:shop} shows a model.
+
+\begin{lstlisting}[language=tuml,caption={A qed model.},label={lst:shop}]
+Model Shop, version 1.
+
+An Order has:
+  - total: decimal
+  - item count: integer
+  - paid amount: decimal
+
+Rule "non negative total" for an Order:
+  the total is at least 0.
+
+State machine Lifecycle for an Order:
+  - states: Draft (initial), Placed, Paid, Cancelled (final)
+  - on place, Draft becomes Placed if the item count is greater than 0
+  - on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total, then set the paid amount to the amount
+  - on cancel, Placed becomes Cancelled
+\end{lstlisting}
+
+Design rules:
+\begin{itemize}
+  \item \textbf{One spelling per meaning.} A canonical printer defines the
+    spelling, and $\mathit{parse}(\mathit{print}(m)) = m$.
+  \item \textbf{No \emph{and}/\emph{or} mixing without parentheses}, so every
+    sentence has one reading.
+  \item \textbf{Names are word sequences}, mapped bijectively to identifiers.
+  \item \textbf{A deterministic recursive-descent parser} with a single bounded
+    look-ahead, reporting errors with a position.
+\end{itemize}
+\todo{Grammar size; comparison with NRL, ACE and Alf; comprehension study with
+non-developers.}
+
+\section{Verification gate}
+
+\todo{Specifications as \texttt{Prop}s over the IR; decidable checkers;
+soundness theorems \texttt{check m = true $\to$ Spec m}; diagnostic records
+(element, rule, expected, actual, hint, cause); ordering and deduplication.}
+
+\section{Generation, profiles and domains}
+
+\todo{MDA passes; cartridge API; local and cloud profiles; domain packs (profile,
+Lean rules, cartridges); hardware, systems, electronics and civil case studies.}
+
+\section{Self-hosting}
+
+qed's IR is described by a qed model (\texttt{model/self/qed.tuml}: 30 classes and
+5 enumerations). The \texttt{self} cartridge generates the Rust types and the
+Lean structures from it.
+
+The first generated files were written by hand as a seed. The cartridge was
+then implemented, and the \texttt{qed} binary, compiled against the generated
+IR, regenerates that IR byte for byte. Continuous integration enforces this
+fixed point. \todo{Stages S2 (harness behavior) and S3 (grammars and rules as
+model data).}
+
+\section{Evaluation}
+
+\todo{Run the benchmarks of \texttt{docs/benchmarks/plan.md}. Report:
+functional correctness (pass@k on hidden tests); syntax errors before the gate;
+round trips to acceptance; input and output tokens; the token ratio of model to
+generated code; run-to-run determinism. Compare: direct generation, agentic
+coding, spec-driven workflows, other MDE with LLM, and qed variants (constrained
+or not, all errors or first error).}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Approach & pass@1 & Syntax errors & Round trips & Tokens \\
+\midrule
+Direct generation & \todo{} & \todo{} & \todo{} & \todo{} \\
+qed & \todo{} & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\caption{Placeholder. No results yet.}
+\end{table}
+
+\section{Discussion and limitations}
+
+\todo{Behavior that the bounded action language cannot express; low-resource
+syntax and the need for examples; constrained decoding with hosted models; the
+cost of proofs; human factors.}
+
+\section{Conclusion}
+
+\todo{}
+
+\paragraph{Availability.}
+qed is open source under the Apache-2.0 license at
+\url{https://github.com/Alter-Ego-Eng/qed}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

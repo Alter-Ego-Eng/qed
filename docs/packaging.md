@@ -10,5 +10,14 @@ Goal: one command to install, on Linux, macOS and Windows.
 | Container image | `qed` with Lean preinstalled, for CI |
 
 Releases are reproducible: the manifest records the versions of the tool, the
-cartridges and the Lean toolchain. The crate name on crates.io is still to be
-chosen, because `qed` may already be taken.
+cartridges and the Lean toolchain. ## Names on crates.io
+
+`qed` is taken: it is a compile-time assertion crate, last updated in 2023.
+Proposed scheme, all free as of 2026-12-07:
+
+| Package | Installs |
+| --- | --- |
+| `qed-cli` | the `qed` command (`cargo install qed-cli`) |
+| `qed-model`, `qed-mda`, `qed-core`, `qed-cartridge-api` | libraries |
+
+The workspace crates will be renamed to this scheme before the first release.

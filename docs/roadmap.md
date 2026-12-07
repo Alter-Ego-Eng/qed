@@ -8,7 +8,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 1 | Scaffolding, CI, IR seed, Rust/Lean IR agreement | done |
 | 2 | `.tuml` language: parser, canonical printer, errors | done (error recovery planned) |
 | 3 | Lean gate: specifications, checks, soundness proofs | next |
-| 4 | `self` cartridge; fixed point against the seed | |
+| 4 | `self` cartridge; fixed point against the seed | done |
 | 5 | Patches in the same language; grammar export | |
 | 6 | Mermaid diagrams, IR diff, Markdown diagnostics | |
 | 7 | MDA lowering for `local` and `cloud` | |

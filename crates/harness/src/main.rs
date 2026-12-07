@@ -12,6 +12,8 @@ usage:
   qed ir fmt FILE           rewrite an IR JSON file in canonical form
   qed ir check-fmt FILE...  fail if any IR JSON file is not canonical
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
+  qed gen PROFILE [--check] generate artifacts for profiles/PROFILE.toml
+                            (--check: fail if committed output differs)
   qed schema                print the JSON Schema of the IR
   qed cartridges            list registered cartridges
 ";
@@ -26,6 +28,8 @@ fn main() -> ExitCode {
         ["ir", "fmt", file] => ir_fmt(file),
         ["ir", "check-fmt", files @ ..] if !files.is_empty() => ir_check_fmt(files),
         ["ir", "compact", file] => ir_compact(file),
+        ["gen", profile] => generate(profile, false),
+        ["gen", profile, "--check"] => generate(profile, true),
         ["schema"] => canonical::ir_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
@@ -102,5 +106,65 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
         Ok(())
     } else {
         Err(format!("not in canonical form: {}", bad.join(", ")).into())
+    }
+}
+
+/// The part of a profile that generation needs today.
+#[derive(serde::Deserialize)]
+struct Profile {
+    name: String,
+    model: Option<String>,
+    output: Option<String>,
+    cartridges: Vec<String>,
+}
+
+fn generate(profile: &str, check: bool) -> Result<()> {
+    let path = format!("profiles/{profile}.toml");
+    let p: Profile =
+        toml::from_str(&std::fs::read_to_string(&path)?).map_err(|e| format!("{path}: {e}"))?;
+    let (Some(model_path), Some(output)) = (p.model, p.output) else {
+        return Err(format!(
+            "{path}: profile `{}` has no model and output yet (MDA lowering is build step 7)",
+            p.name
+        )
+        .into());
+    };
+    let model = tuml::parse(&std::fs::read_to_string(&model_path)?)
+        .map_err(|e| format!("{model_path}: {e}"))?;
+    let mut stale = Vec::new();
+    for id in &p.cartridges {
+        let cartridge = qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
+        let mut out = qed_cartridge_api::Emitter::default();
+        cartridge.generate(
+            &qed_cartridge_api::Input {
+                model: &model,
+                profile,
+            },
+            &mut out,
+        )?;
+        for (rel, contents) in out.files() {
+            let target = std::path::Path::new(&output).join(rel);
+            let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
+            if check {
+                if !same {
+                    stale.push(target.display().to_string());
+                }
+            } else if !same {
+                if let Some(dir) = target.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                std::fs::write(&target, contents)?;
+                println!("wrote {}", target.display());
+            }
+        }
+    }
+    if stale.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "not up to date (run `qed gen {profile}`): {}",
+            stale.join(", ")
+        )
+        .into())
     }
 }

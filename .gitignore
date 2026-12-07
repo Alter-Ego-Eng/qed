@@ -33,3 +33,14 @@ downloads/
 
 # mdBook output
 docs/book/
+
+# LaTeX build output (docs/paper)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.synctex.gz
