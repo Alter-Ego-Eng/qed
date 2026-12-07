@@ -350,6 +350,11 @@ impl Server {
         } else {
             tuml::problems(&text)
         };
+        let model = if problems.is_empty() {
+            None
+        } else {
+            self.model_for(uri).map(|(m, ..)| m)
+        };
         let mut out: Vec<Value> = problems
             .iter()
             .map(|e| {
@@ -358,6 +363,7 @@ impl Server {
                     "severity": 1,
                     "source": "qed",
                     "message": e.message,
+                    "data": {"fixes": fixes(&text, e, model.as_ref())},
                 })
             })
             .collect();
@@ -489,6 +495,182 @@ impl Server {
     }
 }
 
+/// The quick fixes of a diagnostic, sent back by the editor with it.
+fn code_actions(uri: &str, diagnostics: &Value) -> Value {
+    let mut out = Vec::new();
+    for d in diagnostics.as_array().into_iter().flatten() {
+        for f in d["data"]["fixes"].as_array().into_iter().flatten() {
+            out.push(json!({
+                "title": f["title"],
+                "kind": "quickfix",
+                "diagnostics": [d],
+                "isPreferred": f["preferred"].as_bool().unwrap_or(false),
+                "edit": {"changes": {uri: [f["edit"]]}},
+            }));
+        }
+    }
+    json!(out)
+}
+
+/// Edit distance between two names, ignoring case.
+fn distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.to_lowercase().chars().collect();
+    let b: Vec<char> = b.to_lowercase().chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != cb)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// The text between the first pair of double quotes, or after `prefix`.
+fn named<'a>(message: &'a str, prefix: &str) -> Option<&'a str> {
+    message.strip_prefix(prefix).map(str::trim)
+}
+
+/// Quick fixes for a problem, as edits of the text:
+/// - insert the only word or symbol the grammar allows here;
+/// - replace an unknown name with the nearest name of the right kind;
+/// - add the missing term to the model: a state to its machine, an
+///   attribute to its class.
+fn fixes(text: &str, e: &tuml::Error, model: Option<&Model>) -> Vec<Value> {
+    let (line, column) = (e.pos.line, e.pos.column);
+    let at = |len: u32, new: String| {
+        json!({
+            "range": {
+                "start": lsp_position(text, line, column),
+                "end": lsp_position(text, line, column + len),
+            },
+            "newText": new,
+        })
+    };
+    let mut out = Vec::new();
+    if let [only] = e.expected.as_slice() {
+        let here: Vec<char> = text
+            .lines()
+            .nth(line.saturating_sub(1) as usize)
+            .unwrap_or("")
+            .chars()
+            .collect();
+        let c = column.saturating_sub(1) as usize;
+        let before = c > 0 && here.get(c - 1).is_some_and(|ch| !ch.is_whitespace());
+        let after = here.get(c).is_some_and(|ch| ch.is_alphanumeric());
+        let word = match only {
+            Expected::Word(w) => Some(format!(
+                "{}{w}{}",
+                if before { " " } else { "" },
+                if after { " " } else { "" }
+            )),
+            Expected::Symbol(s) => Some((*s).to_string()),
+            _ => None,
+        };
+        if let Some(w) = word {
+            out.push(json!({
+                "title": format!("Insert \"{}\"", w.trim()),
+                "preferred": true,
+                "edit": at(0, w),
+            }));
+        }
+    }
+    let m = e.message.as_str();
+    let all = model.map(elements).unwrap_or_default();
+    let (unknown, kinds, owner): (Option<&str>, &[&str], Option<&str>) =
+        if let Some(n) = named(m, "unknown state") {
+            (Some(n), &["state"], None)
+        } else if let Some(n) = named(m, "unknown class") {
+            (Some(n), &["class"], None)
+        } else if let Some(n) = named(m, "unknown type") {
+            (Some(n), &["class", "enumeration"], None)
+        } else if let Some(n) = m.strip_suffix(" is not a value of any enumeration") {
+            (Some(n), &["value"], None)
+        } else if let Some((class, rest)) = m.split_once(" has no attribute \"") {
+            (
+                rest.split('"').next(),
+                &["attribute", "parameter"],
+                Some(class),
+            )
+        } else {
+            (None, &[], None)
+        };
+    let Some(unknown) = unknown else {
+        return out;
+    };
+    let len = unknown.chars().count() as u32;
+    let mut near: Vec<(usize, &Element)> = all
+        .iter()
+        .filter(|el| kinds.contains(&el.kind))
+        .filter(|el| {
+            owner
+                .is_none_or(|o| el.detail.starts_with(&format!("of {o}")) || el.kind == "parameter")
+        })
+        .map(|el| (distance(unknown, &el.text), el))
+        .filter(|(d, el)| *d > 0 && *d <= 2.max(el.text.len() / 4))
+        .collect();
+    near.sort_by_key(|(d, el)| (*d, el.text.clone()));
+    near.dedup_by(|a, b| a.1.text == b.1.text);
+    for (_, el) in near.iter().take(3) {
+        out.push(json!({
+            "title": format!("Change to \"{}\"", el.text),
+            "preferred": out.is_empty(),
+            "edit": at(len, el.text.clone()),
+        }));
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    if kinds == ["state"] {
+        // The states line of the machine this transition belongs to.
+        if let Some((n, l)) = lines[..(line as usize).min(lines.len())]
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(_, l)| l.trim_start().starts_with("- states:"))
+        {
+            let end = l.chars().count() as u32 + 1;
+            out.push(json!({
+                "title": format!("Add the state {unknown} to the state machine"),
+                "edit": {
+                    "range": {
+                        "start": lsp_position(text, n as u32 + 1, end),
+                        "end": lsp_position(text, n as u32 + 1, end),
+                    },
+                    "newText": format!(", {unknown}"),
+                },
+            }));
+        }
+    }
+    if let Some(class) = owner {
+        // After the last line of the class's attribute list.
+        let header = [format!("A {class} has:"), format!("An {class} has:")];
+        if let Some(h) = lines
+            .iter()
+            .position(|l| header.iter().any(|x| l.starts_with(x.as_str())))
+        {
+            let last = lines[h + 1..]
+                .iter()
+                .take_while(|l| l.starts_with(' '))
+                .count()
+                + h;
+            let end = lines[last].chars().count() as u32 + 1;
+            out.push(json!({
+                "title": format!("Add the attribute \"{unknown}\" to {class} (an integer: change the type if needed)"),
+                "edit": {
+                    "range": {
+                        "start": lsp_position(text, last as u32 + 1, end),
+                        "end": lsp_position(text, last as u32 + 1, end),
+                    },
+                    "newText": format!("\n  - {unknown}: integer"),
+                },
+            }));
+        }
+    }
+    out
+}
+
 fn completion_kind(kind: &str) -> u32 {
     match kind {
         "class" => 7,
@@ -579,7 +761,8 @@ const CAPABILITIES: &str = r#"{
   "completionProvider": {"triggerCharacters": [" "]},
   "hoverProvider": true,
   "definitionProvider": true,
-  "documentSymbolProvider": true
+  "documentSymbolProvider": true,
+  "codeActionProvider": {"codeActionKinds": ["quickfix"]}
 }"#;
 
 /// Run the server until the editor says `exit`.
@@ -652,6 +835,9 @@ pub fn run() -> Result<()> {
             "textDocument/hover" => Some(server.hover(&uri, line, character)),
             "textDocument/definition" => Some(server.definition(&uri, line, character)),
             "textDocument/documentSymbol" => Some(server.symbols(&uri)),
+            "textDocument/codeAction" => {
+                Some(code_actions(&uri, &params["context"]["diagnostics"]))
+            }
             _ if msg.get("id").is_some() => {
                 write_message(
                     &mut out,

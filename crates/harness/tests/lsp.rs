@@ -261,3 +261,94 @@ fn the_gate_runs_on_save() {
     c.request("shutdown", Value::Null);
     c.notify("exit", Value::Null);
 }
+
+/// Apply one text edit (single line ranges) to a text.
+fn apply_edit(text: &str, edit: &Value) -> String {
+    let start = &edit["range"]["start"];
+    let end = &edit["range"]["end"];
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let l = start["line"].as_u64().unwrap() as usize;
+    assert_eq!(l as u64, end["line"].as_u64().unwrap());
+    let chars: Vec<char> = lines[l].chars().collect();
+    let (a, b) = (
+        start["character"].as_u64().unwrap() as usize,
+        end["character"].as_u64().unwrap() as usize,
+    );
+    let new = edit["newText"].as_str().unwrap();
+    lines[l] = format!(
+        "{}{new}{}",
+        chars[..a].iter().collect::<String>(),
+        chars[b..].iter().collect::<String>()
+    );
+    lines.join("\n") + "\n"
+}
+
+#[test]
+fn quick_fixes() {
+    let mut c = Client::start();
+    c.request("initialize", json!({"rootUri": null, "capabilities": {}}));
+    let uri = "file:///tmp/qed-lsp-test/fix.tuml";
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument": {"uri": uri, "languageId": "tuml", "version": 1, "text": LAMP}}),
+    );
+    c.diagnostics();
+    let fix = |c: &mut Client, broken: &str, title: &str| -> String {
+        c.notify(
+            "textDocument/didChange",
+            json!({"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": broken}]}),
+        );
+        let d = c.diagnostics();
+        let actions = c.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": uri}, "range": d[0]["range"], "context": {"diagnostics": d}}),
+        );
+        let titles: Vec<&str> = actions
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["title"].as_str().unwrap())
+            .collect();
+        let a = actions
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["title"] == title)
+            .unwrap_or_else(|| panic!("no {title:?} in {titles:?}"));
+        apply_edit(broken, &a["edit"]["changes"][uri][0])
+    };
+    // A misspelt state: the nearest state, or a new one.
+    let broken = LAMP.replace("Off becomes Lit", "Off becomes Lti");
+    assert_eq!(fix(&mut c, &broken, "Change to \"Lit\""), LAMP);
+    let added = fix(&mut c, &broken, "Add the state Lti to the state machine");
+    assert!(
+        added.contains("  - states: Off (initial), Lit, Lti\n"),
+        "{added}"
+    );
+    qed_model::tuml::parse(&added).unwrap();
+    // A misspelt attribute in an effect.
+    let effect = LAMP.replace(
+        "Off becomes Lit",
+        "Off becomes Lit, then set the brightness level to 1",
+    );
+    let broken = effect.replace("the brightness level", "the brightnes level");
+    assert_eq!(
+        fix(&mut c, &broken, "Change to \"brightness level\""),
+        effect
+    );
+    let added = fix(
+        &mut c,
+        &broken,
+        "Add the attribute \"brightnes level\" to Lamp (an integer: change the type if needed)",
+    );
+    assert!(
+        added.contains("  - alarm: Alarm, initially None\n  - brightnes level: integer\n"),
+        "{added}"
+    );
+    qed_model::tuml::parse(&added).unwrap();
+    // A missing word: the grammar allows only one.
+    let broken = LAMP.replace("An Alarm is one of: None", "An Alarm is one: None");
+    assert_eq!(fix(&mut c, &broken, "Insert \"of\""), LAMP);
+    c.request("shutdown", Value::Null);
+    c.notify("exit", Value::Null);
+}

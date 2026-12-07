@@ -10,6 +10,7 @@ qed has a language server, `qed lsp`, for models (`.tuml`) and patches
 | Hover | An element's kind, type or range, identifier and description |
 | Go to definition | Where an element is declared (for a patch, in its model) |
 | Outline | Classes, attributes, rules, state machines, states, enumerations |
+| Quick fixes | Insert the only word the grammar allows; replace an unknown name with the nearest one of the right kind (`Lti` → `Lit`); or add the new term to the model: a state to its machine, an attribute to its class |
 
 The gate runs if `qed-check` is found (`$QED_CHECK`, the workspace's
 `lean/.lake/build/bin/qed-check`, or `PATH`); without it, the server still
