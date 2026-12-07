@@ -35,4 +35,7 @@ Planned:
 - WebAssembly: the component builds for `wasm32-wasip2` and a wasmtime host
   with an empty linker runs the pump scenarios through the WIT interface
   (`scripts/check-wasm.sh`)
+- target models: canonical form, the grammar, Rust/Lean JSON agreement, the
+  target gate on every model and golden diagnostics for a broken one
+  (`model/fixtures/targets/`), and byte-identical cartridge output
 - the self-hosting fixed point

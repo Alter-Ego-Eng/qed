@@ -12,6 +12,7 @@ mod patch;
 mod print;
 mod resolve;
 mod syntax;
+pub mod target;
 
 use std::fmt;
 

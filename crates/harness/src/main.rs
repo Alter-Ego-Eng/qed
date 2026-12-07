@@ -27,7 +27,8 @@ usage:
                             committed output differs
   qed check FILE [--format text|json|markdown]
                             run the Lean verification gate on a model
-                            (.tuml or IR JSON; *.psm.json: the platform gate);
+                            (.tuml or IR JSON; *.psm.json: the platform gate;
+                            a target model or *.target.json: the target gate);
                             exit 1 if any error. Each problem points at its
                             line (--json = --format json)
   qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
@@ -46,11 +47,12 @@ usage:
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
-  qed grammar model|patch [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
+  qed grammar model|patch|target [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
-  qed schema [--platform]   print the JSON Schema of the IR (or of the
-                            platform-specific model)
+  qed schema [--platform|--target]
+                            print the JSON Schema of the IR (or of the
+                            platform-specific model, or of target models)
   qed cartridges            list registered cartridges
 ";
 
@@ -97,6 +99,9 @@ fn main() -> ExitCode {
         ["schema", "--platform"] => canonical::platform_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
+        ["schema", "--target"] => canonical::target_schema()
+            .map(|s| print!("{s}"))
+            .map_err(Into::into),
         ["cartridges"] => {
             for c in qed_codegen::registry() {
                 println!("{}\t{}\t{}", c.id(), c.version(), c.profiles().join(","));
@@ -125,6 +130,8 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn reformat(file: &str, text: &str) -> Result<String> {
     Ok(if file.ends_with(".psm.json") {
         canonical::reformat::<qed_model::psm::Platform>(text)?
+    } else if file.ends_with(".target.json") {
+        canonical::reformat::<qed_model::target::Target>(text)?
     } else {
         canonical::reformat::<Model>(text)?
     })
@@ -155,6 +162,8 @@ fn ir_compact(file: &str) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
     let value = if file.ends_with(".psm.json") {
         serde_json::to_value(canonical::from_str::<qed_model::psm::Platform>(&text)?)?
+    } else if file.ends_with(".target.json") {
+        serde_json::to_value(canonical::from_str::<qed_model::target::Target>(&text)?)?
     } else {
         serde_json::to_value(canonical::from_str::<Model>(&text)?)?
     };
@@ -163,7 +172,13 @@ fn ir_compact(file: &str) -> Result<()> {
 }
 
 fn parse(file: &str) -> Result<()> {
-    let model = tuml::parse(&std::fs::read_to_string(file)?).map_err(|e| format!("{file}: {e}"))?;
+    let text = std::fs::read_to_string(file)?;
+    if tuml::target::is_target(&text) {
+        let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+        print!("{}", canonical::to_string(&target)?);
+        return Ok(());
+    }
+    let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
     print!("{}", canonical::to_string(&model)?);
     Ok(())
 }
@@ -172,8 +187,12 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
     let mut bad = Vec::new();
     for file in files {
         let text = std::fs::read_to_string(file)?;
-        let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
-        let printed = tuml::print(&model).map_err(|e| format!("{file}: {e}"))?;
+        let printed = if tuml::target::is_target(&text) {
+            tuml::target::print(&tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?)
+        } else {
+            let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+            tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
+        };
         if printed != text {
             if check {
                 bad.push(*file);
@@ -366,8 +385,17 @@ fn check(file: &str, format: Format) -> Result<()> {
             canonical::from_str(&std::fs::read_to_string(file)?)?;
         return report(&run_platform_gate(&platform)?, &Sources::default(), format);
     }
+    if file.ends_with(".target.json") {
+        let target: qed_model::target::Target =
+            canonical::from_str(&std::fs::read_to_string(file)?)?;
+        return report(&run_target_gate(&target)?, &Sources::default(), format);
+    }
     if file.ends_with(".tuml") {
         let text = std::fs::read_to_string(file)?;
+        if tuml::target::is_target(&text) {
+            let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+            return report(&run_target_gate(&target)?, &Sources::default(), format);
+        }
         let (model, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
         let sources = Sources {
             model: Some((file, &text)),
@@ -552,6 +580,11 @@ fn run_platform_gate(platform: &qed_model::psm::Platform) -> Result<Vec<Diagnost
     run_checker(&["--platform"], &canonical::to_string(platform)?)
 }
 
+/// Run the Lean target gate on a target model.
+fn run_target_gate(target: &qed_model::target::Target) -> Result<Vec<Diagnostic>> {
+    run_checker(&["--target"], &canonical::to_string(target)?)
+}
+
 fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
     let ir = std::env::temp_dir().join(format!("qed-check-{}.json", std::process::id()));
     std::fs::write(&ir, json)?;
@@ -593,7 +626,12 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
     let start = match start {
         "model" => Start::Model,
         "patch" => Start::Patch,
-        other => return Err(format!("unknown start symbol {other:?}: use model or patch").into()),
+        "target" => Start::Target,
+        other => {
+            return Err(
+                format!("unknown start symbol {other:?}: use model, patch or target").into(),
+            );
+        }
     };
     let (mut format, mut vocabulary) = ("ebnf", None);
     let mut rest = flags.iter();

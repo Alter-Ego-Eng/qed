@@ -112,6 +112,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   rules as SystemVerilog assertions. The pump's RTL is committed; CI lints it
   with Verilator `-Wall`, simulates a hand-written testbench and synthesises
   it with Yosys (`scripts/check-hardware.sh`).
+- Target models (`model/targets/{c,rust,systemverilog,wit}.tuml`): the
+  conventions of each target language in controlled natural language (the
+  first type that holds a range, reserved words and their escape, statuses by
+  meaning), instances of the new metamodel `model/self/target.tuml`. `qed
+  fmt`, `parse`, `check`, `grammar target` and `schema --target` support
+  them. The Lean target gate (`T.TypeRange`, `T.Covers`, `T.Exact`,
+  `T.Unique`, `T.Escape`, `T.Outcomes`) checks them, with `choose_sound` and
+  `choose_total`; every cartridge now reads its tables from them, with
+  byte-identical output.
 - `rust-no-std` cartridge (in the `embedded` and `wasm` profiles): a
   `#![no_std]`, `#![forbid(unsafe_code)]` crate with private fields of the
   smallest type for each range, `Result<(), Refusal>` events that change

@@ -1,0 +1,51 @@
+[
+  {
+    "element": "Broken.byte",
+    "hint": "state the range the type's bits hold",
+    "message": "byte is stated to hold 0 to 256, which is not what unsigned 8 bits hold (0 to 255)",
+    "rule": "T.TypeRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "add a type that holds -2147483648 to 2147483647, last",
+    "message": "no type holds every 32-bit integer, so some ranges the gate accepts have no type",
+    "rule": "T.Covers",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken.byte",
+    "hint": "list each type once",
+    "message": "the type byte is listed more than once",
+    "rule": "T.Unique",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken.if",
+    "hint": "statuses and reserved words share one namespace: keep one declaration",
+    "message": "if is declared more than once as a status or reserved word",
+    "rule": "T.Unique",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "write the reserved words \"written with the prefix ...\" or \"... the suffix ...\"",
+    "message": "a reserved word must be escaped with exactly one non-empty prefix or suffix, and an escaped word must not be reserved itself",
+    "rule": "T.Escape",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "list one status per outcome",
+    "message": "the outcome \"refused\" needs exactly one status (out of range, not allowed, refused and rule broken are required; the others are optional)",
+    "rule": "T.Outcomes",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "list one status per outcome",
+    "message": "the outcome \"rule broken\" needs exactly one status (out of range, not allowed, refused and rule broken are required; the others are optional)",
+    "rule": "T.Outcomes",
+    "severity": "Error"
+  }
+]

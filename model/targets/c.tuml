@@ -1,0 +1,32 @@
+Target C, version 1.
+> C11 for microcontrollers, written with MISRA C:2012 in mind
+> (`c-embedded` cartridge).
+
+Integers are stored in the first type that holds their range:
+  - "uint8_t": unsigned 8 bits, from 0 to 255
+  - "uint16_t": unsigned 16 bits, from 0 to 65535
+  - "uint32_t": unsigned 32 bits, from 0 to 4294967295
+  - "int8_t": signed 8 bits, from negative 128 to 127
+  - "int16_t": signed 16 bits, from negative 32768 to 32767
+  - "int32_t": signed 32 bits, from negative 2147483648 to 2147483647
+
+Reserved words, written with the suffix "_":
+  "auto", "break", "case", "char", "const", "continue", "default", "do",
+  "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline",
+  "int", "long", "register", "restrict", "return", "short", "signed", "sizeof",
+  "static", "struct", "switch", "typedef", "union", "unsigned", "void",
+  "volatile", "while", "bool", "true", "false", "NULL".
+
+Statuses:
+  - ok: "OK"
+    > The operation happened.
+  - invalid argument: "INVALID_ARGUMENT"
+    > A pointer argument is NULL.
+  - out of range: "OUT_OF_RANGE"
+    > A parameter is outside its range.
+  - not allowed: "NOT_ALLOWED"
+    > The event has no transition from the current state.
+  - refused: "REFUSED"
+    > The condition of every transition does not hold.
+  - rule broken: "RULE_BROKEN"
+    > The result would break a range or a rule of the model.

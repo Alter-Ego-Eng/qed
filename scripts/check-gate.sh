@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The Lean gates: proofs use no `sorry`, valid models pass, broken fixtures
-# (domain and platform) produce exactly the diagnostics recorded next to them,
+# (domain, platform and target) produce exactly the diagnostics recorded next
+# to them, every target model passes the target gate,
 # and every domain model lowers to a platform model that passes the platform gate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,6 +33,18 @@ for f in model/fixtures/platform/*.psm.json; do
   else
     echo "FAIL (platform diagnostics differ): $f"; status=1
   fi
+done
+for f in model/fixtures/targets/*.target.json; do
+  expected=${f%.target.json}.expected.json
+  if diff <("$gate" --target "$f" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2, sort_keys=True))') "$expected"; then
+    echo "target diagnostics as expected: $f"
+  else
+    echo "FAIL (target diagnostics differ): $f"; status=1
+  fi
+done
+for f in model/targets/*.tuml; do
+  if QED_CHECK=$gate "$qed" check "$f" >/dev/null; then echo "target passes: $f"
+  else echo "FAIL (target expected to pass): $f"; status=1; fi
 done
 # Every domain model lowers for every deployment profile, and the result
 # passes the platform gate (`qed lower` runs it).

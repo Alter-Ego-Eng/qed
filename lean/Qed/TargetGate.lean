@@ -1,0 +1,222 @@
+/-
+The target gate: properties every target model (`model/targets/*.tuml`) must
+have. Target models state the conventions a cartridge follows: the type that
+stores an integer, the words a language reserves, and the results of an event.
+Checking them here proves these conventions once for every model, instead of
+trusting tables hard-coded in each cartridge.
+
+Each rule has a specification (a Prop), a checker that reports every
+violation, and a soundness theorem; `target_gate_sound` ties them together.
+`choose_sound` and `choose_total` state what a cartridge relies on: the type it
+picks for a range holds every value of that range, and there always is one
+for a range within 32 bits.
+-/
+import QedSelf.Target
+import Qed.Report
+import Qed.Model
+
+namespace Qed.TargetGate
+open Qed Qed.Target
+open Qed.IR (Diagnostic)
+
+def int32Min : Int := -2147483648
+def int32Max : Int := 2147483647
+
+def types (t : Target) : List StorageType := t.types.toList
+def reserved (t : Target) : List String := t.reserved.toList
+def statuses (t : Target) : List Status := t.statuses.toList
+
+/-- Elements are named after the target: `C.uint8_t`, `C.OUT_OF_RANGE`. -/
+def at_ (t : Target) (name : String) : String := s!"{t.name}.{name}"
+
+/-! ## T.TypeRange: a type's range is exactly what its bits hold -/
+
+/-- The range `bits` hold, signed (two's complement) or unsigned. -/
+def bitsMin (signed : Bool) (bits : Nat) : Int := if signed then -(2 ^ (bits - 1)) else 0
+def bitsMax (signed : Bool) (bits : Nat) : Int :=
+  if signed then 2 ^ (bits - 1) - 1 else 2 ^ bits - 1
+
+def TypeOk (ty : StorageType) : Prop :=
+  1 ≤ ty.bits ∧ ty.min = bitsMin ty.signed ty.bits.toNat ∧ ty.max = bitsMax ty.signed ty.bits.toNat
+
+instance (ty : StorageType) : Decidable (TypeOk ty) := by unfold TypeOk; infer_instance
+
+def typeOk (t : Target) (ty : StorageType) : Option Diagnostic :=
+  require (TypeOk ty)
+    (err (at_ t ty.name) "T.TypeRange"
+      s!"{ty.name} is stated to hold {ty.min} to {ty.max}, which is not what \
+        {if ty.signed then "signed" else "unsigned"} {ty.bits} bits hold \
+        ({bitsMin ty.signed ty.bits.toNat} to {bitsMax ty.signed ty.bits.toNat})"
+      "state the range the type's bits hold")
+
+/-! ## T.Covers: every 32-bit range has a type (first-type storage) -/
+
+def Covers (ty : StorageType) : Prop := ty.min ≤ int32Min ∧ int32Max ≤ ty.max
+
+instance (ty : StorageType) : Decidable (Covers ty) := by
+  unfold Covers; infer_instance
+
+def CoversOk (t : Target) : Prop := t.storage = .FirstType → ∃ ty ∈ types t, Covers ty
+
+instance (t : Target) : Decidable (CoversOk t) := by unfold CoversOk; infer_instance
+
+def coversOk (t : Target) : Option Diagnostic :=
+  require (CoversOk t)
+    (err t.name "T.Covers"
+      "no type holds every 32-bit integer, so some ranges the gate accepts have no type"
+      "add a type that holds -2147483648 to 2147483647, last")
+
+/-! ## T.Exact: registers of their own width need no type list -/
+
+def ExactOk (t : Target) : Prop := t.storage = .ExactWidth → types t = []
+
+instance (t : Target) : Decidable (ExactOk t) := by unfold ExactOk; infer_instance
+
+def exactOk (t : Target) : Option Diagnostic :=
+  require (ExactOk t)
+    (err t.name "T.Exact"
+      "integers are stored in registers of their own width, yet types are listed"
+      "remove the types, or store integers in the first type that holds them")
+
+/-! ## T.Unique: names are not declared twice
+
+Types are names of the language, so they may also be reserved words (`u8` in
+WIT). Statuses become identifiers of generated code, so they share one
+namespace with the reserved words. -/
+
+def once (xs : List String) (x : String) : Prop := (xs.filter (· == x)).length = 1
+
+instance (xs : List String) (x : String) : Decidable (once xs x) := by
+  unfold once; infer_instance
+
+def typeNames (t : Target) : List String := (types t).map (·.name)
+
+/-- The words generated names must be told apart from: statuses and reserved words. -/
+def words (t : Target) : List String := (statuses t).map (·.name) ++ reserved t
+
+def uniqueTypeOk (t : Target) (n : String) : Option Diagnostic :=
+  require (once (typeNames t) n)
+    (err (at_ t n) "T.Unique" s!"the type {n} is listed more than once"
+      "list each type once")
+
+def uniqueWordOk (t : Target) (n : String) : Option Diagnostic :=
+  require (once (words t) n)
+    (err (at_ t n) "T.Unique" s!"{n} is declared more than once as a status or reserved word"
+      "statuses and reserved words share one namespace: keep one declaration")
+
+/-! ## T.Escape: a reserved word used as a name is escaped, and stays unique -/
+
+def escape (t : Target) (w : String) : String :=
+  t.escapePrefix.getD "" ++ w ++ t.escapeSuffix.getD ""
+
+def EscapeOk (t : Target) : Prop :=
+  reserved t ≠ [] →
+    ((t.escapePrefix.getD "" ≠ "") ≠ (t.escapeSuffix.getD "" ≠ ""))
+    ∧ ∀ w ∈ reserved t, escape t w ∉ reserved t
+
+instance (t : Target) : Decidable (EscapeOk t) := by unfold EscapeOk; infer_instance
+
+def escapeOk (t : Target) : Option Diagnostic :=
+  require (EscapeOk t)
+    (err t.name "T.Escape"
+      "a reserved word must be escaped with exactly one non-empty prefix or suffix, \
+        and an escaped word must not be reserved itself"
+      "write the reserved words \"written with the prefix ...\" or \"... the suffix ...\"")
+
+/-! ## T.Outcomes: every result a cartridge reports has a status, once -/
+
+def required : List Outcome := [.OutOfRange, .NotAllowed, .Refused, .RuleBroken]
+
+def meanings (t : Target) : List Outcome := (statuses t).map (·.meaning)
+
+def OutcomeOk (t : Target) (o : Outcome) : Prop :=
+  ((∃ r ∈ required, r = o) → ∃ m ∈ meanings t, m = o)
+  ∧ ((meanings t).filter (· == o)).length ≤ 1
+
+instance (t : Target) (o : Outcome) : Decidable (OutcomeOk t o) := by
+  unfold OutcomeOk; infer_instance
+
+def allOutcomes : List Outcome :=
+  [.Ok, .InvalidArgument, .OutOfRange, .NotAllowed, .Refused, .RuleBroken]
+
+/-- An outcome as the target model writes it. -/
+def outcomeWords : Outcome → String
+  | .Ok => "ok"
+  | .InvalidArgument => "invalid argument"
+  | .OutOfRange => "out of range"
+  | .NotAllowed => "not allowed"
+  | .Refused => "refused"
+  | .RuleBroken => "rule broken"
+
+def outcomeOk (t : Target) (o : Outcome) : Option Diagnostic :=
+  require (OutcomeOk t o)
+    (err t.name "T.Outcomes"
+      s!"the outcome \"{outcomeWords o}\" needs exactly one status (out of range, not allowed, \
+        refused and rule broken are required; the others are optional)"
+      "list one status per outcome")
+
+/-! ## The target gate -/
+
+def Spec (t : Target) : Prop :=
+  (∀ ty ∈ types t, TypeOk ty)
+  ∧ CoversOk t
+  ∧ ExactOk t
+  ∧ (∀ n ∈ typeNames t, once (typeNames t) n)
+  ∧ (∀ n ∈ words t, once (words t) n)
+  ∧ EscapeOk t
+  ∧ (∀ o ∈ allOutcomes, OutcomeOk t o)
+
+/-- Every violation. -/
+def gate (t : Target) : List Diagnostic :=
+  report (types t) (typeOk t)
+  ++ report [t] coversOk
+  ++ report [t] exactOk
+  ++ report (typeNames t).eraseDups (uniqueTypeOk t)
+  ++ report (words t).eraseDups (uniqueWordOk t)
+  ++ report [t] escapeOk
+  ++ report allOutcomes (outcomeOk t)
+
+theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
+  unfold gate at h
+  simp only [List.append_eq_nil_iff] at h
+  obtain ⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact fun ty hty => require_sound (report_sound hType ty hty)
+  · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
+  · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
+  · exact fun n hn => require_sound (report_sound hUniqT n (List.mem_eraseDups.mpr hn))
+  · exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
+  · exact require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl))
+  · exact fun o ho => require_sound (report_sound hOut o ho)
+
+/-! ## What cartridges rely on -/
+
+/-- The storage of a range `lo..hi`: the first type that holds it. -/
+def choose (t : Target) (lo hi : Int) : Option StorageType :=
+  (types t).find? fun ty => decide (ty.min ≤ lo ∧ hi ≤ ty.max)
+
+/-- The chosen type is one of the target's types, its stated range is what its
+bits hold, and every value of the range is within it. -/
+theorem choose_sound (t : Target) (hs : Spec t) {lo hi : Int} {ty : StorageType}
+    (h : choose t lo hi = some ty) :
+    ty ∈ types t ∧ TypeOk ty ∧ ∀ v : Int, lo ≤ v → v ≤ hi → ty.min ≤ v ∧ v ≤ ty.max := by
+  have hmem : ty ∈ types t := List.mem_of_find?_eq_some h
+  have hp := List.find?_some h
+  simp only [decide_eq_true_eq] at hp
+  refine ⟨hmem, hs.1 ty hmem, ?_⟩
+  intro v hlo hhi
+  exact ⟨Int.le_trans hp.1 hlo, Int.le_trans hhi hp.2⟩
+
+/-- With first-type storage, every range within 32 bits has a type. -/
+theorem choose_total (t : Target) (hs : Spec t) (hf : t.storage = .FirstType) {lo hi : Int}
+    (hlo : int32Min ≤ lo) (hhi : hi ≤ int32Max) : (choose t lo hi).isSome := by
+  obtain ⟨ty, hty, hc⟩ := hs.2.1 hf
+  unfold choose
+  cases hfind : (types t).find? (fun ty => decide (ty.min ≤ lo ∧ hi ≤ ty.max)) with
+  | some _ => rfl
+  | none =>
+    have := (List.find?_eq_none.mp hfind) ty hty
+    simp only [decide_eq_true_eq] at this
+    exact absurd ⟨Int.le_trans hc.1 hlo, Int.le_trans hhi hc.2⟩ this
+
+end Qed.TargetGate

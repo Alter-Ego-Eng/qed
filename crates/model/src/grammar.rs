@@ -68,6 +68,8 @@ fn d() -> G {
 pub enum Start {
     Model,
     Patch,
+    /// A target model (`model/targets/*.tuml`).
+    Target,
 }
 
 /// The grammar rules, in order; the first rule is the start symbol.
@@ -76,12 +78,105 @@ pub fn rules(start: Start, vocabulary: Option<&Model>) -> Vec<(&'static str, G)>
     match start {
         Start::Model => rules.push(("model", model_rule())),
         Start::Patch => rules.push(("patch", patch_rule(vocabulary))),
+        Start::Target => {
+            rules.extend(target_rules());
+            rules.push(("description", plus(r("DESCLINE"))));
+            rules.push(("bound", seq(vec![opt(lit("negative")), r("NUMBER")])));
+            return rules;
+        }
     }
     rules.extend(common_rules());
     if start == Start::Patch {
         rules.extend(patch_rules(vocabulary));
     }
     rules
+}
+
+/// Target models: storage, reserved words and statuses (`tuml::target`).
+fn target_rules() -> Vec<(&'static str, G)> {
+    vec![
+        (
+            "target",
+            seq(vec![
+                lit("Target"),
+                r("UPPER"),
+                lit(","),
+                lit("version"),
+                r("NUMBER"),
+                lit("."),
+                d(),
+                r("storage"),
+                opt(r("reserved")),
+                opt(r("statuses")),
+            ]),
+        ),
+        (
+            "storage",
+            seq(vec![
+                phrase("Integers are stored in"),
+                alt(vec![
+                    phrase("registers exactly as wide as their range ."),
+                    seq(vec![
+                        phrase("the first type that holds their range :"),
+                        plus(r("storage_type")),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "storage_type",
+            seq(vec![
+                lit("-"),
+                r("STRING"),
+                lit(":"),
+                alt(vec![lit("signed"), lit("unsigned")]),
+                r("NUMBER"),
+                lit("bits"),
+                lit(","),
+                lit("from"),
+                r("bound"),
+                lit("to"),
+                r("bound"),
+            ]),
+        ),
+        (
+            "reserved",
+            seq(vec![
+                phrase("Reserved words , written with the"),
+                alt(vec![lit("prefix"), lit("suffix")]),
+                r("STRING"),
+                lit(":"),
+                r("STRING"),
+                star(seq(vec![lit(","), r("STRING")])),
+                lit("."),
+            ]),
+        ),
+        (
+            "statuses",
+            seq(vec![lit("Statuses"), lit(":"), plus(r("status"))]),
+        ),
+        (
+            "status",
+            seq(vec![
+                lit("-"),
+                r("outcome"),
+                lit(":"),
+                r("STRING"),
+                r("description"),
+            ]),
+        ),
+        (
+            "outcome",
+            alt(vec![
+                lit("ok"),
+                phrase("invalid argument"),
+                phrase("out of range"),
+                phrase("not allowed"),
+                lit("refused"),
+                phrase("rule broken"),
+            ]),
+        ),
+    ]
 }
 
 fn model_rule() -> G {

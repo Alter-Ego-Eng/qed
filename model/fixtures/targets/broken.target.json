@@ -1,0 +1,58 @@
+{
+  "description": "Every rule of the target gate, broken once.",
+  "escapePrefix": null,
+  "escapeSuffix": "_",
+  "name": "Broken",
+  "reserved": [
+    "if",
+    "else_",
+    "else"
+  ],
+  "statuses": [
+    {
+      "description": "A parameter is outside its range.",
+      "meaning": "OutOfRange",
+      "name": "BAD"
+    },
+    {
+      "description": "Not allowed.",
+      "meaning": "NotAllowed",
+      "name": "if"
+    },
+    {
+      "description": "A rule.",
+      "meaning": "RuleBroken",
+      "name": "BROKEN"
+    },
+    {
+      "description": "Again.",
+      "meaning": "RuleBroken",
+      "name": "BROKEN_TOO"
+    }
+  ],
+  "storage": "FirstType",
+  "types": [
+    {
+      "bits": 8,
+      "max": 256,
+      "min": 0,
+      "name": "byte",
+      "signed": false
+    },
+    {
+      "bits": 16,
+      "max": 32767,
+      "min": -32768,
+      "name": "short",
+      "signed": true
+    },
+    {
+      "bits": 8,
+      "max": 255,
+      "min": 0,
+      "name": "byte",
+      "signed": false
+    }
+  ],
+  "version": 1
+}

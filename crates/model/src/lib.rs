@@ -12,6 +12,11 @@ pub mod ir;
 #[path = "../../../generated/self/rust/psm.rs"]
 pub mod psm;
 
+/// Target conventions (storage types, reserved words, statuses), generated
+/// from `model/self/target.tuml`. Target models are parsed by `tuml::target`.
+#[path = "../../../generated/self/rust/target.rs"]
+pub mod target;
+
 pub mod canonical;
 pub mod grammar;
 pub mod tuml;

@@ -11,21 +11,10 @@ use crate::CartridgeError;
 
 pub use qed_mda::{plural, snake};
 
-const KEYWORDS: &[&str] = &[
-    "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "crate",
-    "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl",
-    "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized",
-    "use", "virtual", "where", "while", "yield",
-];
-
-/// A field, variable or function name: `type` becomes `r#type`.
+/// A field, variable or function name: `type` becomes `r#type`. Rust's
+/// reserved words and their escape come from `model/targets/rust.tuml`.
 pub fn ident(name: &str) -> String {
-    if KEYWORDS.contains(&name) {
-        format!("r#{name}")
-    } else {
-        name.to_string()
-    }
+    crate::targets::escape(crate::targets::rust(), name)
 }
 
 /// A type or variant name in UpperCamelCase: `EUR` becomes `Eur`, `place`

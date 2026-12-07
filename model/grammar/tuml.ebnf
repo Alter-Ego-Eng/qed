@@ -121,3 +121,21 @@ patchdecl     = enumeration | class | rule | association
 typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;
                 (* a rule, the state machine, an enumeration value, or an attribute *)
 machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;
+
+(* Target models (model/targets/*.tuml): the conventions of a target language,
+   parsed by crates/model/src/tuml/target.rs, checked by the Lean target gate
+   (lean/Qed/TargetGate.lean). Code names are quoted (STRING). *)
+target       = "Target" UPPER "," "version" NUMBER "." [ description ]
+               storage [ reserved ] [ statuses ] ;
+storage      = "Integers" "are" "stored" "in"
+               ( "registers" "exactly" "as" "wide" "as" "their" "range" "."
+               | "the" "first" "type" "that" "holds" "their" "range" ":"
+                 storage_type { storage_type } ) ;
+storage_type = "-" STRING ":" ( "signed" | "unsigned" ) NUMBER "bits" ","
+               "from" bound "to" bound ;
+reserved     = "Reserved" "words" "," "written" "with" "the" ( "prefix" | "suffix" )
+               STRING ":" STRING { "," STRING } "." ;
+statuses     = "Statuses" ":" status { status } ;
+status       = "-" outcome ":" STRING description ;
+outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed"
+             | "refused" | "rule" "broken" ;

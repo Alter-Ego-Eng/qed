@@ -1,0 +1,142 @@
+{
+  "$defs": {
+    "Outcome": {
+      "enum": [
+        "Ok",
+        "InvalidArgument",
+        "OutOfRange",
+        "NotAllowed",
+        "Refused",
+        "RuleBroken"
+      ],
+      "type": "string"
+    },
+    "Status": {
+      "additionalProperties": false,
+      "description": "One result of an event.",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "meaning": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "meaning",
+        "name",
+        "description"
+      ],
+      "type": "object"
+    },
+    "Storage": {
+      "enum": [
+        "FirstType",
+        "ExactWidth"
+      ],
+      "type": "string"
+    },
+    "StorageType": {
+      "additionalProperties": false,
+      "description": "A fixed-width integer type, and the range it holds.",
+      "properties": {
+        "bits": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "max": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "signed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "signed",
+        "bits",
+        "min",
+        "max"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/target/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The conventions of one target language.",
+  "properties": {
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "escapePrefix": {
+      "description": "Written before a reserved word used as a name (`r#` in Rust).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "escapeSuffix": {
+      "description": "Written after a reserved word used as a name (`_` in C).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "reserved": {
+      "description": "Words of the language that generated names must avoid.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "statuses": {
+      "description": "The results of an event, in order.",
+      "items": {
+        "$ref": "#/$defs/Status"
+      },
+      "type": "array"
+    },
+    "storage": {
+      "$ref": "#/$defs/Storage",
+      "description": "`FirstType`: an integer is stored in the first of the types that holds\nits range. `ExactWidth`: in a register exactly as wide as its range."
+    },
+    "types": {
+      "items": {
+        "$ref": "#/$defs/StorageType"
+      },
+      "type": "array"
+    },
+    "version": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "storage",
+    "types",
+    "reserved",
+    "statuses"
+  ],
+  "title": "qed target model v1",
+  "type": "object"
+}

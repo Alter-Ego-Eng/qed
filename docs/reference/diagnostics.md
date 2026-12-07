@@ -141,6 +141,24 @@ profile. The specifications, checkers and the theorem
 
 Golden diagnostics: `model/fixtures/platform/`.
 
+## Target gate
+
+`qed check` runs it on a target model (`model/targets/*.tuml`) or on
+`*.target.json`. The specifications, checkers, `Qed.TargetGate.target_gate_sound`,
+`choose_sound` and `choose_total` are in `lean/Qed/TargetGate.lean`; see
+[Target models](../guide/targets.md).
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `T.TypeRange` | type | its stated range is exactly what its bits hold |
+| `T.Covers` | target | with first-type storage, some type holds every 32-bit integer |
+| `T.Exact` | target | registers of their own width list no types |
+| `T.Unique` | type, status, reserved word | declared once (statuses and reserved words share one namespace) |
+| `T.Escape` | target | exactly one non-empty escape affix; an escaped word is not reserved |
+| `T.Outcomes` | target | each required outcome has exactly one status, the others at most one |
+
+Golden diagnostics: `model/fixtures/targets/`.
+
 ## Planned
 
 - `expected` / `actual` fields and a `cause` link from follow-on errors to

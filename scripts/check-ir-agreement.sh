@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
 # Rust and Lean must decode and re-encode every IR fixture to identical bytes:
-# domain models (*.ir.json) and platform models (*.psm.json).
+# domain models (*.ir.json), platform models (*.psm.json) and target models
+# (*.target.json, and every model/targets/*.tuml parsed to JSON).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 qed=target/debug/qed
 check=lean/.lake/build/bin/qed-check
 status=0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for t in model/targets/*.tuml; do
+  "$qed" parse "$t" >"$work/$(basename "$t" .tuml).target.json"
+done
 for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json \
-         model/fixtures/*.psm.json model/fixtures/platform/*.psm.json; do
-  case $f in *.psm.json) mode=--platform-roundtrip ;; *) mode=--roundtrip ;; esac
+         model/fixtures/*.psm.json model/fixtures/platform/*.psm.json \
+         model/fixtures/targets/*.target.json "$work"/*.target.json; do
+  case $f in
+    *.psm.json) mode=--platform-roundtrip ;;
+    *.target.json) mode=--target-roundtrip ;;
+    *) mode=--roundtrip ;;
+  esac
   if diff <("$qed" ir compact "$f") <("$check" $mode "$f") >/dev/null; then
     echo "agree: $f"
   else

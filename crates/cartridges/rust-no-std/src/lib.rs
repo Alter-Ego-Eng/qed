@@ -18,10 +18,9 @@
 
 use std::collections::BTreeSet;
 
-use qed_cartridge_api::bounded::{
-    self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
-};
+use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, words, words_num};
 use qed_cartridge_api::rust::{ident, pascal, snake};
+use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
 
@@ -57,31 +56,16 @@ pub fn crate_name(model: &Model) -> String {
     format!("{}-model", snake(&model.name).replace('_', "-"))
 }
 
-/// The smallest integer type for a range (wider unsigned types are not
-/// used: every value must also be an `i32`).
-pub fn int_type(r: &Range) -> &'static str {
-    if r.min >= 0 && r.max <= 255 {
-        "u8"
-    } else if r.min >= 0 && r.max <= 65_535 {
-        "u16"
-    } else if r.min >= -128 && r.max <= 127 {
-        "i8"
-    } else if r.min >= -32_768 && r.max <= 32_767 {
-        "i16"
-    } else {
-        "i32"
-    }
+/// The type that stores a range: the first type of `model/targets/rust.tuml`
+/// that holds it. The bounded view keeps ranges within 32 bits, and the
+/// target gate proves there is then always one (`choose_total`).
+pub fn storage(r: &Range) -> &'static StorageType {
+    targets::choose(targets::rust(), r).expect("the Rust target holds every 32-bit range")
 }
 
-/// The bounds a Rust integer type holds itself.
-fn type_bounds(t: &str) -> (i64, i64) {
-    match t {
-        "u8" => (0, 255),
-        "u16" => (0, 65_535),
-        "i8" => (-128, 127),
-        "i16" => (-32_768, 32_767),
-        _ => (INT32_MIN, INT32_MAX),
-    }
+/// The name of the type that stores a range (`u8`, `i16`, ...).
+pub fn int_type(r: &Range) -> &'static str {
+    &storage(r).name
 }
 
 /// A local name that does not hide the generated code's own names.
@@ -241,9 +225,12 @@ impl<'a> Core<'a> {
              //! event can break a range, and each event checks the rules on its result.\n\
              #![no_std]\n#![forbid(unsafe_code)]\n",
         );
-        s.push_str(REFUSAL);
+        s.push_str(&refusal());
         if self.uses_fit()? {
-            s.push_str(FIT);
+            s.push_str(&format!(
+                "\n/// A calculated value in its attribute's type. The gate proved that it fits\n/// (rule `R.EffectRange`); if it did not, the event would be refused as a\n/// broken rule, never panic.\nfn fit<T: TryFrom<i32>>(value: i32) -> Result<T, Refusal> {{\n    T::try_from(value).map_err(|_| Refusal::{})\n}}\n",
+                refusal_name(Outcome::RuleBroken)
+            ));
         }
         for e in &self.model.enums {
             s.push('\n');
@@ -360,13 +347,14 @@ impl<'a> Core<'a> {
         s.push_str(&format!("\nimpl {name} {{\n"));
         // new
         s.push_str(&format!(
-            "    /// A new {} with its initial values{}.\n    ///\n    /// # Errors\n    ///\n    /// `Refusal::RuleBroken` if the initial values break a rule.\n",
+            "    /// A new {} with its initial values{}.\n    ///\n    /// # Errors\n    ///\n    /// `Refusal::{}` if the initial values break a rule.\n",
             c.class.name,
             if c.machine.is_some() {
                 ", in its initial state"
             } else {
                 ""
-            }
+            },
+            refusal_name(Outcome::RuleBroken)
         ));
         s.push_str("    pub fn new() -> Result<Self, Refusal> {\n");
         let var = local(&c.class.name);
@@ -386,7 +374,8 @@ impl<'a> Core<'a> {
             ));
         }
         s.push_str(&format!(
-            "        }};\n        if {var}.rules_hold() {{\n            Ok({var})\n        }} else {{\n            Err(Refusal::RuleBroken)\n        }}\n    }}\n"
+            "        }};\n        if {var}.rules_hold() {{\n            Ok({var})\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
+            refusal_name(Outcome::RuleBroken)
         ));
 
         // getters
@@ -424,9 +413,10 @@ impl<'a> Core<'a> {
             s.push_str(&self.event(c, e)?);
         }
         if !c.events.is_empty() {
-            s.push_str(
-                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: Self) -> Result<(), Refusal> {\n        if next.rules_hold() {\n            *self = next;\n            Ok(())\n        } else {\n            Err(Refusal::RuleBroken)\n        }\n    }\n",
-            );
+            s.push_str(&format!(
+                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: Self) -> Result<(), Refusal> {{\n        if next.rules_hold() {{\n            *self = next;\n            Ok(())\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
+                refusal_name(Outcome::RuleBroken)
+            ));
         }
         s.push_str("}\n");
         Ok(s)
@@ -474,7 +464,7 @@ impl<'a> Core<'a> {
         let mut checks: Vec<(String, String)> = Vec::new();
         for v in &c.values {
             let Kind::Int(r) = &v.kind else { continue };
-            let (lo, hi) = type_bounds(int_type(r));
+            let (lo, hi) = (storage(r).min, storage(r).max);
             let x = local(&v.attr.name);
             let check = match (r.min > lo, r.max < hi) {
                 (true, true) => format!("({}..={}).contains(&{x})", r.min, r.max),
@@ -507,7 +497,7 @@ impl<'a> Core<'a> {
         let mut exprs: Vec<Expr> = Vec::new();
         for v in &c.values {
             if let Kind::Int(r) = &v.kind {
-                let (lo, hi) = type_bounds(int_type(r));
+                let (lo, hi) = (storage(r).min, storage(r).max);
                 if r.min > lo || r.max < hi {
                     exprs.push(Expr::AttrRef {
                         attr: v.attr.id.clone(),
@@ -564,15 +554,25 @@ impl<'a> Core<'a> {
         text.push_str("\n\n# Errors\n\nThe object is unchanged, and the event refused with:");
         if !ranged.is_empty() {
             text.push_str(&format!(
-                "\n- `Refusal::OutOfRange` unless {};",
+                "\n- `Refusal::{}` unless {};",
+                refusal_name(Outcome::OutOfRange),
                 ranged.join("; ")
             ));
         }
-        text.push_str("\n- `Refusal::NotAllowed` in a state without a transition on it;");
+        text.push_str(&format!(
+            "\n- `Refusal::{}` in a state without a transition on it;",
+            refusal_name(Outcome::NotAllowed)
+        ));
         if e.refusable() {
-            text.push_str("\n- `Refusal::Refused` when none of its conditions holds;");
+            text.push_str(&format!(
+                "\n- `Refusal::{}` when none of its conditions holds;",
+                refusal_name(Outcome::Refused)
+            ));
         }
-        text.push_str("\n- `Refusal::RuleBroken` if its result would break a rule.");
+        text.push_str(&format!(
+            "\n- `Refusal::{}` if its result would break a rule.",
+            refusal_name(Outcome::RuleBroken)
+        ));
         let mut s = String::from("\n");
         s.push_str(&doc::rust(&text, "    "));
         let mut params = vec!["&mut self".to_string()];
@@ -590,10 +590,11 @@ impl<'a> Core<'a> {
         for p in e.params {
             let Some(r) = &p.range else { continue };
             s.push_str(&format!(
-                "        if !({}..={}).contains(&{}) {{\n            return Err(Refusal::OutOfRange);\n        }}\n",
+                "        if !({}..={}).contains(&{}) {{\n            return Err(Refusal::{});\n        }}\n",
                 r.min,
                 r.max,
-                local(&p.name)
+                local(&p.name),
+                refusal_name(Outcome::OutOfRange)
             ));
         }
         let mut exprs: Vec<&Expr> = Vec::new();
@@ -673,15 +674,17 @@ impl<'a> Core<'a> {
                 &format!("{state} == {}", self.state_literal(c, source)),
             ));
             s.push_str(&format!(
-                "            // {} in {}: no condition holds\n            return Err(Refusal::Refused);\n",
+                "            // {} in {}: no condition holds\n            return Err(Refusal::{});\n",
                 words(&e.name),
-                c.state_name(source)
+                c.state_name(source),
+                refusal_name(Outcome::Refused)
             ));
         }
         s.push_str(&format!(
-            "        }} else {{\n            // {}: {} is not allowed in this state\n            return Err(Refusal::NotAllowed);\n        }}\n        self.commit(next)\n    }}\n",
+            "        }} else {{\n            // {}: {} is not allowed in this state\n            return Err(Refusal::{});\n        }}\n        self.commit(next)\n    }}\n",
             m.id,
-            words(&e.name)
+            words(&e.name),
+            refusal_name(Outcome::NotAllowed)
         ));
         Ok(s)
     }
@@ -854,29 +857,32 @@ fn signature(indent: usize, head: &str, params: &[String], ret: &str) -> String 
     s
 }
 
-const REFUSAL: &str = "
-/// Why an event did not happen. The object is then unchanged.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    /// A parameter is outside its range.
-    OutOfRange,
-    /// The current state has no transition on the event.
-    NotAllowed,
-    /// No condition of the event's transitions holds.
-    Refused,
-    /// The result would break a range or a rule of the model.
-    RuleBroken,
+/// The outcomes an event can be refused with, in the order of the target.
+pub fn refusals() -> Vec<&'static Status> {
+    targets::rust()
+        .statuses
+        .iter()
+        .filter(|s| !matches!(s.meaning, Outcome::Ok | Outcome::InvalidArgument))
+        .collect()
 }
-";
 
-const FIT: &str = "
-/// A calculated value in its attribute's type. The gate proved that it fits
-/// (rule `R.EffectRange`); if it did not, the event would be refused as a
-/// broken rule, never panic.
-fn fit<T: TryFrom<i32>>(value: i32) -> Result<T, Refusal> {
-    T::try_from(value).map_err(|_| Refusal::RuleBroken)
+/// `enum Refusal`, from the statuses of `model/targets/rust.tuml`.
+fn refusal() -> String {
+    let mut s = String::from(
+        "\n/// Why an event did not happen. The object is then unchanged.\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\npub enum Refusal {\n",
+    );
+    for st in refusals() {
+        s.push_str(&doc::rust(&st.description, "    "));
+        s.push_str(&format!("    {},\n", st.name));
+    }
+    s.push_str("}\n");
+    s
 }
-";
+
+/// The name of a refusal (`OutOfRange`).
+pub fn refusal_name(outcome: Outcome) -> &'static str {
+    &targets::status(targets::rust(), outcome).name
+}
 
 pub use bounded::words as model_words;
 

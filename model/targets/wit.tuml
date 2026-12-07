@@ -1,0 +1,28 @@
+Target WIT, version 1.
+> The WebAssembly Interface Type language of the component model
+> (`wasm-component` cartridge). Events return `result<_, refusal>`.
+
+Integers are stored in the first type that holds their range:
+  - "u8": unsigned 8 bits, from 0 to 255
+  - "u16": unsigned 16 bits, from 0 to 65535
+  - "s8": signed 8 bits, from negative 128 to 127
+  - "s16": signed 16 bits, from negative 32768 to 32767
+  - "s32": signed 32 bits, from negative 2147483648 to 2147483647
+
+Reserved words, written with the prefix "%":
+  "as", "async", "bool", "borrow", "char", "constructor", "enum",
+  "error-context", "export", "f32", "f64", "flags", "from", "func", "future",
+  "import", "include", "interface", "list", "option", "own", "package",
+  "record", "resource", "result", "s16", "s32", "s64", "s8", "static", "stream",
+  "string", "tuple", "type", "u16", "u32", "u64", "u8", "use", "variant",
+  "with", "world".
+
+Statuses:
+  - out of range: "out-of-range"
+    > A parameter is outside its range.
+  - not allowed: "not-allowed"
+    > The current state has no transition on the event.
+  - refused: "refused"
+    > No condition of the event's transitions holds.
+  - rule broken: "rule-broken"
+    > The result would break a range or a rule of the model.

@@ -39,3 +39,11 @@ pub fn platform_schema() -> serde_json::Result<String> {
     schema.insert("title".into(), "qed platform-specific model v1".into());
     to_string(&schema)
 }
+
+/// JSON Schema of target models (`*.target.json`).
+pub fn target_schema() -> serde_json::Result<String> {
+    let mut schema = schemars::schema_for!(crate::target::Target);
+    schema.insert("$id".into(), "https://qed.dev/schema/target/v1.json".into());
+    schema.insert("title".into(), "qed target model v1".into());
+    to_string(&schema)
+}

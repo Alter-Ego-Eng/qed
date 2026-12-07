@@ -6,6 +6,7 @@
 pub mod bounded;
 pub mod doc;
 pub mod rust;
+pub mod targets;
 pub mod yaml;
 
 use std::collections::BTreeMap;

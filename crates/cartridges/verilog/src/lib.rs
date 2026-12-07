@@ -23,6 +23,7 @@ use qed_cartridge_api::bounded::{
     self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
 use qed_cartridge_api::rust::snake;
+use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
 
@@ -49,139 +50,18 @@ impl Cartridge for Verilog {
     }
 }
 
-/// SystemVerilog keywords that a model name could produce, and the names
-/// every generated module declares itself.
-const RESERVED: &[&str] = &[
-    "alias",
-    "always",
-    "and",
-    "assert",
-    "assign",
-    "assume",
-    "automatic",
-    "begin",
-    "bind",
-    "bit",
-    "break",
-    "buf",
-    "byte",
-    "case",
-    "chandle",
-    "class",
-    "clocking",
-    "const",
-    "constraint",
-    "context",
-    "continue",
-    "cover",
-    "default",
-    "defparam",
-    "disable",
-    "do",
-    "edge",
-    "else",
-    "end",
-    "enum",
-    "event",
-    "expect",
-    "export",
-    "extends",
-    "extern",
-    "final",
-    "for",
-    "force",
-    "foreach",
-    "forever",
-    "fork",
-    "function",
-    "generate",
-    "genvar",
-    "global",
-    "if",
-    "iff",
-    "import",
-    "initial",
-    "inout",
-    "input",
-    "int",
-    "integer",
-    "interface",
-    "join",
-    "let",
-    "local",
-    "localparam",
-    "logic",
-    "longint",
-    "macromodule",
-    "matches",
-    "module",
-    "nand",
-    "negedge",
-    "new",
-    "nor",
-    "not",
-    "null",
-    "or",
-    "output",
-    "package",
-    "packed",
-    "parameter",
-    "posedge",
-    "priority",
-    "program",
-    "property",
-    "protected",
-    "pure",
-    "rand",
-    "real",
-    "ref",
-    "reg",
-    "release",
-    "repeat",
-    "restrict",
-    "return",
-    "sequence",
-    "shortint",
-    "signed",
-    "solve",
-    "specify",
-    "static",
-    "string",
-    "struct",
-    "super",
-    "table",
-    "task",
-    "this",
-    "time",
-    "tri",
-    "type",
-    "typedef",
-    "union",
-    "unique",
-    "unsigned",
-    "use",
-    "var",
-    "virtual",
-    "void",
-    "wait",
-    "while",
-    "wire",
-    "with",
-    "xor",
-    // Declared by every generated module.
-    "clk",
-    "rst",
-    "ev",
-    "status",
-    "accepted",
-    "rules_ok",
-];
+/// Names every generated module declares itself: model names must not take
+/// them. The words of the language are in `model/targets/systemverilog.tuml`.
+const PORTS: &[&str] = &["clk", "rst", "ev", "status", "accepted", "rules_ok"];
 
+/// A name as an identifier, escaped like a reserved word of
+/// `model/targets/systemverilog.tuml` if it is one, or one of `PORTS`.
 fn ident(name: &str) -> String {
-    if RESERVED.contains(&name) {
-        format!("{name}_")
+    let target = targets::systemverilog();
+    if PORTS.contains(&name) {
+        format!("{name}{}", target.escape_suffix.as_deref().unwrap_or("_"))
     } else {
-        name.to_string()
+        targets::escape(target, name)
     }
 }
 
@@ -412,8 +292,14 @@ impl<'a> Gen<'a> {
         format!("{}_status_t", self.prefix)
     }
 
-    fn status(&self, s: &str) -> String {
-        format!("{}_{s}", self.prefix.to_ascii_uppercase())
+    /// The status literal of an outcome, named in
+    /// `model/targets/systemverilog.tuml`.
+    fn status(&self, o: Outcome) -> String {
+        self.status_named(&targets::status(targets::systemverilog(), o).name)
+    }
+
+    fn status_named(&self, name: &str) -> String {
+        format!("{}_{name}", self.prefix.to_ascii_uppercase())
     }
 
     /// A name from the package, qualified: modules do not import it (some
@@ -422,8 +308,8 @@ impl<'a> Gen<'a> {
         format!("{}_pkg::{name}", self.prefix)
     }
 
-    fn qs(&self, s: &str) -> String {
-        self.q(self.status(s))
+    fn qs(&self, o: Outcome) -> String {
+        self.q(self.status(o))
     }
 
     fn qsl(&self, c: &ClassGen<'_>, id: &str) -> String {
@@ -452,8 +338,8 @@ impl<'a> Gen<'a> {
         };
         add(&mut seen, format!("{}_pkg", self.prefix), &self.model.name)?;
         add(&mut seen, self.status_type(), &self.model.name)?;
-        for (s, _) in STATUSES {
-            add(&mut seen, self.status(s), &self.model.name)?;
+        for st in &targets::systemverilog().statuses {
+            add(&mut seen, self.status_named(&st.name), &self.model.name)?;
         }
         for e in &self.model.enums {
             add(&mut seen, self.enum_type(&e.id), &e.id)?;
@@ -514,13 +400,18 @@ impl<'a> Gen<'a> {
         s.push_str(&format!("\npackage {}_pkg;\n", self.prefix));
 
         s.push_str("\n    // The result of the last event.\n");
+        let statuses = &targets::systemverilog().statuses;
         s.push_str(&format!(
             "    typedef enum logic [{}:0] {{\n",
-            enum_bits(STATUSES.len()) - 1
+            enum_bits(statuses.len()) - 1
         ));
-        for (i, (name, text)) in STATUSES.iter().enumerate() {
-            let sep = if i + 1 < STATUSES.len() { "," } else { "" };
-            s.push_str(&format!("        {}{sep} // {text}\n", self.status(name)));
+        for (i, st) in statuses.iter().enumerate() {
+            let sep = if i + 1 < statuses.len() { "," } else { "" };
+            s.push_str(&format!(
+                "        {}{sep} // {}\n",
+                self.status_named(&st.name),
+                st.description
+            ));
         }
         s.push_str(&format!("    }} {};\n", self.status_type()));
 
@@ -841,7 +732,7 @@ impl<'a> Gen<'a> {
         }
         s.push_str(&format!(
             "            status_d = {};\n        end\n    end\n",
-            self.qs("RULE_BROKEN")
+            self.qs(Outcome::RuleBroken)
         ));
 
         // Registers
@@ -862,7 +753,7 @@ impl<'a> Gen<'a> {
         }
         s.push_str(&format!(
             "            status <= {};\n        end else begin\n",
-            self.qs("OK")
+            self.qs(Outcome::Ok)
         ));
         for r in &c.regs {
             s.push_str(&format!("            {0} <= {0}_d;\n", r.name));
@@ -942,7 +833,7 @@ impl<'a> Gen<'a> {
                 open(&mut s, &range_checks.join(" || "));
                 s.push_str(&format!(
                     "                    status_d = {};\n",
-                    self.qs("OUT_OF_RANGE")
+                    self.qs(Outcome::OutOfRange)
                 ));
             }
             let mut handled = BTreeSet::new();
@@ -996,7 +887,7 @@ impl<'a> Gen<'a> {
                 s.push_str(&format!(
                     "                    {state}_d = {};\n                    status_d = {};\n                    accepted = 1'b1;\n",
                     self.qsl(c, &t.target),
-                    self.qs("OK")
+                    self.qs(Outcome::Ok)
                 ));
             }
             for source in guarded {
@@ -1008,14 +899,14 @@ impl<'a> Gen<'a> {
                     "                    // {} in {}: no condition holds\n                    status_d = {};\n",
                     words(&e.name),
                     c.b.state_name(source),
-                    self.qs("REFUSED")
+                    self.qs(Outcome::Refused)
                 ));
             }
             s.push_str(&format!(
                 "                end else begin\n                    // {}: {} is not allowed in this state\n                    status_d = {};\n                end\n            end\n",
                 m.id,
                 words(&e.name),
-                self.qs("NOT_ALLOWED")
+                self.qs(Outcome::NotAllowed)
             ));
         }
         s.push_str("            default: begin\n                // No event: nothing changes.\n            end\n        endcase\n");
@@ -1035,15 +926,3 @@ fn enum_decl(names: &[String], ty: &str) -> String {
     s.push_str(&format!("    }} {ty};\n"));
     s
 }
-
-/// The result of an event.
-const STATUSES: [(&str, &str); 5] = [
-    ("OK", "the event happened (or no event)"),
-    ("OUT_OF_RANGE", "a parameter is outside its range"),
-    (
-        "NOT_ALLOWED",
-        "the current state has no transition on the event",
-    ),
-    ("REFUSED", "no condition holds"),
-    ("RULE_BROKEN", "the result would break a range or a rule"),
-];

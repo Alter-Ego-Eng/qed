@@ -5,10 +5,10 @@ package qed where
   -- Proofs are part of the build: any `sorry` fails CI.
   leanOptions := #[⟨`warningAsError, true⟩]
 
-/-- IR and PSM structures generated from model/self/*.tuml (do not edit). -/
+/-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"
-  roots := #[`QedSelf.IR, `QedSelf.Psm]
+  roots := #[`QedSelf.IR, `QedSelf.Psm, `QedSelf.Target]
 
 /-- Specs, checkers and soundness proofs of the verification gate. -/
 @[default_target]

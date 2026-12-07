@@ -6,7 +6,10 @@ and the platform-specific model that lowering produces is defined in
 generates the Rust types and the Lean structures (and through them the JSON
 Schemas) from both into `generated/self/`: `rust/ir.rs` and
 `lean/QedSelf/IR.lean` for the model `Qed`, and `rust/psm.rs` and
-`lean/QedSelf/Psm.lean` for the model `Psm`.
+`lean/QedSelf/Psm.lean` for the model `Psm`. Target models
+([Target models](targets.md)) are instances of a third metamodel,
+[`model/self/target.tuml`](../../model/self/target.tuml), generated into
+`rust/target.rs` and `lean/QedSelf/Target.lean`.
 
 1. **Seed.** The first `generated/self/` was written by hand, in exactly the form
    the generator must produce.

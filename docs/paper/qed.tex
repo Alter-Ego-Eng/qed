@@ -339,7 +339,11 @@ synthesises to 49 flip-flops), with the ranges and rules restated as
 assertions for simulation and formal tools. A third, \texttt{no\_std} Rust,
 converts each result back with \texttt{TryFrom}, which the proofs guarantee
 cannot fail; the same crate is the core of a WebAssembly component whose WIT
-interface is generated from the model and which imports nothing.
+interface is generated from the model and which imports nothing. The tables these cartridges follow (the type that stores a range, reserved
+words, statuses) are themselves models, in the same controlled language, and a
+third Lean gate checks them; its theorems \texttt{choose\_sound} and
+\texttt{choose\_total} prove that the chosen type holds every value of the
+range and that every 32-bit range has one, once for all models.
 
 \paragraph{Diagnostics for repair.} Each diagnostic carries the element's
 qualified identifier, a stable rule identifier, a message in the model's own

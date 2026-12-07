@@ -14,11 +14,23 @@
 
 use std::collections::BTreeSet;
 
-use qed_cartridge_api::bounded::{BoundedClass, Kind, unsupported, words, words_num};
+use qed_cartridge_api::bounded::{
+    BoundedClass, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
+};
 use qed_cartridge_api::rust::{ident, pascal, snake};
+use qed_cartridge_api::targets::{self, Outcome, Status};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_cartridge_rust_no_std::{Core, crate_name, rust_type, state_type};
-use qed_model::ir::Model;
+use qed_cartridge_rust_no_std::{Core, crate_name, rust_type, state_type, storage};
+use qed_model::ir::{Model, Range};
+
+/// The refusals of `model/targets/wit.tuml`, in its order.
+fn refusals() -> Vec<&'static Status> {
+    targets::wit()
+        .statuses
+        .iter()
+        .filter(|s| !matches!(s.meaning, Outcome::Ok | Outcome::InvalidArgument))
+        .collect()
+}
 
 pub struct WasmComponent;
 
@@ -53,71 +65,21 @@ impl Cartridge for WasmComponent {
         let model = kebab(&input.model.name);
         out.emit("Cargo.toml", g.cargo_toml())?;
         out.emit(".gitignore", "/target\n/Cargo.lock\n")?;
-        out.emit(format!("wit/{model}.wit"), g.wit())?;
+        out.emit(format!("wit/{model}.wit"), g.wit()?)?;
         out.emit("src/lib.rs", g.lib_rs())?;
         Ok(())
     }
 }
-
-/// WIT keywords: identifiers spelled like them are written `%name`.
-const KEYWORDS: &[&str] = &[
-    "as",
-    "async",
-    "bool",
-    "borrow",
-    "char",
-    "constructor",
-    "enum",
-    "error-context",
-    "export",
-    "f32",
-    "f64",
-    "flags",
-    "from",
-    "func",
-    "future",
-    "import",
-    "include",
-    "interface",
-    "list",
-    "option",
-    "own",
-    "package",
-    "record",
-    "resource",
-    "result",
-    "s16",
-    "s32",
-    "s64",
-    "s8",
-    "static",
-    "stream",
-    "string",
-    "tuple",
-    "type",
-    "u16",
-    "u32",
-    "u64",
-    "u8",
-    "use",
-    "variant",
-    "with",
-    "world",
-];
 
 /// A WIT name: kebab case (`alarm-count`).
 pub fn kebab(name: &str) -> String {
     snake(name).trim_matches('_').replace('_', "-")
 }
 
-/// A WIT identifier, escaped if it is a keyword.
+/// A WIT identifier, escaped if it is a reserved word of
+/// `model/targets/wit.tuml` (`%flags`).
 fn wit_ident(name: &str) -> String {
-    let k = kebab(name);
-    if KEYWORDS.contains(&k.as_str()) {
-        format!("%{k}")
-    } else {
-        k
-    }
+    targets::escape(targets::wit(), &kebab(name))
 }
 
 /// The Rust name `wit-bindgen` gives a WIT type or case (`air-in-line` is
@@ -197,32 +159,50 @@ impl Gen<'_> {
         format!("qed:{}@{}.0.0", kebab(&self.model.name), self.model.version)
     }
 
-    fn wit_type(&self, k: &Kind) -> String {
-        match k {
-            Kind::Int(r) => match rust_type(self.model, k).as_str() {
-                "u8" => "u8",
-                "u16" => "u16",
-                "i8" => "s8",
-                "i16" => "s16",
-                _ => {
-                    let _ = r;
-                    "s32"
+    /// The WIT type of a value: for an integer, the first type of
+    /// `model/targets/wit.tuml` that holds its range.
+    fn wit_type(&self, k: &Kind) -> Result<String, CartridgeError> {
+        Ok(match k {
+            Kind::Int(r) => {
+                let wit = targets::choose(targets::wit(), r).ok_or_else(|| {
+                    unsupported(&self.model.name, "the WIT target has no type for a range")
+                })?;
+                // The wrapper returns the core's value as is: both targets
+                // must store the range in the same bits.
+                let core = storage(r);
+                if (wit.bits, wit.signed) != (core.bits, core.signed) {
+                    return Err(unsupported(
+                        &self.model.name,
+                        format!(
+                            "the WIT type {} and the Rust type {} of a range differ: \
+                             model/targets/wit.tuml and rust.tuml must agree",
+                            wit.name, core.name
+                        ),
+                    ));
                 }
+                wit.name.clone()
             }
-            .to_string(),
             Kind::Bool => "bool".to_string(),
             Kind::Enum(_) => wit_ident(&rust_type(self.model, k)),
-        }
+        })
     }
 
-    fn param_wit_type(&self, k: &Kind) -> String {
+    /// Parameters are 32-bit and checked against their range by the core.
+    fn param_wit_type(&self, k: &Kind) -> Result<String, CartridgeError> {
         match k {
-            Kind::Int(_) => "s32".to_string(),
+            Kind::Int(_) => Ok(targets::choose(
+                targets::wit(),
+                &Range {
+                    min: INT32_MIN,
+                    max: INT32_MAX,
+                },
+            )
+            .map_or_else(|| "s32".to_string(), |t| t.name.clone())),
             other => self.wit_type(other),
         }
     }
 
-    fn wit(&self) -> String {
+    fn wit(&self) -> Result<String, CartridgeError> {
         let mut s = self.header("//");
         s.push_str(&format!("package {};\n\n", self.package()));
         let mut text = self
@@ -237,8 +217,13 @@ impl Gen<'_> {
         s.push_str(&doc::rust(&text, ""));
         s.push_str("interface model {\n");
         s.push_str(
-            "    /// Why an event did not happen. The object is then unchanged.\n    enum refusal {\n        /// A parameter is outside its range.\n        out-of-range,\n        /// The current state has no transition on the event.\n        not-allowed,\n        /// No condition of the event's transitions holds.\n        refused,\n        /// The result would break a range or a rule of the model.\n        rule-broken,\n    }\n",
+            "    /// Why an event did not happen. The object is then unchanged.\n    enum refusal {\n",
         );
+        for st in refusals() {
+            s.push_str(&doc::rust(&st.description, "        "));
+            s.push_str(&format!("        {},\n", st.name));
+        }
+        s.push_str("    }\n");
         for e in &self.model.enums {
             s.push('\n');
             s.push_str(&doc::rust(
@@ -259,17 +244,17 @@ impl Gen<'_> {
             s.push_str("    }\n");
         }
         for c in self.core.classes() {
-            s.push_str(&self.resource(c));
+            s.push_str(&self.resource(c)?);
         }
         s.push_str("}\n\n");
         s.push_str(&format!(
             "/// A sandboxed component: it exports the model and imports nothing.\nworld {}-component {{\n    export model;\n}}\n",
             kebab(&self.model.name)
         ));
-        s
+        Ok(s)
     }
 
-    fn resource(&self, c: &BoundedClass<'_>) -> String {
+    fn resource(&self, c: &BoundedClass<'_>) -> Result<String, CartridgeError> {
         let mut s = String::from("\n");
         if let (Some(m), Some(t)) = (c.machine, state_type(c)) {
             s.push_str(&doc::rust(
@@ -324,7 +309,7 @@ impl Gen<'_> {
             s.push_str(&format!(
                 "        {}: func() -> {};\n",
                 wit_ident(&v.attr.name),
-                self.wit_type(&v.kind)
+                self.wit_type(&v.kind)?
             ));
         }
         if let (Some(m), Some(t)) = (c.machine, state_type(c)) {
@@ -358,8 +343,14 @@ impl Gen<'_> {
                 .params
                 .iter()
                 .zip(&e.kinds)
-                .map(|(p, k)| format!("{}: {}", wit_ident(&p.name), self.param_wit_type(k)))
-                .collect();
+                .map(|(p, k)| {
+                    Ok(format!(
+                        "{}: {}",
+                        wit_ident(&p.name),
+                        self.param_wit_type(k)?
+                    ))
+                })
+                .collect::<Result<_, CartridgeError>>()?;
             s.push_str(&format!(
                 "        {}: func({}) -> result<_, refusal>;\n",
                 wit_ident(&e.name),
@@ -367,7 +358,7 @@ impl Gen<'_> {
             ));
         }
         s.push_str("    }\n");
-        s
+        Ok(s)
     }
 
     fn cargo_toml(&self) -> String {
@@ -514,8 +505,17 @@ impl Gen<'_> {
         }
         s.push_str("}\n");
         s.push_str(&format!(
-            "\nfn refusal(value: {core_mod}::Refusal) -> Refusal {{\n    match value {{\n        {core_mod}::Refusal::OutOfRange => Refusal::OutOfRange,\n        {core_mod}::Refusal::NotAllowed => Refusal::NotAllowed,\n        {core_mod}::Refusal::Refused => Refusal::Refused,\n        {core_mod}::Refusal::RuleBroken => Refusal::RuleBroken,\n    }}\n}}\n"
+            "\nfn refusal(value: {core_mod}::Refusal) -> Refusal {{\n    match value {{\n"
         ));
+        for core in qed_cartridge_rust_no_std::refusals() {
+            let wit = targets::status(targets::wit(), core.meaning.clone());
+            s.push_str(&format!(
+                "        {core_mod}::Refusal::{} => Refusal::{},\n",
+                core.name,
+                bindgen_type(&wit.name)
+            ));
+        }
+        s.push_str("    }\n}\n");
         // Conversions, only in the directions used.
         let mut enums_out = BTreeSet::new();
         let mut enums_in = BTreeSet::new();

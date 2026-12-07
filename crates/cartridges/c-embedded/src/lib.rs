@@ -22,6 +22,7 @@ use qed_cartridge_api::bounded::{
     self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
 };
 use qed_cartridge_api::rust::snake;
+use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{
     Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, Range, StateMachine, TypeRef,
@@ -48,22 +49,13 @@ impl Cartridge for CEmbedded {
     }
 }
 
-const C_KEYWORDS: &[&str] = &[
-    "auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else",
-    "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register",
-    "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef",
-    "union", "unsigned", "void", "volatile", "while", "bool", "true", "false", "NULL",
-];
-
 /// Names a generated function uses for itself: parameters must not hide them.
 const LOCALS: &[&str] = &["self", "next", "status"];
 
+/// A name as a C identifier, escaped if it is a reserved word of
+/// `model/targets/c.tuml`.
 fn c_ident(name: &str) -> String {
-    if C_KEYWORDS.contains(&name) {
-        format!("{name}_")
-    } else {
-        name.to_string()
-    }
+    targets::escape(targets::c(), name)
 }
 
 fn upper(name: &str) -> String {
@@ -96,23 +88,12 @@ fn int_lit(v: i64) -> (String, bool) {
     }
 }
 
-/// The smallest fixed-width type that holds a range, and its own bounds.
+/// The type that stores a range, and its own bounds: the first type of
+/// `model/targets/c.tuml` that holds it. The bounded view keeps ranges within
+/// 32 bits, and the target gate proves there is then always one.
 fn storage(r: &Range) -> (&'static str, i64, i64) {
-    if r.min >= 0 {
-        if r.max <= 255 {
-            ("uint8_t", 0, 255)
-        } else if r.max <= 65_535 {
-            ("uint16_t", 0, 65_535)
-        } else {
-            ("uint32_t", 0, 4_294_967_295)
-        }
-    } else if r.min >= -128 && r.max <= 127 {
-        ("int8_t", -128, 127)
-    } else if r.min >= -32_768 && r.max <= 32_767 {
-        ("int16_t", -32_768, 32_767)
-    } else {
-        ("int32_t", INT32_MIN, INT32_MAX)
-    }
+    let t = targets::choose(targets::c(), r).expect("the C target holds every 32-bit range");
+    (&t.name, t.min, t.max)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -273,8 +254,8 @@ impl<'a> Gen<'a> {
         };
         let upper_prefix = self.prefix.to_ascii_uppercase();
         add(format!("{}_status_t", self.prefix), &self.model.name)?;
-        for s in STATUSES {
-            add(format!("{upper_prefix}_{}", s.0), &self.model.name)?;
+        for s in &targets::c().statuses {
+            add(format!("{upper_prefix}_{}", s.name), &self.model.name)?;
         }
         for e in &self.model.enums {
             add(self.enum_type(&e.id), &e.id)?;
@@ -310,8 +291,13 @@ impl<'a> Gen<'a> {
         format!("{}_status_t", self.prefix)
     }
 
-    fn status(&self, s: &str) -> String {
-        format!("{}_{s}", self.prefix.to_ascii_uppercase())
+    /// The status code of an outcome, named in `model/targets/c.tuml`.
+    fn status(&self, o: Outcome) -> String {
+        format!(
+            "{}_{}",
+            self.prefix.to_ascii_uppercase(),
+            targets::status(targets::c(), o).name
+        )
     }
 
     fn header(&self) -> Result<String, CartridgeError> {
@@ -327,8 +313,13 @@ impl<'a> Gen<'a> {
 
         // Status codes
         s.push_str("\n/** The result of an operation. */\ntypedef enum {\n");
-        for (name, text) in STATUSES {
-            s.push_str(&format!("    {}, /**< {text} */\n", self.status(name)));
+        for st in &targets::c().statuses {
+            s.push_str(&format!(
+                "    {}_{}, /**< {} */\n",
+                self.prefix.to_ascii_uppercase(),
+                st.name,
+                st.description
+            ));
         }
         s.push_str(&format!("}} {};\n", self.status_type()));
 
@@ -424,9 +415,9 @@ impl<'a> Gen<'a> {
             } else {
                 ""
             },
-            self.status("OK"),
-            self.status("RULE_BROKEN"),
-            self.status("INVALID_ARGUMENT"),
+            self.status(Outcome::Ok),
+            self.status(Outcome::RuleBroken),
+            self.status(Outcome::InvalidArgument),
             self.status_type(),
             c.prefix
         ));
@@ -469,27 +460,30 @@ impl<'a> Gen<'a> {
         }
         // Only the results this event can have.
         let mut results = vec![(
-            "OK",
+            Outcome::Ok,
             "the event happened; otherwise the object is unchanged",
         )];
         if e.params.iter().any(|p| p.range.is_some()) {
-            results.push(("OUT_OF_RANGE", "a parameter is outside its range"));
+            results.push((Outcome::OutOfRange, "a parameter is outside its range"));
         }
         let sources: BTreeSet<&str> = e.transitions.iter().map(|t| t.source.as_str()).collect();
         if m.states.len() > sources.len() {
             results.push((
-                "NOT_ALLOWED",
+                Outcome::NotAllowed,
                 "the current state has no transition on this event",
             ));
         }
         if e.refusable() {
-            results.push(("REFUSED", "no condition holds"));
+            results.push((Outcome::Refused, "no condition holds"));
         }
-        results.push(("RULE_BROKEN", "the result would break a range or a rule"));
-        results.push(("INVALID_ARGUMENT", "`self` is NULL"));
+        results.push((
+            Outcome::RuleBroken,
+            "the result would break a range or a rule",
+        ));
+        results.push((Outcome::InvalidArgument, "`self` is NULL"));
         text.push('\n');
-        for (name, why) in results {
-            text.push_str(&format!("\n@retval {} {why}", self.status(name)));
+        for (outcome, why) in results {
+            text.push_str(&format!("\n@retval {} {why}", self.status(outcome)));
         }
         comment(&text, "")
     }
@@ -605,8 +599,8 @@ impl<'a> Gen<'a> {
             c.prefix,
             c.prefix,
             self.status_type(),
-            self.status("OK"),
-            self.status("INVALID_ARGUMENT"),
+            self.status(Outcome::Ok),
+            self.status(Outcome::InvalidArgument),
         );
         for f in &c.fields {
             let e = f.attr.initial.as_ref().unwrap();
@@ -637,7 +631,7 @@ impl<'a> Gen<'a> {
         s.push_str(&format!(
             "        if (!{}_rules_hold(self)) {{\n            status = {};\n        }} else {{\n            /* The initial values keep the rules. */\n        }}\n    }}\n    return status;\n}}\n",
             c.prefix,
-            self.status("RULE_BROKEN")
+            self.status(Outcome::RuleBroken)
         ));
         Ok(s)
     }
@@ -647,7 +641,7 @@ impl<'a> Gen<'a> {
         s.push_str(&format!(
             "    {} status = {};\n",
             self.status_type(),
-            self.status("NOT_ALLOWED")
+            self.status(Outcome::NotAllowed)
         ));
         // Parameters that no condition or effect reads.
         for p in e.params {
@@ -662,7 +656,7 @@ impl<'a> Gen<'a> {
         }
         s.push_str(&format!(
             "    if (self == NULL) {{\n        status = {};\n",
-            self.status("INVALID_ARGUMENT")
+            self.status(Outcome::InvalidArgument)
         ));
         let mut range_checks = Vec::new();
         for p in e.params {
@@ -679,7 +673,7 @@ impl<'a> Gen<'a> {
             s.push_str(&format!(
                 "    }} else if ({}) {{\n        status = {};\n",
                 range_checks.join(" || "),
-                self.status("OUT_OF_RANGE")
+                self.status(Outcome::OutOfRange)
             ));
         }
         let m = c.machine.unwrap();
@@ -755,7 +749,7 @@ impl<'a> Gen<'a> {
                 "            next.{} = {};\n            status = {};\n",
                 c.state_field,
                 c.state_literal(&t.target),
-                self.status("OK")
+                self.status(Outcome::Ok)
             ));
         }
         for source in guarded_only {
@@ -768,20 +762,20 @@ impl<'a> Gen<'a> {
                 c.state_literal(source),
                 tuml_words(&e.name),
                 c.state_name(source),
-                self.status("REFUSED")
+                self.status(Outcome::Refused)
             ));
         }
         s.push_str(&format!(
             "        }} else {{\n            /* {}: {} is not allowed in this state */\n            status = {};\n        }}\n",
             m.id,
             tuml_words(&e.name),
-            self.status("NOT_ALLOWED")
+            self.status(Outcome::NotAllowed)
         ));
         s.push_str(&format!(
             "        if (status == {}) {{\n            if ({}_rules_hold(&next)) {{\n                *self = next;\n            }} else {{\n                status = {};\n            }}\n        }} else {{\n            /* The object is unchanged. */\n        }}\n    }}\n    return status;\n}}\n",
-            self.status("OK"),
+            self.status(Outcome::Ok),
             c.prefix,
-            self.status("RULE_BROKEN")
+            self.status(Outcome::RuleBroken)
         ));
         Ok(s)
     }
@@ -916,22 +910,3 @@ impl ClassGen<'_> {
         )
     }
 }
-
-/// The status codes of every operation, with their documentation.
-const STATUSES: [(&str, &str); 6] = [
-    ("OK", "The operation happened."),
-    ("INVALID_ARGUMENT", "A pointer argument is NULL."),
-    ("OUT_OF_RANGE", "A parameter is outside its range."),
-    (
-        "NOT_ALLOWED",
-        "The event has no transition from the current state.",
-    ),
-    (
-        "REFUSED",
-        "The condition of every transition does not hold.",
-    ),
-    (
-        "RULE_BROKEN",
-        "The result would break a range or a rule of the model.",
-    ),
-];

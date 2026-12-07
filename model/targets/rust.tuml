@@ -1,0 +1,29 @@
+Target Rust, version 1.
+> Rust 2024: services (`rust-axum`), `no_std` crates (`rust-no-std`) and qed's
+> own code (`self`). Events return `Result<(), Refusal>`: the statuses are the
+> variants of `Refusal`.
+
+Integers are stored in the first type that holds their range:
+  - "u8": unsigned 8 bits, from 0 to 255
+  - "u16": unsigned 16 bits, from 0 to 65535
+  - "i8": signed 8 bits, from negative 128 to 127
+  - "i16": signed 16 bits, from negative 32768 to 32767
+  - "i32": signed 32 bits, from negative 2147483648 to 2147483647
+
+Reserved words, written with the prefix "r#":
+  "abstract", "as", "async", "await", "become", "box", "break", "const",
+  "continue", "crate", "do", "dyn", "else", "enum", "extern", "false", "final",
+  "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match",
+  "mod", "move", "mut", "override", "priv", "pub", "ref", "return", "static",
+  "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized",
+  "use", "virtual", "where", "while", "yield".
+
+Statuses:
+  - out of range: "OutOfRange"
+    > A parameter is outside its range.
+  - not allowed: "NotAllowed"
+    > The current state has no transition on the event.
+  - refused: "Refused"
+    > No condition of the event's transitions holds.
+  - rule broken: "RuleBroken"
+    > The result would break a range or a rule of the model.

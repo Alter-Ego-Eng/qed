@@ -34,11 +34,19 @@ def expect(parser, label, text, ok):
     print(f"{'ok' if good else 'FAIL'}: {verdict} {label}")
 
 model = grammar("model")
+target = grammar("target")
+targets = sorted(glob.glob("model/targets/*.tuml"))
 for path in sorted(glob.glob("model/**/*.tuml", recursive=True)):
-    expect(model, path, open(path).read(), True)
+    if path not in targets:
+        expect(model, path, open(path).read(), True)
 for label, text in blocks("tuml"):
-    expect(model, label, text, True)
+    expect(target if text.startswith("Target ") else model, label, text, True)
 expect(model, "a model without a version (invalid)", "Model Shop.\n", False)
+
+for path in targets:
+    expect(target, path, open(path).read(), True)
+expect(target, "a type without its bits (invalid)",
+       'Target C, version 1.\n\nIntegers are stored in the first type that holds their range:\n  - "int": signed, from 0 to 1\n', False)
 
 patch = grammar("patch")
 patches = sorted(glob.glob("model/patches/*.tpatch"))

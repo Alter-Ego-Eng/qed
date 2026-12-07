@@ -62,12 +62,14 @@ fn blocks(lang: &str) -> Vec<(String, String)> {
 fn documented_models_parse_and_are_canonical() {
     let examples = blocks("tuml");
     for (at, block) in &examples {
-        let model = tuml::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
-        assert_eq!(
-            tuml::print(&model).unwrap(),
-            *block,
-            "{at}: example is not in canonical form"
-        );
+        let printed = if tuml::target::is_target(block) {
+            let target = tuml::target::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
+            tuml::target::print(&target)
+        } else {
+            let model = tuml::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
+            tuml::print(&model).unwrap()
+        };
+        assert_eq!(printed, *block, "{at}: example is not in canonical form");
     }
     assert!(examples.len() >= 5, "expected documented examples");
 }

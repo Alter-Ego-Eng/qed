@@ -1,0 +1,34 @@
+Target SystemVerilog, version 1.
+> SystemVerilog-2012, synthesisable subset (`verilog` cartridge). One event
+> per clock cycle; the status output gives its result.
+
+Integers are stored in registers exactly as wide as their range.
+
+Reserved words, written with the suffix "_":
+  "alias", "always", "and", "assert", "assign", "assume", "automatic", "begin",
+  "bind", "bit", "break", "buf", "byte", "case", "chandle", "class", "clocking",
+  "const", "constraint", "context", "continue", "cover", "default", "defparam",
+  "disable", "do", "edge", "else", "end", "enum", "event", "expect", "export",
+  "extends", "extern", "final", "for", "force", "foreach", "forever", "fork",
+  "function", "generate", "genvar", "global", "if", "iff", "import", "initial",
+  "inout", "input", "int", "integer", "interface", "join", "let", "local",
+  "localparam", "logic", "longint", "macromodule", "matches", "module", "nand",
+  "negedge", "new", "nor", "not", "null", "or", "output", "package", "packed",
+  "parameter", "posedge", "priority", "program", "property", "protected",
+  "pure", "rand", "real", "ref", "reg", "release", "repeat", "restrict",
+  "return", "sequence", "shortint", "signed", "solve", "specify", "static",
+  "string", "struct", "super", "table", "task", "this", "time", "tri", "type",
+  "typedef", "union", "unique", "unsigned", "use", "var", "virtual", "void",
+  "wait", "while", "wire", "with", "xor".
+
+Statuses:
+  - ok: "OK"
+    > the event happened (or no event)
+  - out of range: "OUT_OF_RANGE"
+    > a parameter is outside its range
+  - not allowed: "NOT_ALLOWED"
+    > the current state has no transition on the event
+  - refused: "REFUSED"
+    > no condition holds
+  - rule broken: "RULE_BROKEN"
+    > the result would break a range or a rule
