@@ -142,16 +142,32 @@ At a fixed budget, more initial samples beat deeper repair~\citep{olausson2024}.
 Error-specific, prioritized repair reduces model calls by an order of
 magnitude~\citep{autoverus}.
 
+\paragraph{Executable UML and its verification.}
+Executable UML translates class and state models with an action language
+through model compilers~\citep{mellor2002}, and MDA names the platform-independent
+and platform-specific models~\citep{kleppe2003}. OMG standardised the semantics
+as fUML~\citep{fuml15} and its textual action language as Alf~\citep{alf}; qed's
+cartridges correspond to Alf's \emph{translational execution}. Executable
+models have been verified by translation to external formalisms such as
+mCRL2~\citep{hansen2010mcrl2} or an executable formal semantics~\citep{posse2014umlrt},
+and statically, by classifying operations as strongly, weakly or not
+executable with respect to the structural model~\citep{planas2016}. qed keeps
+specifications, checkers and the soundness of the checkers in one proof
+assistant, Lean~4~\citep{lean4}.
+
 \paragraph{Engineering domains.}
 In hardware, representation matters more than model choice~\citep{fu2026representation},
 and benchmarks exist for RTL generation~\citep{verilogeval}. In electronics,
 semantic representations with pin-level checks outperform raw tool
 formats~\citep{schgen}. MARTE defines a domain metamodel first and then maps it
-to a UML profile~\citep{marte2008}.
+to a UML profile~\citep{marte2008,marte13}; SysML~v2 now has a standard
+textual notation~\citep{sysml2}.
 
 \paragraph{Languages.}
 qed's model language takes its vocabulary from the Natural Rule
-Language~\citep{nrl}. Its action semantics are kept within fUML, the semantic
+Language~\citep{nrl}. Unlike Attempto Controlled English, which resolves
+potentially ambiguous constructs with interpretation rules and shows a
+paraphrase~\citep{ace2008}, qed rejects such constructs outright. Its action semantics are kept within fUML, the semantic
 base of OMG Alf~\citep{alf}.
 
 \section{Architecture}
@@ -229,12 +245,18 @@ a per-element check \texttt{f : $\alpha \to$ Option Diagnostic} to every element
 lemma (an empty report means \texttt{f x = none} for every \texttt{x}) reduces
 each soundness proof to a per-element lemma.
 
+Several rules are constraints of UML~2.5.1~\citep{uml251}: a final state has no
+outgoing transitions. Others are deliberately stricter: UML allows conflicting
+transitions and leaves the choice open, whereas qed rejects an unguarded
+transition with a rival, so that generated code never depends on an arbitrary
+choice.
+
 \paragraph{Reachability.} The specification is an inductive predicate: the
 initial state is reachable, and the target of a transition whose source is
 reachable is reachable. The checker computes a bounded closure, and its
 soundness is proved by induction on the number of rounds.
 
-\paragraph{Expression typing.} Typing is an inductive relation
+\paragraph{Expression typing.} Following the usual presentation~\citep{pierce2002}, typing is an inductive relation
 \texttt{HasType $\Gamma$ e $\tau$} with one constructor per expression form; the operator
 rules (numbers for arithmetic and ordering, equal or numeric types for
 equality, true/false for connectives) are separate propositions. The checker

@@ -13,13 +13,16 @@ are committed** (copyright and repository size): keep local copies under any
   - [verifier feedback loops](notes/verifier_feedback_loops.md)
   - [model plus generator versus direct code](notes/model_plus_generator_vs_direct.md)
   - [other engineering domains](notes/multi_domain_engineering.md)
+  - [executable UML, Alf/fUML and the standards](notes/executable_uml_and_standards.md)
+- [Reference library](library.md): standards, books and papers kept locally
+  (not committed), with links.
 
 ## Standards and languages
 
 | Name | Use in qed |
 | --- | --- |
 | [NRL, Natural Rule Language](https://nrl.sourceforge.net/) | Vocabulary of the rule language |
-| [OMG Alf 1.1](https://www.omg.org/spec/ALF/1.1/) and fUML | Semantic reference for the action language; planned export |
-| OMG UML 2.5, MARTE | Profiles as the extension mechanism for domains |
+| [OMG Alf 1.1](https://www.omg.org/spec/ALF/1.1/) and [fUML 1.5](https://www.omg.org/spec/FUML/1.5/) | Semantic reference: qed cartridges are *translational execution* (Alf §2.3); S2 targets a subset of Alf Minimum Conformance |
+| OMG UML 2.5.1, MARTE 1.3, SysML 2.0 | State-machine constraints behind the gate rules; profiles as the domain extension mechanism; SysML v2 textual target |
 | [Lean 4](https://lean-lang.org/) | Verification gate and proofs |
 | [JSON Schema 2020-12](https://json-schema.org/) | Published IR schema |
