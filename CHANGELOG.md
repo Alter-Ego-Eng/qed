@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Benchmark harness `qed-bench` (`crates/bench`): runs the change tasks of
+  `bench/suite.toml` through `qed change` (recorded patches or any LLM client
+  via `--command`), with hidden acceptance checks (elements, events,
+  deterministic generation, expected refusals) and per-run metrics; report
+  with Wilson intervals. Replay results committed and reproduced in CI;
+  `bench` workflow for LLM runs, by hand.
 - Packaging: release workflow (archives of `qed` and `qed-check` for Linux,
   macOS and Windows with checksums, smoke-tested; draft release on `v*`
   tags), container image (`Dockerfile`, ghcr.io on tags); `qed` finds the

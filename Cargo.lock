@@ -421,6 +421,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-bench"
+version = "0.0.1"
+dependencies = [
+ "qed-model",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "qed-cartridge-api"
 version = "0.0.1"
 dependencies = [

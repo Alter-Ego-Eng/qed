@@ -1,0 +1,57 @@
+{
+  "suite": "changes-v1",
+  "source": "replay",
+  "runs": [
+    {
+      "task": "pump-bolus",
+      "run": 1,
+      "accepted": true,
+      "rounds": 4,
+      "invalid_rounds": 1,
+      "rejected_rounds": 2,
+      "rules_broken": 3,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "patch_lines": 6,
+      "diff_lines": 2,
+      "passed": true,
+      "deterministic": true,
+      "failures": []
+    },
+    {
+      "task": "shop-refunds",
+      "run": 1,
+      "accepted": true,
+      "rounds": 1,
+      "invalid_rounds": 0,
+      "rejected_rounds": 0,
+      "rules_broken": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "patch_lines": 15,
+      "diff_lines": 8,
+      "passed": true,
+      "deterministic": true,
+      "failures": []
+    },
+    {
+      "task": "pump-exhausted",
+      "run": 1,
+      "accepted": false,
+      "rounds": 2,
+      "invalid_rounds": 1,
+      "rejected_rounds": 1,
+      "rules_broken": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "patch_lines": 0,
+      "diff_lines": 0,
+      "passed": true,
+      "deterministic": true,
+      "failures": []
+    }
+  ]
+}

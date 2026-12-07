@@ -28,6 +28,7 @@ Core architectural principles:
   - `codegen/` — Explicit cartridge registry and artifact writer.
   - `cartridge-api/` — `Cartridge` trait and deterministic in-memory `Emitter`.
   - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`, `c-embedded`, `verilog`, `rust-no-std`, `wasm-component`; later: `python-fastapi`, `typescript-fastify`, `java-spring`). Fixed-size targets share `cartridge-api/src/bounded.rs`. Shared Rust generation: `cartridge-api/src/rust.rs`.
+  - `bench/` — `qed-bench`: runs `bench/suite.toml` through `qed change`, with hidden acceptance checks; results in `docs/benchmarks/results/`.
   - `adapters/` — `PatchSource` trait: recorded patches, commands (JSON on stdin), the Claude Messages API (feature `claude`).
 - `profiles/` — `local.toml`, `cloud.toml`, `embedded.toml`, `hardware.toml`, `wasm.toml` (no platform model), `self.toml`.
 - `generated/self/` — qed's own IR (Rust, Lean, JSON Schema), committed; `generated/<profile>/<service>/<cartridge>/` — domain outputs (`qed gen local|cloud --model FILE`). Never hand-edit.

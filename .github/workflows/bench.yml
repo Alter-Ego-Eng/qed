@@ -1,0 +1,46 @@
+name: bench
+
+# Benchmark runs (docs/benchmarks/plan.md), by hand only. The default source
+# replays the recorded patches and costs nothing. A command source runs an LLM
+# client through `qed change --command`: it calls a paid API with the
+# repository's secrets, so only maintainers start it, with a budget in mind.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "replay, or command:CMD (an LLM client reading the change request as JSON on stdin)"
+        default: replay
+      runs:
+        description: "runs per task"
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Lean (elan)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the Lean gate
+        working-directory: lean
+        run: lake build qed-check
+      - name: Build qed and the benchmark harness
+        run: cargo build -p qed-cli -p qed-bench
+      - name: Run the suite
+        env:
+          SOURCE: ${{ inputs.source }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          target/debug/qed-bench run bench/suite.toml --source "$SOURCE" --runs "$RUNS" --out results.json
+          target/debug/qed-bench report results.json >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: results.json

@@ -17,6 +17,7 @@ members = [
     "crates/cartridges/rust-no-std",
     "crates/cartridges/wasm-component",
     "crates/review",
+    "crates/bench",
 ]
 
 [workspace.package]

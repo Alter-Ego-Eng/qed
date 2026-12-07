@@ -1,0 +1,32 @@
+# Change tasks for the benchmarks (docs/benchmarks/plan.md). Each has hidden
+# acceptance checks on the resulting model: elements and events it must have,
+# and profiles it must generate, identically twice. `replay` is the session
+# with recorded patches (the `replay` source).
+name = "changes-v1"
+
+[[task]]
+id = "pump-bolus"
+model = "model/domain/pump.tuml"
+request = "model/sessions/pump-bolus/request.txt"
+replay = "model/sessions/pump-bolus"
+expect_events = ["bolus"]
+expect_elements = ["Pump.Therapy.Running", "Pump.remaining", "Pump.delivered"]
+generate = ["embedded", "hardware", "wasm"]
+
+[[task]]
+id = "shop-refunds"
+model = "model/domain/shop.tuml"
+request = "model/sessions/shop-refunds/request.txt"
+replay = "model/sessions/shop-refunds"
+expect_events = ["refund"]
+expect_elements = ["Order.refundedAmount", "Order.refundWithinPayment", "Order.Lifecycle.Refunded"]
+generate = ["local"]
+
+# A change the gate must refuse: counting acknowledged alarms can overflow the
+# alarm count's range; the loop must end without accepting.
+[[task]]
+id = "pump-exhausted"
+model = "model/domain/pump.tuml"
+request = "model/sessions/pump-exhausted/request.txt"
+replay = "model/sessions/pump-exhausted"
+expect_accepted = false
