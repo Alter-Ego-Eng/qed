@@ -15,8 +15,8 @@ use super::syntax::{
 };
 use crate::IR_VERSION;
 use crate::ir::{
-    Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Class, Enum,
-    EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Operation,
+    Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Case, Class,
+    Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Operation,
     Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
@@ -68,6 +68,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
             result,
             refuses,
             description,
+            cases,
         } = decl
         {
             let id = r.name(name)?;
@@ -85,6 +86,23 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                 }
                 ps.push(q);
             }
+            // A body sees the operation's parameters only.
+            let scope = Scope {
+                model: &model,
+                class: None,
+                params: &ps,
+            };
+            let mut body = Vec::new();
+            for c in cases {
+                body.push(Case {
+                    condition: c
+                        .condition
+                        .as_ref()
+                        .map(|g| r.expr(&scope, g))
+                        .transpose()?,
+                    result: c.result.as_ref().map(|v| r.expr(&scope, v)).transpose()?,
+                });
+            }
             model.operations.push(Operation {
                 id: id.clone(),
                 name: id,
@@ -92,6 +110,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                 result: r.param(result)?,
                 refuses: *refuses,
                 description: description.clone(),
+                cases: body,
             });
         }
     }
@@ -116,7 +135,7 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
                 }
                 let scope = Scope {
                     model: &model,
-                    class: idx,
+                    class: Some(idx),
                     params: &[],
                 };
                 let expr = r.expr(&scope, condition)?;
@@ -203,7 +222,8 @@ struct Resolver {
 
 struct Scope<'m> {
     model: &'m Model,
-    class: usize,
+    /// None: the body of an operation, which sees only its parameters.
+    class: Option<usize>,
     params: &'m [Parameter],
 }
 
@@ -419,8 +439,13 @@ impl Resolver {
     }
 
     /// Attributes visible in a class: its own, then inherited ones.
-    fn find_attr<'m>(&self, model: &'m Model, class: usize, name: &str) -> Option<&'m Attribute> {
-        let mut cur = Some(class);
+    fn find_attr<'m>(
+        &self,
+        model: &'m Model,
+        class: Option<usize>,
+        name: &str,
+    ) -> Option<&'m Attribute> {
+        let mut cur = class;
         while let Some(i) = cur {
             let c = &model.classes[i];
             if let Some(a) = c.attrs.iter().find(|a| a.name == name) {
@@ -487,7 +512,7 @@ impl Resolver {
                 if params.iter().any(|q: &Parameter| q.name == pname) {
                     return Err(Error::at(p.pos, "parameter declared twice"));
                 }
-                if self.find_attr(model, class, &pname).is_some() {
+                if self.find_attr(model, Some(class), &pname).is_some() {
                     return Err(Error::at(
                         p.pos,
                         format!(
@@ -504,14 +529,14 @@ impl Resolver {
             }
             let scope = Scope {
                 model,
-                class,
+                class: Some(class),
                 params: &params,
             };
             let guard = t.guard.as_ref().map(|g| self.expr(&scope, g)).transpose()?;
             let mut effect = Vec::new();
             for (target, value) in &t.effects {
                 let tname = self.name(target)?;
-                let Some(attr) = self.find_attr(model, class, &tname) else {
+                let Some(attr) = self.find_attr(model, Some(class), &tname) else {
                     return Err(Error::at(
                         target.pos,
                         format!(
@@ -541,7 +566,7 @@ impl Resolver {
             let mut calls = Vec::new();
             for c in &t.calls {
                 let tname = self.name(&c.target)?;
-                let Some(attr) = self.find_attr(model, class, &tname) else {
+                let Some(attr) = self.find_attr(model, Some(class), &tname) else {
                     return Err(Error::at(
                         c.target.pos,
                         format!(
@@ -640,13 +665,13 @@ impl Resolver {
     fn list_attr<'m>(&self, scope: &Scope<'m>, name: &Name) -> Result<&'m Attribute, Error> {
         let n = self.name(name)?;
         let Some(attr) = self.find_attr(scope.model, scope.class, &n) else {
+            let owner = match scope.class {
+                Some(c) => scope.model.classes[c].name.clone(),
+                None => "an operation".to_string(),
+            };
             return Err(Error::at(
                 name.pos,
-                format!(
-                    "{} has no attribute \"{}\"",
-                    scope.model.classes[scope.class].name,
-                    name.words.join(" ")
-                ),
+                format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
             ));
         };
         if attr.multiplicity.upper == Some(1) {
@@ -722,18 +747,26 @@ impl Resolver {
                     Expr::AttrRef {
                         attr: attr.id.clone(),
                     }
-                } else {
+                } else if let Some(c) = scope.class {
                     return Err(Error::at(
                         name.pos,
                         format!(
                             "{} has no attribute \"{}\"{}",
-                            scope.model.classes[scope.class].name,
+                            scope.model.classes[c].name,
                             name.words.join(" "),
                             if scope.params.is_empty() {
                                 ""
                             } else {
                                 " and the event has no such parameter"
                             }
+                        ),
+                    ));
+                } else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "the operation has no parameter \"{}\": its body sees only its parameters",
+                            name.words.join(" ")
                         ),
                     ));
                 }

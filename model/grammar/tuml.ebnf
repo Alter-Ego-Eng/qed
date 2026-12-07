@@ -20,7 +20,7 @@
      lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
-       such contains gives
+       such contains gives otherwise
 *)
 
 model         = "Model" UPPER "," "version" NUMBER "." [ description ] { declaration } ;
@@ -85,9 +85,17 @@ call          = "the" "result" "of" name [ "with" "(" value { "," value } ")" ] 
        gives integer from 0 to 4095 or refuses.
    Ranges of parameters are preconditions the gate proves at every call;
    the range of the result is what the model may rely on, and generated code
-   checks it at run time (the library is not trusted). *)
+   checks it at run time (the library is not trusted).
+   A library operation has a body instead, proved to meet the contract:
+     Operation clamp with value (integer from negative 100 to 5000) gives integer from 0 to 4095:
+       - 0 if the value is less than 0
+       - 4095 if the value is greater than 4095
+       - the value otherwise *)
 bridge        = "Operation" name [ "with" bridgeparam { "and" bridgeparam } ]
-                "gives" bridgetype [ "or" "refuses" ] "." [ description ] ;
+                "gives" bridgetype [ "or" "refuses" ]
+                ( "." [ description ] | ":" [ description ] case { case } ) ;
+case          = "-" ( "refuses" | value ) ( "otherwise" | "if" condition ) ;
+                (* the first case whose condition holds decides; the last is "otherwise" *)
 bridgeparam   = name "(" bridgetype ")" ;
 bridgetype    = [ "list" "of" "at" "most" NUMBER ] typename [ range ] ;
 

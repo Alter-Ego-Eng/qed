@@ -342,6 +342,40 @@ Generated code checks every result against the contract, because a library
 is not proved: a result outside it breaks a rule and changes nothing. Targets
 that cannot bind operations yet refuse the model with a reason.
 
+### Library operations
+
+An operation can also be written in the model: a `:` instead of the period,
+then its **cases**, each a value (or `refuses`) and when it applies. The
+first case whose condition holds decides; the last says `otherwise`.
+
+```tuml
+Model Sensor, version 1.
+
+A Status is one of: Stable, Faulty.
+
+Operation fault margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+> How far a reading is from the nearer fault limit.
+  - 0 if the raw is less than 50 or the raw is greater than 4000
+  - the raw minus 50 if the raw is less than 2050
+  - 4000 minus the raw otherwise
+
+Operation classify with raw (integer from 0 to 4095) gives Status:
+  - Faulty if the raw is less than 50 or the raw is greater than 4000
+  - Stable otherwise
+```
+
+The gate proves that the body meets the contract (`L.Meets`): every value a
+case gives is within the result's range, for every parameter within its
+range, knowing that the case's own condition holds and that those of the
+cases before it do not. Above, `the raw minus 50` is at most 1999 only
+because the first case did not apply. A body sees only the operation's
+parameters, each a single value (`L.Body`), and always decides (`L.Cover`).
+
+A library operation is called exactly like a bridge, and the same rules
+check its calls. Generated code runs the body itself, with no check of the
+result: it is proved. People and LLMs read library operations through their
+contracts: `qed context` shows bodies only at the full level.
+
 ## Errors and completion
 
 The parser never backtracks, so at every point it knows exactly which words,
@@ -359,5 +393,4 @@ These come from the research ([design report](../research/llm-model-driven-gener
 - grouped transitions (`Draft or Placed becomes Cancelled`)
 - navigation and quantifiers (`the name of the customer`, `every order …`)
 - packages and imports across files
-- library models proved against their contracts: step 11c of the
-  [roadmap](../roadmap.md)
+- library operations shared by several models: with packages and imports

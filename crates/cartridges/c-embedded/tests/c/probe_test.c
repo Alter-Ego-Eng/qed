@@ -1,7 +1,7 @@
 /*
  * Behaviour of the generated temperature probe (model/domain/probe.tuml):
- * its operations are bridges, implemented here as an integrator binds them
- * to libraries. Hand-written: it checks the generated code against the
+ * two operations are bridges, implemented here as an integrator binds them
+ * to libraries; two are library operations, generated from the model. Hand-written: it checks the generated code against the
  * model, with the same scenarios as the no_std Rust test. Built with the
  * strictest warnings by scripts/check-embedded.sh.
  */
@@ -81,6 +81,7 @@ int main(void)
     CHECK(p.reading == PROBE_READING_SAMPLING);
     CHECK(p.samples_count == 0U);
     CHECK((p.filtered == 0U) && (p.temperature == 0) && (p.status == STATUS_MEASURING));
+    CHECK(p.margin == 0U);
 
     /* Samples are filtered, then converted. */
     ready(&p, window);
@@ -93,6 +94,22 @@ int main(void)
     CHECK(probe_convert(&p) == PROBE_OK);
     CHECK(p.reading == PROBE_READING_SAMPLING);
     CHECK((p.temperature == 42) && (p.status == STATUS_STABLE));
+    CHECK(p.margin == 1997U);
+
+    /* Library operations: a reading near a fault limit, then an open sensor. */
+    {
+        const int32_t high[5] = {3000, 3990, 3990, 3990, 4095};
+        ready(&p, high);
+        CHECK(probe_filter(&p) == PROBE_OK);
+        CHECK(probe_convert(&p) == PROBE_OK);
+        CHECK((p.status == STATUS_STABLE) && (p.margin == 10U));
+        const int32_t open[5] = {0, 4, 9, 2000, 7};
+        ready(&p, open);
+        CHECK(probe_filter(&p) == PROBE_OK);
+        CHECK(p.filtered == 7U);
+        CHECK(probe_convert(&p) == PROBE_OK);
+        CHECK((p.status == STATUS_FAULTY) && (p.margin == 0U) && (p.temperature == -40));
+    }
 
     /* A refusing operation refuses the event, and changes nothing. */
     ready(&p, small);

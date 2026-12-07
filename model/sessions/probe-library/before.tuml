@@ -1,0 +1,31 @@
+Model Probe, version 1.
+> A temperature probe on a 12-bit ADC. The median filter of a DSP library
+> smooths the raw samples, and the calibration of the board support package
+> converts the median to degrees Celsius. qed knows both libraries only by
+> their contracts.
+
+A Status is one of: Measuring, Stable, Faulty.
+
+Operation median with values (list of at most 5 integer from 0 to 4095) gives integer from 0 to 4095 or refuses.
+> The median of the values, from the DSP library; it refuses when there are
+> fewer than three values.
+
+Operation celsius with raw (integer from 0 to 4095) gives integer from negative 40 to 125.
+> The board's calibration: a raw ADC value in degrees Celsius.
+
+A Probe has:
+  - samples: list of at most 5 integer from 0 to 4095
+    > The raw samples since the last reading, oldest first.
+  - filtered: integer from 0 to 4095, initially 0
+    > The median of the last full window.
+  - temperature: integer from negative 40 to 125, initially 0
+    > The last temperature, in degrees Celsius.
+  - status: Status, initially Measuring
+
+State machine Reading for a Probe:
+  - states: Sampling (initial), Filtering, Converting
+  - on sample with raw (integer from 0 to 4095), Sampling becomes Sampling if the number of the samples is less than 4, then add the raw to the samples
+  - on sample with raw (integer from 0 to 4095), Sampling becomes Filtering if the number of the samples is equal to 4, then add the raw to the samples
+  - on filter, Filtering becomes Converting, then set the filtered to the result of median with (the samples) or refuse and clear the samples
+  - on convert, Converting becomes Sampling, then set the status to Stable and set the temperature to the result of celsius with (the filtered)
+  - on fail, Filtering becomes Sampling, then set the status to Faulty and clear the samples

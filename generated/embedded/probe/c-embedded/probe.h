@@ -98,6 +98,12 @@ typedef struct {
      */
     int8_t temperature;
     status_t status;
+    /**
+     * How far the last filtered reading was from a fault limit.
+     *
+     * From 0 to 2000.
+     */
+    uint16_t margin;
     probe_reading_t reading;
 } probe_t;
 
@@ -147,18 +153,6 @@ probe_status_t probe_sample(probe_t *self, int32_t raw);
 probe_status_t probe_filter(probe_t *self);
 
 /**
- * The event `convert`.
- *
- * - `Probe.Reading[Converting->Sampling on convert]`
- *
- * @retval PROBE_OK the event happened; otherwise the object is unchanged
- * @retval PROBE_NOT_ALLOWED the current state has no transition on this event
- * @retval PROBE_RULE_BROKEN the result would break a range or a rule
- * @retval PROBE_INVALID_ARGUMENT `self` is NULL
- */
-probe_status_t probe_convert(probe_t *self);
-
-/**
  * The event `fail`.
  *
  * - `Probe.Reading[Filtering->Sampling on fail]`
@@ -169,5 +163,17 @@ probe_status_t probe_convert(probe_t *self);
  * @retval PROBE_INVALID_ARGUMENT `self` is NULL
  */
 probe_status_t probe_fail(probe_t *self);
+
+/**
+ * The event `convert`.
+ *
+ * - `Probe.Reading[Converting->Sampling on convert]`
+ *
+ * @retval PROBE_OK the event happened; otherwise the object is unchanged
+ * @retval PROBE_NOT_ALLOWED the current state has no transition on this event
+ * @retval PROBE_RULE_BROKEN the result would break a range or a rule
+ * @retval PROBE_INVALID_ARGUMENT `self` is NULL
+ */
+probe_status_t probe_convert(probe_t *self);
 
 #endif /* PROBE_H */

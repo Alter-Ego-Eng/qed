@@ -36,7 +36,7 @@
   ],
   "repository": {
     "connector": {
-      "match": "\\b(a|abstract|add|allowed|an|and|are|argument|as|association|at|becomes|bits|broken|call|characters|class|clear|contains|each|equal|exactly|final|first|for|from|gives|greater|has|hierarchy|holds|if|in|initial|initially|integers|invalid|is|kind|least|length|less|list|machine|maximum|minus|more|most|negative|not|number|object|of|ok|on|one|operation|optional|or|out|plus|prefix|range|reference|references|refuse|refused|refuses|registers|result|rule|set|several|signed|state|states|stored|such|suffix|sum|than|that|the|their|then|there|times|to|type|unbounded|unsigned|value|values|version|wide|wider|with|without|words|written)\\b",
+      "match": "\\b(a|abstract|add|allowed|an|and|are|argument|as|association|at|becomes|bits|broken|call|characters|class|clear|contains|each|equal|exactly|final|first|for|from|gives|greater|has|hierarchy|holds|if|in|initial|initially|integers|invalid|is|kind|least|length|less|list|machine|maximum|minus|more|most|negative|not|number|object|of|ok|on|one|operation|optional|or|otherwise|out|plus|prefix|range|reference|references|refuse|refused|refuses|registers|result|rule|set|several|signed|state|states|stored|such|suffix|sum|than|that|the|their|then|there|times|to|type|unbounded|unsigned|value|values|version|wide|wider|with|without|words|written)\\b",
       "name": "keyword.other.tuml"
     },
     "description": {

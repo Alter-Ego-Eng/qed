@@ -254,8 +254,22 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 lit("gives"),
                 r("bridge_type"),
                 opt(phrase("or refuses")),
-                lit("."),
-                d(),
+                r("bridge_end"),
+            ]),
+        ),
+        (
+            "bridge_end",
+            alt(vec![
+                seq(vec![lit("."), d()]),
+                seq(vec![lit(":"), d(), plus(r("case"))]),
+            ]),
+        ),
+        (
+            "case",
+            seq(vec![
+                lit("-"),
+                alt(vec![lit("refuses"), r("value")]),
+                alt(vec![lit("otherwise"), seq(vec![lit("if"), r("condition")])]),
             ]),
         ),
         (
@@ -883,8 +897,7 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             lit("gives"),
             r("bridge_type"),
             opt(phrase("or refuses")),
-            lit("."),
-            d(),
+            r("bridge_end"),
         ]));
     }
     let mut rules = vec![

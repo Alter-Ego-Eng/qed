@@ -1,0 +1,22 @@
+Patch for Probe, version 1.
+
+Add:
+  Operation classify with raw (integer from 0 to 4095) gives Status:
+  > An open or shorted sensor reads near the ends of the ADC's range.
+    - Faulty if the raw is less than 50 or the raw is greater than 4000
+    - Stable otherwise
+  Operation fault margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+  > How far a reading is from the nearer fault limit.
+    - 0 if the raw is less than 50 or the raw is greater than 4000
+    - the raw minus 50 if the raw is less than 2050
+    - 4000 minus the raw otherwise
+  A Probe has:
+    - margin: integer from 0 to 2000, initially 0
+      > How far the last filtered reading was from a fault limit.
+
+Remove from state machine Reading for a Probe:
+  - on convert, Converting becomes Sampling
+
+Add:
+  State machine Reading for a Probe:
+    - on convert, Converting becomes Sampling, then set the status to the result of classify with (the filtered) and set the margin to the result of fault margin with (the filtered) and set the temperature to the result of celsius with (the filtered)

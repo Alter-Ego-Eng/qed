@@ -27,7 +27,7 @@ use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, w
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Call, Expr, ListOp, Model, Parameter, UnaryOp};
+use qed_model::ir::{BinaryOp, Call, Case, Expr, ListOp, Model, Parameter, UnaryOp};
 
 pub struct RustNoStd;
 
@@ -181,7 +181,7 @@ impl<'a> Core<'a> {
         for e in &self.model.enums {
             add(pascal(&e.name), &e.id)?;
         }
-        if let Some(b) = self.bridges.first() {
+        if let Some(b) = self.bridges.iter().find(|b| b.op.cases.is_empty()) {
             add("Library".to_string(), &b.op.id)?;
         }
         for c in &self.classes {
@@ -280,6 +280,11 @@ impl<'a> Core<'a> {
             s.push_str("}\n");
         }
         s.push_str(&self.library());
+        for b in &self.bridges {
+            if !b.op.cases.is_empty() && bounded::is_called(self.model, &b.op.id) {
+                s.push_str(&self.library_function(b)?);
+            }
+        }
         for c in &self.classes {
             s.push_str(&self.class(c)?);
         }
@@ -297,7 +302,7 @@ impl<'a> Core<'a> {
     /// `Library`: the operations of the model, one method each, documented
     /// with their contracts; the integrator implements it with libraries.
     fn library(&self) -> String {
-        if self.bridges.is_empty() {
+        if self.bridges.iter().all(|b| !b.op.cases.is_empty()) {
             return String::new();
         }
         let mut s = String::from(
@@ -306,7 +311,12 @@ impl<'a> Core<'a> {
              /// stated ranges; a result outside its contract breaks a rule, and the event\n\
              /// is refused.\npub trait Library {\n",
         );
-        for (i, b) in self.bridges.iter().enumerate() {
+        for (i, b) in self
+            .bridges
+            .iter()
+            .filter(|b| b.op.cases.is_empty())
+            .enumerate()
+        {
             if i > 0 {
                 s.push('\n');
             }
@@ -915,7 +925,15 @@ impl<'a> Core<'a> {
             let name = if e.uses(p) { name } else { format!("_{name}") };
             params.push(format!("{name}: {}", self.param_type(k)));
         }
-        if e.transitions.iter().any(|t| !t.calls.is_empty()) {
+        let bridge = |op: &str| {
+            self.bridges
+                .iter()
+                .any(|b| b.op.id == op && b.op.cases.is_empty())
+        };
+        if e.transitions
+            .iter()
+            .any(|t| t.calls.iter().any(|call| bridge(&call.operation)))
+        {
             params.push("library: &impl Library".to_string());
         }
         s.push_str(&signature(
@@ -1118,20 +1136,34 @@ impl<'a> Core<'a> {
         }
         let op = ident(&snake(&b.op.name));
         let call = format!("{op}({})", args.join(", "));
+        // A library operation is a function of the crate; a bridge, a method
+        // of the integrator's library.
+        let proved = !b.op.cases.is_empty();
+        let receiver = if proved { "" } else { "library." };
         let value = if b.op.refuses {
             let refused = format!("ok_or(Refusal::{})?", refusal_name(Outcome::Refused));
             // As rustfmt does: a chain longer than 60 characters, one call per line.
-            if format!("library.{call}.{refused};").len() > 60 {
-                format!("library\n                .{call}\n                .{refused}")
+            if format!("{receiver}{call}.{refused};").len() > 60 {
+                if proved {
+                    format!("{call}\n                .{refused}")
+                } else {
+                    format!("library\n                .{call}\n                .{refused}")
+                }
             } else {
-                format!("library.{call}.{refused}")
+                format!("{receiver}{call}.{refused}")
             }
         } else {
-            format!("library.{call}")
+            format!("{receiver}{call}")
         };
         let field = ident(&snake(&target.attr.name));
         let mut s = String::new();
         match (&b.result, &b.op.result.range) {
+            (Kind::IntKind { .. }, Some(_)) if proved => {
+                // The gate proved the result within the contract (L.Meets).
+                let local = format!("{}_result", snake(&b.op.name));
+                s.push_str(&statement(12, &format!("let {local} = "), &value, ";"));
+                s.push_str(&format!("            next.{field} = fit({local})?;\n"));
+            }
             (Kind::IntKind { .. }, Some(r)) => {
                 let local = format!("{}_result", snake(&b.op.name));
                 s.push_str(&statement(12, &format!("let {local} = "), &value, ";"));
@@ -1148,6 +1180,148 @@ impl<'a> Core<'a> {
             }
             _ => s.push_str(&statement(12, &format!("next.{field} = "), &value, ";")),
         }
+        Ok(s)
+    }
+
+    /// A library operation: a function whose body the gate proved to meet the
+    /// contract (L.Meets).
+    fn library_function(&self, b: &bounded::Bridge<'_>) -> Result<String, CartridgeError> {
+        let class = bounded::body_class(b.op);
+        let scope = BoundedClass {
+            class: &class,
+            values: Vec::new(),
+            machine: None,
+            events: Vec::new(),
+        };
+        let element = b.op.id.as_str();
+        let mut text =
+            b.op.description
+                .clone()
+                .unwrap_or_else(|| format!("The operation `{}`.", words(&b.op.name)));
+        text.push_str(&format!(
+            "\n\nModel element `{}`, a library operation: the gate proved that its\nbody meets the contract, so its results are not checked again.",
+            b.op.id
+        ));
+        let mut params = Vec::new();
+        for (p, k) in b.op.params.iter().zip(&b.kinds) {
+            self.scope.borrow_mut().push((p.name.clone(), ty(k)));
+            let used = b.op.cases.iter().any(|c| {
+                c.condition
+                    .as_ref()
+                    .is_some_and(|g| bounded::uses_param(g, &p.name))
+                    || c.result
+                        .as_ref()
+                        .is_some_and(|v| bounded::uses_param(v, &p.name))
+            });
+            let name = if used {
+                local(&p.name)
+            } else {
+                format!("_{}", local(&p.name))
+            };
+            params.push(format!("{name}: {}", self.bridge_type(k)));
+        }
+        let result = self.bridge_type(&b.result);
+        let ret = if b.op.refuses {
+            format!(" -> Option<{result}>")
+        } else {
+            format!(" -> {result}")
+        };
+        let mut s = String::from("\n");
+        s.push_str(&doc::rust(&text, ""));
+        s.push_str(&signature_end(
+            0,
+            &format!("fn {}", ident(&snake(&b.op.name))),
+            &params,
+            &ret,
+            " {",
+        ));
+        let body = (|| -> Result<String, CartridgeError> {
+            let mut s = String::new();
+            // As clippy asks: `if !c { a } else { b }` is `if c { b } else { a }`.
+            let mut cases: Vec<Case> = b.op.cases.clone();
+            if let [first, last] = cases.as_mut_slice()
+                && last.condition.is_none()
+                && let Some(g) = &first.condition
+            {
+                let positive = match g {
+                    Expr::Unary {
+                        op: UnaryOp::Not,
+                        operand,
+                    } => Some(operand.as_ref().clone()),
+                    Expr::Binary {
+                        op: BinaryOp::Ne,
+                        lhs,
+                        rhs,
+                    } => Some(Expr::Binary {
+                        op: BinaryOp::Eq,
+                        lhs: lhs.clone(),
+                        rhs: rhs.clone(),
+                    }),
+                    Expr::Binary { op, lhs, rhs } => match range_test(op, lhs, rhs) {
+                        Some((false, x, lo, hi)) => Some(Expr::Binary {
+                            op: BinaryOp::And,
+                            lhs: Box::new(Expr::Binary {
+                                op: BinaryOp::Ge,
+                                lhs: Box::new(x.clone()),
+                                rhs: Box::new(Expr::IntLit { value: lo }),
+                            }),
+                            rhs: Box::new(Expr::Binary {
+                                op: BinaryOp::Le,
+                                lhs: Box::new(x.clone()),
+                                rhs: Box::new(Expr::IntLit { value: hi }),
+                            }),
+                        }),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(p) = positive {
+                    std::mem::swap(&mut first.result, &mut last.result);
+                    first.condition = Some(p);
+                }
+            }
+            let last = cases.len() - 1;
+            for (i, case) in cases.iter().enumerate() {
+                let value = match &case.result {
+                    None => "None".to_string(),
+                    Some(v) => {
+                        let (t, vt, _) = self.expr(&scope, None, element, v, "")?;
+                        if vt != ty(&b.result) {
+                            return Err(unsupported(
+                                element,
+                                "a case gives a value of another type",
+                            ));
+                        }
+                        if b.op.refuses {
+                            format!("Some({t})")
+                        } else {
+                            t
+                        }
+                    }
+                };
+                match &case.condition {
+                    Some(g) => {
+                        let (gt, _, _) = self.expr(&scope, None, element, g, "")?;
+                        let open = if i == 0 { "if" } else { "} else if" };
+                        s.push_str(&format!("    {open} {gt} {{\n        {value}\n"));
+                    }
+                    None if i == 0 => s.push_str(&format!("    {value}\n")),
+                    None => s.push_str(&format!("    }} else {{\n        {value}\n    }}\n")),
+                }
+                if i == last && case.condition.is_some() {
+                    s.push_str("    }\n");
+                }
+            }
+            Ok(s)
+        })();
+        let n = b.op.params.len();
+        {
+            let mut sc = self.scope.borrow_mut();
+            let keep = sc.len() - n;
+            sc.truncate(keep);
+        }
+        s.push_str(&body?);
+        s.push_str("}\n");
         Ok(s)
     }
 
@@ -1212,6 +1386,17 @@ impl<'a> Core<'a> {
                 match op {
                     UnaryOp::Not => (format!("!{}", wrap(&r, UNARY)), Ty::Bool, UNARY),
                     UnaryOp::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
+                }
+            }
+            Expr::Binary { op, lhs, rhs } if range_test(op, lhs, rhs).is_some() => {
+                // As clippy asks: `x < 50 || x > 4000` is `!(50..=4000).contains(&x)`.
+                let (inside, v, lo, hi) = range_test(op, lhs, rhs).expect("a range test");
+                let x = self.expr(c, e, element, v, obj)?;
+                let test = format!("({lo}..={hi}).contains(&{})", wrap(&x, UNARY));
+                if inside {
+                    (test, Ty::Bool, ATOM)
+                } else {
+                    (format!("!{test}"), Ty::Bool, UNARY)
                 }
             }
             Expr::Binary { op, lhs, rhs } => {
@@ -1345,6 +1530,62 @@ fn branch(first: bool, cond: &str) -> String {
 
 /// `prefix value suffix` at `indent`, breaking after `=` as rustfmt does
 /// when the line is too long.
+/// A comparison of a value with a number, as an inclusive bound: `(true,
+/// k)` for a lower bound (`x >= k`), `(false, k)` for an upper one.
+fn bound_of(e: &Expr) -> Option<(&Expr, bool, i64)> {
+    let Expr::Binary { op, lhs, rhs } = e else {
+        return None;
+    };
+    let (x, op, k) = match (lhs.as_ref(), rhs.as_ref()) {
+        (x, Expr::IntLit { value }) if !matches!(x, Expr::IntLit { .. }) => (x, op.clone(), *value),
+        (Expr::IntLit { value }, x) => {
+            let flipped = match op {
+                BinaryOp::Lt => BinaryOp::Gt,
+                BinaryOp::Le => BinaryOp::Ge,
+                BinaryOp::Gt => BinaryOp::Lt,
+                BinaryOp::Ge => BinaryOp::Le,
+                other => other.clone(),
+            };
+            (x, flipped, *value)
+        }
+        _ => return None,
+    };
+    match op {
+        BinaryOp::Ge => Some((x, true, k)),
+        BinaryOp::Gt => Some((x, true, k.checked_add(1)?)),
+        BinaryOp::Le => Some((x, false, k)),
+        BinaryOp::Lt => Some((x, false, k.checked_sub(1)?)),
+        _ => None,
+    }
+}
+
+/// `x >= a && x <= b` (inside) or `x < a || x > b` (outside), in any order:
+/// the value and the inclusive range, which clippy asks to write with
+/// `contains`.
+fn range_test<'e>(op: &BinaryOp, l: &'e Expr, r: &'e Expr) -> Option<(bool, &'e Expr, i64, i64)> {
+    let (x, xl, a) = bound_of(l)?;
+    let (y, yl, b) = bound_of(r)?;
+    if x != y || xl == yl {
+        return None;
+    }
+    let (lo, hi) = if xl { (a, b) } else { (b, a) };
+    match op {
+        // Both bounds hold.
+        BinaryOp::And => Some((true, x, lo, hi)),
+        // Below one bound or above the other: outside `lo + 1 ..= hi - 1`
+        // read from the negated bounds.
+        BinaryOp::Or => {
+            // `x < a || x > b`: `x <= a - 1` is an upper bound `a - 1`, so
+            // the excluded range is `a ..= b`.
+            let (below, above) = if xl { (b, a) } else { (a, b) };
+            // `below` is the upper bound of the low side, `above` the lower
+            // bound of the high side.
+            Some((false, x, below.checked_add(1)?, above.checked_sub(1)?))
+        }
+        _ => None,
+    }
+}
+
 fn statement(indent: usize, prefix: &str, value: &str, suffix: &str) -> String {
     let pad = " ".repeat(indent);
     let one = format!("{pad}{prefix}{value}{suffix}");

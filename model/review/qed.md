@@ -194,6 +194,7 @@ classDiagram
   class Call {
     refuse: boolean
   }
+  class Case
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -264,9 +265,12 @@ classDiagram
   ForAll *-- "1" Expr : body
   Operation *-- "*" Parameter : params
   Operation *-- "1" Parameter : result
+  Operation *-- "*" Case : cases
   Call --> "1" Attribute : target
   Call --> "1" Operation : operation
   Call *-- "*" Expr : args
+  Case *-- "0..1" Expr : condition
+  Case *-- "0..1" Expr : result
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -276,6 +280,7 @@ classDiagram
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
   click Diagnostic href "#diagnostic" "A gate finding, phrased with model words."
   click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
+  click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
 ```
 
 ## PrimType
@@ -835,6 +840,11 @@ Attributes:
 
 - **description**: optional text
 
+- **cases**: list of Case
+
+  The body of a library operation, proved to meet the contract: the
+  first case whose condition holds decides. A bridge has none.
+
 ## Call
 
 *Class.*
@@ -851,4 +861,21 @@ Attributes:
 
   The call says `or refuse`: if the operation refuses, so does the
   event.
+
+## Case
+
+*Class.*
+
+One case of an operation's body (`- 0 if the value is less than 0`,
+`- refuses if the raw is greater than 4000`, `- the value otherwise`).
+
+Attributes:
+
+- **condition**: optional Expr
+
+  When the case applies; none for the last case, `otherwise`.
+
+- **result**: optional Expr
+
+  The value the operation gives; none when it refuses.
 

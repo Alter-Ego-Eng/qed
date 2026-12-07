@@ -561,6 +561,83 @@ theorem refine_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
       · exact hB
   | _ => intro B hB _; simp only [refine]; exact hB
 
+/-! ## What a false condition establishes -/
+
+/-- `v op k` is false exactly when `v (negOp op) k` is true. -/
+def negOp : BinaryOp → Option BinaryOp
+  | .Lt => some .Ge
+  | .Le => some .Gt
+  | .Gt => some .Le
+  | .Ge => some .Lt
+  | _ => none
+
+theorem negOp_sound {op n : BinaryOp} (hn : negOp op = some n) {a b : Option Val}
+    (h : binop op a b = some (.bool false)) : binop n a b = some (.bool true) := by
+  match a, b with
+  | some (.int x), some (.int y) =>
+    cases op <;> cases hn <;> simp only [binop, intOp, Option.some.injEq, Val.bool.injEq,
+      decide_eq_false_iff_not, decide_eq_true_eq] at h ⊢ <;> omega
+  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp [binop, boolOp] at h
+  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+theorem binop_or_false {a b : Option Val} (h : binop .Or a b = some (.bool false)) :
+    a = some (.bool false) ∧ b = some (.bool false) := by
+  match a, b with
+  | some (.bool x), some (.bool y) =>
+    cases x <;> cases y <;> simp [binop, boolOp] at h ⊢
+  | some (.int x), some (.int y) => simp [binop, intOp] at h
+  | some (.text x), some (.text y) => simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+/-- Narrow the bounds by what a false condition establishes: its negated
+comparisons of an attribute or parameter with a number, through `or`. -/
+def refineFalse (B : Bounds) : Expr → Bounds
+  | .Binary .Or l r => refineFalse (refineFalse B l) r
+  | .Binary op l r =>
+    match negOp op with
+    | some n => fact B n l r
+    | none => B
+  | _ => B
+
+theorem refineFalse_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
+    eval ρ g = some (.bool false) → Fits (refineFalse B g) ρ := by
+  intro g
+  induction g with
+  | Binary op l r ihl ihr =>
+    intro B hB hg
+    cases op with
+    | Or =>
+      simp only [eval] at hg
+      obtain ⟨hl, hr⟩ := binop_or_false hg
+      exact ihr _ (ihl B hB hl) hr
+    | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne | And =>
+      simp only [refineFalse]
+      split
+      next n hn =>
+        simp only [eval] at hg
+        exact fact_sound hB (negOp_sound hn hg)
+      next => exact hB
+  | _ => intro B hB _; simp only [refineFalse]; exact hB
+
 /-! ## The bounds of a model -/
 
 def rangeOf (r : Option Range) : Option Iv := r.map ofRange
@@ -608,6 +685,24 @@ theorem refineOpt_sound {B : Bounds} {ρ : Env} {g : Option Expr} (hB : Fits B �
   cases g with
   | none => exact hB
   | some g => exact refine_sound g B hB hg
+
+/-- What the body of an operation sees: its parameters, and no attributes. -/
+def opCtx (m : Model) (o : Operation) : Ctx :=
+  { attrs := [], params := o.params.toList, literals := literals m }
+
+/-- Each case of a body, with the bounds before its own condition: the
+conditions of the cases before it were false. -/
+def caseBounds (B : Bounds) : List Case → List (Bounds × Case)
+  | [] => []
+  | c :: cs =>
+    (B, c) :: caseBounds (match c.condition with
+      | some g => refineFalse B g
+      | none => B) cs
+
+/-- The cases of the bodies of the model's operations, with their bounds. -/
+def opCases (m : Model) : List (Operation × Bounds × Case) :=
+  m.operations.toList.flatMap fun o =>
+    (caseBounds (ctxBounds (opCtx m o)) o.cases.toList).map fun p => (o, p.1, p.2)
 
 /-- The intermediate results of an expression: its arithmetic nodes and its
 aggregates (`the number of`, `the sum of`, `the length of`). The conditions of
@@ -658,6 +753,9 @@ def baseSites (m : Model) : List Site :=
   ++ (classTransitions m).flatMap (fun p =>
       p.2.calls.toList.flatMap fun c =>
         c.args.toList.map fun e => ⟨p.2.id, ctxBounds (transitionCtx m p), p.2.guard, e⟩)
+  ++ (opCases m).flatMap (fun q =>
+      q.2.2.condition.toList.map (fun g => ⟨q.1.id, q.2.1, none, g⟩)
+      ++ q.2.2.result.toList.map (fun e => ⟨q.1.id, q.2.1, q.2.2.condition, e⟩))
 
 /-- A site, and the conditions of its quantifiers as sites of their own. -/
 def withBodies (s : Site) : List Site :=

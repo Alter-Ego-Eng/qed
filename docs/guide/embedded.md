@@ -210,6 +210,11 @@ result with the board's calibration.
   and every event that calls one takes `library: &impl Library`. Tests and
   boards provide different libraries.
 
+Library operations (an operation with cases, proved by the gate) are
+generated: a `static` function in C and a private function in Rust, emitted
+only if the model calls them. The probe classifies a reading as faulty near
+the ends of the ADC's range with one. Their results are not checked again.
+
 Values cross the boundary as 32-bit integers. The gate proved the arguments
 meet the preconditions; the generated code checks the result against the
 postcondition, since the library is not proved: a result outside it is

@@ -107,6 +107,9 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `B.Pre` | transition | every value passed to an operation is within its parameter's range, length or maximum, whenever the transition can happen |
 | `B.Post` | transition | every result the contract allows fits the attribute it is set to |
 | `B.Refusal` | transition | a call to an operation that may refuse ends with `or refuse`, and only such a call does |
+| `L.Body` | operation | a library operation's body sees only its parameters, each a single value; every condition is a condition; every case gives a value of the result's type, or refuses only if the operation may refuse |
+| `L.Cover` | operation | the last case of a body says `otherwise`, and only the last: some case always decides |
+| `L.Meets` | operation | every value a case gives is within the contract's range and length, for all parameters within theirs, given that its condition holds and the conditions before it do not |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 

@@ -1,0 +1,323 @@
+{
+  "associations": [],
+  "classes": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "name": "Bad",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "value"
+                }
+              },
+              "op": "Lt",
+              "rhs": {
+                "IntLit": {
+                  "value": 0
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "ParamRef": {
+              "name": "value"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "clamp",
+      "name": "clamp",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "value",
+          "range": {
+            "max": 5000,
+            "min": -100
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 4095,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": null,
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "value"
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "IntLit": {
+                  "value": 1
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "early",
+      "name": "early",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "value",
+          "range": {
+            "max": 9,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 9,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "value"
+                }
+              },
+              "op": "Gt",
+              "rhs": {
+                "IntLit": {
+                  "value": 5
+                }
+              }
+            }
+          },
+          "result": null
+        },
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "value"
+                }
+              },
+              "op": "Lt",
+              "rhs": {
+                "IntLit": {
+                  "value": 3
+                }
+              }
+            }
+          },
+          "result": {
+            "BoolLit": {
+              "value": true
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "open",
+      "name": "open",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "value",
+          "range": {
+            "max": 9,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 9,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "value"
+                    }
+                  },
+                  "op": "Gt",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "value"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "result": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "value"
+                }
+              },
+              "op": "Mul",
+              "rhs": {
+                "IntLit": {
+                  "value": 2
+                }
+              }
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "big",
+      "name": "big",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "value",
+          "range": {
+            "max": 9,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 9,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "version": 1
+}

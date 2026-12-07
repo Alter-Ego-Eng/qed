@@ -1,0 +1,51 @@
+[
+  {
+    "element": "open",
+    "hint": "give a value of type integer",
+    "message": "a case of open gives a value of the wrong type: expected integer, got true/false",
+    "rule": "L.Body",
+    "severity": "Error"
+  },
+  {
+    "element": "open",
+    "hint": "add \"or refuses\" to the contract, or give a value",
+    "message": "open refuses in a case, but its contract never refuses",
+    "rule": "L.Body",
+    "severity": "Error"
+  },
+  {
+    "element": "early",
+    "hint": "end with a case \"otherwise\"",
+    "message": "the last case of early has a condition: when no condition holds, the operation gives nothing",
+    "rule": "L.Cover",
+    "severity": "Error"
+  },
+  {
+    "element": "open",
+    "hint": "end with a case \"otherwise\"",
+    "message": "the last case of open has a condition: when no condition holds, the operation gives nothing",
+    "rule": "L.Cover",
+    "severity": "Error"
+  },
+  {
+    "element": "early",
+    "hint": "move the \"otherwise\" case to the end",
+    "message": "a case of early before the last says \"otherwise\": the cases after it are never reached",
+    "rule": "L.Cover",
+    "severity": "Error"
+  },
+  {
+    "element": "clamp",
+    "hint": "add a case for the values outside, before it, or widen the contract's range",
+    "message": "the \"otherwise\" case of clamp may give anything from 0 to 5000, but the contract promises from 0 to 4095",
+    "rule": "L.Meets",
+    "severity": "Error"
+  },
+  {
+    "element": "big",
+    "hint": "add a case for the values outside, before it, or widen the contract's range",
+    "message": "a case of big may give anything from 0 to 18, but the contract promises from 0 to 9",
+    "rule": "L.Meets",
+    "severity": "Error"
+  }
+]

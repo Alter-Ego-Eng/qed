@@ -232,6 +232,15 @@ structure Association where
   description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- One case of an operation's body (`- 0 if the value is less than 0`,
+  `- refuses if the raw is greater than 4000`, `- the value otherwise`). -/
+structure Case where
+  /-- When the case applies; none for the last case, `otherwise`. -/
+  condition : Option Expr
+  /-- The value the operation gives; none when it refuses. -/
+  result : Option Expr
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- An external operation, stated by its contract: what it takes, what it
   gives, and whether it may refuse. A target binds it to a library. -/
 structure Operation where
@@ -245,6 +254,9 @@ structure Operation where
   /-- Whether it may give no result; a call must then refuse the event. -/
   refuses : Bool
   description : Option String
+  /-- The body of a library operation, proved to meet the contract: the
+    first case whose condition holds decides. A bridge has none. -/
+  cases : Array Case
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- A whole model: one package of enumerations, classes and associations. -/

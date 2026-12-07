@@ -6,6 +6,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Library operations (step 11c): an operation with a body of cases
+  (`Operation NAME ... gives T:` then `- VALUE if CONDITION`, `- refuses
+  if CONDITION`, `- VALUE otherwise`), the first whose condition holds
+  deciding. Lean rules `L.Body`, `L.Cover` and `L.Meets`
+  (`lean/Qed/Gate/Library.lean`) with the theorem `body_meets`: a body that
+  passes the gate meets its contract. The range proofs now also narrow by
+  conditions known to be false (`refineFalse`), so each case is proved
+  knowing that the cases before it did not apply; body calculations are
+  checked for overflow. Embedded C generates a `static` function and no_std
+  Rust a private function for each library operation the model calls, with
+  no check of the result; the `Library` trait and C declarations list only
+  bridges. `qed context` shows bodies only at the full level. New reserved
+  word `otherwise`; IR `Operation.cases` and `Case`. no_std Rust writes
+  range comparisons with `contains`, as clippy asks. The probe example
+  classifies a faulty sensor with library operations.
 - Bridges (step 11b): `Operation NAME with P (T) and ... gives T [or refuses].`
   declares an operation of a library by its contract, and a transition calls
   it with `set the X to the result of NAME with (A, B) [or refuse]`. Lean gate

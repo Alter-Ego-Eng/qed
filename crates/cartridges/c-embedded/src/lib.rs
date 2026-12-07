@@ -379,7 +379,9 @@ impl<'a> Gen<'a> {
             s.push_str(&format!("}} {};\n", self.enum_type(&e.id)));
         }
 
-        for b in &self.bridges {
+        // Library operations are generated in the source; bridges are
+        // declared for the integrator.
+        for b in self.bridges.iter().filter(|b| b.op.cases.is_empty()) {
             s.push_str(&self.bridge_header(b));
         }
         for c in &self.classes {
@@ -673,6 +675,11 @@ impl<'a> Gen<'a> {
             "\n#include \"{}.h\"\n\n#include <stddef.h>\n",
             self.prefix
         ));
+        for b in &self.bridges {
+            if !b.op.cases.is_empty() && bounded::is_called(self.model, &b.op.id) {
+                s.push_str(&self.library_function(b)?);
+            }
+        }
         for c in &self.classes {
             let mut body = self.rules_hold(c)?;
             body.push_str(&self.init(c)?);
@@ -1026,6 +1033,105 @@ impl<'a> Gen<'a> {
         Ok(s)
     }
 
+    /// A library operation: a static function whose body the gate proved to
+    /// meet the contract (L.Meets).
+    fn library_function(&self, b: &bounded::Bridge<'_>) -> Result<String, CartridgeError> {
+        let class = bounded::body_class(b.op);
+        let scope = ClassGen {
+            class: &class,
+            prefix: self.prefix.clone(),
+            fields: Vec::new(),
+            machine: None,
+            state_field: String::new(),
+            state_type: String::new(),
+            events: Vec::new(),
+        };
+        let element = b.op.id.as_str();
+        let params = &b.op.params;
+        let mut text =
+            b.op.description
+                .clone()
+                .unwrap_or_else(|| format!("The operation `{}`.", tuml_words(&b.op.name)));
+        text.push_str(&format!(
+            "\n\nModel element `{}`, a library operation: the gate proved that its\nbody meets the contract, so its results are not checked again.",
+            b.op.id
+        ));
+        let rty = self.bridge_c_type(&b.result);
+        let mut sig: Vec<String> = Vec::new();
+        for (p, k) in params.iter().zip(&b.kinds) {
+            sig.push(format!("{} {}", self.bridge_c_type(k), self.param_ident(p)));
+        }
+        let (ret, out) = if b.op.refuses {
+            sig.push(format!("{rty} *result"));
+            ("bool".to_string(), "*result")
+        } else {
+            (rty.clone(), "result")
+        };
+        if sig.is_empty() {
+            sig.push("void".to_string());
+        }
+        let mut s = format!(
+            "\n{}static {ret} {}({})\n{{\n",
+            comment(&text, ""),
+            self.bridge_function(b),
+            sig.join(", ")
+        );
+        for p in params {
+            let used = b.op.cases.iter().any(|c| {
+                c.condition.as_ref().is_some_and(|g| uses_param(g, &p.name))
+                    || c.result.as_ref().is_some_and(|v| uses_param(v, &p.name))
+            });
+            if !used {
+                s.push_str(&format!("    (void){};\n", self.param_ident(p)));
+            }
+        }
+        if b.op.refuses {
+            s.push_str("    bool gives = true;\n");
+        } else {
+            let zero = match &b.result {
+                Kind::IntKind { .. } => "0".to_string(),
+                Kind::BoolKind => "false".to_string(),
+                Kind::EnumKind { enumeration } => self
+                    .model
+                    .enums
+                    .iter()
+                    .find(|x| &x.id == enumeration)
+                    .and_then(|x| x.literals.first())
+                    .and_then(|l| self.enum_literal(&l.id))
+                    .unwrap_or_default(),
+            };
+            s.push_str(&format!("    {rty} result = {zero};\n"));
+        }
+        let last = b.op.cases.len() - 1;
+        for (i, case) in b.op.cases.iter().enumerate() {
+            let stmt = match &case.result {
+                None => "gives = false;".to_string(),
+                Some(v) => {
+                    let (t, ty, _) = self.expr(&scope, params, element, v, "")?;
+                    if ty != cty(&b.result) {
+                        return Err(unsupported(element, "a case gives a value of another type"));
+                    }
+                    format!("{out} = {t};")
+                }
+            };
+            match &case.condition {
+                Some(g) => {
+                    let (gt, _, _) = self.expr(&scope, params, element, g, "")?;
+                    let open = if i == 0 { "if" } else { "} else if" };
+                    s.push_str(&format!("    {open} ({gt}) {{\n        {stmt}\n"));
+                }
+                None if i == 0 => s.push_str(&format!("    {stmt}\n")),
+                None => s.push_str(&format!("    }} else {{\n        {stmt}\n    }}\n")),
+            }
+            if i == last && case.condition.is_some() {
+                s.push_str("    }\n");
+            }
+        }
+        let gives = if b.op.refuses { "gives" } else { "result" };
+        s.push_str(&format!("    return {gives};\n}}\n"));
+        Ok(s)
+    }
+
     /// A call of an operation's function, after the transition's other
     /// effects: a refusal refuses the event, and a result outside the
     /// contract breaks a rule (the target cannot trust the library).
@@ -1104,7 +1210,9 @@ impl<'a> Gen<'a> {
         let function = self.bridge_function(b);
         let result = format!("{op}_result");
         let rty = self.bridge_c_type(&b.result);
+        // A library operation is proved: only a bridge's result is checked.
         let contract = match (&b.result, &b.op.result.range) {
+            _ if !b.op.cases.is_empty() => None,
             (Kind::IntKind { .. }, Some(r)) => {
                 let mut checks = Vec::new();
                 if r.min > INT32_MIN {

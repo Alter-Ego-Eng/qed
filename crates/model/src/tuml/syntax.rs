@@ -9,8 +9,29 @@ use super::lexer::{Pos, Tok, Token};
 
 /// Words that end a name, so they cannot appear inside one.
 pub const RESERVED: &[&str] = &[
-    "a", "an", "the", "is", "not", "and", "or", "plus", "minus", "times", "negative", "to", "if",
-    "then", "with", "set", "on", "true", "false", "such", "contains", "gives",
+    "a",
+    "an",
+    "the",
+    "is",
+    "not",
+    "and",
+    "or",
+    "plus",
+    "minus",
+    "times",
+    "negative",
+    "to",
+    "if",
+    "then",
+    "with",
+    "set",
+    "on",
+    "true",
+    "false",
+    "such",
+    "contains",
+    "gives",
+    "otherwise",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,7 +96,7 @@ pub enum Decl {
         description: Option<String>,
     },
     /// `Operation NAME with P (T) and … gives T [or refuses].`: a bridge,
-    /// known only by its contract.
+    /// known only by its contract; with `:` and cases, a library operation.
     Operation {
         name: Name,
         params: Vec<ParamDecl>,
@@ -83,7 +104,19 @@ pub enum Decl {
         result: ParamDecl,
         refuses: bool,
         description: Option<String>,
+        cases: Vec<CaseDecl>,
     },
+}
+
+/// `- VALUE if CONDITION`, `- refuses otherwise`: a case of a library
+/// operation's body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseDecl {
+    /// None: `otherwise`.
+    pub condition: Option<Expr>,
+    /// None: `refuses`.
+    pub result: Option<Expr>,
+    pub pos: Pos,
 }
 
 /// A patch: changes to one model, written in the same language.
@@ -764,13 +797,51 @@ impl<'t> Parser<'t> {
         } else {
             false
         };
-        self.punct(Tok::Period)?;
+        let mut cases = Vec::new();
+        let description;
+        if self.at(&Tok::Colon) {
+            self.bump();
+            description = self.description();
+            loop {
+                cases.push(self.case()?);
+                if !self.at(&Tok::Dash) {
+                    break;
+                }
+            }
+        } else {
+            self.punct(Tok::Period)?;
+            description = self.description();
+        }
         Ok(Decl::Operation {
             name,
             params,
             result,
             refuses,
-            description: self.description(),
+            description,
+            cases,
+        })
+    }
+
+    /// `- VALUE if CONDITION`, `- VALUE otherwise`, `- refuses if CONDITION`.
+    fn case(&mut self) -> Result<CaseDecl, Error> {
+        let pos = self.pos();
+        self.punct(Tok::Dash)?;
+        let result = if self.eat_word("refuses") {
+            None
+        } else {
+            Some(self.value()?)
+        };
+        let condition = if self.eat_word("otherwise") {
+            None
+        } else if self.eat_word("if") {
+            Some(self.condition()?)
+        } else {
+            return self.error("\"if\" or \"otherwise\"");
+        };
+        Ok(CaseDecl {
+            condition,
+            result,
+            pos,
         })
     }
 

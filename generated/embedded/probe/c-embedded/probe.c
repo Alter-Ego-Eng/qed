@@ -7,6 +7,42 @@
 
 #include <stddef.h>
 
+/**
+ * An open or shorted sensor reads near the ends of the ADC's range.
+ *
+ * Model element `classify`, a library operation: the gate proved that its
+ * body meets the contract, so its results are not checked again.
+ */
+static status_t probe_classify(int32_t raw)
+{
+    status_t result = STATUS_MEASURING;
+    if ((raw < 50) || (raw > 4000)) {
+        result = STATUS_FAULTY;
+    } else {
+        result = STATUS_STABLE;
+    }
+    return result;
+}
+
+/**
+ * How far a reading is from the nearer fault limit.
+ *
+ * Model element `faultMargin`, a library operation: the gate proved that its
+ * body meets the contract, so its results are not checked again.
+ */
+static int32_t probe_fault_margin(int32_t raw)
+{
+    int32_t result = 0;
+    if ((raw < 50) || (raw > 4000)) {
+        result = 0;
+    } else if (raw < 2050) {
+        result = raw - 50;
+    } else {
+        result = 4000 - raw;
+    }
+    return result;
+}
+
 bool probe_rules_hold(const probe_t *self)
 {
     bool holds = false;
@@ -23,6 +59,8 @@ bool probe_rules_hold(const probe_t *self)
         /* Probe.temperature: from negative 40 to 125 */
         holds = holds && ((int32_t)self->temperature >= -40);
         holds = holds && ((int32_t)self->temperature <= 125);
+        /* Probe.margin: from 0 to 2000 */
+        holds = holds && ((int32_t)self->margin <= 2000);
     }
     return holds;
 }
@@ -40,6 +78,7 @@ probe_status_t probe_init(probe_t *self)
         self->filtered = 0U;
         self->temperature = 0;
         self->status = STATUS_MEASURING;
+        self->margin = 0U;
         self->reading = PROBE_READING_SAMPLING;
         if (!probe_rules_hold(self)) {
             status = PROBE_RULE_BROKEN;
@@ -147,43 +186,6 @@ probe_status_t probe_filter(probe_t *self)
     return status;
 }
 
-probe_status_t probe_convert(probe_t *self)
-{
-    probe_status_t status = PROBE_NOT_ALLOWED;
-    if (self == NULL) {
-        status = PROBE_INVALID_ARGUMENT;
-    } else {
-        probe_t next;
-        next = *self;
-        if ((self->reading == PROBE_READING_CONVERTING)) {
-            /* Probe.Reading[Converting->Sampling on convert] */
-            next.status = STATUS_STABLE;
-            next.reading = PROBE_READING_SAMPLING;
-            status = PROBE_OK;
-            const int32_t celsius_result = probe_celsius((int32_t)self->filtered);
-            if ((celsius_result < -40) || (celsius_result > 125)) {
-                /* The library broke the contract of celsius. */
-                status = PROBE_RULE_BROKEN;
-            } else {
-                next.temperature = (int8_t)celsius_result;
-            }
-        } else {
-            /* Probe.Reading: convert is not allowed in this state */
-            status = PROBE_NOT_ALLOWED;
-        }
-        if (status == PROBE_OK) {
-            if (probe_rules_hold(&next)) {
-                *self = next;
-            } else {
-                status = PROBE_RULE_BROKEN;
-            }
-        } else {
-            /* The object is unchanged. */
-        }
-    }
-    return status;
-}
-
 probe_status_t probe_fail(probe_t *self)
 {
     probe_status_t status = PROBE_NOT_ALLOWED;
@@ -200,6 +202,46 @@ probe_status_t probe_fail(probe_t *self)
             next.samples_count = 0U;
         } else {
             /* Probe.Reading: fail is not allowed in this state */
+            status = PROBE_NOT_ALLOWED;
+        }
+        if (status == PROBE_OK) {
+            if (probe_rules_hold(&next)) {
+                *self = next;
+            } else {
+                status = PROBE_RULE_BROKEN;
+            }
+        } else {
+            /* The object is unchanged. */
+        }
+    }
+    return status;
+}
+
+probe_status_t probe_convert(probe_t *self)
+{
+    probe_status_t status = PROBE_NOT_ALLOWED;
+    if (self == NULL) {
+        status = PROBE_INVALID_ARGUMENT;
+    } else {
+        probe_t next;
+        next = *self;
+        if ((self->reading == PROBE_READING_CONVERTING)) {
+            /* Probe.Reading[Converting->Sampling on convert] */
+            next.reading = PROBE_READING_SAMPLING;
+            status = PROBE_OK;
+            const status_t classify_result = probe_classify((int32_t)self->filtered);
+            next.status = classify_result;
+            const int32_t fault_margin_result = probe_fault_margin((int32_t)self->filtered);
+            next.margin = (uint16_t)fault_margin_result;
+            const int32_t celsius_result = probe_celsius((int32_t)self->filtered);
+            if ((celsius_result < -40) || (celsius_result > 125)) {
+                /* The library broke the contract of celsius. */
+                status = PROBE_RULE_BROKEN;
+            } else {
+                next.temperature = (int8_t)celsius_result;
+            }
+        } else {
+            /* Probe.Reading: convert is not allowed in this state */
             status = PROBE_NOT_ALLOWED;
         }
         if (status == PROBE_OK) {

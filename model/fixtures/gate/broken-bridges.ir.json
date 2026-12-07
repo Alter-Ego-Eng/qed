@@ -245,6 +245,7 @@
   "name": "Broken",
   "operations": [
     {
+      "cases": [],
       "description": null,
       "id": "scale",
       "name": "scale",
@@ -289,6 +290,7 @@
       }
     },
     {
+      "cases": [],
       "description": null,
       "id": "pick",
       "name": "pick",

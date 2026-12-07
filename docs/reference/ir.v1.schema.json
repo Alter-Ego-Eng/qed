@@ -190,6 +190,35 @@
       ],
       "type": "object"
     },
+    "Case": {
+      "additionalProperties": false,
+      "description": "One case of an operation's body (`- 0 if the value is less than 0`,\n`- refuses if the raw is greater than 4000`, `- the value otherwise`).",
+      "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the case applies; none for the last case, `otherwise`."
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value the operation gives; none when it refuses."
+        }
+      },
+      "type": "object"
+    },
     "Class": {
       "additionalProperties": false,
       "properties": {
@@ -753,6 +782,13 @@
       "additionalProperties": false,
       "description": "An external operation, stated by its contract: what it takes, what it\ngives, and whether it may refuse. A target binds it to a library.",
       "properties": {
+        "cases": {
+          "description": "The body of a library operation, proved to meet the contract: the\nfirst case whose condition holds decides. A bridge has none.",
+          "items": {
+            "$ref": "#/$defs/Case"
+          },
+          "type": "array"
+        },
         "description": {
           "type": [
             "string",
@@ -786,7 +822,8 @@
         "name",
         "params",
         "result",
-        "refuses"
+        "refuses",
+        "cases"
       ],
       "type": "object"
     },

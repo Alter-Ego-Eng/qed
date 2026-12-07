@@ -26,9 +26,10 @@ fn operations_and_calls_resolve() {
     assert!(call.refuse);
     assert_eq!(call.args.len(), 1);
     assert!(filter.effect.is_empty());
-    let convert = &sm.transitions[3];
+    let convert = &sm.transitions[4];
     assert!(!convert.calls[0].refuse);
-    assert_eq!(convert.effect.len(), 1);
+    assert!(convert.effect.is_empty());
+    assert_eq!(convert.calls.len(), 3);
 }
 
 #[test]
@@ -70,7 +71,7 @@ fn patches_add_replace_and_remove_operations() {
         "Patch for Probe, version 1.\n\nAdd:\n  Operation offset with raw (integer from 0 to 4095) gives integer from 0 to 10.\n",
     )
     .unwrap();
-    assert_eq!(added.operations.len(), 3);
+    assert_eq!(added.operations.len(), 5);
     let replaced = tuml::apply(
         PROBE,
         "Patch for Probe, version 1.\n\nReplace:\n  Operation celsius with raw (integer from 0 to 4095) gives integer from negative 40 to 125 or refuses.\n",
@@ -79,13 +80,13 @@ fn patches_add_replace_and_remove_operations() {
     assert!(replaced.operations[1].refuses);
     let removed = tuml::apply(
         &PROBE.replace(
-            "set the temperature to the result of celsius with (the filtered)",
-            "set the temperature to 0",
+            " and set the temperature to the result of celsius with (the filtered)",
+            "",
         ),
         "Patch for Probe, version 1.\n\nRemove operation celsius.\n",
     )
     .unwrap();
-    assert_eq!(removed.operations.len(), 1);
+    assert_eq!(removed.operations.len(), 3);
     let unknown = tuml::apply(
         PROBE,
         "Patch for Probe, version 1.\n\nRemove operation mean.\n",
@@ -94,7 +95,7 @@ fn patches_add_replace_and_remove_operations() {
     .to_string();
     assert_eq!(
         unknown,
-        "patch line 3, column 18: there is no operation \"mean\" (operations: median, celsius)"
+        "patch line 3, column 18: there is no operation \"mean\" (operations: median, celsius, classify, fault margin)"
     );
     let twice = tuml::apply(
         PROBE,

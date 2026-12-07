@@ -6,7 +6,7 @@ use std::fmt;
 
 use super::names::{last_segment, words};
 use crate::ir::{
-    AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, ListOp, Model,
+    AssociationEnd, AttrKind, Attribute, BinaryOp, Case, Class, Expr, Invariant, ListOp, Model,
     Multiplicity, Operation, Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef,
     UnaryOp,
 };
@@ -126,8 +126,19 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         blocks.push(s);
     }
     for o in &model.operations {
-        let mut s = format!("{}\n", operation_line(o));
+        // People and LLMs read a library operation by its contract: its
+        // body, proved to meet it, only at the full level.
+        let mut s = if detail == Detail::Full && !o.cases.is_empty() {
+            format!("{}\n", operation_head(o, ":"))
+        } else {
+            format!("{}\n", operation_line(o))
+        };
         desc(&mut s, &o.description, "", detail);
+        if detail == Detail::Full {
+            for c in &o.cases {
+                s.push_str(&format!("  - {}\n", case_text(&o.id, c)?));
+            }
+        }
         blocks.push(s);
     }
     for c in &model.classes {
@@ -315,8 +326,37 @@ fn param_type(p: &Parameter) -> String {
     )
 }
 
-/// `Operation median with values (…) gives integer from 0 to 4095 or refuses.`
+/// `Operation median with values (…) gives integer from 0 to 4095 or refuses.`:
+/// the contract.
 pub fn operation_line(o: &Operation) -> String {
+    operation_head(o, ".")
+}
+
+/// An operation and its body, as one text: what a review compares.
+pub fn operation_text(o: &Operation) -> Result<String> {
+    if o.cases.is_empty() {
+        return Ok(operation_line(o));
+    }
+    let mut s = operation_head(o, ":");
+    for c in &o.cases {
+        s.push_str(&format!("\n  - {}", case_text(&o.id, c)?));
+    }
+    Ok(s)
+}
+
+/// `0 if the value is less than 0`, `refuses otherwise`.
+fn case_text(element: &str, c: &Case) -> Result<String> {
+    let result = match &c.result {
+        Some(v) => value(element, v, 0)?,
+        None => "refuses".to_string(),
+    };
+    Ok(match &c.condition {
+        Some(g) => format!("{result} if {}", condition(element, g)?),
+        None => format!("{result} otherwise"),
+    })
+}
+
+fn operation_head(o: &Operation, end: &str) -> String {
     let mut s = format!("Operation {}", words(&o.name));
     if !o.params.is_empty() {
         let ps: Vec<String> = o
@@ -330,7 +370,7 @@ pub fn operation_line(o: &Operation) -> String {
     if o.refuses {
         s.push_str(" or refuses");
     }
-    s.push('.');
+    s.push_str(end);
     s
 }
 
@@ -734,7 +774,7 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
             &o.id,
             &o.id,
             ElementKind::Operation,
-            operation_line(o),
+            operation_text(o)?,
             &o.description,
         );
     }

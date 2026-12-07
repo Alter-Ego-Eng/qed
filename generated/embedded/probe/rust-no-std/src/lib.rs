@@ -124,6 +124,32 @@ pub trait Library {
     fn celsius(&self, raw: i32) -> i32;
 }
 
+/// An open or shorted sensor reads near the ends of the ADC's range.
+///
+/// Model element `classify`, a library operation: the gate proved that its
+/// body meets the contract, so its results are not checked again.
+fn classify(raw: i32) -> Status {
+    if (50..=4000).contains(&raw) {
+        Status::Stable
+    } else {
+        Status::Faulty
+    }
+}
+
+/// How far a reading is from the nearer fault limit.
+///
+/// Model element `faultMargin`, a library operation: the gate proved that its
+/// body meets the contract, so its results are not checked again.
+fn fault_margin(raw: i32) -> i32 {
+    if !(50..=4000).contains(&raw) {
+        0
+    } else if raw < 2050 {
+        raw - 50
+    } else {
+        4000 - raw
+    }
+}
+
 /// The states of Reading Probe.
 ///
 /// Model element `Probe.Reading`.
@@ -143,6 +169,7 @@ pub struct Probe {
     filtered: u16,
     temperature: i8,
     status: Status,
+    margin: u16,
     reading: ProbeReading,
 }
 
@@ -158,6 +185,7 @@ impl Probe {
             filtered: 0,
             temperature: 0,
             status: Status::Measuring,
+            margin: 0,
             reading: ProbeReading::Sampling,
         };
         if probe.rules_hold() {
@@ -197,6 +225,14 @@ impl Probe {
         self.status
     }
 
+    /// How far the last filtered reading was from a fault limit.
+    ///
+    /// From 0 to 2000.
+    #[must_use]
+    pub fn margin(&self) -> u16 {
+        self.margin
+    }
+
     /// The current state of `Reading`.
     #[must_use]
     pub fn reading(&self) -> ProbeReading {
@@ -208,6 +244,7 @@ impl Probe {
     pub fn rules_hold(&self) -> bool {
         let filtered = i32::from(self.filtered);
         let temperature = i32::from(self.temperature);
+        let margin = i32::from(self.margin);
         let mut holds = true;
         // Probe.samples: from 0 to 4095
         holds &= self.samples.ints().all(|x| x <= 4095);
@@ -215,6 +252,8 @@ impl Probe {
         holds &= filtered <= 4095;
         // Probe.temperature: from negative 40 to 125
         holds &= (-40..=125).contains(&temperature);
+        // Probe.margin: from 0 to 2000
+        holds &= margin <= 2000;
         holds
     }
 
@@ -285,35 +324,6 @@ impl Probe {
         self.commit(next)
     }
 
-    /// The event `convert`.
-    ///
-    /// - `Probe.Reading[Converting->Sampling on convert]`
-    ///
-    /// # Errors
-    ///
-    /// The object is unchanged, and the event refused with:
-    /// - `Refusal::NotAllowed` in a state without a transition on it;
-    /// - `Refusal::RuleBroken` if its result would break a rule.
-    pub fn convert(&mut self, library: &impl Library) -> Result<(), Refusal> {
-        let filtered = i32::from(self.filtered);
-        let mut next = *self;
-        if self.reading == ProbeReading::Converting {
-            // Probe.Reading[Converting->Sampling on convert]
-            next.status = Status::Stable;
-            let celsius_result = library.celsius(filtered);
-            // The contract of celsius: from negative 40 to 125.
-            if !(-40..=125).contains(&celsius_result) {
-                return Err(Refusal::RuleBroken);
-            }
-            next.temperature = fit(celsius_result)?;
-            next.reading = ProbeReading::Sampling;
-        } else {
-            // Probe.Reading: convert is not allowed in this state
-            return Err(Refusal::NotAllowed);
-        }
-        self.commit(next)
-    }
-
     /// The event `fail`.
     ///
     /// - `Probe.Reading[Filtering->Sampling on fail]`
@@ -332,6 +342,37 @@ impl Probe {
             next.reading = ProbeReading::Sampling;
         } else {
             // Probe.Reading: fail is not allowed in this state
+            return Err(Refusal::NotAllowed);
+        }
+        self.commit(next)
+    }
+
+    /// The event `convert`.
+    ///
+    /// - `Probe.Reading[Converting->Sampling on convert]`
+    ///
+    /// # Errors
+    ///
+    /// The object is unchanged, and the event refused with:
+    /// - `Refusal::NotAllowed` in a state without a transition on it;
+    /// - `Refusal::RuleBroken` if its result would break a rule.
+    pub fn convert(&mut self, library: &impl Library) -> Result<(), Refusal> {
+        let filtered = i32::from(self.filtered);
+        let mut next = *self;
+        if self.reading == ProbeReading::Converting {
+            // Probe.Reading[Converting->Sampling on convert]
+            next.status = classify(filtered);
+            let fault_margin_result = fault_margin(filtered);
+            next.margin = fit(fault_margin_result)?;
+            let celsius_result = library.celsius(filtered);
+            // The contract of celsius: from negative 40 to 125.
+            if !(-40..=125).contains(&celsius_result) {
+                return Err(Refusal::RuleBroken);
+            }
+            next.temperature = fit(celsius_result)?;
+            next.reading = ProbeReading::Sampling;
+        } else {
+            // Probe.Reading: convert is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
         self.commit(next)

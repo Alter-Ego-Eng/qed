@@ -1,0 +1,14 @@
+Patch for Qed, version 1.
+
+Add:
+  An Operation has:
+    - cases: list of Case
+      > The body of a library operation, proved to meet the contract: the
+      > first case whose condition holds decides. A bridge has none.
+  A Case has:
+  > One case of an operation's body (`- 0 if the value is less than 0`,
+  > `- refuses if the raw is greater than 4000`, `- the value otherwise`).
+    - condition: optional Expr
+      > When the case applies; none for the last case, `otherwise`.
+    - result: optional Expr
+      > The value the operation gives; none when it refuses.

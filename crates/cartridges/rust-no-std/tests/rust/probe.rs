@@ -1,6 +1,7 @@
 //! Behaviour of the generated `no_std` temperature probe
-//! (model/domain/probe.tuml): its operations are bridges, implemented here
-//! by a test library, as an integrator binds them to real libraries.
+//! (model/domain/probe.tuml): two operations are bridges, implemented here
+//! by a test library, as an integrator binds them to real libraries; two are
+//! library operations, generated from the model.
 //! Hand-written: it checks the generated crate against the model, with the
 //! same scenarios as the embedded C test.
 //! Run by scripts/check-embedded.sh as an integration test of the crate.
@@ -59,6 +60,7 @@ fn initial_values() {
     assert_eq!(p.reading(), R::Sampling);
     assert_eq!(p.samples(), []);
     assert_eq!((p.filtered(), p.temperature(), p.status()), (0, 0, Status::Measuring));
+    assert_eq!(p.margin(), 0);
 }
 
 #[test]
@@ -73,6 +75,20 @@ fn samples_are_filtered_then_converted() {
     p.convert(&Board).unwrap();
     assert_eq!(p.reading(), R::Sampling);
     assert_eq!((p.temperature(), p.status()), (42, Status::Stable));
+    assert_eq!(p.margin(), 1997);
+}
+
+#[test]
+fn library_operations_detect_a_faulty_sensor() {
+    let mut p = ready([3000, 3990, 3990, 3990, 4095]);
+    p.filter(&Board).unwrap();
+    p.convert(&Board).unwrap();
+    assert_eq!((p.status(), p.margin()), (Status::Stable, 10));
+    let mut p = ready([0, 4, 9, 2000, 7]);
+    p.filter(&Board).unwrap();
+    assert_eq!(p.filtered(), 7);
+    p.convert(&Board).unwrap();
+    assert_eq!((p.status(), p.margin(), p.temperature()), (Status::Faulty, 0, -40));
 }
 
 #[test]

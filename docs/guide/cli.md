@@ -17,7 +17,7 @@
 | `qed lower MODEL --profile NAME [--format json\|markdown]` | [Lower](lowering.md) a model for `profiles/NAME.toml`. The model gate runs first and the platform gate runs on the result; the platform-specific model is printed only if both pass |
 | `qed render MODEL` | Print the [documentation page](review.md) of a model: Markdown with a class diagram, state diagrams and every description |
 | `qed diff OLD NEW [--json]` | Print the [review page](review.md) of a change: each changed element in the language, and diagrams before and after with changes highlighted. `--json` lists the changes for tools |
-| `qed context MODEL.tuml [--detail structure\|summary\|full]` | Print the model as an LLM should see it: `structure` drops descriptions, `summary` keeps the first sentence of each, `full` (the default) keeps them whole. The output is still a valid model |
+| `qed context MODEL.tuml [--detail structure\|summary\|full]` | Print the model as an LLM should see it: `structure` drops descriptions, `summary` keeps the first sentence of each, `full` (the default) keeps them whole. Below `full`, library operations show only their contracts, not their bodies. The output is still a valid model |
 | `qed grammar model\|patch [--format ebnf\|gbnf\|lark] [--vocabulary MODEL.tuml]` | Print the grammar for grammar-constrained decoding. With a vocabulary, the targets of a patch must be the model's names |
 | `qed schema [--platform]` | Print the JSON Schema of the IR, or of the platform-specific model |
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |

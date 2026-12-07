@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-library/before.tuml",
+  "change": "Add library models to the action language (roadmap step 11c): an operation may have a body, written as cases in the action language: each case gives a value or refuses, when its condition holds or otherwise, the first that holds deciding. Such an operation is proved in Lean to meet its contract.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Qed, version 1.\n\nAdd:\n  An Operation has:\n    - cases: list of Case\n      > The body of a library operation, proved to meet the contract: the\n      > first case whose condition holds decides. A bridge has none.\n  A Case has:\n  > One case of an operation's body (`- 0 if the value is less than 0`,\n  > `- refuses if the raw is greater than 4000`, `- the value otherwise`).\n    - condition: optional Expr\n      > When the case applies; none for the last case, `otherwise`.\n    - result: optional Expr\n      > The value the operation gives; none when it refuses.\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

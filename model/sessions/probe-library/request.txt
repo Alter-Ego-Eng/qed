@@ -1,0 +1,1 @@
+Detect an open or shorted sensor: a filtered reading below 50 or above 4000 means the probe is faulty. Keep how far the last reading was from the nearer fault limit, and compute both in the model, as library operations, when converting.

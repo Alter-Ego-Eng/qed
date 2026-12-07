@@ -163,6 +163,33 @@ fn operation(o: &Operation, target: &Target) -> Result<OperationView, CartridgeE
     })
 }
 
+/// The scope of a library operation's body, as a class without attributes:
+/// expressions in it see only the operation's parameters.
+pub fn body_class(op: &Operation) -> Class {
+    Class {
+        id: op.id.clone(),
+        name: op.name.clone(),
+        r#abstract: false,
+        superclass: None,
+        attrs: Vec::new(),
+        invariants: Vec::new(),
+        statemachine: None,
+        description: None,
+    }
+}
+
+/// Whether the model calls an operation: library operations are generated
+/// only then (an unused function is a warning on every target).
+pub fn is_called(model: &Model, op: &str) -> bool {
+    model
+        .classes
+        .iter()
+        .filter_map(|c| c.statemachine.as_ref())
+        .flat_map(|sm| &sm.transitions)
+        .flat_map(|t| &t.calls)
+        .any(|c| c.operation == op)
+}
+
 /// The operations of a model for a fixed-size target, with the kinds of
 /// their parameters and results.
 pub fn bridges<'a>(model: &'a Model, target: &Target) -> Result<Vec<Bridge<'a>>, CartridgeError> {

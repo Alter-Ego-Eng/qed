@@ -1,0 +1,1 @@
+Add library models to the action language (roadmap step 11c): an operation may have a body, written as cases in the action language: each case gives a value or refuses, when its condition holds or otherwise, the first that holds deciding. Such an operation is proved in Lean to meet its contract.

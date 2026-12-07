@@ -344,6 +344,9 @@ pub struct Operation {
     /// Whether it may give no result; a call must then refuse the event.
     pub refuses: bool,
     pub description: Option<String>,
+    /// The body of a library operation, proved to meet the contract: the
+    /// first case whose condition holds decides. A bridge has none.
+    pub cases: Vec<Case>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -355,4 +358,15 @@ pub struct Call {
     /// The call says `or refuse`: if the operation refuses, so does the
     /// event.
     pub refuse: bool,
+}
+
+/// One case of an operation's body (`- 0 if the value is less than 0`,
+/// `- refuses if the raw is greater than 4000`, `- the value otherwise`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Case {
+    /// When the case applies; none for the last case, `otherwise`.
+    pub condition: Option<Expr>,
+    /// The value the operation gives; none when it refuses.
+    pub result: Option<Expr>,
 }
