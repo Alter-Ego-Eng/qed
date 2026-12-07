@@ -31,12 +31,12 @@ static int32_t sampler_readings_sum(const sampler_t *self)
 /* whether every value of Sampler.readings meets the condition. */
 static bool sampler_for_each_2(const sampler_t *self)
 {
-    bool all = true;
-    for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U) && all; position++) {
+    bool every = true;
+    for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U) && every; position++) {
         const int32_t reading = (int32_t)self->readings[position];
-        all = (reading <= (int32_t)self->limit);
+        every = (reading <= (int32_t)self->limit);
     }
-    return all;
+    return every;
 }
 
 bool sampler_rules_hold(const sampler_t *self)
@@ -93,7 +93,8 @@ sampler_status_t sampler_sample(sampler_t *self, int32_t value)
     } else if ((value < 0) || (value > 1000)) {
         status = SAMPLER_OUT_OF_RANGE;
     } else {
-        sampler_t next = *self;
+        sampler_t next;
+        next = *self;
         if ((self->sampling == SAMPLER_SAMPLING_COLLECTING)
             && ((int32_t)self->readings_count < 7)) {
             /* Sampler.Sampling[Collecting->Collecting on sample] */
@@ -148,7 +149,8 @@ sampler_status_t sampler_check(sampler_t *self)
     if (self == NULL) {
         status = SAMPLER_INVALID_ARGUMENT;
     } else {
-        sampler_t next = *self;
+        sampler_t next;
+        next = *self;
         if ((self->sampling == SAMPLER_SAMPLING_FULL) && (sampler_exists_1(self))) {
             /* Sampler.Sampling[Full->Alarmed on check] */
             next.level = LEVEL_ALARM;
@@ -184,7 +186,8 @@ sampler_status_t sampler_reset(sampler_t *self)
     if (self == NULL) {
         status = SAMPLER_INVALID_ARGUMENT;
     } else {
-        sampler_t next = *self;
+        sampler_t next;
+        next = *self;
         if ((self->sampling == SAMPLER_SAMPLING_FULL)) {
             /* Sampler.Sampling[Full->Collecting on reset] */
             next.total = 0U;

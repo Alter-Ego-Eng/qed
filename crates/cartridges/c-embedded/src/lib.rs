@@ -56,7 +56,9 @@ impl Cartridge for CEmbedded {
 }
 
 /// Names a generated function uses for itself: parameters must not hide them.
-const LOCALS: &[&str] = &["self", "next", "status", "position", "found", "sum"];
+const LOCALS: &[&str] = &[
+    "self", "next", "status", "position", "found", "every", "sum",
+];
 
 /// A name as a C identifier, escaped if it is a reserved word of
 /// `model/targets/c.tuml`.
@@ -770,10 +772,14 @@ impl<'a> Gen<'a> {
             ));
         }
         let m = c.machine.unwrap();
-        s.push_str(&format!(
-            "    }} else {{\n        {}_t next = *self;\n",
-            c.prefix
-        ));
+        // With arrays, assigned rather than initialised: cppcheck takes the
+        // initialiser for a partial array initialisation (rule 9.3).
+        let copy = if c.fields.iter().any(|f| f.capacity.is_some()) {
+            format!("{}_t next;\n        next = *self;", c.prefix)
+        } else {
+            format!("{}_t next = *self;", c.prefix)
+        };
+        s.push_str(&format!("    }} else {{\n        {copy}\n"));
         let mut first = true;
         let mut handled = BTreeSet::new();
         let mut guarded_only: Vec<&str> = Vec::new();
@@ -1103,7 +1109,9 @@ impl<'a> Gen<'a> {
                 let (flag, start, cond) = if exists {
                     ("found", "false", "!found")
                 } else {
-                    ("all", "true", "all")
+                    // Not `all`: cppcheck reads `al` as a literal with an
+                    // `l` suffix (MISRA C:2012 rule 7.3).
+                    ("every", "true", "every")
                 };
                 let what = if exists {
                     format!("whether some value of {} meets the condition", f.attr.id)
