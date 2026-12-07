@@ -418,6 +418,16 @@ fn check(file: &str, format: Format) -> Result<()> {
             let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
             return report(&run_target_gate(&target)?, &Sources::default(), format);
         }
+        let problems = tuml::problems(&text);
+        if problems.len() > 1 {
+            // Every syntax error at once (the parser resumes at the next
+            // declaration).
+            for e in &problems {
+                eprintln!("qed: {file}: {e}");
+            }
+            eprintln!("qed: {} syntax errors", problems.len());
+            return Err(Rejected.into());
+        }
         let (model, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
         let sources = Sources {
             model: Some((file, &text)),

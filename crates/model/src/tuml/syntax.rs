@@ -222,16 +222,68 @@ pub enum Expr {
 }
 
 pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
-    Parser { tokens, i: 0 }.document()
+    Parser::new(tokens, false).document()
 }
 
 pub fn parse_patch(tokens: &[Token]) -> Result<Patch, Error> {
-    Parser { tokens, i: 0 }.patch()
+    Parser::new(tokens, false).patch()
+}
+
+/// Parse a model, recovering after an error in a declaration: every error,
+/// in order, and the document of the declarations that parse (`None` when
+/// the header itself is wrong).
+pub fn parse_recovering(tokens: &[Token]) -> (Option<Document>, Vec<Error>) {
+    let mut p = Parser::new(tokens, true);
+    match p.document() {
+        Ok(doc) => (Some(doc), p.errors),
+        Err(e) => {
+            p.errors.push(e);
+            (None, p.errors)
+        }
+    }
+}
+
+/// What may come at the end of `tokens` (the text up to a cursor): the words,
+/// symbols and kinds of names the grammar allows there, in the order the
+/// parser tries them. Empty if the parser stops before the end.
+pub fn expected_at_end(tokens: &[Token], patch: bool) -> Vec<Expected> {
+    let mut p = Parser::new(tokens, !patch);
+    let _ = if patch {
+        p.patch().map(|_| ())
+    } else {
+        p.document().map(|_| ())
+    };
+    let probes = p.probes.into_inner();
+    if probes.0 == tokens.len() - 1 {
+        probes.1
+    } else {
+        Vec::new()
+    }
+}
+
+/// Something the grammar allows at a position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expected {
+    /// A fixed word: `becomes`, `Rule`, `initially`.
+    Word(String),
+    /// A symbol: `:`, `,`, `.`, `(`, `)`, `-`.
+    Symbol(&'static str),
+    /// A name starting with a capital letter (`what`: "a class name", ...).
+    Upper(String),
+    /// A name of lowercase words (`what`: "an attribute name", ...).
+    Name(String),
+    /// The end of the text.
+    End,
 }
 
 struct Parser<'t> {
     tokens: &'t [Token],
     i: usize,
+    /// The furthest token index probed, and what was tried there.
+    probes: std::cell::RefCell<(usize, Vec<Expected>)>,
+    /// Recover after an error in a declaration (models only).
+    recover: bool,
+    errors: Vec<Error>,
 }
 
 fn describe(tok: &Tok) -> String {
@@ -259,6 +311,41 @@ fn is_name_word(w: &str) -> bool {
 }
 
 impl<'t> Parser<'t> {
+    fn new(tokens: &'t [Token], recover: bool) -> Self {
+        Parser {
+            tokens,
+            i: 0,
+            probes: std::cell::RefCell::new((0, Vec::new())),
+            recover,
+            errors: Vec::new(),
+        }
+    }
+    /// Note that `e` was tried at token `index`.
+    fn probe(&self, index: usize, e: Expected) {
+        let index = index.min(self.tokens.len() - 1);
+        let mut p = self.probes.borrow_mut();
+        if index > p.0 {
+            *p = (index, Vec::new());
+        }
+        if index == p.0 && !p.1.contains(&e) {
+            p.1.push(e);
+        }
+    }
+    /// Whether the next token is `t` (a symbol or the end).
+    fn at(&self, t: &Tok) -> bool {
+        let e = match t {
+            Tok::Colon => Expected::Symbol(":"),
+            Tok::Comma => Expected::Symbol(","),
+            Tok::Period => Expected::Symbol("."),
+            Tok::LParen => Expected::Symbol("("),
+            Tok::RParen => Expected::Symbol(")"),
+            Tok::Dash => Expected::Symbol("-"),
+            Tok::Eof => Expected::End,
+            _ => return self.peek() == t,
+        };
+        self.probe(self.i, e);
+        self.peek() == t
+    }
     fn peek(&self) -> &Tok {
         &self.tokens[self.i].tok
     }
@@ -276,9 +363,11 @@ impl<'t> Parser<'t> {
         t
     }
     fn is_word(&self, w: &str) -> bool {
+        self.probe(self.i, Expected::Word(w.to_string()));
         matches!(self.peek(), Tok::Word(x) if x == w)
     }
     fn is_word_at(&self, k: usize, w: &str) -> bool {
+        self.probe(self.i + k, Expected::Word(w.to_string()));
         matches!(self.peek_at(k), Tok::Word(x) if x == w)
     }
     fn eat_word(&mut self, w: &str) -> bool {
@@ -289,18 +378,30 @@ impl<'t> Parser<'t> {
         yes
     }
     fn error<T>(&self, expected: &str) -> Result<T, Error> {
+        Err(self.error_value(expected))
+    }
+    /// The error at the current token, with what was expected there.
+    fn error_value(&self, expected: &str) -> Error {
+        let mut e = self.error_text(expected);
+        let probes = self.probes.borrow();
+        if probes.0 == self.i {
+            e.expected = probes.1.clone();
+        }
+        e
+    }
+    fn error_text(&self, expected: &str) -> Error {
         if matches!(self.peek(), Tok::Description(_)) {
-            return Err(Error::at(
+            return Error::at(
                 self.pos(),
                 format!(
                     "expected {expected}, found a description: a description (\">\") goes right after the line of the element it describes (for a rule, after its condition)"
                 ),
-            ));
+            );
         }
-        Err(Error::at(
+        Error::at(
             self.pos(),
             format!("expected {expected}, found {}", describe(self.peek())),
-        ))
+        )
     }
     fn word(&mut self, w: &str) -> Result<(), Error> {
         if self.eat_word(w) {
@@ -310,7 +411,7 @@ impl<'t> Parser<'t> {
         }
     }
     fn punct(&mut self, t: Tok) -> Result<(), Error> {
-        if *self.peek() == t {
+        if self.at(&t) {
             self.bump();
             Ok(())
         } else {
@@ -318,6 +419,7 @@ impl<'t> Parser<'t> {
         }
     }
     fn upper(&mut self, what: &str) -> Result<Ident, Error> {
+        self.probe(self.i, Expected::Upper(what.to_string()));
         let pos = self.pos();
         match self.peek().clone() {
             Tok::Word(w) if is_upper(&w) => {
@@ -328,6 +430,7 @@ impl<'t> Parser<'t> {
         }
     }
     fn name(&mut self, what: &str) -> Result<Name, Error> {
+        self.probe(self.i, Expected::Name(what.to_string()));
         let pos = self.pos();
         let mut words = Vec::new();
         while let Tok::Word(w) = self.peek() {
@@ -377,8 +480,25 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Period)?;
         let description = self.description();
         let mut decls = Vec::new();
-        while *self.peek() != Tok::Eof {
-            decls.push(self.declaration()?);
+        loop {
+            // Notes what may start a declaration, for completion.
+            let _ = self.starts_declaration();
+            if self.at(&Tok::Eof) {
+                break;
+            }
+            match self.declaration() {
+                Ok(d) => decls.push(d),
+                Err(e) if self.recover => {
+                    self.errors.push(e);
+                    if *self.peek() == Tok::Eof {
+                        // Nothing left to resume at (and what the end
+                        // allows stays as the error found it).
+                        break;
+                    }
+                    self.skip_declaration();
+                }
+                Err(e) => return Err(e),
+            }
         }
         Ok(Document {
             name,
@@ -386,6 +506,19 @@ impl<'t> Parser<'t> {
             description,
             decls,
         })
+    }
+
+    /// Skip to the next declaration: a word at the start of a line, after at
+    /// least one token.
+    fn skip_declaration(&mut self) {
+        let start = self.i;
+        while *self.peek() != Tok::Eof {
+            let t = &self.tokens[self.i];
+            if self.i > start && t.pos.column == 1 && matches!(t.tok, Tok::Word(_)) {
+                break;
+            }
+            self.bump();
+        }
     }
 
     fn version(&mut self, after: &Ident) -> Result<i64, Error> {
@@ -407,12 +540,9 @@ impl<'t> Parser<'t> {
         self.word("version")?;
         let version = self.version(&model)?;
         self.punct(Tok::Period)?;
-        let mut ops = Vec::new();
-        while *self.peek() != Tok::Eof {
+        let mut ops = vec![self.operation()?];
+        while !self.at(&Tok::Eof) {
             ops.push(self.operation()?);
-        }
-        if ops.is_empty() {
-            return self.error("\"Add:\", \"Replace:\" or \"Remove\"");
         }
         Ok(Patch {
             model,
@@ -462,7 +592,7 @@ impl<'t> Parser<'t> {
             loop {
                 self.punct(Tok::Dash)?;
                 items.push(self.machine_item()?);
-                if *self.peek() != Tok::Dash {
+                if !self.at(&Tok::Dash) {
                     break;
                 }
             }
@@ -479,7 +609,7 @@ impl<'t> Parser<'t> {
         loop {
             self.punct(Tok::Dash)?;
             items.push(self.type_item()?);
-            if *self.peek() != Tok::Dash {
+            if !self.at(&Tok::Dash) {
                 break;
             }
         }
@@ -572,9 +702,9 @@ impl<'t> Parser<'t> {
             self.punct(Tok::Colon)?;
             let mut description = self.description();
             let mut literals = Vec::new();
-            if *self.peek() == Tok::Dash {
+            if self.at(&Tok::Dash) {
                 // Long form: one value per line, each with an optional description.
-                while *self.peek() == Tok::Dash {
+                while self.at(&Tok::Dash) {
                     self.bump();
                     let name = self.upper("an enumeration value")?;
                     literals.push(LiteralDecl {
@@ -591,7 +721,7 @@ impl<'t> Parser<'t> {
                         name: self.upper("an enumeration value")?,
                         description: None,
                     });
-                    if *self.peek() != Tok::Comma {
+                    if !self.at(&Tok::Comma) {
                         break;
                     }
                     self.bump();
@@ -642,7 +772,7 @@ impl<'t> Parser<'t> {
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
             let range = self.range()?;
-            let initial = if *self.peek() == Tok::Comma && self.is_word_at(1, "initially") {
+            let initial = if self.at(&Tok::Comma) && self.is_word_at(1, "initially") {
                 self.bump();
                 self.bump();
                 Some(self.factor()?)
@@ -657,7 +787,7 @@ impl<'t> Parser<'t> {
                 initial,
                 description,
             });
-            if *self.peek() != Tok::Dash {
+            if !self.at(&Tok::Dash) {
                 return Ok(attrs);
             }
         }
@@ -731,6 +861,10 @@ impl<'t> Parser<'t> {
     }
 
     fn type_name(&mut self) -> Result<Ident, Error> {
+        for w in ["text", "integer", "decimal", "boolean", "identifier"] {
+            self.probe(self.i, Expected::Word(w.into()));
+        }
+        self.probe(self.i, Expected::Upper("a type name".into()));
         let pos = self.pos();
         match self.peek().clone() {
             Tok::Word(w)
@@ -794,14 +928,13 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Colon)?;
         let description = self.description();
         let mut states = Vec::new();
-        if full || (*self.peek() == Tok::Dash && self.is_word_at(1, "states")) {
+        if full || (self.at(&Tok::Dash) && self.is_word_at(1, "states")) {
             self.punct(Tok::Dash)?;
             self.word("states")?;
             self.punct(Tok::Colon)?;
-            if *self.peek() == Tok::Dash {
+            if self.at(&Tok::Dash) {
                 // Long form: one state per line, each with an optional description.
-                while *self.peek() == Tok::Dash
-                    && matches!(self.peek_at(1), Tok::Word(w) if is_upper(w))
+                while self.at(&Tok::Dash) && matches!(self.peek_at(1), Tok::Word(w) if is_upper(w))
                 {
                     self.bump();
                     let mut s = self.state()?;
@@ -810,14 +943,14 @@ impl<'t> Parser<'t> {
                 }
             } else {
                 states.push(self.state()?);
-                while *self.peek() == Tok::Comma {
+                while self.at(&Tok::Comma) {
                     self.bump();
                     states.push(self.state()?);
                 }
             }
         }
         let mut transitions = Vec::new();
-        while *self.peek() == Tok::Dash {
+        while self.at(&Tok::Dash) {
             transitions.push(self.transition()?);
         }
         Ok(Decl::StateMachine {
@@ -832,7 +965,7 @@ impl<'t> Parser<'t> {
     fn state(&mut self) -> Result<StateDecl, Error> {
         let name = self.upper("a state name")?;
         let (mut initial, mut is_final) = (false, false);
-        if *self.peek() == Tok::LParen {
+        if self.at(&Tok::LParen) {
             self.bump();
             if self.eat_word("initial") {
                 initial = true;
@@ -884,7 +1017,7 @@ impl<'t> Parser<'t> {
             None
         };
         let mut effects = Vec::new();
-        if *self.peek() == Tok::Comma && self.is_word_at(1, "then") {
+        if self.at(&Tok::Comma) && self.is_word_at(1, "then") {
             self.bump();
             self.bump();
             loop {
@@ -916,7 +1049,7 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Colon)?;
         let description = self.description();
         let mut ends = Vec::new();
-        while *self.peek() == Tok::Dash {
+        while self.at(&Tok::Dash) {
             self.bump();
             let end_name = self.name("an association end name")?;
             self.punct(Tok::Colon)?;
@@ -972,7 +1105,7 @@ impl<'t> Parser<'t> {
             self.punct(Tok::RParen)?;
             return Ok(Expr::Not(Box::new(e)));
         }
-        if *self.peek() == Tok::LParen && !self.paren_group_is_value() {
+        if self.at(&Tok::LParen) && !self.paren_group_is_value() {
             self.bump();
             let e = self.condition()?;
             self.punct(Tok::RParen)?;
@@ -1081,7 +1214,7 @@ impl<'t> Parser<'t> {
                 self.punct(Tok::RParen)?;
                 Ok(e)
             }
-            Tok::Word(w) => match w.as_str() {
+            Tok::Word(w) => match self.note_value_words(&w) {
                 "true" | "false" => {
                     self.bump();
                     Ok(Expr::Bool(w == "true"))
@@ -1097,7 +1230,19 @@ impl<'t> Parser<'t> {
                 _ if is_upper(&w) => Ok(Expr::Upper(self.upper("an enumeration value")?)),
                 _ => self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")"),
             },
-            _ => self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")"),
+            _ => {
+                self.note_value_words("");
+                self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")")
+            }
         }
+    }
+
+    /// Notes the words that may start a value, for completion; returns `w`.
+    fn note_value_words<'w>(&self, w: &'w str) -> &'w str {
+        for v in ["the", "true", "false", "negative"] {
+            self.probe(self.i, Expected::Word(v.into()));
+        }
+        self.probe(self.i, Expected::Upper("an enumeration value".into()));
+        w
     }
 }

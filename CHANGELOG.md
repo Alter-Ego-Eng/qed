@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Parser error recovery and expected sets: syntax errors carry what the
+  grammar allows at their position (recorded from the parser's own probes at
+  the furthest token, so they are exact); the parser resumes at the next
+  declaration and `qed check` reports every syntax error at once;
+  `tuml::problems` and `tuml::expected_at` (completion at a cursor) for
+  editors.
 - `model review` workflow: on a pull request that changes a model, one
   comment (updated on each push, also in the job summary) with the review of
   each changed model, sentences and Mermaid diagrams before and after

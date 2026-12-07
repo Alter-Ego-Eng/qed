@@ -18,6 +18,7 @@ use std::fmt;
 
 pub use lexer::Pos;
 pub use locate::SourceMap;
+pub use syntax::Expected;
 
 use crate::ir::Model;
 
@@ -26,6 +27,9 @@ use crate::ir::Model;
 pub struct Error {
     pub pos: Pos,
     pub message: String,
+    /// For a syntax error: what the grammar allows at `pos` (for completion
+    /// and repair); empty otherwise.
+    pub expected: Vec<Expected>,
 }
 
 impl Error {
@@ -33,6 +37,7 @@ impl Error {
         Self {
             pos,
             message: message.into(),
+            expected: Vec::new(),
         }
     }
 }
@@ -51,6 +56,45 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// Every problem of a model text, for an editor: all syntax errors (the
+/// parser resumes at the next declaration), or, if there is none, the first
+/// name that does not resolve. Empty when the text parses.
+pub fn problems(text: &str) -> Vec<Error> {
+    let tokens = match lexer::tokenize(text) {
+        Ok(t) => t,
+        Err(e) => return vec![e],
+    };
+    match syntax::parse_recovering(&tokens) {
+        (Some(doc), errors) if errors.is_empty() => {
+            resolve::resolve(&doc).err().into_iter().collect()
+        }
+        (_, errors) => errors,
+    }
+}
+
+/// What the grammar allows at a cursor (1-based line and column) in a model
+/// or a patch: the text before the cursor is parsed, without the word being
+/// typed. Kinds of names (`Expected::Upper`, `Expected::Name`) are filled in by
+/// the caller from the model.
+pub fn expected_at(text: &str, line: u32, column: u32, patch: bool) -> Vec<Expected> {
+    let mut end = 0;
+    for (n, l) in text.split_inclusive('\n').enumerate() {
+        if n + 1 == line as usize {
+            end += l
+                .char_indices()
+                .nth(column.saturating_sub(1) as usize)
+                .map_or(l.trim_end_matches('\n').len(), |(i, _)| i);
+            break;
+        }
+        end += l.len();
+    }
+    let before = text[..end].trim_end_matches(|c: char| c.is_alphanumeric() || c == '_');
+    match lexer::tokenize_in(before, patch) {
+        Ok(tokens) => syntax::expected_at_end(&tokens, patch),
+        Err(_) => Vec::new(),
+    }
+}
 
 /// Parse `.tuml` text into the canonical IR.
 pub fn parse(text: &str) -> Result<Model, Error> {

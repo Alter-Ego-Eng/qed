@@ -240,6 +240,16 @@ Association Places:
   - orders: list of Order
 ```
 
+## Errors and completion
+
+The parser never backtracks, so at every point it knows exactly which words,
+symbols and kinds of names may come next. Error messages name them
+(`expected "becomes", found "turns"`), and after an error in a declaration
+the parser resumes at the next line that starts at column 1, so `qed check`
+reports every syntax error at once. Editors use the same knowledge for
+completion: `qed_model::tuml::expected_at` gives what may be written at a
+cursor, and `qed_model::tuml::problems` every problem of a text.
+
 ## Planned extensions
 
 These come from the research ([design report](../research/llm-model-driven-generation.md)):
