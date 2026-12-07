@@ -1,0 +1,8 @@
+# Target profile: embedded firmware in C11, written with MISRA C:2012 in mind.
+# No platform model: no database, no network, no heap. Each class becomes a
+# fixed-size structure with fixed-width integers chosen from the model's
+# ranges; each event becomes a function that returns a status code.
+# The gate proves every effect keeps its value in range and that no
+# calculation overflows 32-bit integers.
+name = "embedded"
+cartridges = ["c-embedded"]

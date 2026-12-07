@@ -95,6 +95,17 @@
         "id": {
           "type": "string"
         },
+        "initial": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of a new object (`initially 0`): a literal of the\nattribute's type."
+        },
         "kind": {
           "$ref": "#/$defs/AttrKind"
         },
@@ -103,6 +114,16 @@
         },
         "name": {
           "type": "string"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "type": {
           "$ref": "#/$defs/TypeRef"
@@ -518,6 +539,17 @@
         "name": {
           "type": "string"
         },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Checked when the event arrives: a value outside is refused."
+        },
         "type": {
           "$ref": "#/$defs/TypeRef"
         }
@@ -537,6 +569,25 @@
         "Id"
       ],
       "type": "string"
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical\ntargets need them to choose fixed-width types, and the gate proves that\neffects keep values within them.",
+      "properties": {
+        "max": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
     },
     "State": {
       "additionalProperties": false,

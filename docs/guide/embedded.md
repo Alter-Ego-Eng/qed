@@ -1,0 +1,137 @@
+# Embedded targets
+
+qed is meant first for engineering where safety comes first: firmware,
+hardware, systems. The `embedded` profile turns a model into C11 for a
+microcontroller, written with MISRA C:2012 in mind. There is no database, no
+network and no heap. The example is an infusion pump controller,
+`model/domain/pump.tuml`.
+
+```sh
+qed check model/domain/pump.tuml
+qed gen embedded --model model/domain/pump.tuml
+# writes generated/embedded/pump/c-embedded/pump.h and pump.c
+```
+
+## Ranges make the model precise
+
+Every integer of an embedded model has a range, and every value has an
+initial value:
+
+```tuml
+Model Pump, version 1.
+
+An Alarm is one of: None, Occlusion, AirInLine.
+
+A Pump has:
+  - rate: integer from 0 to 1200, initially 0
+  - remaining: integer from 0 to 5000, initially 0
+  - delivered: integer from 0 to 5000, initially 0
+  - alarm: Alarm, initially None
+  - alarm count: integer from 0 to 9, initially 0
+
+Rule "never more than programmed" for a Pump:
+  the delivered plus the remaining is at most 5000.
+
+State machine Therapy for a Pump:
+  - states: Idle (initial), Programmed, Running, Done
+  - on program with new rate (integer from 1 to 1200) and volume (integer from 1 to 5000), Idle becomes Programmed, then set the rate to the new rate and set the remaining to the volume and set the delivered to 0
+  - on start, Programmed becomes Running
+  - on tick with dose (integer from 1 to 100), Running becomes Running if the remaining is greater than 100 and the delivered is at most 4900, then set the remaining to the remaining minus the dose and set the delivered to the delivered plus the dose
+  - on tick with dose (integer from 1 to 100), Running becomes Done if the remaining is at most 100 and the delivered is at most 4900, then set the delivered to the delivered plus the remaining and set the remaining to 0
+```
+
+## The gate proves the ranges hold
+
+For every `set ... to ...` of a ranged attribute, the gate computes the
+interval of the value from the ranges of what it reads. It narrows those
+ranges by the comparisons with a number in the transition's `if` condition
+(joined with `and`), then checks that the interval lies within the
+attribute's range. It also checks that every intermediate result fits 32-bit
+integers. Since initial values are checked too, the ranges are invariants:
+no sequence of events can take a value out of its range.
+
+The first draft of the pump had `if the remaining is greater than 100` only,
+and the gate refused it:
+
+```text
+model/domain/pump.tuml:31:3: error[R.EffectRange] Pump.Therapy[Running->Running on tick]:
+  the delivered may become anything from 1 to 5100, outside its range (from 0 to 5000)
+  hint: add a condition such as "if the ... is less than ...", or narrow the range of a parameter
+```
+
+The rule "never more than programmed" says that the delivered volume plus the
+remaining one is at most 5000. But the interval analysis does not use rules
+(they relate two values; intervals hold one at a time), so it cannot show that
+`the delivered plus the dose` stays within 5000. Writing the condition
+explicitly, `and the delivered is at most 4900`, makes the reasoning visible
+to the reviewer and to the gate alike.
+
+The rules (`R.RangeType`, `R.RangeEmpty`, `R.InitialType`, `R.InitialRange`,
+`R.EffectRange`, `R.Overflow`) are listed in
+[Diagnostics](../reference/diagnostics.md). Their soundness is proved in
+`lean/Qed/Gate/Ranges.lean`, against an evaluator of expressions: interval
+arithmetic (including multiplication of signed intervals) and the facts drawn
+from a true condition are proved correct.
+
+## The generated C
+
+For each class, `pump.h` declares:
+
+- a structure with fixed-width types chosen from the ranges: `uint8_t` for
+  `0..9`, `uint16_t` for `0..5000`, `int8_t` for `negative 40 to 100`, and so on;
+- `pump_init`, which sets the initial values;
+- `pump_rules_hold`, which checks the ranges and rules;
+- one function per event, returning a status: `PUMP_OK`, `PUMP_OUT_OF_RANGE`,
+  `PUMP_NOT_ALLOWED`, `PUMP_REFUSED`, `PUMP_RULE_BROKEN` or
+  `PUMP_INVALID_ARGUMENT`.
+
+```c
+pump_t pump;
+if (pump_init(&pump) == PUMP_OK && pump_program(&pump, 600, 250) == PUMP_OK) {
+    (void)pump_start(&pump);
+}
+```
+
+An event works on a copy of the object. Its effects read the values from before
+the event, the rules are checked on the copy, and the object changes only if
+they hold. Each branch carries the id of the transition it implements, for
+traceability from requirement to code:
+
+```c
+if ((self->therapy == PUMP_THERAPY_RUNNING)
+    && (((int32_t)self->remaining > 100) && ((int32_t)self->delivered <= 4900))) {
+    /* Pump.Therapy[Running->Running on tick] */
+    const int32_t remaining_value = (int32_t)self->remaining - dose;
+    next.remaining = (uint16_t)remaining_value;
+```
+
+Every calculation is done in `int32_t`, which the gate proved cannot overflow,
+and cast back to the storage type, which the gate proved lossless.
+
+What the cartridge cannot generate safely, it refuses with the element at
+fault: an integer without a range, a value without an initial value, a
+decimal (use an integer in tenths or hundredths), text, references,
+associations and class hierarchies.
+
+## Checks
+
+`scripts/check-embedded.sh`, run in CI:
+
+- the C compiles with `gcc -std=c11 -Wall -Wextra -Wpedantic -Wconversion
+  -Wsign-conversion -Wshadow -Wcast-qual -Wstrict-prototypes
+  -Wmissing-prototypes -Wundef -Werror`;
+- a hand-written test program (`crates/cartridges/c-embedded/tests/c/pump_test.c`)
+  checks the behaviour against the model: ranges, refusals, rollback, the whole
+  infusion and the alarm limit;
+- the MISRA C:2012 checker of cppcheck reports nothing beyond the deviations
+  below.
+
+### MISRA C:2012 deviations
+
+| Rule | Category | Reason |
+| --- | --- | --- |
+| 8.7 | advisory | The functions are the API of a library, called by the application, so they have external linkage. |
+
+cppcheck checks a subset of MISRA C. A certified project still needs a
+qualified checker and its own deviation records; qed's part is to make the
+generated code regular enough that this is routine.

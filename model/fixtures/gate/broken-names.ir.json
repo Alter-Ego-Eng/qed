@@ -35,12 +35,14 @@
         {
           "description": null,
           "id": "Customer.name",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "full_name",
+          "range": null,
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -50,12 +52,14 @@
         {
           "description": null,
           "id": "Customer.email",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "email",
+          "range": null,
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -76,12 +80,14 @@
         {
           "description": null,
           "id": "Order.total",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "total",
+          "range": null,
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -91,12 +97,14 @@
         {
           "description": null,
           "id": "Order.itemCount",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "itemCount",
+          "range": null,
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -106,12 +114,14 @@
         {
           "description": null,
           "id": "Order.paidAmount",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "paidAmount",
+          "range": null,
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -121,12 +131,14 @@
         {
           "description": null,
           "id": "Order.currency",
+          "initial": null,
           "kind": "Value",
           "multiplicity": {
             "lower": 1,
             "upper": 1
           },
           "name": "currency",
+          "range": null,
           "type": {
             "EnumTypeRef": {
               "target": "Currency"
@@ -240,6 +252,7 @@
               "params": [
                 {
                   "name": "amount",
+                  "range": null,
                   "type": {
                     "PrimTypeRef": {
                       "prim": "Decimal"

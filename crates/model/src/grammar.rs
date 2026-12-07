@@ -166,7 +166,30 @@ fn common_rules() -> Vec<(&'static str, G)> {
         ("attributes", plus(r("attribute"))),
         (
             "attribute",
-            seq(vec![lit("-"), r("name"), lit(":"), r("type"), d()]),
+            seq(vec![
+                lit("-"),
+                r("name"),
+                lit(":"),
+                r("type"),
+                opt(r("range")),
+                opt(seq(vec![lit(","), lit("initially"), r("literal")])),
+                d(),
+            ]),
+        ),
+        (
+            "range",
+            seq(vec![lit("from"), r("bound"), lit("to"), r("bound")]),
+        ),
+        ("bound", seq(vec![opt(lit("negative")), r("NUMBER")])),
+        (
+            "literal",
+            alt(vec![
+                r("bound"),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                r("UPPER"),
+            ]),
         ),
         (
             "type",
@@ -279,7 +302,13 @@ fn common_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "parameter",
-            seq(vec![r("name"), lit("("), r("typename"), lit(")")]),
+            seq(vec![
+                r("name"),
+                lit("("),
+                r("typename"),
+                opt(r("range")),
+                lit(")"),
+            ]),
         ),
         (
             "effect",

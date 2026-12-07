@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use qed_cartridge_api::rust::{self, Scope, Ty};
 use qed_cartridge_api::{CartridgeError, doc};
 use qed_model::ir::{
-    AttrKind, Attribute, Class, Expr, Invariant, Model, Parameter, PrimType, StateMachine,
+    AttrKind, Attribute, Class, Expr, Invariant, Model, Parameter, PrimType, Range, StateMachine,
     Transition, TypeRef,
 };
 use qed_model::psm::{Column, Platform, SqlType, Table};
@@ -206,6 +206,15 @@ impl<'a> View<'a> {
             if let Some(m) = machine {
                 for t in &m.transitions {
                     match events.iter_mut().find(|e| e.name == t.event.name) {
+                        Some(e) if e.params != t.event.params.as_slice() => {
+                            return Err(unsupported(
+                                &t.id,
+                                format!(
+                                    "the event `{}` has other parameters (or ranges) in another transition",
+                                    e.name
+                                ),
+                            ));
+                        }
                         Some(e) => e.transitions.push(t),
                         None => events.push(Event {
                             name: t.event.name.clone(),
@@ -338,6 +347,76 @@ impl Scope for ClassScope<'_, '_> {
     }
 }
 
+/// A number as the model writes it: `negative 40`.
+fn num(v: i64) -> String {
+    if v < 0 {
+        format!("negative {}", v.unsigned_abs())
+    } else {
+        v.to_string()
+    }
+}
+
+/// `(0..=1200)`, the Rust form of a range.
+fn range_expr(r: &Range) -> String {
+    format!("({}..={})", r.min, r.max)
+}
+
+/// The message of a value outside its range.
+fn range_message(name: &str, r: &Range) -> String {
+    format!(
+        "the {} must be from {} to {}",
+        tuml_words(name),
+        num(r.min),
+        num(r.max)
+    )
+}
+
+fn tuml_words(name: &str) -> String {
+    let mut s = String::new();
+    for c in name.chars() {
+        if c.is_uppercase() {
+            s.push(' ');
+            s.extend(c.to_lowercase());
+        } else {
+            s.push(c);
+        }
+    }
+    s
+}
+
+/// The initial value of a field, as Rust, and whether building it calls a
+/// function (then it is built lazily).
+fn initial_value(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    f: &Field<'_>,
+) -> Result<Option<(String, bool)>, CartridgeError> {
+    let Some(attr) = f.attr else { return Ok(None) };
+    let Some(e) = &attr.initial else {
+        return Ok(None);
+    };
+    let scope = ClassScope {
+        view,
+        class: c,
+        params: &[],
+    };
+    let (mut value, ty) = rust::expr(&attr.id, e, &scope)?;
+    let (_, target) = prim_type(view.model, &attr.r#type)
+        .ok_or_else(|| unsupported(&attr.id, "only values have initial values"))?;
+    let mut call = matches!(ty, Ty::Decimal | Ty::Text);
+    if target == Ty::Decimal && ty == Ty::Int {
+        value = format!("Decimal::from({value})");
+        call = true;
+    }
+    if ty == Ty::Text {
+        value = format!("{value}.to_string()");
+    }
+    if f.column.nullable {
+        value = format!("Some({value})");
+    }
+    Ok(Some((value, call)))
+}
+
 fn uses_param(e: &Expr, name: &str) -> bool {
     match e {
         Expr::ParamRef { name: n } => n == name,
@@ -409,6 +488,7 @@ fn gen_enum(e: &EnumView) -> String {
 }
 
 fn gen_struct(c: &ClassView<'_>) -> String {
+    let has_initial = |f: &Field<'_>| f.attr.is_some_and(|a| a.initial.is_some());
     let mut s = String::from("\n");
     s.push_str(&doc_of(&c.class.description, 0));
     s.push_str("#[derive(Debug, Clone, PartialEq, Serialize)]\n");
@@ -427,6 +507,16 @@ fn gen_struct(c: &ClassView<'_>) -> String {
         if empty { "" } else { "\n" }
     ));
     for f in c.editable() {
+        if has_initial(f) {
+            // Absent: the initial value of the model.
+            if f.column.nullable {
+                s.push_str("    #[serde(default, deserialize_with = \"present\")]\n");
+            } else {
+                s.push_str("    #[serde(default)]\n");
+            }
+            s.push_str(&format!("    pub {}: Option<{}>,\n", f.ident, f.ty));
+            continue;
+        }
         if f.column.nullable {
             s.push_str("    #[serde(default)]\n");
         }
@@ -530,7 +620,13 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
                     })?;
                 format!("{}: {en}::{}", f.ident, rust::pascal(&initial.name))
             }
-            Role::Plain => format!("{}: new.{}", f.ident, f.ident),
+            Role::Plain => match initial_value(view, c, f)? {
+                Some((value, false)) => format!("{0}: new.{0}.unwrap_or({value})", f.ident),
+                Some((value, true)) => {
+                    format!("{0}: new.{0}.unwrap_or_else(|| {value})", f.ident)
+                }
+                None => format!("{}: new.{}", f.ident, f.ident),
+            },
         });
     }
     s.push_str(&format!(
@@ -566,10 +662,42 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
     // violations
     s.push_str("\n    /// The rules of the model that do not hold for this object.\n");
     s.push_str("    pub fn violations(&self) -> Vec<Violation> {\n");
-    if c.rules.is_empty() {
+    let ranged: Vec<(&Field<'_>, &Attribute, &Range)> = c
+        .fields
+        .iter()
+        .filter_map(|f| {
+            let a = f.attr?;
+            Some((f, a, a.range.as_ref()?))
+        })
+        .collect();
+    if c.rules.is_empty() && ranged.is_empty() {
         s.push_str("        Vec::new()\n    }\n");
     } else {
         s.push_str("        let mut violations = Vec::new();\n");
+        for (f, a, r) in &ranged {
+            let cond = if f.column.nullable {
+                format!(
+                    "self.{}.is_some_and(|v| !{}.contains(&v))",
+                    f.ident,
+                    range_expr(r)
+                )
+            } else {
+                format!("!{}.contains(&self.{})", range_expr(r), f.ident)
+            };
+            s.push_str(&format!("        if {cond} {{\n"));
+            let call = layout::list(
+                12,
+                "violations.push(Violation::rule(",
+                &[
+                    rust::string(&a.id),
+                    rust::string(&range_message(&a.name, r)),
+                ],
+                "));",
+                // The whole `Violation::rule(..)` is the argument of `push`.
+                CALL - "Violation::rule()".len(),
+            );
+            s.push_str(&format!("            {call}\n        }}\n"));
+        }
         let scope = ClassScope {
             view,
             class: c,
@@ -579,7 +707,7 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
             let (cond, _) = rust::expr(&r.id, &r.expr, &scope)?;
             let text =
                 qed_model::tuml::rule_condition(r).map_err(|e| unsupported(&r.id, e.message))?;
-            let message = format!("rule \"{}\": {}", r.name, text);
+            let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
             let holds = format!("let holds = {cond};");
             if 8 + holds.len() <= layout::WIDTH {
                 s.push_str(&format!("        {holds}\n"));
@@ -592,7 +720,8 @@ fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError
                 "violations.push(Violation::rule(",
                 &[rust::string(&r.id), rust::string(&message)],
                 "));",
-                CALL,
+                // The whole `Violation::rule(..)` is the argument of `push`.
+                CALL - "Violation::rule()".len(),
             );
             s.push_str(&format!("            {call}\n        }}\n"));
         }
@@ -629,10 +758,11 @@ fn gen_event(
     for p in e.params {
         let (ty, _) = prim_type(view.model, &p.r#type)
             .ok_or_else(|| unsupported(&m.id, format!("parameter {} has a class type", p.name)))?;
-        let used = e.transitions.iter().any(|t| {
-            t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
-                || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
-        });
+        let used = p.range.is_some()
+            || e.transitions.iter().any(|t| {
+                t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
+                    || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
+            });
         let name = rust::ident(&rust::snake(&p.name));
         params.push(if used {
             format!("{name}: {ty}")
@@ -647,6 +777,26 @@ fn gen_event(
         &params,
         " -> Result<(), Refusal>",
     ));
+    // Parameters outside their ranges are refused before anything else.
+    for p in e.params {
+        let Some(r) = &p.range else { continue };
+        let name = rust::ident(&rust::snake(&p.name));
+        s.push_str(&format!(
+            "        if !{}.contains(&{name}) {{\n",
+            range_expr(r)
+        ));
+        let call = layout::list(
+            12,
+            "return refuse(",
+            &[
+                rust::string(&e.transitions[0].id),
+                rust::string(&range_message(&p.name, r)),
+            ],
+            ");",
+            CALL,
+        );
+        s.push_str(&format!("            {call}\n        }}\n"));
+    }
     s.push_str(&format!("        match self.{state} {{\n"));
     let scope = ClassScope {
         view,
@@ -893,10 +1043,20 @@ pub fn model_rs(view: &View<'_>) -> Result<String, CartridgeError> {
             })
         })
     });
-    if view.classes.iter().any(|c| !c.rules.is_empty()) {
+    let any_range = view.classes.iter().any(|c| {
+        c.fields
+            .iter()
+            .any(|f| f.attr.is_some_and(|a| a.range.is_some()))
+    });
+    let any_param_range = view.classes.iter().any(|c| {
+        c.events
+            .iter()
+            .any(|e| e.params.iter().any(|p| p.range.is_some()))
+    });
+    if any_range || view.classes.iter().any(|c| !c.rules.is_empty()) {
         s.push_str(RULE);
     }
-    if any_condition {
+    if any_condition || any_param_range {
         s.push_str(CONDITION);
     }
     if any_not_allowed {

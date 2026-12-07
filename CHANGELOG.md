@@ -78,6 +78,36 @@ versions follow [Semantic Versioning](https://semver.org/).
 
   Model text is escaped for Mermaid and Markdown. Committed example pages
   live in `model/review/`, and CI renders every diagram with mermaid-cli.
+- Integer ranges and initial values in the language:
+  `- rate: integer from 0 to 1200, initially 0`, and ranges on event
+  parameters (`with dose (integer from 1 to 100)`). New metamodel element
+  `Range`; `Attribute` gains `range` and `initial`, `Parameter` gains `range`
+  (IR JSON: new fields, `null` when absent). Grammar exports updated.
+- Lean range rules with soundness proofs (`Qed.Gate.Ranges`): `R.RangeType`,
+  `R.RangeEmpty`, `R.InitialType`, `R.InitialRange`, `R.EffectRange` (every
+  effect keeps a ranged attribute within its range, using the ranges of what
+  it reads and the comparisons of the transition's condition) and
+  `R.Overflow` (no intermediate result leaves 32-bit integers). They are
+  stated over an evaluator of expressions; interval arithmetic, including
+  signed multiplication, is proved correct. The gate now has 22 rules.
+- `embedded` profile and `c-embedded` cartridge: C11 for microcontrollers,
+  written with MISRA C:2012 in mind: fixed-width types chosen from the ranges,
+  no heap, status codes, transactional events, traceability comments with
+  model ids. Unsafe models (integers without ranges, values without initial
+  values, decimals, text, references) are refused with the element at fault.
+  Profiles without a `[deployment]` section generate from the checked model
+  alone (`generated/<profile>/<model>/<cartridge>/`).
+- Example model `model/domain/pump.tuml`: an infusion pump controller, with
+  its generated C committed and a hand-written C behaviour test. CI compiles
+  it with strict warnings, runs the test and the cppcheck MISRA checker
+  (`scripts/check-embedded.sh`).
+- The `rust-axum` cartridge honours ranges and initial values: out-of-range
+  values break a rule (`422`), out-of-range parameters refuse the event, and
+  absent fields of a new object take their initial values.
+
+### Changed
+- Rule names in generated messages are written in the model's words
+  (`rule "non negative total"`).
 - Gate rule `S.Identifier`: every name in the IR is an identifier (16 rules).
 - Reference library notes (`docs/research/library.md`,
   `docs/research/notes/executable_uml_and_standards.md`).

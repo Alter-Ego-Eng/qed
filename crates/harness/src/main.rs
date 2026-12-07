@@ -229,6 +229,26 @@ fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) 
                 sync_files(&files, std::path::Path::new(output), check, &mut stale)?;
             }
         }
+    } else if p.deployment.is_none() {
+        // A target without a platform model (embedded firmware): the
+        // cartridges work on the checked domain model alone.
+        let Some(model_path) = model else {
+            return Err(format!(
+                "profile `{profile}` generates from a domain model: add --model FILE"
+            )
+            .into());
+        };
+        let model = gate_checked(model_path)?;
+        let base = match out {
+            Some(dir) => std::path::PathBuf::from(dir),
+            None => std::path::Path::new("generated")
+                .join(profile)
+                .join(qed_cartridge_api::rust::snake(&model.name)),
+        };
+        for id in &p.cartridges {
+            let files = run_cartridge(id, &model, profile, None, &p.cartridges)?;
+            sync_files(&files, &base.join(id), check, &mut stale)?;
+        }
     } else {
         let Some(model_path) = model else {
             return Err(
@@ -423,12 +443,9 @@ fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
     Ok(())
 }
 
-/// Run the gate on a model, lower it for a profile, and run the platform gate
-/// on the result. Diagnostics are printed when a gate rejects.
-fn lower_checked(
-    file: &str,
-    profile: &qed_mda::Profile,
-) -> Result<(Model, qed_model::psm::Platform)> {
+/// Read a model and run the gate on it. Diagnostics are printed, and an
+/// error returned, when the gate rejects it.
+fn gate_checked(file: &str) -> Result<Model> {
     let text = std::fs::read_to_string(file)?;
     let (model, map) = if file.ends_with(".tuml") {
         let (m, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
@@ -438,7 +455,7 @@ fn lower_checked(
     };
     let diagnostics = run_gate(&model)?;
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
-        eprintln!("qed: the model does not pass the gate, so it is not lowered");
+        eprintln!("qed: the model does not pass the gate, so nothing is generated from it");
         let sources = Sources {
             model: Some((file, &text)),
             patch: None,
@@ -446,6 +463,16 @@ fn lower_checked(
         };
         report(&diagnostics, &sources, Format::Text)?;
     }
+    Ok(model)
+}
+
+/// Run the gate on a model, lower it for a profile, and run the platform gate
+/// on the result. Diagnostics are printed when a gate rejects.
+fn lower_checked(
+    file: &str,
+    profile: &qed_mda::Profile,
+) -> Result<(Model, qed_model::psm::Platform)> {
+    let model = gate_checked(file)?;
     let platform = qed_mda::lower(&model, profile).map_err(|e| format!("{file}: {e}"))?;
     // The platform gate checks the result independently of the lowering:
     // a profile cannot weaken security by design without being stopped.

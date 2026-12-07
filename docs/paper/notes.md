@@ -71,6 +71,11 @@ that qed can fill:
 | 2026-12-07 | The PSM is a self-hosted metamodel (`psm.tuml`); lowering is Rust, but its result is checked by a Lean platform gate (auth, secrets, TLS, keys, routes, replicas) | Security by design must be verified on the output, not trusted from the transformation; a profile cannot weaken it silently |
 | 2026-12-07 | Objects with a state machine get event operations and no delete | A life cycle ends in a final state; deleting would bypass it |
 | 2026-12-07 | qed is stricter than UML on conflicting transitions (UML 2.5.1 §14.2.3.9.3 leaves the choice open) | Generated code must not depend on an arbitrary choice |
+| 2026-12-07 | Priority on safety-critical engineering (embedded, hardware, systems) over more web stacks | qed's audience; the value of a proved gate is highest where failures are dangerous |
+| 2026-12-07 | Integer ranges in the language (`from 0 to 1200`, `initially 0`), proved by the gate: effects stay in range under the condition's facts; no 32-bit overflow | Fixed-width types and MISRA need bounds; proving them on the model removes a class of run-time faults before code exists |
+| 2026-12-07 | Range analysis is intervals plus facts from `and`-joined comparisons with numbers; rules (relational) are not used | Simple, decidable and proved sound without Mathlib; a refusal asks the modeller to state the needed condition, which reviewers then see |
+| 2026-12-07 | Embedded C: every calculation in `int32_t`, named before the cast back (MISRA 10.8), single exit, final `else`, transactional copy, ids in comments | Regular code that a MISRA checker accepts with one documented advisory deviation; traceability from requirement to code |
+| 2026-12-07 | Cartridges refuse what they cannot generate safely (unranged integers, missing initial values, decimals on embedded) with the element at fault | Better a diagnostic at generation than undefined behaviour on the target |
 
 ## Experiments to run
 
@@ -86,4 +91,6 @@ that qed can fill:
 - platform gate: seed security defects into PSMs written by an LLM directly (no lowering) and count what the gate catches
 - context detail levels: success rate and tokens with `structure`, `summary` and `full` contexts on the same tasks
 - non-developer reading study: answer questions from the `.tuml` model and diagrams
+- range proofs: on embedded models written by an LLM, how often the gate's `R.EffectRange`/`R.Overflow` catch real overflow defects, and how many repair rounds the hint needs
+- embedded: MISRA findings and compiler warnings in qed's C versus C written directly by an LLM from the same requirements
 - review study: time and accuracy to spot a seeded defect in a qed review page versus a code diff of the generated artifacts

@@ -1,0 +1,341 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Heater.target",
+          "initial": {
+            "IntLit": {
+              "value": 20
+            }
+          },
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "target",
+          "range": {
+            "max": 5,
+            "min": 50
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Heater.label",
+          "initial": null,
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "label",
+          "range": {
+            "max": 3,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Heater.power",
+          "initial": {
+            "IntLit": {
+              "value": 150
+            }
+          },
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "power",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Heater.level",
+          "initial": {
+            "StringLit": {
+              "value": "low"
+            }
+          },
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 10,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Heater.energy",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "energy",
+          "range": {
+            "max": 2000000000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Heater.spare",
+          "initial": null,
+          "kind": "Value",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "spare",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Heater",
+      "invariants": [],
+      "name": "Heater",
+      "statemachine": {
+        "description": null,
+        "id": "Heater.Control",
+        "initial": "Heater.Control.Off",
+        "name": "Control",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Heater.Control.Off",
+            "name": "Off"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Heater.Control.On",
+            "name": "On"
+          }
+        ],
+        "transitions": [
+          {
+            "description": null,
+            "effect": [
+              {
+                "target": "Heater.power",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Heater.power"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "ParamRef": {
+                        "name": "step"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "start",
+              "params": [
+                {
+                  "name": "step",
+                  "range": {
+                    "max": 20,
+                    "min": 1
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Heater.Control[Off->On on start]",
+            "source": "Heater.Control.Off",
+            "target": "Heater.Control.On"
+          },
+          {
+            "description": null,
+            "effect": [
+              {
+                "target": "Heater.power",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Heater.power"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 10
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "target": "Heater.energy",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Heater.energy"
+                      }
+                    },
+                    "op": "Mul",
+                    "rhs": {
+                      "ParamRef": {
+                        "name": "factor"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "boost",
+              "params": [
+                {
+                  "name": "factor",
+                  "range": {
+                    "max": 2000000000,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Heater.power"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 90
+                  }
+                }
+              }
+            },
+            "id": "Heater.Control[On->On on boost]",
+            "source": "Heater.Control.On",
+            "target": "Heater.Control.On"
+          },
+          {
+            "description": null,
+            "effect": [
+              {
+                "target": "Heater.power",
+                "value": {
+                  "AttrRef": {
+                    "attr": "Heater.spare"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "drift",
+              "params": []
+            },
+            "guard": null,
+            "id": "Heater.Control[On->On on drift]",
+            "source": "Heater.Control.On",
+            "target": "Heater.Control.On"
+          },
+          {
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "halt",
+              "params": [
+                {
+                  "name": "step",
+                  "range": {
+                    "max": 1,
+                    "min": 5
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Heater.Control[On->Off on halt]",
+            "source": "Heater.Control.On",
+            "target": "Heater.Control.Off"
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "name": "Heater",
+  "version": 1
+}

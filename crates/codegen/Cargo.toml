@@ -14,3 +14,4 @@ qed-cartridge-sql-postgres.workspace = true
 qed-cartridge-rust-axum.workspace = true
 qed-cartridge-deploy-compose.workspace = true
 qed-cartridge-deploy-k8s.workspace = true
+qed-cartridge-c-embedded.workspace = true

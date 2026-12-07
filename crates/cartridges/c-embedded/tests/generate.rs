@@ -1,0 +1,166 @@
+//! The `c-embedded` cartridge: the generated C compiles without a warning
+//! under strict flags and behaves as the model says (a hand-written test
+//! program), output is deterministic, and what it cannot generate safely is
+//! refused with the element at fault.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input};
+use qed_cartridge_c_embedded::CEmbedded;
+
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."))
+}
+
+fn generate_text(text: &str) -> Result<Emitter, CartridgeError> {
+    let model = qed_model::tuml::parse(text).unwrap();
+    let mut out = Emitter::default();
+    CEmbedded.generate(
+        &Input {
+            model: &model,
+            profile: "embedded",
+            platform: None,
+            cartridges: &["c-embedded".to_string()],
+        },
+        &mut out,
+    )?;
+    Ok(out)
+}
+
+fn generate(path: &str) -> Emitter {
+    generate_text(&std::fs::read_to_string(root().join(path)).unwrap()).unwrap()
+}
+
+/// The warnings the generated code must not trigger.
+const FLAGS: &[&str] = &[
+    "-std=c11",
+    "-Wall",
+    "-Wextra",
+    "-Wpedantic",
+    "-Wconversion",
+    "-Wsign-conversion",
+    "-Wshadow",
+    "-Wcast-qual",
+    "-Wstrict-prototypes",
+    "-Wmissing-prototypes",
+    "-Wundef",
+    "-Werror",
+];
+
+fn has_gcc() -> bool {
+    Command::new("gcc").arg("--version").output().is_ok()
+}
+
+fn write_out(out: &Emitter, dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    for (name, text) in out.files() {
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("qed-c-embedded-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn pump_compiles_cleanly_and_behaves_as_modelled() {
+    if !has_gcc() {
+        eprintln!("gcc not found: skipping the C build");
+        return;
+    }
+    let dir = scratch("pump");
+    write_out(&generate("model/domain/pump.tuml"), &dir);
+    let test = root().join("crates/cartridges/c-embedded/tests/c/pump_test.c");
+    let exe = dir.join("pump_test");
+    for opt in ["-O0", "-O2"] {
+        let status = Command::new("gcc")
+            .args(FLAGS)
+            .arg(opt)
+            .arg("-I")
+            .arg(&dir)
+            .arg(dir.join("pump.c"))
+            .arg(&test)
+            .arg("-o")
+            .arg(&exe)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the generated C does not compile cleanly ({opt})"
+        );
+        let run = Command::new(&exe).output().unwrap();
+        assert!(
+            run.status.success(),
+            "the pump test fails ({opt}):\n{}",
+            String::from_utf8_lossy(&run.stdout)
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn output_is_deterministic_and_committed() {
+    let a = generate("model/domain/pump.tuml");
+    let b = generate("model/domain/pump.tuml");
+    assert_eq!(a.files(), b.files());
+    for (name, text) in a.files() {
+        let committed =
+            std::fs::read_to_string(root().join("generated/embedded/pump/c-embedded").join(name))
+                .unwrap();
+        assert_eq!(
+            &committed, text,
+            "generated/embedded/pump/c-embedded/{name} is stale: run `qed gen embedded --model model/domain/pump.tuml`"
+        );
+    }
+}
+
+#[test]
+fn storage_types_come_from_the_ranges() {
+    let out = generate_text(
+        "Model Probe, version 1.\n\nA Probe has:\n  - small: integer from 0 to 255, initially 0\n  - medium: integer from 0 to 256, initially 0\n  - signed: integer from negative 128 to 127, initially 0\n  - wide: integer from negative 40000 to 40000, initially 0\n  - huge: integer from 0 to 70000, initially 0\n  - ok: boolean, initially true\n",
+    )
+    .unwrap();
+    let h = &out.files()["probe.h"];
+    for field in [
+        "uint8_t small;",
+        "uint16_t medium;",
+        "int8_t signed_;",
+        "int32_t wide;",
+        "uint32_t huge;",
+        "bool ok;",
+    ] {
+        assert!(h.contains(field), "missing `{field}` in:\n{h}");
+    }
+}
+
+fn refused(text: &str) -> (String, String) {
+    match generate_text(text) {
+        Err(CartridgeError::Unsupported { element, reason }) => (element, reason),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn unsafe_models_are_refused_with_the_element() {
+    let head = "Model M, version 1.\n\nA Box has:\n";
+    let (e, r) = refused(&format!("{head}  - count: integer, initially 0\n"));
+    assert_eq!(e, "Box.count");
+    assert!(r.contains("needs a range"), "{r}");
+
+    let (e, r) = refused(&format!("{head}  - count: integer from 0 to 9\n"));
+    assert_eq!(e, "Box.count");
+    assert!(r.contains("initial value"), "{r}");
+
+    let (e, r) = refused(&format!("{head}  - weight: decimal, initially 0\n"));
+    assert_eq!(e, "Box.weight");
+    assert!(r.contains("decimal"), "{r}");
+
+    let (e, r) = refused(&format!(
+        "{head}  - count: integer from 0 to 9, initially 0\n\nState machine Life for a Box:\n  - states: On (initial)\n  - on add with n (integer), On becomes On, then set the count to the n\n"
+    ));
+    assert_eq!(e, "Box.Life[On->On on add]");
+    assert!(r.contains("parameter n needs a range"), "{r}");
+}

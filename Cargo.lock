@@ -64,6 +64,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qed-cartridge-c-embedded"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+]
+
+[[package]]
 name = "qed-cartridge-deploy-compose"
 version = "0.0.1"
 dependencies = [
@@ -110,6 +118,7 @@ name = "qed-codegen"
 version = "0.0.1"
 dependencies = [
  "qed-cartridge-api",
+ "qed-cartridge-c-embedded",
  "qed-cartridge-deploy-compose",
  "qed-cartridge-deploy-k8s",
  "qed-cartridge-rust-axum",

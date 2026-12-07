@@ -1,6 +1,12 @@
-# Engineering domains and profiles (planned)
+# Engineering domains and profiles
 
-qed is meant for any engineering domain. A domain is added as a **domain pack**:
+qed is meant for any engineering domain, and first for those where safety
+comes first: embedded and real-time systems, hardware, systems engineering.
+The first such target is ready: the `embedded` profile generates MISRA-oriented
+C11 from models whose integers have ranges, and the gate proves the ranges
+hold ([Embedded targets](embedded.md)).
+
+A domain is added as a **domain pack**:
 
 1. **A UML profile.** Stereotypes and tagged values on the shared metamodel,
    written in the same language. Following MARTE, the domain metamodel is defined
@@ -10,13 +16,14 @@ qed is meant for any engineering domain. A domain is added as a **domain pack**:
    They report diagnostics in the shared format.
 3. **Cartridges** that lower the model to the domain's artifacts.
 
-| Domain | Example artifacts |
-| --- | --- |
-| Software | Rust, Python, TypeScript, Java services; SQL; Docker Compose; Kubernetes |
-| Digital hardware | Verilog, VHDL; SystemVerilog assertions |
-| Systems and real time | SysML v2 textual models; timing models |
-| Electronics | Netlists for KiCad or SKiDL |
-| Civil engineering | IFC (BIM) |
+| Domain | Example artifacts | Status |
+| --- | --- | --- |
+| Embedded firmware | C11 (MISRA C:2012 oriented), fixed-width types from ranges | `embedded` profile, `c-embedded` cartridge |
+| Software | Rust services, SQL, Docker Compose, Kubernetes; Python, TypeScript, Java | Rust, PostgreSQL, Compose, Kubernetes done |
+| Digital hardware | Verilog, VHDL; SystemVerilog assertions | next: widths from ranges, rules as assertions |
+| Systems and real time | SysML v2 textual models; timing models | planned |
+| Electronics | Netlists for KiCad or SKiDL | planned |
+| Civil engineering | IFC (BIM) | planned |
 
 The research supports this design: in several domains a compact semantic model
 plus a deterministic tool beats asking an LLM for the raw artifact. See

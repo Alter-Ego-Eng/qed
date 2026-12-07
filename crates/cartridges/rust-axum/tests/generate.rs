@@ -15,6 +15,7 @@ const MODELS: &[&str] = &[
     "model/fixtures/described.tuml",
     "model/fixtures/shop-refunds.tuml",
     "model/fixtures/parts.tuml",
+    "model/domain/pump.tuml",
 ];
 
 fn generate(model_path: &str, profile: &str) -> Emitter {

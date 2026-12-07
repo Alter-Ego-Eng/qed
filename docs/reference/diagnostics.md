@@ -92,6 +92,12 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `E.GuardType` | transition | the `if` condition is a well-typed true/false condition |
 | `E.AssignTarget` | transition | `set` targets a single-valued attribute of the class |
 | `E.AssignType` | transition | the value's type fits the attribute (an integer fits a decimal) |
+| `R.RangeType` | attribute, transition (parameter) | only integers have ranges |
+| `R.RangeEmpty` | attribute, transition (parameter) | the range is not empty: `MIN ≤ MAX` |
+| `R.InitialType` | attribute | the initial value is a literal of the attribute's type, on a single-valued attribute |
+| `R.InitialRange` | attribute | an integer initial value lies within the range |
+| `R.EffectRange` | transition | every value set to a ranged attribute lies within its range, whenever the transition can happen |
+| `R.Overflow` | rule, transition | every intermediate result of a bounded calculation fits 32-bit integers |
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 
@@ -103,6 +109,17 @@ Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 - `and`, `or`, `not`: true/false.
 - `negative`: a number.
 - Only single-valued attributes (upper bound 1) can be used in expressions.
+
+Range rules (`lean/Qed/Gate/Ranges.lean`) are stated over an evaluator of
+expressions (`eval`): "whenever every ranged attribute and parameter is within
+its range and the transition's condition is true, the value set is within the
+target's range". The checker computes intervals (`bound`), narrowed by the
+comparisons with a number in the condition (`refine`); both are proved sound.
+Rules relating two values (such as `the delivered plus the remaining is at
+most 5000`) are not used to narrow intervals: write the condition the effect
+needs. A calculation that uses an integer without a range is not bounded, so
+`R.Overflow` does not apply to it; `R.EffectRange` refuses it when the target
+has a range, and the embedded cartridge refuses integers without ranges.
 
 ## Platform gate
 

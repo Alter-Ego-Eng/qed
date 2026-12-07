@@ -51,6 +51,13 @@ A Multiplicity has:
   - lower: integer
   - upper: optional integer
 
+A Range has:
+> The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
+> targets need them to choose fixed-width types, and the gate proves that
+> effects keep values within them.
+  - min: integer
+  - max: integer
+
 An Attribute has:
 > A property of a class: a value, or a reference to another class.
   - id: identifier
@@ -58,6 +65,10 @@ An Attribute has:
   - kind: AttrKind
   - type: TypeRef
   - multiplicity: Multiplicity
+  - range: optional Range
+  - initial: optional Expr
+    > The value of a new object (`initially 0`): a literal of the
+    > attribute's type.
   - description: optional text
 
 A TypeRef is abstract.
@@ -125,6 +136,8 @@ An Event has:
 A Parameter has:
   - name: text
   - type: TypeRef
+  - range: optional Range
+    > Checked when the event arrives: a value outside is refused.
 
 An Assignment has:
   - target: reference to Attribute

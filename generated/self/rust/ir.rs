@@ -104,6 +104,16 @@ pub struct Multiplicity {
     pub upper: Option<i64>,
 }
 
+/// The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
+/// targets need them to choose fixed-width types, and the gate proves that
+/// effects keep values within them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Range {
+    pub min: i64,
+    pub max: i64,
+}
+
 /// A property of a class: a value, or a reference to another class.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -113,6 +123,10 @@ pub struct Attribute {
     pub kind: AttrKind,
     pub r#type: TypeRef,
     pub multiplicity: Multiplicity,
+    pub range: Option<Range>,
+    /// The value of a new object (`initially 0`): a literal of the
+    /// attribute's type.
+    pub initial: Option<Expr>,
     pub description: Option<String>,
 }
 
@@ -201,6 +215,8 @@ pub struct Event {
 pub struct Parameter {
     pub name: String,
     pub r#type: TypeRef,
+    /// Checked when the event arrives: a value outside is refused.
+    pub range: Option<Range>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

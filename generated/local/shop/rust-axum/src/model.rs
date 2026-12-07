@@ -264,7 +264,7 @@ impl Order {
         if !holds {
             violations.push(Violation::rule(
                 "Order.nonNegativeTotal",
-                "rule \"nonNegativeTotal\": the total is at least 0",
+                "rule \"non negative total\": the total is at least 0",
             ));
         }
         violations

@@ -172,6 +172,30 @@ docker compose up --build
 total is refused with the name of your rule, and `place` is refused while
 the item count is 0. See [Generated services](../guide/services.md).
 
+## 9. Target a microcontroller
+
+The same language describes firmware. Give every integer a range and every
+value an initial value, and the `embedded` profile generates C for a
+microcontroller instead of a service:
+
+```tuml
+Model Counter, version 1.
+
+A Counter has:
+  - count: integer from 0 to 99, initially 0
+
+State machine Life for a Counter:
+  - states: Counting (initial)
+  - on add with step (integer from 1 to 9), Counting becomes Counting if the count is at most 90, then set the count to the count plus the step
+```
+
+```sh
+qed gen embedded --model counter.tuml
+```
+
+The gate proves that `count` never leaves `0..99`: try removing the `if`
+condition and read its diagnostic. See [Embedded targets](../guide/embedded.md).
+
 ## Next steps (planned)
 
 - Deploy the same model to Kubernetes with the `cloud` profile.

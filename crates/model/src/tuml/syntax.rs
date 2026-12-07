@@ -139,11 +139,29 @@ pub struct TypeSpec {
     pub ty: Ident,
 }
 
+/// `from MIN to MAX`: inclusive integer bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RangeDecl {
+    pub min: i64,
+    pub max: i64,
+    pub pos: Pos,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttrDecl {
     pub name: Name,
     pub spec: TypeSpec,
+    pub range: Option<RangeDecl>,
+    /// `initially VALUE`.
+    pub initial: Option<Expr>,
     pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParamDecl {
+    pub name: Name,
+    pub ty: Ident,
+    pub range: Option<RangeDecl>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,7 +175,7 @@ pub struct StateDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransitionDecl {
     pub event: Name,
-    pub params: Vec<(Name, Ident)>,
+    pub params: Vec<ParamDecl>,
     pub source: Ident,
     pub target: Ident,
     pub guard: Option<Expr>,
@@ -623,10 +641,20 @@ impl<'t> Parser<'t> {
             let name = self.name("an attribute name")?;
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
+            let range = self.range()?;
+            let initial = if *self.peek() == Tok::Comma && self.is_word_at(1, "initially") {
+                self.bump();
+                self.bump();
+                Some(self.factor()?)
+            } else {
+                None
+            };
             let description = self.description();
             attrs.push(AttrDecl {
                 name,
                 spec,
+                range,
+                initial,
                 description,
             });
             if *self.peek() != Tok::Dash {
@@ -649,6 +677,32 @@ impl<'t> Parser<'t> {
             Ok(Mult::OneOrMore)
         } else {
             Ok(Mult::One)
+        }
+    }
+
+    /// `from [negative] N to [negative] M`, after an integer type.
+    fn range(&mut self) -> Result<Option<RangeDecl>, Error> {
+        if !self.is_word("from") {
+            return Ok(None);
+        }
+        let pos = self.pos();
+        self.bump();
+        let min = self.bound()?;
+        self.word("to")?;
+        let max = self.bound()?;
+        Ok(Some(RangeDecl { min, max, pos }))
+    }
+
+    fn bound(&mut self) -> Result<i64, Error> {
+        let negative = self.eat_word("negative");
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Number(n) if !n.contains('.') => {
+                self.bump();
+                let v: i64 = n.parse().map_err(|_| Error::at(pos, "number too large"))?;
+                Ok(if negative { -v } else { v })
+            }
+            _ => self.error("a whole number (a bound of the range)"),
         }
     }
 
@@ -812,8 +866,9 @@ impl<'t> Parser<'t> {
                 let p = self.name("a parameter name")?;
                 self.punct(Tok::LParen)?;
                 let ty = self.type_name()?;
+                let range = self.range()?;
                 self.punct(Tok::RParen)?;
-                params.push((p, ty));
+                params.push(ParamDecl { name: p, ty, range });
                 if !self.eat_word("and") {
                     break;
                 }

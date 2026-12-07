@@ -16,7 +16,7 @@ use super::syntax::{
 use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Enum,
-    EnumLiteral, Event, Expr, Invariant, Model, Multiplicity, Parameter, PrimType, State,
+    EnumLiteral, Event, Expr, Invariant, Model, Multiplicity, Parameter, PrimType, Range, State,
     StateMachine, Transition, TypeRef, UnaryOp,
 };
 
@@ -305,6 +305,14 @@ impl Resolver {
             },
             r#type,
             multiplicity: multiplicity(*mult),
+            range: decl.range.map(|r| Range {
+                min: r.min,
+                max: r.max,
+            }),
+            initial: match &decl.initial {
+                Some(e) => Some(self.literal(e)?),
+                None => None,
+            },
             description: decl.description.clone(),
         })
     }
@@ -421,7 +429,7 @@ impl Resolver {
         for t in transitions {
             let event = self.name(&t.event)?;
             let mut params = Vec::new();
-            for (p, ty) in &t.params {
+            for syntax::ParamDecl { name: p, ty, range } in &t.params {
                 let pname = self.name(p)?;
                 if params.iter().any(|q: &Parameter| q.name == pname) {
                     return Err(Error::at(p.pos, "parameter declared twice"));
@@ -438,6 +446,10 @@ impl Resolver {
                 params.push(Parameter {
                     name: pname,
                     r#type: self.type_ref(ty)?,
+                    range: range.map(|r| Range {
+                        min: r.min,
+                        max: r.max,
+                    }),
                 });
             }
             let id = format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text);
@@ -490,6 +502,49 @@ impl Resolver {
         })
     }
 
+    fn enum_literal(&self, id: &Ident) -> Result<Expr, Error> {
+        let owners: Vec<&String> = self
+            .enums
+            .iter()
+            .filter(|(_, ls)| ls.contains(&id.text))
+            .map(|(e, _)| e)
+            .collect();
+        match owners.as_slice() {
+            [owner] => Ok(Expr::EnumLit {
+                literal: format!("{owner}.{}", id.text),
+            }),
+            [] => Err(Error::at(
+                id.pos,
+                format!("{} is not a value of any enumeration", id.text),
+            )),
+            _ => Err(Error::at(
+                id.pos,
+                format!("{} is a value of several enumerations", id.text),
+            )),
+        }
+    }
+
+    /// An initial value: a literal (a number, text, true or false, or an
+    /// enumeration value).
+    fn literal(&self, e: &syntax::Expr) -> Result<Expr, Error> {
+        use syntax::Expr as S;
+        match e {
+            S::Number(n, pos) => number(n, false, *pos),
+            S::Negative(inner) => match inner.as_ref() {
+                S::Number(n, pos) => number(n, true, *pos),
+                _ => Err(Error::at(Pos::default(), "an initial value is a literal")),
+            },
+            S::Text(s) => Ok(Expr::StringLit { value: s.clone() }),
+            S::Bool(b) => Ok(Expr::BoolLit { value: *b }),
+            S::Upper(id) => self.enum_literal(id),
+            S::The(name) => Err(Error::at(
+                name.pos,
+                "an initial value is a literal, such as 0, \"text\", true or an enumeration value",
+            )),
+            _ => Err(Error::at(Pos::default(), "an initial value is a literal")),
+        }
+    }
+
     fn expr(&self, scope: &Scope<'_>, e: &syntax::Expr) -> Result<Expr, Error> {
         use syntax::Expr as S;
         Ok(match e {
@@ -503,31 +558,7 @@ impl Resolver {
             },
             S::Text(s) => Expr::StringLit { value: s.clone() },
             S::Bool(b) => Expr::BoolLit { value: *b },
-            S::Upper(id) => {
-                let owners: Vec<&String> = self
-                    .enums
-                    .iter()
-                    .filter(|(_, ls)| ls.contains(&id.text))
-                    .map(|(e, _)| e)
-                    .collect();
-                match owners.as_slice() {
-                    [owner] => Expr::EnumLit {
-                        literal: format!("{owner}.{}", id.text),
-                    },
-                    [] => {
-                        return Err(Error::at(
-                            id.pos,
-                            format!("{} is not a value of any enumeration", id.text),
-                        ));
-                    }
-                    _ => {
-                        return Err(Error::at(
-                            id.pos,
-                            format!("{} is a value of several enumerations", id.text),
-                        ));
-                    }
-                }
-            }
+            S::Upper(id) => self.enum_literal(id)?,
             S::The(name) => {
                 let n = self.name(name)?;
                 if scope.params.iter().any(|p| p.name == n) {

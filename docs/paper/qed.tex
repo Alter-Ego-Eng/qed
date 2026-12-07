@@ -277,7 +277,7 @@ with the Lark export and checks that out-of-vocabulary targets are rejected.
 
 The gate is a Lean~4 program that decodes the canonical IR and returns a list
 of diagnostics. It is organised in four rule families: names, structure, state
-machines and expression typing, with 16 rules in all. Each family has three
+machines, expression typing and integer ranges, with 22 rules in all. Each family has three
 parts:
 \begin{itemize}
   \item a \textbf{specification} \texttt{Spec m : Prop} over the model;
@@ -315,6 +315,24 @@ infers types with a function \texttt{infer}, proved sound by structural
 induction: \texttt{infer $\Gamma$ e = some $\tau$ $\to$ HasType $\Gamma$ e $\tau$}. Every rule and every
 transition guard must have type true/false, and every assignment must be
 type-compatible with a single-valued attribute.
+
+\paragraph{Ranges.} Integers can carry inclusive ranges
+(\emph{rate: integer from 0 to 1200, initially 0}), as can event parameters.
+The specification is semantic: for an evaluator \texttt{eval} of expressions,
+whenever every ranged attribute and parameter lies within its range and the
+transition's condition evaluates to true, every value assigned to a ranged
+attribute lies within its range, and every intermediate arithmetic result fits
+32-bit integers. Together with checked initial values, this makes ranges
+invariants of every reachable state. The checker is an interval analysis:
+\texttt{bound} computes an interval per expression (multiplication of signed
+intervals takes the extremes of the four corner products), and \texttt{refine}
+narrows the ranges by the comparisons with a number in an
+\texttt{and}-joined condition. Both are proved sound by structural induction,
+the non-linear step by a case split on signs, without Mathlib. Rules relating
+two values are deliberately not used as facts: a refusal then asks the modeller
+to state the condition the effect needs, which makes the argument visible in
+review. The embedded C cartridge relies on these proofs to compute in
+\texttt{int32\_t} and cast back to the narrowest type that holds each range.
 
 \paragraph{Diagnostics for repair.} Each diagnostic carries the element's
 qualified identifier, a stable rule identifier, a message in the model's own

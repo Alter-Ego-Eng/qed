@@ -40,7 +40,10 @@ class         = article UPPER ( "has" ":" [ description ] attributes
                                           | "." [ description ] ) ) ;
 kind          = "abstract" | ( "a" | "an" ) [ "abstract" ] "kind" "of" UPPER ;
 attributes    = attribute { attribute } ;
-attribute     = "-" name ":" type [ description ] ;
+attribute     = "-" name ":" type [ range ] [ "," "initially" literal ] [ description ] ;
+range         = "from" bound "to" bound ;     (* inclusive; only after "integer" *)
+bound         = [ "negative" ] NUMBER ;       (* a whole number *)
+literal       = bound | STRING | "true" | "false" | UPPER ;
 type          = multiplicity [ ( "reference" | "references" ) "to" ] typename ;
                 (* "references" exactly when the multiplicity is unbounded *)
 multiplicity  = (* exactly one *)
@@ -66,7 +69,7 @@ state         = UPPER [ "(" ( "initial" [ "and" "final" ] | "final" ) ")" ] ;
 transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
                 UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
                 [ description ] ;
-parameter     = name "(" typename ")" ;
+parameter     = name "(" typename [ range ] ")" ;
 effect        = "set" "the" name "to" value ;
 
 (* An association:  Association Places: - customer: Customer - orders: list of Order *)

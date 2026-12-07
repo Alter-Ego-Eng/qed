@@ -1,0 +1,44 @@
+Model Pump, version 1.
+> An infusion pump controller: it delivers a programmed volume of medication
+> at a programmed rate, and stops on an occlusion alarm. Rates are in tenths
+> of a millilitre per hour, volumes in tenths of a millilitre.
+>
+> Every number has a range. The gate proves that no event can take a value
+> outside its range, and that no calculation overflows.
+
+An Alarm is one of: None, Occlusion, AirInLine.
+> What stopped the infusion last.
+
+A Pump has:
+  - rate: integer from 0 to 1200, initially 0
+    > The programmed rate, at most 120 ml/h.
+  - remaining: integer from 0 to 5000, initially 0
+    > The volume still to deliver, at most 500 ml.
+  - delivered: integer from 0 to 5000, initially 0
+    > The volume delivered since the infusion was programmed.
+  - alarm: Alarm, initially None
+  - alarm count: integer from 0 to 9, initially 0
+    > Alarms since the last programming; after 9 the pump must be serviced.
+
+Rule "never more than programmed" for a Pump:
+  the delivered plus the remaining is at most 5000.
+
+State machine Therapy for a Pump:
+> The life of one infusion.
+  - states: Idle (initial), Programmed, Running, Paused, Alarmed, Done, OutOfService (final)
+  - on program with new rate (integer from 1 to 1200) and volume (integer from 1 to 5000), Idle becomes Programmed, then set the rate to the new rate and set the remaining to the volume and set the delivered to 0 and set the alarm count to 0
+  - on start, Programmed becomes Running
+  - on tick with dose (integer from 1 to 100), Running becomes Running if the remaining is greater than 100 and the delivered is at most 4900, then set the remaining to the remaining minus the dose and set the delivered to the delivered plus the dose
+    > One delivery cycle. The dose is what the motor delivered.
+  - on tick with dose (integer from 1 to 100), Running becomes Done if the remaining is at most 100 and the delivered is at most 4900, then set the delivered to the delivered plus the remaining and set the remaining to 0
+    > The last cycle delivers what remains.
+  - on adjust with new rate (integer from 1 to 1200), Running becomes Running, then set the rate to the new rate
+  - on pause, Running becomes Paused
+  - on resume, Paused becomes Running
+  - on occlusion, Running becomes Alarmed if the alarm count is less than 9, then set the alarm to Occlusion and set the alarm count to the alarm count plus 1
+  - on occlusion, Running becomes OutOfService if the alarm count is at least 9, then set the alarm to Occlusion
+  - on air detected, Running becomes Alarmed if the alarm count is less than 9, then set the alarm to AirInLine and set the alarm count to the alarm count plus 1
+  - on air detected, Running becomes OutOfService if the alarm count is at least 9, then set the alarm to AirInLine
+  - on acknowledge, Alarmed becomes Paused, then set the alarm to None
+  - on stop, Paused becomes Idle, then set the rate to 0 and set the remaining to 0
+  - on finish, Done becomes Idle, then set the rate to 0

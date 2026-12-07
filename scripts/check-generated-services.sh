@@ -9,7 +9,8 @@ work=$(mktemp -d)
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
 status=0
 for model in model/domain/shop.tuml model/fixtures/described.tuml \
-             model/fixtures/shop-refunds.tuml model/fixtures/parts.tuml; do
+             model/fixtures/shop-refunds.tuml model/fixtures/parts.tuml \
+             model/domain/pump.tuml; do
   for profile in local cloud; do
     out=$work/$(basename "$model" .tuml)-$profile
     "$qed" gen "$profile" --model "$model" --out "$out" >/dev/null

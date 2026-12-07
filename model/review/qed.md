@@ -76,6 +76,10 @@ classDiagram
     lower: integer
     upper: optional integer
   }
+  class Range {
+    min: integer
+    max: integer
+  }
   class Attribute {
     id: identifier
     name: text
@@ -170,6 +174,8 @@ classDiagram
   Class *-- "0..1" StateMachine : statemachine
   Attribute *-- "1" TypeRef : type
   Attribute *-- "1" Multiplicity : multiplicity
+  Attribute *-- "0..1" Range : range
+  Attribute *-- "0..1" Expr : initial
   TypeRef <|-- PrimTypeRef
   TypeRef <|-- EnumTypeRef
   EnumTypeRef --> "1" Enum : target
@@ -189,6 +195,7 @@ classDiagram
   Transition *-- "*" Assignment : effect
   Event *-- "*" Parameter : params
   Parameter *-- "1" TypeRef : type
+  Parameter *-- "0..1" Range : range
   Assignment --> "1" Attribute : target
   Assignment *-- "1" Expr : value
   Expr <|-- BoolLit
@@ -206,6 +213,7 @@ classDiagram
   Binary *-- "1" Expr : lhs
   Binary *-- "1" Expr : rhs
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
+  click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
   click TypeRef href "#typeref" "The type of an attribute or parameter."
   click StateMachine href "#statemachine" "The behaviour of a class: states and the events that move between them."
@@ -332,6 +340,19 @@ Attributes:
 - **lower**: integer
 - **upper**: optional integer
 
+## Range
+
+*Class.*
+
+The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
+targets need them to choose fixed-width types, and the gate proves that
+effects keep values within them.
+
+Attributes:
+
+- **min**: integer
+- **max**: integer
+
 ## Attribute
 
 *Class.*
@@ -341,10 +362,22 @@ A property of a class: a value, or a reference to another class.
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **kind**: AttrKind
+
 - **type**: TypeRef
+
 - **multiplicity**: Multiplicity
+
+- **range**: optional Range
+
+- **initial**: optional Expr
+
+  The value of a new object (`initially 0`): a literal of the
+  attribute's type.
+
 - **description**: optional text
 
 ## TypeRef
@@ -484,7 +517,12 @@ Attributes:
 Attributes:
 
 - **name**: text
+
 - **type**: TypeRef
+
+- **range**: optional Range
+
+  Checked when the event arrives: a value outside is refused.
 
 ## Assignment
 

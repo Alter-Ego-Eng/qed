@@ -1,0 +1,72 @@
+[
+  {
+    "element": "Heater.target",
+    "hint": "write the smaller bound first",
+    "message": "the range of the target (from 50 to 5) is empty",
+    "rule": "R.RangeEmpty",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.label",
+    "hint": "only integers have ranges: remove it, or make the type integer",
+    "message": "the label has a range but is not an integer",
+    "rule": "R.RangeType",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.Control[On->Off on halt]",
+    "hint": "write the smaller bound first",
+    "message": "the range of the parameter step (from 5 to 1) is empty",
+    "rule": "R.RangeEmpty",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.target",
+    "hint": "choose an initial value within the range",
+    "message": "the initial value of the target is outside its range (from 50 to 5)",
+    "rule": "R.InitialRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.power",
+    "hint": "choose an initial value within the range",
+    "message": "the initial value of the power is outside its range (from 0 to 100)",
+    "rule": "R.InitialRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.level",
+    "hint": "use a value of type integer",
+    "message": "the initial value of the level has type text, not integer",
+    "rule": "R.InitialType",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.Control[Off->On on start]",
+    "hint": "add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter",
+    "message": "the power may become anything from 1 to 120, outside its range (from 0 to 100)",
+    "rule": "R.EffectRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.Control[On->On on boost]",
+    "hint": "add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter",
+    "message": "the energy may become anything from 0 to 4000000000000000000, outside its range (from 0 to 2000000000)",
+    "rule": "R.EffectRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.Control[On->On on drift]",
+    "hint": "give a range to every integer attribute and parameter the value uses",
+    "message": "cannot show that the power stays within its range (from 0 to 100): the value uses a number without a range",
+    "rule": "R.EffectRange",
+    "severity": "Error"
+  },
+  {
+    "element": "Heater.Control[On->On on boost]",
+    "hint": "narrow the ranges of the values it uses, or split the calculation",
+    "message": "a calculation may reach 0 to 4000000000000000000, beyond 32-bit integers (from negative 2147483648 to 2147483647)",
+    "rule": "R.Overflow",
+    "severity": "Error"
+  }
+]

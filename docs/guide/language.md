@@ -137,6 +137,34 @@ An Author has:
 
 Built-in types: `text`, `integer`, `decimal`, `boolean`, `identifier`.
 
+### Ranges and initial values
+
+An integer can have a **range**, and any value an **initial value**:
+
+```tuml
+Model Heater, version 1.
+
+A Mode is one of: Off, Eco, Comfort.
+
+A Heater has:
+  - target: integer from 5 to 30, initially 20
+  - offset: integer from negative 5 to 5, initially 0
+  - mode: Mode, initially Off
+  - locked: boolean, initially false
+```
+
+- `from MIN to MAX`: both bounds included, written after `integer`. Negative
+  bounds are written `negative 5`.
+- `, initially VALUE`: a number, text in quotes, `true`, `false` or an
+  enumeration value, of the attribute's type and within its range.
+- Event parameters can have ranges too: `on set with value (integer from 5 to
+  30)`. A value outside the range is refused when the event arrives.
+
+The gate proves that the ranges hold: every `set ... to ...` keeps a ranged
+attribute within its range, using the ranges of the values it reads and the
+comparisons of the transition's `if` condition. It also proves that no
+calculation leaves 32-bit integers. See [Embedded targets](embedded.md).
+
 ## Inheritance and abstract classes
 
 ```tuml
@@ -191,9 +219,10 @@ State machine Lifecycle for an Order:
   - on cancel, Draft becomes Cancelled
 ```
 
-A transition is: `on <event> [with <parameter> (<type>) and …], <Source> becomes
-<Target> [if <condition>] [, then set the <attribute> to <value> and …]`.
-Exactly one state is `(initial)`.
+A transition is: `on <event> [with <parameter> (<type> [from MIN to MAX]) and …],
+<Source> becomes <Target> [if <condition>] [, then set the <attribute> to <value>
+and …]`. Exactly one state is `(initial)`. The effects all read the values from
+before the event.
 
 ## Associations
 
@@ -214,7 +243,7 @@ Association Places:
 ## Planned extensions
 
 These come from the research ([design report](../research/llm-model-driven-generation.md)):
-- inline constraints on attributes (`- total: decimal, at least 0`)
+- inline constraints on attributes beyond integer ranges (`- total: decimal, at least 0`)
 - grouped transitions (`Draft or Placed becomes Cancelled`)
 - navigation and quantifiers (`the name of the customer`, `every order …`)
 - packages and imports across files

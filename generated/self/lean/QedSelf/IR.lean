@@ -75,14 +75,12 @@ structure Multiplicity where
   upper : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
-/-- A property of a class: a value, or a reference to another class. -/
-structure Attribute where
-  id : Id
-  name : String
-  kind : AttrKind
-  type : TypeRef
-  multiplicity : Multiplicity
-  description : Option String
+/-- The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
+  targets need them to choose fixed-width types, and the gate proves that
+  effects keep values within them. -/
+structure Range where
+  min : Int
+  max : Int
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 /-- A side-effect-free expression of the bounded action language. -/
@@ -96,6 +94,20 @@ inductive Expr where
   | ParamRef (name : String)
   | Unary (op : UnaryOp) (operand : Expr)
   | Binary (op : BinaryOp) (lhs : Expr) (rhs : Expr)
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
+/-- A property of a class: a value, or a reference to another class. -/
+structure Attribute where
+  id : Id
+  name : String
+  kind : AttrKind
+  type : TypeRef
+  multiplicity : Multiplicity
+  range : Option Range
+  /-- The value of a new object (`initially 0`): a literal of the
+    attribute's type. -/
+  initial : Option Expr
+  description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Invariant where
@@ -115,6 +127,8 @@ structure State where
 structure Parameter where
   name : String
   type : TypeRef
+  /-- Checked when the event arrives: a value outside is refused. -/
+  range : Option Range
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 structure Event where

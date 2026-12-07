@@ -22,4 +22,8 @@ Planned:
   compiles and passes clippy (`scripts/check-generated-services.sh`)
 - end to end: the shop service runs with Docker Compose and its API behaves
   as the model says (`scripts/e2e-local.sh`)
+- embedded C: the generated code compiles under strict warnings, a hand-written
+  C program checks the pump's behaviour, and cppcheck's MISRA C:2012 checker
+  finds nothing beyond the documented deviations (`scripts/check-embedded.sh`);
+  unsafe models are refused (`crates/cartridges/c-embedded/tests`)
 - the self-hosting fixed point

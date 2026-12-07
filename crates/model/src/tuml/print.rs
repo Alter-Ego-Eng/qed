@@ -7,7 +7,7 @@ use std::fmt;
 use super::names::{last_segment, words};
 use crate::ir::{
     AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, Model, Multiplicity,
-    PrimType, State, StateMachine, Transition, TypeRef, UnaryOp,
+    PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -201,7 +201,26 @@ pub fn rule_condition(inv: &Invariant) -> Result<String> {
 
 /// An attribute line without its dash, e.g. `item count: integer`.
 fn attribute_line(a: &Attribute) -> Result<String> {
-    Ok(format!("{}: {}", words(&a.name), attr_type(a)?))
+    let mut s = format!("{}: {}", words(&a.name), attr_type(a)?);
+    if let Some(v) = &a.initial {
+        s.push_str(&format!(", initially {}", value(&a.id, v, 0)?));
+    }
+    Ok(s)
+}
+
+/// ` from 0 to 1200`, ` from negative 40 to 125`.
+fn range_text(r: &Option<Range>) -> String {
+    let bound = |v: i64| {
+        if v < 0 {
+            format!("negative {}", v.unsigned_abs())
+        } else {
+            v.to_string()
+        }
+    };
+    match r {
+        Some(r) => format!(" from {} to {}", bound(r.min), bound(r.max)),
+        None => String::new(),
+    }
 }
 
 fn mult(element: &str, m: &Multiplicity) -> Result<&'static str> {
@@ -240,7 +259,11 @@ fn attr_type(a: &Attribute) -> Result<String> {
         AttrKind::Ref if a.multiplicity.upper.is_none() => "references to ",
         AttrKind::Ref => "reference to ",
     };
-    Ok(format!("{m}{reference}{}", type_name(&a.r#type)))
+    Ok(format!(
+        "{m}{reference}{}{}",
+        type_name(&a.r#type),
+        range_text(&a.range)
+    ))
 }
 
 fn statemachine_head(c: &Class, sm: &StateMachine) -> String {
@@ -272,7 +295,14 @@ fn event_text(t: &Transition) -> String {
             .event
             .params
             .iter()
-            .map(|p| format!("{} ({})", words(&p.name), type_name(&p.r#type)))
+            .map(|p| {
+                format!(
+                    "{} ({}{})",
+                    words(&p.name),
+                    type_name(&p.r#type),
+                    range_text(&p.range)
+                )
+            })
             .collect();
         s.push_str(&format!(" with {}", ps.join(" and ")));
     }

@@ -51,10 +51,15 @@ jobs:
           python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
-      - name: Generated services and deployments are up to date (local and cloud)
+      - name: Generated code is up to date (services, deployments, embedded C)
         run: |
           target/debug/qed gen local --model model/domain/shop.tuml --check
           target/debug/qed gen cloud --model model/domain/shop.tuml --check
+          target/debug/qed gen embedded --model model/domain/pump.tuml --check
+      - name: Embedded C compiles cleanly, behaves as modelled, and passes the MISRA C checker
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends cppcheck
+          scripts/check-embedded.sh
       - name: Published IR and platform schemas are up to date
         run: |
           target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
