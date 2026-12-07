@@ -16,6 +16,11 @@ def decodeTarget (text : String) : Except String Qed.Target.Target := do
   let json ← Json.parse text
   fromJson? json
 
+/-- Decode a bounded view from canonical JSON (`qed view`). -/
+def decodeView (text : String) : Except String Qed.Bounded.View := do
+  let json ← Json.parse text
+  fromJson? json
+
 /-- Print the diagnostics as JSON; exit 1 if any is an error. -/
 def emit (diagnostics : List Diagnostic) : IO UInt32 := do
   IO.println (toJson diagnostics.toArray).compress
@@ -24,7 +29,8 @@ def emit (diagnostics : List Diagnostic) : IO UInt32 := do
 def usage : String :=
   "usage: qed-check IR.json | qed-check --roundtrip IR.json\n" ++
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
-  "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json"
+  "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
+  "       qed-check --view-roundtrip VIEW.json"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -60,6 +66,14 @@ def main (args : List String) : IO UInt32 := do
       return 2
     | .ok t =>
       IO.println (toJson t).compress
+      return 0
+  | ["--view-roundtrip", path] =>
+    match decodeView (← IO.FS.readFile path) with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode a bounded view from {path}: {err}"
+      return 2
+    | .ok v =>
+      IO.println (toJson v).compress
       return 0
   | ["--target", path] =>
     match decodeTarget (← IO.FS.readFile path) with

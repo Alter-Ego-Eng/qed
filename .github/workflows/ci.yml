@@ -72,6 +72,7 @@ jobs:
           target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
           target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
           target/debug/qed schema --target | diff - docs/reference/target.v1.schema.json
+          target/debug/qed schema --view | diff - docs/reference/view.v1.schema.json
 
   services:
     runs-on: ubuntu-latest
@@ -98,7 +99,10 @@ jobs:
         run: cargo build -p qed-harness && scripts/check-generated-services.sh
       - name: The local shop runs as its model says (Docker Compose, end to end)
         run: scripts/e2e-local.sh
-      - name: The pump component imports nothing and behaves as modelled in wasmtime
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools
+      - name: The pump component imports nothing, exports the generated interface, and behaves as modelled in wasmtime
         run: QED_WASM_TARGET_DIR=target/wasm scripts/check-wasm.sh
 
   docs:

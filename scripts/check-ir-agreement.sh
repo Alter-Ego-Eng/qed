@@ -12,10 +12,14 @@ trap 'rm -rf "$work"' EXIT
 for t in model/targets/*.tuml; do
   "$qed" parse "$t" >"$work/$(basename "$t" .tuml).target.json"
 done
+for target in c rust systemverilog; do
+  "$qed" view model/domain/pump.tuml --target "$target" >"$work/pump.$target.view.json"
+done
 for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json \
          model/fixtures/*.psm.json model/fixtures/platform/*.psm.json \
-         model/fixtures/targets/*.target.json "$work"/*.target.json; do
+         model/fixtures/targets/*.target.json "$work"/*.target.json "$work"/*.view.json; do
   case $f in
+    *.view.json) mode=--view-roundtrip ;;
     *.psm.json) mode=--platform-roundtrip ;;
     *.target.json) mode=--target-roundtrip ;;
     *) mode=--roundtrip ;;

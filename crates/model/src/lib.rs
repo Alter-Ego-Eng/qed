@@ -17,6 +17,11 @@ pub mod psm;
 #[path = "../../../generated/self/rust/target.rs"]
 pub mod target;
 
+/// The bounded view of a model for a fixed-size target, generated from
+/// `model/self/bounded.tuml`; computed by `qed_cartridge_api::bounded`.
+#[path = "../../../generated/self/rust/bounded.rs"]
+pub mod bounded;
+
 pub mod canonical;
 pub mod grammar;
 pub mod tuml;

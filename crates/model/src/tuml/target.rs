@@ -15,6 +15,10 @@
 //! Statuses:
 //!   - ok: "OK"
 //!     > The operation happened.
+//!
+//! Refused:
+//!   - an integer without a range
+//!     > needs a range (`integer from ... to ...`): C types have a fixed width
 //! ```
 //!
 //! Hardware stores each integer in a register of its own width instead:
@@ -26,7 +30,7 @@
 
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
-use crate::target::{Outcome, Status, Storage, StorageType, Target};
+use crate::target::{Construct, Outcome, Refusal, Status, Storage, StorageType, Target};
 
 /// Parse a target model.
 pub fn parse(text: &str) -> Result<Target, Error> {
@@ -178,8 +182,12 @@ impl Parser {
         self.tok(Tok::Period, "\".\"")?;
         let description = self.description();
 
-        self.words("Integers are stored in")?;
-        let (storage, types) = if self.is_word("registers") {
+        self.words("Integers are stored")?;
+        let (storage, types) = if self.is_word("as") {
+            self.words("as unbounded integers")?;
+            self.tok(Tok::Period, "\".\"")?;
+            (Storage::Unbounded, Vec::new())
+        } else if self.in_registers()? {
             self.words("registers exactly as wide as their range")?;
             self.tok(Tok::Period, "\".\"")?;
             (Storage::ExactWidth, Vec::new())
@@ -206,6 +214,10 @@ impl Parser {
             if self.is_word("prefix") {
                 self.next();
                 escape_prefix = Some(self.quoted()?);
+                if self.is_word("and") {
+                    self.words("and the suffix")?;
+                    escape_suffix = Some(self.quoted()?);
+                }
             } else if self.is_word("suffix") {
                 self.next();
                 escape_suffix = Some(self.quoted()?);
@@ -244,8 +256,26 @@ impl Parser {
                 return self.fail("a status (\"- \\\"NAME\\\"\")");
             }
         }
+        let mut refuses = Vec::new();
+        if self.is_word("Refused") {
+            self.next();
+            self.tok(Tok::Colon, "\":\"")?;
+            while *self.peek() == Tok::Dash {
+                self.next();
+                let construct = self.construct()?;
+                let pos = self.pos();
+                let reason = self
+                    .description()
+                    .ok_or_else(|| Error::at(pos, "a refusal needs a reason (\"> ...\")"))?;
+                refuses.push(Refusal { construct, reason });
+            }
+            if refuses.is_empty() {
+                return self.fail("a refused construct (\"- an integer without a range\")");
+            }
+        }
         if *self.peek() != Tok::Eof {
-            return self.fail("\"Reserved words:\", \"Statuses:\" or the end of the text");
+            return self
+                .fail("\"Reserved words\", \"Statuses:\", \"Refused:\" or the end of the text");
         }
         Ok(Target {
             name,
@@ -256,6 +286,7 @@ impl Parser {
             escape_prefix,
             escape_suffix,
             statuses,
+            refuses,
             description,
         })
     }
@@ -278,6 +309,36 @@ impl Parser {
                 Error::at(
                     pos,
                     format!("expected a meaning ({}), found \"{text}\"", all.join(", ")),
+                )
+            })
+    }
+
+    /// `in`, then whether the storage is `registers ...` (else `the first type ...`).
+    fn in_registers(&mut self) -> Result<bool, Error> {
+        self.word("in")?;
+        Ok(self.is_word("registers"))
+    }
+
+    /// A refused construct, in words: `an integer without a range`.
+    fn construct(&mut self) -> Result<Construct, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) | Tok::Number(w) = self.peek().clone() {
+            self.next();
+            words.push(w);
+        }
+        let text = words.join(" ");
+        CONSTRUCTS
+            .iter()
+            .find(|(_, w)| *w == text)
+            .map(|(c, _)| c.clone())
+            .ok_or_else(|| {
+                Error::at(
+                    pos,
+                    format!(
+                        "expected a construct ({}), found \"{text}\"",
+                        CONSTRUCTS.map(|(_, w)| w).join("; ")
+                    ),
                 )
             })
     }
@@ -321,6 +382,32 @@ const OUTCOMES: [(Outcome, &str); 6] = [
     (Outcome::RuleBroken, "rule broken"),
 ];
 
+/// The constructs a target may refuse, in words.
+const CONSTRUCTS: [(Construct, &str); 11] = [
+    (Construct::UnrangedInteger, "an integer without a range"),
+    (Construct::WideRange, "a range wider than 32 bits"),
+    (
+        Construct::MissingInitialValue,
+        "a value without an initial value",
+    ),
+    (Construct::Decimal, "a decimal"),
+    (Construct::Text, "text"),
+    (Construct::Identifier, "an identifier"),
+    (Construct::Reference, "a reference to an object"),
+    (Construct::OptionalValue, "an optional value"),
+    (Construct::SeveralValues, "several values"),
+    (Construct::Association, "an association"),
+    (Construct::Hierarchy, "a class hierarchy"),
+];
+
+/// A construct in words, as target models write it.
+pub fn construct_words(c: &Construct) -> &'static str {
+    CONSTRUCTS
+        .iter()
+        .find(|(x, _)| x == c)
+        .map_or("", |(_, w)| w)
+}
+
 fn outcome_words(o: &Outcome) -> &'static str {
     OUTCOMES.iter().find(|(x, _)| x == o).map_or("", |(_, w)| w)
 }
@@ -360,6 +447,9 @@ pub fn print(t: &Target) -> String {
     }
     s.push('\n');
     match t.storage {
+        Storage::Unbounded => {
+            s.push_str("Integers are stored as unbounded integers.\n");
+        }
         Storage::ExactWidth => {
             s.push_str("Integers are stored in registers exactly as wide as their range.\n");
         }
@@ -378,15 +468,13 @@ pub fn print(t: &Target) -> String {
         }
     }
     if !t.reserved.is_empty() {
-        let (side, affix) = match (&t.escape_prefix, &t.escape_suffix) {
-            (Some(p), _) => ("prefix", p.as_str()),
-            (None, Some(x)) => ("suffix", x.as_str()),
-            (None, None) => ("suffix", ""),
+        let escape = match (&t.escape_prefix, &t.escape_suffix) {
+            (Some(p), Some(x)) => format!("prefix {} and the suffix {}", quote(p), quote(x)),
+            (Some(p), None) => format!("prefix {}", quote(p)),
+            (None, Some(x)) => format!("suffix {}", quote(x)),
+            (None, None) => "suffix \"\"".to_string(),
         };
-        s.push_str(&format!(
-            "\nReserved words, written with the {side} {}:\n",
-            quote(affix)
-        ));
+        s.push_str(&format!("\nReserved words, written with the {escape}:\n"));
         let mut line = String::from(" ");
         for (i, w) in t.reserved.iter().enumerate() {
             let item = format!(
@@ -413,6 +501,13 @@ pub fn print(t: &Target) -> String {
                 quote(&st.name)
             ));
             s.push_str(&description(&st.description, "    "));
+        }
+    }
+    if !t.refuses.is_empty() {
+        s.push_str("\nRefused:\n");
+        for r in &t.refuses {
+            s.push_str(&format!("  - {}\n", construct_words(&r.construct)));
+            s.push_str(&description(&r.reason, "    "));
         }
     }
     s

@@ -27,3 +27,27 @@ Statuses:
     > No condition of the event's transitions holds.
   - rule broken: "RuleBroken"
     > The result would break a range or a rule of the model.
+
+Refused:
+  - an integer without a range
+    > needs a range (`integer from ... to ...`): no_std Rust types have a fixed width
+  - a range wider than 32 bits
+    > has a range that does not fit 32-bit integers, in which calculations are made
+  - a value without an initial value
+    > needs an initial value (`, initially ...`): no_std objects never hold undefined values
+  - a decimal
+    > is a decimal: use an integer with a range, in the unit you need (for example tenths)
+  - text
+    > is text, which no_std Rust targets do not store yet
+  - an identifier
+    > is an identifier, which no_std Rust targets do not store yet
+  - a reference to an object
+    > refers to an object: not supported on no_std Rust targets yet
+  - an optional value
+    > is optional: no_std objects hold exactly one value per attribute
+  - several values
+    > holds several values: no_std objects hold exactly one value per attribute
+  - an association
+    > needs storage for links between objects; not supported on no_std Rust targets yet
+  - a class hierarchy
+    > is part of a class hierarchy, not supported on no_std Rust targets yet

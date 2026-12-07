@@ -298,7 +298,7 @@ impl<'m> Meta<'m> {
             s.push_str(&format!("inductive {} where\n", e.name));
             for l in &e.literals {
                 s.push_str(&lean_doc(&l.description, "  "));
-                s.push_str(&format!("  | {}\n", l.name));
+                s.push_str(&format!("  | {}\n", lean_ident(&l.name)));
             }
             s.push_str(DERIVING);
         }
@@ -309,9 +309,9 @@ impl<'m> Meta<'m> {
                 s.push_str(&format!("inductive {} where\n", c.name));
                 for v in &self.variants[c.name.as_str()] {
                     s.push_str(&lean_doc(&v.description, "  "));
-                    s.push_str(&format!("  | {}", v.name));
+                    s.push_str(&format!("  | {}", lean_ident(&v.name)));
                     for a in self.fields(v) {
-                        s.push_str(&format!(" ({} : {})", a.name, lean_type(a)));
+                        s.push_str(&format!(" ({} : {})", lean_ident(&a.name), lean_type(a)));
                     }
                     s.push('\n');
                 }
@@ -324,7 +324,7 @@ impl<'m> Meta<'m> {
                 s.push_str(&format!("structure {} where\n", c.name));
                 for a in self.fields(c) {
                     s.push_str(&lean_doc(&a.description, "  "));
-                    s.push_str(&format!("  {} : {}\n", a.name, lean_type(a)));
+                    s.push_str(&format!("  {} : {}\n", lean_ident(&a.name), lean_type(a)));
                 }
             }
             s.push_str(DERIVING);
@@ -338,6 +338,12 @@ fn rust_doc(text: &Option<String>, indent: &str) -> String {
     text.as_deref()
         .map(|t| qed_cartridge_api::doc::rust(t, indent))
         .unwrap_or_default()
+}
+
+/// A Lean name, escaped (`«class»`) if it is a reserved word of
+/// `model/targets/lean.tuml`. JSON keys stay the plain name.
+fn lean_ident(name: &str) -> String {
+    qed_cartridge_api::targets::escape(qed_cartridge_api::targets::lean(), name)
 }
 
 fn lean_doc(text: &Option<String>, indent: &str) -> String {

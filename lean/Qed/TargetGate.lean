@@ -68,14 +68,14 @@ def coversOk (t : Target) : Option Diagnostic :=
 
 /-! ## T.Exact: registers of their own width need no type list -/
 
-def ExactOk (t : Target) : Prop := t.storage = .ExactWidth → types t = []
+def ExactOk (t : Target) : Prop := t.storage ≠ .FirstType → types t = []
 
 instance (t : Target) : Decidable (ExactOk t) := by unfold ExactOk; infer_instance
 
 def exactOk (t : Target) : Option Diagnostic :=
   require (ExactOk t)
     (err t.name "T.Exact"
-      "integers are stored in registers of their own width, yet types are listed"
+      "integers are not stored in the first type that holds them, yet types are listed"
       "remove the types, or store integers in the first type that holds them")
 
 /-! ## T.Unique: names are not declared twice
@@ -104,14 +104,17 @@ def uniqueWordOk (t : Target) (n : String) : Option Diagnostic :=
     (err (at_ t n) "T.Unique" s!"{n} is declared more than once as a status or reserved word"
       "statuses and reserved words share one namespace: keep one declaration")
 
-/-! ## T.Escape: a reserved word used as a name is escaped, and stays unique -/
+/-! ## T.Escape: a reserved word used as a name is escaped, and stays unique
+
+An escape has a non-empty prefix (`r#type`), suffix (`int_`), or both
+(`«class»` in Lean). -/
 
 def escape (t : Target) (w : String) : String :=
   t.escapePrefix.getD "" ++ w ++ t.escapeSuffix.getD ""
 
 def EscapeOk (t : Target) : Prop :=
   reserved t ≠ [] →
-    ((t.escapePrefix.getD "" ≠ "") ≠ (t.escapeSuffix.getD "" ≠ ""))
+    (t.escapePrefix.getD "" ≠ "" ∨ t.escapeSuffix.getD "" ≠ "")
     ∧ ∀ w ∈ reserved t, escape t w ∉ reserved t
 
 instance (t : Target) : Decidable (EscapeOk t) := by unfold EscapeOk; infer_instance
@@ -119,7 +122,7 @@ instance (t : Target) : Decidable (EscapeOk t) := by unfold EscapeOk; infer_inst
 def escapeOk (t : Target) : Option Diagnostic :=
   require (EscapeOk t)
     (err t.name "T.Escape"
-      "a reserved word must be escaped with exactly one non-empty prefix or suffix, \
+      "a reserved word must be escaped with a non-empty prefix or suffix, \
         and an escaped word must not be reserved itself"
       "write the reserved words \"written with the prefix ...\" or \"... the suffix ...\"")
 
@@ -130,7 +133,7 @@ def required : List Outcome := [.OutOfRange, .NotAllowed, .Refused, .RuleBroken]
 def meanings (t : Target) : List Outcome := (statuses t).map (·.meaning)
 
 def OutcomeOk (t : Target) (o : Outcome) : Prop :=
-  ((∃ r ∈ required, r = o) → ∃ m ∈ meanings t, m = o)
+  (meanings t ≠ [] → (∃ r ∈ required, r = o) → ∃ m ∈ meanings t, m = o)
   ∧ ((meanings t).filter (· == o)).length ≤ 1
 
 instance (t : Target) (o : Outcome) : Decidable (OutcomeOk t o) := by
@@ -151,9 +154,52 @@ def outcomeWords : Outcome → String
 def outcomeOk (t : Target) (o : Outcome) : Option Diagnostic :=
   require (OutcomeOk t o)
     (err t.name "T.Outcomes"
-      s!"the outcome \"{outcomeWords o}\" needs exactly one status (out of range, not allowed, \
-        refused and rule broken are required; the others are optional)"
+      s!"the outcome \"{outcomeWords o}\" needs exactly one status (a target with statuses \
+        has out of range, not allowed, refused and rule broken; the others are optional)"
       "list one status per outcome")
+
+/-! ## T.Refuses: what fixed-width storage cannot hold is refused, once
+
+Every fixed-width target refuses integers without a range and ranges wider
+than 32 bits:
+together with `choose_total`, every integer a cartridge stores has a type.
+No construct is refused twice (one reason each). -/
+
+def mustRefuse : List Construct := [.UnrangedInteger, .WideRange]
+
+def allConstructs : List Construct :=
+  [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier,
+   .Reference, .OptionalValue, .SeveralValues, .Association, .Hierarchy]
+
+def refused (t : Target) : List Construct := t.refuses.toList.map (·.construct)
+
+def RefusesOk (t : Target) (c : Construct) : Prop :=
+  (t.storage ≠ .Unbounded → (∃ m ∈ mustRefuse, m = c) → ∃ r ∈ refused t, r = c)
+  ∧ ((refused t).filter (· == c)).length ≤ 1
+
+instance (t : Target) (c : Construct) : Decidable (RefusesOk t c) := by
+  unfold RefusesOk; infer_instance
+
+/-- A construct as target models write it. -/
+def constructWords : Construct → String
+  | .UnrangedInteger => "an integer without a range"
+  | .WideRange => "a range wider than 32 bits"
+  | .MissingInitialValue => "a value without an initial value"
+  | .Decimal => "a decimal"
+  | .Text => "text"
+  | .Identifier => "an identifier"
+  | .Reference => "a reference to an object"
+  | .OptionalValue => "an optional value"
+  | .SeveralValues => "several values"
+  | .Association => "an association"
+  | .Hierarchy => "a class hierarchy"
+
+def refusesOk (t : Target) (c : Construct) : Option Diagnostic :=
+  require (RefusesOk t c)
+    (err t.name "T.Refuses"
+      s!"\"{constructWords c}\" must be refused exactly once (integers without a range \
+        and ranges wider than 32 bits are always refused; the others at most once)"
+      "state it once under \"Refused:\"")
 
 /-! ## The target gate -/
 
@@ -165,6 +211,7 @@ def Spec (t : Target) : Prop :=
   ∧ (∀ n ∈ words t, once (words t) n)
   ∧ EscapeOk t
   ∧ (∀ o ∈ allOutcomes, OutcomeOk t o)
+  ∧ (∀ c ∈ allConstructs, RefusesOk t c)
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -175,12 +222,13 @@ def gate (t : Target) : List Diagnostic :=
   ++ report (words t).eraseDups (uniqueWordOk t)
   ++ report [t] escapeOk
   ++ report allOutcomes (outcomeOk t)
+  ++ report allConstructs (refusesOk t)
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun ty hty => require_sound (report_sound hType ty hty)
   · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
@@ -188,6 +236,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   · exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
   · exact require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl))
   · exact fun o ho => require_sound (report_sound hOut o ho)
+  · exact fun c hc => require_sound (report_sound hRef c hc)
 
 /-! ## What cartridges rely on -/
 

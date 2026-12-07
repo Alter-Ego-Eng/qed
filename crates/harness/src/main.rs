@@ -44,15 +44,20 @@ usage:
                             (Markdown with Mermaid diagrams)
   qed diff OLD NEW [--json] print the review page of a change: every changed
                             element, and diagrams before and after
+  qed view MODEL --target c|rust|systemverilog|wit
+                            print the bounded view of a model for a
+                            fixed-size target (JSON): what its cartridge
+                            generates from, or why the target refuses it
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
   qed grammar model|patch|target [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
-  qed schema [--platform|--target]
+  qed schema [--platform|--target|--view]
                             print the JSON Schema of the IR (or of the
-                            platform-specific model, or of target models)
+                            platform-specific model, target models, or
+                            bounded views)
   qed cartridges            list registered cartridges
 ";
 
@@ -80,6 +85,7 @@ fn main() -> ExitCode {
         ["diff", old, new] => diff(old, new, false),
         ["diff", old, new, "--json"] => diff(old, new, true),
         ["grammar", start, flags @ ..] => grammar(start, flags),
+        ["view", file, "--target", target] => view(file, target),
         ["context", file] => context(file, "full"),
         ["context", file, "--detail", level] => context(file, level),
         ["check", file, flags @ ..] => match parse_flags(flags) {
@@ -100,6 +106,9 @@ fn main() -> ExitCode {
             .map(|s| print!("{s}"))
             .map_err(Into::into),
         ["schema", "--target"] => canonical::target_schema()
+            .map(|s| print!("{s}"))
+            .map_err(Into::into),
+        ["schema", "--view"] => canonical::view_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
         ["cartridges"] => {
@@ -164,6 +173,8 @@ fn ir_compact(file: &str) -> Result<()> {
         serde_json::to_value(canonical::from_str::<qed_model::psm::Platform>(&text)?)?
     } else if file.ends_with(".target.json") {
         serde_json::to_value(canonical::from_str::<qed_model::target::Target>(&text)?)?
+    } else if file.ends_with(".view.json") {
+        serde_json::to_value(canonical::from_str::<qed_model::bounded::View>(&text)?)?
     } else {
         serde_json::to_value(canonical::from_str::<Model>(&text)?)?
     };
@@ -604,6 +615,18 @@ fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
     }
     let stdout = String::from_utf8(output.stdout)?;
     Ok(serde_json::from_str(&stdout)?)
+}
+
+/// The bounded view of a model for a fixed-size target, as JSON: what a
+/// cartridge for that target generates from (`model/self/bounded.tuml`).
+fn view(file: &str, target: &str) -> Result<()> {
+    let t = qed_cartridge_api::targets::by_name(target).ok_or_else(|| {
+        format!("unknown target {target:?}: use c, rust, systemverilog, wit or lean")
+    })?;
+    let model = load_model(file)?;
+    let v = qed_cartridge_api::bounded::view(&model, t).map_err(|e| format!("{file}: {e}"))?;
+    print!("{}", canonical::to_string(&v)?);
+    Ok(())
 }
 
 fn context(file: &str, level: &str) -> Result<()> {

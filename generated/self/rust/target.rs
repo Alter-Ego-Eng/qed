@@ -14,6 +14,23 @@ pub type Decimal = String;
 pub enum Storage {
     FirstType,
     ExactWidth,
+    Unbounded,
+}
+
+/// A construct of a model that a fixed-size target may be unable to store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Construct {
+    UnrangedInteger,
+    WideRange,
+    MissingInitialValue,
+    Decimal,
+    Text,
+    Identifier,
+    Reference,
+    OptionalValue,
+    SeveralValues,
+    Association,
+    Hierarchy,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -34,6 +51,7 @@ pub struct Target {
     pub version: i64,
     /// `FirstType`: an integer is stored in the first of the types that holds
     /// its range. `ExactWidth`: in a register exactly as wide as its range.
+    /// `Unbounded`: as an integer of any size (Lean's `Int`).
     pub storage: Storage,
     pub types: Vec<StorageType>,
     /// Words of the language that generated names must avoid.
@@ -44,6 +62,9 @@ pub struct Target {
     pub escape_suffix: Option<String>,
     /// The results of an event, in order.
     pub statuses: Vec<Status>,
+    /// What the target cannot store, and why: the bounded view refuses a
+    /// model with these constructs, with this reason.
+    pub refuses: Vec<Refusal>,
     pub description: Option<String>,
 }
 
@@ -65,4 +86,13 @@ pub struct Status {
     pub meaning: Outcome,
     pub name: String,
     pub description: String,
+}
+
+/// A construct the target refuses. The reason completes a sentence about the
+/// element at fault: "the count" + "needs a range (...)".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Refusal {
+    pub construct: Construct,
+    pub reason: String,
 }

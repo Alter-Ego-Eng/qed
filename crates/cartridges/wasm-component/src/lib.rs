@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     BoundedClass, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
@@ -21,7 +22,7 @@ use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_cartridge_rust_no_std::{Core, crate_name, rust_type, state_type, storage};
-use qed_model::ir::{Model, Range};
+use qed_model::ir::Model;
 
 /// The refusals of `model/targets/wit.tuml`, in its order.
 fn refusals() -> Vec<&'static Status> {
@@ -163,7 +164,7 @@ impl Gen<'_> {
     /// `model/targets/wit.tuml` that holds its range.
     fn wit_type(&self, k: &Kind) -> Result<String, CartridgeError> {
         Ok(match k {
-            Kind::Int(r) => {
+            Kind::IntKind { range: r } => {
                 let wit = targets::choose(targets::wit(), r).ok_or_else(|| {
                     unsupported(&self.model.name, "the WIT target has no type for a range")
                 })?;
@@ -182,15 +183,15 @@ impl Gen<'_> {
                 }
                 wit.name.clone()
             }
-            Kind::Bool => "bool".to_string(),
-            Kind::Enum(_) => wit_ident(&rust_type(self.model, k)),
+            Kind::BoolKind => "bool".to_string(),
+            Kind::EnumKind { .. } => wit_ident(&rust_type(self.model, k)),
         })
     }
 
     /// Parameters are 32-bit and checked against their range by the core.
     fn param_wit_type(&self, k: &Kind) -> Result<String, CartridgeError> {
         match k {
-            Kind::Int(_) => Ok(targets::choose(
+            Kind::IntKind { .. } => Ok(targets::choose(
                 targets::wit(),
                 &Range {
                     min: INT32_MIN,
@@ -298,7 +299,7 @@ impl Gen<'_> {
                 v.attr.description.clone().unwrap_or_else(|| {
                     format!("The {} of the {}.", words(&v.attr.name), c.class.name)
                 });
-            if let Kind::Int(r) = &v.kind {
+            if let Kind::IntKind { range: r } = &v.kind {
                 text.push_str(&format!(
                     " From {} to {}.",
                     words_num(r.min),
@@ -521,13 +522,13 @@ impl Gen<'_> {
         let mut enums_in = BTreeSet::new();
         for c in self.core.classes() {
             for v in &c.values {
-                if let Kind::Enum(e) = &v.kind {
+                if let Kind::EnumKind { enumeration: e } = &v.kind {
                     enums_out.insert(e.clone());
                 }
             }
             for e in &c.events {
                 for k in &e.kinds {
-                    if let Kind::Enum(id) = k {
+                    if let Kind::EnumKind { enumeration: id } = k {
                         enums_in.insert(id.clone());
                     }
                 }
@@ -573,7 +574,7 @@ impl Gen<'_> {
         ));
         let enum_fn = |k: &Kind| -> Option<String> {
             match k {
-                Kind::Enum(_) => Some(snake(&bindgen_type(&rust_type(self.model, k)))),
+                Kind::EnumKind { .. } => Some(snake(&bindgen_type(&rust_type(self.model, k)))),
                 _ => None,
             }
         };
@@ -581,9 +582,9 @@ impl Gen<'_> {
             let f = bindgen_fn(&v.attr.name);
             let core_f = ident(&snake(&v.attr.name));
             let ty = match &v.kind {
-                Kind::Enum(_) => bindgen_type(&rust_type(self.model, &v.kind)),
-                Kind::Int(_) => rust_type(self.model, &v.kind),
-                Kind::Bool => "bool".to_string(),
+                Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, &v.kind)),
+                Kind::IntKind { .. } => rust_type(self.model, &v.kind),
+                Kind::BoolKind => "bool".to_string(),
             };
             let read = format!("self.0.get().{core_f}()");
             let body = match enum_fn(&v.kind) {
@@ -609,9 +610,9 @@ impl Gen<'_> {
             for (p, k) in e.params.iter().zip(&e.kinds) {
                 let name = bindgen_fn(&p.name);
                 let ty = match k {
-                    Kind::Int(_) => "i32".to_string(),
-                    Kind::Bool => "bool".to_string(),
-                    Kind::Enum(_) => bindgen_type(&rust_type(self.model, k)),
+                    Kind::IntKind { .. } => "i32".to_string(),
+                    Kind::BoolKind => "bool".to_string(),
+                    Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, k)),
                 };
                 args.push(match enum_fn(k) {
                     Some(conv) => format!("{conv}_in({name})"),

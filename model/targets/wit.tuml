@@ -26,3 +26,9 @@ Statuses:
     > No condition of the event's transitions holds.
   - rule broken: "rule-broken"
     > The result would break a range or a rule of the model.
+
+Refused:
+  - an integer without a range
+    > needs a range (`integer from ... to ...`): WIT integer types have a fixed width
+  - a range wider than 32 bits
+    > has a range that does not fit 32-bit integers

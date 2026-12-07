@@ -30,22 +30,36 @@
   {
     "element": "Broken",
     "hint": "write the reserved words \"written with the prefix ...\" or \"... the suffix ...\"",
-    "message": "a reserved word must be escaped with exactly one non-empty prefix or suffix, and an escaped word must not be reserved itself",
+    "message": "a reserved word must be escaped with a non-empty prefix or suffix, and an escaped word must not be reserved itself",
     "rule": "T.Escape",
     "severity": "Error"
   },
   {
     "element": "Broken",
     "hint": "list one status per outcome",
-    "message": "the outcome \"refused\" needs exactly one status (out of range, not allowed, refused and rule broken are required; the others are optional)",
+    "message": "the outcome \"refused\" needs exactly one status (a target with statuses has out of range, not allowed, refused and rule broken; the others are optional)",
     "rule": "T.Outcomes",
     "severity": "Error"
   },
   {
     "element": "Broken",
     "hint": "list one status per outcome",
-    "message": "the outcome \"rule broken\" needs exactly one status (out of range, not allowed, refused and rule broken are required; the others are optional)",
+    "message": "the outcome \"rule broken\" needs exactly one status (a target with statuses has out of range, not allowed, refused and rule broken; the others are optional)",
     "rule": "T.Outcomes",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "state it once under \"Refused:\"",
+    "message": "\"a range wider than 32 bits\" must be refused exactly once (integers without a range and ranges wider than 32 bits are always refused; the others at most once)",
+    "rule": "T.Refuses",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "state it once under \"Refused:\"",
+    "message": "\"a decimal\" must be refused exactly once (integers without a range and ranges wider than 32 bits are always refused; the others at most once)",
+    "rule": "T.Refuses",
     "severity": "Error"
   }
 ]

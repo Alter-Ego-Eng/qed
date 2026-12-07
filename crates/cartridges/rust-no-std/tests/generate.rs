@@ -76,7 +76,7 @@ fn unsafe_models_are_refused_with_the_element() {
         Err(CartridgeError::Unsupported { element, reason }) => {
             assert_eq!(element, "Box.count");
             assert!(
-                reason.contains("no_std types have a fixed width"),
+                reason.contains("no_std Rust types have a fixed width"),
                 "{reason}"
             );
         }

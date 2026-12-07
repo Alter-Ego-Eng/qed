@@ -8,7 +8,7 @@ package qed where
 /-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"
-  roots := #[`QedSelf.IR, `QedSelf.Psm, `QedSelf.Target]
+  roots := #[`QedSelf.IR, `QedSelf.Psm, `QedSelf.Target, `QedSelf.Bounded]
 
 /-- Specs, checkers and soundness proofs of the verification gate. -/
 @[default_target]

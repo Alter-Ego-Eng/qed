@@ -126,16 +126,24 @@ machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;
    parsed by crates/model/src/tuml/target.rs, checked by the Lean target gate
    (lean/Qed/TargetGate.lean). Code names are quoted (STRING). *)
 target       = "Target" UPPER "," "version" NUMBER "." [ description ]
-               storage [ reserved ] [ statuses ] ;
-storage      = "Integers" "are" "stored" "in"
-               ( "registers" "exactly" "as" "wide" "as" "their" "range" "."
-               | "the" "first" "type" "that" "holds" "their" "range" ":"
+               storage [ reserved ] [ statuses ] [ refused ] ;
+storage      = "Integers" "are" "stored"
+               ( "as" "unbounded" "integers" "."
+               | "in" "registers" "exactly" "as" "wide" "as" "their" "range" "."
+               | "in" "the" "first" "type" "that" "holds" "their" "range" ":"
                  storage_type { storage_type } ) ;
 storage_type = "-" STRING ":" ( "signed" | "unsigned" ) NUMBER "bits" ","
                "from" bound "to" bound ;
-reserved     = "Reserved" "words" "," "written" "with" "the" ( "prefix" | "suffix" )
-               STRING ":" STRING { "," STRING } "." ;
+reserved     = "Reserved" "words" "," "written" "with" "the"
+               ( "prefix" STRING [ "and" "the" "suffix" STRING ] | "suffix" STRING )
+               ":" STRING { "," STRING } "." ;
 statuses     = "Statuses" ":" status { status } ;
+refused      = "Refused" ":" refusal { refusal } ;
+refusal      = "-" construct description ;
+construct    = "an" "integer" "without" "a" "range" | "a" "range" "wider" "than" "32" "bits"
+             | "a" "value" "without" "an" "initial" "value" | "a" "decimal" | "text"
+             | "an" "identifier" | "a" "reference" "to" "an" "object" | "an" "optional" "value"
+             | "several" "values" | "an" "association" | "a" "class" "hierarchy" ;
 status       = "-" outcome ":" STRING description ;
 outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed"
              | "refused" | "rule" "broken" ;

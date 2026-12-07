@@ -82,8 +82,8 @@ fn unsafe_models_are_refused_with_the_element() {
     let head = "Model M, version 1.\n\nA Box has:\n";
     let (e, r) = refused(&format!("{head}  - count: integer, initially 0\n"));
     assert_eq!(e, "Box.count");
-    assert!(r.contains("hardware types have a fixed width"), "{r}");
+    assert!(r.contains("SystemVerilog types have a fixed width"), "{r}");
     let (e, r) = refused(&format!("{head}  - label: text, initially \"x\"\n"));
     assert_eq!(e, "Box.label");
-    assert!(r.contains("hardware targets do not store"), "{r}");
+    assert!(r.contains("SystemVerilog targets do not store"), "{r}");
 }

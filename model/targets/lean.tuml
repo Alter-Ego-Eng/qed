@@ -1,0 +1,20 @@
+Target Lean, version 1.
+> Lean 4: the structures of qed's own metamodels (`self` cartridge), and the
+> gates. The reserved words were found by compiling each candidate as a
+> structure field with the project's Lean toolchain.
+
+Integers are stored as unbounded integers.
+
+Reserved words, written with the prefix "«" and the suffix "»":
+  "abbrev", "at", "attribute", "axiom", "break", "builtin_initialize", "by",
+  "calc", "catch", "class", "continue", "declare_syntax_cat", "decreasing_by",
+  "def", "deriving", "do", "elab", "else", "end", "example", "export",
+  "extends", "finally", "forall", "for", "from", "fun", "have", "hiding", "if",
+  "import", "include", "inductive", "infix", "infixl", "infixr", "initialize",
+  "in", "instance", "let", "local", "macro", "macro_rules", "match", "meta",
+  "mut", "mutual", "namespace", "nofun", "nomatch", "noncomputable", "nonrec",
+  "notation", "omit", "opaque", "open", "partial", "postfix", "prefix",
+  "private", "Prop", "protected", "public", "renaming", "return", "scoped",
+  "section", "set_option", "show", "sorry", "Sort", "structure", "syntax",
+  "termination_by", "then", "theorem", "try", "Type", "universe", "unless",
+  "unsafe", "using", "variable", "where", "with".

@@ -3,6 +3,20 @@
   "escapePrefix": null,
   "escapeSuffix": "_",
   "name": "Broken",
+  "refuses": [
+    {
+      "construct": "UnrangedInteger",
+      "reason": "needs a range"
+    },
+    {
+      "construct": "Decimal",
+      "reason": "is a decimal"
+    },
+    {
+      "construct": "Decimal",
+      "reason": "is a decimal, again"
+    }
+  ],
   "reserved": [
     "if",
     "else_",

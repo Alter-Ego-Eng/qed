@@ -1,0 +1,194 @@
+{
+  "$defs": {
+    "BoundedClass": {
+      "additionalProperties": false,
+      "description": "A class whose objects have a fixed size.",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "machine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "items": {
+            "$ref": "#/$defs/Value"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "class",
+        "values",
+        "events"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "description": "An event of the class's state machine: every transition on it, with the\nparameters they share.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "#/$defs/Param"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "params",
+        "transitions"
+      ],
+      "type": "object"
+    },
+    "Kind": {
+      "description": "What a value or parameter holds.",
+      "oneOf": [
+        {
+          "enum": [
+            "BoolKind"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "IntKind": {
+              "additionalProperties": false,
+              "properties": {
+                "range": {
+                  "$ref": "#/$defs/Range"
+                }
+              },
+              "required": [
+                "range"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "IntKind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "EnumKind": {
+              "additionalProperties": false,
+              "properties": {
+                "enumeration": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "enumeration"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EnumKind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Param": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "The inclusive bounds of an integer, within 32 bits.",
+      "properties": {
+        "max": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "Value": {
+      "additionalProperties": false,
+      "description": "A stored attribute.",
+      "properties": {
+        "attribute": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        }
+      },
+      "required": [
+        "attribute",
+        "kind"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/view/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The bounded view of one model for one target.",
+  "properties": {
+    "classes": {
+      "items": {
+        "$ref": "#/$defs/BoundedClass"
+      },
+      "type": "array"
+    },
+    "model": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "model",
+    "target",
+    "classes"
+  ],
+  "title": "qed bounded view v1",
+  "type": "object"
+}

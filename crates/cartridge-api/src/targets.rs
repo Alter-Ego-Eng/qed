@@ -9,7 +9,7 @@
 
 use std::sync::LazyLock;
 
-use qed_model::ir::Range;
+use qed_model::bounded::Range;
 pub use qed_model::target::{Outcome, Status, Storage, StorageType, Target};
 use qed_model::tuml::target::parse;
 
@@ -27,6 +27,8 @@ static SYSTEMVERILOG: LazyLock<Target> = LazyLock::new(|| {
         include_str!("../../../model/targets/systemverilog.tuml"),
     )
 });
+static LEAN: LazyLock<Target> =
+    LazyLock::new(|| load("lean", include_str!("../../../model/targets/lean.tuml")));
 static WIT: LazyLock<Target> =
     LazyLock::new(|| load("wit", include_str!("../../../model/targets/wit.tuml")));
 
@@ -50,9 +52,27 @@ pub fn wit() -> &'static Target {
     &WIT
 }
 
+/// `model/targets/lean.tuml`.
+pub fn lean() -> &'static Target {
+    &LEAN
+}
+
+/// A target model by its file name: `c`, `rust`, `systemverilog`, `wit`,
+/// `lean`.
+pub fn by_name(name: &str) -> Option<&'static Target> {
+    match name {
+        "c" => Some(c()),
+        "rust" => Some(rust()),
+        "systemverilog" => Some(systemverilog()),
+        "wit" => Some(wit()),
+        "lean" => Some(lean()),
+        _ => None,
+    }
+}
+
 /// Every target model, for tests and documentation.
-pub fn all() -> [&'static Target; 4] {
-    [c(), rust(), systemverilog(), wit()]
+pub fn all() -> [&'static Target; 5] {
+    [c(), rust(), systemverilog(), wit(), lean()]
 }
 
 /// The first type that holds a range (`TargetGate.choose`).
@@ -99,6 +119,9 @@ mod tests {
     fn every_target_model_loads() {
         for t in all() {
             assert!(!t.reserved.is_empty(), "{}", t.name);
+            if t.statuses.is_empty() {
+                continue;
+            }
             for o in [
                 Outcome::OutOfRange,
                 Outcome::NotAllowed,
@@ -122,5 +145,6 @@ mod tests {
         assert_eq!(escape(rust(), "type"), "r#type");
         assert_eq!(escape(c(), "int"), "int_");
         assert_eq!(escape(wit(), "flags"), "%flags");
+        assert_eq!(escape(lean(), "class"), "«class»");
     }
 }

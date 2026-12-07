@@ -32,3 +32,27 @@ Statuses:
     > no condition holds
   - rule broken: "RULE_BROKEN"
     > the result would break a range or a rule
+
+Refused:
+  - an integer without a range
+    > needs a range (`integer from ... to ...`): SystemVerilog types have a fixed width
+  - a range wider than 32 bits
+    > has a range that does not fit 32-bit integers, in which calculations are made
+  - a value without an initial value
+    > needs an initial value (`, initially ...`): registers never hold undefined values
+  - a decimal
+    > is a decimal: use an integer with a range, in the unit you need (for example tenths)
+  - text
+    > is text, which SystemVerilog targets do not store yet
+  - an identifier
+    > is an identifier, which SystemVerilog targets do not store yet
+  - a reference to an object
+    > refers to an object: not supported on SystemVerilog targets yet
+  - an optional value
+    > is optional: registers hold exactly one value per attribute
+  - several values
+    > holds several values: registers hold exactly one value per attribute
+  - an association
+    > needs storage for links between objects; not supported on SystemVerilog targets yet
+  - a class hierarchy
+    > is part of a class hierarchy, not supported on SystemVerilog targets yet

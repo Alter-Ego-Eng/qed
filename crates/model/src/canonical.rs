@@ -40,6 +40,14 @@ pub fn platform_schema() -> serde_json::Result<String> {
     to_string(&schema)
 }
 
+/// JSON Schema of bounded views (`qed view`).
+pub fn view_schema() -> serde_json::Result<String> {
+    let mut schema = schemars::schema_for!(crate::bounded::View);
+    schema.insert("$id".into(), "https://qed.dev/schema/view/v1.json".into());
+    schema.insert("title".into(), "qed bounded view v1".into());
+    to_string(&schema)
+}
+
 /// JSON Schema of target models (`*.target.json`).
 pub fn target_schema() -> serde_json::Result<String> {
     let mut schema = schemars::schema_for!(crate::target::Target);

@@ -152,10 +152,11 @@ Golden diagnostics: `model/fixtures/platform/`.
 | --- | --- | --- |
 | `T.TypeRange` | type | its stated range is exactly what its bits hold |
 | `T.Covers` | target | with first-type storage, some type holds every 32-bit integer |
-| `T.Exact` | target | registers of their own width list no types |
+| `T.Exact` | target | only first-type storage lists types |
 | `T.Unique` | type, status, reserved word | declared once (statuses and reserved words share one namespace) |
-| `T.Escape` | target | exactly one non-empty escape affix; an escaped word is not reserved |
-| `T.Outcomes` | target | each required outcome has exactly one status, the others at most one |
+| `T.Escape` | target | a non-empty escape prefix or suffix (or both); an escaped word is not reserved |
+| `T.Outcomes` | target | with statuses, each required outcome has exactly one, the others at most one |
+| `T.Refuses` | target | a fixed-width target refuses integers without a range and ranges wider than 32 bits; nothing is refused twice |
 
 Golden diagnostics: `model/fixtures/targets/`.
 

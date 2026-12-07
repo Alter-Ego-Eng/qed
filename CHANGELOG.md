@@ -112,6 +112,17 @@ versions follow [Semantic Versioning](https://semver.org/).
   rules as SystemVerilog assertions. The pump's RTL is committed; CI lints it
   with Verilator `-Wall`, simulates a hand-written testbench and synthesises
   it with Yosys (`scripts/check-hardware.sh`).
+- The bounded view of fixed-size cartridges is generated from
+  `model/self/bounded.tuml` (AndroMDA-style metafacade shape, hand-written
+  logic); `qed view MODEL --target NAME` prints it (`qed schema --view`), and
+  Rust and Lean agree on its JSON. What a target cannot store is stated in its
+  target model (`Refused:`), and refusals use that text; the target gate
+  requires fixed-width targets to refuse unranged integers and wide ranges
+  (`T.Refuses`). Unbounded storage and prefix-and-suffix escapes for the new
+  Lean target model, which the `self` cartridge now uses to escape Lean
+  keywords (`«class»`): a latent bug the bounded metamodel revealed.
+- `wasm-tools` checks of the component: valid, imports nothing, exports
+  exactly the generated interface.
 - Target models (`model/targets/{c,rust,systemverilog,wit}.tuml`): the
   conventions of each target language in controlled natural language (the
   first type that holds a range, reserved words and their escape, statuses by

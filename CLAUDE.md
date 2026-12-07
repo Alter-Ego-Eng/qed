@@ -17,8 +17,8 @@ Core architectural principles:
 
 ## Repository Layout (Target Structure)
 
-- `model/domain/` — Canonical domain PIMs (`.tuml`). `model/self/qed.tuml` — qed's own metamodel (source of the generated IR); `psm.tuml`, `target.tuml` likewise.
-- `model/targets/` — Target models (`Target C, version 1.`): storage types, reserved words, statuses per target language, checked by `lean/Qed/TargetGate.lean` and read by cartridges via `cartridge-api/src/targets.rs`. Never hard-code such tables in a cartridge.
+- `model/domain/` — Canonical domain PIMs (`.tuml`). `model/self/qed.tuml` — qed's own metamodel (source of the generated IR); `psm.tuml`, `target.tuml`, `bounded.tuml` (the bounded view of fixed-size cartridges; `qed view`) likewise.
+- `model/targets/` — Target models (`Target C, version 1.`): storage types, reserved words, statuses and refused constructs per target language (C, Rust, SystemVerilog, WIT, Lean), checked by `lean/Qed/TargetGate.lean` and read by cartridges via `cartridge-api/src/targets.rs`. Never hard-code such tables in a cartridge.
 - `model/grammar/`, `model/patches/`, `model/fixtures/` (canonical IR JSON shared by Rust and Lean tests), `model/review/` (Mermaid diagrams and visual diffs).
 - `lean/` — Lake project: `Qed/Spec` (Props), `Qed/Check` (decidable checkers), `Qed/Sound` (soundness proofs), `Main.lean` (`qed-check`). No Mathlib; `sorry` fails the build.
 - `crates/` — Rust workspace:

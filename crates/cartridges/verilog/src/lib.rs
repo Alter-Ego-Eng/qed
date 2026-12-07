@@ -19,13 +19,14 @@
 
 use std::collections::BTreeSet;
 
+use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
+use qed_model::ir::{BinaryOp, Expr, Model, Parameter, UnaryOp};
 
 pub struct Verilog;
 
@@ -40,7 +41,7 @@ impl Cartridge for Verilog {
         &["hardware"]
     }
     fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
-        let bounded = bounded::classes(input.model, "hardware")?;
+        let bounded = bounded::classes(input.model, targets::systemverilog())?;
         let g = Gen::new(input.model, &bounded)?;
         out.emit(format!("{}_pkg.sv", g.prefix), g.package())?;
         for c in &g.classes {
@@ -138,9 +139,9 @@ enum Ty {
 
 fn ty(k: &Kind) -> Ty {
     match k {
-        Kind::Int(_) => Ty::Int,
-        Kind::Bool => Ty::Bool,
-        Kind::Enum(e) => Ty::Enum(e.clone()),
+        Kind::IntKind { .. } => Ty::Int,
+        Kind::BoolKind => Ty::Bool,
+        Kind::EnumKind { enumeration: e } => Ty::Enum(e.clone()),
     }
 }
 
@@ -221,7 +222,7 @@ impl<'a> Gen<'a> {
             .map(|v| {
                 let name = ident(&snake(&v.attr.name));
                 match &v.kind {
-                    Kind::Int(r) => {
+                    Kind::IntKind { range: r } => {
                         let (width, signed, lo, hi) = register(r);
                         Reg {
                             value: v,
@@ -237,7 +238,7 @@ impl<'a> Gen<'a> {
                             hi,
                         }
                     }
-                    Kind::Bool => Reg {
+                    Kind::BoolKind => Reg {
                         value: v,
                         name,
                         decl: "logic".to_string(),
@@ -246,7 +247,7 @@ impl<'a> Gen<'a> {
                         lo: 0,
                         hi: 1,
                     },
-                    Kind::Enum(e) => Reg {
+                    Kind::EnumKind { enumeration: e } => Reg {
                         value: v,
                         name,
                         decl: self.q(self.enum_type(e)),
@@ -500,8 +501,8 @@ impl<'a> Gen<'a> {
                     .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
                 let name = format!("{}{suffix}", r.name);
                 match &r.value.kind {
-                    Kind::Int(_) if r.signed => (format!("32'({name})"), Ty::Int, true),
-                    Kind::Int(_) => (format!("$signed(32'({name}))"), Ty::Int, true),
+                    Kind::IntKind { .. } if r.signed => (format!("32'({name})"), Ty::Int, true),
+                    Kind::IntKind { .. } => (format!("$signed(32'({name}))"), Ty::Int, true),
                     k => (name, ty(k), true),
                 }
             }
@@ -555,7 +556,7 @@ impl<'a> Gen<'a> {
     fn range_checks(&self, c: &ClassGen<'_>, suffix: &str) -> Vec<(String, String, String)> {
         let mut out = Vec::new();
         for r in &c.regs {
-            let Kind::Int(range) = &r.value.kind else {
+            let Kind::IntKind { range } = &r.value.kind else {
                 continue;
             };
             let read = if r.signed {
@@ -659,7 +660,7 @@ impl<'a> Gen<'a> {
                 .description
                 .as_deref()
                 .map(|d| doc::lines(d).next().unwrap_or_default().to_string());
-            if let Kind::Int(range) = &r.value.kind {
+            if let Kind::IntKind { range } = &r.value.kind {
                 let text = format!("from {} to {}", words_num(range.min), words_num(range.max));
                 note = Some(match note {
                     Some(n) if !n.is_empty() => format!("{n} ({text})"),
@@ -791,11 +792,11 @@ impl<'a> Gen<'a> {
         let id = &r.value.attr.id;
         let _ = c;
         Ok(match (r.value.initial, &r.value.kind) {
-            (Expr::IntLit { value }, Kind::Int(_)) => lit_w(*value, r.width, r.signed),
-            (Expr::BoolLit { value }, Kind::Bool) => {
+            (Expr::IntLit { value }, Kind::IntKind { .. }) => lit_w(*value, r.width, r.signed),
+            (Expr::BoolLit { value }, Kind::BoolKind) => {
                 if *value { "1'b1" } else { "1'b0" }.to_string()
             }
-            (Expr::EnumLit { literal }, Kind::Enum(_)) => self
+            (Expr::EnumLit { literal }, Kind::EnumKind { .. }) => self
                 .enum_literal(literal)
                 .map(|l| self.q(l))
                 .ok_or_else(|| unsupported(id, "the initial value is not a known literal"))?,
@@ -864,24 +865,25 @@ impl<'a> Gen<'a> {
                         .iter()
                         .find(|r| r.value.attr.id == a.target)
                         .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
-                    let value =
-                        if let (Expr::IntLit { value }, Kind::Int(_)) = (&a.value, &r.value.kind) {
-                            lit_w(*value, r.width, r.signed)
+                    let value = if let (Expr::IntLit { value }, Kind::IntKind { .. }) =
+                        (&a.value, &r.value.kind)
+                    {
+                        lit_w(*value, r.width, r.signed)
+                    } else {
+                        let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "")?;
+                        if vt != ty(&r.value.kind) {
+                            return Err(unsupported(
+                                &t.id,
+                                "the value does not have the attribute's type",
+                            ));
+                        }
+                        if vt == Ty::Int {
+                            // The gate proved the value fits the register.
+                            format!("{}'({text})", r.width)
                         } else {
-                            let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "")?;
-                            if vt != ty(&r.value.kind) {
-                                return Err(unsupported(
-                                    &t.id,
-                                    "the value does not have the attribute's type",
-                                ));
-                            }
-                            if vt == Ty::Int {
-                                // The gate proved the value fits the register.
-                                format!("{}'({text})", r.width)
-                            } else {
-                                text
-                            }
-                        };
+                            text
+                        }
+                    };
                     s.push_str(&format!("                    {}_d = {value};\n", r.name));
                 }
                 s.push_str(&format!(

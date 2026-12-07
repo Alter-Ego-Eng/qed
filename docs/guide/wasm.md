@@ -56,6 +56,9 @@ only converts the types and calls the core. It is `no_std` too:
 
 - the wrapper is rustfmt-clean and `clippy::pedantic`-clean;
 - the component builds for `wasm32-wasip2`;
+- `wasm-tools` validates it, finds no import in its world, and finds that the
+  interface it exports is exactly the generated one (`scripts/wit-interface.py`
+  compares the two without documentation);
 - a wasmtime host (`crates/cartridges/wasm-component/tests/host`) instantiates
   it with an empty linker, which proves it imports nothing, and runs the pump
   scenarios through the generated WIT interface.

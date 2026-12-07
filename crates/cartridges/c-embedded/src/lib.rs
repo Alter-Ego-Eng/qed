@@ -18,6 +18,7 @@
 
 use std::collections::BTreeSet;
 
+use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
 };
@@ -25,8 +26,7 @@ use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{
-    Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, Range, StateMachine, TypeRef,
-    UnaryOp,
+    Attribute, BinaryOp, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef, UnaryOp,
 };
 
 pub struct CEmbedded;
@@ -111,7 +111,7 @@ struct Field<'a> {
     ty: CTy,
     /// The C type.
     c_type: String,
-    range: Option<&'a Range>,
+    range: Option<Range>,
 }
 
 struct EventView<'a> {
@@ -128,9 +128,9 @@ impl<'a> std::ops::Deref for EventView<'a> {
 
 fn cty(k: &Kind) -> CTy {
     match k {
-        Kind::Int(_) => CTy::Int,
-        Kind::Bool => CTy::Bool,
-        Kind::Enum(e) => CTy::Enum(e.clone()),
+        Kind::IntKind { .. } => CTy::Int,
+        Kind::BoolKind => CTy::Bool,
+        Kind::EnumKind { enumeration: e } => CTy::Enum(e.clone()),
     }
 }
 
@@ -155,7 +155,7 @@ struct Gen<'a> {
 
 impl<'a> Gen<'a> {
     fn new(model: &'a Model) -> Result<Gen<'a>, CartridgeError> {
-        let bounded = bounded::classes(model, "embedded")?;
+        let bounded = bounded::classes(model, targets::c())?;
         let mut g = Gen {
             model,
             prefix: snake(&model.name),
@@ -187,9 +187,9 @@ impl<'a> Gen<'a> {
     /// The C type of a value.
     fn c_type(&self, k: &Kind) -> String {
         match k {
-            Kind::Int(r) => storage(r).0.to_string(),
-            Kind::Bool => "bool".to_string(),
-            Kind::Enum(e) => self.enum_type(e),
+            Kind::IntKind { range: r } => storage(r).0.to_string(),
+            Kind::BoolKind => "bool".to_string(),
+            Kind::EnumKind { enumeration: e } => self.enum_type(e),
         }
     }
 
@@ -203,7 +203,7 @@ impl<'a> Gen<'a> {
                 ident: c_ident(&snake(&v.attr.name)),
                 ty: cty(&v.kind),
                 c_type: self.c_type(&v.kind),
-                range: v.attr.range.as_ref(),
+                range: bounded::range(&v.kind).cloned(),
             });
         }
         let machine = b.machine;
@@ -386,7 +386,7 @@ impl<'a> Gen<'a> {
         s.push_str("typedef struct {\n");
         for f in &c.fields {
             let mut text = f.attr.description.clone().unwrap_or_default();
-            if let Some(r) = f.range {
+            if let Some(r) = &f.range {
                 if !text.is_empty() {
                     text.push_str("\n\n");
                 }
@@ -547,7 +547,7 @@ impl<'a> Gen<'a> {
             c.prefix, c.prefix
         );
         for f in &c.fields {
-            let Some(r) = f.range else { continue };
+            let Some(r) = &f.range else { continue };
             let (_, lo, hi) = storage(r);
             let mut checks = Vec::new();
             if r.min > lo {

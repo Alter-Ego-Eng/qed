@@ -18,11 +18,12 @@
 
 use std::collections::BTreeSet;
 
+use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, words, words_num};
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Expr, Model, Parameter, Range, UnaryOp};
+use qed_model::ir::{BinaryOp, Expr, Model, Parameter, UnaryOp};
 
 pub struct RustNoStd;
 
@@ -81,9 +82,9 @@ fn local(name: &str) -> String {
 /// The Rust type of a kind.
 pub fn rust_type(model: &Model, k: &Kind) -> String {
     match k {
-        Kind::Int(r) => int_type(r).to_string(),
-        Kind::Bool => "bool".to_string(),
-        Kind::Enum(e) => pascal(
+        Kind::IntKind { range: r } => int_type(r).to_string(),
+        Kind::BoolKind => "bool".to_string(),
+        Kind::EnumKind { enumeration: e } => pascal(
             model
                 .enums
                 .iter()
@@ -118,9 +119,9 @@ enum Ty {
 
 fn ty(k: &Kind) -> Ty {
     match k {
-        Kind::Int(_) => Ty::Int,
-        Kind::Bool => Ty::Bool,
-        Kind::Enum(e) => Ty::Enum(e.clone()),
+        Kind::IntKind { .. } => Ty::Int,
+        Kind::BoolKind => Ty::Bool,
+        Kind::EnumKind { enumeration: e } => Ty::Enum(e.clone()),
     }
 }
 
@@ -131,7 +132,7 @@ pub struct Core<'a> {
 
 impl<'a> Core<'a> {
     pub fn new(model: &'a Model) -> Result<Core<'a>, CartridgeError> {
-        let classes = bounded::classes(model, "no_std")?;
+        let classes = bounded::classes(model, targets::rust())?;
         let core = Core { model, classes };
         core.check_unique()?;
         Ok(core)
@@ -265,7 +266,7 @@ impl<'a> Core<'a> {
                 for t in &e.transitions {
                     for a in &t.effect {
                         let v = c.values.iter().find(|v| v.attr.id == a.target);
-                        if v.is_some_and(|v| matches!(v.kind, Kind::Int(_)))
+                        if v.is_some_and(|v| matches!(v.kind, Kind::IntKind { .. }))
                             && !matches!(a.value, Expr::IntLit { .. })
                         {
                             return Ok(true);
@@ -384,7 +385,7 @@ impl<'a> Core<'a> {
                 v.attr.description.clone().unwrap_or_else(|| {
                     format!("The {} of the {}.", words(&v.attr.name), c.class.name)
                 });
-            if let Kind::Int(r) = &v.kind {
+            if let Kind::IntKind { range: r } = &v.kind {
                 text.push_str(&format!(
                     "\n\nFrom {} to {}.",
                     words_num(r.min),
@@ -424,9 +425,9 @@ impl<'a> Core<'a> {
 
     fn initial(&self, v: &bounded::Value<'_>) -> Result<String, CartridgeError> {
         Ok(match (v.initial, &v.kind) {
-            (Expr::IntLit { value }, Kind::Int(_)) => value.to_string(),
-            (Expr::BoolLit { value }, Kind::Bool) => value.to_string(),
-            (Expr::EnumLit { literal }, Kind::Enum(_)) => self
+            (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
+            (Expr::BoolLit { value }, Kind::BoolKind) => value.to_string(),
+            (Expr::EnumLit { literal }, Kind::EnumKind { .. }) => self
                 .enum_literal(literal)
                 .ok_or_else(|| unsupported(&v.attr.id, "unknown initial value"))?,
             _ => {
@@ -442,7 +443,9 @@ impl<'a> Core<'a> {
     fn bindings(&self, c: &BoundedClass<'_>, exprs: &[&Expr], obj: &str) -> String {
         let mut s = String::new();
         for v in &c.values {
-            let Kind::Int(r) = &v.kind else { continue };
+            let Kind::IntKind { range: r } = &v.kind else {
+                continue;
+            };
             if !exprs.iter().any(|e| reads(e, &v.attr.id)) {
                 continue;
             }
@@ -463,7 +466,9 @@ impl<'a> Core<'a> {
         );
         let mut checks: Vec<(String, String)> = Vec::new();
         for v in &c.values {
-            let Kind::Int(r) = &v.kind else { continue };
+            let Kind::IntKind { range: r } = &v.kind else {
+                continue;
+            };
             let (lo, hi) = (storage(r).min, storage(r).max);
             let x = local(&v.attr.name);
             let check = match (r.min > lo, r.max < hi) {
@@ -496,7 +501,7 @@ impl<'a> Core<'a> {
         // Integer values read by the checks.
         let mut exprs: Vec<Expr> = Vec::new();
         for v in &c.values {
-            if let Kind::Int(r) = &v.kind {
+            if let Kind::IntKind { range: r } = &v.kind {
                 let (lo, hi) = (storage(r).min, storage(r).max);
                 if r.min > lo || r.max < hi {
                     exprs.push(Expr::AttrRef {
@@ -519,7 +524,7 @@ impl<'a> Core<'a> {
 
     fn param_type(&self, k: &Kind) -> String {
         match k {
-            Kind::Int(_) => "i32".to_string(),
+            Kind::IntKind { .. } => "i32".to_string(),
             other => rust_type(self.model, other),
         }
     }
@@ -641,7 +646,7 @@ impl<'a> Core<'a> {
                     .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
                 let field = ident(&snake(&v.attr.name));
                 let value = match (&a.value, &v.kind) {
-                    (Expr::IntLit { value }, Kind::Int(_)) => value.to_string(),
+                    (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
                     _ => {
                         let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "self")?;
                         if vt != ty(&v.kind) {
@@ -723,7 +728,7 @@ impl<'a> Core<'a> {
                     .find(|v| v.attr.id == *attr)
                     .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
                 match &v.kind {
-                    Kind::Int(_) => (local(&v.attr.name), Ty::Int, ATOM),
+                    Kind::IntKind { .. } => (local(&v.attr.name), Ty::Int, ATOM),
                     k => (
                         format!("{obj}.{}", ident(&snake(&v.attr.name))),
                         ty(k),

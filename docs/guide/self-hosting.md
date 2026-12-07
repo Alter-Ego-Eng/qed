@@ -9,7 +9,10 @@ Schemas) from both into `generated/self/`: `rust/ir.rs` and
 `lean/QedSelf/Psm.lean` for the model `Psm`. Target models
 ([Target models](targets.md)) are instances of a third metamodel,
 [`model/self/target.tuml`](../../model/self/target.tuml), generated into
-`rust/target.rs` and `lean/QedSelf/Target.lean`.
+`rust/target.rs` and `lean/QedSelf/Target.lean`, and the bounded view of
+fixed-size cartridges has its own, [`model/self/bounded.tuml`](../../model/self/bounded.tuml).
+Lean names that are Lean keywords are escaped (`«class»`) with the reserved
+words of [`model/targets/lean.tuml`](../../model/targets/lean.tuml).
 
 1. **Seed.** The first `generated/self/` was written by hand, in exactly the form
    the generator must produce.

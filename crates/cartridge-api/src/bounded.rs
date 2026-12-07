@@ -1,14 +1,24 @@
 //! The bounded view of a model, shared by cartridges for fixed-size targets
-//! (embedded C, hardware): every value has a fixed width and an initial value,
-//! every integer a range within 32 bits, and there is no heap, so no
-//! references, associations or class hierarchies.
+//! (embedded C, `no_std` Rust, hardware, WebAssembly): every value has a fixed
+//! width and an initial value, every integer a range within 32 bits, and there
+//! is no heap, so no references, associations or class hierarchies.
 //!
-//! The checks run once here, and refusals name the element at fault, so every
-//! fixed-size target refuses the same models for the same reasons.
+//! As with AndroMDA's metafacades, the shape of the view is generated: `View`
+//! and its parts come from `model/self/bounded.tuml`. This module is the
+//! hand-written logic: `view` computes it from a model, refusing what the
+//! target model states it cannot store (`Refused:` in `model/targets/*.tuml`),
+//! with the target's own reason and the element at fault, so every
+//! fixed-size target refuses the same models for the reasons it states.
+//! `classes` resolves the view's ids into borrowed wrappers for printers.
 
 use qed_model::ir::{
-    AttrKind, Attribute, Class, Expr, Model, Parameter, PrimType, Range, StateMachine, Transition,
-    TypeRef,
+    AttrKind, Attribute, Class, Expr, Model, Parameter, PrimType, StateMachine, Transition, TypeRef,
+};
+use qed_model::target::{Construct, Target};
+use qed_model::tuml::target::construct_words;
+
+pub use qed_model::bounded::{
+    BoundedClass as ClassView, Event as EventView, Kind, Param, Range, Value as ValueView, View,
 };
 
 use crate::CartridgeError;
@@ -16,14 +26,12 @@ use crate::CartridgeError;
 pub const INT32_MIN: i64 = -2_147_483_648;
 pub const INT32_MAX: i64 = 2_147_483_647;
 
-/// What a value holds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Kind {
-    /// An integer within its range (inside 32-bit integers).
-    Int(Range),
-    Bool,
-    /// An enumeration, by its model id.
-    Enum(String),
+/// The range of an integer kind.
+pub fn range(kind: &Kind) -> Option<&Range> {
+    match kind {
+        Kind::IntKind { range } => Some(range),
+        _ => None,
+    }
 }
 
 /// A stored attribute.
@@ -56,94 +64,121 @@ pub fn unsupported(element: &str, reason: impl Into<String>) -> CartridgeError {
     }
 }
 
-/// The classes of a model, checked for a fixed-size target. `target` names it
-/// in refusals: `embedded`, `hardware`.
-pub fn classes<'a>(
-    model: &'a Model,
-    target: &str,
-) -> Result<Vec<BoundedClass<'a>>, CartridgeError> {
-    if let Some(a) = model.associations.first() {
-        return Err(unsupported(
-            &a.id,
-            format!(
-                "associations need storage for links between objects; not supported on {target} targets yet"
-            ),
-        ));
-    }
-    model.classes.iter().map(|c| class(c, target)).collect()
+/// The refusal of a construct, with the reason the target model states
+/// (`what` + reason: "the count" + "needs a range ...").
+fn refuse(target: &Target, construct: Construct, element: &str, what: &str) -> CartridgeError {
+    let reason = target
+        .refuses
+        .iter()
+        .find(|r| r.construct == construct)
+        .map_or_else(
+            || {
+                format!(
+                    "is {}, which {} targets cannot store",
+                    construct_words(&construct),
+                    target.name
+                )
+            },
+            |r| r.reason.clone(),
+        );
+    unsupported(element, format!("{what} {reason}"))
 }
 
-fn class<'a>(c: &'a Class, target: &str) -> Result<BoundedClass<'a>, CartridgeError> {
+/// The bounded view of a model for a target, or the first construct the
+/// target cannot store.
+pub fn view(model: &Model, target: &Target) -> Result<View, CartridgeError> {
+    if let Some(a) = model.associations.first() {
+        return Err(refuse(
+            target,
+            Construct::Association,
+            &a.id,
+            &format!("the association {}", a.name),
+        ));
+    }
+    Ok(View {
+        model: model.name.clone(),
+        target: target.name.clone(),
+        classes: model
+            .classes
+            .iter()
+            .map(|c| class(c, target))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
     if c.superclass.is_some() || c.r#abstract {
-        return Err(unsupported(
+        return Err(refuse(
+            target,
+            Construct::Hierarchy,
             &c.id,
-            format!("class hierarchies are not supported on {target} targets yet"),
+            &format!("the class {}", c.name),
         ));
     }
     let mut values = Vec::new();
     for a in &c.attrs {
         let what = format!("the {}", words(&a.name));
         if a.kind != AttrKind::Value {
-            return Err(unsupported(&a.id, format!("{what} is a reference")));
+            return Err(refuse(target, Construct::Reference, &a.id, &what));
         }
-        if (a.multiplicity.lower, a.multiplicity.upper) != (1, Some(1)) {
-            return Err(unsupported(
-                &a.id,
-                format!(
-                    "{what} is optional or holds several values: {target} objects hold exactly one value per attribute"
-                ),
-            ));
+        match (a.multiplicity.lower, a.multiplicity.upper) {
+            (1, Some(1)) => {}
+            (0, Some(1)) => return Err(refuse(target, Construct::OptionalValue, &a.id, &what)),
+            _ => return Err(refuse(target, Construct::SeveralValues, &a.id, &what)),
         }
-        let Some(initial) = &a.initial else {
-            return Err(unsupported(
-                &a.id,
-                format!(
-                    "{what} needs an initial value (`, initially ...`): {target} objects never hold undefined values"
-                ),
-            ));
-        };
+        if a.initial.is_none() {
+            return Err(refuse(target, Construct::MissingInitialValue, &a.id, &what));
+        }
         let kind = kind(&a.id, &what, &a.r#type, a.range.as_ref(), target)?;
-        values.push(Value {
-            attr: a,
+        values.push(ValueView {
+            attribute: a.id.clone(),
             kind,
-            initial,
         });
     }
+    let mut events: Vec<EventView> = Vec::new();
     let machine = c.statemachine.as_ref();
-    let mut events: Vec<Event<'a>> = Vec::new();
     if let Some(m) = machine {
         for t in &m.transitions {
             match events.iter_mut().find(|e| e.name == t.event.name) {
-                Some(e) if e.params != t.event.params.as_slice() => {
-                    return Err(unsupported(
-                        &t.id,
-                        format!(
-                            "the event `{}` has other parameters (or ranges) in another transition",
-                            e.name
-                        ),
-                    ));
+                Some(e) => {
+                    let first = m
+                        .transitions
+                        .iter()
+                        .find(|u| u.id == e.transitions[0])
+                        .expect("an event's first transition is in its machine");
+                    if first.event.params != t.event.params {
+                        return Err(unsupported(
+                            &t.id,
+                            format!(
+                                "the event `{}` has other parameters (or ranges) in another transition",
+                                e.name
+                            ),
+                        ));
+                    }
+                    e.transitions.push(t.id.clone());
                 }
-                Some(e) => e.transitions.push(t),
                 None => {
-                    let mut kinds = Vec::new();
+                    let mut params = Vec::new();
                     for p in &t.event.params {
                         let what = format!("the parameter {}", words(&p.name));
-                        kinds.push(kind(&t.id, &what, &p.r#type, p.range.as_ref(), target)?);
+                        params.push(Param {
+                            name: p.name.clone(),
+                            kind: kind(&t.id, &what, &p.r#type, p.range.as_ref(), target)?,
+                        });
                     }
-                    events.push(Event {
+                    events.push(EventView {
                         name: t.event.name.clone(),
-                        params: &t.event.params,
-                        kinds,
-                        transitions: vec![t],
+                        params,
+                        transitions: vec![t.id.clone()],
                     });
                 }
             }
         }
     }
-    Ok(BoundedClass {
-        class: c,
+    Ok(ClassView {
+        class: c.id.clone(),
         values,
-        machine,
+        machine: machine.map(|m| m.id.clone()),
         events,
     })
 }
@@ -153,50 +188,109 @@ fn kind(
     element: &str,
     what: &str,
     t: &TypeRef,
-    range: Option<&Range>,
-    target: &str,
+    range: Option<&qed_model::ir::Range>,
+    target: &Target,
 ) -> Result<Kind, CartridgeError> {
     match t {
         TypeRef::PrimTypeRef {
             prim: PrimType::Int,
         } => {
-            let r = range.ok_or_else(|| {
-                unsupported(
-                    element,
-                    format!(
-                        "{what} needs a range (`integer from ... to ...`): {target} types have a fixed width"
-                    ),
-                )
-            })?;
+            let r =
+                range.ok_or_else(|| refuse(target, Construct::UnrangedInteger, element, what))?;
             if r.min < INT32_MIN || r.max > INT32_MAX {
-                return Err(unsupported(
-                    element,
-                    format!("the range of {what} does not fit 32-bit integers"),
-                ));
+                return Err(refuse(target, Construct::WideRange, element, what));
             }
-            Ok(Kind::Int(r.clone()))
+            Ok(Kind::IntKind {
+                range: Range {
+                    min: r.min,
+                    max: r.max,
+                },
+            })
         }
         TypeRef::PrimTypeRef {
             prim: PrimType::Bool,
-        } => Ok(Kind::Bool),
-        TypeRef::EnumTypeRef { target: e } => Ok(Kind::Enum(e.clone())),
+        } => Ok(Kind::BoolKind),
+        TypeRef::EnumTypeRef { target: e } => Ok(Kind::EnumKind {
+            enumeration: e.clone(),
+        }),
         TypeRef::PrimTypeRef {
             prim: PrimType::Decimal,
-        } => Err(unsupported(
-            element,
-            format!(
-                "{what} is a decimal: use an integer with a range, in the unit you need (for example tenths)"
-            ),
-        )),
-        TypeRef::PrimTypeRef { prim } => Err(unsupported(
-            element,
-            format!("{what} has type {prim:?}, which {target} targets do not store yet"),
-        )),
-        TypeRef::ClassTypeRef { .. } => Err(unsupported(
-            element,
-            format!("{what} refers to an object: not supported on {target} targets yet"),
-        )),
+        } => Err(refuse(target, Construct::Decimal, element, what)),
+        TypeRef::PrimTypeRef {
+            prim: PrimType::String,
+        } => Err(refuse(target, Construct::Text, element, what)),
+        TypeRef::PrimTypeRef { prim: PrimType::Id } => {
+            Err(refuse(target, Construct::Identifier, element, what))
+        }
+        TypeRef::ClassTypeRef { .. } => Err(refuse(target, Construct::Reference, element, what)),
     }
+}
+
+/// The classes of a model for a fixed-size target: its bounded view, with
+/// the view's ids resolved to the model's elements.
+pub fn classes<'a>(
+    model: &'a Model,
+    target: &Target,
+) -> Result<Vec<BoundedClass<'a>>, CartridgeError> {
+    let view = view(model, target)?;
+    Ok(view
+        .classes
+        .into_iter()
+        .map(|cv| {
+            let class = model
+                .classes
+                .iter()
+                .find(|c| c.id == cv.class)
+                .expect("the view's classes are the model's");
+            let machine = class.statemachine.as_ref();
+            let values = cv
+                .values
+                .into_iter()
+                .map(|v| {
+                    let attr = class
+                        .attrs
+                        .iter()
+                        .find(|a| a.id == v.attribute)
+                        .expect("the view's values are the class's attributes");
+                    Value {
+                        attr,
+                        kind: v.kind,
+                        initial: attr
+                            .initial
+                            .as_ref()
+                            .expect("the view checked initial values"),
+                    }
+                })
+                .collect();
+            let events = cv
+                .events
+                .into_iter()
+                .map(|e| {
+                    let transitions: Vec<&Transition> = e
+                        .transitions
+                        .iter()
+                        .map(|id| {
+                            machine
+                                .and_then(|m| m.transitions.iter().find(|t| &t.id == id))
+                                .expect("the view's transitions are the machine's")
+                        })
+                        .collect();
+                    Event {
+                        name: e.name,
+                        params: &transitions[0].event.params,
+                        kinds: e.params.into_iter().map(|p| p.kind).collect(),
+                        transitions,
+                    }
+                })
+                .collect();
+            BoundedClass {
+                class,
+                values,
+                machine,
+                events,
+            }
+        })
+        .collect())
 }
 
 impl Event<'_> {
@@ -261,5 +355,63 @@ pub fn words_num(v: i64) -> String {
         format!("negative {}", v.unsigned_abs())
     } else {
         v.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::targets;
+    use qed_model::target::Construct;
+
+    fn model(text: &str) -> Model {
+        qed_model::tuml::parse(text).unwrap()
+    }
+
+    #[test]
+    fn refusals_give_the_reason_the_target_model_states() {
+        let m = model("Model M, version 1.\n\nA Tank has:\n  - level: decimal, initially 0\n");
+        for t in [targets::c(), targets::rust(), targets::systemverilog()] {
+            let stated = &t
+                .refuses
+                .iter()
+                .find(|r| r.construct == Construct::Decimal)
+                .unwrap()
+                .reason;
+            match view(&m, t) {
+                Err(CartridgeError::Unsupported { element, reason }) => {
+                    assert_eq!(element, "Tank.level");
+                    assert_eq!(reason, format!("the level {stated}"));
+                }
+                other => panic!("expected a refusal, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn the_view_names_elements_by_id() {
+        let m = model(
+            "Model M, version 1.\n\nA Lamp has:\n  - level: integer from 0 to 9, initially 0\n  - lit: boolean, initially false\n\nState machine Life for a Lamp:\n  - states: Off (initial), Lit\n  - on press with step (integer from 1 to 3), Off becomes Lit\n",
+        );
+        let v = view(&m, targets::c()).unwrap();
+        assert_eq!((v.model.as_str(), v.target.as_str()), ("M", "C"));
+        let c = &v.classes[0];
+        assert_eq!(c.class, "Lamp");
+        assert_eq!(c.values[0].attribute, "Lamp.level");
+        assert_eq!(
+            c.values[0].kind,
+            Kind::IntKind {
+                range: Range { min: 0, max: 9 }
+            }
+        );
+        assert_eq!(c.values[1].kind, Kind::BoolKind);
+        assert_eq!(c.machine.as_deref(), Some("Lamp.Life"));
+        assert_eq!(c.events[0].name, "press");
+        assert_eq!(
+            c.events[0].params[0].kind,
+            Kind::IntKind {
+                range: Range { min: 1, max: 3 }
+            }
+        );
     }
 }

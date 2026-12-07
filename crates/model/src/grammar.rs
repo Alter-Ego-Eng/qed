@@ -108,16 +108,18 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 r("storage"),
                 opt(r("reserved")),
                 opt(r("statuses")),
+                opt(r("refused")),
             ]),
         ),
         (
             "storage",
             seq(vec![
-                phrase("Integers are stored in"),
+                phrase("Integers are stored"),
                 alt(vec![
-                    phrase("registers exactly as wide as their range ."),
+                    phrase("as unbounded integers ."),
+                    phrase("in registers exactly as wide as their range ."),
                     seq(vec![
-                        phrase("the first type that holds their range :"),
+                        phrase("in the first type that holds their range :"),
                         plus(r("storage_type")),
                     ]),
                 ]),
@@ -143,8 +145,14 @@ fn target_rules() -> Vec<(&'static str, G)> {
             "reserved",
             seq(vec![
                 phrase("Reserved words , written with the"),
-                alt(vec![lit("prefix"), lit("suffix")]),
-                r("STRING"),
+                alt(vec![
+                    seq(vec![
+                        lit("prefix"),
+                        r("STRING"),
+                        opt(seq(vec![phrase("and the suffix"), r("STRING")])),
+                    ]),
+                    seq(vec![lit("suffix"), r("STRING")]),
+                ]),
                 lit(":"),
                 r("STRING"),
                 star(seq(vec![lit(","), r("STRING")])),
@@ -163,6 +171,30 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 lit(":"),
                 r("STRING"),
                 r("description"),
+            ]),
+        ),
+        (
+            "refused",
+            seq(vec![
+                lit("Refused"),
+                lit(":"),
+                plus(seq(vec![lit("-"), r("construct"), r("description")])),
+            ]),
+        ),
+        (
+            "construct",
+            alt(vec![
+                phrase("an integer without a range"),
+                phrase("a range wider than 32 bits"),
+                phrase("a value without an initial value"),
+                phrase("a decimal"),
+                lit("text"),
+                phrase("an identifier"),
+                phrase("a reference to an object"),
+                phrase("an optional value"),
+                phrase("several values"),
+                phrase("an association"),
+                phrase("a class hierarchy"),
             ]),
         ),
         (

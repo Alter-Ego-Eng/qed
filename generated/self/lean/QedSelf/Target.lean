@@ -16,6 +16,22 @@ abbrev Decimal := String
 inductive Storage where
   | FirstType
   | ExactWidth
+  | Unbounded
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
+/-- A construct of a model that a fixed-size target may be unable to store. -/
+inductive Construct where
+  | UnrangedInteger
+  | WideRange
+  | MissingInitialValue
+  | Decimal
+  | Text
+  | Identifier
+  | Reference
+  | OptionalValue
+  | SeveralValues
+  | Association
+  | Hierarchy
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 inductive Outcome where
@@ -43,12 +59,20 @@ structure Status where
   description : String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
+/-- A construct the target refuses. The reason completes a sentence about the
+  element at fault: "the count" + "needs a range (...)". -/
+structure Refusal where
+  construct : Construct
+  reason : String
+  deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
+
 /-- The conventions of one target language. -/
 structure Target where
   name : String
   version : Int
   /-- `FirstType`: an integer is stored in the first of the types that holds
-    its range. `ExactWidth`: in a register exactly as wide as its range. -/
+    its range. `ExactWidth`: in a register exactly as wide as its range.
+    `Unbounded`: as an integer of any size (Lean's `Int`). -/
   storage : Storage
   types : Array StorageType
   /-- Words of the language that generated names must avoid. -/
@@ -59,6 +83,9 @@ structure Target where
   escapeSuffix : Option String
   /-- The results of an event, in order. -/
   statuses : Array Status
+  /-- What the target cannot store, and why: the bounded view refuses a
+    model with these constructs, with this reason. -/
+  refuses : Array Refusal
   description : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
