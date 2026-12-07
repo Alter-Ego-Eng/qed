@@ -37,6 +37,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`qed_cartridge_api::doc`).
 - `qed context MODEL --detail structure|summary|full`: the model as an LLM
   should see it, with no descriptions, their first sentence, or all of them.
+- Review projections (`qed-review` crate), as Markdown pages with Mermaid diagrams:
+  - `qed render MODEL`: a documentation page with a class diagram,
+    description tooltips, state diagrams and every description;
+  - `qed diff OLD NEW [--json]`: a review page listing each changed element
+    in the language, with class and state diagrams before and after and the
+    changes highlighted;
+  - `qed apply --review FILE`: writes the review page of a patch.
+
+  Model text is escaped for Mermaid and Markdown. Committed example pages
+  live in `model/review/`, and CI renders every diagram with mermaid-cli.
 - Gate rule `S.Identifier`: every name in the IR is an identifier (16 rules).
 - Reference library notes (`docs/research/library.md`,
   `docs/research/notes/executable_uml_and_standards.md`).

@@ -8,6 +8,7 @@ members = [
     "crates/cartridge-api",
     "crates/adapters",
     "crates/cartridges/self",
+    "crates/review",
 ]
 
 [workspace.package]
@@ -25,3 +26,4 @@ qed-model = { path = "crates/model" }
 qed-codegen = { path = "crates/codegen" }
 qed-cartridge-api = { path = "crates/cartridge-api" }
 qed-cartridge-self = { path = "crates/cartridges/self" }
+qed-review = { path = "crates/review" }

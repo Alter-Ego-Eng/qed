@@ -63,6 +63,7 @@ that qed can fill:
 | 2026-12-07 | Gate rule `S.Identifier` | Defence in depth: IR from other tools cannot carry markup into generated names |
 | 2026-12-07 | Descriptions on every element as `>` lines, verbatim Markdown, a black box for the gate and generators (comments, SQL `COMMENT`, tooltips) through escaping helpers | UML comments; being readable by people is a goal; free text must never inject code into targets |
 | 2026-12-07 | `qed context --detail structure\|summary\|full` | The model (plus requirements and platform settings later) is the whole LLM context; fewer tokens when descriptions are not needed |
+| 2026-12-07 | Review diffs are element by element (keyed by IR identifier), shown in the language itself, with Mermaid class/state diagrams before and after; projections are read-only and deterministic; model text is escaped for Mermaid and Markdown | People review models, not generated code; a diff in the reader's own words; a diagram must never be broken or injectable |
 | 2026-12-07 | qed is stricter than UML on conflicting transitions (UML 2.5.1 §14.2.3.9.3 leaves the choice open) | Generated code must not depend on an arbitrary choice |
 
 ## Experiments to run
@@ -77,3 +78,4 @@ that qed can fill:
 - patch versus full regeneration on change tasks
 - context detail levels: success rate and tokens with `structure`, `summary` and `full` contexts on the same tasks
 - non-developer reading study: answer questions from the `.tuml` model and diagrams
+- review study: time and accuracy to spot a seeded defect in a qed review page versus a code diff of the generated artifacts

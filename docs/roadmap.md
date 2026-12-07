@@ -11,7 +11,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 4 | `self` cartridge; fixed point against the seed | done |
 | 5 | Patches in the same language; grammar export | done (patch `fmt` and JSON-Schema form planned) |
 | 5b | Descriptions on every element; `qed context` detail levels | done (parameters with operations) |
-| 6 | Mermaid diagrams (descriptions as tooltips), IR diff, Markdown diagnostics | |
+| 6 | Mermaid diagrams (descriptions as tooltips), review diffs, documentation pages | done (Markdown gate diagnostics and source positions planned) |
 | 7 | MDA lowering for `local` and `cloud` | |
 | 8 | Cartridges: Rust, Python, TypeScript, Java; Docker Compose; Kubernetes | |
 | 9 | `qed apply` end to end; adapters; golden tests | |

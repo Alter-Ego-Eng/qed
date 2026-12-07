@@ -1,0 +1,138 @@
+//! Review projections: committed pages are up to date (determinism), diffs
+//! are element by element, and model text cannot break Markdown or Mermaid.
+
+use std::path::Path;
+
+use qed_model::ir::Model;
+use qed_model::tuml;
+use qed_review::{ChangeKind, diff, document, mermaid, page, review};
+
+fn root() -> &'static Path {
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+}
+
+fn model(path: &str) -> Model {
+    let text = std::fs::read_to_string(root().join(path)).unwrap();
+    tuml::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+fn committed(path: &str) -> String {
+    std::fs::read_to_string(root().join(path)).unwrap()
+}
+
+#[test]
+fn committed_pages_are_up_to_date() {
+    for (source, page) in [
+        ("model/domain/shop.tuml", "model/review/shop.md"),
+        ("model/self/qed.tuml", "model/review/qed.md"),
+        ("model/fixtures/described.tuml", "model/review/described.md"),
+    ] {
+        assert_eq!(
+            format!("{}\n", document(&model(source)).unwrap()),
+            committed(page),
+            "{page} is stale: run `qed render {source} > {page}`"
+        );
+    }
+    let page = review(
+        &model("model/domain/shop.tuml"),
+        &model("model/fixtures/shop-refunds.tuml"),
+    )
+    .unwrap();
+    assert_eq!(
+        format!("{page}\n"),
+        committed("model/review/shop-refunds.md"),
+        "model/review/shop-refunds.md is stale: run `qed diff`"
+    );
+}
+
+#[test]
+fn the_refunds_patch_is_four_additions_and_one_removal() {
+    let changes = diff(
+        &model("model/domain/shop.tuml"),
+        &model("model/fixtures/shop-refunds.tuml"),
+    )
+    .unwrap();
+    let summary: Vec<(ChangeKind, &str)> = changes
+        .iter()
+        .map(|c| (c.kind, c.element().id.as_str()))
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            (ChangeKind::Added, "Order.refundedAmount"),
+            (ChangeKind::Added, "Order.refundWithinPayment"),
+            (ChangeKind::Added, "Order.Lifecycle.Refunded"),
+            (
+                ChangeKind::Added,
+                "Order.Lifecycle[Paid->Refunded on refund]"
+            ),
+            (
+                ChangeKind::Removed,
+                "Order.Lifecycle[Placed->Cancelled on cancel]"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_new_description_is_a_change_of_its_element() {
+    let old = tuml::parse("Model M, version 1.\n\nAn Order has:\n  - total: decimal\n").unwrap();
+    let new = tuml::parse(
+        "Model M, version 1.\n\nAn Order has:\n  - total: decimal\n    > Taxes included.\n",
+    )
+    .unwrap();
+    let changes = diff(&old, &new).unwrap();
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].kind, ChangeKind::Changed);
+    assert_eq!(changes[0].element().id, "Order.total");
+    let page = review(&old, &new).unwrap();
+    assert!(
+        page.contains(
+            "  An Order has:\n-   - total: decimal\n+   - total: decimal\n+     > Taxes included.\n"
+        ),
+        "{page}"
+    );
+}
+
+#[test]
+fn identical_models_have_no_changes() {
+    let m = model("model/domain/shop.tuml");
+    assert!(diff(&m, &m).unwrap().is_empty());
+    assert!(review(&m, &m).unwrap().ends_with("No changes.\n"));
+}
+
+#[test]
+fn a_removed_class_is_red_before_and_absent_after() {
+    let old = tuml::parse(
+        "Model M, version 1.\n\nAn Order has:\n  - total: decimal\n\nA Note has:\n  - text: text\n",
+    )
+    .unwrap();
+    let new = tuml::parse("Model M, version 1.\n\nAn Order has:\n  - total: decimal\n").unwrap();
+    let page = review(&old, &new).unwrap();
+    let (before, after) = page.split_once("### After").unwrap();
+    assert!(before.contains("  style Note fill:#fce8e6"), "{page}");
+    assert!(!after.contains("Note"), "{page}");
+}
+
+#[test]
+fn mermaid_text_cannot_break_out_of_a_label() {
+    assert_eq!(
+        mermaid::text("a \"b\"; c <d> #1 %% {e} `f`\nnext"),
+        "a #quot;b#quot;#59; c #lt;d#gt; #35;1 #37;#37; #123;e#125; #96;f#96; next"
+    );
+}
+
+#[test]
+fn model_text_is_escaped_in_markdown() {
+    assert_eq!(
+        page::md("\"<b>\" *x* _y_ `z`"),
+        "\"\\<b\\>\" \\*x\\* \\_y\\_ \\`z\\`"
+    );
+}
+
+#[test]
+fn description_headings_nest_under_the_page_headings() {
+    let page = document(&model("model/fixtures/described.tuml")).unwrap();
+    assert!(page.contains("\n### Scope\n"), "{page}");
+    assert!(!page.contains("\n## Scope\n"), "{page}");
+}

@@ -133,7 +133,27 @@ qed: patch applied; the model passes the gate
 breaks the model is refused, and `shop.tuml` stays as it was. The
 [patch guide](../guide/patches.md) lists every operation.
 
+## 7. Review the change
+
+Put the model back as it was in step 1, and apply the patch again, this time
+with a review page:
+
+```sh
+qed apply shop.tuml discount.tpatch --review review.md
+```
+
+`review.md` lists what the patch changed, in the words of the model:
+
+```diff
+  An Order has:
++   - discount: decimal
++ Rule "discount within total" for an Order: the discount is at most the total.
+```
+
+It also shows the class diagram before and after, with `Order` highlighted as
+changed. `qed render shop.tuml` prints the documentation page of the whole
+model. See [Diagrams and review](../guide/review.md).
+
 ## Next steps (planned)
 
-- Review a change as a diagram diff.
 - Generate a service for the `local` profile.

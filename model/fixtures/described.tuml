@@ -1,0 +1,47 @@
+Model Shop, version 1.
+> Orders and payments of the **web shop**.
+>
+> ## Scope
+> Only online sales; shops have their own system.
+
+A Currency is one of:
+> ISO 4217 codes.
+  - EUR
+    > The euro.
+  - USD
+
+A Customer has:
+  - name: text
+    > Full name, as printed on invoices.
+  - email: text
+
+Rule "real name" for a Customer:
+  the name is not equal to "<none>; #1 %% {x} `y`".
+> Placeholder names such as `<none>` are rejected; quotes "inside" are fine.
+
+An Order has:
+> What a customer buys in one checkout.
+  - total: decimal
+    > Sum of the item prices, *taxes included*.
+  - item count: integer
+
+Rule "non negative total" for an Order:
+  the total is at least 0.
+> Refunds are separate orders, never negative totals.
+
+State machine Lifecycle for an Order:
+> Orders are never deleted, only cancelled.
+  - states:
+    - Draft (initial)
+      > Being filled in; not visible to the warehouse.
+    - Placed
+    - Cancelled (final)
+  - on place, Draft becomes Placed if the item count is greater than 0
+    > Empty orders cannot be placed.
+  - on cancel, Placed becomes Cancelled
+
+Association Places:
+> Who placed which order.
+  - customer: Customer
+  - orders: list of Order
+    > In the order they were placed.

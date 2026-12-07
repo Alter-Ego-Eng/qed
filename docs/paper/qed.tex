@@ -187,6 +187,14 @@ policy: security, observability and scaling. Cartridges, which implement a Rust
 trait and are registered explicitly, emit artifacts into an in-memory, ordered
 file map before anything is written.
 
+People review the model rather than the generated code. qed projects a model
+into a documentation page with UML class and state diagrams (Mermaid), and a
+change into a review page. The review page diffs the two models element by
+element, keyed by IR identifier, and prints each changed element in the model
+language, with the diagrams before and after and the changes highlighted.
+The projections are deterministic and read-only, and model text is escaped
+before it reaches a diagram or page.
+
 \section{The model language}
 
 Listing~\ref{lst:shop} shows a model.

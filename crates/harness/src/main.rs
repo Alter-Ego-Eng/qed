@@ -20,10 +20,15 @@ usage:
                             (--check: fail if committed output differs)
   qed check FILE [--json]   run the Lean verification gate on a model
                             (.tuml or IR JSON); exit 1 if any error
-  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json]
+  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--json] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
-                            the patched model instead of writing it)
+                            the patched model instead of writing it;
+                            --review: write the review page of the change)
+  qed render MODEL          print the documentation page of a model
+                            (Markdown with Mermaid diagrams)
+  qed diff OLD NEW [--json] print the review page of a change: every changed
+                            element, and diagrams before and after
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -46,16 +51,16 @@ fn main() -> ExitCode {
         ["ir", "compact", file] => ir_compact(file),
         ["gen", profile] => generate(profile, false),
         ["gen", profile, "--check"] => generate(profile, true),
-        ["apply", model, patch, flags @ ..]
-            if flags.iter().all(|f| ["--dry-run", "--json"].contains(f)) =>
-        {
-            apply(
-                model,
-                patch,
-                flags.contains(&"--dry-run"),
-                flags.contains(&"--json"),
-            )
-        }
+        ["apply", model, patch, flags @ ..] => match apply_flags(flags) {
+            Some((dry_run, json, review)) => apply(model, patch, dry_run, json, review),
+            None => {
+                eprint!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        },
+        ["render", file] => render_page(file),
+        ["diff", old, new] => diff(old, new, false),
+        ["diff", old, new, "--json"] => diff(old, new, true),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["context", file] => context(file, "full"),
         ["context", file, "--detail", level] => context(file, level),
@@ -253,7 +258,47 @@ fn report(diagnostics: &[Diagnostic], json: bool) -> Result<()> {
 }
 
 /// Apply a patch, then run the gate; write the canonical model only if both succeed.
-fn apply(model_file: &str, patch_file: &str, dry_run: bool, json: bool) -> Result<()> {
+/// `--dry-run`, `--json` and `--review FILE`, in any order.
+fn apply_flags<'a>(flags: &[&'a str]) -> Option<(bool, bool, Option<&'a str>)> {
+    let (mut dry_run, mut json, mut review) = (false, false, None);
+    let mut it = flags.iter();
+    while let Some(f) = it.next() {
+        match *f {
+            "--dry-run" => dry_run = true,
+            "--json" => json = true,
+            "--review" => review = Some(*it.next()?),
+            _ => return None,
+        }
+    }
+    Some((dry_run, json, review))
+}
+
+fn render_page(file: &str) -> Result<()> {
+    println!("{}", qed_review::document(&load_model(file)?)?);
+    Ok(())
+}
+
+fn diff(old: &str, new: &str, json: bool) -> Result<()> {
+    let (old, new) = (load_model(old)?, load_model(new)?);
+    if json {
+        let changes: Vec<_> = qed_review::diff(&old, &new)?
+            .iter()
+            .map(qed_review::Change::to_json)
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&changes)?);
+    } else {
+        println!("{}", qed_review::review(&old, &new)?);
+    }
+    Ok(())
+}
+
+fn apply(
+    model_file: &str,
+    patch_file: &str,
+    dry_run: bool,
+    json: bool,
+    review: Option<&str>,
+) -> Result<()> {
     let model_text = std::fs::read_to_string(model_file)?;
     let patch_text = std::fs::read_to_string(patch_file)?;
     let model = tuml::apply(&model_text, &patch_text).map_err(|e| {
@@ -264,6 +309,10 @@ fn apply(model_file: &str, patch_file: &str, dry_run: bool, json: bool) -> Resul
     if diagnostics.iter().any(|d| d.severity == Severity::Error) {
         eprintln!("qed: the patched model does not pass the gate; {model_file} is unchanged");
         return report(&diagnostics, json);
+    }
+    if let Some(page) = review {
+        let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
+        std::fs::write(page, format!("{}\n", qed_review::review(&before, &model)?))?;
     }
     let text = tuml::print(&model)?;
     if dry_run {

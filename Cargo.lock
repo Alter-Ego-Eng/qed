@@ -86,6 +86,7 @@ dependencies = [
  "qed-cartridge-api",
  "qed-codegen",
  "qed-model",
+ "qed-review",
  "serde",
  "serde_json",
  "toml",
@@ -101,6 +102,14 @@ version = "0.0.1"
 dependencies = [
  "schemars",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qed-review"
+version = "0.0.1"
+dependencies = [
+ "qed-model",
  "serde_json",
 ]
 

@@ -6,8 +6,8 @@ use std::fmt;
 
 use super::names::{last_segment, words};
 use crate::ir::{
-    AttrKind, Attribute, BinaryOp, Class, Expr, Model, Multiplicity, PrimType, StateMachine,
-    TypeRef, UnaryOp,
+    AssociationEnd, AttrKind, Attribute, BinaryOp, Class, Expr, Invariant, Model, Multiplicity,
+    PrimType, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -71,7 +71,7 @@ pub fn print(model: &Model) -> Result<String> {
 }
 
 /// The first sentence of a description, or its first line if shorter.
-fn summary(text: &str) -> String {
+pub fn summary(text: &str) -> String {
     let line = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     let line = line.trim_start_matches('#').trim();
     match line.find(". ") {
@@ -128,10 +128,8 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         blocks.push(class(c, detail)?);
         for inv in &c.invariants {
             let mut s = format!(
-                "Rule \"{}\" for {} {}:\n  {}.\n",
-                words(&inv.name),
-                article(&c.name, false),
-                c.name,
+                "{}\n  {}.\n",
+                rule_head(c, inv),
                 condition(&inv.id, &inv.expr)?
             );
             desc(&mut s, &inv.description, "", detail);
@@ -145,12 +143,7 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         let mut s = format!("Association {}:\n", a.name);
         desc(&mut s, &a.description, "", detail);
         for end in &a.ends {
-            s.push_str(&format!(
-                "  - {}: {}{}\n",
-                words(&end.name),
-                mult(&end.id, &end.multiplicity)?,
-                end.participant
-            ));
+            s.push_str(&format!("  - {}\n", end_line(end)?));
             desc(&mut s, &end.description, "    ", detail);
         }
         blocks.push(s);
@@ -159,6 +152,18 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
 }
 
 fn class(c: &Class, detail: Detail) -> Result<String> {
+    let mut s = class_head(c)?;
+    s.push('\n');
+    desc(&mut s, &c.description, "", detail);
+    for a in &c.attrs {
+        s.push_str(&format!("  - {}\n", attribute_line(a)?));
+        desc(&mut s, &a.description, "    ", detail);
+    }
+    Ok(s)
+}
+
+/// The head line of a class, e.g. `An Order has:` or `An Expr is abstract.`
+fn class_head(c: &Class) -> Result<String> {
     let mut s = format!("{} {} ", article(&c.name, true), c.name);
     match (&c.superclass, c.r#abstract) {
         (None, false) => {
@@ -168,25 +173,35 @@ fn class(c: &Class, detail: Detail) -> Result<String> {
                     "a class that is neither abstract nor a kind of another class needs attributes",
                 );
             }
-            s.push_str("has:\n");
+            s.push_str("has:");
         }
         (None, true) => s.push_str("is abstract"),
         (Some(sup), false) => s.push_str(&format!("is {} kind of {sup}", article("kind", false))),
         (Some(sup), true) => s.push_str(&format!("is an abstract kind of {sup}")),
     }
     if c.superclass.is_some() || c.r#abstract {
-        s.push_str(if c.attrs.is_empty() {
-            ".\n"
-        } else {
-            " and has:\n"
-        });
-    }
-    desc(&mut s, &c.description, "", detail);
-    for a in &c.attrs {
-        s.push_str(&format!("  - {}: {}\n", words(&a.name), attr_type(a)?));
-        desc(&mut s, &a.description, "    ", detail);
+        s.push_str(if c.attrs.is_empty() { "." } else { " and has:" });
     }
     Ok(s)
+}
+
+fn rule_head(c: &Class, inv: &Invariant) -> String {
+    format!(
+        "Rule \"{}\" for {} {}:",
+        words(&inv.name),
+        article(&c.name, false),
+        c.name
+    )
+}
+
+/// A rule's condition as the language spells it.
+pub fn rule_condition(inv: &Invariant) -> Result<String> {
+    condition(&inv.id, &inv.expr)
+}
+
+/// An attribute line without its dash, e.g. `item count: integer`.
+fn attribute_line(a: &Attribute) -> Result<String> {
+    Ok(format!("{}: {}", words(&a.name), attr_type(a)?))
 }
 
 fn mult(element: &str, m: &Multiplicity) -> Result<&'static str> {
@@ -228,28 +243,102 @@ fn attr_type(a: &Attribute) -> Result<String> {
     Ok(format!("{m}{reference}{}", type_name(&a.r#type)))
 }
 
-fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> {
-    let mut s = format!(
-        "State machine {} for {} {}:\n",
+fn statemachine_head(c: &Class, sm: &StateMachine) -> String {
+    format!(
+        "State machine {} for {} {}:",
         sm.name,
         article(&c.name, false),
         c.name
-    );
+    )
+}
+
+/// A state with its markers, e.g. `Draft (initial)`.
+fn state_line(sm: &StateMachine, st: &State) -> String {
+    let initial = st.id == sm.initial;
+    let marker = match (initial, st.r#final) {
+        (true, true) => " (initial and final)",
+        (true, false) => " (initial)",
+        (false, true) => " (final)",
+        (false, false) => "",
+    };
+    format!("{}{marker}", st.name)
+}
+
+/// The event with its parameters, e.g. `pay with amount (decimal)`.
+fn event_text(t: &Transition) -> String {
+    let mut s = words(&t.event.name);
+    if !t.event.params.is_empty() {
+        let ps: Vec<String> = t
+            .event
+            .params
+            .iter()
+            .map(|p| format!("{} ({})", words(&p.name), type_name(&p.r#type)))
+            .collect();
+        s.push_str(&format!(" with {}", ps.join(" and ")));
+    }
+    s
+}
+
+/// The guard and effects of a transition: ` if …` and `, then …`.
+fn guard_and_effects(t: &Transition) -> Result<String> {
+    let mut s = String::new();
+    if let Some(g) = &t.guard {
+        s.push_str(&format!(" if {}", condition(&t.id, g)?));
+    }
+    if !t.effect.is_empty() {
+        let es: Vec<String> = t
+            .effect
+            .iter()
+            .map(|a| {
+                Ok(format!(
+                    "set the {} to {}",
+                    words(last_segment(&a.target)),
+                    value(&t.id, &a.value, 0)?
+                ))
+            })
+            .collect::<Result<_>>()?;
+        s.push_str(&format!(", then {}", es.join(" and ")));
+    }
+    Ok(s)
+}
+
+/// A transition line without its dash, e.g. `on place, Draft becomes Placed`.
+fn transition_line(t: &Transition) -> Result<String> {
+    Ok(format!(
+        "on {}, {} becomes {}{}",
+        event_text(t),
+        last_segment(&t.source),
+        last_segment(&t.target),
+        guard_and_effects(t)?
+    ))
+}
+
+/// A transition as a diagram label: the event, guard and effects without the
+/// states, e.g. `place if the item count is greater than 0`.
+pub fn transition_label(t: &Transition) -> Result<String> {
+    Ok(format!("{}{}", event_text(t), guard_and_effects(t)?))
+}
+
+/// The type of an attribute as the language spells it, e.g. `list of Order`.
+pub fn attribute_type(a: &Attribute) -> Result<String> {
+    attr_type(a)
+}
+
+/// The multiplicity of an association end as the language spells it.
+pub fn end_line(e: &AssociationEnd) -> Result<String> {
+    Ok(format!(
+        "{}: {}{}",
+        words(&e.name),
+        mult(&e.id, &e.multiplicity)?,
+        e.participant
+    ))
+}
+
+fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> {
+    let mut s = statemachine_head(c, sm);
+    s.push('\n');
     desc(&mut s, &sm.description, "", detail);
-    let states: Vec<String> = sm
-        .states
-        .iter()
-        .map(|st| {
-            let initial = st.id == sm.initial;
-            let marker = match (initial, st.r#final) {
-                (true, true) => " (initial and final)",
-                (true, false) => " (initial)",
-                (false, true) => " (final)",
-                (false, false) => "",
-            };
-            format!("{}{marker}", st.name)
-        })
-        .collect();
+    let states: Vec<String> = sm.states.iter().map(|st| state_line(sm, st)).collect();
     if detail != Detail::Structure && sm.states.iter().any(|st| st.description.is_some()) {
         s.push_str("  - states:\n");
         for (line, st) in states.iter().zip(&sm.states) {
@@ -260,40 +349,7 @@ fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> 
         s.push_str(&format!("  - states: {}\n", states.join(", ")));
     }
     for t in &sm.transitions {
-        let mut line = format!("  - on {}", words(&t.event.name));
-        if !t.event.params.is_empty() {
-            let ps: Vec<String> = t
-                .event
-                .params
-                .iter()
-                .map(|p| format!("{} ({})", words(&p.name), type_name(&p.r#type)))
-                .collect();
-            line.push_str(&format!(" with {}", ps.join(" and ")));
-        }
-        line.push_str(&format!(
-            ", {} becomes {}",
-            last_segment(&t.source),
-            last_segment(&t.target)
-        ));
-        if let Some(g) = &t.guard {
-            line.push_str(&format!(" if {}", condition(&t.id, g)?));
-        }
-        if !t.effect.is_empty() {
-            let es: Vec<String> = t
-                .effect
-                .iter()
-                .map(|a| {
-                    Ok(format!(
-                        "set the {} to {}",
-                        words(last_segment(&a.target)),
-                        value(&t.id, &a.value, 0)?
-                    ))
-                })
-                .collect::<Result<_>>()?;
-            line.push_str(&format!(", then {}", es.join(" and ")));
-        }
-        s.push_str(&line);
-        s.push('\n');
+        s.push_str(&format!("  - {}\n", transition_line(t)?));
         desc(&mut s, &t.description, "    ", detail);
     }
     Ok(s)
@@ -448,4 +504,161 @@ mod tests {
             assert_eq!(article(word, true), want, "{word}");
         }
     }
+}
+
+/// What kind of model element an [`Element`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ElementKind {
+    Model,
+    Enum,
+    Literal,
+    Class,
+    Attribute,
+    Rule,
+    StateMachine,
+    State,
+    Transition,
+    Association,
+    End,
+}
+
+impl ElementKind {
+    /// The element kind in plain words, e.g. `state machine`.
+    pub fn words(self) -> &'static str {
+        match self {
+            ElementKind::Model => "model",
+            ElementKind::Enum => "enumeration",
+            ElementKind::Literal => "value",
+            ElementKind::Class => "class",
+            ElementKind::Attribute => "attribute",
+            ElementKind::Rule => "rule",
+            ElementKind::StateMachine => "state machine",
+            ElementKind::State => "state",
+            ElementKind::Transition => "transition",
+            ElementKind::Association => "association",
+            ElementKind::End => "association end",
+        }
+    }
+}
+
+/// One model element as the language spells it, without its children: the
+/// unit of review diffs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Element {
+    /// The IR identifier, e.g. `Order.total`.
+    pub id: String,
+    /// The top-level declaration it belongs to (a class, enumeration or
+    /// association name); empty for the model itself.
+    pub owner: String,
+    pub kind: ElementKind,
+    /// The canonical line, e.g. `total: decimal` (one line).
+    pub text: String,
+    pub description: Option<String>,
+}
+
+/// Every element of a model, in canonical order.
+pub fn elements(model: &Model) -> Result<Vec<Element>> {
+    let mut out = Vec::new();
+    let mut push = |id: &str, owner: &str, kind, text: String, d: &Option<String>| {
+        out.push(Element {
+            id: id.to_string(),
+            owner: owner.to_string(),
+            kind,
+            text,
+            description: d.clone(),
+        });
+    };
+    push(
+        &model.name,
+        "",
+        ElementKind::Model,
+        format!("Model {}, version {}.", model.name, model.version),
+        &model.description,
+    );
+    for e in &model.enums {
+        push(
+            &e.id,
+            &e.name,
+            ElementKind::Enum,
+            format!("{} {} is one of:", article(&e.name, true), e.name),
+            &e.description,
+        );
+        for l in &e.literals {
+            push(
+                &l.id,
+                &e.name,
+                ElementKind::Literal,
+                l.name.clone(),
+                &l.description,
+            );
+        }
+    }
+    for c in &model.classes {
+        push(
+            &c.id,
+            &c.name,
+            ElementKind::Class,
+            class_head(c)?,
+            &c.description,
+        );
+        for a in &c.attrs {
+            push(
+                &a.id,
+                &c.name,
+                ElementKind::Attribute,
+                attribute_line(a)?,
+                &a.description,
+            );
+        }
+        for inv in &c.invariants {
+            let text = format!("{} {}.", rule_head(c, inv), rule_condition(inv)?);
+            push(&inv.id, &c.name, ElementKind::Rule, text, &inv.description);
+        }
+        if let Some(sm) = &c.statemachine {
+            push(
+                &sm.id,
+                &c.name,
+                ElementKind::StateMachine,
+                statemachine_head(c, sm),
+                &sm.description,
+            );
+            for st in &sm.states {
+                push(
+                    &st.id,
+                    &c.name,
+                    ElementKind::State,
+                    state_line(sm, st),
+                    &st.description,
+                );
+            }
+            for t in &sm.transitions {
+                push(
+                    &t.id,
+                    &c.name,
+                    ElementKind::Transition,
+                    transition_line(t)?,
+                    &t.description,
+                );
+            }
+        }
+    }
+    for a in &model.associations {
+        push(
+            &a.id,
+            &a.name,
+            ElementKind::Association,
+            format!("Association {}:", a.name),
+            &a.description,
+        );
+        for e in &a.ends {
+            push(
+                &e.id,
+                &a.name,
+                ElementKind::End,
+                end_line(e)?,
+                &e.description,
+            );
+        }
+    }
+    Ok(out)
 }

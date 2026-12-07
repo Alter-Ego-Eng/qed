@@ -55,12 +55,7 @@ pub fn sql_string(text: &str) -> String {
 /// The first sentence (or first non-empty line, without heading markers) of a
 /// description: for tooltips and other one-line displays.
 pub fn summary(text: &str) -> String {
-    let line = lines(text).find(|l| !l.trim().is_empty()).unwrap_or("");
-    let line = line.trim_start_matches('#').trim();
-    match line.find(". ") {
-        Some(i) => line[..=i].to_string(),
-        None => line.to_string(),
-    }
+    qed_model::tuml::summary(text)
 }
 
 #[cfg(test)]

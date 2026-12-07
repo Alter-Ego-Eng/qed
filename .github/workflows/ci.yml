@@ -41,7 +41,7 @@ jobs:
         run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json
       - name: Models are in canonical form and parse to the fixtures
         run: |
-          target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml
+          target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml model/fixtures/*.tuml
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
       - name: Lean gate (no sorry, valid models pass, golden diagnostics)
         run: scripts/check-gate.sh
@@ -65,3 +65,9 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build the documentation
         run: mdbook build docs
+      - name: Every Mermaid diagram renders (review pages and documentation)
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: |
+          echo '{"executablePath":"/usr/bin/google-chrome","args":["--no-sandbox"]}' > "$RUNNER_TEMP/puppeteer.json"
+          PUPPETEER_CONFIG="$RUNNER_TEMP/puppeteer.json" scripts/check-diagrams.sh
