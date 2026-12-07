@@ -79,6 +79,28 @@ jobs:
           target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
           target/debug/qed schema --target | diff - docs/reference/target.v1.schema.json
           target/debug/qed schema --view | diff - docs/reference/view.v1.schema.json
+      - name: The editor's syntax grammar is generated from the language grammar
+        run: target/debug/qed grammar model --format textmate | diff - editors/vscode/syntaxes/tuml.tmLanguage.json
+
+  editor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The VS Code extension activates and packages
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npx -y @vscode/vsce package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qed-vscode
+          path: editors/vscode/*.vsix
 
   services:
     runs-on: ubuntu-latest

@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 mod change;
+mod lsp;
 mod report;
 
 use qed_model::{
@@ -41,6 +42,9 @@ usage:
                             SOURCE: --patches FILE... (recorded, one per round)
                             | --command CMD (JSON request on stdin, patch on
                             stdout) | --claude [--llm-model ID] [--effort E]
+  qed lsp                   a language server for .tuml and .tpatch files
+                            (standard input and output): diagnostics,
+                            completion, hover, definition, outline
   qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
@@ -90,6 +94,7 @@ fn main() -> ExitCode {
             }
         },
         ["change", model, rest @ ..] => change::run(model, rest),
+        ["lsp"] => lsp::run(),
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
@@ -686,12 +691,26 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
             _ => return Err(format!("unexpected argument {flag:?}").into()),
         }
     }
+    if format == "textmate" {
+        // One grammar for every file kind: models, patches, target models.
+        let sets: Vec<_> = [Start::Model, Start::Patch, Start::Target]
+            .into_iter()
+            .map(|s| grammar::rules(s, None))
+            .collect();
+        let refs: Vec<&[_]> = sets.iter().map(Vec::as_slice).collect();
+        print!("{}", grammar::textmate(&refs));
+        return Ok(());
+    }
     let rules = grammar::rules(start, vocabulary.as_ref());
     let text = match format {
         "ebnf" => grammar::ebnf(&rules),
         "gbnf" => grammar::gbnf(&rules),
         "lark" => grammar::lark(&rules),
-        other => return Err(format!("unknown format {other:?}: use ebnf, gbnf or lark").into()),
+        other => {
+            return Err(
+                format!("unknown format {other:?}: use ebnf, gbnf, lark or textmate").into(),
+            );
+        }
     };
     print!("{text}");
     Ok(())

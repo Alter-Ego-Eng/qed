@@ -1,0 +1,263 @@
+//! `qed lsp` driven as an editor drives it: open a model, get diagnostics,
+//! completion, hover, definition and the outline; then a patch, completed
+//! with the names of the model it names.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use serde_json::{Value, json};
+
+struct Client {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+    id: u64,
+}
+
+impl Client {
+    fn start() -> Client {
+        Client::with_gate("/nonexistent/qed-check")
+    }
+
+    fn with_gate(gate: &str) -> Client {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_qed"))
+            .arg("lsp")
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .env("QED_CHECK", gate)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        Client {
+            child,
+            stdin,
+            stdout,
+            id: 0,
+        }
+    }
+
+    fn send(&mut self, v: &Value) {
+        let body = v.to_string();
+        write!(self.stdin, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        self.stdin.flush().unwrap();
+    }
+
+    fn receive(&mut self) -> Value {
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            self.stdout.read_line(&mut line).unwrap();
+            let line = line.trim_end();
+            if line.is_empty() {
+                break;
+            }
+            if let Some(v) = line.strip_prefix("Content-Length:") {
+                length = v.trim().parse().unwrap();
+            }
+        }
+        let mut body = vec![0; length];
+        self.stdout.read_exact(&mut body).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        self.id += 1;
+        let id = self.id;
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+        loop {
+            let m = self.receive();
+            if m["id"] == id {
+                return m["result"].clone();
+            }
+        }
+    }
+
+    fn notify(&mut self, method: &str, params: Value) {
+        self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}));
+    }
+
+    fn diagnostics(&mut self) -> Value {
+        loop {
+            let m = self.receive();
+            if m["method"] == "textDocument/publishDiagnostics" {
+                return m["params"]["diagnostics"].clone();
+            }
+        }
+    }
+}
+
+const LAMP: &str = "Model Lamp, version 1.
+
+An Alarm is one of: None, Fault.
+
+A Lamp has:
+  - brightness level: integer from 0 to 9, initially 0
+    > How bright the lamp is.
+  - alarm: Alarm, initially None
+
+State machine Life for a Lamp:
+  - states: Off (initial), Lit
+  - on press, Off becomes Lit
+";
+
+fn labels(v: &Value) -> Vec<String> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["label"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_model_in_an_editor() {
+    let mut c = Client::start();
+    let caps = c.request("initialize", json!({"rootUri": null, "capabilities": {}}));
+    assert_eq!(caps["capabilities"]["hoverProvider"], true);
+    c.notify("initialized", json!({}));
+
+    let uri = "file:///tmp/qed-lsp-test/lamp.tuml";
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument": {"uri": uri, "languageId": "tuml", "version": 1, "text": LAMP}}),
+    );
+    assert_eq!(c.diagnostics(), json!([]));
+
+    // Two broken declarations: two diagnostics.
+    let broken = LAMP
+        .replace(
+            "An Alarm is one of: None, Fault.",
+            "An Alarm is one of None, Fault.",
+        )
+        .replace("Off becomes Lit", "Off turns Lit");
+    c.notify(
+        "textDocument/didChange",
+        json!({"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": broken}]}),
+    );
+    let d = c.diagnostics();
+    assert_eq!(d.as_array().unwrap().len(), 2, "{d:#}");
+    assert_eq!(d[1]["range"]["start"], json!({"line": 11, "character": 18}));
+
+    // Back to the valid text, then complete after "Off " on line 12.
+    let typing = LAMP.replace("  - on press, Off becomes Lit\n", "  - on press, Off \n");
+    c.notify(
+        "textDocument/didChange",
+        json!({"textDocument": {"uri": uri, "version": 3}, "contentChanges": [{"text": LAMP}]}),
+    );
+    c.diagnostics();
+    c.notify(
+        "textDocument/didChange",
+        json!({"textDocument": {"uri": uri, "version": 4}, "contentChanges": [{"text": typing}]}),
+    );
+    c.diagnostics();
+    let items = c.request(
+        "textDocument/completion",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 11, "character": 18}}),
+    );
+    assert_eq!(labels(&items), ["becomes"]);
+
+    // A target state: the states of the machine (names from the last valid text).
+    let typing = LAMP.replace("Off becomes Lit", "Off becomes ");
+    c.notify(
+        "textDocument/didChange",
+        json!({"textDocument": {"uri": uri, "version": 5}, "contentChanges": [{"text": typing}]}),
+    );
+    c.diagnostics();
+    let items = c.request(
+        "textDocument/completion",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 11, "character": 26}}),
+    );
+    let l = labels(&items);
+    assert!(
+        l.contains(&"Off".to_string()) && l.contains(&"Lit".to_string()),
+        "{l:?}"
+    );
+    assert!(!l.contains(&"Lamp".to_string()), "{l:?}");
+
+    c.notify(
+        "textDocument/didChange",
+        json!({"textDocument": {"uri": uri, "version": 6}, "contentChanges": [{"text": LAMP}]}),
+    );
+    c.diagnostics();
+    // Hover on "level" in "brightness level": the whole attribute.
+    let h = c.request(
+        "textDocument/hover",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 5, "character": 16}}),
+    );
+    let md = h["contents"]["value"].as_str().unwrap();
+    assert!(md.contains("**brightness level** (attribute)"), "{md}");
+    assert!(md.contains("How bright the lamp is."), "{md}");
+    // Definition of "Alarm" in "alarm: Alarm": the enumeration, line 3.
+    let d = c.request(
+        "textDocument/definition",
+        json!({"textDocument": {"uri": uri}, "position": {"line": 7, "character": 13}}),
+    );
+    assert_eq!(d["range"]["start"]["line"], 2, "{d:#}");
+    let s = c.request(
+        "textDocument/documentSymbol",
+        json!({"textDocument": {"uri": uri}}),
+    );
+    let names: Vec<&str> = s
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["name"].as_str().unwrap())
+        .collect();
+    for n in ["Alarm", "Lamp", "brightness level", "Life", "Lit"] {
+        assert!(names.contains(&n), "{n} in {names:?}");
+    }
+
+    // A patch for the open model: names come from it.
+    let puri = "file:///tmp/qed-lsp-test/brighter.tpatch";
+    let patch = "Patch for Lamp, version 1.\n\nRemove from a Lamp:\n  - ";
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument": {"uri": puri, "languageId": "tpatch", "version": 1, "text": patch}}),
+    );
+    assert_eq!(c.diagnostics().as_array().unwrap().len(), 1);
+    let items = c.request(
+        "textDocument/completion",
+        json!({"textDocument": {"uri": puri}, "position": {"line": 3, "character": 4}}),
+    );
+    let l = labels(&items);
+    assert!(l.contains(&"brightness level".to_string()), "{l:?}");
+    assert!(l.contains(&"Rule".to_string()), "{l:?}");
+
+    c.request("shutdown", Value::Null);
+    c.notify("exit", Value::Null);
+    assert!(c.child.wait().unwrap().success());
+}
+
+#[test]
+fn the_gate_runs_on_save() {
+    let gate = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../lean/.lake/build/bin/qed-check"
+    );
+    if !std::path::Path::new(gate).exists() {
+        eprintln!("skipped: the Lean gate is not built");
+        return;
+    }
+    let mut c = Client::with_gate(gate);
+    c.request("initialize", json!({"rootUri": null, "capabilities": {}}));
+    let uri = "file:///tmp/qed-lsp-test/lamp.tuml";
+    // A transition that takes the level out of its range.
+    let text = LAMP.replace(
+        "  - on press, Off becomes Lit\n",
+        "  - on press, Off becomes Lit, then set the brightness level to 12\n",
+    );
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument": {"uri": uri, "languageId": "tuml", "version": 1, "text": text}}),
+    );
+    let d = c.diagnostics();
+    let d = d.as_array().unwrap();
+    assert!(
+        d.iter()
+            .any(|x| x["code"] == "R.EffectRange" && x["range"]["start"]["line"] == 11),
+        "{d:#?}"
+    );
+    c.request("shutdown", Value::Null);
+    c.notify("exit", Value::Null);
+}

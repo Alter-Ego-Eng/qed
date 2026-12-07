@@ -1,0 +1,84 @@
+{
+  "name": "qed",
+  "displayName": "qed models",
+  "description": "qed models and patches: diagnostics from the parser and the Lean gate, completion from the grammar and the model's names, hover, go to definition, outline, and the model as a document with its diagrams.",
+  "version": "0.0.1",
+  "publisher": "qed",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Alter-Ego-Eng/qed"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "tuml",
+        "aliases": [
+          "qed model",
+          "tuml"
+        ],
+        "extensions": [
+          ".tuml",
+          ".tpatch"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "tuml",
+        "scopeName": "source.tuml",
+        "path": "./syntaxes/tuml.tmLanguage.json",
+        "embeddedLanguages": {
+          "comment.block.documentation.tuml": "markdown"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "qed.showDocument",
+        "title": "qed: Show the model as a document",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "qed.showDocument",
+          "when": "resourceExtname == .tuml",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "qed",
+      "properties": {
+        "qed.path": {
+          "type": "string",
+          "default": "qed",
+          "description": "The qed command (on PATH by default)."
+        },
+        "qed.gate": {
+          "type": "string",
+          "default": "",
+          "description": "The Lean gate (qed-check). Empty: the workspace's lean/.lake/build/bin/qed-check, else qed-check on PATH. Without a gate, only the parser's diagnostics are shown."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "scripts": {
+    "test": "node test/activate.js",
+    "package": "vsce package"
+  }
+}

@@ -73,6 +73,25 @@ pub fn problems(text: &str) -> Vec<Error> {
     }
 }
 
+/// The syntax error of a patch text, if any (patches stop at the first).
+pub fn patch_problems(text: &str) -> Vec<Error> {
+    lexer::tokenize_in(text, true)
+        .and_then(|t| syntax::parse_patch(&t))
+        .err()
+        .into_iter()
+        .collect()
+}
+
+/// The model a text is about: its name, from `Model Name, version N.` or
+/// `Patch for Name, version N.` on the first line.
+pub fn header_name(text: &str) -> Option<&str> {
+    let first = text.lines().next()?;
+    let rest = first
+        .strip_prefix("Model ")
+        .or_else(|| first.strip_prefix("Patch for "))?;
+    rest.split(',').next().map(str::trim)
+}
+
 /// What the grammar allows at a cursor (1-based line and column) in a model
 /// or a patch: the text before the cursor is parsed, without the word being
 /// typed. Kinds of names (`Expected::Upper`, `Expected::Name`) are filled in by
