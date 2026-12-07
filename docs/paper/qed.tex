@@ -209,6 +209,14 @@ State machine Lifecycle for an Order:
   - on cancel, Placed becomes Cancelled
 \end{lstlisting}
 
+\paragraph{Markdown as layout.} The lexer treats Markdown presentation as
+layout, like spaces: heading markers, \texttt{*} bullets, and emphasis or code
+markers around words. LLMs produce Markdown readily, and decorated models render
+well for people, yet the decoration cannot become part of a name: markers inside
+a word and unbalanced markers are errors, positions still refer to the original
+text, and the printer emits the canonical form without markup. A gate rule
+checks independently that every name in the IR is an identifier.
+
 Design rules:
 \begin{itemize}
   \item \textbf{One spelling per meaning.} A canonical printer defines the
@@ -252,8 +260,8 @@ with the Lark export and checks that out-of-vocabulary targets are rejected.
 \section{Verification gate}
 
 The gate is a Lean~4 program that decodes the canonical IR and returns a list
-of diagnostics. It is organised in three rule families: structure, state
-machines and expression typing, with 15 rules in all. Each family has three
+of diagnostics. It is organised in four rule families: names, structure, state
+machines and expression typing, with 16 rules in all. Each family has three
 parts:
 \begin{itemize}
   \item a \textbf{specification} \texttt{Spec m : Prop} over the model;

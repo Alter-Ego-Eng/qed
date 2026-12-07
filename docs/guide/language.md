@@ -14,6 +14,32 @@ shape it:
 
 The formal grammar is in [Grammar](../reference/grammar.md).
 
+## Markdown
+
+Models and patches may be decorated with Markdown, which LLMs tend to write
+and which renders well. The decoration is layout, like spaces: it changes
+nothing in the model, and `qed fmt` removes it.
+
+```markdown
+# Model **Shop**, version 1.
+
+## A **Currency** is one of: `EUR`, `USD`.
+
+An **Order** has:
+* **total**: decimal
+* *item count*: integer
+```
+
+- `#` to `######` at the start of a line, then a space: a heading marker. The
+  heading's text must be model text (a free title such as `## Orders` would be
+  lost by `qed fmt`, so it is an error).
+- `*` at the start of a line, then a space: a list item, the same as `-`.
+- `*`, `**`, `***`, `_`, `__` or `` ` `` around whole words: emphasis or code.
+
+qed never guesses. A marker inside a word (`item_count`, `Or**der`), a marker
+that is not closed on its line, or a marker that stands alone is an error at
+its exact position. Text in quotes is literal: `"**vip**"` keeps its stars.
+
 ## Model header
 
 ```tuml

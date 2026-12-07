@@ -25,6 +25,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   grammars for constrained decoding from one definition; with a vocabulary,
   patch targets are restricted to the model's elements. CI checks the Lark
   export against every model, patch and documentation example.
+- Markdown presentation in models and patches is layout for the lexer:
+  heading markers, `*` bullets, emphasis and code markers around words.
+  Markers inside a word, unbalanced or stray markers are errors with exact
+  positions; `qed fmt` removes the decoration.
+- Gate rule `S.Identifier`: every name in the IR is an identifier (16 rules).
 - Reference library notes (`docs/research/library.md`,
   `docs/research/notes/executable_uml_and_standards.md`).
 - Metamodel: diagnostics carry an optional `hint` (changed in

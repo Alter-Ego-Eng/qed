@@ -31,7 +31,7 @@ error[SM.Reachable] Order.Lifecycle.Archived: state Archived cannot be reached f
 
 Ordering and cascades:
 
-- Structural rules come first, then state machines, then expressions. Root
+- Name rules come first, then structural rules, then state machines, then expressions. Root
   causes come before what they may cause.
 - Duplicates are removed.
 - Known cascades are suppressed: while a state machine has no valid initial
@@ -46,6 +46,7 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 
 | Rule | Element | Specification |
 | --- | --- | --- |
+| `S.Identifier` | any named element | the name is an identifier: `Order` (capital, letters and digits) or `itemCount` (lowercase first) |
 | `S.UniqueId` | any element | every id is used by exactly one element |
 | `S.Superclass` | class | `is a kind of` names a declared class |
 | `S.TypeResolves` | attribute | the type is a primitive or a declared enumeration or class |

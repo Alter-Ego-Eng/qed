@@ -8,7 +8,10 @@
      LOWER   = [a-z][a-z0-9]*             words of attribute, parameter and event names
      NUMBER  = [0-9]+ ("." [0-9]+)?       a "." is part of a number only when a digit follows
      STRING  = '"' { char | '\"' | '\\' } '"'
-     Whitespace and line breaks only separate tokens. There are no comments yet:
+     Whitespace and line breaks only separate tokens. Markdown presentation is
+     layout too: "#".."######" + space at the start of a line, "*" + space at the
+     start of a line (the same as "-"), and *, **, ***, _, __, ` around whole
+     words, balanced on one line. Markers inside a word are errors. There are no comments yet:
      descriptions will become model data so they also appear in diagrams.
 
    Names

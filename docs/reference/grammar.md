@@ -25,6 +25,10 @@ single definition in Rust (`crates/model/src/grammar.rs`):
 - **Lark** for Earley parsers and hosted CFG decoding. Whitespace is ignored.
 - **EBNF** for prompts ("grammar prompting") and people.
 
+The exports describe the canonical form, without Markdown decoration: a
+constrained LLM has one right output. The parser also accepts the decoration
+described in [the model language](../guide/language.md#markdown).
+
 The exports accept a superset of what the parser accepts: they leave spacing
 free and do not express the parser's two context rules (the bounded `(` scan
 and plural `references`). The parser stays normative; the exports prevent

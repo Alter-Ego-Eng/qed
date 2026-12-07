@@ -1,0 +1,16 @@
+[
+  {
+    "element": "Customer",
+    "hint": "use a capital letter followed by letters and digits, such as Order",
+    "message": "the name \"**customer**\" is not an identifier",
+    "rule": "S.Identifier",
+    "severity": "Error"
+  },
+  {
+    "element": "Customer.name",
+    "hint": "use lowercase words, such as item count",
+    "message": "the name \"full_name\" is not an identifier",
+    "rule": "S.Identifier",
+    "severity": "Error"
+  }
+]

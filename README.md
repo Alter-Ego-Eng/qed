@@ -49,7 +49,7 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 | --- | --- |
 | `.tuml` language: deterministic parser, canonical formatter, precise errors | Patches in the same language, grammar export |
 | Canonical IR JSON, identical in Rust and Lean, with a published [JSON Schema](docs/reference/ir.v1.schema.json) | Diagrams and diffs, MDA lowering, cartridges |
-| Lean gate: 15 rules, all problems in one pass, [proved sound](docs/reference/diagnostics.md) | Packaging and benchmarks |
+| Lean gate: 16 rules, all problems in one pass, [proved sound](docs/reference/diagnostics.md) | Packaging and benchmarks |
 | Self-hosting: qed regenerates its own IR byte for byte | |
 
 ## Quick start (from source)

@@ -1,4 +1,12 @@
 //! Tokenizer for `.tuml`. Pure function of the input text.
+//!
+//! Markdown presentation is layout, like spaces: heading markers (`#` at the
+//! start of a line), `*` bullets (the same as `-`), and emphasis or code
+//! markers (`*`, `**`, `***`, `_`, `__`, `` ` ``) around words. They never
+//! reach the parser, so they cannot become part of a name, and positions still
+//! refer to the original text. Strictness: markers inside a word, unbalanced
+//! markers and stray markers are errors, never guesses. Text in quotes is
+//! taken literally. `qed fmt` prints the canonical form, without markup.
 
 use super::Error;
 
@@ -40,6 +48,10 @@ pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let (mut i, mut line, mut col) = (0usize, 1u32, 1u32);
+    // Open emphasis/code markers on the current line, with their positions.
+    let mut open: Vec<(String, Pos)> = Vec::new();
+    // Only spaces so far on this line.
+    let mut line_start = true;
     while i < chars.len() {
         let c = chars[i];
         let pos = Pos {
@@ -48,11 +60,34 @@ pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
             patch,
         };
         let start = i;
+        if c == '\n' {
+            if let Some((m, at)) = open.first() {
+                return Err(Error::at(
+                    *at,
+                    format!("\"{m}\" is not closed on this line"),
+                ));
+            }
+        } else if !c.is_whitespace() {
+            if let Some(skip) = markup(&chars, i, line_start, &mut open, pos)? {
+                if skip.bullet {
+                    out.push(Token {
+                        tok: Tok::Dash,
+                        pos,
+                    });
+                }
+                i += skip.len;
+                col += skip.len as u32;
+                line_start = false;
+                continue;
+            }
+            line_start = false;
+        }
         let tok = match c {
             '\n' => {
                 i += 1;
                 line += 1;
                 col = 1;
+                line_start = true;
                 continue;
             }
             c if c.is_whitespace() => {
@@ -140,6 +175,12 @@ pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
         col += (i - start) as u32;
         out.push(Token { tok, pos });
     }
+    if let Some((m, at)) = open.first() {
+        return Err(Error::at(
+            *at,
+            format!("\"{m}\" is not closed on this line"),
+        ));
+    }
     out.push(Token {
         tok: Tok::Eof,
         pos: Pos {
@@ -149,4 +190,97 @@ pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
         },
     });
     Ok(out)
+}
+
+/// Markdown markup found at `chars[i]`: how many characters to skip, and
+/// whether it is a list bullet (which stands for `-`).
+struct Markup {
+    len: usize,
+    bullet: bool,
+}
+
+fn is_marker(c: char) -> bool {
+    matches!(c, '*' | '_' | '`')
+}
+
+fn markup(
+    chars: &[char],
+    i: usize,
+    line_start: bool,
+    open: &mut Vec<(String, Pos)>,
+    pos: Pos,
+) -> Result<Option<Markup>, Error> {
+    let c = chars[i];
+    let at = |k: usize| chars.get(k).copied();
+    let space_after = |k: usize| at(k).is_none_or(char::is_whitespace);
+    if line_start && c == '#' {
+        let mut n = i;
+        while at(n) == Some('#') {
+            n += 1;
+        }
+        if n - i <= 6 && space_after(n) {
+            return Ok(Some(Markup {
+                len: n - i,
+                bullet: false,
+            }));
+        }
+        return Err(Error::at(
+            pos,
+            "a heading is 1 to 6 \"#\" followed by a space",
+        ));
+    }
+    if line_start && c == '*' && at(i + 1).is_some_and(|n| n == ' ' || n == '\t') {
+        return Ok(Some(Markup {
+            len: 1,
+            bullet: true,
+        }));
+    }
+    if !is_marker(c) {
+        return Ok(None);
+    }
+    let mut n = i;
+    while at(n) == Some(c) {
+        n += 1;
+    }
+    let run: String = chars[i..n].iter().collect();
+    if !matches!(run.as_str(), "*" | "**" | "***" | "_" | "__" | "`") {
+        return Err(Error::at(
+            pos,
+            format!("\"{run}\" is not emphasis (use *, **, ***, _, __ or `)"),
+        ));
+    }
+    let before = if i == 0 { None } else { at(i - 1) };
+    let after = at(n);
+    let word = |ch: Option<char>| ch.is_some_and(|ch| ch.is_ascii_alphanumeric());
+    let blank = |ch: Option<char>| ch.is_none_or(char::is_whitespace);
+    if word(before) && word(after) {
+        return Err(Error::at(
+            pos,
+            format!(
+                "\"{run}\" inside a word: names are lowercase words separated by spaces, and emphasis goes around whole words"
+            ),
+        ));
+    }
+    let can_close = !blank(before) && !word(after);
+    let can_open = !blank(after) && !word(before);
+    if can_close && open.last().is_some_and(|(m, _)| *m == run) {
+        open.pop();
+    } else if can_open {
+        open.push((run.clone(), pos));
+    } else if can_close {
+        let message = match open.last() {
+            Some((m, _)) => format!("\"{run}\" closes nothing here: \"{m}\" is open"),
+            None => format!("\"{run}\" closes nothing: it was never opened"),
+        };
+        return Err(Error::at(pos, message));
+    } else {
+        return Err(Error::at(
+            pos,
+            format!("\"{run}\" must be next to the words it emphasises"),
+        ));
+    }
+    Ok(Some(Markup {
+        len: n - i,
+        bullet: false,
+    }))
 }
