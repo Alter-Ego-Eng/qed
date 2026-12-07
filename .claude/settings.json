@@ -1,0 +1,17 @@
+{
+  "enabledMcpjsonServers": ["qed"],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "QED_GUARD_EXEMPT=model/targets:model/sessions:model/fixtures \"$CLAUDE_PROJECT_DIR\"/scripts/qed-pinned.sh guard",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

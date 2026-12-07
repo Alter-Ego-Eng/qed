@@ -2,8 +2,10 @@
 
 use std::process::ExitCode;
 
+mod agents;
 mod change;
 mod lsp;
+mod mcp;
 mod report;
 
 use qed_model::{
@@ -49,6 +51,15 @@ usage:
   qed lsp                   a language server for .tuml and .tpatch files
                             (standard input and output): diagnostics,
                             completion, hover, definition, outline
+  qed mcp                   a Model Context Protocol server for coding agents
+                            (standard input and output): context, grammar,
+                            check, apply, review, render, generate, complete
+  qed guard                 a hook for coding agents' file edits (JSON on
+                            standard input): refuses edits of generated files
+                            and existing models (exit 2, reason on stderr);
+                            QED_GUARD_EXEMPT=prefix:prefix allows some models
+  qed agent-files [--check] render integrations/instructions.md as the Claude
+                            Code skill, AGENTS.md and GEMINI.md
   qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
@@ -99,6 +110,9 @@ fn main() -> ExitCode {
         },
         ["change", model, rest @ ..] => change::run(model, rest),
         ["lsp"] => lsp::run(),
+        ["mcp"] => mcp::run(),
+        ["guard"] => agents::guard(),
+        ["agent-files", rest @ ..] => agents::agent_files(rest),
         ["--help" | "-h" | "help"] => {
             print!("{USAGE}");
             Ok(())

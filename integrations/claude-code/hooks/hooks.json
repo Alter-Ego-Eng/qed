@@ -1,0 +1,17 @@
+{
+  "description": "Refuse edits of generated files and of existing qed models: they change through qed gen and patches.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "qed guard",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

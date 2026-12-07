@@ -56,9 +56,10 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 | MDA lowering for `local` and `cloud`, checked by a Lean platform gate (security by design) | |
 | Self-hosting: qed regenerates its own IR and platform metamodel byte for byte | |
 | Generated services: Rust (axum) with PostgreSQL, OIDC or token auth, OpenTelemetry; Docker Compose and Kubernetes; tested end to end | |
-| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | Packaging and benchmarks |
+| Integer ranges proved to hold by the gate; embedded C (MISRA C:2012 oriented) for microcontrollers, with an infusion pump example | Benchmarks against other approaches (LLM runs) |
 | Hardware: synthesisable SystemVerilog from the same model, registers as wide as the ranges, rules as assertions, and the design formally proved (k-induction, every transition covered) | VHDL |
 | The change loop: `qed change` asks an LLM (Claude, or any command) for a patch and repairs it with the gate's diagnostics until it passes; recorded sessions replay in CI | |
+| Tools for people and agents: a language server and VS Code extension (completion and quick fixes from the grammar and the model), an MCP server, a Claude Code plugin and a Gemini CLI extension; release archives with the Lean gate, and a container image | |
 | Rust for mission-critical targets: a `no_std` crate (no heap, no `unsafe`, no panics) and a 16 KB WebAssembly component that imports nothing, with its WIT interface generated from the model | |
 
 ## Quick start (from source)
@@ -77,6 +78,20 @@ target/release/qed gen wasm --model model/domain/pump.tuml     # a WebAssembly c
 ```
 
 Then follow the [tutorial](docs/tutorial/01-first-model.md).
+
+## With a coding agent
+
+With `qed` on `PATH`, in Claude Code:
+
+```text
+/plugin marketplace add Alter-Ego-Eng/qed
+/plugin install qed@qed
+```
+
+The agent then reads models, writes patches checked by the Lean gate, and
+regenerates through the qed MCP server, and a hook stops it from editing
+generated files or models as plain text. Gemini CLI, Codex and other agents:
+see [Coding agents](docs/guide/agents.md).
 
 ## Documentation
 

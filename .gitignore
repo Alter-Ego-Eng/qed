@@ -47,3 +47,5 @@ docs/book/
 
 # Requests to the maintainers for material Claude cannot download (local only)
 HELP_NEEDED.md
+.qed-pinned/
+.claude/settings.local.json

@@ -1,0 +1,165 @@
+//! `qed mcp` driven as a coding agent drives it, in a scratch project: read
+//! the model, try a patch the gate refuses, then apply one it accepts.
+
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Command, Stdio};
+
+use serde_json::{Value, json};
+
+const LAMP: &str = "Model Lamp, version 1.
+
+A Lamp has:
+  - level: integer from 0 to 9, initially 0
+    > How bright the lamp is.
+
+State machine Life for a Lamp:
+  - states: Off (initial), Lit
+  - on press, Off becomes Lit
+";
+
+fn gate() -> Option<String> {
+    let g = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../lean/.lake/build/bin/qed-check"
+    );
+    std::path::Path::new(g).exists().then(|| g.to_string())
+}
+
+#[test]
+fn an_agent_session() {
+    let Some(gate) = gate() else {
+        eprintln!("skipped: the Lean gate is not built");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("qed-mcp-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("lamp.tuml"), LAMP).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_qed"))
+        .arg("mcp")
+        .current_dir(&dir)
+        .env("QED_CHECK", &gate)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut id = 0;
+    let mut request = |method: &str, params: Value| -> Value {
+        id += 1;
+        writeln!(
+            stdin,
+            "{}",
+            json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+        )
+        .unwrap();
+        stdin.flush().unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(v["id"], id);
+        v["result"].clone()
+    };
+    let call = |request: &mut dyn FnMut(&str, Value) -> Value,
+                name: &str,
+                args: Value|
+     -> (String, bool) {
+        let r = request("tools/call", json!({"name": name, "arguments": args}));
+        (
+            r["content"][0]["text"].as_str().unwrap().to_string(),
+            r["isError"].as_bool().unwrap(),
+        )
+    };
+
+    let init = request(
+        "initialize",
+        json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}}),
+    );
+    assert_eq!(init["protocolVersion"], "2025-06-18");
+    assert!(
+        init["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("Change a model only through a patch")
+    );
+    let tools = request("tools/list", json!({}));
+    let names: Vec<&str> = tools["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "context", "grammar", "check", "apply", "review", "render", "generate", "complete"
+        ]
+    );
+
+    let (text, err) = call(
+        &mut request,
+        "context",
+        json!({"model": "lamp.tuml", "detail": "structure"}),
+    );
+    assert!(
+        !err && text.contains("A Lamp has:") && !text.contains("How bright"),
+        "{text}"
+    );
+    let (text, err) = call(
+        &mut request,
+        "grammar",
+        json!({"kind": "patch", "model": "lamp.tuml"}),
+    );
+    assert!(!err && text.contains("patch ="), "{text}");
+
+    // Paths stay inside the project.
+    let (text, err) = call(&mut request, "check", json!({"model": "../lamp.tuml"}));
+    assert!(err && text.contains("stay inside"), "{text}");
+
+    // A patch the gate refuses: every problem comes back, the model is unchanged.
+    let bad = "Patch for Lamp, version 1.\n\nAdd:\n  State machine Life for a Lamp:\n    - on boost, Lit becomes Lit, then set the level to the level plus 5\n";
+    let (text, err) = call(
+        &mut request,
+        "apply",
+        json!({"model": "lamp.tuml", "patch": bad}),
+    );
+    assert!(!err && text.contains("R.EffectRange"), "{text}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("lamp.tuml")).unwrap(),
+        LAMP
+    );
+
+    // The review of a good patch, then the patch itself.
+    let good = "Patch for Lamp, version 1.\n\nAdd:\n  State machine Life for a Lamp:\n    - on boost, Lit becomes Lit if the level is at most 4, then set the level to the level plus 5\n";
+    let (text, err) = call(
+        &mut request,
+        "review",
+        json!({"model": "lamp.tuml", "patch": good}),
+    );
+    assert!(
+        !err && text.contains("boost") && text.contains("mermaid"),
+        "{text}"
+    );
+    let (text, err) = call(
+        &mut request,
+        "apply",
+        json!({"model": "lamp.tuml", "patch": good}),
+    );
+    assert!(!err, "{text}");
+    assert!(
+        std::fs::read_to_string(dir.join("lamp.tuml"))
+            .unwrap()
+            .contains("on boost")
+    );
+
+    let (text, err) = call(
+        &mut request,
+        "complete",
+        json!({"text": "Model Lamp, version 1.\n\nA Lamp has:\n  - level: ", "line": 4, "column": 12}),
+    );
+    assert!(!err && text.contains("\"integer\""), "{text}");
+
+    drop(stdin);
+    assert!(child.wait().unwrap().success());
+    let _ = std::fs::remove_dir_all(&dir);
+}

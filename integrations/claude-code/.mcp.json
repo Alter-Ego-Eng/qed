@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "qed": {
+      "command": "qed",
+      "args": ["mcp"]
+    }
+  }
+}

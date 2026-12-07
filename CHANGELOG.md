@@ -6,6 +6,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- qed for coding agents (step 10b): `qed mcp`, an MCP server (tools
+  context, grammar, check, apply, review, render, generate, complete; paths
+  stay inside the project; instructions sent at start-up); one instructions
+  source rendered by `qed agent-files` as a Claude Code skill, `AGENTS.md`
+  and `GEMINI.md`; `qed guard`, a hook refusing edits of generated files and
+  existing models; a Claude Code plugin and marketplace
+  (`/plugin marketplace add Alter-Ego-Eng/qed`), a Gemini CLI extension.
+  qed's own repository uses them (`.mcp.json`, `.claude/settings.json`,
+  pinned copy via `scripts/pin-qed.sh`).
 - Documentation site: `pages` workflow publishing the mdBook to GitHub Pages,
   off until a maintainer enables Pages and sets `QED_PAGES=true`.
 - Benchmark harness `qed-bench` (`crates/bench`): runs the change tasks of

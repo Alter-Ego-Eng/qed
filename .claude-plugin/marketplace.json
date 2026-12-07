@@ -1,0 +1,16 @@
+{
+  "name": "qed",
+  "owner": {
+    "name": "qed contributors"
+  },
+  "metadata": {
+    "description": "qed: trust-by-design model-driven development. Agents change verified models through patches; generated code is never edited by hand."
+  },
+  "plugins": [
+    {
+      "name": "qed",
+      "source": "./integrations/claude-code",
+      "description": "qed models for Claude Code: MCP server, skill, and a guard hook."
+    }
+  ]
+}

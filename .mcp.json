@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "qed": {
+      "command": "./scripts/qed-pinned.sh",
+      "args": ["mcp"]
+    }
+  }
+}

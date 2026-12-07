@@ -87,6 +87,7 @@ jobs:
       - name: The words of the language pass the Lean language gate; editor files are generated from them
         run: |
           target/debug/qed language --check
+          target/debug/qed agent-files --check
           target/debug/qed language --format textmate | diff - editors/vscode/syntaxes/tuml.tmLanguage.json
           target/debug/qed language --format editor | diff - editors/vscode/language-configuration.json
 

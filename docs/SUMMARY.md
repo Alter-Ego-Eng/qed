@@ -13,6 +13,7 @@
 - [Patches](guide/patches.md)
 - [The change loop](guide/change-loop.md)
 - [Editors](guide/editors.md)
+- [Coding agents](guide/agents.md)
 - [Diagrams and review](guide/review.md)
 - [Lowering to a platform](guide/lowering.md)
 - [Generated services](guide/services.md)

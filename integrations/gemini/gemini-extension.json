@@ -1,0 +1,12 @@
+{
+  "name": "qed",
+  "version": "0.0.1",
+  "description": "qed models for Gemini CLI: the qed MCP server and its working rules.",
+  "mcpServers": {
+    "qed": {
+      "command": "qed",
+      "args": ["mcp"]
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}
