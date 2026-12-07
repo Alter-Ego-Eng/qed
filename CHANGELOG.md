@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Documentation site: `pages` workflow publishing the mdBook to GitHub Pages,
+  off until a maintainer enables Pages and sets `QED_PAGES=true`.
 - Benchmark harness `qed-bench` (`crates/bench`): runs the change tasks of
   `bench/suite.toml` through `qed change` (recorded patches or any LLM client
   via `--command`), with hidden acceptance checks (elements, events,
