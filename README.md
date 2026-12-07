@@ -47,9 +47,10 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 
 | Works today | Coming next |
 | --- | --- |
-| `.tuml` language: deterministic parser, canonical formatter, precise errors | Lean checks with soundness proofs |
-| Canonical IR JSON, identical in Rust and Lean, with a published [JSON Schema](docs/reference/ir.v1.schema.json) | Patches, diagrams and diffs, MDA lowering, cartridges |
-| Self-hosting seed of the IR | Packaging and benchmarks |
+| `.tuml` language: deterministic parser, canonical formatter, precise errors | Patches in the same language, grammar export |
+| Canonical IR JSON, identical in Rust and Lean, with a published [JSON Schema](docs/reference/ir.v1.schema.json) | Diagrams and diffs, MDA lowering, cartridges |
+| Lean gate: 15 rules, all problems in one pass, [proved sound](docs/reference/diagnostics.md) | Packaging and benchmarks |
+| Self-hosting: qed regenerates its own IR byte for byte | |
 
 ## Quick start (from source)
 
@@ -57,7 +58,8 @@ Pre-alpha: Milestone 0 is being built. See the [roadmap](docs/roadmap.md).
 cargo build --release
 target/release/qed fmt --check model/domain/shop.tuml   # canonical form?
 target/release/qed parse model/domain/shop.tuml         # model -> IR JSON
-(cd lean && lake build)                                  # Lean gate
+(cd lean && lake build)                                  # build the Lean gate
+target/release/qed check model/domain/shop.tuml         # verify the model
 ```
 
 Then follow the [tutorial](docs/tutorial/01-first-model.md).

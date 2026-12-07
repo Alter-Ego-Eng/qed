@@ -1,0 +1,32 @@
+/-
+The verification gate: every rule family, run in one pass. Structural problems
+come first because they often cause the others (root causes first). The gate
+theorem: if the gate reports nothing, the model meets the full specification.
+-/
+import Qed.Gate.Structure
+import Qed.Gate.StateMachine
+import Qed.Gate.Expressions
+
+namespace Qed
+open Qed.IR
+
+def Spec (m : Model) : Prop :=
+  Structure.Spec m ∧ StateMachines.Spec m ∧ Expressions.Spec m
+
+/-- All diagnostics, root causes first, without duplicates. -/
+def gate (m : Model) : List Diagnostic :=
+  (Structure.check m ++ StateMachines.check m ++ Expressions.check m).eraseDups
+
+theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
+  unfold gate at h
+  have h' : Structure.check m ++ StateMachines.check m ++ Expressions.check m = [] := by
+    cases hc : Structure.check m ++ StateMachines.check m ++ Expressions.check m with
+    | nil => rfl
+    | cons d ds =>
+      rw [hc, List.eraseDups_cons] at h
+      cases h
+  exact ⟨Structure.sound m (append_eq_nil_left (append_eq_nil_left h')),
+    StateMachines.sound m (append_eq_nil_right (append_eq_nil_left h')),
+    Expressions.sound m (append_eq_nil_right h')⟩
+
+end Qed

@@ -173,6 +173,7 @@ structure Diagnostic where
   rule : String
   severity : Severity
   message : String
+  hint : Option String
   deriving Repr, BEq, DecidableEq, Inhabited, FromJson, ToJson
 
 end Qed.IR

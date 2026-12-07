@@ -1,0 +1,104 @@
+/-
+Structural rules: unique ids, resolvable references, sane multiplicities.
+Each rule: a specification (`Prop`), a checker reporting every violation with a
+hint, and a soundness theorem (empty report → specification).
+-/
+import Qed.Report
+import Qed.Model
+
+namespace Qed.Structure
+open Qed Qed.IR
+
+/-! ## Specifications -/
+
+def TypeRefResolves (m : Model) : TypeRef → Prop
+  | .PrimTypeRef _ => True
+  | .EnumTypeRef t => t ∈ enumIds m
+  | .ClassTypeRef t => t ∈ classIds m
+
+instance (m : Model) (t : TypeRef) : Decidable (TypeRefResolves m t) := by
+  cases t <;> unfold TypeRefResolves <;> infer_instance
+
+def MultiplicityOk (k : Multiplicity) : Prop :=
+  0 ≤ k.lower ∧ ∀ u, k.upper = some u → 1 ≤ u ∧ k.lower ≤ u
+
+instance (k : Multiplicity) : Decidable (MultiplicityOk k) := by
+  unfold MultiplicityOk
+  cases k.upper with
+  | none => exact decidable_of_iff (0 ≤ k.lower) (by simp)
+  | some v => exact decidable_of_iff (0 ≤ k.lower ∧ 1 ≤ v ∧ k.lower ≤ v) (by simp)
+
+def Spec (m : Model) : Prop :=
+  (∀ x ∈ allIds m, (allIds m).count x = 1)
+  ∧ (∀ c ∈ m.classes.toList, ∀ s, c.superclass = some s → s ∈ classIds m)
+  ∧ (∀ a ∈ allAttrs m, TypeRefResolves m a.type ∧ MultiplicityOk a.multiplicity)
+  ∧ (∀ x ∈ m.associations.toList, 2 ≤ x.ends.size)
+  ∧ (∀ x ∈ m.associations.toList, ∀ e ∈ x.ends.toList,
+       e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
+
+/-! ## Checker -/
+
+def uniqueId (m : Model) (x : Id) : Option Diagnostic :=
+  require ((allIds m).count x = 1)
+    (err x "S.UniqueId" s!"the id {x} is used by more than one element"
+      "rename one of the elements")
+
+def superclassResolves (m : Model) (c : Class) : Option Diagnostic :=
+  require (∀ s, c.superclass = some s → s ∈ classIds m)
+    (err c.id "S.Superclass" s!"{c.name} is a kind of {c.superclass.getD "?"}, which is not a class"
+      "declare that class, or fix the name after \"is a kind of\"")
+
+def attributeOk (m : Model) (a : Attribute) : Option Diagnostic :=
+  match require (TypeRefResolves m a.type) (err a.id "S.TypeResolves"
+      s!"the type of {words a.name} is not a declared enumeration or class"
+      "declare the type, or use text, integer, decimal, boolean or identifier") with
+  | some d => some d
+  | none => require (MultiplicityOk a.multiplicity) (err a.id "S.Multiplicity"
+      s!"{words a.name} has an invalid multiplicity" "use exactly one, optional, list of, or one or more")
+
+def associationEnds (x : Association) : Option Diagnostic :=
+  require (2 ≤ x.ends.size)
+    (err x.id "S.AssociationEnds" s!"association {x.name} has fewer than two ends"
+      "give the association at least two ends")
+
+def endOk (m : Model) (e : AssociationEnd) : Option Diagnostic :=
+  require (e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
+    (err e.id "S.AssociationEnd" s!"end {e.id} refers to {e.participant}, which is not a class, or has an invalid multiplicity"
+      "use a declared class and a valid multiplicity")
+
+def check (m : Model) : List Diagnostic :=
+  report (allIds m).eraseDups (uniqueId m)
+  ++ report m.classes.toList (superclassResolves m)
+  ++ report (allAttrs m) (attributeOk m)
+  ++ report m.associations.toList associationEnds
+  ++ report (m.associations.toList.flatMap (·.ends.toList)) (endOk m)
+
+/-! ## Soundness -/
+
+theorem attributeOk_sound {m : Model} {a : Attribute} (h : attributeOk m a = none) :
+    TypeRefResolves m a.type ∧ MultiplicityOk a.multiplicity := by
+  unfold attributeOk at h
+  split at h
+  next => cases h
+  next h1 => exact ⟨require_sound h1, require_sound h⟩
+
+theorem sound (m : Model) (h : check m = []) : Spec m := by
+  unfold check at h
+  have h5 := append_eq_nil_right h
+  have h4 := append_eq_nil_right (append_eq_nil_left h)
+  have h3 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h))
+  have h2 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h)))
+  have h1 := append_eq_nil_left (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h)))
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro x hx
+    exact require_sound (report_sound h1 x (List.mem_eraseDups.mpr hx))
+  · intro c hc
+    exact require_sound (report_sound h2 c hc)
+  · intro a ha
+    exact attributeOk_sound (report_sound h3 a ha)
+  · intro x hx
+    exact require_sound (report_sound h4 x hx)
+  · intro x hx e he
+    exact require_sound (report_sound h5 e (List.mem_flatMap.mpr ⟨x, hx, he⟩))
+
+end Qed.Structure

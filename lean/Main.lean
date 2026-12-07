@@ -22,9 +22,9 @@ def main (args : List String) : IO UInt32 := do
     | .error err =>
       IO.eprintln s!"qed-check: cannot decode IR from {path}: {err}"
       return 2
-    | .ok _model =>
-      -- Checks arrive in build step 3; until then the gate reports nothing.
-      let diagnostics : Array Diagnostic := #[]
+    | .ok model =>
+      -- `Qed.gate_sound`: an empty list means the model meets `Qed.Spec`.
+      let diagnostics := (Qed.gate model).toArray
       IO.println (toJson diagnostics).compress
       return if diagnostics.any (·.severity == .Error) then 1 else 0
   | _ =>

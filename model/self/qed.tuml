@@ -143,3 +143,4 @@ A Diagnostic has:
   - rule: text
   - severity: Severity
   - message: text
+  - hint: optional text

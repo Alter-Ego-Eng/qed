@@ -44,3 +44,6 @@ docs/book/
 *.out
 *.toc
 *.synctex.gz
+
+# Requests to the maintainers for material Claude cannot download (local only)
+HELP_NEEDED.md

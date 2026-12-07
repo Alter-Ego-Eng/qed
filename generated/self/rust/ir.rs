@@ -232,4 +232,5 @@ pub struct Diagnostic {
     pub rule: String,
     pub severity: Severity,
     pub message: String,
+    pub hint: Option<String>,
 }

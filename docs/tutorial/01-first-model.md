@@ -69,8 +69,44 @@ Refer to an attribute that does not exist, such as `the discount is at least 0`:
 qed: shop.tuml: line 12, column 7: Order has no attribute "discount"
 ```
 
+## 5. Verify it with the gate
+
+The parser checks the words; the Lean gate checks the meaning. Build it once
+with `(cd lean && lake build)`, then run:
+
+```sh
+qed check shop.tuml
+```
+
+```text
+qed: the model passes the gate
+```
+
+Now break the meaning, not the grammar. Add a state `Shipped` to the states
+line, add the lines `on cancel, Placed becomes Draft` and `on reopen, Cancelled
+becomes Draft`, and write the rule as `the total is at least "zero"`. Every
+sentence still parses, but the gate reports every problem at once, each with
+a fix:
+
+```text
+error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state
+  hint: add a transition that ends in Shipped, or remove the state
+error[SM.FinalNoExit] Order.Lifecycle[Cancelled->Draft on reopen]: "on reopen, Cancelled becomes Draft" leaves the final state Cancelled
+  hint: remove the transition, or make its source state not final
+error[SM.Deterministic] Order.Lifecycle[Placed->Cancelled on cancel]: "on cancel, Placed becomes Cancelled" has no "if" condition, but another transition from Placed on cancel competes with it
+  hint: add an "if" condition to one of them, or merge them
+error[SM.Deterministic] Order.Lifecycle[Placed->Draft on cancel]: "on cancel, Placed becomes Draft" has no "if" condition, but another transition from Placed on cancel competes with it
+  hint: add an "if" condition to one of them, or merge them
+error[E.RuleType] Order.nonNegativeTotal: rule "non negative total" is not a true/false condition: "is at least" cannot combine decimal and text
+  hint: compare values with "is equal to", "is at least", ... and combine conditions with "and"/"or"
+5 errors
+```
+
+`qed check shop.tuml --json` gives the same list as JSON, which is what an LLM
+receives to repair its change. The rules are listed in the
+[diagnostics reference](../reference/diagnostics.md).
+
 ## Next steps (planned)
 
-- Verify the model with the Lean gate and read its diagnostics.
 - Change the model with a patch and review the diagram diff.
 - Generate a service for the `local` profile.

@@ -38,11 +38,13 @@ jobs:
       - name: Rust and Lean agree on the IR
         run: cargo build -p qed-harness && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical
-        run: target/debug/qed ir check-fmt model/fixtures/*.ir.json
+        run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json
       - name: Models are in canonical form and parse to the fixtures
         run: |
           target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
+      - name: Lean gate (no sorry, valid models pass, golden diagnostics)
+        run: scripts/check-gate.sh
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
       - name: Published IR schema is up to date

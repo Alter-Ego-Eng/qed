@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 qed=target/debug/qed
 check=lean/.lake/build/bin/qed-check
 status=0
-for f in model/fixtures/*.ir.json; do
+for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json; do
   if diff <("$qed" ir compact "$f") <("$check" --roundtrip "$f") >/dev/null; then
     echo "agree: $f"
   else

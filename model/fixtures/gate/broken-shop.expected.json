@@ -1,0 +1,65 @@
+[
+  {
+    "element": "Order",
+    "hint": "declare that class, or fix the name after \"is a kind of\"",
+    "message": "Order is a kind of Ghost, which is not a class",
+    "rule": "S.Superclass",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.priority",
+    "hint": "declare the type, or use text, integer, decimal, boolean or identifier",
+    "message": "the type of priority is not a declared enumeration or class",
+    "rule": "S.TypeResolves",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle.Archived",
+    "hint": "add a transition that ends in Archived, or remove the state",
+    "message": "state Archived cannot be reached from the initial state",
+    "rule": "SM.Reachable",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Cancelled->Draft on reopen]",
+    "hint": "remove the transition, or make its source state not final",
+    "message": "\"on reopen, Cancelled becomes Draft\" leaves the final state Cancelled",
+    "rule": "SM.FinalNoExit",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Draft->Placed on place]",
+    "hint": "add an \"if\" condition to one of them, or merge them",
+    "message": "\"on place, Draft becomes Placed\" has no \"if\" condition, but another transition from Draft on place competes with it",
+    "rule": "SM.Deterministic",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Draft->Cancelled on place]",
+    "hint": "add an \"if\" condition to one of them, or merge them",
+    "message": "\"on place, Draft becomes Cancelled\" has no \"if\" condition, but another transition from Draft on place competes with it",
+    "rule": "SM.Deterministic",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.textTotal",
+    "hint": "compare values with \"is equal to\", \"is at least\", ... and combine conditions with \"and\"/\"or\"",
+    "message": "rule \"text total\" is not a true/false condition: \"is at least\" cannot combine decimal and text",
+    "rule": "E.RuleType",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Placed->Paid on pay]",
+    "hint": "write a comparison such as \"the item count is greater than 0\"",
+    "message": "the condition after \"if\" is not a true/false condition: expected true/false, got decimal",
+    "rule": "E.GuardType",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Placed->Paid on pay]",
+    "hint": "use a decimal value",
+    "message": "cannot set the paid amount (decimal) to a text",
+    "rule": "E.AssignType",
+    "severity": "Error"
+  }
+]

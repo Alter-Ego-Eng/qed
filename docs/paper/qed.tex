@@ -104,8 +104,8 @@ qed combines this split with three further ideas.
     gate before generation; determinism.
   \item A deterministic controlled natural language for UML models, with a
     published grammar.
-  \item A Lean~4 gate with machine-checked soundness of its checks.
-    \todo{status}
+  \item A Lean~4 gate whose checks are proved sound: an empty report implies
+    the model's specification.
   \item A self-hosting bootstrap of the intermediate representation that
     reaches a byte-identical fixed point.
   \item A benchmark comparison with direct generation and with other
@@ -208,9 +208,54 @@ non-developers.}
 
 \section{Verification gate}
 
-\todo{Specifications as \texttt{Prop}s over the IR; decidable checkers;
-soundness theorems \texttt{check m = true $\to$ Spec m}; diagnostic records
-(element, rule, expected, actual, hint, cause); ordering and deduplication.}
+The gate is a Lean~4 program that decodes the canonical IR and returns a list
+of diagnostics. It is organised in three rule families: structure, state
+machines and expression typing, with 15 rules in all. Each family has three
+parts:
+\begin{itemize}
+  \item a \textbf{specification} \texttt{Spec m : Prop} over the model;
+  \item a \textbf{checker} \texttt{check m : List Diagnostic}, which visits
+    every element and reports every violation (no early exit);
+  \item a \textbf{soundness theorem}
+    \texttt{check m = [] $\to$ Spec m}.
+\end{itemize}
+The gate concatenates the families with root causes first and removes
+duplicates; \texttt{gate\_sound} states that an empty report implies the
+conjunction of all specifications. It depends only on Lean's standard axioms,
+and continuous integration fails if any proof uses \texttt{sorry}.
+
+All checkers are built from one combinator, \texttt{report xs f}, which applies
+a per-element check \texttt{f : $\alpha \to$ Option Diagnostic} to every element. Its
+lemma (an empty report means \texttt{f x = none} for every \texttt{x}) reduces
+each soundness proof to a per-element lemma.
+
+\paragraph{Reachability.} The specification is an inductive predicate: the
+initial state is reachable, and the target of a transition whose source is
+reachable is reachable. The checker computes a bounded closure, and its
+soundness is proved by induction on the number of rounds.
+
+\paragraph{Expression typing.} Typing is an inductive relation
+\texttt{HasType $\Gamma$ e $\tau$} with one constructor per expression form; the operator
+rules (numbers for arithmetic and ordering, equal or numeric types for
+equality, true/false for connectives) are separate propositions. The checker
+infers types with a function \texttt{infer}, proved sound by structural
+induction: \texttt{infer $\Gamma$ e = some $\tau$ $\to$ HasType $\Gamma$ e $\tau$}. Every rule and every
+transition guard must have type true/false, and every assignment must be
+type-compatible with a single-valued attribute.
+
+\paragraph{Diagnostics for repair.} Each diagnostic carries the element's
+qualified identifier, a stable rule identifier, a message in the model's own
+words (a transition is quoted as its sentence, for example
+\emph{``on reopen, Cancelled becomes Draft'' leaves the final state Cancelled}),
+and a deterministic fix hint. This follows the evidence that structured,
+error-specific feedback outperforms raw checker output~\citep{feedbackeval,autoverus}.
+Known cascades are suppressed: while a state machine has no valid initial
+state, its states are not also reported as unreachable. The soundness proof
+covers this interaction, since the reachability lemma takes the absence of an
+initial-state error as a premise.
+
+\todo{Completeness (the checker reports a violation whenever the specification
+fails), domain-pack rules, and the latency of the gate per round.}
 
 \section{Generation, profiles and domains}
 

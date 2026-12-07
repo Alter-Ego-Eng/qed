@@ -1,0 +1,325 @@
+/-
+Expression rules: every rule and every `if` condition is a well-typed
+true/false condition, and every `set ... to ...` assigns a value of a
+compatible type to a single-valued attribute of the class.
+
+The typing rules are the inductive relation `HasType`. The checker uses the
+function `infer`, which is proved sound with respect to `HasType`.
+-/
+import Qed.Report
+import Qed.Model
+
+namespace Qed.Expressions
+open Qed Qed.IR
+
+/-! ## Types and contexts -/
+
+def boolT : TypeRef := .PrimTypeRef .Bool
+def intT : TypeRef := .PrimTypeRef .Int
+def decT : TypeRef := .PrimTypeRef .Decimal
+def textT : TypeRef := .PrimTypeRef .String
+
+def Numeric (t : TypeRef) : Prop := t = intT ∨ t = decT
+
+instance (t : TypeRef) : Decidable (Numeric t) := by unfold Numeric; infer_instance
+
+/-- integer with integer stays integer; anything with a decimal is decimal. -/
+def numJoin (a b : TypeRef) : TypeRef := if a = intT ∧ b = intT then intT else decT
+
+/-- What an expression can see: attributes, event parameters, enum literals. -/
+structure Ctx where
+  attrs : List Attribute
+  params : List Parameter
+  literals : List (Id × Id)
+
+/-- Only single-valued attributes can be used in expressions. -/
+def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
+  match Γ.attrs.find? (·.id == a) with
+  | some x => if x.multiplicity.upper = some 1 then some x.type else none
+  | none => none
+
+def Ctx.paramType (Γ : Ctx) (p : String) : Option TypeRef :=
+  (Γ.params.find? (·.name == p)).map (·.type)
+
+def Ctx.literalEnum (Γ : Ctx) (l : Id) : Option Id :=
+  (Γ.literals.find? (·.1 == l)).map (·.2)
+
+/-! ## Typing rules (specification) -/
+
+def UnRule : UnaryOp → TypeRef → TypeRef → Prop
+  | .Not, a, t => a = boolT ∧ t = boolT
+  | .Neg, a, t => Numeric a ∧ t = a
+
+def BinRule : BinaryOp → TypeRef → TypeRef → TypeRef → Prop
+  | .Add, a, b, t | .Sub, a, b, t | .Mul, a, b, t => Numeric a ∧ Numeric b ∧ t = numJoin a b
+  | .Lt, a, b, t | .Le, a, b, t | .Gt, a, b, t | .Ge, a, b, t =>
+      Numeric a ∧ Numeric b ∧ t = boolT
+  | .Eq, a, b, t | .Ne, a, b, t => (a = b ∨ (Numeric a ∧ Numeric b)) ∧ t = boolT
+  | .And, a, b, t | .Or, a, b, t => a = boolT ∧ b = boolT ∧ t = boolT
+
+instance (op : UnaryOp) (a t : TypeRef) : Decidable (UnRule op a t) := by
+  cases op <;> unfold UnRule <;> infer_instance
+
+instance (op : BinaryOp) (a b t : TypeRef) : Decidable (BinRule op a b t) := by
+  cases op <;> unfold BinRule <;> infer_instance
+
+inductive HasType (Γ : Ctx) : Expr → TypeRef → Prop
+  | bool (v : Bool) : HasType Γ (.BoolLit v) boolT
+  | int (v : Int) : HasType Γ (.IntLit v) intT
+  | decimal (v : Decimal) : HasType Γ (.DecimalLit v) decT
+  | string (v : String) : HasType Γ (.StringLit v) textT
+  | enumLit {l e : Id} : Γ.literalEnum l = some e → HasType Γ (.EnumLit l) (.EnumTypeRef e)
+  | attr {a : Id} {t : TypeRef} : Γ.attrType a = some t → HasType Γ (.AttrRef a) t
+  | param {p : String} {t : TypeRef} : Γ.paramType p = some t → HasType Γ (.ParamRef p) t
+  | unary {op : UnaryOp} {e : Expr} {a t : TypeRef} :
+      HasType Γ e a → UnRule op a t → HasType Γ (.Unary op e) t
+  | binary {op : BinaryOp} {l r : Expr} {a b t : TypeRef} :
+      HasType Γ l a → HasType Γ r b → BinRule op a b t → HasType Γ (.Binary op l r) t
+
+/-! ## Type inference (checker) -/
+
+def unResult : UnaryOp → TypeRef → TypeRef
+  | .Not, _ => boolT
+  | .Neg, a => a
+
+def binResult : BinaryOp → TypeRef → TypeRef → TypeRef
+  | .Add, a, b | .Sub, a, b | .Mul, a, b => numJoin a b
+  | _, _, _ => boolT
+
+def unType (op : UnaryOp) (a : TypeRef) : Option TypeRef :=
+  if UnRule op a (unResult op a) then some (unResult op a) else none
+
+def binType (op : BinaryOp) (a b : TypeRef) : Option TypeRef :=
+  if BinRule op a b (binResult op a b) then some (binResult op a b) else none
+
+def infer (Γ : Ctx) : Expr → Option TypeRef
+  | .BoolLit _ => some boolT
+  | .IntLit _ => some intT
+  | .DecimalLit _ => some decT
+  | .StringLit _ => some textT
+  | .EnumLit l => (Γ.literalEnum l).map .EnumTypeRef
+  | .AttrRef a => Γ.attrType a
+  | .ParamRef p => Γ.paramType p
+  | .Unary op e =>
+    match infer Γ e with
+    | some a => unType op a
+    | none => none
+  | .Binary op l r =>
+    match infer Γ l with
+    | some a =>
+      match infer Γ r with
+      | some b => binType op a b
+      | none => none
+    | none => none
+
+theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
+  unfold unType at h
+  split at h
+  · cases h; assumption
+  · cases h
+
+theorem binType_sound {op : BinaryOp} {a b t : TypeRef} (h : binType op a b = some t) :
+    BinRule op a b t := by
+  unfold binType at h
+  split at h
+  · cases h; assumption
+  · cases h
+
+theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some t → HasType Γ e t := by
+  intro e
+  induction e with
+  | BoolLit v => intro t h; cases h; exact .bool v
+  | IntLit v => intro t h; cases h; exact .int v
+  | DecimalLit v => intro t h; cases h; exact .decimal v
+  | StringLit v => intro t h; cases h; exact .string v
+  | EnumLit l =>
+    intro t h
+    simp only [infer, Option.map_eq_some_iff] at h
+    obtain ⟨e, he, rfl⟩ := h
+    exact .enumLit he
+  | AttrRef a => intro t h; exact .attr h
+  | ParamRef p => intro t h; exact .param h
+  | Unary op e ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next a ha => exact .unary (ih a ha) (unType_sound h)
+    next => cases h
+  | Binary op l r ihl ihr =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next a ha =>
+      split at h
+      next b hb => exact .binary (ihl a ha) (ihr b hb) (binType_sound h)
+      next => cases h
+    next => cases h
+
+/-! ## Contexts of a model -/
+
+def literals (m : Model) : List (Id × Id) :=
+  m.enums.toList.flatMap fun e => e.literals.toList.map fun l => (l.id, e.id)
+
+def findClass (m : Model) (id : Id) : Option Class := m.classes.toList.find? (·.id == id)
+
+/-- Attributes of a class and of its superclasses (bounded by the class count). -/
+def inheritedAttrs (m : Model) : Nat → Class → List Attribute
+  | 0, c => c.attrs.toList
+  | n + 1, c =>
+    c.attrs.toList ++
+      match c.superclass.bind (findClass m) with
+      | some s => inheritedAttrs m n s
+      | none => []
+
+def classCtx (m : Model) (c : Class) (params : List Parameter) : Ctx :=
+  { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m }
+
+def classInvariants (m : Model) : List (Class × Invariant) :=
+  m.classes.toList.flatMap fun c => c.invariants.toList.map (c, ·)
+
+def classTransitions (m : Model) : List (Class × Transition) :=
+  m.classes.toList.flatMap fun c =>
+    match c.statemachine with
+    | some sm => sm.transitions.toList.map (c, ·)
+    | none => []
+
+def transitionCtx (m : Model) (p : Class × Transition) : Ctx :=
+  classCtx m p.1 p.2.event.params.toList
+
+def classAssignments (m : Model) : List (Class × Transition × Assignment) :=
+  (classTransitions m).flatMap fun p => p.2.effect.toList.map (p.1, p.2, ·)
+
+/-- A decimal attribute accepts an integer value; otherwise types must match. -/
+def Assignable (target value : TypeRef) : Prop := value = target ∨ (target = decT ∧ value = intT)
+
+instance (a b : TypeRef) : Decidable (Assignable a b) := by unfold Assignable; infer_instance
+
+/-! ## Specification -/
+
+def Spec (m : Model) : Prop :=
+  (∀ p ∈ classInvariants m, HasType (classCtx m p.1 []) p.2.expr boolT)
+  ∧ (∀ p ∈ classTransitions m, ∀ g, p.2.guard = some g → HasType (transitionCtx m p) g boolT)
+  ∧ (∀ q ∈ classAssignments m, ∃ τ σ,
+      (transitionCtx m (q.1, q.2.1)).attrType q.2.2.target = some τ
+      ∧ HasType (transitionCtx m (q.1, q.2.1)) q.2.2.value σ ∧ Assignable τ σ)
+
+/-! ## Explanations (diagnostic text only; not part of soundness) -/
+
+def typeName : TypeRef → String
+  | .PrimTypeRef .Bool => "true/false"
+  | .PrimTypeRef .Int => "integer"
+  | .PrimTypeRef .Decimal => "decimal"
+  | .PrimTypeRef .String => "text"
+  | .PrimTypeRef .Id => "identifier"
+  | .EnumTypeRef e => last e
+  | .ClassTypeRef c => last c
+where last (s : String) : String := (s.splitOn ".").getLast!
+
+def opWord : BinaryOp → String
+  | .Add => "plus" | .Sub => "minus" | .Mul => "times"
+  | .Eq => "is equal to" | .Ne => "is not equal to"
+  | .Lt => "is less than" | .Le => "is at most" | .Gt => "is greater than" | .Ge => "is at least"
+  | .And => "and" | .Or => "or"
+
+/-- Why `infer` failed: the innermost offending sub-expression. -/
+def why (Γ : Ctx) : Expr → String
+  | .EnumLit l => s!"{l} is not a value of any enumeration"
+  | .AttrRef a => s!"\"{words (lastSegment a)}\" is not a single-valued attribute of this class"
+  | .ParamRef p => s!"{p} is not a parameter of this event"
+  | .Unary op e =>
+    match infer Γ e with
+    | none => why Γ e
+    | some a => match op with
+      | .Not => s!"\"not\" needs a true/false condition, got {typeName a}"
+      | .Neg => s!"\"negative\" needs a number, got {typeName a}"
+  | .Binary op l r =>
+    match infer Γ l, infer Γ r with
+    | none, _ => why Γ l
+    | _, none => why Γ r
+    | some a, some b => s!"\"{opWord op}\" cannot combine {typeName a} and {typeName b}"
+  | _ => "ill-typed expression"
+
+def describe (Γ : Ctx) (e : Expr) (expected : TypeRef) : String :=
+  match infer Γ e with
+  | none => why Γ e
+  | some t => s!"expected {typeName expected}, got {typeName t}"
+
+/-! ## Checker -/
+
+def invariantCheck (Γ : Ctx) (i : Invariant) : Option Diagnostic :=
+  if infer Γ i.expr = some boolT then none
+  else some (err i.id "E.RuleType" s!"rule \"{words i.name}\" is not a true/false condition: {describe Γ i.expr boolT}"
+    "compare values with \"is equal to\", \"is at least\", ... and combine conditions with \"and\"/\"or\"")
+
+def invariantOk (m : Model) (p : Class × Invariant) : Option Diagnostic :=
+  invariantCheck (classCtx m p.1 []) p.2
+
+def guardOk (m : Model) (p : Class × Transition) : Option Diagnostic :=
+  match p.2.guard with
+  | none => none
+  | some g =>
+    let Γ := transitionCtx m p
+    if infer Γ g = some boolT then none
+    else some (err p.2.id "E.GuardType" s!"the condition after \"if\" is not a true/false condition: {describe Γ g boolT}"
+      "write a comparison such as \"the item count is greater than 0\"")
+
+def assignCheck (Γ : Ctx) (owner : Id) (a : Assignment) : Option Diagnostic :=
+  match Γ.attrType a.target, infer Γ a.value with
+  | some τ, some σ =>
+    if Assignable τ σ then none
+    else some (err owner "E.AssignType" s!"cannot set the {words (lastSegment a.target)} ({typeName τ}) to a {typeName σ}"
+      s!"use a {typeName τ} value")
+  | none, _ => some (err owner "E.AssignTarget" s!"{a.target} is not a single-valued attribute of this class"
+      "set an attribute of the class that owns the state machine")
+  | some _, none => some (err owner "E.AssignType" s!"the value set to the {words (lastSegment a.target)} is ill-typed: {why Γ a.value}"
+      "fix the value expression")
+
+def assignOk (m : Model) (q : Class × Transition × Assignment) : Option Diagnostic :=
+  assignCheck (transitionCtx m (q.1, q.2.1)) q.2.1.id q.2.2
+
+def check (m : Model) : List Diagnostic :=
+  report (classInvariants m) (invariantOk m)
+  ++ report (classTransitions m) (guardOk m)
+  ++ report (classAssignments m) (assignOk m)
+
+/-! ## Soundness -/
+
+theorem invariantOk_sound {m : Model} {p : Class × Invariant} (h : invariantOk m p = none) :
+    HasType (classCtx m p.1 []) p.2.expr boolT := by
+  unfold invariantOk invariantCheck at h
+  split at h
+  next hi => exact infer_sound _ _ _ hi
+  next => cases h
+
+theorem guardOk_sound {m : Model} {p : Class × Transition} (h : guardOk m p = none) :
+    ∀ g, p.2.guard = some g → HasType (transitionCtx m p) g boolT := by
+  intro g hg
+  unfold guardOk at h
+  rw [hg] at h
+  simp only at h
+  split at h
+  next hi => exact infer_sound _ _ _ hi
+  next => cases h
+
+theorem assignOk_sound {m : Model} {q : Class × Transition × Assignment} (h : assignOk m q = none) :
+    ∃ τ σ, (transitionCtx m (q.1, q.2.1)).attrType q.2.2.target = some τ
+      ∧ HasType (transitionCtx m (q.1, q.2.1)) q.2.2.value σ ∧ Assignable τ σ := by
+  unfold assignOk assignCheck at h
+  split at h
+  next τ σ hτ hσ =>
+    split at h
+    next ha => exact ⟨τ, σ, hτ, infer_sound _ _ _ hσ, ha⟩
+    next => cases h
+  next => cases h
+  next => cases h
+
+theorem sound (m : Model) (h : check m = []) : Spec m := by
+  unfold check at h
+  have h3 := append_eq_nil_right h
+  have h2 := append_eq_nil_right (append_eq_nil_left h)
+  have h1 := append_eq_nil_left (append_eq_nil_left h)
+  exact ⟨fun p hp => invariantOk_sound (report_sound h1 p hp),
+    fun p hp => guardOk_sound (report_sound h2 p hp),
+    fun q hq => assignOk_sound (report_sound h3 q hq)⟩
+
+end Qed.Expressions

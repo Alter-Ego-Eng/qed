@@ -1,0 +1,51 @@
+[
+  {
+    "element": "Order.total",
+    "hint": "rename one of the elements",
+    "message": "the id Order.total is used by more than one element",
+    "rule": "S.UniqueId",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.itemCount",
+    "hint": "use exactly one, optional, list of, or one or more",
+    "message": "item count has an invalid multiplicity",
+    "rule": "S.Multiplicity",
+    "severity": "Error"
+  },
+  {
+    "element": "Lonely",
+    "hint": "give the association at least two ends",
+    "message": "association Lonely has fewer than two ends",
+    "rule": "S.AssociationEnds",
+    "severity": "Error"
+  },
+  {
+    "element": "Places.customer",
+    "hint": "use a declared class and a valid multiplicity",
+    "message": "end Places.customer refers to Nobody, which is not a class, or has an invalid multiplicity",
+    "rule": "S.AssociationEnd",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle",
+    "hint": "mark one of the listed states as (initial)",
+    "message": "the initial state Order.Lifecycle.Nowhere is not a state of Lifecycle",
+    "rule": "SM.Initial",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Draft->Limbo on drift]",
+    "hint": "add the state to the states line, or fix the state name",
+    "message": "\"on drift, Draft becomes Limbo\" uses a state that is not in the states line",
+    "rule": "SM.Endpoints",
+    "severity": "Error"
+  },
+  {
+    "element": "Order.Lifecycle[Draft->Limbo on drift]",
+    "hint": "set an attribute of the class that owns the state machine",
+    "message": "Customer.name is not a single-valued attribute of this class",
+    "rule": "E.AssignTarget",
+    "severity": "Error"
+  }
+]

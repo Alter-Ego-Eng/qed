@@ -2,7 +2,11 @@
 
 use std::process::ExitCode;
 
-use qed_model::{canonical, ir::Model, tuml};
+use qed_model::{
+    canonical,
+    ir::{Diagnostic, Model, Severity},
+    tuml,
+};
 
 const USAGE: &str = "\
 usage:
@@ -14,6 +18,8 @@ usage:
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
   qed gen PROFILE [--check] generate artifacts for profiles/PROFILE.toml
                             (--check: fail if committed output differs)
+  qed check FILE [--json]   run the Lean verification gate on a model
+                            (.tuml or IR JSON); exit 1 if any error
   qed schema                print the JSON Schema of the IR
   qed cartridges            list registered cartridges
 ";
@@ -30,6 +36,8 @@ fn main() -> ExitCode {
         ["ir", "compact", file] => ir_compact(file),
         ["gen", profile] => generate(profile, false),
         ["gen", profile, "--check"] => generate(profile, true),
+        ["check", file] => check(file, false),
+        ["check", file, "--json"] => check(file, true),
         ["schema"] => canonical::ir_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
@@ -46,6 +54,7 @@ fn main() -> ExitCode {
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.is::<Rejected>() => ExitCode::FAILURE,
         Err(e) => {
             eprintln!("qed: {e}");
             ExitCode::FAILURE
@@ -166,5 +175,129 @@ fn generate(profile: &str, check: bool) -> Result<()> {
             stale.join(", ")
         )
         .into())
+    }
+}
+
+/// The gate rejected the model; diagnostics are already printed.
+#[derive(Debug)]
+struct Rejected;
+
+impl std::fmt::Display for Rejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("model rejected by the gate")
+    }
+}
+
+impl std::error::Error for Rejected {}
+
+/// The Lean gate executable: `$QED_CHECK`, the in-tree build, or `qed-check` on `PATH`.
+fn gate_command() -> std::path::PathBuf {
+    if let Some(p) = std::env::var_os("QED_CHECK") {
+        return p.into();
+    }
+    let local = std::path::Path::new("lean/.lake/build/bin/qed-check");
+    if local.exists() {
+        return local.into();
+    }
+    "qed-check".into()
+}
+
+fn load_model(file: &str) -> Result<Model> {
+    let text = std::fs::read_to_string(file)?;
+    if file.ends_with(".tuml") {
+        Ok(tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?)
+    } else {
+        Ok(canonical::from_str(&text)?)
+    }
+}
+
+fn check(file: &str, json: bool) -> Result<()> {
+    let model = load_model(file)?;
+    let ir = std::env::temp_dir().join(format!("qed-check-{}.ir.json", std::process::id()));
+    std::fs::write(&ir, canonical::to_string(&model)?)?;
+    let gate = gate_command();
+    let output = std::process::Command::new(&gate).arg(&ir).output();
+    let _ = std::fs::remove_file(&ir);
+    let output = output.map_err(|e| format!("cannot run the Lean gate {}: {e}", gate.display()))?;
+    if output.status.code() == Some(2) {
+        return Err(format!(
+            "the Lean gate failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    let stdout = String::from_utf8(output.stdout)?;
+    let diagnostics: Vec<Diagnostic> = serde_json::from_str(&stdout)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&diagnostics)?);
+    } else {
+        print!("{}", render(&diagnostics));
+    }
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Err(Rejected.into());
+    }
+    Ok(())
+}
+
+/// Human-readable report: one block per diagnostic, then a summary line.
+fn render(diagnostics: &[Diagnostic]) -> String {
+    let mut out = String::new();
+    for d in diagnostics {
+        let level = match d.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        out += &format!("{level}[{}] {}: {}\n", d.rule, d.element, d.message);
+        if let Some(h) = &d.hint {
+            out += &format!("  hint: {h}\n");
+        }
+    }
+    let errors = diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .count();
+    out += &match errors {
+        0 => "qed: the model passes the gate\n".to_string(),
+        1 => "1 error\n".to_string(),
+        n => format!("{n} errors\n"),
+    };
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn diag(severity: Severity, hint: Option<&str>) -> Diagnostic {
+        Diagnostic {
+            element: "Order.Lifecycle.Shipped".into(),
+            rule: "SM.Reachable".into(),
+            severity,
+            message: "state Shipped cannot be reached from the initial state".into(),
+            hint: hint.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn renders_clean_model() {
+        assert_eq!(render(&[]), "qed: the model passes the gate\n");
+    }
+
+    #[test]
+    fn renders_errors_with_hints_and_counts_only_errors() {
+        let out = render(&[
+            diag(
+                Severity::Error,
+                Some("add a transition that ends in Shipped"),
+            ),
+            diag(Severity::Warning, None),
+        ]);
+        assert_eq!(
+            out,
+            "error[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n  \
+             hint: add a transition that ends in Shipped\n\
+             warning[SM.Reachable] Order.Lifecycle.Shipped: state Shipped cannot be reached from the initial state\n\
+             1 error\n"
+        );
     }
 }
