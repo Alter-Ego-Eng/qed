@@ -6,6 +6,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Roadmap: the action-language evolutions (steps 11 to 11c), each construct
+  with its Lean semantics and gate rules: bounded collections and text
+  (`for each item of`, `the sum of`, `the number of`, `there is … such
+  that`, `the length of`, `contains`; stated maximum sizes, proved like
+  ranges); bridges (external operations with typed contracts, bound per
+  target to libraries such as serde, checked at every call); library models
+  (operations written in the action language, proved against their
+  contracts; readers see only the contracts).
 - Parser error recovery and expected sets: syntax errors carry what the
   grammar allows at their position (recorded from the parser's own probes at
   the furthest token, so they are exact); the parser resumes at the next

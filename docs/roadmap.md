@@ -6,7 +6,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | Step | Content | Status |
 | --- | --- | --- |
 | 1 | Scaffolding, CI, IR seed, Rust/Lean IR agreement | done |
-| 2 | `.tuml` language: parser, canonical printer, errors | done (error recovery planned) |
+| 2 | `.tuml` language: parser, canonical printer, errors | done (error recovery and completion sets added in step 10) |
 | 3 | Lean gate: specifications, checks, soundness proofs | done (22 rules with the range rules; more per domain pack) |
 | 4 | `self` cartridge; fixed point against the seed | done |
 | 5 | Patches in the same language; grammar export | done (patch `fmt` and JSON-Schema form planned) |
@@ -21,6 +21,9 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 9 | `qed apply` end to end; adapters; golden tests | done: `qed change` (the change loop), sources for recorded patches, commands and the Claude API; recorded sessions replayed in CI |
 | 10 | Packaging, documentation site, benchmarks; tools for people: model review on pull requests, a language server and VS Code extension (completion from the grammar and the model's names, quick fixes as patches), editor support generated from a language metamodel | in progress: model review on pull requests; parser error recovery and completion sets (for the language server) |
 | 10b | qed for coding agents (Claude Code, Gemini CLI, Codex, others): an MCP server (`qed mcp`: context, grammar with the model's names, apply a patch through the gate, review, views, generation checks; models and docs as resources), one instructions source rendered as a Claude Code skill, `AGENTS.md` and `GEMINI.md`, a Claude Code plugin and a Gemini CLI extension (with hooks that refuse direct edits of models and `generated/`), and `qed change --command` driving agents' command lines; then used to develop qed itself. No retrieval (RAG): the model is the whole context, sliced deterministically when large | planned |
+| 11 | Action language: bounded collections and text. `for each item of`, `the sum of`, `the number of`, `there is … such that`, `the length of`, `contains`. Every collection and text has a stated maximum size (`list of at most 20 Item`, `text of at most 80 characters`), so loops are bounded and storage is fixed. Lean semantics: folds over finite lists; gate rules extend the range proofs: sizes stay within their maximum (`C.Size`), sums and counts stay in range and do not overflow (`R.Aggregate`), a `there is` names a collection the context can reach (`C.Scope`). The readable form stays one sentence per construct | planned |
+| 11b | Bridges: external operations with typed contracts (`Operation parse order from text (text of at most 4096 characters) gives an Order or a refusal`), each stated with its preconditions and what it guarantees. A target model binds a bridge to a library (for example `serde` for Rust, a C library for embedded). Lean semantics: the contract is an axiom-free specification (a relation between inputs and results); gate rules check every call against it: arguments meet the preconditions (`B.Pre`), results are used only as the contract allows (`B.Post`), and the refusal case is handled (`B.Refusal`). Cartridges generate the call and a check of the contract at run time where the target cannot trust the library | planned |
+| 11c | Library models: operations whose bodies are written in the action language, each with a contract, proved in Lean to meet it (`L.Meets`) and reused across models like bridges. People and LLMs read only the contracts: `qed context` shows bodies at the full level only | planned |
 
 ## The model is the whole context
 

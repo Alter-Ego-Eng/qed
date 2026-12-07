@@ -257,3 +257,6 @@ These come from the research ([design report](../research/llm-model-driven-gener
 - grouped transitions (`Draft or Placed becomes Cancelled`)
 - navigation and quantifiers (`the name of the customer`, `every order …`)
 - packages and imports across files
+- bounded collections and text, bridges to libraries with contracts, and
+  library models proved against their contracts: steps 11 to 11c of the
+  [roadmap](../roadmap.md)
