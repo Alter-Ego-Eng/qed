@@ -85,7 +85,8 @@ It has:
 A change of description counts as a change of its element, so a review shows
 documentation changes too.
 
-[Example: the refunds patch](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/shop-refunds.md).
+[Example: the refunds patch](review-example.md) (this book draws the Mermaid
+diagrams in the browser, as GitHub does).
 
 ## In a terminal
 

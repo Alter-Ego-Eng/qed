@@ -15,6 +15,7 @@
 - [Editors](guide/editors.md)
 - [Coding agents](guide/agents.md)
 - [Diagrams and review](guide/review.md)
+  - [Example: the review of a patch](guide/review-example.md)
 - [Lowering to a platform](guide/lowering.md)
 - [Generated services](guide/services.md)
 - [Embedded targets](guide/embedded.md)

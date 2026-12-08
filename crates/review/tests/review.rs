@@ -168,3 +168,26 @@ fn committed_platform_pages_are_up_to_date() {
         );
     }
 }
+
+#[test]
+fn the_merged_state_diagram_keeps_removed_transitions_marked() {
+    let page = review(
+        &model("model/domain/shop.tuml"),
+        &model("model/fixtures/shop-refunds.tuml"),
+    )
+    .unwrap();
+    let merged = page
+        .split("## State machine Lifecycle of Order")
+        .nth(1)
+        .and_then(|s| s.split("<details>").next())
+        .unwrap();
+    assert!(
+        merged.contains("S_Placed --> S_Cancelled : − cancel"),
+        "{merged}"
+    );
+    assert!(
+        merged.contains("S_Paid --> S_Refunded : + refund"),
+        "{merged}"
+    );
+    assert!(merged.contains("class S_Refunded added"), "{merged}");
+}

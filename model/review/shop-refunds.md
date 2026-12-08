@@ -103,6 +103,33 @@ classDiagram
 
 ## State machine Lifecycle of Order
 
+The machine after the change, with what was removed; transitions are marked `+` added, `~` changed, `−` removed.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Draft" as S_Draft
+  state "Placed" as S_Placed
+  state "Paid" as S_Paid
+  state "Delivered" as S_Delivered
+  state "Cancelled" as S_Cancelled
+  state "Refunded" as S_Refunded
+  [*] --> S_Draft
+  S_Draft --> S_Placed : place if the item count is greater than 0
+  S_Placed --> S_Paid : pay with amount (decimal) if the amount is equal to the total, then set the paid amount to the amount
+  S_Paid --> S_Delivered : deliver
+  S_Draft --> S_Cancelled : cancel
+  S_Paid --> S_Refunded : + refund with amount (decimal) if the amount is at most the paid amount, then set the refunded amount to the amount
+  S_Placed --> S_Cancelled : − cancel
+  S_Delivered --> [*]
+  S_Cancelled --> [*]
+  S_Refunded --> [*]
+  classDef added fill:#e6f4ea,stroke:#1e8e3e,stroke-width:2px
+  class S_Refunded added
+```
+
+<details><summary>Before and after</summary>
+
 ### Before
 
 ```mermaid
@@ -150,4 +177,6 @@ stateDiagram-v2
   class S_Paid changed
   class S_Refunded added
 ```
+
+</details>
 

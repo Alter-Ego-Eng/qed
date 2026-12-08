@@ -6,3 +6,7 @@ src = "."
 [build]
 build-dir = "book"
 create-missing = false
+
+[output.html]
+# Mermaid diagrams drawn in the browser (docs/theme/mermaid-init.js).
+additional-js = ["theme/mermaid-init.js"]

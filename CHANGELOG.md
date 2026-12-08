@@ -33,7 +33,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   removed), with before and after folded. `qed diff --format term`: coloured
   boxes per class with changed words in place (`wdiff` marks without
   colours); `qed diff --patch` reviews a patch without applying it;
-  `--format json` gives the change set.
+  `--format json` gives the change set. Merged state diagrams (removed
+  states and transitions kept, transitions marked `+`, `~`, `−`). VS Code:
+  **qed: Review the change** (a model since its last commit, or the open
+  patch against its model). The documentation book draws Mermaid diagrams
+  and shows the refunds review as an example.
 - One report of every tool: `qed check MODEL --profile P` (repeatable), the
   MCP `check` tool's `profiles` and `qed change --profile P` add what each
   profile's lowering, platform gate and cartridges refuse (rules

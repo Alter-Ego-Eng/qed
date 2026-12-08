@@ -259,6 +259,51 @@ fn icon(k: Kind) -> &'static str {
     }
 }
 
+/// The merged state machine of a class: the new machine with the states and
+/// transitions the change removed, its state marks and transition marks.
+fn merged_machine(
+    items: &[changes::Item],
+    before: Option<&Class>,
+    after: Option<&Class>,
+) -> Option<(Class, qed_model::ir::StateMachine, Marks, Marks)> {
+    let (b, a) = (before?, after?);
+    let (old_sm, new_sm) = (b.statemachine.as_ref()?, a.statemachine.as_ref()?);
+    let mut sm = new_sm.clone();
+    let (mut states, mut edges) = (Marks::new(), Marks::new());
+    for i in items {
+        let e = i.element();
+        if e.owner != a.name {
+            continue;
+        }
+        let mark = match i.kind {
+            Kind::Added => Mark::Added,
+            Kind::Changed => Mark::Changed,
+            Kind::Renamed | Kind::Moved => Mark::Renamed,
+            Kind::Removed => Mark::Removed,
+        };
+        match e.kind {
+            ElementKind::State => {
+                if i.kind == Kind::Removed
+                    && let Some(st) = old_sm.states.iter().find(|s| s.id == e.id)
+                {
+                    sm.states.push(st.clone());
+                }
+                states.insert(e.id.clone(), mark);
+            }
+            ElementKind::Transition => {
+                if i.kind == Kind::Removed
+                    && let Some(t) = old_sm.transitions.iter().find(|t| t.id == e.id)
+                {
+                    sm.transitions.push(t.clone());
+                }
+                edges.insert(e.id.clone(), mark);
+            }
+            _ => {}
+        }
+    }
+    Some((a.clone(), sm, states, edges))
+}
+
 /// The new model with the enumerations, classes and associations the change
 /// removed: what one merged diagram shows.
 fn union(old: &Model, new: &Model) -> Model {
@@ -506,6 +551,19 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
             .map(|sm| sm.name.clone())
             .unwrap_or_default();
         s.push_str(&format!("## State machine {name} of {owner}\n\n"));
+        if let Some((c, sm, states, edges)) =
+            merged_machine(&items, before.as_ref(), after.as_ref())
+        {
+            s.push_str(
+                "The machine after the change, with what was removed; transitions are \
+                 marked `+` added, `~` changed, `−` removed.\n\n",
+            );
+            mermaid_block(
+                &mut s,
+                &mermaid::state_diagram_with(&c, &sm, &states, &edges)?,
+            );
+        }
+        s.push_str("<details><summary>Before and after</summary>\n\n");
         for (label, class, model, is_after) in [
             ("Before", &before, old, false),
             ("After", &after, new, true),
@@ -522,6 +580,7 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
                 None => s.push_str("No state machine.\n\n"),
             }
         }
+        s.push_str("</details>\n\n");
     }
     while s.ends_with("\n\n") {
         s.pop();

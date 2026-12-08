@@ -20,8 +20,11 @@ gives everything the parser knows.
 
 `editors/vscode` is a thin extension around `qed lsp`, with syntax colouring
 generated from the grammar (`qed language --format textmate`; CI checks
-it is current) and a command, **qed: Show the model as a document**, that
-renders the model with its diagrams next to the editor. CI builds the
+it is current) and two commands: **qed: Show the model as a document**
+renders the model with its diagrams next to the editor, and **qed: Review the
+change** shows the [review](review.md#the-review-page) of the model since its
+last commit, or of the open patch against its model (found in the workspace
+by name) without applying it: sentences first, then merged diagrams. CI builds the
 installable `.vsix` (artifact `qed-vscode`); to build it locally:
 
 ```sh

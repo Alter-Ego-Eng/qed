@@ -1,5 +1,5 @@
 // The extension, activated against a stub of the `vscode` API: it must start
-// `qed lsp` for qed files and register the document command. (The server
+// `qed lsp` for qed files and register the document and review commands. (The server
 // itself is tested in crates/harness/tests/lsp.rs.)
 "use strict";
 const assert = require("assert");
@@ -36,7 +36,7 @@ const ext = require("../extension.js");
 const context = { subscriptions: [] };
 ext.activate(context);
 
-assert.deepStrictEqual(registered, ["qed.showDocument"]);
+assert.deepStrictEqual(registered, ["qed.showDocument", "qed.reviewChanges"]);
 assert.strictEqual(started.length, 1);
 const { server, client } = started[0];
 assert.strictEqual(server.command, "qed");
@@ -47,4 +47,4 @@ assert.deepStrictEqual(client.documentSelector, [{ scheme: "file", language: "tu
 
 const pkg = require("../package.json");
 assert.deepStrictEqual(pkg.contributes.languages[0].extensions, [".tuml", ".tpatch"]);
-console.log("extension: activates, starts qed lsp, registers qed.showDocument");
+console.log("extension: activates, starts qed lsp, registers qed.showDocument and qed.reviewChanges");

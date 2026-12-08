@@ -188,9 +188,21 @@ fn state_node(name: &str) -> String {
 /// the states (first sentence), transitions carry their event, guard and
 /// effects.
 pub fn state_diagram(
+    class: &Class,
+    sm: &StateMachine,
+    marks: &Marks,
+) -> Result<String, PrintError> {
+    state_diagram_with(class, sm, marks, &Marks::new())
+}
+
+/// A state diagram whose transitions are marked too (keyed by transition
+/// identifier): their labels start with the sign of the change, `+`, `~` or
+/// `−`, as Mermaid cannot colour one transition of a state diagram.
+pub fn state_diagram_with(
     _class: &Class,
     sm: &StateMachine,
     marks: &Marks,
+    edges: &Marks,
 ) -> Result<String, PrintError> {
     let mut s = String::from("stateDiagram-v2\n  direction LR\n");
     for st in &sm.states {
@@ -213,8 +225,14 @@ pub fn state_diagram(
         state_node(&name_of(&sm.initial))
     ));
     for t in &sm.transitions {
+        let sign = match edges.get(&t.id) {
+            Some(Mark::Added) => "+ ",
+            Some(Mark::Changed | Mark::Renamed) => "~ ",
+            Some(Mark::Removed) => "− ",
+            None => "",
+        };
         s.push_str(&format!(
-            "  {} --> {} : {}\n",
+            "  {} --> {} : {sign}{}\n",
             state_node(&name_of(&t.source)),
             state_node(&name_of(&t.target)),
             text(&tuml::transition_label(t)?)

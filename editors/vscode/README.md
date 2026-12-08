@@ -15,6 +15,9 @@ Editing support for [qed](https://github.com/Alter-Ego-Eng/qed) models
 - **qed: Show the model as a document** renders the model with its diagrams
   next to the editor. Mermaid diagrams need a Markdown preview with Mermaid
   support, such as the *Markdown Preview Mermaid Support* extension.
+- **qed: Review the change** shows what changed, as sentences then coloured
+  diagrams: a model since its last commit, or the open patch against its
+  model, without applying it.
 
 Syntax colouring is generated from qed's grammar
 (`qed language --format textmate`), so it knows exactly the language's

@@ -47,6 +47,11 @@
         "command": "qed.showDocument",
         "title": "qed: Show the model as a document",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "qed.reviewChanges",
+        "title": "qed: Review the change (a model since the last commit, or a patch)",
+        "icon": "$(git-compare)"
       }
     ],
     "menus": {
@@ -54,6 +59,11 @@
         {
           "command": "qed.showDocument",
           "when": "resourceExtname == .tuml",
+          "group": "navigation"
+        },
+        {
+          "command": "qed.reviewChanges",
+          "when": "resourceExtname == .tuml || resourceExtname == .tpatch",
           "group": "navigation"
         }
       ]
