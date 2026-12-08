@@ -82,8 +82,12 @@ usage:
                             and run the platform gate on the result
   qed render MODEL          print the documentation page of a model
                             (Markdown with Mermaid diagrams)
-  qed diff OLD NEW [--json] print the review page of a change: every changed
-                            element, and diagrams before and after
+  qed diff OLD (NEW | --patch PATCH) [--format markdown|term|json]
+           [--color auto|always|never]
+                            the review of a change: a badge, one sentence per
+                            change (renames and moves found), and the merged
+                            diagram (markdown, for GitHub and pages), coloured
+                            boxes (term), or the change set (json; --json)
   qed view MODEL --target c|rust|systemverilog|wit
                             print the bounded view of a model for a
                             fixed-size target (JSON): what its cartridge
@@ -137,8 +141,7 @@ fn main() -> ExitCode {
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
-        ["diff", old, new] => diff(old, new, false),
-        ["diff", old, new, "--json"] => diff(old, new, true),
+        ["diff", old, rest @ ..] => diff_command(old, rest),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target),
         ["context", file] => context(file, "full"),
@@ -672,16 +675,68 @@ fn render_page(file: &str) -> Result<()> {
     Ok(())
 }
 
-fn diff(old: &str, new: &str, json: bool) -> Result<()> {
-    let (old, new) = (load_model(old)?, load_model(new)?);
-    if json {
-        let changes: Vec<_> = qed_review::diff(&old, &new)?
-            .iter()
-            .map(qed_review::Change::to_json)
-            .collect();
-        println!("{}", serde_json::to_string_pretty(&changes)?);
-    } else {
-        println!("{}", qed_review::review(&old, &new)?);
+/// `qed diff OLD (NEW | --patch PATCH) [--format markdown|term|json]
+/// [--json] [--color auto|always|never]`.
+fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
+    let (mut new_file, mut patch, mut format, mut color) = (None, None, "markdown", "auto");
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--patch" => patch = Some(*it.next().ok_or("--patch needs a file")?),
+            "--json" => format = "json",
+            "--format" => format = it.next().ok_or("--format needs a value")?,
+            "--color" => color = it.next().ok_or("--color needs a value")?,
+            f if f.starts_with("--") => return Err(format!("unknown option {f}").into()),
+            f if new_file.is_none() => new_file = Some(f),
+            f => return Err(format!("unexpected argument {f}").into()),
+        }
+    }
+    let old = load_model(old_file)?;
+    let new = match (new_file, patch) {
+        (Some(n), None) => load_model(n)?,
+        (None, Some(p)) => {
+            let model_text = std::fs::read_to_string(old_file)?;
+            let patch_text = std::fs::read_to_string(p)?;
+            match tuml::apply_all(&model_text, &patch_text) {
+                Ok((m, _)) => m,
+                Err(problems) => {
+                    let r = report::Reading {
+                        problems: &problems,
+                        model: (old_file, &model_text),
+                        patch: Some((p, &patch_text)),
+                    };
+                    print!("{}", r.text());
+                    return Err(Rejected.into());
+                }
+            }
+        }
+        _ => return Err("give the new model, or --patch PATCH".into()),
+    };
+    match format {
+        "json" => {
+            let changes: Vec<_> = qed_review::change_set(&old, &new)?
+                .iter()
+                .map(qed_review::Item::to_json)
+                .collect();
+            println!("{}", serde_json::to_string_pretty(&changes)?);
+        }
+        "term" => {
+            use std::io::IsTerminal;
+            let paint = match color {
+                "always" => true,
+                "never" => false,
+                _ => std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none(),
+            };
+            let width = std::env::var("COLUMNS")
+                .ok()
+                .and_then(|c| c.parse().ok())
+                .unwrap_or(100);
+            print!("{}", qed_review::term::review(&old, &new, paint, width)?);
+        }
+        "markdown" => println!("{}", qed_review::review(&old, &new)?),
+        other => {
+            return Err(format!("unknown format {other:?}: use markdown, term or json").into());
+        }
     }
     Ok(())
 }

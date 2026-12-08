@@ -38,18 +38,31 @@ and [qed's own metamodel](https://github.com/Alter-Ego-Eng/qed/blob/main/model/r
 
 ```sh
 qed diff shop.tuml shop-after.tuml > review.md
+qed diff shop.tuml --patch refunds.tpatch > review.md   # without applying it
 qed apply shop.tuml refunds.tpatch --review review.md
 ```
 
 `qed diff` compares two models, `.tuml` or IR JSON, element by element. An
 element is a class, an attribute, a rule, a state, a transition, and so on.
-Elements are matched by identifier, so moving text around is not a change,
-and a renamed element shows as removed and added. `qed apply --review` writes
-the review page of the patch it applies, but only when the patch passes the
+Elements are matched by identifier, so moving text around is not a change.
+A patch only adds, replaces and removes, so qed finds **renames and moves**
+itself: a removed and an added element of the same kind whose lines are the
+same once the name is set aside are one rename (same owner) or one move
+(same name, another owner). What changed only because it mentions the
+renamed element (the transitions of a renamed state, a rule using a renamed
+attribute) is folded under the rename. `qed apply --review` writes the
+review page of the patch it applies, but only when the patch passes the
 gate.
 
-The page has:
-- a summary, such as "5 elements changed: 4 added, 1 removed";
+The page puts prose first: reviewers made two to three times fewer errors
+reading changes as sentences than as a diff tree (Störrle 2013; see
+[the notes](https://github.com/Alter-Ego-Eng/qed/blob/main/docs/research/notes/model_diff_visualisation.md)).
+It has:
+- a badge counting each kind of change, such as `+4 ~1 ⇄1 -1`
+  (`+` added, `~` changed, `⇄` renamed, `↷` moved, `-` removed);
+- one sentence per change, with a coloured icon: "🟦 rename the state
+  Programmed of Pump to Ready (2 elements that mention it follow)", "🟨
+  change the attribute rate of Pump: "1200" becomes "1500"";
 - for each class, enumeration or association that changed, a `diff` block in
   the language itself, with the unchanged head line as context:
 
@@ -61,8 +74,10 @@ The page has:
   -   - on cancel, Placed becomes Cancelled
   ```
 
-- the class diagram before and after the change: added elements in green,
-  changed ones in amber, removed ones in red with a dashed border;
+- one merged class diagram: the model after the change with what it removed,
+  added elements in green, changed ones in amber, those with only renamed or
+  moved members in blue, removed ones in red with a dashed border; the
+  diagrams before and after are folded beneath it;
 - the state diagram before and after for every state machine the change
   touches. Each state that gains, loses or changes a transition is
   highlighted.
@@ -72,9 +87,42 @@ documentation changes too.
 
 [Example: the refunds patch](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/shop-refunds.md).
 
-`qed diff OLD NEW --json` prints the same changes for tools: for each change,
-whether it is an addition, removal or change, the element kind, its
-identifier and owner, and its text and description before and after.
+## In a terminal
+
+`qed diff OLD NEW --format term` prints the badge and the sentences, then a
+box per changed class with its members: changed ones marked and coloured,
+the words removed struck in red and those written in green, in place; runs
+of unchanged members folded. Colours are used on a terminal unless
+`NO_COLOR` is set (`--color always|never` decides); without them, a changed
+line reads as `wdiff` marks it, `[-removed-]{+written+}`.
+
+```text
+Pump, version 1  ~1 ⇄1 -1
+  ~ change the attribute rate of Pump: "1200" becomes "1500"
+  ⇄ rename the state Programmed of Pump to Ready (2 elements that mention it follow)
+  - remove the transition "on pause, Running becomes Paused" from Pump
+
+╭─ Pump ───────────────────────────────────────────────────────────────╮
+│   A Pump has:                                                        │
+│ ~ rate: integer from 0 to [-1200,-] {+1500,+} initially 0            │
+│   ⋯ 5 unchanged                                                      │
+│   State machine Therapy for a Pump:                                  │
+│   ⋯ 1 unchanged                                                      │
+│ ⇄ Ready (was Programmed)                                             │
+│   ⋯ 5 unchanged                                                      │
+│ · on program with new rate (integer from 1 to 1200) and volume (int… │
+│ · on start, Ready becomes Running                                    │
+│   ⋯ 11 unchanged                                                     │
+│ - on pause, Running becomes Paused                                   │
+╰──────────────────────────────────────────────────────────────────────╯
+```
+
+## For tools
+
+`qed diff OLD NEW --format json` (or `--json`) prints the change set: for
+each change, whether it is an addition, change, rename, move or removal, the
+element kind, its sentence, its identifier, owner and text before and
+after, and the elements folded under it.
 
 ## On pull requests
 

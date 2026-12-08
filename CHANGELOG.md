@@ -25,6 +25,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   is applied automatically. The parser recovers per transition and per
   attribute; names are resolved even where another declaration has a syntax
   error (names in the skipped lines are not reported).
+- Visual change review (step 12): the change set finds renames and moves
+  (a removed and an added element alike but for the name or the owner) and
+  folds the elements that only follow a rename; one sentence per change and
+  a badge (`+4 ~1 ⇄1 -1`). The review page puts the sentences first, then one
+  merged class diagram (green added, amber changed, blue renamed, red dashed
+  removed), with before and after folded. `qed diff --format term`: coloured
+  boxes per class with changed words in place (`wdiff` marks without
+  colours); `qed diff --patch` reviews a patch without applying it;
+  `--format json` gives the change set.
 - One report of every tool: `qed check MODEL --profile P` (repeatable), the
   MCP `check` tool's `profiles` and `qed change --profile P` add what each
   profile's lowering, platform gate and cartridges refuse (rules

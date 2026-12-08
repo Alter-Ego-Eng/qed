@@ -109,7 +109,10 @@ fn a_removed_class_is_red_before_and_absent_after() {
     .unwrap();
     let new = tuml::parse("Model M, version 1.\n\nAn Order has:\n  - total: decimal\n").unwrap();
     let page = review(&old, &new).unwrap();
-    let (before, after) = page.split_once("### After").unwrap();
+    let (merged, rest) = page.split_once("<details>").unwrap();
+    assert!(merged.contains("- 🟥 remove the class Note"), "{page}");
+    assert!(merged.contains("  style Note fill:#fce8e6"), "{page}");
+    let (before, after) = rest.split_once("### After").unwrap();
     assert!(before.contains("  style Note fill:#fce8e6"), "{page}");
     assert!(!after.contains("Note"), "{page}");
 }

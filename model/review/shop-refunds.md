@@ -2,7 +2,13 @@
 
 # Review of Shop, version 1
 
-5 elements changed: 4 added, 1 removed.
+**`+4 -1`**
+
+- 🟩 add the attribute refunded amount to Order
+- 🟩 add the rule "refund within payment" to Order
+- 🟩 add the state Refunded to Order
+- 🟩 add the transition "on refund with amount (decimal), Paid becomes Refunded" to Order
+- 🟥 remove the transition "on cancel, Placed becomes Cancelled" from Order
 
 ## Changes
 
@@ -20,7 +26,31 @@
 
 ## Class diagram
 
-Highlighted: green added, amber changed, red (dashed) removed.
+The model after the change, with what was removed: 🟩 added, 🟨 changed, 🟦 renamed or moved members, 🟥 (dashed) removed.
+
+```mermaid
+classDiagram
+  class Currency {
+    <<enumeration>>
+    EUR
+    USD
+  }
+  class Customer {
+    name: text
+    email: text
+  }
+  class Order {
+    total: decimal
+    item count: integer
+    paid amount: decimal
+    currency: Currency
+    refunded amount: decimal
+  }
+  Customer "1" -- "*" Order : Places
+  style Order fill:#fef7e0,stroke:#b06000,stroke-width:2px
+```
+
+<details><summary>Before and after</summary>
 
 ### Before
 
@@ -68,6 +98,8 @@ classDiagram
   Customer "1" -- "*" Order : Places
   style Order fill:#fef7e0,stroke:#b06000,stroke-width:2px
 ```
+
+</details>
 
 ## State machine Lifecycle of Order
 

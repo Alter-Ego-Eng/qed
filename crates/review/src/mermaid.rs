@@ -11,6 +11,8 @@ use qed_model::tuml::{self, PrintError};
 pub enum Mark {
     Added,
     Changed,
+    /// Only renamed or moved members.
+    Renamed,
     Removed,
 }
 
@@ -19,6 +21,7 @@ impl Mark {
         match self {
             Mark::Added => "added",
             Mark::Changed => "changed",
+            Mark::Renamed => "renamed",
             Mark::Removed => "removed",
         }
     }
@@ -27,6 +30,7 @@ impl Mark {
         match self {
             Mark::Added => "fill:#e6f4ea,stroke:#1e8e3e,stroke-width:2px",
             Mark::Changed => "fill:#fef7e0,stroke:#b06000,stroke-width:2px",
+            Mark::Renamed => "fill:#e8f0fe,stroke:#1a73e8,stroke-width:2px",
             Mark::Removed => "fill:#fce8e6,stroke:#c5221f,stroke-width:2px,stroke-dasharray:4",
         }
     }
@@ -219,7 +223,7 @@ pub fn state_diagram(
     for st in sm.states.iter().filter(|st| st.r#final) {
         s.push_str(&format!("  {} --> [*]\n", state_node(&st.name)));
     }
-    let used: Vec<Mark> = [Mark::Added, Mark::Changed, Mark::Removed]
+    let used: Vec<Mark> = [Mark::Added, Mark::Changed, Mark::Renamed, Mark::Removed]
         .into_iter()
         .filter(|m| marks.values().any(|v| v == m))
         .collect();

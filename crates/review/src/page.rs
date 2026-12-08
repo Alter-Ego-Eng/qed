@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use qed_model::ir::{Class, Model, Transition};
 use qed_model::tuml::{self, Element, ElementKind, PrintError, names::words};
 
+use crate::changes::{self, Kind, badge, change_set};
 use crate::diff::{Change, ChangeKind, diff};
 use crate::mermaid::{self, Mark, Marks};
 
@@ -248,6 +249,74 @@ fn nodes(model: &Model) -> Vec<&str> {
     out
 }
 
+/// The icon of a kind of change, for Markdown.
+fn icon(k: Kind) -> &'static str {
+    match k {
+        Kind::Added => "🟩",
+        Kind::Changed => "🟨",
+        Kind::Renamed | Kind::Moved => "🟦",
+        Kind::Removed => "🟥",
+    }
+}
+
+/// The new model with the enumerations, classes and associations the change
+/// removed: what one merged diagram shows.
+fn union(old: &Model, new: &Model) -> Model {
+    let mut m = new.clone();
+    for e in &old.enums {
+        if !m.enums.iter().any(|x| x.name == e.name) {
+            m.enums.push(e.clone());
+        }
+    }
+    for c in &old.classes {
+        if !m.classes.iter().any(|x| x.name == c.name) {
+            m.classes.push(c.clone());
+        }
+    }
+    for a in &old.associations {
+        if !m.associations.iter().any(|x| x.name == a.name) {
+            m.associations.push(a.clone());
+        }
+    }
+    m
+}
+
+/// Marks of the merged diagram: a whole element added or removed, else
+/// changed, else only renamed or moved members.
+fn merged_marks(items: &[changes::Item], model: &Model) -> Marks {
+    let nodes = nodes(model);
+    let rank = |m: Mark| match m {
+        Mark::Added | Mark::Removed => 3,
+        Mark::Changed => 2,
+        Mark::Renamed => 1,
+    };
+    let mut marks = Marks::new();
+    for i in items {
+        let mut put = |owner: &str, mark: Mark| {
+            if owner.is_empty() || !nodes.contains(&owner) {
+                return;
+            }
+            let e = marks.entry(owner.to_string()).or_insert(mark);
+            if rank(mark) > rank(*e) {
+                *e = mark;
+            }
+        };
+        let e = i.element();
+        let whole = section(e.kind) == 0 && e.owner == tuml::names::last_segment(&e.id);
+        let mark = match (i.kind, whole) {
+            (Kind::Added, true) => Mark::Added,
+            (Kind::Removed, true) => Mark::Removed,
+            (Kind::Renamed | Kind::Moved, _) => Mark::Renamed,
+            _ => Mark::Changed,
+        };
+        put(&e.owner, mark);
+        if let Some(b) = &i.before {
+            put(&b.owner, mark);
+        }
+    }
+    marks
+}
+
 fn class_marks(changes: &[Change], model: &Model, after: bool) -> Marks {
     let nodes = nodes(model);
     let mut marks = Marks::new();
@@ -323,20 +392,13 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
         s.push_str("No changes.\n");
         return Ok(s);
     }
-    let count = |k: ChangeKind| changes.iter().filter(|c| c.kind == k).count();
-    let plural = |n: usize| if n == 1 { "" } else { "s" };
-    let parts: Vec<String> = [ChangeKind::Added, ChangeKind::Changed, ChangeKind::Removed]
-        .into_iter()
-        .filter(|k| count(*k) > 0)
-        .map(|k| format!("{} {}", count(k), k.words()))
-        .collect();
-    s.push_str(&format!(
-        "{} element{} changed: {}.\n\n",
-        changes.len(),
-        plural(changes.len()),
-        parts.join(", ")
-    ));
-    s.push_str("## Changes\n\n");
+    // In short: the badge and one sentence per change.
+    let items = change_set(old, new)?;
+    s.push_str(&format!("**`{}`**\n\n", badge(&items)));
+    for i in &items {
+        s.push_str(&format!("- {} {}\n", icon(i.kind), md(&i.sentence)));
+    }
+    s.push_str("\n## Changes\n\n");
     // Group by owner, in order of first appearance.
     let mut owners: Vec<&str> = Vec::new();
     for c in &changes {
@@ -400,9 +462,15 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
         s.push_str("```\n\n");
     }
     s.push_str(
-        "## Class diagram\n\nHighlighted: green added, amber changed, red (dashed) removed.\n\n",
+        "## Class diagram\n\nThe model after the change, with what was removed: \
+         🟩 added, 🟨 changed, 🟦 renamed or moved members, 🟥 (dashed) removed.\n\n",
     );
-    s.push_str("### Before\n\n");
+    let merged = union(old, new);
+    mermaid_block(
+        &mut s,
+        &mermaid::class_diagram(&merged, &merged_marks(&items, &merged))?,
+    );
+    s.push_str("<details><summary>Before and after</summary>\n\n### Before\n\n");
     mermaid_block(
         &mut s,
         &mermaid::class_diagram(old, &class_marks(&changes, old, false))?,
@@ -412,6 +480,7 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
         &mut s,
         &mermaid::class_diagram(new, &class_marks(&changes, new, true))?,
     );
+    s.push_str("</details>\n\n");
     // State machines touched by the change.
     let touched: Vec<&str> = {
         let mut v: Vec<&str> = Vec::new();
