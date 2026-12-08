@@ -47,6 +47,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- `SM.Exclusive` (a gate warning, proved sound in Lean): two transitions from
+  the same state on the same event that may both happen, unless a part of
+  each condition excludes the other (opposite comparisons of the same
+  calculation, two enumeration values, `there is` against `for each`); a
+  transition without a condition rivals any other. The concrete hint adds
+  the opposite of a part of the rival's condition. Problems that only follow
+  from a range written backwards now say so ("change nothing here") instead
+  of proposing a condition no value meets. `qed-bench gate` counts a repair
+  only without warnings and reports how many are restored exactly: 34 of 34
+  repaired in one round; concrete hints for backwards ranges 52% → 95%.
 - The range gate narrows a calculation as a whole: a condition such as
   `if the delivered plus the remaining is at most 5000` bounds that sum where
   the effect uses it (Lean: `known`, `addFact`, proved sound). The concrete

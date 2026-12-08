@@ -1,0 +1,13 @@
+Model Rivals, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+
+State machine Use for a Tank:
+  - states: Open (initial), Full
+  - on fill, Open becomes Full if the level is at least 90
+  - on fill, Open becomes Open if the level is at least 80
+  - on drain, Full becomes Open if the level is greater than 50
+  - on drain, Full becomes Full if the level is at most 50
+  - on close, Full becomes Open
+  - on close, Full becomes Full if the level is at most 10

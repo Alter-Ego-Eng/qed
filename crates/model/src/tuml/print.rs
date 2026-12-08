@@ -587,6 +587,11 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
     }
 }
 
+/// A condition as the language writes it: `the remaining is at most 100`.
+pub fn condition_text(e: &Expr) -> Result<String> {
+    condition("", e)
+}
+
 /// A value as the language writes it: `the delivered plus the remaining`.
 pub fn value_text(e: &Expr) -> Result<String> {
     value("", e, 0)

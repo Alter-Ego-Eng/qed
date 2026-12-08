@@ -111,8 +111,10 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln s!"qed-check: cannot decode IR from {path}: {err}"
       return 2
     | .ok model =>
-      -- `Qed.gate_sound`: an empty list means the model meets `Qed.Spec`.
-      emit (Qed.gate model)
+      -- `Qed.gate_sound`: no error means the model meets `Qed.Spec`;
+      -- `Qed.Exclusive.advice_sound`: no warning means rival transitions
+      -- never both can happen.
+      emit (Qed.gate model ++ Qed.Exclusive.advice model)
   | _ =>
     IO.eprintln usage
     return 2

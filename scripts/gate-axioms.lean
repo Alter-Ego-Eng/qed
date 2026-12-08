@@ -6,3 +6,4 @@ import Qed
 #print axioms Qed.TargetGate.choose_total
 #print axioms Qed.LanguageGate.language_gate_sound
 #print axioms Qed.LanguageGate.opener_capitalised
+#print axioms Qed.Exclusive.advice_sound

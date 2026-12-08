@@ -11,6 +11,7 @@ import Qed.Gate.Ranges
 import Qed.Gate.Lists
 import Qed.Gate.Bridges
 import Qed.Gate.Library
+import Qed.Gate.Exclusive
 
 namespace Qed
 open Qed.IR

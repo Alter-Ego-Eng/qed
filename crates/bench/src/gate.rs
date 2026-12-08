@@ -70,6 +70,36 @@ fn range(l: &str) -> Option<(i64, i64, usize)> {
 }
 
 /// The gate's errors on a model: (line, rule, hint).
+/// The warnings of the gate on a model (such as `SM.Exclusive`: two
+/// transitions that may both happen).
+fn warnings(
+    qed: &str,
+    hints: &str,
+    text: &str,
+    file: &std::path::Path,
+) -> Result<Vec<(usize, String, String)>> {
+    std::fs::write(file, text)?;
+    let out = Command::new(qed)
+        .env("QED_HINTS", hints)
+        .args(["check"])
+        .arg(file)
+        .args(["--format", "json"])
+        .output()?;
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
+    Ok(v.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|d| d["severity"] == "Warning")
+        .map(|d| {
+            (
+                d["location"]["line"].as_u64().unwrap_or(0) as usize,
+                d["rule"].as_str().unwrap_or("").to_string(),
+                d["hint"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect())
+}
+
 fn check(
     qed: &str,
     hints: &str,
@@ -107,6 +137,8 @@ enum Edit {
     Replace(String, String),
     Initial(String),
     Condition(String),
+    /// The hint says to change nothing here (it follows from another).
+    Nothing,
 }
 
 fn quoted(s: &str) -> Option<&str> {
@@ -114,6 +146,10 @@ fn quoted(s: &str) -> Option<&str> {
 }
 
 fn edit(hint: &str) -> Option<Edit> {
+    // Exact, and says to change nothing at this element.
+    if hint.starts_with("this follows from the empty range ") {
+        return Some(Edit::Nothing);
+    }
     if let Some(r) = hint.strip_prefix("write the bounds in order: ") {
         let new = quoted(r)?;
         let mut w = new.split(' ');
@@ -213,7 +249,8 @@ fn run_with(
     let mut by_kind = serde_json::Map::new();
     for kind in KINDS {
         let (mut faults_n, mut silent, mut errors_n, mut concrete) = (0, 0, 0, 0);
-        let (mut one_round, mut repaired, mut rounds_sum) = (0, 0, 0);
+        let (mut one_round, mut repaired, mut rounds_sum, mut restored) = (0, 0, 0, 0);
+        let mut clean = 0;
         for (name, text) in models {
             for (line, faulty) in faults(text, kind) {
                 let errors = check(qed, hints, &faulty, &file)?;
@@ -225,19 +262,37 @@ fn run_with(
                 errors_n += errors.len();
                 concrete += errors.iter().filter(|e| edit(&e.2).is_some()).count();
                 let rules: Vec<String> = errors.iter().map(|e| e.1.clone()).collect();
-                let (mut current, mut errs, mut rounds, mut ok) = (faulty, errors, 0, false);
+                // Each round sees the whole report, as `qed check` prints it:
+                // errors and warnings (rival transitions that may both happen).
+                let mut report = errors;
+                report.extend(warnings(qed, hints, &faulty, &file)?);
+                let (mut current, mut rounds, mut ok) = (faulty, 0, false);
                 while rounds < 3 {
-                    let (next, applied) = repair(&current, &errs);
+                    let (next, applied) = repair(&current, &report);
                     if applied == 0 {
                         break;
                     }
                     rounds += 1;
                     current = next;
-                    errs = check(qed, hints, &current, &file)?;
-                    if errs.is_empty() {
-                        ok = true;
+                    let errs = check(qed, hints, &current, &file)?;
+                    ok = errs.is_empty();
+                    let warns = warnings(qed, hints, &current, &file)?;
+                    if ok && warns.is_empty() {
                         break;
                     }
+                    report = errs;
+                    report.extend(warns);
+                }
+                // Repaired *and* the model as it was: no condition that never
+                // holds, no other value than the original.
+                let back = ok && current.trim_end() == text.trim_end();
+                // Repaired without a new warning (the original has none).
+                let quiet = ok && warnings(qed, hints, &current, &file)?.is_empty();
+                if quiet {
+                    clean += 1;
+                }
+                if back {
+                    restored += 1;
                 }
                 if ok {
                     repaired += 1;
@@ -248,7 +303,7 @@ fn run_with(
                 }
                 samples.push(json!({
                     "model": name, "kind": kind, "line": line, "rules": rules,
-                    "repaired": ok, "rounds": rounds,
+                    "repaired": ok, "restored": back, "without warnings": quiet, "rounds": rounds,
                 }));
             }
         }
@@ -268,6 +323,8 @@ fn run_with(
                 "concrete hints": share(concrete, errors_n),
                 "repaired in one round": share(one_round, faults_n),
                 "repaired": share(repaired, faults_n),
+                "restored": share(restored, faults_n),
+                "repaired without warnings": share(clean, faults_n),
                 "mean rounds when repaired": share(rounds_sum, repaired),
             }),
         );

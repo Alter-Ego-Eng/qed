@@ -96,19 +96,41 @@ as written: a repairer has to reason, which costs an LLM a round or more.
 Each fault is run twice: with qed's concrete hints, and with the Lean gate's
 own generic hints (`QED_HINTS=generic`).
 
-| Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds |
-| --- | --- | --- | --- | --- |
-| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 |
-| initial value just above its range | 8 | 100% | 0% | 1 |
-| condition removed from a transition that adds or subtracts | 4 | 100% | 50% | 1 |
-| **all** | **34** | **34 (100%)** | **2 (6%)** | **1** |
+Each round, the repairer sees the whole report, as `qed check` prints it:
+errors and warnings. A fault counts as **repaired** only when the model
+passes the gate *with no warning*: a repair that lets two transitions both
+happen (`SM.Exclusive`) is not a repair.
+
+| Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds | Hints concrete |
+| --- | --- | --- | --- | --- | --- |
+| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 | 95% |
+| initial value just above its range | 8 | 100% | 0% | 1 | 100% |
+| condition removed from a transition that adds or subtracts | 4 | 100% | 0% | 1 | 71% |
+| **all** | **34** | **34 (100%)** | **0** | **1** | |
+
+`results/gate.json` also gives, per fault kind, the share **restored**
+(the repaired model is the original, text for text): 100% for ranges
+written backwards. An initial value is set to the nearest value that fits,
+not the original; a removed condition is replaced by the conditions the
+gate needs, not the original words; both are expected.
+
+Two changes of 2026-12-08 raised these numbers. Problems that only follow
+from a range written backwards (a value set outside the empty range, an
+initial value) now say so and name the bounds to put in order, instead of
+proposing a condition no value meets: concrete hints for that fault went
+from 52% to 95% of the errors. And the gate warns when two transitions from
+the same state on the same event may both happen (`SM.Exclusive`), with
+the opposite of a part of the other condition as its hint. Without the
+warning, all four repairs of a removed condition passed the gate but left
+the machine nondeterministic.
 
 Until 2026-12-08 one fault was left over: removing the guard of `then set
 the delivered to the delivered plus the remaining`, a sum of two attributes.
 No condition on one value is right, and the gate did not narrow a
 calculation as a whole. It now does (a condition such as `if the delivered
 plus the remaining is at most 5000` bounds that sum, proved sound in Lean),
-and the hint proposes exactly that condition. The two
-generic repairs are the gate's own exact hint for a full list (`R.ListFull`:
-"if the number of the readings is less than 8").
+and the hint proposes exactly that condition. With generic hints, the
+gate's own exact hint for a full list (`R.ListFull`: "if the number of the
+readings is less than 8") passed the gate twice, but left rival transitions
+that may both happen.
 

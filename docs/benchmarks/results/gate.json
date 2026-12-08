@@ -2,12 +2,14 @@
   "benchmark": "gate faults: hints applied as written, with qed's concrete hints and with the Lean gate's generic hints",
   "concrete": {
     "bounds": {
-      "concrete hints": 0.52,
+      "concrete hints": 0.95,
       "errors": 58,
       "faults": 22,
       "mean rounds when repaired": 1.0,
       "repaired": 1.0,
       "repaired in one round": 1.0,
+      "repaired without warnings": 1.0,
+      "restored": 1.0,
       "silent": 0
     },
     "guard": {
@@ -17,6 +19,8 @@
       "mean rounds when repaired": 1.0,
       "repaired": 1.0,
       "repaired in one round": 1.0,
+      "repaired without warnings": 1.0,
+      "restored": 0.0,
       "silent": 0
     },
     "initial": {
@@ -26,6 +30,8 @@
       "mean rounds when repaired": 1.0,
       "repaired": 1.0,
       "repaired in one round": 1.0,
+      "repaired without warnings": 1.0,
+      "restored": 0.0,
       "silent": 0
     }
   },
@@ -37,6 +43,8 @@
       "mean rounds when repaired": 0.0,
       "repaired": 0.0,
       "repaired in one round": 0.0,
+      "repaired without warnings": 0.0,
+      "restored": 0.0,
       "silent": 0
     },
     "guard": {
@@ -46,6 +54,8 @@
       "mean rounds when repaired": 1.0,
       "repaired": 0.5,
       "repaired in one round": 0.5,
+      "repaired without warnings": 0.0,
+      "restored": 0.0,
       "silent": 0
     },
     "initial": {
@@ -55,6 +65,8 @@
       "mean rounds when repaired": 0.0,
       "repaired": 0.0,
       "repaired in one round": 0.0,
+      "repaired without warnings": 0.0,
+      "restored": 0.0,
       "silent": 0
     }
   },
@@ -65,39 +77,39 @@
     "model/domain/shop.tuml"
   ],
   "samples": [
-    {"kind":"bounds","line":9,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["B.Contract","B.Pre"]},
-    {"kind":"bounds","line":13,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["B.Contract","B.Pre"]},
-    {"kind":"bounds","line":16,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["B.Contract","B.Pre"]},
-    {"kind":"bounds","line":21,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["B.Contract","B.Pre"]},
-    {"kind":"bounds","line":28,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":30,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","B.Post"]},
-    {"kind":"bounds","line":35,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","B.Post"]},
-    {"kind":"bounds","line":40,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":41,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":13,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":15,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":17,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":20,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":29,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":31,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":33,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":35,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":8,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":10,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange"]},
-    {"kind":"bounds","line":13,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"]},
-    {"kind":"bounds","line":24,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"bounds","line":25,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.RangeEmpty"]},
-    {"kind":"initial","line":30,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":35,"model":"model/domain/probe.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":13,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":15,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":17,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":20,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":10,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"initial","line":13,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
-    {"kind":"guard","line":31,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.EffectRange"]},
-    {"kind":"guard","line":33,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange"]},
-    {"kind":"guard","line":24,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.ListFull"]},
-    {"kind":"guard","line":25,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.ListFull"]}
+    {"kind":"bounds","line":9,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["B.Contract","B.Pre"],"without warnings":true},
+    {"kind":"bounds","line":13,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["B.Contract","B.Pre"],"without warnings":true},
+    {"kind":"bounds","line":16,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["B.Contract","B.Pre"],"without warnings":true},
+    {"kind":"bounds","line":21,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["B.Contract","B.Pre"],"without warnings":true},
+    {"kind":"bounds","line":28,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":30,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","B.Post"],"without warnings":true},
+    {"kind":"bounds","line":35,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","B.Post"],"without warnings":true},
+    {"kind":"bounds","line":40,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":41,"model":"model/domain/probe.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":13,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":15,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":17,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":20,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":29,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":31,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":33,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":35,"model":"model/domain/pump.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":8,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":10,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange"],"without warnings":true},
+    {"kind":"bounds","line":13,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"bounds","line":24,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":25,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"initial","line":30,"model":"model/domain/probe.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":35,"model":"model/domain/probe.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":13,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":15,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":17,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":20,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":10,"model":"model/domain/sampler.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"initial","line":13,"model":"model/domain/sampler.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
+    {"kind":"guard","line":31,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.EffectRange","R.EffectRange"],"without warnings":true},
+    {"kind":"guard","line":33,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.EffectRange"],"without warnings":true},
+    {"kind":"guard","line":24,"model":"model/domain/sampler.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.EffectRange","R.ListFull"],"without warnings":true},
+    {"kind":"guard","line":25,"model":"model/domain/sampler.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.EffectRange","R.ListFull"],"without warnings":true}
   ]
 }

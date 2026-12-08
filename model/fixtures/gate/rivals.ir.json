@@ -1,0 +1,222 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Tank",
+      "invariants": [],
+      "name": "Tank",
+      "statemachine": {
+        "description": null,
+        "id": "Tank.Use",
+        "initial": "Tank.Use.Open",
+        "name": "Use",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Open",
+            "name": "Open"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Full",
+            "name": "Full"
+          }
+        ],
+        "transitions": [
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Ge",
+                "rhs": {
+                  "IntLit": {
+                    "value": 90
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Open->Full on fill]",
+            "source": "Tank.Use.Open",
+            "target": "Tank.Use.Full",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Ge",
+                "rhs": {
+                  "IntLit": {
+                    "value": 80
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Open->Open on fill]",
+            "source": "Tank.Use.Open",
+            "target": "Tank.Use.Open",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "drain",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Gt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 50
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Full->Open on drain]",
+            "source": "Tank.Use.Full",
+            "target": "Tank.Use.Open",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "drain",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 50
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Full->Full on drain]",
+            "source": "Tank.Use.Full",
+            "target": "Tank.Use.Full",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "close",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Use[Full->Open on close]",
+            "source": "Tank.Use.Full",
+            "target": "Tank.Use.Open",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "close",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 10
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Full->Full on close]",
+            "source": "Tank.Use.Full",
+            "target": "Tank.Use.Full",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "name": "Rivals",
+  "operations": [],
+  "version": 1
+}

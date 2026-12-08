@@ -170,6 +170,7 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `SM.Reachable` | state | reachable from the initial state through transitions |
 | `SM.FinalNoExit` | transition | does not leave a final state |
 | `SM.Deterministic` | transition | an unguarded transition has no rival with the same source and event |
+| `SM.Exclusive` (warning) | transition | rivals (same source and event) never both happen: some part of one condition compares the same calculation with numbers no value meets together (`is greater than 100` and `is at most 100`, `is 7` and `is not 7`), compares the same value with two different enumeration values, or is `there is … such that C` against `for each …, not C`. A transition without a condition rivals any other. Proved sound (`Qed.Exclusive.advice_sound`) but outside `Qed.Spec`: conditions may exclude each other for reasons it does not see, so it does not refuse the model. On the transition with fewer conditions; the hint adds the opposite of a part of the other's condition |
 | `E.RuleType` | rule | the rule is a well-typed true/false condition |
 | `E.GuardType` | transition | the `if` condition is a well-typed true/false condition |
 | `E.AssignTarget` | transition | `set` targets a single-valued attribute of the class |

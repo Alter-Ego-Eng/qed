@@ -11,6 +11,18 @@ use qed_model::tuml::names::{last_segment, words};
 /// The diagnostics with concrete hints where one can be computed.
 pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
     for d in diagnostics.iter_mut() {
+        // A problem that only follows from an empty range: fixing the range
+        // fixes it; any other change here (such as a condition no value
+        // meets) would be wrong.
+        if d.rule != "R.RangeEmpty"
+            && !(d.rule == "B.Contract" && d.message.contains("empty range"))
+            && let Some((a, b)) = empty_range(&d.message)
+        {
+            d.hint = Some(format!(
+                "this follows from the empty range \"from {a} to {b}\": write its bounds in order (\"from {b} to {a}\"); change nothing here"
+            ));
+            continue;
+        }
         let better = match d.rule.as_str() {
             "R.EffectRange" => effect_range(model, &d.element, &d.message),
             "R.RangeEmpty" => range_empty(model, &d.element, &d.message),
@@ -18,12 +30,36 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
                 range_empty(model, &d.element, &d.message)
             }
             "R.InitialRange" => initial_range(model, &d.element),
+            "SM.Exclusive" => exclusive(model, &d.element, &d.message),
             _ => None,
         };
         if let Some(h) = better {
             d.hint = Some(h);
         }
     }
+}
+
+/// The first `(from A to B)` in a message with A above B, as written.
+fn empty_range(message: &str) -> Option<(String, String)> {
+    let number = |w: &str| -> Option<i64> {
+        match w.strip_prefix("negative ") {
+            Some(n) => n.parse::<i64>().ok().map(|n| -n),
+            None => w.parse().ok(),
+        }
+    };
+    let mut rest = message;
+    while let Some(at) = rest.find("(from ") {
+        let inner = &rest[at + "(from ".len()..];
+        let close = inner.find(')')?;
+        if let Some((a, b)) = inner[..close].split_once(" to ")
+            && let (Some(x), Some(y)) = (number(a), number(b))
+            && x > y
+        {
+            return Some((a.to_string(), b.to_string()));
+        }
+        rest = &inner[close..];
+    }
+    None
 }
 
 fn attribute<'m>(model: &'m Model, id: &str) -> Option<(&'m Class, &'m Attribute)> {
@@ -122,6 +158,101 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
     Some(match &t.guard {
         None => format!("add the condition \"if {all}\" before \", then\""),
         Some(_) => format!("add \"and {all}\" to its condition (in parentheses if it uses \"or\")"),
+    })
+}
+
+/// The opposite of a part of a condition, where it has one: a comparison
+/// with a number, or `there is` against `for each`.
+fn opposite(e: &Expr) -> Option<Expr> {
+    let neg = |op: &BinaryOp| match op {
+        BinaryOp::Lt => Some(BinaryOp::Ge),
+        BinaryOp::Le => Some(BinaryOp::Gt),
+        BinaryOp::Gt => Some(BinaryOp::Le),
+        BinaryOp::Ge => Some(BinaryOp::Lt),
+        BinaryOp::Eq => Some(BinaryOp::Ne),
+        BinaryOp::Ne => Some(BinaryOp::Eq),
+        _ => None,
+    };
+    match e {
+        Expr::Binary { op, lhs, rhs }
+            if matches!(**lhs, Expr::IntLit { .. }) || matches!(**rhs, Expr::IntLit { .. }) =>
+        {
+            Some(Expr::Binary {
+                op: neg(op)?,
+                lhs: lhs.clone(),
+                rhs: rhs.clone(),
+            })
+        }
+        Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+            let Expr::Binary { op, lhs, rhs } = &**body else {
+                return None;
+            };
+            // Under a quantifier the gate relates only orderings.
+            if matches!(op, BinaryOp::Eq | BinaryOp::Ne) {
+                return None;
+            }
+            let body = Box::new(Expr::Binary {
+                op: neg(op)?,
+                lhs: lhs.clone(),
+                rhs: rhs.clone(),
+            });
+            let (var, list) = (var.clone(), list.clone());
+            Some(if matches!(e, Expr::Exists { .. }) {
+                Expr::ForAll { var, list, body }
+            } else {
+                Expr::Exists { var, list, body }
+            })
+        }
+        _ => None,
+    }
+}
+
+fn conjuncts(e: &Expr) -> Vec<&Expr> {
+    match e {
+        Expr::Binary {
+            op: BinaryOp::And,
+            lhs,
+            rhs,
+        } => {
+            let mut v = conjuncts(lhs);
+            v.extend(conjuncts(rhs));
+            v
+        }
+        _ => vec![e],
+    }
+}
+
+/// `SM.Exclusive`: add to this transition the opposite of the first part of
+/// its rival's condition that has one.
+fn exclusive(model: &Model, element: &str, message: &str) -> Option<String> {
+    let transitions = || {
+        model
+            .classes
+            .iter()
+            .filter_map(|c| c.statemachine.as_ref())
+            .flat_map(|sm| &sm.transitions)
+    };
+    let t = transitions().find(|t| t.id == element)?;
+    let rival = transitions().find(|u| {
+        u.id != t.id
+            && u.source == t.source
+            && u.event.name == t.event.name
+            && message.contains(&format!(
+                "\"on {}, {} becomes {}\"",
+                u.event.name,
+                last_segment(&u.source),
+                last_segment(&u.target)
+            ))
+    })?;
+    let part = conjuncts(rival.guard.as_ref()?)
+        .into_iter()
+        .find_map(opposite)?;
+    let text = qed_model::tuml::condition_text(&part).ok()?;
+    Some(match &t.guard {
+        None => format!("add the condition \"if {text}\" before \", then\""),
+        Some(_) => {
+            format!("add \"and {text}\" to its condition (in parentheses if it uses \"or\")")
+        }
     })
 }
 
@@ -230,6 +361,52 @@ mod tests {
         assert_eq!(
             hint("Tank.Use[Open->Open on spill]", "R.EffectRange"),
             "add the condition \"if the level minus the low is at least 0\" before \", then\""
+        );
+    }
+
+    #[test]
+    fn problems_that_follow_from_an_empty_range_say_so() {
+        let m = tuml::parse(M).unwrap();
+        let mut d = [diag(
+            "Tank.Use[Open->Open on fill]",
+            "R.EffectRange",
+            "the level may become anything from 1 to 20, outside its range (from 20 to negative 3)",
+        )];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "this follows from the empty range \"from 20 to negative 3\": write its bounds in order (\"from negative 3 to 20\"); change nothing here"
+            )
+        );
+        assert_eq!(empty_range("outside its range (from 0 to 1200)"), None);
+    }
+
+    #[test]
+    fn rivals_get_the_opposite_of_a_part_of_the_other_condition() {
+        let m = tuml::parse(include_str!("../../../model/fixtures/gate/rivals.tuml")).unwrap();
+        let mut d = [
+            diag(
+                "Tank.Use[Open->Open on fill]",
+                "SM.Exclusive",
+                "\"on fill, Open becomes Open\" and \"on fill, Open becomes Full\" may both be able to happen",
+            ),
+            diag(
+                "Tank.Use[Full->Open on close]",
+                "SM.Exclusive",
+                "\"on close, Full becomes Open\" and \"on close, Full becomes Full\" may both be able to happen",
+            ),
+        ];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "add \"and the level is less than 90\" to its condition (in parentheses if it uses \"or\")"
+            )
+        );
+        assert_eq!(
+            d[1].hint.as_deref(),
+            Some("add the condition \"if the level is greater than 10\" before \", then\"")
         );
     }
 

@@ -1,0 +1,16 @@
+[
+  {
+    "element": "Tank.Use[Open->Open on fill]",
+    "hint": "add to one condition the opposite of a part of the other (\"the remaining is greater than 100\" against \"the remaining is at most 100\"), or compare the same value with two different values of an enumeration",
+    "message": "\"on fill, Open becomes Open\" and \"on fill, Open becomes Full\" may both be able to happen: no part of one condition is shown to exclude a part of the other",
+    "rule": "SM.Exclusive",
+    "severity": "Warning"
+  },
+  {
+    "element": "Tank.Use[Full->Open on close]",
+    "hint": "add to one condition the opposite of a part of the other (\"the remaining is greater than 100\" against \"the remaining is at most 100\"), or compare the same value with two different values of an enumeration",
+    "message": "\"on close, Full becomes Open\" and \"on close, Full becomes Full\" may both be able to happen: no part of one condition is shown to exclude a part of the other",
+    "rule": "SM.Exclusive",
+    "severity": "Warning"
+  }
+]

@@ -285,6 +285,16 @@ and …]`. Exactly one state is `(initial)`. Lists also take `add <value> to the
 <list>` and `clear the <list>`. The effects all read the values from before the
 event.
 
+Two transitions from the same state on the same event are **rivals**: at most
+one may be able to happen. A transition without a condition may have no rival
+(`SM.Deterministic`, an error). Rivals with conditions should exclude each
+other visibly: a part of one compares a value with numbers the other part
+rules out (`if the remaining is greater than 100` against `if the remaining
+is at most 100`), names another value of an enumeration, or is `there is a
+reading of the readings such that …` against `for each reading of the
+readings, …` with the opposite comparison. Otherwise the gate warns
+(`SM.Exclusive`) and suggests the opposite part to add.
+
 ## Associations
 
 ```tuml
