@@ -177,16 +177,16 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Idle {
             // Pump.Therapy[Idle->Programmed on program]
+            next.therapy = PumpTherapy::Programmed;
             next.rate = fit(new_rate)?;
             next.remaining = fit(volume)?;
             next.delivered = 0;
             next.alarm_count = 0;
-            next.therapy = PumpTherapy::Programmed;
         } else {
             // Pump.Therapy: program is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `start`.
@@ -207,7 +207,7 @@ impl Pump {
             // Pump.Therapy: start is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `tick`.
@@ -234,14 +234,14 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Running && remaining > 100 && delivered <= 4900 {
             // Pump.Therapy[Running->Running on tick]
+            next.therapy = PumpTherapy::Running;
             next.remaining = fit(remaining - dose)?;
             next.delivered = fit(delivered + dose)?;
-            next.therapy = PumpTherapy::Running;
         } else if self.therapy == PumpTherapy::Running && remaining <= 100 && delivered <= 4900 {
             // Pump.Therapy[Running->Done on tick]
+            next.therapy = PumpTherapy::Done;
             next.delivered = fit(delivered + remaining)?;
             next.remaining = 0;
-            next.therapy = PumpTherapy::Done;
         } else if self.therapy == PumpTherapy::Running {
             // tick in Running: no condition holds
             return Err(Refusal::Refused);
@@ -249,7 +249,7 @@ impl Pump {
             // Pump.Therapy: tick is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `adjust`.
@@ -269,13 +269,13 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Running {
             // Pump.Therapy[Running->Running on adjust]
-            next.rate = fit(new_rate)?;
             next.therapy = PumpTherapy::Running;
+            next.rate = fit(new_rate)?;
         } else {
             // Pump.Therapy: adjust is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `pause`.
@@ -296,7 +296,7 @@ impl Pump {
             // Pump.Therapy: pause is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `resume`.
@@ -317,7 +317,7 @@ impl Pump {
             // Pump.Therapy: resume is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `occlusion`.
@@ -337,13 +337,13 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Running && alarm_count < 9 {
             // Pump.Therapy[Running->Alarmed on occlusion]
+            next.therapy = PumpTherapy::Alarmed;
             next.alarm = Alarm::Occlusion;
             next.alarm_count = fit(alarm_count + 1)?;
-            next.therapy = PumpTherapy::Alarmed;
         } else if self.therapy == PumpTherapy::Running && alarm_count >= 9 {
             // Pump.Therapy[Running->OutOfService on occlusion]
-            next.alarm = Alarm::Occlusion;
             next.therapy = PumpTherapy::OutOfService;
+            next.alarm = Alarm::Occlusion;
         } else if self.therapy == PumpTherapy::Running {
             // occlusion in Running: no condition holds
             return Err(Refusal::Refused);
@@ -351,7 +351,7 @@ impl Pump {
             // Pump.Therapy: occlusion is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `air detected`.
@@ -371,13 +371,13 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Running && alarm_count < 9 {
             // Pump.Therapy[Running->Alarmed on airDetected]
+            next.therapy = PumpTherapy::Alarmed;
             next.alarm = Alarm::AirInLine;
             next.alarm_count = fit(alarm_count + 1)?;
-            next.therapy = PumpTherapy::Alarmed;
         } else if self.therapy == PumpTherapy::Running && alarm_count >= 9 {
             // Pump.Therapy[Running->OutOfService on airDetected]
-            next.alarm = Alarm::AirInLine;
             next.therapy = PumpTherapy::OutOfService;
+            next.alarm = Alarm::AirInLine;
         } else if self.therapy == PumpTherapy::Running {
             // air detected in Running: no condition holds
             return Err(Refusal::Refused);
@@ -385,7 +385,7 @@ impl Pump {
             // Pump.Therapy: air detected is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `acknowledge`.
@@ -401,13 +401,13 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Alarmed {
             // Pump.Therapy[Alarmed->Paused on acknowledge]
-            next.alarm = Alarm::None;
             next.therapy = PumpTherapy::Paused;
+            next.alarm = Alarm::None;
         } else {
             // Pump.Therapy: acknowledge is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `stop`.
@@ -423,14 +423,14 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Paused {
             // Pump.Therapy[Paused->Idle on stop]
+            next.therapy = PumpTherapy::Idle;
             next.rate = 0;
             next.remaining = 0;
-            next.therapy = PumpTherapy::Idle;
         } else {
             // Pump.Therapy: stop is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `finish`.
@@ -446,19 +446,19 @@ impl Pump {
         let mut next = *self;
         if self.therapy == PumpTherapy::Done {
             // Pump.Therapy[Done->Idle on finish]
-            next.rate = 0;
             next.therapy = PumpTherapy::Idle;
+            next.rate = 0;
         } else {
             // Pump.Therapy: finish is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// Keep the result of an event if the ranges and rules hold on it.
-    fn commit(&mut self, next: Self) -> Result<(), Refusal> {
+    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {
         if next.rules_hold() {
-            *self = next;
+            *self = *next;
             Ok(())
         } else {
             Err(Refusal::RuleBroken)

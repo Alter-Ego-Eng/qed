@@ -75,6 +75,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   dropped keywords restored 53% → 100%; with five faults, shown in the first
   report 85% → 99%, `qed fix` restores 38% → 84%, rounds after `qed fix`
   1.02 → 0.16. No wrong fix.
+- no_std Rust: an event keeps its result through `commit(&next)` instead of
+  a copy of the state, and each transition sets its state before its
+  effects, so transitions that differ only in their target share their code.
+  Cortex-M4 code of the sampler 794 → 700 bytes (its C: 668), of the probe
+  576 → 524.
 - no_std Rust: conditions over a list (`there is`, `for each`, element
   ranges) and sums are plain loops on the list (`any_int`, `all_int`,
   `sum`) instead of iterator adapters, which rustc instantiated once per

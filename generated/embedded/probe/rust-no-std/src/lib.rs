@@ -291,12 +291,12 @@ impl Probe {
         let mut next = *self;
         if self.reading == ProbeReading::Sampling && self.samples.count() < 4 {
             // Probe.Reading[Sampling->Sampling on sample]
-            next.samples.push(fit(raw)?)?;
             next.reading = ProbeReading::Sampling;
+            next.samples.push(fit(raw)?)?;
         } else if self.reading == ProbeReading::Sampling && self.samples.count() == 4 {
             // Probe.Reading[Sampling->Filtering on sample]
-            next.samples.push(fit(raw)?)?;
             next.reading = ProbeReading::Filtering;
+            next.samples.push(fit(raw)?)?;
         } else if self.reading == ProbeReading::Sampling {
             // sample in Sampling: no condition holds
             return Err(Refusal::Refused);
@@ -304,7 +304,7 @@ impl Probe {
             // Probe.Reading: sample is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `filter`.
@@ -321,6 +321,7 @@ impl Probe {
         let mut next = *self;
         if self.reading == ProbeReading::Filtering {
             // Probe.Reading[Filtering->Converting on filter]
+            next.reading = ProbeReading::Converting;
             let median_result = library
                 .median(self.samples.ints())
                 .ok_or(Refusal::Refused)?;
@@ -330,12 +331,11 @@ impl Probe {
             }
             next.filtered = fit(median_result)?;
             next.samples.clear();
-            next.reading = ProbeReading::Converting;
         } else {
             // Probe.Reading: filter is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `fail`.
@@ -351,14 +351,14 @@ impl Probe {
         let mut next = *self;
         if self.reading == ProbeReading::Filtering {
             // Probe.Reading[Filtering->Sampling on fail]
+            next.reading = ProbeReading::Sampling;
             next.status = Status::Faulty;
             next.samples.clear();
-            next.reading = ProbeReading::Sampling;
         } else {
             // Probe.Reading: fail is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `convert`.
@@ -375,6 +375,7 @@ impl Probe {
         let mut next = *self;
         if self.reading == ProbeReading::Converting {
             // Probe.Reading[Converting->Sampling on convert]
+            next.reading = ProbeReading::Sampling;
             next.status = classify(filtered);
             let fault_margin_result = fault_margin(filtered);
             next.margin = fit(fault_margin_result)?;
@@ -384,18 +385,17 @@ impl Probe {
                 return Err(Refusal::RuleBroken);
             }
             next.temperature = fit(celsius_result)?;
-            next.reading = ProbeReading::Sampling;
         } else {
             // Probe.Reading: convert is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// Keep the result of an event if the ranges and rules hold on it.
-    fn commit(&mut self, next: Self) -> Result<(), Refusal> {
+    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {
         if next.rules_hold() {
-            *self = next;
+            *self = *next;
             Ok(())
         } else {
             Err(Refusal::RuleBroken)

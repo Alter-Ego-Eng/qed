@@ -21,8 +21,8 @@ job summary on every push):
 | Model | Least bits | Least bytes | C state | Rust state | Flip-flops | C `.text` host | C `.text` M4 | Rust `.text` M4 | Deepest C frame | Cells |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | pump | 46 | 9 | 10 | 10 | 49 | 1663 | 984 | 992 | 48 | 1576 |
-| sampler | 110 | 23 | 24 | 24 | — | 875 | 668 | 794 | 64 | — |
-| probe | 98 | 18 | 18 | 20 | — | 932 | 726 | 576 | 80 | — |
+| sampler | 110 | 23 | 24 | 24 | — | 875 | 668 | 700 | 64 | — |
+| probe | 98 | 18 | 18 | 20 | — | 932 | 726 | 524 | 80 | — |
 
 (Bytes; the sampler and the probe hold lists, which the hardware target does
 not take yet. gcc 13 on x86-64, arm-none-eabi-gcc 13, yosys 0.33.)
@@ -51,9 +51,24 @@ range check of the elements, the sum) went through iterator adapters
 `fold` or `try_fold` for every closure, 30 to 40 bytes each, which `opt-level
 = "s"` does not inline. The list now has `any_int`, `all_int` and `sum`
 written as plain `for` loops: the sampler went from 1002 to 794 bytes, the
-probe from 672 to 576 (below its C, 726). What is left between the sampler's
-Rust and its C (794 against 668 bytes) is in `sample` and `rules_hold`, and
-the two accessors (`readings`, `as_slice`) the C interface does not have.
+probe from 672 to 576 (below its C, 726).
+
+Two more changes took the sampler to 700 bytes and the probe to 524. Each
+event kept its result through `commit(next)`, which took the 24-byte state
+by value: a copy more at every event; it now takes a reference. And each
+transition set its new state after its effects, so two transitions that
+differ only in their target (`Collecting` becomes `Collecting` or `Full` on
+`sample`, with the same sum and the same push) had different tails; setting
+the state first makes the tails the same, and LLVM shares them (the effects
+read `self`, never the new state). The same order made gcc's C larger (the
+sampler 668 → 676, the pump 984 → 1012), so the C keeps its order. The
+Rust keeps its checked conversions (`fit`) where the C casts a value the gate
+proved in range: a defect in the generator or the gate is then refused, not
+silently truncated.
+
+The probe's Rust state is 20 bytes, 2 more than the least: its list of five
+`u16` keeps its count in the same struct (10 + 1 bytes, padded to 12), where
+the C stores the count with the other one-byte fields.
 
 ## Services
 
@@ -66,7 +81,7 @@ insert and a list through the API, one client, 300 requests each
 
 ## Next
 
-- The rest of the gap between the sampler's Rust and its C (794 against 668
-  bytes).
+- The rest of the gap between the sampler's Rust and its C (700 against 668
+  bytes), and the probe's 2 bytes of padding.
 - Comparison with C written by hand, and by an LLM, from the same
   requirements (`docs/benchmarks/plan.md`).

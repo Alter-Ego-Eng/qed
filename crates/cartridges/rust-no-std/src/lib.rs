@@ -787,7 +787,7 @@ impl<'a> Core<'a> {
         }
         if !c.events.is_empty() {
             s.push_str(&format!(
-                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: Self) -> Result<(), Refusal> {{\n        if next.rules_hold() {{\n            *self = next;\n            Ok(())\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
+                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {{\n        if next.rules_hold() {{\n            *self = *next;\n            Ok(())\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
                 refusal_name(Outcome::RuleBroken)
             ));
         }
@@ -1070,6 +1070,15 @@ impl<'a> Core<'a> {
             s.push_str(&branch(first, &cond));
             first = false;
             s.push_str(&format!("            // {}\n", t.id));
+            // The state first: the effects after it are then the same in
+            // transitions that differ only in their target, and the
+            // compiler shares them (effects read `self`, never the state
+            // of `next`).
+            s.push_str(&format!(
+                "            next.{} = {};\n",
+                ident(&snake(&m.name)),
+                self.state_literal(c, &t.target)
+            ));
             for a in &t.effect {
                 let v = c
                     .values
@@ -1140,11 +1149,6 @@ impl<'a> Core<'a> {
                     }
                 }
             }
-            s.push_str(&format!(
-                "            next.{} = {};\n",
-                ident(&snake(&m.name)),
-                self.state_literal(c, &t.target)
-            ));
         }
         for source in guarded {
             if handled.contains(source) {
@@ -1162,7 +1166,7 @@ impl<'a> Core<'a> {
             ));
         }
         s.push_str(&format!(
-            "        }} else {{\n            // {}: {} is not allowed in this state\n            return Err(Refusal::{});\n        }}\n        self.commit(next)\n    }}\n",
+            "        }} else {{\n            // {}: {} is not allowed in this state\n            return Err(Refusal::{});\n        }}\n        self.commit(&next)\n    }}\n",
             m.id,
             words(&e.name),
             refusal_name(Outcome::NotAllowed)

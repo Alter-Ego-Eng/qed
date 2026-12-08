@@ -245,14 +245,14 @@ impl Sampler {
         let mut next = *self;
         if self.sampling == SamplerSampling::Collecting && self.readings.count() < 7 {
             // Sampler.Sampling[Collecting->Collecting on sample]
+            next.sampling = SamplerSampling::Collecting;
             next.total = fit(self.readings.sum() + value)?;
             next.readings.push(fit(value)?)?;
-            next.sampling = SamplerSampling::Collecting;
         } else if self.sampling == SamplerSampling::Collecting && self.readings.count() == 7 {
             // Sampler.Sampling[Collecting->Full on sample]
+            next.sampling = SamplerSampling::Full;
             next.total = fit(self.readings.sum() + value)?;
             next.readings.push(fit(value)?)?;
-            next.sampling = SamplerSampling::Full;
         } else if self.sampling == SamplerSampling::Collecting {
             // sample in Collecting: no condition holds
             return Err(Refusal::Refused);
@@ -260,7 +260,7 @@ impl Sampler {
             // Sampler.Sampling: sample is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `check`.
@@ -282,8 +282,8 @@ impl Sampler {
             && self.readings.any_int(|reading| reading > limit)
         {
             // Sampler.Sampling[Full->Alarmed on check]
-            next.level = Level::Alarm;
             next.sampling = SamplerSampling::Alarmed;
+            next.level = Level::Alarm;
         } else if self.sampling == SamplerSampling::Full
             && self.readings.all_int(|reading| reading <= limit)
         {
@@ -296,7 +296,7 @@ impl Sampler {
             // Sampler.Sampling: check is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// The event `reset`.
@@ -314,26 +314,26 @@ impl Sampler {
         let mut next = *self;
         if self.sampling == SamplerSampling::Full {
             // Sampler.Sampling[Full->Collecting on reset]
+            next.sampling = SamplerSampling::Collecting;
             next.total = 0;
             next.readings.clear();
-            next.sampling = SamplerSampling::Collecting;
         } else if self.sampling == SamplerSampling::Alarmed {
             // Sampler.Sampling[Alarmed->Collecting on reset]
+            next.sampling = SamplerSampling::Collecting;
             next.total = 0;
             next.level = Level::Normal;
             next.readings.clear();
-            next.sampling = SamplerSampling::Collecting;
         } else {
             // Sampler.Sampling: reset is not allowed in this state
             return Err(Refusal::NotAllowed);
         }
-        self.commit(next)
+        self.commit(&next)
     }
 
     /// Keep the result of an event if the ranges and rules hold on it.
-    fn commit(&mut self, next: Self) -> Result<(), Refusal> {
+    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {
         if next.rules_hold() {
-            *self = next;
+            *self = *next;
             Ok(())
         } else {
             Err(Refusal::RuleBroken)
