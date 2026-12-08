@@ -18,7 +18,7 @@
       "rules": [
         "R.EffectRange"
       ],
-      "feedback": "# qed check: 1 error\n\n## 1. Error R.EffectRange: `Pump.Therapy[Paused->Paused on acknowledge]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on acknowledge, Paused becomes Paused, then set the alarm count to the alarm count plus 1\n```\n\nthe alarm count may become anything from 1 to 10, outside its range (from 0 to 9).\n\n**Fix:** add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter.\n"
+      "feedback": "# qed check: 1 error\n\n## 1. Error R.EffectRange: `Pump.Therapy[Paused->Paused on acknowledge]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on acknowledge, Paused becomes Paused, then set the alarm count to the alarm count plus 1\n```\n\nthe alarm count may become anything from 1 to 10, outside its range (from 0 to 9).\n\n**Fix:** add the condition \"if the alarm count is at most 8\" before \", then\".\n"
     }
   ]
 }

@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 mod agents;
 mod change;
+mod gatefix;
 mod lsp;
 mod mcp;
 mod report;
@@ -859,7 +860,9 @@ fn fix(model_file: &str, args: &[&str]) -> Result<()> {
 
 /// Run the Lean gate on a model and return its diagnostics.
 fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
-    run_checker(&[], &canonical::to_string(model)?)
+    let mut diagnostics = run_checker(&[], &canonical::to_string(model)?)?;
+    gatefix::concrete(model, &mut diagnostics);
+    Ok(diagnostics)
 }
 
 /// Run the Lean platform gate on a platform-specific model.

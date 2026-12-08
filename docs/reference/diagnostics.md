@@ -64,6 +64,27 @@ Unknown names are about half of all build errors, and about three quarters
 of them are typos (Seo et al., ICSE 2014), so these fixes save most repair
 rounds of this kind.
 
+### Concrete fixes for gate errors
+
+Every gate diagnostic has a hint. For the common range problems qed computes
+the exact text from the model, so the hint is the fix itself and nobody has
+to guess a number:
+
+| Rule | Concrete hint |
+| --- | --- |
+| `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; as a new `if`, or added to the condition with `and` |
+| `R.RangeEmpty` | the bounds in order |
+| `R.InitialRange` | the nearest initial value within the range |
+
+```text
+tank.tuml:9:3: error[R.EffectRange] Tank.Use[Open->Open on fill]: the level may become anything from 1 to 120, outside its range (from 0 to 100)
+  hint: add the condition "if the level is at most 80" before ", then"
+```
+
+Applied as written, these hints make the model pass those rules (tested in
+`crates/harness/src/gatefix.rs`). They are hints, not automatic fixes: a
+guard changes behaviour, which a person or the LLM decides.
+
 ## Gate diagnostics
 
 The Lean gate (`qed check FILE`) reports **every** problem of a model in one

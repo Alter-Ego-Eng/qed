@@ -38,6 +38,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   **qed: Review the change** (a model since its last commit, or the open
   patch against its model). The documentation book draws Mermaid diagrams
   and shows the refunds review as an example.
+- Concrete gate hints: for `R.EffectRange` the exact condition that keeps
+  the attribute in range (`if the level is at most 80`), for
+  `R.RangeEmpty` the bounds in order, for `R.InitialRange` the nearest value
+  that fits, computed from the model.
 - One report of every tool: `qed check MODEL --profile P` (repeatable), the
   MCP `check` tool's `profiles` and `qed change --profile P` add what each
   profile's lowering, platform gate and cartridges refuse (rules

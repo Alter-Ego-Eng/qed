@@ -19,7 +19,7 @@
         "R.EffectRange",
         "R.EffectRange"
       ],
-      "feedback": "# qed check: 2 errors\n\n## 1. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe remaining may become anything from negative 50 to 4999, outside its range (from 0 to 5000).\n\n**Fix:** add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter.\n\n## 2. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe delivered may become anything from 1 to 5050, outside its range (from 0 to 5000).\n\n**Fix:** add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter.\n"
+      "feedback": "# qed check: 2 errors\n\n## 1. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe remaining may become anything from negative 50 to 4999, outside its range (from 0 to 5000).\n\n**Fix:** add the condition \"if the remaining is at least 50\" before \", then\".\n\n## 2. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 2`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe delivered may become anything from 1 to 5050, outside its range (from 0 to 5000).\n\n**Fix:** add the condition \"if the delivered is at most 4950\" before \", then\".\n"
     },
     {
       "round": 3,
@@ -28,7 +28,7 @@
       "rules": [
         "R.EffectRange"
       ],
-      "feedback": "# qed check: 1 error\n\n## 1. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 3`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than the amount and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe remaining may become anything from negative 50 to 4999, outside its range (from 0 to 5000).\n\n**Fix:** add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter.\n"
+      "feedback": "# qed check: 1 error\n\n## 1. Error R.EffectRange: `Pump.Therapy[Running->Running on bolus]`\n\n`patch, round 3`, line 5:\n\n```tuml\n    - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than the amount and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount\n```\n\nthe remaining may become anything from negative 50 to 4999, outside its range (from 0 to 5000).\n\n**Fix:** add \"and the remaining is at least 50\" to its condition (in parentheses if it uses \"or\").\n"
     },
     {
       "round": 4,
