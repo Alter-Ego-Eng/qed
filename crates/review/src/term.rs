@@ -123,7 +123,10 @@ pub fn review(old: &Model, new: &Model, color: bool, max: usize) -> Result<Strin
         }
     }
     out += &format!("{}\n", p.on("1", "Changes"));
-    for i in &items {
+    for i in crate::risk::review_order(&items, &hazards)
+        .into_iter()
+        .map(|k| &items[k])
+    {
         out += &format!("  {} {}\n", p.kind(i.kind, i.kind.sign()), i.sentence);
     }
     // Marks by element id, on both sides.

@@ -106,7 +106,11 @@ each icon keeps the meaning when colour is lost.
 | 📦 resources | makes a value need more bytes on fixed-size targets |
 
 Hazards come first, the most serious category first; every change is still
-listed after them, so nothing is hidden. A changed range is drawn on a number
+listed after them, so nothing is hidden. The changes are listed **most
+significant first, related changes together**: changes that mention one
+another (a new state and the transition into it, an attribute and the rule
+or effect that uses it) form one group, groups are ordered by their most
+serious hazard, and changes without a hazard come last. A changed range is drawn on a number
 line, before above after, on one scale:
 
 ```text
@@ -122,13 +126,18 @@ before and after the change, and compares the files: per profile and
 cartridge, the files added, changed and removed and the lines added and
 removed, and the profiles that refuse the model after the change (or start
 taking it). Generation is deterministic, so this is the exact impact, not a
-prediction. `--profile P` (repeatable) limits it to some profiles.
+prediction. `--profile P` (repeatable) limits it to some profiles. Changed
+**interface files** are named after the table: a component's WIT world, a C
+header, a database schema, a service's HTTP API; whatever depends on them
+must follow.
 
 ```text
 | Profile | Cartridge | Files added | Files changed | Files removed | Lines + | Lines − |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | local | rust-axum | 0 | 4 | 0 | 72 | 12 |
 | local | sql-postgres | 0 | 1 | 0 | 2 | 1 |
+
+Interfaces changed (what depends on them must follow): `local/rust-axum/schema.sql`, `local/rust-axum/src/api.rs`, `local/sql-postgres/schema.sql`.
 ```
 
 ## Rationale

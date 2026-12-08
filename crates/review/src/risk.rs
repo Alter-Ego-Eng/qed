@@ -7,7 +7,7 @@
 use qed_model::ir::{Attribute, Class, Model, Range, Transition, TypeRef};
 use qed_model::tuml::{ElementKind, names};
 
-use crate::changes::{Item, Kind, name};
+use crate::changes::{Item, Kind, name, replace_word};
 
 /// What a hazard puts at stake, most serious first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -378,6 +378,58 @@ pub fn hazards(
     Ok(out)
 }
 
+/// The order to review changes in: by significance (the most serious
+/// hazard on the element), with changes that mention one another kept
+/// together (a state and the transitions into it, an attribute and the rule
+/// on it), as review studies recommend (Fluri 2007, Baum 2019). Returns
+/// indexes into `items`; every change appears once.
+pub fn review_order(items: &[Item], hazards: &[Hazard]) -> Vec<usize> {
+    let rank = |i: &Item| {
+        hazards
+            .iter()
+            .filter(|h| h.element == i.element().id)
+            .map(|h| h.category as usize)
+            .min()
+            .unwrap_or(usize::MAX)
+    };
+    let text = |i: &Item| {
+        let mut t = String::new();
+        for e in [&i.before, &i.after].into_iter().flatten() {
+            t += &e.text;
+            t.push('\n');
+        }
+        t
+    };
+    let mentions = |t: &str, word: &str| !word.is_empty() && replace_word(t, word, "\u{0}") != t;
+    // Union-find over "mentions".
+    let mut group: Vec<usize> = (0..items.len()).collect();
+    fn root(g: &mut [usize], mut x: usize) -> usize {
+        while g[x] != x {
+            g[x] = g[g[x]];
+            x = g[x];
+        }
+        x
+    }
+    for (a, x) in items.iter().enumerate() {
+        let tx = text(x);
+        for (b, y) in items.iter().enumerate() {
+            if a != b && x.element().owner == y.element().owner && mentions(&tx, &name(y.element()))
+            {
+                let (ra, rb) = (root(&mut group, a), root(&mut group, b));
+                group[ra.max(rb)] = ra.min(rb);
+            }
+        }
+    }
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    let roots: Vec<usize> = (0..items.len()).map(|i| root(&mut group, i)).collect();
+    let mut best = vec![usize::MAX; items.len()];
+    for (i, item) in items.iter().enumerate() {
+        best[roots[i]] = best[roots[i]].min(rank(item));
+    }
+    order.sort_by_key(|&i| (best[roots[i]], roots[i], rank(&items[i]), i));
+    order
+}
+
 /// Counts per category: `🛡 safety 1 · 🗄 data 2`.
 pub fn summary(hazards: &[Hazard]) -> String {
     let mut parts = Vec::new();
@@ -477,6 +529,30 @@ mod tests {
         assert!(
             h[0].sentence
                 .starts_with("removes the rule \"never more than programmed\"")
+        );
+    }
+
+    #[test]
+    fn refunds_are_reviewed_by_significance_with_dependents_together() {
+        let shop = include_str!("../../../model/domain/shop.tuml");
+        let refunds = include_str!("../../../model/fixtures/shop-refunds.tuml");
+        let (o, n) = (tuml::parse(shop).unwrap(), tuml::parse(refunds).unwrap());
+        let items = change_set(&o, &n).unwrap();
+        let h = hazards(&o, &n, &items).unwrap();
+        let order: Vec<&str> = review_order(&items, &h)
+            .into_iter()
+            .map(|i| items[i].sentence.as_str())
+            .collect();
+        assert_eq!(
+            order,
+            [
+                "add the attribute refunded amount to Order",
+                "add the rule \"refund within payment\" to Order",
+                "add the state Refunded to Order",
+                "add the transition \"on refund with amount (decimal), Paid becomes Refunded\" to Order",
+                // Not related to the refund: after it.
+                "remove the transition \"on cancel, Placed becomes Cancelled\" from Order",
+            ]
         );
     }
 

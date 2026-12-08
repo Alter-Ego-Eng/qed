@@ -10,7 +10,7 @@
 - 🗄 **data**: adds the rule "refund within payment" to Order: stored objects may break it
 - ⚙ **behaviour**: Order: the event cancel is no longer accepted in Placed
 
-**Changes:**
+**Changes** (most significant first, related changes together)**:**
 
 - 🟩 add the attribute refunded amount to Order
 - 🟩 add the rule "refund within payment" to Order

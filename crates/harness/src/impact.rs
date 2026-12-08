@@ -81,6 +81,15 @@ pub fn line_delta(a: &str, b: &str) -> (usize, usize) {
     (y.len() - common, x.len() - common)
 }
 
+/// Generated files that others depend on: a component's WIT world, a C
+/// header, a database schema, a service's HTTP API.
+pub fn is_interface(path: &str) -> bool {
+    path.ends_with(".wit")
+        || path.ends_with(".h")
+        || path.ends_with("schema.sql")
+        || path.ends_with("/src/api.rs")
+}
+
 /// One profile's impact.
 pub struct Profile {
     pub name: String,
@@ -88,6 +97,8 @@ pub struct Profile {
     pub cartridges: BTreeMap<String, [usize; 5]>,
     /// Generation refused before or after: (before, after).
     pub refused: (Option<String>, Option<String>),
+    /// Interface files added, changed or removed (`cartridge/path`).
+    pub interfaces: Vec<String>,
 }
 
 /// Every profile with a domain model (or those named), before and after.
@@ -118,11 +129,15 @@ pub fn impact(old: &Model, new: &Model, names: &[&str]) -> Result<Vec<Profile>> 
             name: name.clone(),
             cartridges: BTreeMap::new(),
             refused: (b.as_ref().err().cloned(), a.as_ref().err().cloned()),
+            interfaces: Vec::new(),
         };
         let (b, a) = (b.unwrap_or_default(), a.unwrap_or_default());
         let paths: std::collections::BTreeSet<&String> = b.keys().chain(a.keys()).collect();
         for path in paths {
             let cartridge = path.split('/').next().unwrap_or("").to_string();
+            if is_interface(path) && b.get(path) != a.get(path) {
+                p.interfaces.push(path.clone());
+            }
             let entry = p.cartridges.entry(cartridge).or_default();
             match (b.get(path), a.get(path)) {
                 (None, Some(t)) => {
@@ -179,6 +194,20 @@ pub fn markdown(profiles: &[Profile]) -> String {
             );
         }
     }
+    let interfaces: Vec<String> = profiles
+        .iter()
+        .flat_map(|p| {
+            p.interfaces
+                .iter()
+                .map(move |f| format!("`{}/{f}`", p.name))
+        })
+        .collect();
+    if !interfaces.is_empty() {
+        s += &format!(
+            "\nInterfaces changed (what depends on them must follow): {}.\n",
+            interfaces.join(", ")
+        );
+    }
     if !none.is_empty() {
         s += &format!("\nUnchanged: {}.\n", none.join(", "));
     }
@@ -194,6 +223,7 @@ pub fn json(profiles: &[Profile]) -> Value {
                     "profile": p.name,
                     "refused before": p.refused.0,
                     "refused after": p.refused.1,
+                    "interfaces": p.interfaces,
                     "cartridges": p.cartridges.iter().map(|(c, n)| json!({
                         "cartridge": c, "files added": n[0], "files changed": n[1],
                         "files removed": n[2], "lines added": n[3], "lines removed": n[4],
@@ -206,7 +236,15 @@ pub fn json(profiles: &[Profile]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::line_delta;
+    use super::{is_interface, line_delta};
+
+    #[test]
+    fn interfaces() {
+        assert!(is_interface("wasm-component/wit/pump.wit"));
+        assert!(is_interface("rust-axum/src/api.rs"));
+        assert!(is_interface("c-embedded/pump.h"));
+        assert!(!is_interface("rust-axum/src/store.rs"));
+    }
 
     #[test]
     fn lines_added_and_removed() {

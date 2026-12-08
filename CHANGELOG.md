@@ -55,7 +55,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   after and lists the generated files and lines each changes, and profiles
   that start or stop taking the model. `--because TEXT`: the requester's
   rationale, labelled. `qed diff --format json` is one object: changes,
-  hazards, impact, because.
+  hazards, impact, because. Changes are listed most significant first,
+  related changes together; changed interface files (WIT, C headers, SQL
+  schemas, HTTP API) are named.
 - The end-to-end check of the generated shop reports its image size,
   memory and request latency (p50/p95/p99) in the CI job summary.
 - Speed: the Lean gate decodes and prints JSON with its own module

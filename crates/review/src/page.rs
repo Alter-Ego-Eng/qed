@@ -461,8 +461,11 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
     if !hazards.is_empty() {
         s.push('\n');
     }
-    s.push_str("**Changes:**\n\n");
-    for i in &items {
+    s.push_str("**Changes** (most significant first, related changes together)**:**\n\n");
+    for i in crate::risk::review_order(&items, &hazards)
+        .into_iter()
+        .map(|k| &items[k])
+    {
         s.push_str(&format!("- {} {}\n", icon(i.kind), md(&i.sentence)));
     }
     s.push_str("\n## Changes\n\n");

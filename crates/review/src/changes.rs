@@ -394,7 +394,7 @@ pub fn change_set(old: &Model, new: &Model) -> Result<Vec<Item>, PrintError> {
 
 /// `text` with the word (or words) `from` replaced by `to`, on word
 /// boundaries.
-fn replace_word(text: &str, from: &str, to: &str) -> String {
+pub(crate) fn replace_word(text: &str, from: &str, to: &str) -> String {
     let b = text.as_bytes();
     let mut out = String::new();
     let mut last = 0;
