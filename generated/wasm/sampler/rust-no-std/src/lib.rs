@@ -142,11 +142,11 @@ pub enum SamplerSampling {
 /// Model element `Sampler`. Its values change only through its events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sampler {
-    readings: List<u16, 8>,
-    limit: u16,
-    level: Level,
-    total: u16,
-    sampling: SamplerSampling,
+    readings: List<u16, 8>,    // Sampler.readings
+    limit: u16,                // Sampler.limit
+    level: Level,              // Sampler.level
+    total: u16,                // Sampler.total
+    sampling: SamplerSampling, // Sampler.Sampling
 }
 
 impl Sampler {
@@ -173,6 +173,8 @@ impl Sampler {
     /// The readings of the current window, oldest first.
     ///
     /// At most 8 values, each from 0 to 1000.
+    ///
+    /// Model element `Sampler.readings`.
     #[must_use]
     pub fn readings(&self) -> &[u16] {
         self.readings.as_slice()
@@ -181,12 +183,16 @@ impl Sampler {
     /// A reading above the limit raises the alarm.
     ///
     /// From 0 to 1000.
+    ///
+    /// Model element `Sampler.limit`.
     #[must_use]
     pub fn limit(&self) -> u16 {
         self.limit
     }
 
     /// The level of the Sampler.
+    ///
+    /// Model element `Sampler.level`.
     #[must_use]
     pub fn level(&self) -> Level {
         self.level
@@ -195,12 +201,16 @@ impl Sampler {
     /// The sum of the readings of the window.
     ///
     /// From 0 to 8000.
+    ///
+    /// Model element `Sampler.total`.
     #[must_use]
     pub fn total(&self) -> u16 {
         self.total
     }
 
     /// The current state of `Sampling`.
+    ///
+    /// Model element `Sampler.Sampling`.
     #[must_use]
     pub fn sampling(&self) -> SamplerSampling {
         self.sampling

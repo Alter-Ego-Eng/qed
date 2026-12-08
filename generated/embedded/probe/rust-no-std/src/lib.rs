@@ -179,12 +179,12 @@ pub enum ProbeReading {
 /// Model element `Probe`. Its values change only through its events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Probe {
-    samples: List<u16, 5>,
-    filtered: u16,
-    temperature: i8,
-    status: Status,
-    margin: u16,
-    reading: ProbeReading,
+    samples: List<u16, 5>, // Probe.samples
+    filtered: u16,         // Probe.filtered
+    temperature: i8,       // Probe.temperature
+    status: Status,        // Probe.status
+    margin: u16,           // Probe.margin
+    reading: ProbeReading, // Probe.Reading
 }
 
 impl Probe {
@@ -212,6 +212,8 @@ impl Probe {
     /// The raw samples since the last reading, oldest first.
     ///
     /// At most 5 values, each from 0 to 4095.
+    ///
+    /// Model element `Probe.samples`.
     #[must_use]
     pub fn samples(&self) -> &[u16] {
         self.samples.as_slice()
@@ -220,6 +222,8 @@ impl Probe {
     /// The median of the last full window.
     ///
     /// From 0 to 4095.
+    ///
+    /// Model element `Probe.filtered`.
     #[must_use]
     pub fn filtered(&self) -> u16 {
         self.filtered
@@ -228,12 +232,16 @@ impl Probe {
     /// The last temperature, in degrees Celsius.
     ///
     /// From negative 40 to 125.
+    ///
+    /// Model element `Probe.temperature`.
     #[must_use]
     pub fn temperature(&self) -> i8 {
         self.temperature
     }
 
     /// The status of the Probe.
+    ///
+    /// Model element `Probe.status`.
     #[must_use]
     pub fn status(&self) -> Status {
         self.status
@@ -242,12 +250,16 @@ impl Probe {
     /// How far the last filtered reading was from a fault limit.
     ///
     /// From 0 to 2000.
+    ///
+    /// Model element `Probe.margin`.
     #[must_use]
     pub fn margin(&self) -> u16 {
         self.margin
     }
 
     /// The current state of `Reading`.
+    ///
+    /// Model element `Probe.Reading`.
     #[must_use]
     pub fn reading(&self) -> ProbeReading {
         self.reading

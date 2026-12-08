@@ -253,3 +253,40 @@ in their target models.
 cppcheck checks a subset of MISRA C. A certified project still needs a
 qualified checker and its own deviation records; qed's part is to make the
 generated code regular enough that this is routine.
+
+### Tracing findings to the model
+
+Generated code is not edited, so a finding in it (a compiler warning, a
+MISRA report, a failed test at a line) is fixed in the model. Each function
+and branch of the generated C, Rust and SystemVerilog names its model
+element in a comment, and `qed trace` follows it back:
+
+```sh
+cppcheck --addon=misra generated/embedded/pump/c-embedded/pump.c 2>&1 \
+  | qed trace model/domain/pump.tuml
+```
+
+```text
+generated/embedded/pump/c-embedded/pump.c:257:9: warning: …
+  = model: model/domain/pump.tuml:38:3: Pump.Therapy[Running->Alarmed on occlusion]: - on occlusion, Running becomes Alarmed if the alarm count is less than 9, then …
+```
+
+A place is traced to the most specific element named on its line or above
+it; a line inside a function whose documentation lists its transitions is
+traced to the state machine. Safety standards ask for this traceability
+from code to requirement (DO-178C, ISO 26262 part 6).
+
+`qed trace MODEL --coverage FILES` measures it. The share of code lines that
+trace to an element within a class (a transition, an attribute, a rule, a
+state machine), not only to the class:
+
+| Generated file | pump | sampler | probe |
+| --- | ---: | ---: | ---: |
+| C (`.c`) | 98% | 100% | 81% |
+| no_std Rust | 87% | 55% | 50% |
+| SystemVerilog (`.sv`) | 87% | — | — |
+
+What is left in the Rust is mostly the shared list type and conversions
+(`List`, `fit`), which come from no model element. The WASM component
+wrappers and the service cartridges (`rust-axum`, SQL, Compose) do not
+name elements yet.

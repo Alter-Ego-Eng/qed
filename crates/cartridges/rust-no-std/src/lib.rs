@@ -687,19 +687,35 @@ impl<'a> Core<'a> {
         ));
         s.push_str("#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n");
         s.push_str(&format!("pub struct {name} {{\n"));
-        for v in &c.values {
-            s.push_str(&format!(
-                "    {}: {},\n",
-                ident(&snake(&v.attr.name)),
-                value_type(self.model, v)
+        // Each field with its model element, for `qed trace`; the
+        // comments aligned, as rustfmt does.
+        let mut fields: Vec<(String, &str)> = c
+            .values
+            .iter()
+            .map(|v| {
+                (
+                    format!(
+                        "    {}: {},",
+                        ident(&snake(&v.attr.name)),
+                        value_type(self.model, v)
+                    ),
+                    v.attr.id.as_str(),
+                )
+            })
+            .collect();
+        if let Some(m) = c.machine {
+            fields.push((
+                format!(
+                    "    {}: {},",
+                    ident(&snake(&m.name)),
+                    state_type(c).unwrap()
+                ),
+                m.id.as_str(),
             ));
         }
-        if let Some(m) = c.machine {
-            s.push_str(&format!(
-                "    {}: {},\n",
-                ident(&snake(&m.name)),
-                state_type(c).unwrap()
-            ));
+        let width = fields.iter().map(|(f, _)| f.len()).max().unwrap_or(0);
+        for (f, id) in &fields {
+            s.push_str(&format!("{f:width$} // {id}\n"));
         }
         s.push_str("}\n");
 
@@ -757,6 +773,7 @@ impl<'a> Core<'a> {
                 (_, Some(n)) => text.push_str(&format!("\n\nAt most {n} values.")),
                 _ => {}
             }
+            text.push_str(&format!("\n\nModel element `{}`.", v.attr.id));
             s.push('\n');
             s.push_str(&doc::rust(&text, "    "));
             let f = ident(&snake(&v.attr.name));
@@ -775,8 +792,9 @@ impl<'a> Core<'a> {
         if let Some(m) = c.machine {
             let f = ident(&snake(&m.name));
             s.push_str(&format!(
-                "\n    /// The current state of `{}`.\n    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
+                "\n    /// The current state of `{}`.\n    ///\n    /// Model element `{}`.\n    #[must_use]\n    pub fn {f}(&self) -> {} {{\n        self.{f}\n    }}\n",
                 m.name,
+                m.id,
                 state_type(c).unwrap()
             ));
         }

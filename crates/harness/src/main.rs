@@ -9,6 +9,7 @@ mod impact;
 mod lsp;
 mod mcp;
 mod report;
+mod trace;
 
 use qed_model::{
     canonical,
@@ -98,6 +99,11 @@ usage:
                             print the bounded view of a model for a
                             fixed-size target (JSON): what its cartridge
                             generates from, or why the target refuses it
+  qed trace MODEL [FILE:LINE...]
+                            the model element a place in generated code comes
+                            from, and its line in MODEL; without places,
+                            each finding read from standard input (gcc,
+                            clippy, cppcheck, Verilator) followed by it
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -148,6 +154,7 @@ fn main() -> ExitCode {
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
         ["diff", old, rest @ ..] => diff_command(old, rest),
+        ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target),
         ["context", file] => context(file, "full"),

@@ -75,6 +75,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   dropped keywords restored 53% → 100%; with five faults, shown in the first
   report 85% → 99%, `qed fix` restores 38% → 84%, rounds after `qed fix`
   1.02 → 0.16. No wrong fix.
+- `qed trace MODEL [FILE:LINE...]`: the model element a place in generated
+  code comes from, and its line in the model; without places, findings of
+  gcc, clippy, cppcheck or Verilator read from standard input, each followed
+  by `= model: …`. `--coverage` measures the share of code lines traced to
+  an element within a class: C 81–100%, SystemVerilog 87%, no_std Rust
+  50–87% (its fields and accessors now name their elements).
 - no_std Rust: an event keeps its result through `commit(&next)` instead of
   a copy of the state, and each transition sets its state before its
   effects, so transitions that differ only in their target share their code.

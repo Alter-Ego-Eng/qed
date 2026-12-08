@@ -62,12 +62,12 @@ pub enum PumpTherapy {
 /// Model element `Pump`. Its values change only through its events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Pump {
-    rate: u16,
-    remaining: u16,
-    delivered: u16,
-    alarm: Alarm,
-    alarm_count: u8,
-    therapy: PumpTherapy,
+    rate: u16,            // Pump.rate
+    remaining: u16,       // Pump.remaining
+    delivered: u16,       // Pump.delivered
+    alarm: Alarm,         // Pump.alarm
+    alarm_count: u8,      // Pump.alarmCount
+    therapy: PumpTherapy, // Pump.Therapy
 }
 
 impl Pump {
@@ -95,6 +95,8 @@ impl Pump {
     /// The programmed rate, at most 120 ml/h.
     ///
     /// From 0 to 1200.
+    ///
+    /// Model element `Pump.rate`.
     #[must_use]
     pub fn rate(&self) -> u16 {
         self.rate
@@ -103,6 +105,8 @@ impl Pump {
     /// The volume still to deliver, at most 500 ml.
     ///
     /// From 0 to 5000.
+    ///
+    /// Model element `Pump.remaining`.
     #[must_use]
     pub fn remaining(&self) -> u16 {
         self.remaining
@@ -111,12 +115,16 @@ impl Pump {
     /// The volume delivered since the infusion was programmed.
     ///
     /// From 0 to 5000.
+    ///
+    /// Model element `Pump.delivered`.
     #[must_use]
     pub fn delivered(&self) -> u16 {
         self.delivered
     }
 
     /// The alarm of the Pump.
+    ///
+    /// Model element `Pump.alarm`.
     #[must_use]
     pub fn alarm(&self) -> Alarm {
         self.alarm
@@ -125,12 +133,16 @@ impl Pump {
     /// Alarms since the last programming; after 9 the pump must be serviced.
     ///
     /// From 0 to 9.
+    ///
+    /// Model element `Pump.alarmCount`.
     #[must_use]
     pub fn alarm_count(&self) -> u8 {
         self.alarm_count
     }
 
     /// The current state of `Therapy`.
+    ///
+    /// Model element `Pump.Therapy`.
     #[must_use]
     pub fn therapy(&self) -> PumpTherapy {
         self.therapy
