@@ -82,7 +82,16 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
                     (BinaryOp::Sub, true, _) => (rhs, BinaryOp::Sub),
                     _ => continue,
                 };
-                let (lo, hi) = interval(other, &t.event.params)?;
+                let Some((lo, hi)) = interval(other, &t.event.params) else {
+                    // A calculation with another attribute: bound the whole
+                    // value, which the gate narrows as one expression.
+                    let v = qed_model::tuml::value_text(&a.value).ok()?;
+                    conditions.push(match op {
+                        BinaryOp::Add => format!("{v} is at most {max}"),
+                        _ => format!("{v} is at least {min}"),
+                    });
+                    continue;
+                };
                 match op {
                     // T + E ≤ max for every E up to hi; T + E ≥ min for the
                     // least E.
@@ -180,7 +189,7 @@ mod tests {
         }
     }
 
-    const M: &str = "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 100, initially 120\n  - low: integer from 10 to 1, initially 5\n\nState machine Use for a Tank:\n  - states: Open (initial)\n  - on fill with amount (integer from 1 to 20), Open becomes Open, then set the level to the level plus the amount\n  - on drain with amount (integer from 1 to 30), Open becomes Open if the low is at least 1, then set the level to the level minus the amount\n  - on put with value (integer from 0 to 150), Open becomes Open, then set the level to the value\n";
+    const M: &str = "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 100, initially 120\n  - low: integer from 10 to 1, initially 5\n\nState machine Use for a Tank:\n  - states: Open (initial)\n  - on fill with amount (integer from 1 to 20), Open becomes Open, then set the level to the level plus the amount\n  - on drain with amount (integer from 1 to 30), Open becomes Open if the low is at least 1, then set the level to the level minus the amount\n  - on put with value (integer from 0 to 150), Open becomes Open, then set the level to the value\n  - on refill, Open becomes Open, then set the level to the level plus the low\n  - on spill, Open becomes Open, then set the level to the level minus the low\n";
 
     fn hint(element: &str, rule: &str) -> String {
         let m = tuml::parse(M).unwrap();
@@ -209,6 +218,18 @@ mod tests {
         assert_eq!(
             hint("Tank.Use[Open->Open on put]", "R.EffectRange"),
             "add the condition \"if the value is at most 100\" before \", then\""
+        );
+    }
+
+    #[test]
+    fn calculations_with_attributes_are_bounded_whole() {
+        assert_eq!(
+            hint("Tank.Use[Open->Open on refill]", "R.EffectRange"),
+            "add the condition \"if the level plus the low is at most 100\" before \", then\""
+        );
+        assert_eq!(
+            hint("Tank.Use[Open->Open on spill]", "R.EffectRange"),
+            "add the condition \"if the level minus the low is at least 0\" before \", then\""
         );
     }
 

@@ -242,6 +242,10 @@ structure Bounds where
   elem : Id → Option Iv
   len : Id → Option Iv
   plen : String → Option Iv
+  /-- Intervals of whole expressions that a condition bounds: `the delivered
+  plus the remaining is at most 5000` bounds that sum, which the intervals of
+  its terms alone do not. -/
+  exprs : List (Expr × Iv)
 
 /-- A state respects the bounds: every bounded integer lies in its interval,
 every bounded list and text has a size within its interval, and the integer
@@ -253,6 +257,7 @@ structure Fits (B : Bounds) (ρ : Env) : Prop where
   elem : ∀ a i xs, B.elem a = some i → ρ.list a = some xs → ∀ v, .int v ∈ xs → i.has v
   len : ∀ a i s, B.len a = some i → ρ.attr a = some (.text s) → i.has s.length
   plen : ∀ p i s, B.plen p = some i → ρ.param p = some (.text s) → i.has s.length
+  exprs : ∀ e i v, (e, i) ∈ B.exprs → eval ρ e = some (.int v) → i.has v
 
 def lift2 (f : Iv → Iv → Iv) : Option Iv → Option Iv → Option Iv
   | some i, some j => some (f i j)
@@ -270,14 +275,25 @@ def lengthBound (B : Bounds) : Expr → Option Iv
   | .StringLit s => some ⟨s.length, s.length⟩
   | _ => none
 
+/-- Both intervals hold. -/
+def meet (i j : Iv) : Iv := ⟨max i.lo j.lo, min i.hi j.hi⟩
+
+/-- `base`, narrowed by what a condition established about `e` as a whole. -/
+def known (B : Bounds) (e : Expr) (base : Option Iv) : Option Iv :=
+  match B.exprs.find? (fun p => decide (p.1 = e)) with
+  | some p => some (match base with
+    | some b => meet b p.2
+    | none => p.2)
+  | none => base
+
 def bound (B : Bounds) : Expr → Option Iv
   | .IntLit v => some ⟨v, v⟩
   | .AttrRef a => B.attr a
   | .ParamRef p => B.param p
   | .Unary .Neg e => (bound B e).map negIv
-  | .Binary .Add l r => lift2 addIv (bound B l) (bound B r)
-  | .Binary .Sub l r => lift2 subIv (bound B l) (bound B r)
-  | .Binary .Mul l r => lift2 mulIv (bound B l) (bound B r)
+  | .Binary .Add l r => known B (.Binary .Add l r) (lift2 addIv (bound B l) (bound B r))
+  | .Binary .Sub l r => known B (.Binary .Sub l r) (lift2 subIv (bound B l) (bound B r))
+  | .Binary .Mul l r => known B (.Binary .Mul l r) (lift2 mulIv (bound B l) (bound B r))
   | .Count a => B.count a
   | .Sum a => lift2 sumIv (B.count a) (B.elem a)
   | .Length e => lengthBound B e
@@ -314,6 +330,23 @@ theorem sumVals_bounds {lo hi : Int} : ∀ (xs : List Val) (s : Int), sumVals xs
       generalize (xs.length : Int) * hi = b at *
       omega
     | bool _ | text _ | enum _ => simp [sumVals] at h
+
+theorem known_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {base : Option Iv}
+    {i : Iv} {v : Int} (he : eval ρ e = some (.int v)) (hbase : ∀ j, base = some j → j.has v)
+    (h : known B e base = some i) : i.has v := by
+  unfold known at h
+  split at h
+  next p hp =>
+    have hmem := List.mem_of_find?_eq_some hp
+    have heq : p.1 = e := by simpa using List.find?_some hp
+    have hpv : p.2.has v := hB.exprs p.1 p.2 v hmem (heq ▸ he)
+    cases base with
+    | none => simp only [Option.some.injEq] at h; subst h; exact hpv
+    | some b =>
+      simp only [Option.some.injEq] at h; subst h
+      have := hbase b rfl
+      unfold meet Iv.has at *; simp only at *; omega
+  next => exact hbase i h
 
 theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     ∀ (e : Expr) (i : Iv) (v : Int), bound B e = some i → eval ρ e = some (.int v) → i.has v := by
@@ -391,21 +424,28 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       next => cases he
   | Binary op l r ihl ihr =>
     intro i v hb he
+    have he0 := he
     simp only [eval] at he
     obtain ⟨x, y, hx, hy, hop⟩ := binop_int he
     cases op with
     | Add =>
-      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hb
+      simp only [bound] at hb
+      refine known_sound hB he0 (fun j hj => ?_) hb
+      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
       have := ihl a x ha hx; have := ihr b y hb' hy
       subst hop; unfold addIv Iv.has at *; simp only at *; omega
     | Sub =>
-      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hb
+      simp only [bound] at hb
+      refine known_sound hB he0 (fun j hj => ?_) hb
+      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
       have := ihl a x ha hx; have := ihr b y hb' hy
       subst hop; unfold subIv Iv.has at *; simp only at *; omega
     | Mul =>
-      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hb
+      simp only [bound] at hb
+      refine known_sound hB he0 (fun j hj => ?_) hb
+      obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
       subst hop
       exact mulIv_sound (ihl a x ha hx) (ihr b y hb' hy)
@@ -453,7 +493,18 @@ def setParam (B : Bounds) (p : String) (f : Iv → Iv) : Bounds :=
 def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
   { B with count := fun x => if x = a then (B.count a).map f else B.count x }
 
-/-- One comparison of a variable with a number. -/
+/-- Record that `e` lies in `f` of its current interval. -/
+def addFact (B : Bounds) (e : Expr) (f : Iv → Iv) : Bounds :=
+  match bound B e with
+  | some i => { B with exprs := (e, f i) :: B.exprs }
+  | none => B
+
+/-- A calculation, whose interval a condition can narrow as a whole. -/
+def isArith : Expr → Bool
+  | .Binary .Add _ _ | .Binary .Sub _ _ | .Binary .Mul _ _ => true
+  | _ => false
+
+/-- One comparison of a variable, a count or a calculation with a number. -/
 def fact (B : Bounds) (op : BinaryOp) : Expr → Expr → Bounds
   | .AttrRef a, .IntLit k => setAttr B a (narrow op k)
   | .ParamRef p, .IntLit k => setParam B p (narrow op k)
@@ -461,6 +512,8 @@ def fact (B : Bounds) (op : BinaryOp) : Expr → Expr → Bounds
   | .IntLit k, .ParamRef p => setParam B p (narrow (flip op) k)
   | .Count a, .IntLit k => setCount B a (narrow op k)
   | .IntLit k, .Count a => setCount B a (narrow (flip op) k)
+  | l, .IntLit k => if isArith l then addFact B l (narrow op k) else B
+  | .IntLit k, r => if isArith r then addFact B r (narrow (flip op) k) else B
   | _, _ => B
 
 /-- Narrow the bounds by what a true condition establishes: its comparisons of
@@ -472,7 +525,7 @@ def refine (B : Bounds) : Expr → Bounds
 
 theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
-  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen⟩
+  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
   intro x i v hx hv
   simp only [setAttr] at hx
   split at hx
@@ -486,7 +539,7 @@ theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fit
 theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
     Fits (setParam B p f) ρ := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
   intro x i v hx hv
   simp only [setParam] at hx
   split at hx
@@ -500,7 +553,7 @@ theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB 
 theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
     Fits (setCount B a f) ρ := by
-  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen⟩
+  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs⟩
   intro x i xs hx hxs
   simp only [setCount] at hx
   split at hx
@@ -510,6 +563,19 @@ theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fi
     obtain ⟨j, hj, rfl⟩ := hx
     exact hf j xs hxs (hB.count x j xs hj hxs)
   next => exact hB.count x i xs hx hxs
+
+theorem addFact_sound {B : Bounds} {ρ : Env} {e : Expr} {f : Iv → Iv} (hB : Fits B ρ)
+    (hf : ∀ i v, i.has v → eval ρ e = some (.int v) → (f i).has v) : Fits (addFact B e f) ρ := by
+  unfold addFact
+  split
+  next i hi =>
+    refine ⟨hB.attr, hB.param, hB.count, hB.elem, hB.len, hB.plen, ?_⟩
+    intro e' j v hm hv
+    simp only [List.mem_cons, Prod.mk.injEq] at hm
+    rcases hm with ⟨rfl, rfl⟩ | hm
+    · exact hf i v (bound_sound hB e' i v hi hv) hv
+    · exact hB.exprs _ _ _ hm hv
+  next => exact hB
 
 theorem fact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fits B ρ)
     (h : binop op (eval ρ l) (eval ρ r) = some (.bool true)) : Fits (fact B op l r) ρ := by
@@ -541,6 +607,18 @@ theorem fact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fi
     exact setCount_sound hB fun i xs hxs hi => by
       simp only [eval, hxs, Option.map_some, Option.some.injEq, Val.int.injEq] at hy
       subst hy; exact narrow_sound hi (flip_sound ht)
+  next =>
+    obtain ⟨x, hx, ht⟩ := binop_intR h
+    split
+    · exact addFact_sound hB fun i v hi hv => by
+        rw [hx] at hv; cases hv; exact narrow_sound hi ht
+    · exact hB
+  next =>
+    obtain ⟨y, hy, ht⟩ := binop_intL h
+    split
+    · exact addFact_sound hB fun i v hi hv => by
+        rw [hy] at hv; cases hv; exact narrow_sound hi (flip_sound ht)
+    · exact hB
   next => exact hB
 
 theorem refine_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
@@ -669,7 +747,7 @@ def plenBounds (params : List Parameter) (p : String) : Option Iv :=
 
 def ctxBounds (Γ : Ctx) : Bounds :=
   ⟨attrBounds Γ.attrs, paramBounds Γ.params, countBounds Γ.attrs, elemBounds Γ.attrs,
-    lenBounds Γ.attrs, plenBounds Γ.params⟩
+    lenBounds Γ.attrs, plenBounds Γ.params, []⟩
 
 /-- What holds when a transition's effects run: its condition was true. -/
 def GuardHolds (ρ : Env) : Option Expr → Prop
@@ -721,7 +799,9 @@ def arithTerms : Expr → List Expr
 parameter, within the range of the list's elements. -/
 def bindVar (B : Bounds) (v : String) (a : Id) : Bounds :=
   { B with param := fun p => if p = v then B.elem a else B.param p,
-           plen := fun p => if p = v then none else B.plen p }
+           plen := fun p => if p = v then none else B.plen p,
+           -- The facts may name the element's name for something else.
+           exprs := [] }
 
 /-- The conditions of the quantifiers in an expression, with their bounds. -/
 def bodies (B : Bounds) : Expr → List (Bounds × Expr)

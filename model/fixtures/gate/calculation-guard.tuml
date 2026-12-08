@@ -1,0 +1,12 @@
+Model Tanks, version 1.
+> Two tanks poured into one: the condition bounds the sum as a whole, which
+> the ranges of the two levels alone do not.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+  - spare: integer from 0 to 100, initially 0
+
+State machine Use for a Tank:
+  - states: Open (initial)
+  - on pour, Open becomes Open if the level plus the spare is at most 100, then set the level to the level plus the spare and set the spare to 0
+  - on drain, Open becomes Open if the level minus the spare is at least 0, then set the level to the level minus the spare

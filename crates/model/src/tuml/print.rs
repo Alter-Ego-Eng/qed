@@ -587,6 +587,11 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
     }
 }
 
+/// A value as the language writes it: `the delivered plus the remaining`.
+pub fn value_text(e: &Expr) -> Result<String> {
+    value("", e, 0)
+}
+
 /// A value; `min` is the precedence the context requires
 /// (0 any, 1 plus/minus, 2 times, 3 a single factor).
 fn value(element: &str, e: &Expr, min: u8) -> Result<String> {

@@ -100,13 +100,15 @@ own generic hints (`QED_HINTS=generic`).
 | --- | --- | --- | --- | --- |
 | range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 |
 | initial value just above its range | 8 | 100% | 0% | 1 |
-| condition removed from a transition that adds or subtracts | 4 | 75% | 50% | 1 |
-| **all** | **34** | **33 (97%)** | **2 (6%)** | **1** |
+| condition removed from a transition that adds or subtracts | 4 | 100% | 50% | 1 |
+| **all** | **34** | **34 (100%)** | **2 (6%)** | **1** |
 
-The fault left over removes the guard of `then set the delivered to the
-delivered plus the remaining`: a sum of two attributes, for which no single
-condition on one value is right (the gate does not relate two values), so the
-hint stays generic and the choice stays with a person or the LLM. The two
+Until 2026-12-08 one fault was left over: removing the guard of `then set
+the delivered to the delivered plus the remaining`, a sum of two attributes.
+No condition on one value is right, and the gate did not narrow a
+calculation as a whole. It now does (a condition such as `if the delivered
+plus the remaining is at most 5000` bounds that sum, proved sound in Lean),
+and the hint proposes exactly that condition. The two
 generic repairs are the gate's own exact hint for a full list (`R.ListFull`:
 "if the number of the readings is less than 8").
 

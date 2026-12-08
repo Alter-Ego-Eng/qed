@@ -72,7 +72,7 @@ to guess a number:
 
 | Rule | Concrete hint |
 | --- | --- |
-| `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; as a new `if`, or added to the condition with `and` |
+| `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; for a calculation with another attribute (`the T plus the U`), the bound on the whole calculation (`if the T plus the U is at most MAX`); as a new `if`, or added to the condition with `and` |
 | `R.RangeEmpty`, `B.Contract` (empty range) | the bounds in order, for attributes, event parameters and contracts |
 | `R.InitialRange` | the nearest initial value within the range |
 
@@ -216,8 +216,10 @@ expressions (`eval`): "whenever every ranged attribute and parameter is within
 its range and the transition's condition is true, the value set is within the
 target's range". The checker computes intervals (`bound`), narrowed by the
 comparisons with a number in the condition (`refine`); both are proved sound.
-Rules relating two values (such as `the delivered plus the remaining is at
-most 5000`) are not used to narrow intervals: write the condition the effect
+A comparison of a calculation with a number (`if the delivered plus the
+remaining is at most 5000`) bounds that calculation as a whole wherever the
+same calculation appears in the transition (`known`). Rules relating two
+values are not used to narrow intervals: write the condition the effect
 needs. A calculation that uses an integer without a range is not bounded, so
 `R.Overflow` does not apply to it; `R.EffectRange` refuses it when the target
 has a range, and the embedded cartridge refuses integers without ranges.

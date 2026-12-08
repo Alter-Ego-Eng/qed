@@ -2,7 +2,7 @@
   "benchmark": "gate faults: hints applied as written, with qed's concrete hints and with the Lean gate's generic hints",
   "concrete": {
     "bounds": {
-      "concrete hints": 0.5,
+      "concrete hints": 0.52,
       "errors": 58,
       "faults": 22,
       "mean rounds when repaired": 1.0,
@@ -11,12 +11,12 @@
       "silent": 0
     },
     "guard": {
-      "concrete hints": 0.57,
+      "concrete hints": 0.71,
       "errors": 7,
       "faults": 4,
       "mean rounds when repaired": 1.0,
-      "repaired": 0.75,
-      "repaired in one round": 0.75,
+      "repaired": 1.0,
+      "repaired in one round": 1.0,
       "silent": 0
     },
     "initial": {
@@ -96,7 +96,7 @@
     {"kind":"initial","line":10,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
     {"kind":"initial","line":13,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.InitialRange"]},
     {"kind":"guard","line":31,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.EffectRange"]},
-    {"kind":"guard","line":33,"model":"model/domain/pump.tuml","repaired":false,"rounds":0,"rules":["R.EffectRange"]},
+    {"kind":"guard","line":33,"model":"model/domain/pump.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange"]},
     {"kind":"guard","line":24,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.ListFull"]},
     {"kind":"guard","line":25,"model":"model/domain/sampler.tuml","repaired":true,"rounds":1,"rules":["R.EffectRange","R.ListFull"]}
   ]

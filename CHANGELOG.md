@@ -47,6 +47,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- The range gate narrows a calculation as a whole: a condition such as
+  `if the delivered plus the remaining is at most 5000` bounds that sum where
+  the effect uses it (Lean: `known`, `addFact`, proved sound). The concrete
+  `R.EffectRange` hint proposes it for a calculation with another attribute.
 - Rationale, impact and risk (step 14): reviews name **hazards** first,
   each a sentence with a category (safety, data, interface, behaviour,
   resources) and an icon, found by typed rules per kind of change and
@@ -80,7 +84,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   that fits, computed from the model; also for contracts and event
   parameters. `qed-bench gate`: every site of three gate faults in the
   domain models through the real gate, a literal repairer applying hints as
-  written: 33 of 34 repaired in one round with concrete hints, 2 with the
+  written: 34 of 34 repaired in one round with concrete hints, 2 with the
   gate's generic ones (`QED_HINTS=generic`). Reproduced in CI.
 - One report of every tool: `qed check MODEL --profile P` (repeatable), the
   MCP `check` tool's `profiles` and `qed change --profile P` add what each
