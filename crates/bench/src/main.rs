@@ -102,6 +102,7 @@ fn qed() -> PathBuf {
 mod faults;
 mod gate;
 mod speed;
+mod swe;
 
 /// `qed-bench faults [--seed N] [--per N] [--out FILE]`: the fault-injection
 /// benchmark over `model/domain/*.tuml` (no LLM).
@@ -239,12 +240,14 @@ fn main() {
         ["faults", rest @ ..] => faults_cmd(rest),
         ["gate", rest @ ..] => gate_cmd(rest),
         ["speed", rest @ ..] => speed_cmd(rest),
+        ["swe", rest @ ..] => swe::run(rest).map_err(|e| e.to_string().into()),
         _ => Err(
             "usage: qed-bench run SUITE.toml --source replay|command:CMD [--runs N] \
                   [--rounds K] --out RESULTS.json\n       qed-bench report RESULTS.json...\n       \
                   qed-bench faults [--seed N] [--per N] [--out FILE]\n       \
                   qed-bench gate [--qed PATH] [--out FILE]\n       \
-                  qed-bench speed [--qed PATH] [--runs N] [--out FILE] [--markdown]"
+                  qed-bench speed [--qed PATH] [--runs N] [--out FILE] [--markdown]\n       \
+                  qed-bench swe TASKS.jsonl --repos DIR [--only REPO] [--limit N] --out FILE"
                 .into(),
         ),
     };

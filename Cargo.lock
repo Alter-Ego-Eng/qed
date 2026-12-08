@@ -424,6 +424,7 @@ dependencies = [
 name = "qed-bench"
 version = "0.0.1"
 dependencies = [
+ "qed-lift",
  "qed-model",
  "serde",
  "serde_json",

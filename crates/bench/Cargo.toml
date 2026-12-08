@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 qed-model.workspace = true
+qed-lift.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

@@ -49,3 +49,4 @@ docs/book/
 HELP_NEEDED.md
 .qed-pinned/
 .claude/settings.local.json
+/.swe/

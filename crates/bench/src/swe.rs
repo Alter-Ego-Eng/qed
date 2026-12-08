@@ -1,0 +1,511 @@
+//! The deterministic ceiling on SWE-bench (roadmap step 19): what qed's
+//! structure lift contributes to an agent, measured without any LLM.
+//!
+//! For each task, at its base commit with the task's test patch applied (as
+//! the SWE-bench harness does before running tests):
+//! 1. **localisation**: the rank of the gold patch's files among the source
+//!    files ranked against the issue text;
+//! 2. **impact**: the concepts the gold patch changes, the concepts and tests
+//!    that depend on them (depth 1, 2, 3 and unlimited), and the share of the
+//!    tests that must flip (FAIL_TO_PASS) and that must keep passing
+//!    (PASS_TO_PASS) that the impact selects, against the size of the
+//!    selection;
+//! 3. **context**: approximate tokens (bytes / 4) of the gold files, of their
+//!    outline, and of the changed concepts alone.
+//!
+//! The rules are fixed in `qed-lift`; tasks are split into a development
+//! fifth and a held-out rest by a hash of their id, so that any tuning can
+//! be done on the first and reported on the second.
+
+use qed_lift::Graph;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::process::Command;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+const DEPTHS: [Option<u32>; 4] = [Some(1), Some(2), Some(3), None];
+
+#[derive(Serialize)]
+struct TaskResult {
+    id: String,
+    repo: String,
+    split: &'static str,
+    /// Why the task was skipped, if it was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    skipped: Option<String>,
+    files: usize,
+    concepts: usize,
+    lift_ms: u128,
+    gold_files: Vec<String>,
+    /// 1-based rank of each gold file (0: not ranked, e.g. a new file).
+    ranks: Vec<usize>,
+    changed: Vec<String>,
+    tests_total: usize,
+    f2p: usize,
+    f2p_mapped: usize,
+    p2p: usize,
+    p2p_mapped: usize,
+    impact: Vec<ImpactAt>,
+    tokens_gold_files: usize,
+    tokens_outline: usize,
+    tokens_changed: usize,
+}
+
+#[derive(Serialize)]
+struct ImpactAt {
+    depth: Option<u32>,
+    concepts: usize,
+    tests: usize,
+    f2p_found: usize,
+    p2p_found: usize,
+}
+
+/// `qed-bench swe TASKS.jsonl --repos DIR [--only REPO] [--limit N] --out FILE`
+pub fn run(args: &[&str]) -> Result<()> {
+    let (mut tasks, mut repos, mut out, mut only, mut limit) = (None, None, None, None, usize::MAX);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = || it.next().copied().ok_or(format!("{a} needs a value"));
+        match *a {
+            "--repos" => repos = Some(value()?.to_string()),
+            "--out" => out = Some(value()?.to_string()),
+            "--only" => only = Some(value()?.to_string()),
+            "--limit" => limit = value()?.parse()?,
+            t if tasks.is_none() && !t.starts_with("--") => tasks = Some(t.to_string()),
+            other => return Err(format!("unexpected argument {other:?}").into()),
+        }
+    }
+    let tasks = tasks.ok_or("a TASKS.jsonl file is required")?;
+    let repos = repos.ok_or("--repos is required")?;
+    let out = out.ok_or("--out is required")?;
+    let mut list: Vec<Value> = std::fs::read_to_string(&tasks)?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(serde_json::from_str)
+        .collect::<std::result::Result<_, _>>()?;
+    list.retain(|t| only.as_deref().is_none_or(|r| str_of(t, "repo") == r));
+    list.sort_by(|a, b| {
+        (str_of(a, "repo"), str_of(a, "instance_id"))
+            .cmp(&(str_of(b, "repo"), str_of(b, "instance_id")))
+    });
+    list.truncate(limit);
+    let mut results = Vec::new();
+    for (n, t) in list.iter().enumerate() {
+        let r = task(t, Path::new(&repos)).unwrap_or_else(|e| skipped(t, e.to_string()));
+        eprintln!(
+            "[{}/{}] {} {}",
+            n + 1,
+            list.len(),
+            r.id,
+            r.skipped.as_deref().unwrap_or("ok")
+        );
+        results.push(r);
+    }
+    let summary = summarise(&results);
+    let doc = serde_json::json!({ "summary": summary, "tasks": results });
+    std::fs::write(&out, serde_json::to_string_pretty(&doc)? + "\n")?;
+    println!("{}", serde_json::to_string_pretty(&summary)?);
+    Ok(())
+}
+
+fn str_of<'a>(t: &'a Value, k: &str) -> &'a str {
+    t.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// A list field that may be a JSON array or a string holding one.
+fn list_of(t: &Value, k: &str) -> Vec<String> {
+    let v = match t.get(k) {
+        Some(Value::String(s)) => serde_json::from_str(s).unwrap_or(Value::Null),
+        Some(v) => v.clone(),
+        None => Value::Null,
+    };
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(String::from))
+        .collect()
+}
+
+/// Development fifth or held-out rest, by FNV-1a of the task id.
+fn split(id: &str) -> &'static str {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in id.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    if h % 5 == 0 { "dev" } else { "test" }
+}
+
+fn skipped(t: &Value, why: String) -> TaskResult {
+    let id = str_of(t, "instance_id").to_string();
+    TaskResult {
+        split: split(&id),
+        id,
+        repo: str_of(t, "repo").into(),
+        skipped: Some(why),
+        files: 0,
+        concepts: 0,
+        lift_ms: 0,
+        gold_files: vec![],
+        ranks: vec![],
+        changed: vec![],
+        tests_total: 0,
+        f2p: 0,
+        f2p_mapped: 0,
+        p2p: 0,
+        p2p_mapped: 0,
+        impact: vec![],
+        tokens_gold_files: 0,
+        tokens_outline: 0,
+        tokens_changed: 0,
+    }
+}
+
+fn git(dir: &Path, args: &[&str], stdin: Option<&str>) -> Result<()> {
+    let mut cmd = Command::new("git");
+    cmd.arg("-C").arg(dir).args(args);
+    let ok = if let Some(input) = stdin {
+        use std::io::Write;
+        cmd.stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        let mut child = cmd.spawn()?;
+        child
+            .stdin
+            .take()
+            .ok_or("no stdin")?
+            .write_all(input.as_bytes())?;
+        child.wait()?.success()
+    } else {
+        cmd.output()?.status.success()
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("git {} failed", args.join(" ")).into())
+    }
+}
+
+fn task(t: &Value, repos: &Path) -> Result<TaskResult> {
+    let id = str_of(t, "instance_id").to_string();
+    let repo = str_of(t, "repo").to_string();
+    let dir = repos.join(repo.replace('/', "__"));
+    git(
+        &dir,
+        &["checkout", "-q", "-f", str_of(t, "base_commit")],
+        None,
+    )?;
+    git(&dir, &["clean", "-q", "-f", "-d", "-x"], None)?;
+    git(&dir, &["apply", "-"], Some(str_of(t, "test_patch")))?;
+    let started = std::time::Instant::now();
+    let g = Graph::lift_python(&dir)?;
+    let lift_ms = started.elapsed().as_millis();
+
+    // The gold patch: files, and old-file lines changed (or next to an insertion).
+    let hunks = changed_lines(str_of(t, "patch"));
+    let gold_files: Vec<String> = hunks
+        .keys()
+        .filter(|f| f.ends_with(".py"))
+        .cloned()
+        .collect();
+    let ranked = g.rank_files(str_of(t, "problem_statement"));
+    let ranks = gold_files
+        .iter()
+        .map(|f| ranked.iter().position(|(r, _)| r == f).map_or(0, |p| p + 1))
+        .collect();
+    let mut changed = BTreeSet::new();
+    for (file, lines) in &hunks {
+        for &l in lines {
+            if let Some(c) = g.at(file, l) {
+                changed.insert(c.id.clone());
+            }
+        }
+    }
+
+    // Tests: every test concept; the ones that must flip or keep passing.
+    let all_tests: BTreeSet<&String> = g.concepts.keys().filter(|id| g.is_test(id)).collect();
+    let test_files: BTreeSet<String> = changed_lines(str_of(t, "test_patch")).into_keys().collect();
+    let map = |names: &[String]| -> Vec<Option<String>> {
+        names
+            .iter()
+            .map(|n| test_concept(&g, n, &test_files))
+            .collect()
+    };
+    let f2p = list_of(t, "FAIL_TO_PASS");
+    let p2p = list_of(t, "PASS_TO_PASS");
+    let f2p_ids = map(&f2p);
+    let p2p_ids = map(&p2p);
+    let mut impact = Vec::new();
+    for d in DEPTHS {
+        let set = g.impact(&changed, d);
+        let found =
+            |ids: &[Option<String>]| ids.iter().flatten().filter(|id| set.contains(*id)).count();
+        impact.push(ImpactAt {
+            depth: d,
+            concepts: set.len(),
+            tests: set.iter().filter(|id| g.is_test(id)).count(),
+            f2p_found: found(&f2p_ids),
+            p2p_found: found(&p2p_ids),
+        });
+    }
+
+    // Context, in approximate tokens.
+    let tok = |bytes: usize| bytes.div_ceil(4);
+    let mut gold_bytes = 0;
+    let mut outline_bytes = 0;
+    let mut texts: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for f in &gold_files {
+        if let Ok(s) = std::fs::read_to_string(dir.join(f)) {
+            gold_bytes += s.len();
+            outline_bytes += g.outline(f).len();
+            texts.insert(f.clone(), s.lines().map(String::from).collect());
+        }
+    }
+    let mut changed_bytes = 0;
+    for id in &changed {
+        let c = &g.concepts[id];
+        if let Some(lines) = texts.get(&c.file) {
+            let (s, e) = (c.start as usize, (c.end as usize).min(lines.len()));
+            if c.kind == qed_lift::Kind::Module {
+                continue; // a change at module level: counted with the outline
+            }
+            changed_bytes += lines[s.saturating_sub(1)..e]
+                .iter()
+                .map(|l| l.len() + 1)
+                .sum::<usize>();
+        }
+    }
+    Ok(TaskResult {
+        split: split(&id),
+        id,
+        repo,
+        skipped: None,
+        files: g.modules.len(),
+        concepts: g.concepts.len(),
+        lift_ms,
+        gold_files,
+        ranks,
+        changed: changed.into_iter().collect(),
+        tests_total: all_tests.len(),
+        f2p: f2p.len(),
+        f2p_mapped: f2p_ids.iter().flatten().count(),
+        p2p: p2p.len(),
+        p2p_mapped: p2p_ids.iter().flatten().count(),
+        impact,
+        tokens_gold_files: tok(gold_bytes),
+        tokens_outline: tok(outline_bytes),
+        tokens_changed: tok(changed_bytes),
+    })
+}
+
+/// Old-file lines a unified diff changes, per file: removed lines, and the
+/// lines on both sides of an insertion.
+fn changed_lines(diff: &str) -> BTreeMap<String, BTreeSet<u32>> {
+    let mut out: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
+    let mut file: Option<String> = None;
+    let mut old = 0u32;
+    for l in diff.lines() {
+        if let Some(f) = l.strip_prefix("--- ") {
+            file = f.strip_prefix("a/").map(String::from); // `/dev/null`: a new file
+        } else if l.starts_with("+++ ") {
+            if file.is_none() {
+                file = None;
+            }
+        } else if let Some(h) = l.strip_prefix("@@ -") {
+            old = h
+                .split([',', ' '])
+                .next()
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(1);
+        } else if let Some(f) = &file {
+            let set = out.entry(f.clone()).or_default();
+            match l.chars().next() {
+                Some('-') => {
+                    set.insert(old);
+                    old += 1;
+                }
+                Some('+') => {
+                    set.insert(old.saturating_sub(1).max(1));
+                    set.insert(old);
+                }
+                _ => old += 1,
+            }
+        }
+    }
+    out.retain(|_, s| !s.is_empty());
+    out
+}
+
+/// The concept of a test named as SWE-bench names it:
+/// `path/test_x.py::Class::test_m[param]` (pytest), `test_m (module.Class)`
+/// (Django's runner), or a bare `test_m` (SymPy's), looked up in the files
+/// the test patch touches first.
+fn test_concept(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<String> {
+    let name = name.split('[').next().unwrap_or(name).trim();
+    if let Some((path, rest)) = name.split_once("::") {
+        let module = g.modules.get(path)?;
+        let id = format!("{module}.{}", rest.replace("::", "."));
+        return g.concepts.contains_key(&id).then_some(id);
+    }
+    if let Some((test, owner)) = name.split_once(" (") {
+        let owner = owner.trim_end_matches(')');
+        let owner = owner.strip_suffix(&format!(".{test}")).unwrap_or(owner);
+        let id = format!("{owner}.{test}");
+        if g.concepts.contains_key(&id) {
+            return Some(id);
+        }
+        // The runner may name modules relative to another directory.
+        let suffix = format!(".{id}");
+        return g
+            .concepts
+            .keys()
+            .find(|k| k.ends_with(&suffix) && g.is_test(k))
+            .cloned();
+    }
+    if name.contains(' ') {
+        return None; // a docstring line, as Django's runner prints it
+    }
+    let suffix = format!(".{name}");
+    let mut found = test_files
+        .iter()
+        .flat_map(|f| g.in_file(f))
+        .filter(|c| c.id.ends_with(&suffix))
+        .map(|c| c.id.clone());
+    found.next()
+}
+
+#[derive(Serialize, Default)]
+struct Summary {
+    split: String,
+    tasks: usize,
+    skipped: usize,
+    /// Share of tasks whose first gold file ranks within the top k.
+    top1: f64,
+    top5: f64,
+    top10: f64,
+    /// Share of tasks whose gold files all rank within the top 10.
+    all_top10: f64,
+    /// Per depth: recall of FAIL_TO_PASS and PASS_TO_PASS tests (over the
+    /// mapped ones), and the median share of the repository's tests selected.
+    impact: Vec<(String, f64, f64, f64)>,
+    f2p_mapped: f64,
+    median_tokens_gold_files: usize,
+    median_tokens_outline: usize,
+    median_tokens_changed: usize,
+    median_lift_ms: u128,
+}
+
+fn median<T: Copy + Ord + Default>(mut v: Vec<T>) -> T {
+    v.sort();
+    v.get(v.len() / 2).copied().unwrap_or_default()
+}
+
+fn summarise(results: &[TaskResult]) -> Vec<Summary> {
+    ["dev", "test", "all"]
+        .iter()
+        .map(|s| {
+            let all: Vec<&TaskResult> = results
+                .iter()
+                .filter(|r| *s == "all" || r.split == *s)
+                .collect();
+            let ok: Vec<&&TaskResult> = all
+                .iter()
+                .filter(|r| r.skipped.is_none() && !r.gold_files.is_empty())
+                .collect();
+            let n = ok.len().max(1) as f64;
+            let first = |r: &TaskResult| {
+                r.ranks
+                    .iter()
+                    .copied()
+                    .filter(|&k| k > 0)
+                    .min()
+                    .unwrap_or(usize::MAX)
+            };
+            let share =
+                |f: &dyn Fn(&TaskResult) -> bool| ok.iter().filter(|r| f(r)).count() as f64 / n;
+            let mut impact = Vec::new();
+            for (i, d) in DEPTHS.iter().enumerate() {
+                let (mut f, mut fm, mut p, mut pm) = (0, 0, 0, 0);
+                let mut sel = Vec::new();
+                for r in &ok {
+                    f += r.impact[i].f2p_found;
+                    fm += r.f2p_mapped;
+                    p += r.impact[i].p2p_found;
+                    pm += r.p2p_mapped;
+                    sel.push(r.impact[i].tests * 10_000 / r.tests_total.max(1));
+                }
+                let name = d.map_or("all".to_string(), |d| d.to_string());
+                impact.push((
+                    name,
+                    f as f64 / fm.max(1) as f64,
+                    p as f64 / pm.max(1) as f64,
+                    median(sel) as f64 / 10_000.0,
+                ));
+            }
+            let (f2p, f2pm): (usize, usize) = ok
+                .iter()
+                .fold((0, 0), |a, r| (a.0 + r.f2p, a.1 + r.f2p_mapped));
+            Summary {
+                split: s.to_string(),
+                tasks: all.len(),
+                skipped: all.len() - ok.len(),
+                top1: share(&|r| first(r) <= 1),
+                top5: share(&|r| first(r) <= 5),
+                top10: share(&|r| first(r) <= 10),
+                all_top10: share(&|r| r.ranks.iter().all(|&k| k > 0 && k <= 10)),
+                impact,
+                f2p_mapped: f2pm as f64 / f2p.max(1) as f64,
+                median_tokens_gold_files: median(ok.iter().map(|r| r.tokens_gold_files).collect()),
+                median_tokens_outline: median(ok.iter().map(|r| r.tokens_outline).collect()),
+                median_tokens_changed: median(ok.iter().map(|r| r.tokens_changed).collect()),
+                median_lift_ms: median(ok.iter().map(|r| r.lift_ms).collect()),
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diff_lines_and_test_names() {
+        let diff = "diff --git a/p/m.py b/p/m.py\n--- a/p/m.py\n+++ b/p/m.py\n@@ -10,3 +10,4 @@ def f():\n     a\n-    b\n+    c\n+    d\n     e\n";
+        let lines = changed_lines(diff);
+        assert_eq!(
+            lines["p/m.py"].iter().copied().collect::<Vec<_>>(),
+            [11, 12]
+        );
+        let files = [
+            ("p/__init__.py", ""),
+            ("p/tests/__init__.py", ""),
+            (
+                "p/tests/test_m.py",
+                "class T:\n    def test_a(self):\n        pass\n\ndef test_b():\n    pass\n",
+            ),
+        ];
+        let sources: Vec<(String, String)> = files
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        let g = Graph::from_python_sources(Path::new("/nonexistent"), &sources);
+        let tf: BTreeSet<String> = ["p/tests/test_m.py".to_string()].into();
+        assert_eq!(
+            test_concept(&g, "p/tests/test_m.py::T::test_a[x-1]", &tf).as_deref(),
+            Some("p.tests.test_m.T.test_a")
+        );
+        assert_eq!(
+            test_concept(&g, "test_a (tests.test_m.T)", &tf).as_deref(),
+            Some("p.tests.test_m.T.test_a")
+        );
+        assert_eq!(
+            test_concept(&g, "test_b", &tf).as_deref(),
+            Some("p.tests.test_m.test_b")
+        );
+        assert_eq!(test_concept(&g, "Checks that a thing works.", &tf), None);
+        assert!(["dev", "test"].contains(&split("django__django-11099")));
+    }
+}
