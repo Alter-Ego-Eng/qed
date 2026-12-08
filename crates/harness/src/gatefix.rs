@@ -39,7 +39,7 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
     }
 }
 
-/// The first `(from A to B)` in a message with A above B, as written.
+/// The first `from A to B` in a message with A above B, as written.
 fn empty_range(message: &str) -> Option<(String, String)> {
     let number = |w: &str| -> Option<i64> {
         match w.strip_prefix("negative ") {
@@ -47,17 +47,27 @@ fn empty_range(message: &str) -> Option<(String, String)> {
             None => w.parse().ok(),
         }
     };
+    // A number as written: `12` or `negative 12`.
+    let take = |t: &str| -> Option<String> {
+        let (sign, rest) = match t.strip_prefix("negative ") {
+            Some(r) => ("negative ", r),
+            None => ("", t),
+        };
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        (!digits.is_empty()).then(|| format!("{sign}{digits}"))
+    };
     let mut rest = message;
-    while let Some(at) = rest.find("(from ") {
-        let inner = &rest[at + "(from ".len()..];
-        let close = inner.find(')')?;
-        if let Some((a, b)) = inner[..close].split_once(" to ")
-            && let (Some(x), Some(y)) = (number(a), number(b))
+    while let Some(at) = rest.find("from ") {
+        let after = &rest[at + "from ".len()..];
+        if let Some(a) = take(after)
+            && let Some(tail) = after[a.len()..].strip_prefix(" to ")
+            && let Some(b) = take(tail)
+            && let (Some(x), Some(y)) = (number(&a), number(&b))
             && x > y
         {
-            return Some((a.to_string(), b.to_string()));
+            return Some((a, b));
         }
-        rest = &inner[close..];
+        rest = after;
     }
     None
 }
@@ -116,6 +126,17 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
                     (BinaryOp::Add, true, _) => (rhs, BinaryOp::Add),
                     (BinaryOp::Add, false, true) => (lhs, BinaryOp::Add),
                     (BinaryOp::Sub, true, _) => (rhs, BinaryOp::Sub),
+                    // Neither side is the attribute (`the sum of the readings
+                    // plus the value`): bound the whole calculation.
+                    (BinaryOp::Add | BinaryOp::Sub, _, _) => {
+                        let v = qed_model::tuml::value_text(&a.value).ok()?;
+                        conditions.push(if *op == BinaryOp::Add {
+                            format!("{v} is at most {max}")
+                        } else {
+                            format!("{v} is at least {min}")
+                        });
+                        continue;
+                    }
                     _ => continue,
                 };
                 let Some((lo, hi)) = interval(other, &t.event.params) else {
@@ -380,6 +401,12 @@ mod tests {
             )
         );
         assert_eq!(empty_range("outside its range (from 0 to 1200)"), None);
+        assert_eq!(
+            empty_range(
+                "median may give anything from 0 to 4095, but the filtered holds values from 4095 to 0"
+            ),
+            Some(("4095".into(), "0".into()))
+        );
     }
 
     #[test]

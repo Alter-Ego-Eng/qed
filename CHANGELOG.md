@@ -62,7 +62,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   from a range written backwards now say so ("change nothing here") instead
   of proposing a condition no value meets. `qed-bench gate` counts a repair
   only without warnings and reports how many are restored exactly: 34 of 34
-  repaired in one round; concrete hints for backwards ranges 52% → 95%.
+  repaired in one round; every error of the benchmark now has a concrete
+  hint (backwards ranges 52% → 100%, removed conditions 71% → 100%: a
+  calculation without the attribute itself is bounded as a whole).
 - The range gate narrows a calculation as a whole: a condition such as
   `if the delivered plus the remaining is at most 5000` bounds that sum where
   the effect uses it (Lean: `known`, `addFact`, proved sound). The concrete

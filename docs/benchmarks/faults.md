@@ -103,9 +103,9 @@ happen (`SM.Exclusive`) is not a repair.
 
 | Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds | Hints concrete |
 | --- | --- | --- | --- | --- | --- |
-| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 | 95% |
+| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 | 100% |
 | initial value just above its range | 8 | 100% | 0% | 1 | 100% |
-| condition removed from a transition that adds or subtracts | 4 | 100% | 0% | 1 | 71% |
+| condition removed from a transition that adds or subtracts | 4 | 100% | 0% | 1 | 100% |
 | **all** | **34** | **34 (100%)** | **0** | **1** | |
 
 `results/gate.json` also gives, per fault kind, the share **restored**
@@ -118,7 +118,10 @@ Two changes of 2026-12-08 raised these numbers. Problems that only follow
 from a range written backwards (a value set outside the empty range, an
 initial value) now say so and name the bounds to put in order, instead of
 proposing a condition no value meets: concrete hints for that fault went
-from 52% to 95% of the errors. And the gate warns when two transitions from
+from 52% to 100% of the errors. A value set from a calculation in which the
+attribute itself does not appear (`the sum of the readings plus the value`)
+gets the bound on the whole calculation: guard faults went from 71% to
+100%. And the gate warns when two transitions from
 the same state on the same event may both happen (`SM.Exclusive`), with
 the opposite of a part of the other condition as its hint. Without the
 warning, all four repairs of a removed condition passed the gate but left

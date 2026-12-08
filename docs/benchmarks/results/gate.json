@@ -2,7 +2,7 @@
   "benchmark": "gate faults: hints applied as written, with qed's concrete hints and with the Lean gate's generic hints",
   "concrete": {
     "bounds": {
-      "concrete hints": 0.95,
+      "concrete hints": 1.0,
       "errors": 58,
       "faults": 22,
       "mean rounds when repaired": 1.0,
@@ -13,7 +13,7 @@
       "silent": 0
     },
     "guard": {
-      "concrete hints": 0.71,
+      "concrete hints": 1.0,
       "errors": 7,
       "faults": 4,
       "mean rounds when repaired": 1.0,

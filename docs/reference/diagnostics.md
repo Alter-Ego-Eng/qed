@@ -72,7 +72,7 @@ to guess a number:
 
 | Rule | Concrete hint |
 | --- | --- |
-| `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; for a calculation with another attribute (`the T plus the U`), the bound on the whole calculation (`if the T plus the U is at most MAX`); as a new `if`, or added to the condition with `and` |
+| `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; for a calculation with another attribute, or without the attribute itself (`the T plus the U`, `the sum of the L plus the P`), the bound on the whole calculation (`if the T plus the U is at most MAX`); for a problem that only follows from a range written backwards, that range and "change nothing here"; as a new `if`, or added to the condition with `and` |
 | `R.RangeEmpty`, `B.Contract` (empty range) | the bounds in order, for attributes, event parameters and contracts |
 | `R.InitialRange` | the nearest initial value within the range |
 
