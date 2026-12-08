@@ -106,6 +106,11 @@ pub fn hazards(
     new: &Model,
     items: &[Item],
 ) -> Result<Vec<Hazard>, qed_model::tuml::PrintError> {
+    // An ablation for studies and benchmarks: the review without hazards
+    // (and so in change-set order), as `QED_HINTS=generic` is for hints.
+    if off() {
+        return Ok(Vec::new());
+    }
     let mut out = Vec::new();
     let mut put = |category, element: &str, sentence: String| {
         out.push(Hazard {
@@ -292,9 +297,10 @@ pub fn hazards(
                     continue;
                 };
                 let what = format!(
-                    "the transition on {} from {} of {owner}",
+                    "the transition on {} from {} to {} of {owner}",
                     names::words(&a.event.name),
-                    names::last_segment(&a.source)
+                    names::last_segment(&a.source),
+                    names::last_segment(&a.target)
                 );
                 match (&b.guard, &a.guard) {
                     (Some(_), None) => put(
@@ -428,6 +434,11 @@ pub fn review_order(items: &[Item], hazards: &[Hazard]) -> Vec<usize> {
     }
     order.sort_by_key(|&i| (best[roots[i]], roots[i], rank(&items[i]), i));
     order
+}
+
+/// `QED_HAZARDS=off`: reviews without hazards, in change-set order.
+pub fn off() -> bool {
+    std::env::var("QED_HAZARDS").as_deref() == Ok("off")
 }
 
 /// Counts per category: `🛡 safety 1 · 🗄 data 2`.

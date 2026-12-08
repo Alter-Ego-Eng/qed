@@ -119,6 +119,10 @@ line, before above after, on one scale:
     after  ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃·········· 0 to 900
 ```
 
+`QED_HAZARDS=off` leaves the hazards out (and lists changes in change-set
+order): an ablation for the [review study](../study/protocol.md) and for
+benchmarks, like `QED_HINTS=generic` for gate hints.
+
 ## Impact on generated code
 
 `qed diff OLD NEW --impact` generates every profile that takes the model,

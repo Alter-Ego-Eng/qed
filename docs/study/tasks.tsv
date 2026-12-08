@@ -1,0 +1,8 @@
+# id	before	after	request
+# Consecutive pairs share a condition: each pair has one defect the hazards flag.
+t1	model/domain/pump.tuml	model/fixtures/study/t1-alarms.tuml	Let the pump take up to 20 alarms, instead of 9, before it must be serviced.
+t4	model/domain/pump.tuml	model/fixtures/study/t4-rename.tuml	Call the state Programmed "Ready", as the nurses do.
+t2	model/domain/pump.tuml	model/fixtures/study/t2-rate.tuml	Limit the rate to 100 ml/h (1000 tenths).
+t5	model/domain/pump.tuml	model/fixtures/study/t5-stop.tuml	Let the nurse stop the pump while it is alarmed: it becomes Idle and the alarm is cleared.
+t3	model/domain/shop.tuml	model/fixtures/study/t3-refunds.tuml	Let customers get a refund of a paid order.
+t6	model/domain/pump.tuml	model/fixtures/study/t6-volume.tuml	Let the pump deliver up to 1000 ml in one infusion (10000 tenths).

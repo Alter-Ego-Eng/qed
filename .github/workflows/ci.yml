@@ -50,6 +50,10 @@ jobs:
         run: scripts/check-gate.sh
       - name: Recorded change sessions replay exactly (qed change, patches and command sources)
         run: scripts/check-sessions.sh
+      - name: The review study's materials still build, and its changes pass the gate
+        run: |
+          scripts/study-materials.sh target/study
+          for f in model/fixtures/study/*.tuml; do target/debug/qed check "$f" >/dev/null; done
       - name: The benchmark harness reproduces the replay results
         run: |
           cargo build -p qed-bench

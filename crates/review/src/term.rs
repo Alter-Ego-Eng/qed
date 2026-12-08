@@ -108,7 +108,9 @@ pub fn review(old: &Model, new: &Model, color: bool, max: usize) -> Result<Strin
         return Ok(out);
     }
     let hazards = crate::risk::hazards(old, new, &items)?;
-    out += &format!("{}\n", p.on("1", &crate::risk::summary(&hazards)));
+    if !crate::risk::off() {
+        out += &format!("{}\n", p.on("1", &crate::risk::summary(&hazards)));
+    }
     for h in &hazards {
         out += &format!(
             "  {} {}: {}\n",

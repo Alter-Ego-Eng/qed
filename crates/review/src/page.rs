@@ -442,10 +442,12 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
     s.push_str(&format!("**`{}`**\n\n", badge(&items)));
     // Hazards first: what to check, named and counted, never a score.
     let hazards = crate::risk::hazards(old, new, &items)?;
-    s.push_str(&format!(
-        "**Hazards:** {}\n\n",
-        crate::risk::summary(&hazards)
-    ));
+    if !crate::risk::off() {
+        s.push_str(&format!(
+            "**Hazards:** {}\n\n",
+            crate::risk::summary(&hazards)
+        ));
+    }
     for h in &hazards {
         s.push_str(&format!(
             "- {} **{}**: {}\n",
@@ -461,7 +463,11 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
     if !hazards.is_empty() {
         s.push('\n');
     }
-    s.push_str("**Changes** (most significant first, related changes together)**:**\n\n");
+    s.push_str(if crate::risk::off() {
+        "**Changes:**\n\n"
+    } else {
+        "**Changes** (most significant first, related changes together)**:**\n\n"
+    });
     for i in crate::risk::review_order(&items, &hazards)
         .into_iter()
         .map(|k| &items[k])

@@ -59,6 +59,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   related changes together; changed interface files (WIT, C headers, SQL
   schemas, HTTP API) are named. `qed change --review` puts the request
   first as the labelled rationale.
+- The review study: protocol, six tasks whose changes all pass the gate
+  (`model/fixtures/study/`, `docs/study/tasks.tsv`), an answer key, and
+  `scripts/study-materials.sh`, which writes each task in three conditions
+  (text diff, review page, review page with hazards; `QED_HAZARDS=off`)
+  and one booklet per Latin-square group.
 - The end-to-end check of the generated shop reports its image size,
   memory and request latency (p50/p95/p99) in the CI job summary.
 - Speed: the Lean gate decodes and prints JSON with its own module

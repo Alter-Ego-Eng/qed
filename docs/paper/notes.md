@@ -20,7 +20,8 @@ qed: verified models as the interface between LLMs and engineering artifacts.
 2. Returning all verifier diagnostics at once, structured with fix hints,
    reduces round trips. No published ablation exists, so this is a contribution.
 3. A controlled natural language keeps models readable by non-developers without
-   losing determinism. A user study is needed.
+   losing determinism. A user study is needed: protocol and materials in
+   `docs/study/protocol.md` (2026-12-08), not yet run.
 4. Deterministic generation plus self-hosting yields reproducible artifacts and a
    trustworthy toolchain. Fixed-point evidence.
 5. One mechanism (profile + Lean rules + cartridge) carries over to other
