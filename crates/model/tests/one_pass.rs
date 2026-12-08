@@ -117,3 +117,24 @@ fn ambiguous_names_are_only_suggested() {
         fix::Applicability::MachineApplicable
     );
 }
+
+#[test]
+fn dropped_keywords_and_lowercased_names_are_repaired_where_they_belong() {
+    // A comma after a transition's condition can only begin `, then`; after
+    // an attribute's type, only `, initially`.
+    for (from, to) in [
+        (
+            ", then set the rate to the new rate",
+            ", set the rate to the new rate",
+        ),
+        ("from 0 to 1200, initially 0", "from 0 to 1200, 0"),
+        // Two letters swapped, so it starts in lowercase: a syntax error.
+        ("Idle becomes Programmed", "dIle becomes Programmed"),
+    ] {
+        let text = PUMP.replacen(from, to, 1);
+        assert_ne!(text, PUMP, "{from}");
+        let (fixed, applied) = fix::auto_model(&text);
+        assert_eq!(applied.len(), 1, "{to}");
+        assert_eq!(fixed, PUMP, "{to}");
+    }
+}

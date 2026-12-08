@@ -47,6 +47,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- `qed fix` repairs a name whose swapped letters make it start in lowercase
+  (`lPaced` for `Placed`): it tries the capitalised names of the model within
+  two edits and applies the one strictly nearest (two swapped letters count
+  as one edit). `qed-bench faults`: every single fault restored; with five
+  faults `qed fix` restores 84% → 98%, rounds after it 0.16 → 0.03; no
+  wrong fix.
 - The parser expects `then` after a comma that follows a transition's target
   or condition, and `initially` after a comma that follows an attribute's
   type (the only words the grammar allows there), so a dropped keyword is

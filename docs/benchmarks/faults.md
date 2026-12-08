@@ -41,14 +41,14 @@ and 5 faults: 160 samples per fault count.
 
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 100% | 0 | 99% | 99% | 0% | 1.00 | 1.00 | 0.01 |
-| 2 | 100% | 0 | 93% | 96% | 0% | 2.00 | 1.00 | 0.08 |
-| 3 | 99% | 0 | 91% | 96% | 0% | 3.00 | 1.02 | 0.11 |
-| 5 | 99% | 0 | 84% | 97% | 0% | 5.00 | 1.06 | 0.16 |
+| 1 | 100% | 0 | 100% | 100% | 0% | 1.00 | 1.00 | 0.00 |
+| 2 | 100% | 0 | 97% | 98% | 0% | 2.00 | 1.00 | 0.03 |
+| 3 | 99% | 0 | 98% | 99% | 0% | 3.00 | 1.02 | 0.02 |
+| 5 | 99% | 0 | 98% | 99% | 0% | 5.00 | 1.06 | 0.03 |
 
-By kind, for single faults, `qed fix` restores misspelled states (98%),
-attributes (100%), enumeration values (100%), types (91%) and operations
-(100%), and dropped keywords in 100% of cases (53% until 2026-12-08). A
+By kind, for single faults, `qed fix` now restores every kind in 100% of
+cases: misspelled states (98% before), attributes, enumeration values, types
+(91% before) and operations, and dropped keywords (53% before). A
 dropped keyword is repaired only when exactly one single-token repair makes
 the declaration parse (Burke and Fisher, TOPLAS 1987). It never restored a
 model to a different valid one.
@@ -61,9 +61,17 @@ error says `expected "then", found "add"` and inserting `then` repairs it.
 Before, it ended the transition at the comma and reported `expected a
 declaration, found ","`, where no single insertion helps.
 
+The last single-fault misses were names whose first two letters were
+swapped (`lPaced` for `Placed`): the name then starts in lowercase, which is
+a syntax error, not an unknown name. Where a capitalised name is expected,
+the repair now also tries the capitalised names the model writes within two
+edits; when several make the line parse (`dIle`: `Idle`, `Done`, `Rule`),
+the one strictly nearest, counting two swapped letters as one edit, is
+applied, and none when two are as near.
+
 **Reading.** With five faults, a repairer that sees only the first problem
 needs five rounds. With every problem at once it needs 1.06, and after
-`qed fix` 0.16 (it was 1.44 and 1.02 before the keyword change above). Two changes made the difference:
+`qed fix` 0.03 (it was 1.44 and 1.02 before the two changes above). Two changes made the difference:
 
 - **Per-item recovery:** the parser recovers per transition and per
   attribute, not only per declaration.

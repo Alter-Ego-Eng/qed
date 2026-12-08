@@ -178,6 +178,30 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
             });
         }
     }
+    // A capitalised name expected, a lowercase word found (`lPaced` for
+    // `Placed`): the capitalised names the texts write, within two edits.
+    if let Some(found) = found_word(e)
+        && found.starts_with(|c: char| c.is_lowercase())
+        && e.expected.iter().any(|x| matches!(x, Expected::Upper(_)))
+    {
+        let mut names: Vec<&str> = text
+            .split(|c: char| !c.is_alphanumeric())
+            .chain(other.split(|c: char| !c.is_alphanumeric()))
+            .filter(|w| w.starts_with(|c: char| c.is_uppercase()))
+            .filter(|w| distance(found, w) <= 2)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        for n in names {
+            tries.push(Fix {
+                title: format!("change \"{found}\" to \"{n}\""),
+                pos: e.pos,
+                len: found.chars().count() as u32,
+                text: n.to_string(),
+                applicability: Applicability::MaybeIncorrect,
+            });
+        }
+    }
     let mut good: Vec<Fix> = tries
         .into_iter()
         .filter(|f| {
@@ -191,8 +215,46 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
         .collect();
     if let [only] = good.as_mut_slice() {
         only.applicability = Applicability::MachineApplicable;
+    } else if let Some(found) = found_word(e)
+        && good.len() > 1
+        && good.iter().all(|f| f.len > 0)
+    {
+        // Several names repair the line: one nearer than all the others,
+        // counting two swapped letters as one edit, is the plausible one.
+        let d = |f: &Fix| swap_distance(found, &f.text);
+        good.sort_by_key(|f| d(f));
+        if d(&good[0]) < d(&good[1]) {
+            good[0].applicability = Applicability::MachineApplicable;
+        }
     }
     good
+}
+
+/// Edits between two words, case aside, where two adjacent letters swapped
+/// count as one (optimal string alignment).
+fn swap_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.to_lowercase().chars().collect();
+    let b: Vec<char> = b.to_lowercase().chars().collect();
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut v = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = v;
+        }
+    }
+    d[a.len()][b.len()]
 }
 
 /// Apply fixes to a text (those whose `pos.patch` is `patch`). Overlapping
