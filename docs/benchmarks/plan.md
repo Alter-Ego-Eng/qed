@@ -38,6 +38,39 @@ generation.
 | Run-to-run determinism of artifacts | Trust |
 | Size of the diff per change request | Reviewability |
 
+## Public benchmarks (step 19)
+
+Self-built suites risk fitting qed to its own tests. qed is therefore also measured on
+well-known public benchmarks, in the role it can honestly claim in each:
+
+| Benchmark | qed's role | What is compared |
+| --- | --- | --- |
+| SWE-bench Verified; Multi-SWE-bench (C, Rust, Java); a contamination-resistant variant (SWE-bench Pro, SWE-rebench) | the medium between an agent and the codebase: concept map, localisation, impact, tests to run | the same agent and LLM with and without qed's tools: resolve rate, tokens and cost per task |
+| VerilogEval, RTLLM | the generator: the LLM writes a small model, the gate checks it, the Verilog cartridge writes the RTL | RTL written directly by the same LLM: pass rate, repair rounds, tokens, area |
+
+### The deterministic ceiling, before any LLM run
+
+SWE-bench publishes, for every task, the issue text, the gold patch and the tests that must flip
+(FAIL_TO_PASS) or keep passing (PASS_TO_PASS). That allows measuring, with no LLM and on public
+data, what qed's deterministic tools would contribute:
+
+1. **Localisation.** Rank the concepts of the lifted repository against the issue text with
+   deterministic retrieval; report the share of tasks whose gold-patch files are in the top 1,
+   5 and 10.
+2. **Impact and test selection.** From the concepts the gold patch touches, compute the impact
+   set over the concept graph; report recall of FAIL_TO_PASS and PASS_TO_PASS tests and the
+   size of the selected set against the whole suite.
+3. **Context size.** Tokens of qed's context for the task (concept map at the structure level,
+   full text of the touched concepts) against the tokens of the files the gold patch touches,
+   and of the whole repository.
+4. **Fixability.** The share of gold patches that a fixed set of deterministic repair templates
+   can express (later, with the templates).
+
+Protocol against overfitting: rules and weights are tuned on a development split only, frozen
+and versioned, then reported once on the held-out split, failures included. Each release
+reports the same numbers, so the deterministic share is tracked over time. Repositories are
+checked out on `aec` or in GitHub Actions, never on a laptop.
+
 ## Protocol
 
 - Fixed model versions and fixed prompts, kept in the repository.

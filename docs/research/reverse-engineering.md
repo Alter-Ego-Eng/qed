@@ -4,6 +4,63 @@ The literature supports a reverse path for qed, but only one built as a hybrid w
 
 Sources are taken from four research notes written on 2026-12-08. Each source carries a verification status: **Opened (full text)**, **Opened (abstract or landing page)**, **Search-verified** (bibliographic data and abstract seen in search results; page not read in full), or **Not opened** (known only from citations or background knowledge; verify before quoting). Numbers are as the authors report them. They were not reproduced.
 
+## Design revision, 2026-12-08: deterministic first, precision per concept
+
+After this report was written, the maintainer fixed the direction. The tables below are read
+in that light.
+
+- **Reverse engineering is a deterministic procedure.** The same code, the same lifter version
+  and the same mapping file always give the same model, byte for byte. An LLM may be asked, as
+  an explicit and optional extra, to turn an opaque zone into model content; its proposal goes
+  through the patch grammar, the gate and a back-to-back check against the original code. It is
+  never on the default path (rows a7 and b4 become optional), because people and LLMs are the
+  expensive resources.
+- **Non-intrusive and fast.** The day-to-day lift reads declarations only (a syntax parse, no
+  semantic analysis), cached by content hash per concept. The model must never become a burden.
+- **Precision is a property of each concept, not of the model.** A model is an assembly of
+  loosely coupled concepts, as a codebase is of modules, and each concept sits at its own level:
+
+  | Level | What the model holds | Where it comes from | What it enables |
+  | --- | --- | --- | --- |
+  | Structure | modules, types, dependencies, interfaces | the deterministic lift | a map of the code, impact, localisation |
+  | Contract | operations stated by what they take, give and refuse (qed's external operations) | lifted signatures, plus rules or people | checks at the boundary: generated assertions, tests, bounded proofs |
+  | Behaviour | state machines, guards, invariants | an idiom catalogue, or written in the model | the Lean gate, review hazards |
+  | Executable | the full action language, code-equivalent (as fUML/Alf) | written in the model | code generation |
+
+  Libraries stay at the structure or contract level for good. A large legacy codebase sits
+  mostly at the structure level, with a few concepts made precise where they matter; a small
+  self-contained component is executable from end to end. A change's impact is local,
+  multi-spot or global according to the dependency graph between concepts.
+- **A movable boundary, better than the generation gap.** AndroMDA separated generated
+  boilerplate from hand-written code that subclassed it. qed keeps the strict separation by
+  files (generated directories are never edited, hand-written ones never touched by the
+  generator) but replaces inheritance with *ports*: generated code calls hand-written code
+  through a declared interface (a Rust trait, a C header of external functions, a WIT
+  interface, an SV module), which works on every target at no run-time cost. The contract
+  carries the model's ranges, guards and invariants, checked at the port. The boundary moves
+  per concept: hand-written code that matches the idiom catalogue is *promoted* into the model
+  by a patch; behaviour the model cannot express is *demoted* to an operation with a contract.
+- **Concurrent evolution is a three-way merge of patches.** With a persisted correspondence
+  between model and code (the base), a code change is lifted into a patch and merged with the
+  model's own patch on element identities; conflicts are exact and reported, never guessed. Two
+  patches whose footprints (touched elements and their dependents) are disjoint commute, so
+  people and agents, or several agents, can work at once and merge freely. This is the
+  foundation for collaboration; patch theory (Darcs, Pijul; Mimram and Di Giusto, *A
+  Categorical Theory of Patches*, [arXiv:1311.3903](https://arxiv.org/abs/1311.3903)) is the
+  reference to follow.
+- **Two action languages.** qed understands a *model* action language (guards, effects and
+  operations: what the system does, lowered to code) and a *metamodel* action language (the
+  patch language: what is done to the model, over the elements `model/self/qed.tuml` defines;
+  queries such as impact, context and trace belong to it too). They share one expression
+  sublanguage; because qed is self-hosting, the second is the first applied one level up.
+- **qed as the medium between an LLM and a codebase.** On a lifted codebase, `qed context`
+  gives an agent the concept map at the structure level, the full text of only the concepts a
+  task touches, and the impact set with the tests that cover it, instead of whole files. And a
+  person can bypass the LLM altogether by writing the change in the action language as a patch.
+- **Deterministic help grows over time.** Repairs (`qed fix`, gate hints) extend to rule-based
+  fixes for classes of problems that the gate and the lift recognise, as template-based program
+  repair does, but stay deterministic.
+
 ## Idiom matching recovers three in four embedded state machines
 
 Static model recovery splits into two families with opposite failure modes. **Pattern-based extraction** normalises the code and then matches a "state variable plus switch plus constant assignment" pattern on control-dependence graphs. It is precise, fast (seconds to minutes) and traceable to source lines. On 286 handwritten automotive C files (147,333 LOC), Grosche, Igel and Spinczyk took 100 ground-truth state machines and **extracted 74 completely and 8 partially**. Fourteen were too complex to analyse and 4 too complex to verify. The method supports neither hierarchical states nor machines spread over several files ([Grosche et al. 2020](https://www.scitepress.org/Papers/2020/97698/97698.pdf)). Their ground-truth definition of a state variable is a global or static variable that is compared with a constant and assigned constants under that comparison. It closely matches the structural rules Yosys's `fsm_detect` uses on RTL: a single flip-flop driver, a mux tree whose leaves are constants or the old state, and use only in constant comparisons. `fsm_extract` then builds the transition table and `fsm -export` writes KISS2 ([Yosys FSM docs](https://yosyshq.readthedocs.io/projects/yosys/en/0.40/using_yosys/synthesis/fsm.html)). **Symbolic and concolic extraction** finds implicit machines but explodes. On Bosch engine-control functions it produced raw models of up to **6,144 states and 19,127 transitions**. Keeping only "pure" literals over state variables, plus 2–12 user constraints, brought them down to readable size, and the authors call the guards otherwise "quickly ... unreadable" ([Said, Quante, Koschke 2018](https://www.scitepress.org/PublishedPapers/2018/65935/65935.pdf)). Protocol parsers sit in between: StateLifter's controlled loop analysis reports over 90% precision and recall in about 5 minutes per protocol ([arXiv 2305.13483](https://arxiv.org/abs/2305.13483)).
@@ -44,7 +101,7 @@ The three pipelines below share one principle that every opened source supports.
 | a4 | SystemVerilog/Verilog | Run Yosys `proc; fsm_detect; fsm_extract`, export KISS2 or JSON, and map `$fsm` cells to `.tuml` machines. Counters become integer attributes. | [S] [Yosys docs](https://yosyshq.readthedocs.io/projects/yosys/en/0.40/using_yosys/synthesis/fsm.html), [REFSM limits](https://export.arxiv.org/pdf/2311.10273); [I] mapping |
 | a5 | SQL and services | Parse DDL (types, CHECK, FK), then mine joins and validation code for implicit associations and identifiers. Propose these as patches, not facts. For services, LLM refinement over a deterministic dependency or architecture graph. | [S] [Hainaut](https://staff.info.unamur.be/dbm/Documents/Publications-LIBD/Ouvrages-Web/Database-Reverse-Engineering/DBRE-2002.pdf), [Semref](https://arxiv.org/abs/2607.23774), [ArchAgent](https://arxiv.org/abs/2601.13007); [I] ORM annotation mapping |
 | a6 | Ranges and guards | Seed integer `range`s from sound interval analysis (Eva for C). Take guards from path conditions restricted to "pure" literals over state variables. Let the user name state variables and bounds with CLI hints. | [S] [Eva](https://frama-c.com/fc-plugins/eva.html), [Said 2018](https://www.scitepress.org/PublishedPapers/2018/65935/65935.pdf); [I] feeding Eva into a textual model |
-| a7 | LLM abstraction (textual UML patch) | Send a deterministic skeleton of one bounded context: types, enums, state variables, transition sites, a call-graph slice, ranked to a token budget. The LLM selects domain concepts, names them in CNL, proposes rules and descriptions, and abstracts guards. It never invents associations: those come from a1–a5. | [S] [ranked subsets](https://arxiv.org/abs/2608.12228), [aider repo map](https://aider.chat/docs/repomap.html), [relationship defects](https://arxiv.org/abs/2608.28800) |
+| a7 | Optional LLM abstraction (textual UML patch), only when asked | Send a deterministic skeleton of one bounded context: types, enums, state variables, transition sites, a call-graph slice, ranked to a token budget. The LLM selects domain concepts, names them in CNL, proposes rules and descriptions, and abstracts guards. It never invents associations: those come from a1–a5. | [S] [ranked subsets](https://arxiv.org/abs/2608.12228), [aider repo map](https://aider.chat/docs/repomap.html), [relationship defects](https://arxiv.org/abs/2608.28800) |
 | a8 | Incremental gating (Lean gate) | Apply proposals per class or machine and gate each increment. Fix rejections with `qed fix`, then mutation or resampling. An LLM repair round comes last. Majority vote across samples for transitions. | [S] [AutoSpec](https://arxiv.org/abs/2404.00762), [SpecGen](https://arxiv.org/abs/2401.08807), [16% LLM repair](https://arxiv.org/abs/2511.06552), [SpecGPT](https://arxiv.org/abs/2510.14348) |
 | a9 | Entity trace | Every model name must map to a code symbol or carry a written justification, ETF-style. Unmapped names are flagged as possible hallucinations. | [S] [ETF](https://arxiv.org/abs/2410.14748) |
 | a10 | Optional dynamic evidence | Daikon over attribute snapshots at operation boundaries, and Synoptic/MINT over logs. Results are tagged "observed, unproven" with their trace counts and must be proved later in (c). | [S] [Daikon](https://plse.cs.washington.edu/daikon/), [MINT](https://eprints.whiterose.ac.uk/92919/) |
@@ -57,7 +114,7 @@ The three pipelines below share one principle that every opened source supports.
 | b1 | Detection (harness) | `qed gen --check` regenerates and byte-compares. Because generation is deterministic and canonical, the step Jongeling et al. found expensive costs nothing here. | [S] [Jongeling 2021](https://www.es.mdu.se/pdf_publications/6253.pdf); qed `gen --check` |
 | b2 | Attribution | Map each diff hunk to model elements with `qed trace`, which serves as the correspondence model. Current line coverage (C 81–100%, SystemVerilog 87%, no_std Rust 50–87%, per `CHANGELOG.md`) bounds what is liftable. Rust needs higher coverage first. Consider sync-region markers around each guard and effect. | [S] [TGG correspondences](https://link.springer.com/content/pdf/10.1007%2Fs10270-008-0089-9.pdf), [sync regions](https://eprints.whiterose.ac.uk/211860/1/Towards_round-trip_engineering_of_code_fragments_embedded_in_models.pdf); [I] coverage as a precondition |
 | b3 | Deterministic inverse (cartridge/codegen) | For each cartridge, an inverse parser of the printer's own idioms recognises in-idiom edits: a changed constant, guard or effect expression, an added enum literal or transition, a rename. It emits candidate patches, including an explicit rename patch so identity survives. Where possible, derive it from the printer rather than writing it by hand. | [S] [KBX](https://arxiv.org/abs/2404.18771), [FSML reverse mappings](https://gsd.uwaterloo.ca/publications/view/75.html), [Rhapsody rename failure](https://www.ibm.com/support/pages/apar/PM89424); [I] printer inversion for C/SV/Rust |
-| b4 | LLM fallback (BNF patch grammar) | Out-of-idiom edits go to the LLM with the model, the trace-scoped code and a may-impact slice as context. Output is constrained to the patch grammar. | [S] [CodePlan may-impact](https://arxiv.org/abs/2309.12499); [I] |
+| b4 | Optional LLM fallback (BNF patch grammar), only when asked | Out-of-idiom edits go to the LLM with the model, the trace-scoped code and a may-impact slice as context. Output is constrained to the patch grammar. | [S] [CodePlan may-impact](https://arxiv.org/abs/2309.12499); [I] |
 | b5 | Lens laws (harness) | Every candidate must pass **hippocraticness** (regenerate, lift, expect an empty patch), **PutGet** (regenerating from the patched model reproduces the edited code *byte for byte*, or the edit is refused) and the Lean gate. When several candidates pass, rank them and show them all rather than picking "minimal" silently. | [S] [Foster](https://www.cis.upenn.edu/~bcpierce/papers/lenses-toplas-final.pdf), [Stevens](https://www.inf.ed.ac.uk/publications/report/1209.html), [Cheney](https://groups.inf.ed.ac.uk/bx/2016-JOT-LeastChange.pdf) |
 | b6 | Refusal path | Edits that fail b5 are reported as reflexion "divergences" with element IDs. The developer either writes them as model changes or uses a model-declared, typed extension hook. The generation-gap pattern is never the default. | [S] [Greifenberg 2015](https://arxiv.org/abs/1509.04498), [Murphy](https://www.cs.ubc.ca/~murphy/papers/rm/fse95.html); [I] typed hook |
 | b7 | Review | Show the code diff, the CNL patch, qed's before/after diagram diff, the gate verdict, and the residual regenerated-code diff, which should be empty. Reject concurrent edits to model and generated code in one change at first. | [S] [SiLift](https://www.uni-marburg.de/de/fb12/arbeitsgruppen/swt/publikationen/dateien/2011/kkt11.pdf), [TTC 2026 concurrent F2P](https://ceur-ws.org/Vol-4338/TTC-paper1.pdf); [I] |

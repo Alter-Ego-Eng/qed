@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Design: reverse engineering is deterministic, with precision per concept
+  (structure, contract, behaviour, executable), typed ports between generated
+  and hand-written code, and concurrent evolution as a merge of patches
+  (roadmap step 18, research report); public benchmarks and the deterministic
+  ceiling study (step 19, `docs/benchmarks/plan.md`)
 - Research: reverse engineering models from existing projects and lifting
   edits of generated code back into the model
   (`docs/research/reverse-engineering.md`, four topic notes, sources to obtain
