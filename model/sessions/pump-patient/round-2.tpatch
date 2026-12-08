@@ -1,0 +1,9 @@
+Patch for Pump, version 1.
+
+Add:
+  A Pump has:
+    - patient id: integer from 0 to 999999, initially 0
+      > The patient's number; 0 until one is given.
+  State machine Therapy for a Pump:
+    - on identify with patient (integer from 1 to 999999), Idle becomes Idle, then set the patiant id to the patient
+      > Record which patient the next infusion is for.

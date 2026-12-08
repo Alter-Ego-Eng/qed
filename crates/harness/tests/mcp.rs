@@ -112,6 +112,15 @@ fn an_agent_session() {
     );
     assert!(!err && text.contains("patch ="), "{text}");
 
+    // One report with what a profile refuses: no profile file in the
+    // scratch project, so the tool says so.
+    let (text, _) = call(
+        &mut request,
+        "check",
+        json!({"model": "lamp.tuml", "profiles": ["no such"]}),
+    );
+    assert!(text.contains("not a profile name"), "{text}");
+
     // Paths stay inside the project.
     let (text, err) = call(&mut request, "check", json!({"model": "../lamp.tuml"}));
     assert!(err && text.contains("stay inside"), "{text}");

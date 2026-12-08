@@ -30,6 +30,11 @@ Each round:
    offending line quoted, and how to fix it.
 5. A patch that passes ends the loop; the model is written in canonical form.
 
+With `--profile P` (repeatable), a patch must also be accepted by the
+profile's lowering, platform gate and generators: their refusals come back in
+the same report as the gate's (`model/sessions/pump-patient`: a text the
+embedded targets cannot store is refused in round 1).
+
 After `--rounds N` refused proposals (3 by default), qed stops, the model is
 unchanged, and the exit status is 1.
 

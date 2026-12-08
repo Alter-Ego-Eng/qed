@@ -29,16 +29,20 @@ usage:
                             into generated/PROFILE/<service>/<cartridge>/
                             (or DIR/<cartridge>/); --check: fail if the
                             committed output differs
-  qed check FILE [--format text|json|markdown]
+  qed check FILE [--format text|json|markdown] [--profile P]...
                             run the Lean verification gate on a model
                             (.tuml or IR JSON; *.psm.json: the platform gate;
                             a target model or *.target.json: the target gate);
                             exit 1 if any error. Each problem points at its
-                            line (--json = --format json)
+                            line (--json = --format json). --profile P adds
+                            what P's lowering, platform gate and cartridges
+                            refuse, so one report holds every problem
   qed change MODEL.tuml (--request TEXT | --request-file FILE) SOURCE
              [--rounds N] [--transcript FILE.json] [--review FILE.md] [--dry-run]
+             [--profile P]...
                             the change loop: a source proposes a patch, the
-                            grammar and the Lean gate check it, every problem
+                            grammar and the Lean gate (and with --profile, the
+                            profile's generators) check it, every problem
                             goes back to the source, up to N rounds (default
                             3); MODEL is rewritten only by a patch that passes.
                             SOURCE: --patches FILE... (recorded, one per round)
@@ -145,7 +149,8 @@ fn main() -> ExitCode {
                 fix: false,
                 review: None,
                 format,
-            }) => check(file, format),
+                profiles,
+            }) => check(file, format, &profiles),
             _ => {
                 eprint!("{USAGE}");
                 return ExitCode::from(2);
@@ -449,7 +454,7 @@ fn load_model(file: &str) -> Result<Model> {
     }
 }
 
-fn check(file: &str, format: Format) -> Result<()> {
+fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
     if file.ends_with(".psm.json") {
         let platform: qed_model::psm::Platform =
             canonical::from_str(&std::fs::read_to_string(file)?)?;
@@ -485,10 +490,65 @@ fn check(file: &str, format: Format) -> Result<()> {
             patch: None,
             map: Some(&map),
         };
-        report(&run_gate(&model)?, &sources, format)
+        let mut diagnostics = run_gate(&model)?;
+        for p in profiles {
+            diagnostics.extend(profile_diagnostics(&model, p)?);
+        }
+        report(&diagnostics, &sources, format)
     } else {
         report(&run_gate(&load_model(file)?)?, &Sources::default(), format)
     }
+}
+
+/// What a profile refuses in a model, as diagnostics: the lowering, the
+/// platform gate, and each cartridge (rule `Gen.<cartridge>`), so one report
+/// holds every problem. Cartridges also run when the Lean gate rejects the
+/// model (a cartridge that fails on such a model is skipped).
+fn profile_diagnostics(model: &Model, name: &str) -> Result<Vec<Diagnostic>> {
+    let p = load_profile(name)?;
+    let mut out = Vec::new();
+    let error = |element: &str, rule: String, message: String| Diagnostic {
+        element: element.to_string(),
+        rule,
+        severity: Severity::Error,
+        message,
+        hint: None,
+    };
+    let platform = if p.deployment.is_some() {
+        match qed_mda::lower(model, &p) {
+            Ok(platform) => {
+                out.extend(run_platform_gate(&platform)?);
+                Some(platform)
+            }
+            Err(e) => {
+                out.push(error(&model.name, format!("Lower.{name}"), e.to_string()));
+                return Ok(out);
+            }
+        }
+    } else {
+        None
+    };
+    for id in &p.cartridges {
+        let Some(cartridge) = qed_codegen::find(id) else {
+            continue;
+        };
+        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut emitter = qed_cartridge_api::Emitter::default();
+            cartridge.generate(
+                &qed_cartridge_api::Input {
+                    model,
+                    profile: name,
+                    platform: platform.as_ref(),
+                    cartridges: &p.cartridges,
+                },
+                &mut emitter,
+            )
+        }));
+        if let Ok(Err(qed_cartridge_api::CartridgeError::Unsupported { element, reason })) = run {
+            out.push(error(&element, format!("Gen.{id}"), reason));
+        }
+    }
+    Ok(out)
 }
 
 /// Print diagnostics; `Rejected` if any is an error.
@@ -515,6 +575,9 @@ struct Flags<'a> {
     dry_run: bool,
     /// `apply --fix`: correct what has one plausible correction first.
     fix: bool,
+    /// `check --profile P` (repeatable): also what P's lowering, platform
+    /// gate and cartridges refuse.
+    profiles: Vec<&'a str>,
     review: Option<&'a str>,
     format: Format,
 }
@@ -523,6 +586,7 @@ fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
     let mut out = Flags {
         dry_run: false,
         fix: false,
+        profiles: Vec::new(),
         review: None,
         format: Format::Text,
     };
@@ -531,6 +595,7 @@ fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
         match *f {
             "--dry-run" => out.dry_run = true,
             "--fix" => out.fix = true,
+            "--profile" => out.profiles.push(*it.next()?),
             "--json" => out.format = Format::Json,
             "--format" => out.format = Format::parse(it.next()?)?,
             "--review" => out.review = Some(*it.next()?),

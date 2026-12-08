@@ -25,6 +25,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   is applied automatically. The parser recovers per transition and per
   attribute; names are resolved even where another declaration has a syntax
   error (names in the skipped lines are not reported).
+- One report of every tool: `qed check MODEL --profile P` (repeatable), the
+  MCP `check` tool's `profiles` and `qed change --profile P` add what each
+  profile's lowering, platform gate and cartridges refuse (rules
+  `Gen.<cartridge>`, `Lower.<profile>`), located in the model, in the same
+  report as the gate's. Recorded session `pump-patient`.
 - `qed-bench faults`: a fault-injection benchmark without LLM (misspelled
   names and dropped keywords in the example models; an oracle repairer).
   With five faults, rounds fall from 5.0 (first problem only) to 1.44 (all at

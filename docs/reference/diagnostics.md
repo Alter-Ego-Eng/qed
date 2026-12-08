@@ -252,9 +252,29 @@ support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 | `L.Types` | language | the type words are exactly the IR's built-in types, one each |
 | `L.Values` | language | the value words are exactly `true` and `false` |
 
+## Generators in the same report
+
+`qed check MODEL --profile P` (repeatable; the MCP `check` tool's `profiles`;
+`qed change --profile P`) adds to the gate's report what each profile refuses,
+located like gate diagnostics, so one report holds every problem:
+
+| Rule | Element | Meaning |
+| --- | --- | --- |
+| `Gen.<cartridge>` | the element at fault | the cartridge cannot generate it on its target (for example `Gen.c-embedded`: a text on a C target), with the target's reason |
+| `Lower.<profile>` | the model | the lowering for a deployment profile failed |
+| platform rules | platform element | the [platform gate](#platform-gate) on the lowered model |
+
+Cartridges run even when the Lean gate rejects the model, so a patch that
+breaks both is told both at once. In the change loop a patch passes only if
+every profile accepts it.
+
+```text
+pump.tuml:5:7: error[Gen.c-embedded] Pump.patient: the patient is text, which C targets do not store yet
+```
+
 ## Planned
 
 - `expected` / `actual` fields and a `cause` link from follow-on errors to
   their root cause.
-- Source positions: mapping element IDs back to `.tuml` lines.
-- Markdown rendering for review.
+- Fix templates for gate rules (as ready patches), and findings of compilers
+  and MISRA checkers on generated code mapped back to model elements.

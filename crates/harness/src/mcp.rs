@@ -42,9 +42,10 @@ fn tools() -> Value {
         },
         {
             "name": "check",
-            "description": "Run the Lean gate on a model: every problem, with its line, the rule broken and a fix.",
+            "description": "Run the Lean gate on a model: every problem, with its line, the rule broken and a fix. With profiles, also what their lowering, platform gate and generators refuse, in the same report.",
             "inputSchema": {"type": "object", "required": ["model"], "properties": {
-                "model": path("the .tuml model (or IR JSON, platform or target model)")
+                "model": path("the .tuml model (or IR JSON, platform or target model)"),
+                "profiles": {"type": "array", "items": {"type": "string"}, "description": "profiles to check against, such as embedded, hardware, wasm, local, cloud"}
             }}
         },
         {
@@ -171,7 +172,28 @@ fn call(name: &str, args: &Value) -> std::result::Result<(String, bool), String>
                 qed(&["grammar", kind])
             }
         }
-        "check" => qed(&["check", &inside(args, "model")?, "--format", "markdown"]),
+        "check" => {
+            let model = inside(args, "model")?;
+            let mut a = vec![
+                "check".to_string(),
+                model,
+                "--format".into(),
+                "markdown".into(),
+            ];
+            for p in args["profiles"].as_array().into_iter().flatten() {
+                let p = p.as_str().unwrap_or_default();
+                if p.is_empty()
+                    || !p
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                {
+                    return Err(format!("{p:?} is not a profile name"));
+                }
+                a.extend(["--profile".into(), p.to_string()]);
+            }
+            let a: Vec<&str> = a.iter().map(String::as_str).collect();
+            qed(&a)
+        }
         "apply" => {
             let model = inside(args, "model")?;
             let patch = TempPatch::new(

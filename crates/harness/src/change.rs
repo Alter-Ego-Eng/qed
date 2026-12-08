@@ -22,7 +22,7 @@ use qed_model::tuml;
 use serde::Serialize;
 
 use crate::report::{self, Sources};
-use crate::{Rejected, Result, USAGE, run_gate};
+use crate::{Rejected, Result, USAGE, profile_diagnostics, run_gate};
 
 #[derive(Default)]
 struct Options<'a> {
@@ -36,6 +36,8 @@ struct Options<'a> {
     transcript: Option<&'a str>,
     review: Option<&'a str>,
     dry_run: bool,
+    /// Profiles whose lowering and generators must accept the result too.
+    profiles: Vec<&'a str>,
 }
 
 fn options<'a>(args: &[&'a str]) -> Result<Options<'a>> {
@@ -70,6 +72,7 @@ fn options<'a>(args: &[&'a str]) -> Result<Options<'a>> {
             "--transcript" => o.transcript = Some(value(it.next(), flag)?),
             "--review" => o.review = Some(value(it.next(), flag)?),
             "--dry-run" => o.dry_run = true,
+            "--profile" => o.profiles.push(value(it.next(), flag)?),
             other => return Err(format!("unexpected argument {other:?}\n{USAGE}").into()),
         }
     }
@@ -195,7 +198,10 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
                 (Outcome::Invalid, Vec::new(), fb, None)
             }
             Ok((model, map)) => {
-                let diagnostics = run_gate(&model)?;
+                let mut diagnostics = run_gate(&model)?;
+                for p in &o.profiles {
+                    diagnostics.extend(profile_diagnostics(&model, p)?);
+                }
                 let errors: Vec<&Diagnostic> = diagnostics
                     .iter()
                     .filter(|d| d.severity == Severity::Error)

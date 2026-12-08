@@ -1,0 +1,6 @@
+Patch for Pump, version 1.
+
+Add:
+  A Pump has:
+    - patient: text of at most 40 characters, initially ""
+      > The patient's name, as given when the infusion is programmed.

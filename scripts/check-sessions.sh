@@ -4,6 +4,7 @@
 # model with the committed ones, byte for byte. A session directory holds:
 #   model         the path of the model it changes (one line)
 #   request.txt   the change asked for
+#   profiles      (optional) profiles the result must also pass, one per line
 #   round-N.tpatch the patch proposed in round N
 #   transcript.json, result.tuml (if a patch passed): the expected outcome
 # QED_BLESS=1 rewrites the expected files instead of comparing.
@@ -20,11 +21,15 @@ for s in model/sessions/*/; do
   model=$(cat "$s/model")
   patches=$(ls "$s"/round-*.tpatch | sort -V)
   rounds=$(echo "$patches" | wc -l)
+  profiles=""
+  if [ -f "$s/profiles" ]; then
+    while read -r p; do profiles="$profiles --profile $p"; done <"$s/profiles"
+  fi
   cp "$model" "$work/before.tuml"
   set +e
   # shellcheck disable=SC2086
   "$qed" change "$model" --request-file "$s/request.txt" --patches $patches \
-    --rounds "$rounds" --dry-run --transcript "$work/transcript.json" \
+    --rounds "$rounds" --dry-run --transcript "$work/transcript.json" $profiles \
     >"$work/result.tuml" 2>"$work/log"
   status=$?
   set -e
@@ -50,7 +55,7 @@ for s in model/sessions/*/; do
   # shellcheck disable=SC2086
   "$qed" change "$model" --request-file "$s/request.txt" \
     --command "python3 -I scripts/replay-llm.py $s" \
-    --rounds "$rounds" --dry-run --transcript "$work/command.json" >/dev/null 2>"$work/log"
+    --rounds "$rounds" --dry-run --transcript "$work/command.json" $profiles >/dev/null 2>"$work/log"
   set -e
   if ! diff -u "$s/transcript.json" <(sed 's/"source": "command"/"source": "patches"/' "$work/command.json"); then
     echo "FAIL $name: the command source gives another transcript"; cat "$work/log"; fail=1

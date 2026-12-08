@@ -47,7 +47,7 @@ deterministic generators after a Lean gate has verified the model.
 | --- | --- |
 | `context` | the model as you should read it (`structure`, `summary`, `full`) |
 | `grammar` | the grammar of models or patches, with the model's names |
-| `check` | run the gate; every problem with its line, rule and fix |
+| `check` | run the gate; every problem with its line, rule and fix (`profiles`: also what those targets' generators refuse) |
 | `apply` | apply a patch; the model is rewritten only if the gate passes (`dry_run` to try) |
 | `review` | the review page of a patch: changed sentences, diagrams before and after |
 | `render` | the documentation page of a model |
