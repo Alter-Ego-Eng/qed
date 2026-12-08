@@ -41,21 +41,29 @@ and 5 faults: 160 samples per fault count.
 
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 100% | 0 | 88% | 88% | 0% | 1.00 | 1.00 | 0.13 |
-| 2 | 92% | 0 | 63% | 73% | 0% | 2.00 | 1.16 | 0.54 |
-| 3 | 91% | 0 | 57% | 74% | 0% | 3.00 | 1.21 | 0.63 |
-| 5 | 85% | 0 | 38% | 68% | 0% | 5.00 | 1.44 | 1.02 |
+| 1 | 100% | 0 | 99% | 99% | 0% | 1.00 | 1.00 | 0.01 |
+| 2 | 100% | 0 | 93% | 96% | 0% | 2.00 | 1.00 | 0.08 |
+| 3 | 99% | 0 | 91% | 96% | 0% | 3.00 | 1.02 | 0.11 |
+| 5 | 99% | 0 | 84% | 97% | 0% | 5.00 | 1.06 | 0.16 |
 
 By kind, for single faults, `qed fix` restores misspelled states (98%),
 attributes (100%), enumeration values (100%), types (91%) and operations
-(100%), and dropped keywords in 53% of cases. A dropped keyword is repaired
-only when exactly one single-token repair makes the declaration parse
-(Burke and Fisher, TOPLAS 1987). It never restored a model to a different
-valid one.
+(100%), and dropped keywords in 100% of cases (53% until 2026-12-08). A
+dropped keyword is repaired only when exactly one single-token repair makes
+the declaration parse (Burke and Fisher, TOPLAS 1987). It never restored a
+model to a different valid one.
+
+The keyword repairs rose because the parser now reports a missing `then` or
+`initially` where it is missing. A comma after a transition's target or
+condition can only begin `, then`, and a comma after an attribute's type
+only `, initially`: the parser takes the comma and expects the word, so the
+error says `expected "then", found "add"` and inserting `then` repairs it.
+Before, it ended the transition at the comma and reported `expected a
+declaration, found ","`, where no single insertion helps.
 
 **Reading.** With five faults, a repairer that sees only the first problem
-needs five rounds. With every problem at once it needs 1.44, and after
-`qed fix` 1.02, about a fifth. Two changes made the difference:
+needs five rounds. With every problem at once it needs 1.06, and after
+`qed fix` 0.16 (it was 1.44 and 1.02 before the keyword change above). Two changes made the difference:
 
 - **Per-item recovery:** the parser recovers per transition and per
   attribute, not only per declaration.

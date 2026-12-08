@@ -47,6 +47,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- The parser expects `then` after a comma that follows a transition's target
+  or condition, and `initially` after a comma that follows an attribute's
+  type (the only words the grammar allows there), so a dropped keyword is
+  reported where it belongs and `qed fix` inserts it. `qed-bench faults`:
+  dropped keywords restored 53% → 100%; with five faults, shown in the first
+  report 85% → 99%, `qed fix` restores 38% → 84%, rounds after `qed fix`
+  1.02 → 0.16. No wrong fix.
 - no_std Rust: conditions over a list (`there is`, `for each`, element
   ranges) and sums are plain loops on the list (`any_int`, `all_int`,
   `sum`) instead of iterator adapters, which rustc instantiated once per

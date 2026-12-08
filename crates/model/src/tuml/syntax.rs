@@ -1024,9 +1024,11 @@ impl<'t> Parser<'t> {
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
             let range = self.range()?;
-            let initial = if self.at(&Tok::Comma) && self.is_word_at(1, "initially") {
+            // After the type and range, a comma is always `, initially`: a
+            // missing word is reported (and repaired) where it belongs.
+            let initial = if self.at(&Tok::Comma) {
                 self.bump();
-                self.bump();
+                self.word("initially")?;
                 Some(self.factor()?)
             } else {
                 None
@@ -1350,9 +1352,10 @@ impl<'t> Parser<'t> {
         let mut effects = Vec::new();
         let mut updates = Vec::new();
         let mut calls = Vec::new();
-        if self.at(&Tok::Comma) && self.is_word_at(1, "then") {
+        // After the target and the condition, a comma is always `, then`.
+        if self.at(&Tok::Comma) {
             self.bump();
-            self.bump();
+            self.word("then")?;
             loop {
                 if self.eat_word("add") {
                     let value = self.value()?;
