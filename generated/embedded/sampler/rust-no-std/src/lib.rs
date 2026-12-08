@@ -35,7 +35,7 @@ fn fit<T: TryFrom<i32>>(value: i32) -> Result<T, Refusal> {
 #[derive(Debug, Clone, Copy)]
 pub struct List<T: Copy, const N: usize> {
     items: [T; N],
-    len: usize,
+    len: u8,
 }
 
 impl<T: Copy, const N: usize> List<T, N> {
@@ -49,17 +49,20 @@ impl<T: Copy, const N: usize> List<T, N> {
     /// The values, oldest first.
     #[must_use]
     pub fn as_slice(&self) -> &[T] {
-        self.items.get(..self.len).unwrap_or(&[])
+        self.items.get(..usize::from(self.len)).unwrap_or(&[])
     }
 
     fn count(&self) -> i32 {
-        i32::try_from(self.len).unwrap_or(i32::MAX)
+        i32::from(self.len)
     }
 
     /// Add a value; refused if the list is full, which the gate proved
     /// cannot happen.
     fn push(&mut self, value: T) -> Result<(), Refusal> {
-        let slot = self.items.get_mut(self.len).ok_or(Refusal::RuleBroken)?;
+        let slot = self
+            .items
+            .get_mut(usize::from(self.len))
+            .ok_or(Refusal::RuleBroken)?;
         *slot = value;
         self.len += 1;
         Ok(())

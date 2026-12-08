@@ -493,21 +493,48 @@ impl<'a> Core<'a> {
             }
         }
         let uses = uses.into_inner();
-        let mut s = String::from(
+        // The count in the smallest unsigned type that holds the largest
+        // list's maximum (a usize is 4 or 8 bytes).
+        let most = self
+            .classes
+            .iter()
+            .flat_map(|c| c.values.iter().filter_map(|v| v.capacity))
+            .max()
+            .unwrap_or(0);
+        let len = if most <= i64::from(u8::MAX) {
+            "u8"
+        } else if most <= i64::from(u16::MAX) {
+            "u16"
+        } else {
+            "usize"
+        };
+        let at = if len == "usize" {
+            "self.len"
+        } else {
+            "usize::from(self.len)"
+        };
+        // As rustfmt writes it: the longer chain on several lines.
+        let slot = if len == "usize" {
+            "self.items.get_mut(self.len)".to_string()
+        } else {
+            "self\n            .items\n            .get_mut(usize::from(self.len))\n            "
+                .to_string()
+        };
+        let mut s = format!(
             "\n/// A list of at most `N` values, oldest first: the first `len` elements of\n\
              /// `items`. No heap; the gate proves that adding never exceeds the maximum\n\
              /// (rule `R.ListFull`).\n\
              #[derive(Debug, Clone, Copy)]\n\
-             pub struct List<T: Copy, const N: usize> {\n    items: [T; N],\n    len: usize,\n}\n\
+             pub struct List<T: Copy, const N: usize> {{\n    items: [T; N],\n    len: {len},\n}}\n\
              \n\
-             impl<T: Copy, const N: usize> List<T, N> {\n\
-             \x20   const fn new(fill: T) -> Self {\n\
-             \x20       List {\n            items: [fill; N],\n            len: 0,\n        }\n    }\n\
+             impl<T: Copy, const N: usize> List<T, N> {{\n\
+             \x20   const fn new(fill: T) -> Self {{\n\
+             \x20       List {{\n            items: [fill; N],\n            len: 0,\n        }}\n    }}\n\
              \n\
              \x20   /// The values, oldest first.\n\
              \x20   #[must_use]\n\
-             \x20   pub fn as_slice(&self) -> &[T] {\n\
-             \x20       self.items.get(..self.len).unwrap_or(&[])\n    }\n",
+             \x20   pub fn as_slice(&self) -> &[T] {{\n\
+             \x20       self.items.get(..{at}).unwrap_or(&[])\n    }}\n",
         );
         let ops: [(&str, String); 4] = [
             (
@@ -516,12 +543,19 @@ impl<'a> Core<'a> {
             ),
             (
                 "count",
-                "\n    fn count(&self) -> i32 {\n        i32::try_from(self.len).unwrap_or(i32::MAX)\n    }\n".to_string(),
+                format!(
+                    "\n    fn count(&self) -> i32 {{\n        {}\n    }}\n",
+                    if len == "usize" {
+                        "i32::try_from(self.len).unwrap_or(i32::MAX)"
+                    } else {
+                        "i32::from(self.len)"
+                    }
+                ),
             ),
             (
                 "push",
                 format!(
-                    "\n    /// Add a value; refused if the list is full, which the gate proved\n    /// cannot happen.\n    fn push(&mut self, value: T) -> Result<(), Refusal> {{\n        let slot = self.items.get_mut(self.len).ok_or(Refusal::{})?;\n        *slot = value;\n        self.len += 1;\n        Ok(())\n    }}\n",
+                    "\n    /// Add a value; refused if the list is full, which the gate proved\n    /// cannot happen.\n    fn push(&mut self, value: T) -> Result<(), Refusal> {{\n        let slot = {slot}.ok_or(Refusal::{})?;\n        *slot = value;\n        self.len += 1;\n        Ok(())\n    }}\n",
                     refusal_name(Outcome::RuleBroken)
                 ),
             ),

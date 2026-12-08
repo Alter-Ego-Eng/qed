@@ -18,13 +18,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 rows=()
-echo "| Model | State: least bits | Least bytes (byte-aligned fields) | C state, Cortex-M4 (bytes) | Flip-flops | C .text host -Os (bytes) | C .text Cortex-M4 -Os (bytes) | Deepest stack frame (bytes) | Cells |"
-echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+echo "| Model | State: least bits | Least bytes (byte-aligned fields) | C state, Cortex-M4 (bytes) | Rust state, Cortex-M4 (bytes) | Flip-flops | C .text host -Os (bytes) | C .text Cortex-M4 -Os (bytes) | Rust .text Cortex-M4 (bytes) | Deepest stack frame (bytes) | Cells |"
+echo "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
 for model in model/domain/pump.tuml model/domain/sampler.tuml model/domain/probe.tuml; do
   name=$(basename "$model" .tuml)
   "$qed" parse "$model" >"$work/$name.json"
   # The least bits: from the IR, for the class with the state machine.
-  read -r bits octets < <(python3 -I - "$work/$name.json" <<'EOF'
+  read -r bits octets cls < <(python3 -I - "$work/$name.json" <<'EOF'
 import json, math, sys
 m = json.load(open(sys.argv[1]))
 enums = {e["id"]: len(e["literals"]) for e in m["enums"]}
@@ -54,7 +54,8 @@ for c in m["classes"]:
         total += one
     total += need(len(c["statemachine"]["states"]))
     octets += 1
-print(total, octets)
+    cls = c["name"]
+print(total, octets, cls)
 EOF
 )
   "$qed" gen embedded --model "$model" --out "$work/$name" >/dev/null
@@ -75,6 +76,21 @@ EOF
     arm-none-eabi-gcc -std=c11 -Os -mcpu=cortex-m4 -mthumb -c -I "$src" "$src/$name.c" -o "$work/$name.arm.o"
     arm=$(arm-none-eabi-size -A "$work/$name.arm.o" | awk '$1==".text"{print $2}')
   fi
+  # no_std Rust on the same target: the state (size_of, through a static of
+  # that size) and the code of the crate (.text, opt-level s).
+  rstate=n/a; rtext=n/a
+  if rustup target list --installed 2>/dev/null | grep -qx thumbv7em-none-eabihf; then
+    crate=$work/$name/rust-no-std
+    pkg=$(sed -n 's/^name = "\(.*\)"/\1/p' "$crate/Cargo.toml" | head -1)
+    mkdir -p "$work/size-$name/src"
+    printf '[package]\nname = "qed-size"\nversion = "0.0.0"\nedition = "2024"\n[lib]\ncrate-type = ["staticlib"]\n[dependencies]\nmodel = { package = "%s", path = "%s" }\n[workspace]\n[profile.release]\nopt-level = "s"\npanic = "abort"\n' "$pkg" "$crate" >"$work/size-$name/Cargo.toml"
+    printf '#![no_std]\n#[unsafe(no_mangle)]\npub static QED_STATE: [u8; core::mem::size_of::<model::%s>()] = [0; core::mem::size_of::<model::%s>()];\n#[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! { loop {} }\n' "$cls" "$cls" >"$work/size-$name/src/lib.rs"
+    (cd "$work/size-$name" && CARGO_TARGET_DIR=$work/target cargo build -q --release --target thumbv7em-none-eabihf)
+    rstate=$((16#$(arm-none-eabi-nm -S "$work/target/thumbv7em-none-eabihf/release/libqed_size.a" 2>/dev/null | awk '/QED_STATE/{print $2}')))
+    (cd "$crate" && CARGO_TARGET_DIR=$work/target CARGO_PROFILE_RELEASE_OPT_LEVEL=s \
+       cargo rustc -q --lib --release --target thumbv7em-none-eabihf -- --emit obj="$work/$name.rs.o")
+    rtext=$(arm-none-eabi-size -A "$work/$name.rs.o" | awk '$1 ~ /^\.text/ {s+=$2} END {print s}')
+  fi
   ffs=n/a; cells=n/a
   if command -v yosys >/dev/null \
      && "$qed" gen hardware --model "$model" --out "$work/$name-hw" >/dev/null 2>&1; then
@@ -85,8 +101,8 @@ EOF
     cells=$(grep -m1 'Number of cells' "$work/stat.log" | grep -oE '[0-9]+$')
     ffs=$(grep -E '^ +\$_[A-Z]*DFF[A-Z0-9_]* +[0-9]+$' "$work/stat.log" | awk '{n+=$2} END {print n+0}')
   fi
-  echo "| $name | $bits | $octets | $cstate | $ffs | $host | $arm | $stack | $cells |"
-  rows+=("{\"model\":\"$name\",\"least bits\":$bits,\"least bytes\":$octets,\"c state bytes\":$cstate,\"flip-flops\":\"$ffs\",\"c text host\":$host,\"c text cortex-m4\":\"$arm\",\"deepest stack frame\":$stack,\"cells\":\"$cells\"}")
+  echo "| $name | $bits | $octets | $cstate | $rstate | $ffs | $host | $arm | $rtext | $stack | $cells |"
+  rows+=("{\"model\":\"$name\",\"least bits\":$bits,\"least bytes\":$octets,\"c state bytes\":$cstate,\"rust state bytes\":\"$rstate\",\"rust text cortex-m4\":\"$rtext\",\"flip-flops\":\"$ffs\",\"c text host\":$host,\"c text cortex-m4\":\"$arm\",\"deepest stack frame\":$stack,\"cells\":\"$cells\"}")
 done
 if [ -n "$json_out" ]; then
   { echo "["; (IFS=$'\n'; echo "${rows[*]}") | sed '$!s/$/,/' | sed 's/^/  /'; echo "]"; } >"$json_out"

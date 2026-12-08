@@ -44,7 +44,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   code is smaller. `scripts/measure-resources.sh` compares the state of the
   generated C and circuit with the least the model needs (bits and bytes),
   with code size, stack and cells (`docs/benchmarks/resources.md`); CI puts
-  the table in the job summary.
+  the table in the job summary. no_std Rust: a list's count is the smallest
+  unsigned type that holds the largest list (`u8` here, was `usize`): the
+  sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
 - Speed: the Lean gate decodes and prints JSON with its own module
   (`lean/QedJson.lean`, Lean's core library only) instead of
   `Lean.Data.Json`, and the `self` cartridge generates explicit codecs for

@@ -11,17 +11,18 @@ job summary on every push):
   the bits of their number of values, each list its values and its count;
 - **least bytes**: the same with each value in the smallest whole number of
   bytes (what a processor reads without shifting and masking);
-- the **C state** on the target, a Cortex-M4 (`arm-none-eabi-gcc -Os`), with
-  its padding; the **flip-flops** of the synthesised circuit (yosys);
-- the **code size** (`.text`, `-Os`) on the host and on the Cortex-M4, the
-  **deepest stack frame** of any function (`-fstack-usage`), the **cells**
-  after synthesis.
+- the **C state** and the **no_std Rust state** on the target, a Cortex-M4
+  (`arm-none-eabi-gcc -Os`; `size_of`, `opt-level = "s"`), with their
+  padding; the **flip-flops** of the synthesised circuit (yosys);
+- the **code size** (`.text`) of the C on the host and on the Cortex-M4, and
+  of the Rust on the Cortex-M4; the **deepest stack frame** of any C function
+  (`-fstack-usage`); the **cells** after synthesis.
 
-| Model | Least bits | Least bytes | C state, Cortex-M4 | Flip-flops | `.text` host | `.text` Cortex-M4 | Deepest frame | Cells |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| pump | 46 | 9 | 10 | 49 | 1663 | 984 | 48 | 1576 |
-| sampler | 110 | 23 | 24 | — | 875 | 668 | 64 | — |
-| probe | 98 | 18 | 18 | — | 932 | 726 | 80 | — |
+| Model | Least bits | Least bytes | C state | Rust state | Flip-flops | C `.text` host | C `.text` M4 | Rust `.text` M4 | Deepest C frame | Cells |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| pump | 46 | 9 | 10 | 10 | 49 | 1663 | 984 | 992 | 48 | 1576 |
+| sampler | 110 | 23 | 24 | 24 | — | 875 | 668 | 1002 | 64 | — |
+| probe | 98 | 18 | 18 | 20 | — | 932 | 726 | 672 | 80 | — |
 
 (Bytes; the sampler and the probe hold lists, which the hardware target does
 not take yet. gcc 13 on x86-64, arm-none-eabi-gcc 13, yosys 0.33.)
@@ -34,12 +35,15 @@ has the smallest fixed-width type of its range (`uint16_t` for 0 to 5000,
 first, so the structure has no padding between them; on the Arm embedded ABI
 enumerations take one byte. Ordering the members took the probe from 20 to
 18 bytes and the sampler from 26 to 24, and made the code smaller (the
-pump: 1767 to 1663 bytes on the host).
+pump: 1767 to 1663 bytes on the host). In Rust, a list kept its count in a
+`usize` (4 bytes on the Cortex-M4); it is now the smallest unsigned type that
+holds the largest list's maximum (`u8` for these models): the sampler's state
+went from 28 to 24 bytes, the probe's from 24 to 20. rustc orders fields
+itself and stores small enumerations in a byte.
 
 ## Next
 
-- The no_std Rust state and code size on the same target (rustc already
-  orders fields to avoid padding and stores small enumerations in a byte).
+- Why the sampler's Rust code is larger than its C (1002 against 668 bytes).
 - Comparison with C written by hand, and by an LLM, from the same
   requirements (`docs/benchmarks/plan.md`).
 - The generated services: binary and image size, memory, latency.
