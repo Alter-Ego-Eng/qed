@@ -728,7 +728,7 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
         None
     };
     // The rationale is the requester's, labelled as such: qed never writes it.
-    let why = because.map(|b| format!("Why (as requested): {b}\n\n"));
+    let why = because.map(qed_review::rationale);
     match format {
         "json" => {
             let items = qed_review::change_set(&old, &new)?;
@@ -763,16 +763,14 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
             }
         }
         "markdown" => {
-            let page = qed_review::review(&old, &new)?;
             // The rationale and the impact go under the title.
-            let (head, rest) = page.split_once("\n\n").unwrap_or((&page, ""));
-            let (title, rest) = rest.split_once("\n\n").unwrap_or((rest, ""));
             let mut extra = why.unwrap_or_default();
             if let Some(i) = &impact {
                 extra += &impact::markdown(i);
                 extra.push('\n');
             }
-            println!("{head}\n\n{title}\n\n{extra}{rest}");
+            let page = qed_review::review(&old, &new)?;
+            println!("{}", qed_review::with_preface(&page, &extra));
         }
         other => {
             return Err(format!("unknown format {other:?}: use markdown, term or json").into());

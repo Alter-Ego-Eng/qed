@@ -57,7 +57,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   rationale, labelled. `qed diff --format json` is one object: changes,
   hazards, impact, because. Changes are listed most significant first,
   related changes together; changed interface files (WIT, C headers, SQL
-  schemas, HTTP API) are named.
+  schemas, HTTP API) are named. `qed change --review` puts the request
+  first as the labelled rationale.
 - The end-to-end check of the generated shop reports its image size,
   memory and request latency (p50/p95/p99) in the CI job summary.
 - Speed: the Lean gate decodes and prints JSON with its own module

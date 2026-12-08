@@ -278,7 +278,12 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         return Err(Rejected.into());
     };
     if let Some(page) = o.review {
-        std::fs::write(page, format!("{}\n", qed_review::review(&before, &model)?))?;
+        // The request is the rationale, labelled as the requester's.
+        let page_text = qed_review::with_preface(
+            &qed_review::review(&before, &model)?,
+            &qed_review::rationale(&change),
+        );
+        std::fs::write(page, format!("{page_text}\n"))?;
     }
     let text = tuml::print(&model)?;
     if o.dry_run {

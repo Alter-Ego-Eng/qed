@@ -11,6 +11,11 @@ qed change model/domain/pump.tuml \
   --claude --transcript bolus.json --review bolus.md
 ```
 
+`--review FILE.md` writes the [review page](review.md) of the accepted
+change, with the request first as its rationale, labelled "Why (as
+requested)": the why is the requester's words, the what is generated from
+the patch.
+
 Each round:
 
 1. The source proposes a whole patch, written against the unchanged model.
