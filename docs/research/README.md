@@ -14,6 +14,12 @@ are committed** (copyright and repository size): keep local copies under any
   - [model plus generator versus direct code](notes/model_plus_generator_vs_direct.md)
   - [other engineering domains](notes/multi_domain_engineering.md)
   - [executable UML, Alf/fUML and the standards](notes/executable_uml_and_standards.md)
+  - [model differencing and its visualisation](notes/model_diff_visualisation.md)
+  - [change impact and risk presentation for review](notes/impact_and_risk.md)
+  - [making LLM–tool interaction cheap](notes/llm_tool_efficiency.md)
+  - [deterministic repair before and alongside LLMs](notes/deterministic_repair.md)
+  - [benchmarks against agentic and spec-driven frameworks](notes/benchmarks_sota_frameworks.md)
+  - [wanted: paywalled sources to obtain](notes/wanted.md)
 - [Reference library](library.md): standards, books and papers kept locally
   (not committed), with links.
 

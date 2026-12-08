@@ -96,6 +96,9 @@ that qed can fill:
 | 2026-12-07 | Next (8e): scaffold cartridges from metamodels, as AndroMDA did: metafacades become the bounded view modelled in `.tuml`; namespace properties and mapping files become CNL target models; templates are not adopted (printing stays in Rust) | Proofs of mapping rules once for all models (type holds range, names injective), readable target conventions for safety reviewers, new targets (Ada/SPARK, VHDL) mostly as data; template languages drift into unverified code |
 | 2026-12-07 | One `no_std` Rust core for microcontrollers and WebAssembly; the component wrapper is `no_std` too, so it imports nothing (`std` pulled in WASI CLI, I/O and clock imports) | Capability safety by construction: a host grants nothing; one proved core, several deployments; 16 KB instead of 56 KB |
 | 2026-12-07 | Cartridges refuse what they cannot generate safely (unranged integers, missing initial values, decimals on embedded) with the element at fault | Better a diagnostic at generation than undefined behaviour on the target |
+| 2026-12-08 | Order after step 11: one-pass report and deterministic fixes (13) before visual review (12), then impact and risk (14), interactive views (15), measured comparison (16); release after 12 and 13 | 13 yields the first measured result without an LLM budget (fault injection); the user wants releases with many features |
+| 2026-12-08 | Review shows the patch's own operations as prose first, then one merged coloured diagram (three colours); risk as named hazards with counts, never a coloured risk matrix or single score; impact by typed rules, not graph distance | Störrle 2013 (prose beats diff trees), Ohst 2003 (merged diagram), Cox 2008 and Stamatis (matrices and RPNs mislead), Lehnert 2013 (typed rules: precision and recall above 80%; distance: under 20%) |
+| 2026-12-08 | Fixes carry rustc-style applicability; only the single plausible fix is applied without asking, and the source is told what was corrected | Unknown names are 43–51% of build errors, about three quarters of them typos (Seo 2014, DeepDelta); applying only unambiguous fixes keeps the change deterministic and reviewable |
 
 ## Experiments to run
 
@@ -115,4 +118,5 @@ that qed can fill:
 - WebAssembly: component size and call latency versus a hand-written component; capability surface (imports) of LLM-written components versus qed's
 - hardware: area (cells, flip-flops) of qed's RTL versus RTL written directly by an LLM from the same requirements; assertion violations found by simulation in LLM-written RTL that the gate rules out by construction
 - embedded: MISRA findings and compiler warnings in qed's C versus C written directly by an LLM from the same requirements
+- fault injection (step 13): mutation operators over the example models (misspelled names, missing cases, overflowing effects, unreachable states, swapped bounds); share repaired by `qed fix` alone; rounds a perfect repairer needs with every problem at once versus the first only; tokens of the feedback
 - review study: time and accuracy to spot a seeded defect in a qed review page versus a code diff of the generated artifacts
