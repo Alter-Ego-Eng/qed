@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Research: reverse engineering models from existing projects and lifting
+  edits of generated code back into the model
+  (`docs/research/reverse-engineering.md`, four topic notes, sources to obtain
+  in `docs/research/notes/wanted.md`); roadmap step 18 and the README's
+  mission.
 - One pass (step 13, first part): every problem reading a model or a patch
   at once, in source order: all syntax errors (a patch now resumes at the
   next `Add`, `Replace` or `Remove`), each patch operation that does not
