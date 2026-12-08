@@ -28,3 +28,20 @@ for l in lines:
     json.loads(l)
 print(f"logs: {len(lines)} JSON lines")'
 echo "e2e: all checks passed"
+# Resources (QED_RESOURCES=FILE: a Markdown report): image size, memory after
+# the checks, request latency.
+if [ -n "${QED_RESOURCES:-}" ]; then
+  {
+    echo "### The generated shop service (local profile)"
+    echo
+    echo "| Measure | Value |"
+    echo "| --- | ---: |"
+    echo "| image \`shop:1\` | $(docker image inspect --format '{{.Size}}' shop:1 | awk '{printf "%.1f MB", $1/1e6}') |"
+    echo "| memory of the service after the checks | $(docker stats --no-stream --format '{{.MemUsage}}' "$("${compose[@]}" ps -q shop)" | cut -d/ -f1) |"
+    echo
+    python3 scripts/measure_service.py "$dir/secrets/api-token" 300
+    echo
+    echo "Memory of the service after the load: $(docker stats --no-stream --format '{{.MemUsage}}' "$("${compose[@]}" ps -q shop)" | cut -d/ -f1)."
+  } >"$QED_RESOURCES"
+  cat "$QED_RESOURCES"
+fi

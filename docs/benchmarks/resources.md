@@ -41,6 +41,15 @@ holds the largest list's maximum (`u8` for these models): the sampler's state
 went from 28 to 24 bytes, the probe's from 24 to 20. rustc orders fields
 itself and stores small enumerations in a byte.
 
+## Services
+
+The end-to-end check of the generated shop (`scripts/e2e-local.sh`, CI job
+`services`) also reports, with `QED_RESOURCES=FILE`, the image size of the
+service (a release build on a distroless base), its memory after the checks
+and after a load, and the latency (p50, p95, p99) of a health check, an
+insert and a list through the API, one client, 300 requests each
+(`scripts/measure_service.py`). CI puts it in the job summary.
+
 ## Next
 
 - Why the sampler's Rust code is larger than its C (1002 against 668 bytes).
