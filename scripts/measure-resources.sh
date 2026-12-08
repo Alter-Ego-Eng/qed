@@ -98,8 +98,11 @@ EOF
     yosys -p "read_verilog -sv -DSYNTHESIS $files; synth -top $name; stat" >"$work/yosys.log" 2>&1
     # The last statistics block: its cell count and its flip-flops.
     sed -n '/Printing statistics/h;/Printing statistics/!H;${x;p}' "$work/yosys.log" >"$work/stat.log"
-    cells=$(grep -m1 'Number of cells' "$work/stat.log" | grep -oE '[0-9]+$')
-    ffs=$(grep -E '^ +\$_[A-Z]*DFF[A-Z0-9_]* +[0-9]+$' "$work/stat.log" | awk '{n+=$2} END {print n+0}')
+    # yosys before 0.40: "Number of cells: N"; later: "N cells".
+    cells=$({ grep -m1 -E 'Number of cells|^ +[0-9]+ +cells$' "$work/stat.log" || true; } | grep -oE '[0-9]+' | head -1)
+    cells=${cells:-n/a}
+    # Flip-flop cells: "$_SDFFE_PP0N_ 41" (older) or "41 $_SDFFE_PP0N_" (newer).
+    ffs=$({ grep -E 'DFF' "$work/stat.log" || true; } | grep -oE '(^| )[0-9]+( |$)' | awk '{n+=$1} END {print n+0}')
   fi
   echo "| $name | $bits | $octets | $cstate | $rstate | $ffs | $host | $arm | $rtext | $stack | $cells |"
   rows+=("{\"model\":\"$name\",\"least bits\":$bits,\"least bytes\":$octets,\"c state bytes\":$cstate,\"rust state bytes\":\"$rstate\",\"rust text cortex-m4\":\"$rtext\",\"flip-flops\":\"$ffs\",\"c text host\":$host,\"c text cortex-m4\":\"$arm\",\"deepest stack frame\":$stack,\"cells\":\"$cells\"}")

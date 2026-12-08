@@ -93,7 +93,7 @@ jobs:
       - name: Resources of the generated code (job summary)
         run: |
           sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi
-          { echo "## Resources of the generated code"; echo; scripts/measure-resources.sh; } >>"$GITHUB_STEP_SUMMARY"
+          { echo "## Resources of the generated code"; echo; bash -x scripts/measure-resources.sh 2>"$RUNNER_TEMP/trace" || { tail -40 "$RUNNER_TEMP/trace" >&2; exit 1; }; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Generated SystemVerilog is proved (k-induction, covers, self-test)
         run: scripts/check-formal.sh
       - name: Published IR, platform and target schemas are up to date
