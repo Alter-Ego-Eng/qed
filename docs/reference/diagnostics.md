@@ -73,7 +73,7 @@ to guess a number:
 | Rule | Concrete hint |
 | --- | --- |
 | `R.EffectRange` | the condition that keeps the attribute in its range: for `set the T to the T plus E`, `the T is at most MAX − (largest E)`; for `minus`, `the T is at least MIN + (largest E)`; for `set the T to P`, the bounds P must respect; as a new `if`, or added to the condition with `and` |
-| `R.RangeEmpty` | the bounds in order |
+| `R.RangeEmpty`, `B.Contract` (empty range) | the bounds in order, for attributes, event parameters and contracts |
 | `R.InitialRange` | the nearest initial value within the range |
 
 ```text
@@ -83,7 +83,10 @@ tank.tuml:9:3: error[R.EffectRange] Tank.Use[Open->Open on fill]: the level may 
 
 Applied as written, these hints make the model pass those rules (tested in
 `crates/harness/src/gatefix.rs`). They are hints, not automatic fixes: a
-guard changes behaviour, which a person or the LLM decides.
+guard changes behaviour, which a person or the LLM decides. Measured by
+[`qed-bench gate`](../benchmarks/faults.md#gate-faults-concrete-hints): a
+repairer applying hints as written fixes 33 of 34 injected gate faults in one
+round with these hints, 2 with the gate's generic ones.
 
 ## Gate diagnostics
 

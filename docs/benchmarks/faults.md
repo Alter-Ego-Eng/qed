@@ -83,3 +83,30 @@ missing `otherwise`, unreachable states) and their fix templates are the next
 increment. So is the same measurement on patches written by LLMs, which needs
 a budget. The oracle repairer is an upper bound on what a good repairer
 gains, not a prediction of an LLM's rounds.
+
+## Gate faults: concrete hints
+
+`qed-bench gate` (results: `results/gate.json`, reproduced by CI with the real
+Lean gate) injects faults the gate finds, at **every** site of the domain
+models (no sampling), and gives the report to a *literal* repairer: it
+applies each hint exactly as written (bounds, an initial value, a condition)
+and checks again, up to three rounds. A hint that only names a kind of change
+("add a condition such as "if the ... is less than ..."") cannot be applied
+as written: a repairer has to reason, which costs an LLM a round or more.
+Each fault is run twice: with qed's concrete hints, and with the Lean gate's
+own generic hints (`QED_HINTS=generic`).
+
+| Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds |
+| --- | --- | --- | --- | --- |
+| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 |
+| initial value just above its range | 8 | 100% | 0% | 1 |
+| condition removed from a transition that adds or subtracts | 4 | 75% | 50% | 1 |
+| **all** | **34** | **33 (97%)** | **2 (6%)** | **1** |
+
+The fault left over removes the guard of `then set the delivered to the
+delivered plus the remaining`: a sum of two attributes, for which no single
+condition on one value is right (the gate does not relate two values), so the
+hint stays generic and the choice stays with a person or the LLM. The two
+generic repairs are the gate's own exact hint for a full list (`R.ListFull`:
+"if the number of the readings is less than 8").
+

@@ -100,9 +100,59 @@ fn qed() -> PathBuf {
 }
 
 mod faults;
+mod gate;
 
 /// `qed-bench faults [--seed N] [--per N] [--out FILE]`: the fault-injection
 /// benchmark over `model/domain/*.tuml` (no LLM).
+/// The domain models, sorted by path.
+fn domain_models() -> Result<Vec<(String, String)>> {
+    let mut paths: Vec<_> = std::fs::read_dir("model/domain")?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "tuml"))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|p| Ok((p.display().to_string(), std::fs::read_to_string(&p)?)))
+        .collect()
+}
+
+fn gate_cmd(args: &[&str]) -> Result<()> {
+    let (mut qed, mut out) = ("target/debug/qed".to_string(), None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--qed" => qed = (*it.next().ok_or("--qed PATH")?).to_string(),
+            "--out" => out = Some(*it.next().ok_or("--out FILE")?),
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    let work = std::env::temp_dir().join(format!("qed-bench-gate-{}", std::process::id()));
+    std::fs::create_dir_all(&work)?;
+    let results = gate::run(&qed, &domain_models()?, &work);
+    let _ = std::fs::remove_dir_all(&work);
+    let mut results = results?;
+    let samples = results["samples"].take();
+    results["samples"] = Value::Array(Vec::new());
+    let head = serde_json::to_string_pretty(&results)?;
+    let lines: Vec<String> = samples
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(serde_json::to_string)
+        .collect::<std::result::Result<_, _>>()?;
+    let text = head.replacen(
+        "\"samples\": []",
+        &format!("\"samples\": [\n    {}\n  ]", lines.join(",\n    ")),
+        1,
+    );
+    match out {
+        Some(f) => std::fs::write(f, text + "\n")?,
+        None => println!("{text}"),
+    }
+    Ok(())
+}
+
 fn faults_cmd(args: &[&str]) -> Result<()> {
     let (mut seed, mut per, mut out) = (1u64, 40usize, None);
     let mut it = args.iter();
@@ -158,10 +208,12 @@ fn main() {
         ["run", suite, rest @ ..] => run(suite, rest),
         ["report", files @ ..] if !files.is_empty() => report(files),
         ["faults", rest @ ..] => faults_cmd(rest),
+        ["gate", rest @ ..] => gate_cmd(rest),
         _ => Err(
             "usage: qed-bench run SUITE.toml --source replay|command:CMD [--runs N] \
                   [--rounds K] --out RESULTS.json\n       qed-bench report RESULTS.json...\n       \
-                  qed-bench faults [--seed N] [--per N] [--out FILE]"
+                  qed-bench faults [--seed N] [--per N] [--out FILE]\n       \
+                  qed-bench gate [--qed PATH] [--out FILE]"
                 .into(),
         ),
     };

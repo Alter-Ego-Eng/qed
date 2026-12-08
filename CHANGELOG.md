@@ -41,7 +41,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Concrete gate hints: for `R.EffectRange` the exact condition that keeps
   the attribute in range (`if the level is at most 80`), for
   `R.RangeEmpty` the bounds in order, for `R.InitialRange` the nearest value
-  that fits, computed from the model.
+  that fits, computed from the model; also for contracts and event
+  parameters. `qed-bench gate`: every site of three gate faults in the
+  domain models through the real gate, a literal repairer applying hints as
+  written: 33 of 34 repaired in one round with concrete hints, 2 with the
+  gate's generic ones (`QED_HINTS=generic`). Reproduced in CI.
 - One report of every tool: `qed check MODEL --profile P` (repeatable), the
   MCP `check` tool's `profiles` and `qed change --profile P` add what each
   profile's lowering, platform gate and cartridges refuse (rules

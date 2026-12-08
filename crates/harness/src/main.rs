@@ -861,7 +861,10 @@ fn fix(model_file: &str, args: &[&str]) -> Result<()> {
 /// Run the Lean gate on a model and return its diagnostics.
 fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
     let mut diagnostics = run_checker(&[], &canonical::to_string(model)?)?;
-    gatefix::concrete(model, &mut diagnostics);
+    // QED_HINTS=generic keeps the Lean gate's own hints (for benchmarks).
+    if std::env::var("QED_HINTS").as_deref() != Ok("generic") {
+        gatefix::concrete(model, &mut diagnostics);
+    }
     Ok(diagnostics)
 }
 

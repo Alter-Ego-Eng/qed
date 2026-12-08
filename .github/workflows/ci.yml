@@ -59,6 +59,10 @@ jobs:
         run: |
           target/debug/qed-bench faults --per 40 --out "$RUNNER_TEMP/faults.json"
           diff docs/benchmarks/results/faults.json "$RUNNER_TEMP/faults.json"
+      - name: The gate-fault benchmark reproduces its results (real Lean gate)
+        run: |
+          target/debug/qed-bench gate --out "$RUNNER_TEMP/gate.json"
+          diff docs/benchmarks/results/gate.json "$RUNNER_TEMP/gate.json"
       - name: Exported grammars accept every model, patch and example
         run: |
           python3 -m pip install --quiet lark==1.2.2

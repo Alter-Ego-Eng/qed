@@ -13,7 +13,10 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
     for d in diagnostics.iter_mut() {
         let better = match d.rule.as_str() {
             "R.EffectRange" => effect_range(model, &d.element, &d.message),
-            "R.RangeEmpty" => range_empty(model, &d.element),
+            "R.RangeEmpty" => range_empty(model, &d.element, &d.message),
+            "B.Contract" if d.message.contains("empty range") => {
+                range_empty(model, &d.element, &d.message)
+            }
             "R.InitialRange" => initial_range(model, &d.element),
             _ => None,
         };
@@ -113,20 +116,38 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
     })
 }
 
-fn range_empty(model: &Model, element: &str) -> Option<String> {
-    let r = match attribute(model, element) {
-        Some((_, a)) => a.range.clone()?,
-        None => model
-            .classes
-            .iter()
-            .filter_map(|c| c.statemachine.as_ref())
-            .flat_map(|sm| &sm.transitions)
-            .flat_map(|t| &t.event.params)
-            .find(|p| element.ends_with(&format!(".{}", p.name)) || p.name == element)?
-            .range
-            .clone()?,
+/// The bounds in order: from the message (`(from 1200 to 1) is empty`) for
+/// attributes and event parameters; for a contract, from its first
+/// parameter or result whose range is empty.
+fn range_empty(model: &Model, element: &str, message: &str) -> Option<String> {
+    let order = |r: &Range| {
+        (r.min > r.max)
+            .then(|| format!("write the bounds in order: \"from {} to {}\"", r.max, r.min))
     };
-    (r.min > r.max).then(|| format!("write the bounds in order: \"from {} to {}\"", r.max, r.min))
+    if let Some(op) = model
+        .operations
+        .iter()
+        .find(|o| o.id == element || o.name == element)
+    {
+        return op
+            .params
+            .iter()
+            .chain(std::iter::once(&op.result))
+            .filter_map(|p| p.range.as_ref())
+            .find_map(order);
+    }
+    let inner = message.split("(from ").nth(1)?.split(')').next()?;
+    let (a, b) = inner.split_once(" to ")?;
+    let num = |x: &str| -> Option<i64> {
+        match x.strip_prefix("negative ") {
+            Some(n) => n.parse::<i64>().ok().map(|n| -n),
+            None => x.parse().ok(),
+        }
+    };
+    order(&Range {
+        min: num(a)?,
+        max: num(b)?,
+    })
 }
 
 fn initial_range(model: &Model, element: &str) -> Option<String> {
@@ -163,7 +184,9 @@ mod tests {
 
     fn hint(element: &str, rule: &str) -> String {
         let m = tuml::parse(M).unwrap();
-        let message = if element.contains("put") {
+        let message = if rule == "R.RangeEmpty" {
+            "the range of the low (from 10 to 1) is empty"
+        } else if element.contains("put") {
             "the level may become anything from 0 to 150"
         } else {
             "the level may become anything"
