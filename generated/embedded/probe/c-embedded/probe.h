@@ -84,7 +84,6 @@ typedef struct {
      * At most 5 values, each from 0 to 4095: the first `samples_count` elements.
      */
     uint16_t samples[5];
-    uint8_t samples_count;
     /**
      * The median of the last full window.
      *
@@ -92,18 +91,19 @@ typedef struct {
      */
     uint16_t filtered;
     /**
+     * How far the last filtered reading was from a fault limit.
+     *
+     * From 0 to 2000.
+     */
+    uint16_t margin;
+    uint8_t samples_count;
+    /**
      * The last temperature, in degrees Celsius.
      *
      * From negative 40 to 125.
      */
     int8_t temperature;
     status_t status;
-    /**
-     * How far the last filtered reading was from a fault limit.
-     *
-     * From 0 to 2000.
-     */
-    uint16_t margin;
     probe_reading_t reading;
 } probe_t;
 

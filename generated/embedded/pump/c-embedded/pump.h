@@ -77,13 +77,13 @@ typedef struct {
      * From 0 to 5000.
      */
     uint16_t delivered;
-    alarm_t alarm;
     /**
      * Alarms since the last programming; after 9 the pump must be serviced.
      *
      * From 0 to 9.
      */
     uint8_t alarm_count;
+    alarm_t alarm;
     pump_therapy_t therapy;
 } pump_t;
 

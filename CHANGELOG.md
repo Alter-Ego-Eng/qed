@@ -38,6 +38,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   **qed: Review the change** (a model since its last commit, or the open
   patch against its model). The documentation book draws Mermaid diagrams
   and shows the refunds review as an example.
+- Embedded C: structure members ordered by alignment, widest first (model
+  order within a width), so there is no padding between them: the probe's
+  state is 18 bytes instead of 20, the sampler's 24 instead of 26, and the
+  code is smaller. `scripts/measure-resources.sh` compares the state of the
+  generated C and circuit with the least the model needs (bits and bytes),
+  with code size, stack and cells (`docs/benchmarks/resources.md`); CI puts
+  the table in the job summary.
 - Speed: the Lean gate decodes and prints JSON with its own module
   (`lean/QedJson.lean`, Lean's core library only) instead of
   `Lean.Data.Json`, and the `self` cartridge generates explicit codecs for

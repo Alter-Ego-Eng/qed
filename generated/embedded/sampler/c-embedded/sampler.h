@@ -56,20 +56,20 @@ typedef struct {
      * At most 8 values, each from 0 to 1000: the first `readings_count` elements.
      */
     uint16_t readings[8];
-    uint8_t readings_count;
     /**
      * A reading above the limit raises the alarm.
      *
      * From 0 to 1000.
      */
     uint16_t limit;
-    level_t level;
     /**
      * The sum of the readings of the window.
      *
      * From 0 to 8000.
      */
     uint16_t total;
+    uint8_t readings_count;
+    level_t level;
     sampler_sampling_t sampling;
 } sampler_t;
 

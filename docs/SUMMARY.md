@@ -41,5 +41,6 @@
 - [Benchmarks](benchmarks/plan.md)
   - [Fault injection](benchmarks/faults.md)
   - [Speed](benchmarks/speed.md)
+  - [Resources of the generated code](benchmarks/resources.md)
 - [Research and references](research/README.md)
 - [Paper notes](paper/notes.md)

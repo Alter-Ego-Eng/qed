@@ -83,7 +83,9 @@ from a true condition are proved correct.
 For each class, `pump.h` declares:
 
 - a structure with fixed-width types chosen from the ranges: `uint8_t` for
-  `0..9`, `uint16_t` for `0..5000`, `int8_t` for `negative 40 to 100`, and so on;
+  `0..9`, `uint16_t` for `0..5000`, `int8_t` for `negative 40 to 100`, and so on,
+  its members ordered by alignment, widest first (model order within a
+  width), so it has no padding between them;
 - `pump_init`, which sets the initial values;
 - `pump_rules_hold`, which checks the ranges and rules;
 - one function per event, returning a status: `PUMP_OK`, `PUMP_OUT_OF_RANGE`,

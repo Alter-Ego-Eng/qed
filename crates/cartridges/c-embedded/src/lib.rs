@@ -100,6 +100,17 @@ fn int_lit(v: i64) -> (String, bool) {
 /// The type that stores a range, and its own bounds: the first type of
 /// `model/targets/c.tuml` that holds it. The bounded view keeps ranges within
 /// 32 bits, and the target gate proves there is then always one.
+/// The order of a member by alignment: 4-byte integers, 2-byte, 1-byte,
+/// then the rest (enumerations, whose size depends on the target).
+fn width_rank(c_type: &str) -> u8 {
+    match c_type {
+        "int32_t" | "uint32_t" | "int64_t" | "uint64_t" => 0,
+        "int16_t" | "uint16_t" => 1,
+        "int8_t" | "uint8_t" | "bool" | "char" => 2,
+        _ => 3,
+    }
+}
+
 fn storage(r: &Range) -> (&'static str, i64, i64) {
     let t = targets::choose(targets::c(), r).expect("the C target holds every 32-bit range");
     (&t.name, t.min, t.max)
@@ -513,7 +524,13 @@ impl<'a> Gen<'a> {
             "",
         ));
         s.push_str("typedef struct {\n");
+        // Members by alignment, widest first, so the struct has no padding
+        // between them; model order within a width. Enumerations last:
+        // their size is the target's (1 byte with the short enums of the
+        // Arm embedded ABI, 4 on most hosts).
+        let mut members: Vec<(u8, String)> = Vec::new();
         for f in &c.fields {
+            let mut s = String::new();
             let mut text = f.attr.description.clone().unwrap_or_default();
             let bounds = match (&f.range, f.capacity) {
                 (Some(r), None) => format!("From {} to {}.", words_num(r.min), words_num(r.max)),
@@ -540,13 +557,24 @@ impl<'a> Gen<'a> {
             match f.capacity {
                 Some((n, count_type)) => {
                     s.push_str(&format!("    {} {}[{n}];\n", f.c_type, f.ident));
-                    s.push_str(&format!("    {count_type} {};\n", f.count()));
+                    members.push((width_rank(&f.c_type), s));
+                    members.push((
+                        width_rank(count_type),
+                        format!("    {count_type} {};\n", f.count()),
+                    ));
                 }
-                None => s.push_str(&format!("    {} {};\n", f.c_type, f.ident)),
+                None => {
+                    s.push_str(&format!("    {} {};\n", f.c_type, f.ident));
+                    members.push((width_rank(&f.c_type), s));
+                }
             }
         }
         if c.machine.is_some() {
-            s.push_str(&format!("    {} {};\n", c.state_type, c.state_field));
+            members.push((3, format!("    {} {};\n", c.state_type, c.state_field)));
+        }
+        members.sort_by_key(|m| m.0);
+        for (_, m) in members {
+            s.push_str(&m);
         }
         s.push_str(&format!("}} {}_t;\n", c.prefix));
 
