@@ -5,6 +5,10 @@ package qed where
   -- Proofs are part of the build: any `sorry` fails CI.
   leanOptions := #[⟨`warningAsError, true⟩]
 
+/-- JSON for canonical IR with Lean's core library only (fast start, small binary). -/
+lean_lib QedJson where
+  roots := #[`QedJson]
+
 /-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"

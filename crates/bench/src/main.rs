@@ -101,6 +101,7 @@ fn qed() -> PathBuf {
 
 mod faults;
 mod gate;
+mod speed;
 
 /// `qed-bench faults [--seed N] [--per N] [--out FILE]`: the fault-injection
 /// benchmark over `model/domain/*.tuml` (no LLM).
@@ -115,6 +116,34 @@ fn domain_models() -> Result<Vec<(String, String)>> {
         .into_iter()
         .map(|p| Ok((p.display().to_string(), std::fs::read_to_string(&p)?)))
         .collect()
+}
+
+fn speed_cmd(args: &[&str]) -> Result<()> {
+    let (mut qed, mut runs, mut out, mut md) =
+        ("target/release/qed".to_string(), 7usize, None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--qed" => qed = (*it.next().ok_or("--qed PATH")?).to_string(),
+            "--runs" => runs = it.next().ok_or("--runs N")?.parse()?,
+            "--out" => out = Some(*it.next().ok_or("--out FILE")?),
+            "--markdown" => md = true,
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    let mut models: Vec<String> = domain_models()?.into_iter().map(|m| m.0).collect();
+    models.push("model/self/qed.tuml".into());
+    let results = speed::run(&qed, &models, runs)?;
+    let text = if md {
+        speed::markdown(&results)
+    } else {
+        serde_json::to_string_pretty(&results)? + "\n"
+    };
+    match out {
+        Some(f) => std::fs::write(f, text)?,
+        None => print!("{text}"),
+    }
+    Ok(())
 }
 
 fn gate_cmd(args: &[&str]) -> Result<()> {
@@ -209,11 +238,13 @@ fn main() {
         ["report", files @ ..] if !files.is_empty() => report(files),
         ["faults", rest @ ..] => faults_cmd(rest),
         ["gate", rest @ ..] => gate_cmd(rest),
+        ["speed", rest @ ..] => speed_cmd(rest),
         _ => Err(
             "usage: qed-bench run SUITE.toml --source replay|command:CMD [--runs N] \
                   [--rounds K] --out RESULTS.json\n       qed-bench report RESULTS.json...\n       \
                   qed-bench faults [--seed N] [--per N] [--out FILE]\n       \
-                  qed-bench gate [--qed PATH] [--out FILE]"
+                  qed-bench gate [--qed PATH] [--out FILE]\n       \
+                  qed-bench speed [--qed PATH] [--runs N] [--out FILE] [--markdown]"
                 .into(),
         ),
     };

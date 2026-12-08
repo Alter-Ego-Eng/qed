@@ -1,5 +1,5 @@
 import Qed
-open Lean Qed.IR
+open QedJson Qed.IR
 
 /-- Decode a model from canonical IR JSON. -/
 def decodeModel (text : String) : Except String Model := do

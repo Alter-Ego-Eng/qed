@@ -38,6 +38,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   **qed: Review the change** (a model since its last commit, or the open
   patch against its model). The documentation book draws Mermaid diagrams
   and shows the refunds review as an example.
+- Speed: the Lean gate decodes and prints JSON with its own module
+  (`lean/QedJson.lean`, Lean's core library only) instead of
+  `Lean.Data.Json`, and the `self` cartridge generates explicit codecs for
+  qed's IR: the gate binary is 6 MB instead of 124 MB and starts in
+  milliseconds; `qed check` is 3 to 10 times faster, generation 2.5 to 6
+  times (`docs/benchmarks/speed.md`). Canonical JSON unchanged.
+  `qed-bench speed`: median time of each qed step per model; CI puts it in
+  the job summary.
 - Concrete gate hints: for `R.EffectRange` the exact condition that keeps
   the attribute in range (`if the level is at most 80`), for
   `R.RangeEmpty` the bounds in order, for `R.InitialRange` the nearest value

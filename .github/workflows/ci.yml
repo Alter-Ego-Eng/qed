@@ -59,6 +59,9 @@ jobs:
         run: |
           target/debug/qed-bench faults --per 40 --out "$RUNNER_TEMP/faults.json"
           diff docs/benchmarks/results/faults.json "$RUNNER_TEMP/faults.json"
+      - name: Speed of each qed step (debug build; timings in the job summary)
+        run: |
+          { echo "## qed speed (debug build, median of 5 runs)"; echo; target/debug/qed-bench speed --qed target/debug/qed --runs 5 --markdown; } >>"$GITHUB_STEP_SUMMARY"
       - name: The gate-fault benchmark reproduces its results (real Lean gate)
         run: |
           target/debug/qed-bench gate --out "$RUNNER_TEMP/gate.json"
