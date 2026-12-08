@@ -1,0 +1,11 @@
+[package]
+name = "qed-lift"
+description = "Deterministic structure lift: the concept graph of an existing codebase (modules, types, functions, dependencies)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

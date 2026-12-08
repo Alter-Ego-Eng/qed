@@ -520,6 +520,7 @@ dependencies = [
  "qed-adapters",
  "qed-cartridge-api",
  "qed-codegen",
+ "qed-lift",
  "qed-mda",
  "qed-model",
  "qed-review",
@@ -543,6 +544,14 @@ dependencies = [
  "qed-cartridge-verilog",
  "qed-cartridge-wasm-component",
  "qed-model",
+]
+
+[[package]]
+name = "qed-lift"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

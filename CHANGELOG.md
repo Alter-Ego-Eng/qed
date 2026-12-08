@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift DIR`: the structure level of an existing Python codebase, lifted
+  deterministically (declarations only, no LLM): modules, classes, functions,
+  attributes and their resolved dependencies, libraries as external concepts;
+  `--outline`, `--impact` (concepts and tests a change reaches) and `--rank`
+  (files an issue is about, BM25). New crate `qed-lift`; guide page
+  "Existing code"
 - Design: reverse engineering is deterministic, with precision per concept
   (structure, contract, behaviour, executable), typed ports between generated
   and hand-written code, and concurrent evolution as a merge of patches

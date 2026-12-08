@@ -22,6 +22,7 @@
 - [Hardware targets](guide/hardware.md)
 - [WebAssembly components](guide/wasm.md)
 - [Target models](guide/targets.md)
+- [Existing code](guide/existing-code.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)

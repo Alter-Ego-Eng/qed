@@ -1,0 +1,618 @@
+//! The structure lift: the concept graph of an existing codebase.
+//!
+//! A deterministic, non-intrusive reading of declarations only (a syntax
+//! scan, no semantic analysis): modules, classes, functions and attributes,
+//! each with its span, signature and first docstring paragraph, and the
+//! dependencies between them (imports, base classes, names used). This is the
+//! *structure* level of a qed model; libraries the code imports stay there as
+//! external concepts. The same files and the same lifter version always give
+//! the same graph, byte for byte.
+//!
+//! On top of the graph: the concept at a source line ([`Graph::at`]), the
+//! impact of a change as the concepts that depend on it ([`Graph::impact`]),
+//! and deterministic retrieval of the files an issue text is about
+//! ([`Graph::rank_files`]).
+
+pub mod python;
+mod retrieve;
+
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// What a concept is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Module,
+    Class,
+    Function,
+    Method,
+    Attribute,
+    /// A module outside the codebase (a library): it stays abstract.
+    External,
+}
+
+/// One concept of the structure level.
+#[derive(Debug, Clone, Serialize)]
+pub struct Concept {
+    /// Qualified name: `package.module.Class.method`.
+    pub id: String,
+    pub kind: Kind,
+    pub file: String,
+    pub start: u32,
+    pub end: u32,
+    /// Further spans: re-definitions of the same name (under another condition).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<(u32, u32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub signature: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub doc: String,
+    /// Base classes, as written.
+    #[serde(skip)]
+    pub bases: Vec<String>,
+    /// Dotted names used, as written.
+    #[serde(skip)]
+    pub uses: Vec<String>,
+    /// Import bindings of this scope: local name, imported path.
+    #[serde(skip)]
+    pub imports: Vec<(String, String)>,
+    /// A method's first parameter (`self`, `cls`).
+    #[serde(skip)]
+    pub self_name: Option<String>,
+    /// Resolved dependencies: concept ids this one uses.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub depends: BTreeSet<String>,
+}
+
+impl Concept {
+    pub fn new(id: &str, kind: Kind, file: &str, start: u32, end: u32) -> Self {
+        Concept {
+            id: id.into(),
+            kind,
+            file: file.into(),
+            start,
+            end,
+            also: Vec::new(),
+            parent: None,
+            signature: String::new(),
+            doc: String::new(),
+            bases: Vec::new(),
+            uses: Vec::new(),
+            imports: Vec::new(),
+            self_name: None,
+            depends: BTreeSet::new(),
+        }
+    }
+}
+
+/// The concept graph of a codebase.
+#[derive(Debug, Default, Serialize)]
+pub struct Graph {
+    pub concepts: BTreeMap<String, Concept>,
+    /// Concepts by file, in source order.
+    #[serde(skip)]
+    by_file: BTreeMap<String, Vec<String>>,
+    /// Module id of each file.
+    #[serde(skip)]
+    pub modules: BTreeMap<String, String>,
+    /// Reverse dependencies.
+    #[serde(skip)]
+    users: BTreeMap<String, BTreeSet<String>>,
+    /// First segments of the codebase's own modules.
+    #[serde(skip)]
+    tops: BTreeSet<String>,
+}
+
+/// Directories never read: version control, environments, caches, builds.
+const SKIP: [&str; 12] = [
+    ".git",
+    ".hg",
+    ".tox",
+    ".nox",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    "build",
+    "dist",
+    ".eggs",
+    "site-packages",
+];
+
+impl Graph {
+    /// Lifts every `.py` file under `root` (sorted, so the result does not
+    /// depend on the file system's order).
+    pub fn lift_python(root: &Path) -> std::io::Result<Graph> {
+        let mut files = Vec::new();
+        collect(root, root, &mut files)?;
+        files.sort();
+        let mut sources = Vec::new();
+        for rel in &files {
+            let bytes = std::fs::read(root.join(rel))?;
+            sources.push((rel.clone(), String::from_utf8_lossy(&bytes).into_owned()));
+        }
+        Ok(Graph::from_python_sources(root, &sources))
+    }
+
+    /// Lifts the given files (relative paths with `/`, and their text).
+    /// `root`, when it exists, is used to find packages (`__init__.py`).
+    pub fn from_python_sources(root: &Path, sources: &[(String, String)]) -> Graph {
+        let paths: BTreeSet<&str> = sources.iter().map(|(p, _)| p.as_str()).collect();
+        let mut g = Graph::default();
+        for (rel, src) in sources {
+            let (mut module, package) = module_name(rel, &paths, root);
+            if g.concepts.contains_key(&module) {
+                module = rel.trim_end_matches(".py").replace('/', ".");
+            }
+            g.modules.insert(rel.clone(), module.clone());
+            for c in python::scan(src, &module, &package, rel) {
+                g.by_file.entry(rel.clone()).or_default().push(c.id.clone());
+                g.concepts.entry(c.id.clone()).or_insert(c);
+            }
+        }
+        g.resolve();
+        g
+    }
+
+    fn resolve(&mut self) {
+        self.tops = self
+            .modules
+            .values()
+            .filter_map(|m| m.split('.').next())
+            .map(String::from)
+            .collect();
+        let ids: Vec<String> = self.concepts.keys().cloned().collect();
+        let mut externals = BTreeSet::new();
+        let mut resolved: Vec<(String, BTreeSet<String>)> = Vec::new();
+        for id in &ids {
+            let c = &self.concepts[id];
+            let mut deps = BTreeSet::new();
+            let names = c.uses.iter().chain(c.bases.iter());
+            for name in names {
+                match self.lookup(id, name) {
+                    Some(Target::Concept(t)) if &t != id => {
+                        deps.insert(t);
+                    }
+                    Some(Target::External(top)) => {
+                        let e = format!("<{top}>");
+                        externals.insert(top);
+                        deps.insert(e);
+                    }
+                    _ => {}
+                }
+            }
+            resolved.push((id.clone(), deps));
+        }
+        for (id, deps) in resolved {
+            for d in &deps {
+                self.users.entry(d.clone()).or_default().insert(id.clone());
+            }
+            self.concepts.get_mut(&id).unwrap().depends = deps;
+        }
+        for top in externals {
+            let id = format!("<{top}>");
+            self.concepts
+                .insert(id.clone(), Concept::new(&id, Kind::External, "", 0, 0));
+        }
+    }
+
+    /// The scopes a name is looked up in, innermost first: the functions and
+    /// the module that enclose `id` (class bodies are not scopes for their
+    /// methods, as in Python).
+    fn scopes(&self, id: &str) -> Vec<&Concept> {
+        let mut out = Vec::new();
+        let mut cur = self.concepts.get(id);
+        while let Some(c) = cur {
+            if matches!(c.kind, Kind::Function | Kind::Method | Kind::Module) || c.id == id {
+                out.push(c);
+            }
+            cur = c.parent.as_ref().and_then(|p| self.concepts.get(p));
+        }
+        out
+    }
+
+    fn lookup(&self, from: &str, name: &str) -> Option<Target> {
+        let mut parts = name.split('.');
+        let head = parts.next()?;
+        let rest: Vec<&str> = parts.collect();
+        let me = &self.concepts[from];
+        // self.x / cls.x in a method: a member of the class or its bases.
+        if me.self_name.as_deref() == Some(head) {
+            let class = me.parent.clone()?;
+            let first = rest.first()?;
+            let t = self.member(&class, first, 0)?;
+            return Some(Target::Concept(self.walk(t, &rest[1..], 0)));
+        }
+        for scope in self.scopes(from) {
+            if let Some(t) = self.binding(scope, head, 0) {
+                return Some(match t {
+                    Target::Concept(c) => Target::Concept(self.walk(c, &rest, 0)),
+                    e => e,
+                });
+            }
+        }
+        None
+    }
+
+    /// What `name` means in `scope`: a child concept or an import.
+    fn binding(&self, scope: &Concept, name: &str, depth: u32) -> Option<Target> {
+        let child = format!("{}.{}", scope.id, name);
+        if matches!(scope.kind, Kind::Module | Kind::Function | Kind::Method)
+            && self.concepts.contains_key(&child)
+        {
+            return Some(Target::Concept(child));
+        }
+        for (local, path) in scope.imports.iter().rev() {
+            if local == name {
+                return self.path(path, depth + 1);
+            }
+        }
+        // `from x import *`
+        for (local, path) in &scope.imports {
+            if local == "*" {
+                if let Some(Target::Concept(m)) = self.path(path, depth + 1) {
+                    let mc = &self.concepts[&m];
+                    if self.concepts.contains_key(&format!("{m}.{name}"))
+                        || mc.imports.iter().any(|(l, _)| l == name)
+                    {
+                        return self.binding(mc, name, depth + 1);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// A dotted path: the longest module prefix, then members.
+    fn path(&self, path: &str, depth: u32) -> Option<Target> {
+        if depth > 8 {
+            return None;
+        }
+        let segs: Vec<&str> = path.split('.').collect();
+        for n in (1..=segs.len()).rev() {
+            let prefix = segs[..n].join(".");
+            if let Some(c) = self.concepts.get(&prefix) {
+                if n == segs.len() {
+                    return Some(Target::Concept(prefix));
+                }
+                if c.kind == Kind::Module {
+                    let mut cur = prefix;
+                    for (k, s) in segs[n..].iter().enumerate() {
+                        let next = format!("{cur}.{s}");
+                        if self.concepts.contains_key(&next) {
+                            cur = next;
+                            continue;
+                        }
+                        let cc = &self.concepts[&cur];
+                        if cc.kind == Kind::Module {
+                            if let Some(t) = self.binding(cc, s, depth + 1) {
+                                return match t {
+                                    Target::Concept(t) => Some(Target::Concept(self.walk(
+                                        t,
+                                        &segs[n + k + 1..],
+                                        depth,
+                                    ))),
+                                    e => Some(e),
+                                };
+                            }
+                        }
+                        return Some(Target::Concept(cur));
+                    }
+                    return Some(Target::Concept(cur));
+                }
+                return Some(Target::Concept(prefix));
+            }
+        }
+        let top = segs[0];
+        if self.tops.contains(top) {
+            None // inside the codebase but not found: unresolved, not a library
+        } else {
+            Some(Target::External(top.to_string()))
+        }
+    }
+
+    /// Follows `rest` through members as far as they resolve.
+    fn walk(&self, mut cur: String, rest: &[&str], depth: u32) -> String {
+        for s in rest {
+            match self.concepts.get(&cur).map(|c| c.kind) {
+                Some(Kind::Class) => match self.member(&cur, s, depth) {
+                    Some(m) => cur = m,
+                    None => break,
+                },
+                Some(Kind::Module) => match self.binding(&self.concepts[&cur], s, depth + 1) {
+                    Some(Target::Concept(m)) => cur = m,
+                    _ => break,
+                },
+                _ => break,
+            }
+        }
+        cur
+    }
+
+    /// A member of a class, or of its bases (depth-first, as written).
+    fn member(&self, class: &str, name: &str, depth: u32) -> Option<String> {
+        if depth > 8 {
+            return None;
+        }
+        let id = format!("{class}.{name}");
+        if self.concepts.contains_key(&id) {
+            return Some(id);
+        }
+        let c = self.concepts.get(class)?;
+        for b in &c.bases {
+            if let Some(Target::Concept(base)) = self.lookup(class, b) {
+                if base != class {
+                    if let Some(m) = self.member(&base, name, depth + 1) {
+                        return Some(m);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The innermost concept containing `line` of `file`.
+    pub fn at(&self, file: &str, line: u32) -> Option<&Concept> {
+        self.by_file
+            .get(file)?
+            .iter()
+            .filter_map(|id| self.concepts.get(id))
+            .filter_map(|c| {
+                std::iter::once((c.start, c.end))
+                    .chain(c.also.iter().copied())
+                    .find(|&(s, e)| s <= line && line <= e)
+                    .map(|(s, e)| (c, s, e))
+            })
+            .max_by_key(|&(_, s, e)| (s, std::cmp::Reverse(e)))
+            .map(|(c, _, _)| c)
+    }
+
+    /// Concepts of a file, in source order.
+    pub fn in_file(&self, file: &str) -> impl Iterator<Item = &Concept> {
+        self.by_file
+            .get(file)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.concepts.get(id))
+    }
+
+    /// The concepts that use `changed`, directly or through others, up to
+    /// `depth` steps (`None`: no limit). A change to a member reaches the
+    /// users of its class and module too, because a static scan cannot tell
+    /// which methods a caller reaches through an object; subclasses use their
+    /// bases, so they are reached as users.
+    pub fn impact(&self, changed: &BTreeSet<String>, depth: Option<u32>) -> BTreeSet<String> {
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut frontier: Vec<String> = Vec::new();
+        for id in changed {
+            let mut cur = Some(id.clone());
+            while let Some(c) = cur {
+                if seen.insert(c.clone()) {
+                    frontier.push(c.clone());
+                }
+                cur = self.concepts.get(&c).and_then(|x| x.parent.clone());
+            }
+        }
+        let mut step = 0;
+        while !frontier.is_empty() && depth.is_none_or(|d| step < d) {
+            let mut next = Vec::new();
+            for id in &frontier {
+                for u in self.users.get(id).into_iter().flatten() {
+                    // A reached method makes its class reached too.
+                    let mut cur = Some(u.clone());
+                    while let Some(c) = cur {
+                        if seen.insert(c.clone()) {
+                            next.push(c.clone());
+                        }
+                        cur = self
+                            .concepts
+                            .get(&c)
+                            .and_then(|x| x.parent.clone())
+                            .filter(|p| {
+                                self.concepts
+                                    .get(p)
+                                    .is_some_and(|pc| pc.kind == Kind::Class)
+                            });
+                    }
+                }
+            }
+            frontier = next;
+            step += 1;
+        }
+        seen
+    }
+
+    /// Files ranked against a text (an issue): BM25 over the words of each
+    /// file's concept names, signatures, docstrings and path, plus a bonus
+    /// for identifiers the text names exactly. Test files are left out.
+    pub fn rank_files(&self, text: &str) -> Vec<(String, f64)> {
+        retrieve::rank(self, text)
+    }
+
+    /// A structure-level rendering of one file: signatures and first
+    /// docstring paragraphs, no bodies.
+    pub fn outline(&self, file: &str) -> String {
+        let mut s = String::new();
+        for c in self.in_file(file) {
+            let depth =
+                c.id.matches('.')
+                    .count()
+                    .saturating_sub(self.modules.get(file).map_or(0, |m| m.matches('.').count()));
+            let pad = "    ".repeat(depth.saturating_sub(1));
+            let head = match c.kind {
+                Kind::Module => format!("module {}", c.id),
+                _ if c.signature.is_empty() => c.id.rsplit('.').next().unwrap_or("").to_string(),
+                _ => c.signature.clone(),
+            };
+            s.push_str(&pad);
+            s.push_str(&head);
+            if !c.doc.is_empty() {
+                s.push_str("  # ");
+                s.push_str(&c.doc);
+            }
+            s.push('\n');
+        }
+        s
+    }
+
+    /// Whether a file holds tests (by the conventions of pytest and unittest).
+    pub fn is_test_file(file: &str) -> bool {
+        let name = file.rsplit('/').next().unwrap_or(file);
+        name.starts_with("test_")
+            || name.ends_with("_test.py")
+            || name == "tests.py"
+            || name == "conftest.py"
+            || file
+                .split('/')
+                .any(|d| d == "tests" || d == "test" || d == "testing")
+    }
+
+    /// Whether a concept is a test: a `test…` function or method in a test file.
+    pub fn is_test(&self, id: &str) -> bool {
+        self.concepts.get(id).is_some_and(|c| {
+            matches!(c.kind, Kind::Function | Kind::Method)
+                && c.id
+                    .rsplit('.')
+                    .next()
+                    .is_some_and(|n| n.starts_with("test"))
+                && Graph::is_test_file(&c.file)
+        })
+    }
+
+    /// The graph as canonical JSON (sorted keys, one concept per line).
+    pub fn to_json(&self) -> String {
+        let mut s = String::from("{\"concepts\": [\n");
+        let n = self.concepts.len();
+        for (i, c) in self.concepts.values().enumerate() {
+            s.push_str(&serde_json::to_string(c).unwrap_or_default());
+            s.push_str(if i + 1 < n { ",\n" } else { "\n" });
+        }
+        s.push_str("]}\n");
+        s
+    }
+}
+
+enum Target {
+    Concept(String),
+    External(String),
+}
+
+fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let ft = entry.file_type()?;
+        if ft.is_dir() {
+            if !SKIP.contains(&name.as_str()) && !name.starts_with('.') {
+                collect(root, &path, out)?;
+            }
+        } else if ft.is_file() && name.ends_with(".py") {
+            if let Ok(rel) = path.strip_prefix(root) {
+                out.push(rel.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The dotted module name of a file and the package its relative imports
+/// start from: directories count while they hold an `__init__.py`; a file
+/// outside any package is named by its path below the first directory
+/// without one.
+fn module_name(rel: &str, paths: &BTreeSet<&str>, root: &Path) -> (String, String) {
+    let parts: Vec<&str> = rel.trim_end_matches(".py").split('/').collect();
+    let dirs = &parts[..parts.len() - 1];
+    let has_init = |n: usize| {
+        let p = format!("{}/__init__.py", dirs[..n].join("/"));
+        paths.contains(p.as_str()) || root.join(&p).is_file()
+    };
+    let mut first = dirs.len();
+    while first > 0 && has_init(first) {
+        first -= 1;
+    }
+    let mut segs: Vec<&str> = parts[first..].to_vec();
+    let is_init = segs.last() == Some(&"__init__");
+    if is_init {
+        segs.pop();
+    }
+    let module = segs.join(".");
+    let package = if is_init {
+        module.clone()
+    } else {
+        segs[..segs.len().saturating_sub(1)].join(".")
+    };
+    (module, package)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn graph() -> Graph {
+        let files = [
+            ("pkg/__init__.py", "from .core import Engine\n"),
+            (
+                "pkg/core.py",
+                "import numpy as np\n\nclass Base:\n    def run(self):\n        return self.step()\n    def step(self):\n        return np.zeros(3)\n\nclass Engine(Base):\n    def step(self):\n        return helper()\n\ndef helper():\n    return 1\n",
+            ),
+            (
+                "pkg/api.py",
+                "from pkg import Engine\n\ndef go():\n    return Engine().run()\n",
+            ),
+            (
+                "tests/test_api.py",
+                "from pkg.api import go\n\ndef test_go():\n    assert go() == 1\n\ndef test_other():\n    assert True\n",
+            ),
+        ];
+        let sources: Vec<(String, String)> = files
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        Graph::from_python_sources(Path::new("/nonexistent"), &sources)
+    }
+
+    #[test]
+    fn names_resolve_through_packages_reexports_and_bases() {
+        let g = graph();
+        assert_eq!(g.modules["tests/test_api.py"], "test_api");
+        assert_eq!(g.modules["pkg/__init__.py"], "pkg");
+        let deps = |id: &str| g.concepts[id].depends.iter().cloned().collect::<Vec<_>>();
+        assert_eq!(deps("pkg.api.go"), ["pkg.core.Engine"]);
+        assert_eq!(deps("pkg.core.Base.run"), ["pkg.core.Base.step"]);
+        assert_eq!(deps("pkg.core.Base.step"), ["<numpy>"]);
+        assert_eq!(deps("pkg.core.Engine"), ["pkg.core.Base"]);
+        assert_eq!(deps("pkg.core.Engine.step"), ["pkg.core.helper"]);
+        assert_eq!(deps("test_api.test_go"), ["pkg.api.go"]);
+        assert_eq!(g.concepts["<numpy>"].kind, Kind::External);
+    }
+
+    #[test]
+    fn impact_reaches_the_tests_that_use_a_change() {
+        let g = graph();
+        assert_eq!(
+            g.at("pkg/core.py", 14).map(|c| c.id.as_str()),
+            Some("pkg.core.helper")
+        );
+        let changed: BTreeSet<String> = ["pkg.core.helper".to_string()].into();
+        let all = g.impact(&changed, None);
+        let tests: Vec<&String> = all.iter().filter(|id| g.is_test(id)).collect();
+        assert_eq!(tests, ["test_api.test_go"]);
+        let near = g.impact(&changed, Some(1));
+        assert!(near.contains("pkg.core.Engine.step") && !near.contains("test_api.test_go"));
+    }
+
+    #[test]
+    fn the_lift_is_deterministic() {
+        assert_eq!(graph().to_json(), graph().to_json());
+        assert!(
+            graph()
+                .outline("pkg/core.py")
+                .starts_with("module pkg.core\nclass Base\n    def run(self)\n")
+        );
+    }
+}

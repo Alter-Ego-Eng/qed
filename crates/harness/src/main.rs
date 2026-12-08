@@ -6,6 +6,7 @@ mod agents;
 mod change;
 mod gatefix;
 mod impact;
+mod lift;
 mod lsp;
 mod mcp;
 mod report;
@@ -104,6 +105,13 @@ usage:
                             from, and its line in MODEL; without places,
                             each finding read from standard input (gcc,
                             clippy, cppcheck, Verilator) followed by it
+  qed lift DIR              the structure of a Python codebase as a concept graph
+                            (canonical JSON; deterministic, declarations only)
+  qed lift DIR --outline FILE     signatures and docstrings of one file
+  qed lift DIR --impact FILE:LINE... [--depth N]
+                            the concepts and tests that depend on those lines
+  qed lift DIR --rank TEXTFILE [--top N]
+                            the files a text (an issue) is about, ranked
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -155,6 +163,7 @@ fn main() -> ExitCode {
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
         ["diff", old, rest @ ..] => diff_command(old, rest),
         ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
+        ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target),
         ["context", file] => context(file, "full"),
