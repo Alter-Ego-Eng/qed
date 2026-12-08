@@ -578,6 +578,7 @@ impl<'t> Parser<'t> {
             if self.at(&Tok::Eof) {
                 break;
             }
+            let start = self.i;
             match self.declaration() {
                 Ok(d) => decls.push(d),
                 Err(e) if self.recover => {
@@ -585,9 +586,11 @@ impl<'t> Parser<'t> {
                     if *self.peek() == Tok::Eof {
                         // Nothing left to resume at (and what the end
                         // allows stays as the error found it).
+                        self.mark_skipped(start);
                         break;
                     }
                     self.skip_declaration();
+                    self.mark_skipped(start);
                 }
                 Err(e) => return Err(e),
             }
@@ -655,6 +658,7 @@ impl<'t> Parser<'t> {
                 Err(e) if self.recover => {
                     self.errors.push(e);
                     self.skip_operation(begin);
+                    self.mark_skipped(begin);
                 }
                 Err(e) => return Err(e),
             }
@@ -997,6 +1001,24 @@ impl<'t> Parser<'t> {
     fn attributes(&mut self) -> Result<Vec<AttrDecl>, Error> {
         let mut attrs = Vec::new();
         loop {
+            let start = self.i;
+            match self.attribute() {
+                Ok(a) => attrs.push(a),
+                Err(e) if self.recover && start < self.i && *self.peek() != Tok::Eof => {
+                    self.errors.push(e);
+                    self.skip_item(start);
+                    self.mark_skipped(start);
+                }
+                Err(e) => return Err(e),
+            }
+            if !self.at(&Tok::Dash) {
+                return Ok(attrs);
+            }
+        }
+    }
+
+    fn attribute(&mut self) -> Result<AttrDecl, Error> {
+        {
             self.punct(Tok::Dash)?;
             let name = self.name("an attribute name")?;
             self.punct(Tok::Colon)?;
@@ -1010,16 +1032,49 @@ impl<'t> Parser<'t> {
                 None
             };
             let description = self.description();
-            attrs.push(AttrDecl {
+            Ok(AttrDecl {
                 name,
                 spec,
                 range,
                 initial,
                 description,
-            });
-            if !self.at(&Tok::Dash) {
-                return Ok(attrs);
+            })
+        }
+    }
+
+    /// Note on the last error the lines skipped because of it: from the line
+    /// of token `start` to the line where parsing resumes (excluded).
+    fn mark_skipped(&mut self, start: usize) {
+        let from = self.tokens[start.min(self.tokens.len() - 1)].pos.line;
+        let to = if *self.peek() == Tok::Eof {
+            u32::MAX
+        } else {
+            self.tokens[self.i].pos.line
+        };
+        if let Some(e) = self.errors.last_mut() {
+            e.skipped = Some((from, to));
+        }
+    }
+
+    /// After an error in a list item (an attribute, a transition) that began
+    /// at token `start`: skip to the next item of the same list (a "-" first
+    /// on its line, at the column of the failed one), or to the next
+    /// declaration (a word at column 1).
+    fn skip_item(&mut self, start: usize) {
+        let column = self.tokens[start].pos.column;
+        if self.i == start {
+            self.bump();
+        }
+        while *self.peek() != Tok::Eof {
+            let t = &self.tokens[self.i];
+            let first_on_line = self.tokens[self.i - 1].pos.line < t.pos.line;
+            if first_on_line
+                && (t.tok == Tok::Dash && t.pos.column == column
+                    || t.pos.column == 1 && matches!(t.tok, Tok::Word(_)))
+            {
+                break;
             }
+            self.bump();
         }
     }
 
@@ -1218,7 +1273,18 @@ impl<'t> Parser<'t> {
         }
         let mut transitions = Vec::new();
         while self.at(&Tok::Dash) {
-            transitions.push(self.transition()?);
+            let start = self.i;
+            match self.transition() {
+                Ok(t) => transitions.push(t),
+                // At the end there is nothing to resume at (and what the end
+                // allows stays as the error found it, for completion).
+                Err(e) if self.recover && *self.peek() != Tok::Eof => {
+                    self.errors.push(e);
+                    self.skip_item(start);
+                    self.mark_skipped(start);
+                }
+                Err(e) => return Err(e),
+            }
         }
         Ok(Decl::StateMachine {
             name,

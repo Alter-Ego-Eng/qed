@@ -14,9 +14,12 @@ pump.tuml:29:105: error: unknown state Programed
 2 errors
 ```
 
-- Syntax: every error; the parser resumes at the next declaration (in a
-  patch, at the next `Add`, `Replace` or `Remove` at the start of a line).
-- Names: when the text parses, every name that does not resolve. A
+- Syntax: every error; the parser resumes at the next transition or
+  attribute of the same list, or else at the next declaration (in a patch,
+  at the next `Add`, `Replace` or `Remove` at the start of a line).
+- Names: every name that does not resolve, also when another part of the
+  text has a syntax error (a name written in the lines a syntax error made
+  the parser skip is not reported: that error is the root cause). A
   declaration, attribute, case or transition with a problem is skipped and the
   rest read; a use of a skipped element (such as an effect setting an
   attribute whose type is misspelled) is a follow-on problem and is not
@@ -38,8 +41,24 @@ length, for long names) are suggested, nearest first. When one name is
 nearest, and within two edits, the fix is **machine-applicable** (as rustc's
 applicability levels): `qed fix`, `qed apply --fix`, the MCP `apply` tool and
 the change loop apply it without asking, and say so. Otherwise it is a
-suggestion. Where the grammar allows only one word or symbol, inserting it is
-suggested.
+suggestion. It is also only a suggestion when the misspelling is written
+more often than the name it would become: then the declaration is the likely
+typo.
+
+A syntax error is repaired as Burke and Fisher do (TOPLAS 1987): each
+single-token repair the grammar allows at the error (inserting a word or
+symbol it expects there, or replacing a misspelled word by one it expects)
+is tried, and kept only if the text then has fewer syntax errors and none
+left on that line. When exactly one repair works, it is machine-applicable:
+
+```text
+pump.tuml:30:26: error: expected "becomes", found "Running"
+  fix: insert "becomes" (qed fix applies it)
+```
+
+The [fault-injection benchmark](../benchmarks/faults.md) measures these
+fixes: they restore 88% of models with one injected fault, and none to a
+different valid model.
 
 Unknown names are about half of all build errors, and about three quarters
 of them are typos (Seo et al., ICSE 2014), so these fixes save most repair

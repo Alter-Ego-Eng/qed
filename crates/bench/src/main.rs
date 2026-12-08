@@ -99,15 +99,69 @@ fn qed() -> PathBuf {
     std::env::var_os("QED").map_or_else(|| "target/debug/qed".into(), PathBuf::from)
 }
 
+mod faults;
+
+/// `qed-bench faults [--seed N] [--per N] [--out FILE]`: the fault-injection
+/// benchmark over `model/domain/*.tuml` (no LLM).
+fn faults_cmd(args: &[&str]) -> Result<()> {
+    let (mut seed, mut per, mut out) = (1u64, 40usize, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--seed" => seed = it.next().ok_or("--seed N")?.parse()?,
+            "--per" => per = it.next().ok_or("--per N")?.parse()?,
+            "--out" => out = Some(*it.next().ok_or("--out FILE")?),
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    let mut models = Vec::new();
+    let mut paths: Vec<_> = std::fs::read_dir("model/domain")?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "tuml"))
+        .collect();
+    paths.sort();
+    for p in paths {
+        models.push((p.display().to_string(), std::fs::read_to_string(&p)?));
+    }
+    let mut results = faults::run(&models, seed, per, &[1, 2, 3, 5]);
+    // The summary pretty-printed; the samples one per line (small diffs).
+    let samples = results["samples"].take();
+    results["samples"] = Value::Array(Vec::new());
+    let head = serde_json::to_string_pretty(&results)?;
+    let lines: Vec<String> = samples
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(serde_json::to_string)
+        .collect::<std::result::Result<_, _>>()?;
+    let text = format!(
+        "{}\n",
+        head.replace(
+            "\"samples\": []",
+            &format!("\"samples\": [\n    {}\n  ]", lines.join(",\n    "))
+        )
+    );
+    match out {
+        Some(f) => std::fs::write(f, &text)?,
+        None => print!("{text}"),
+    }
+    for row in results["summary"].as_array().into_iter().flatten() {
+        eprintln!("{row}");
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let r = match args.as_slice() {
         ["run", suite, rest @ ..] => run(suite, rest),
         ["report", files @ ..] if !files.is_empty() => report(files),
+        ["faults", rest @ ..] => faults_cmd(rest),
         _ => Err(
             "usage: qed-bench run SUITE.toml --source replay|command:CMD [--runs N] \
-                  [--rounds K] --out RESULTS.json\n       qed-bench report RESULTS.json..."
+                  [--rounds K] --out RESULTS.json\n       qed-bench report RESULTS.json...\n       \
+                  qed-bench faults [--seed N] [--per N] [--out FILE]"
                 .into(),
         ),
     };

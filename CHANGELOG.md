@@ -20,6 +20,17 @@ versions follow [Semantic Versioning](https://semver.org/).
   `apply` tool and the change loop apply them and say so (the transcript
   records `corrected`); `qed check`, `qed apply` and the language server
   show the fixes with each problem.
+- Syntax repair (Burke–Fisher): each single-token repair the grammar allows
+  at an error is tried and kept if the declaration then parses; exactly one
+  is applied automatically. The parser recovers per transition and per
+  attribute; names are resolved even where another declaration has a syntax
+  error (names in the skipped lines are not reported).
+- `qed-bench faults`: a fault-injection benchmark without LLM (misspelled
+  names and dropped keywords in the example models; an oracle repairer).
+  With five faults, rounds fall from 5.0 (first problem only) to 1.44 (all at
+  once) and 1.02 after `qed fix`; `qed fix` restores 88% of single-fault
+  models and never makes a wrong fix. Results in
+  `docs/benchmarks/results/faults.json`, reproduced in CI.
 - Library operations (step 11c): an operation with a body of cases
   (`Operation NAME ... gives T:` then `- VALUE if CONDITION`, `- refuses
   if CONDITION`, `- VALUE otherwise`), the first whose condition holds

@@ -55,6 +55,10 @@ jobs:
           cargo build -p qed-bench
           target/debug/qed-bench run bench/suite.toml --source replay --out "$RUNNER_TEMP/replay.json"
           diff docs/benchmarks/results/replay.json "$RUNNER_TEMP/replay.json"
+      - name: The fault-injection benchmark reproduces its results
+        run: |
+          target/debug/qed-bench faults --per 40 --out "$RUNNER_TEMP/faults.json"
+          diff docs/benchmarks/results/faults.json "$RUNNER_TEMP/faults.json"
       - name: Exported grammars accept every model, patch and example
         run: |
           python3 -m pip install --quiet lark==1.2.2

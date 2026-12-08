@@ -36,6 +36,9 @@ pub struct Error {
     /// spelling fixes).
     pub unknown: Option<String>,
     pub candidates: Vec<String>,
+    /// For a syntax error the parser recovered from: the lines it skipped
+    /// (first, and the one where it resumed, excluded).
+    pub skipped: Option<(u32, u32)>,
 }
 
 impl Error {
@@ -46,6 +49,7 @@ impl Error {
             expected: Vec::new(),
             unknown: None,
             candidates: Vec::new(),
+            skipped: None,
         }
     }
 
@@ -93,6 +97,15 @@ pub fn problems(text: &str) -> Vec<Error> {
             resolve::resolve_all(&doc).err().unwrap_or_default()
         }
         (_, errors) => errors,
+    }
+}
+
+/// The syntax errors of a model or patch text (none for a name problem).
+pub(crate) fn syntax_problems(text: &str, patch: bool) -> Vec<Error> {
+    match lexer::tokenize_in(text, patch) {
+        Ok(t) if patch => syntax::parse_patch_recovering(&t).1,
+        Ok(t) => syntax::parse_recovering(&t).1,
+        Err(e) => vec![e],
     }
 }
 
@@ -171,8 +184,10 @@ pub fn apply_located(model_text: &str, patch_text: &str) -> Result<(Model, Sourc
     Ok((resolve::resolve(&doc)?, locate::positions(&doc)))
 }
 
-/// Parse `.tuml` text with every problem at once: all syntax errors, or, if
-/// there is none, every name that does not resolve (in source order).
+/// Parse `.tuml` text with every problem at once, in source order: every
+/// syntax error, and every name that does not resolve in the declarations
+/// that parse (a name that a declaration with a syntax error may declare is
+/// not reported: that error is the root cause).
 pub fn parse_all(text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
     let tokens = lexer::tokenize(text).map_err(|e| vec![e])?;
     match syntax::parse_recovering(&tokens) {
@@ -180,28 +195,97 @@ pub fn parse_all(text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
             let model = resolve::resolve_all(&doc)?;
             Ok((model, locate::positions(&doc)))
         }
-        (_, errors) => Err(errors),
+        (Some(doc), errors) => Err(with_names(errors, &doc, text, None)),
+        (None, errors) => Err(errors),
     }
 }
 
-/// Apply a patch with every problem at once: the patch's syntax errors; or
-/// else the operations that do not apply (each skipped); or else every name
-/// of the result that does not resolve. Problems in the patch have
-/// `pos.patch` set; the model's own syntax errors come first.
+/// Syntax errors, and the name problems of the declarations that parse,
+/// except names written in a declaration (or patch operation) that did not
+/// parse.
+fn with_names(
+    mut errors: Vec<Error>,
+    doc: &syntax::Document,
+    model_text: &str,
+    patch_text: Option<&str>,
+) -> Vec<Error> {
+    let skipped: Vec<String> = errors
+        .iter()
+        .map(|e| {
+            let text = if e.pos.patch {
+                patch_text.unwrap_or("")
+            } else {
+                model_text
+            };
+            match e.skipped {
+                Some((from, to)) => text
+                    .lines()
+                    .enumerate()
+                    .filter(|(i, _)| (from..to).contains(&(*i as u32 + 1)))
+                    .map(|(_, l)| l)
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                None => span(text, e.pos.line),
+            }
+        })
+        .collect();
+    if let Err(names) = resolve::resolve_all(doc) {
+        errors.extend(names.into_iter().filter(|n| {
+            n.unknown
+                .as_deref()
+                .is_some_and(|u| !skipped.iter().any(|s| has_word(s, u)))
+        }));
+    }
+    errors.sort_by_key(|e| e.pos);
+    errors
+}
+
+/// The text of the declaration (or patch operation) around a line: from the
+/// last line at or before it that starts at column 1 to the next one.
+fn span(text: &str, line: u32) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let starts = |l: &str| l.starts_with(|c: char| c.is_alphabetic());
+    let at = (line.max(1) as usize - 1).min(lines.len().saturating_sub(1));
+    let from = (0..=at).rev().find(|&i| starts(lines[i])).unwrap_or(0);
+    let to = (at + 1..lines.len())
+        .find(|&i| starts(lines[i]))
+        .unwrap_or(lines.len());
+    lines.get(from..to).unwrap_or(&[]).join("\n")
+}
+
+/// `word` (one or more words) occurs in `text` on word boundaries.
+fn has_word(text: &str, word: &str) -> bool {
+    let b = text.as_bytes();
+    text.match_indices(word).any(|(i, _)| {
+        let e = i + word.len();
+        (i == 0 || !b[i - 1].is_ascii_alphanumeric())
+            && (e == b.len() || !b[e].is_ascii_alphanumeric())
+    })
+}
+
+/// Apply a patch with every problem at once: the syntax errors of the model
+/// and the patch; the operations that do not apply (each skipped); and every
+/// name of the result that does not resolve (except names written where a
+/// syntax error is). Problems in the patch have `pos.patch` set.
 pub fn apply_all(model_text: &str, patch_text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
     let doc = match syntax::parse_recovering(&lexer::tokenize(model_text).map_err(|e| vec![e])?) {
         (Some(doc), errors) if errors.is_empty() => doc,
         (_, errors) => return Err(errors),
     };
-    let patch = match syntax::parse_patch_recovering(
-        &lexer::tokenize_in(patch_text, true).map_err(|e| vec![e])?,
-    ) {
-        (Some(patch), errors) if errors.is_empty() => patch,
-        (_, errors) => return Err(errors),
+    let (patch, syntax_errors) =
+        syntax::parse_patch_recovering(&lexer::tokenize_in(patch_text, true).map_err(|e| vec![e])?);
+    let Some(patch) = patch else {
+        return Err(syntax_errors);
     };
-    let (doc, errors) = patch::apply_all(doc, &patch);
-    if !errors.is_empty() {
-        return Err(errors);
+    let (doc, op_errors) = patch::apply_all(doc, &patch);
+    if !syntax_errors.is_empty() {
+        let mut all = with_names(syntax_errors, &doc, model_text, Some(patch_text));
+        all.extend(op_errors);
+        all.sort_by_key(|e| e.pos);
+        return Err(all);
+    }
+    if !op_errors.is_empty() {
+        return Err(op_errors);
     }
     let model = resolve::resolve_all(&doc)?;
     Ok((model, locate::positions(&doc)))

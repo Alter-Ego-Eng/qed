@@ -187,8 +187,11 @@ impl Reading<'_> {
             .to_string()
     }
 
-    fn fixes(e: &tuml::Error) -> Vec<Fix> {
-        fix::fixes(e)
+    fn fixes(&self, e: &tuml::Error) -> Vec<Fix> {
+        match (e.pos.patch, self.patch) {
+            (true, Some((_, patch))) => fix::fixes_with(patch, self.model.1, e),
+            _ => fix::fixes_in(self.model.1, e),
+        }
     }
 
     fn fix_note(f: &Fix) -> String {
@@ -208,7 +211,7 @@ impl Reading<'_> {
                 e.pos.column,
                 e.message
             );
-            for f in Self::fixes(e) {
+            for f in self.fixes(e) {
                 out += &format!("  fix: {}\n", Self::fix_note(&f));
             }
         }
@@ -226,7 +229,7 @@ impl Reading<'_> {
                         "severity": "error",
                         "message": e.message,
                         "location": {"file": self.file(e).0, "line": e.pos.line, "column": e.pos.column},
-                        "fixes": Self::fixes(e).iter().map(|f| json!({
+                        "fixes": self.fixes(e).iter().map(|f| json!({
                             "title": f.title,
                             "automatic": f.applicability == Applicability::MachineApplicable,
                             "edit": {"line": f.pos.line, "column": f.pos.column, "length": f.len, "text": f.text},
@@ -253,7 +256,7 @@ impl Reading<'_> {
                 e.pos.column,
                 e.message.trim_end_matches('.')
             );
-            let fixes = Self::fixes(e);
+            let fixes = self.fixes(e);
             if !fixes.is_empty() {
                 out += "\n**Fix:** ";
                 out += &fixes
@@ -281,7 +284,7 @@ impl Reading<'_> {
                 e.pos.column,
                 e.message.trim_end_matches('.')
             );
-            let fixes: Vec<String> = Self::fixes(e).iter().map(|f| f.title.clone()).collect();
+            let fixes: Vec<String> = self.fixes(e).iter().map(|f| f.title.clone()).collect();
             if !fixes.is_empty() {
                 l += &format!(" Fix: {}.", fixes.join("; or "));
             }

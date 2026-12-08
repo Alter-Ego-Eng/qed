@@ -100,6 +100,101 @@ pub fn fixes(e: &Error) -> Vec<Fix> {
     out
 }
 
+/// How often `name` is written in `text`, on word boundaries.
+fn occurrences(text: &str, name: &str) -> usize {
+    let b = text.as_bytes();
+    text.match_indices(name)
+        .filter(|(i, _)| {
+            let e = i + name.len();
+            (*i == 0 || !b[i - 1].is_ascii_alphanumeric())
+                && (e == b.len() || !b[e].is_ascii_alphanumeric())
+        })
+        .count()
+}
+
+/// The word an error found, from its message (`found "word"`).
+fn found_word(e: &Error) -> Option<&str> {
+    let rest = e.message.split("found \"").nth(1)?;
+    let w = rest.split('"').next()?;
+    w.chars().all(char::is_alphanumeric).then_some(w)
+}
+
+/// The fixes of a problem in `text` (the model, or the patch when
+/// `e.pos.patch`). A syntax error is repaired as Burke and Fisher do
+/// (TOPLAS 1987): each single-token repair the grammar allows at the error
+/// (inserting a word or symbol it expects, or replacing a misspelled word
+/// with one it expects) is tried, and kept only if the text then has fewer
+/// syntax errors and none left on that line. Exactly one such repair is
+/// machine-applicable.
+pub fn fixes_in(text: &str, e: &Error) -> Vec<Fix> {
+    fixes_with(text, "", e)
+}
+
+/// `fixes_in`, where names may also be written in `other` (the model, for a
+/// problem in a patch).
+pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
+    if let Some(name) = &e.unknown {
+        let mut out = fixes(e);
+        // When the name as written is used more often than the name it would
+        // become, the declaration is the likely misspelling: suggest only.
+        if let Some(first) = out.first_mut()
+            && first.applicability == Applicability::MachineApplicable
+            && occurrences(text, name) + occurrences(other, name)
+                > occurrences(text, &first.text) + occurrences(other, &first.text)
+        {
+            first.applicability = Applicability::MaybeIncorrect;
+        }
+        return out;
+    }
+    if e.expected.is_empty() {
+        return fixes(e);
+    }
+    let patch = e.pos.patch;
+    let before = super::syntax_problems(text, patch).len();
+    let mut tries: Vec<Fix> = Vec::new();
+    for x in &e.expected {
+        let t = match x {
+            Expected::Word(w) => w.clone(),
+            Expected::Symbol(s) => (*s).to_string(),
+            _ => continue,
+        };
+        tries.push(Fix {
+            title: format!("insert \"{t}\""),
+            pos: e.pos,
+            len: 0,
+            text: t.clone(),
+            applicability: Applicability::MaybeIncorrect,
+        });
+        if let (Some(found), Expected::Word(w)) = (found_word(e), x)
+            && distance(found, w) <= 2
+            && found != w
+        {
+            tries.push(Fix {
+                title: format!("change \"{found}\" to \"{w}\""),
+                pos: e.pos,
+                len: found.chars().count() as u32,
+                text: w.clone(),
+                applicability: Applicability::MaybeIncorrect,
+            });
+        }
+    }
+    let mut good: Vec<Fix> = tries
+        .into_iter()
+        .filter(|f| {
+            let (t, used) = apply(text, std::slice::from_ref(f), patch);
+            if used.is_empty() {
+                return false;
+            }
+            let after = super::syntax_problems(&t, patch);
+            after.len() < before && after.iter().all(|a| a.pos.line != e.pos.line)
+        })
+        .collect();
+    if let [only] = good.as_mut_slice() {
+        only.applicability = Applicability::MachineApplicable;
+    }
+    good
+}
+
 /// Apply fixes to a text (those whose `pos.patch` is `patch`). Overlapping
 /// fixes after the first are left out. Returns the new text and the fixes
 /// applied.
@@ -123,9 +218,15 @@ pub fn apply(text: &str, fixes: &[Fix], patch: bool) -> (String, Vec<Fix>) {
             continue;
         };
         let chars: Vec<char> = line.chars().collect();
-        let start = (f.pos.column.saturating_sub(1) as usize).min(chars.len());
-        let end = (start + f.len as usize).min(chars.len());
+        let mut start = (f.pos.column.saturating_sub(1) as usize).min(chars.len());
         let mut text = f.text.clone();
+        // An inserted symbol goes right after the previous word.
+        if f.len == 0 && !text.chars().all(char::is_alphanumeric) {
+            while start > 0 && chars[start - 1] == ' ' {
+                start -= 1;
+            }
+        }
+        let end = (start + f.len as usize).min(chars.len());
         // An inserted word is separated from its neighbours by spaces.
         if f.len == 0 && text.chars().all(char::is_alphanumeric) {
             if start > 0 && !chars[start - 1].is_whitespace() {
@@ -148,6 +249,7 @@ pub fn apply(text: &str, fixes: &[Fix], patch: bool) -> (String, Vec<Fix>) {
 pub fn auto_model(text: &str) -> (String, Vec<Fix>) {
     auto(
         text,
+        "",
         |t| super::parse_all(t).err().unwrap_or_default(),
         false,
     )
@@ -158,18 +260,25 @@ pub fn auto_model(text: &str) -> (String, Vec<Fix>) {
 pub fn auto_patch(model_text: &str, patch_text: &str) -> (String, Vec<Fix>) {
     auto(
         patch_text,
+        model_text,
         |p| super::apply_all(model_text, p).err().unwrap_or_default(),
         true,
     )
 }
 
-fn auto(text: &str, problems: impl Fn(&str) -> Vec<Error>, patch: bool) -> (String, Vec<Fix>) {
+fn auto(
+    text: &str,
+    other: &str,
+    problems: impl Fn(&str) -> Vec<Error>,
+    patch: bool,
+) -> (String, Vec<Fix>) {
     let mut text = text.to_string();
     let mut applied = Vec::new();
     for _ in 0..4 {
         let sure: Vec<Fix> = problems(&text)
             .iter()
-            .filter_map(|e| fixes(e).into_iter().next())
+            .filter(|e| e.pos.patch == patch)
+            .filter_map(|e| fixes_with(&text, other, e).into_iter().next())
             .filter(|f| f.applicability == Applicability::MachineApplicable && f.pos.patch == patch)
             .collect();
         if sure.is_empty() {
