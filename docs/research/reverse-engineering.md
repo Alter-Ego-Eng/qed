@@ -270,7 +270,7 @@ Status key: **OF** = opened (full text); **OA-page** = opened (abstract or landi
 
 ## Sources to obtain (paywalled)
 
-**Update, 2026-12-08:** all the high-priority items below are now held locally, except Xiong et al. (ASE 2007) and the Tomte papers. The current list of what is missing is [`notes/wanted.md`](notes/wanted.md); what is held is in [`library.md`](library.md).
+**Update, 2026-12-08:** most items below are now held locally. Still missing: the Tomte papers, Walkinshaw et al. (STVR 2008), Howar and Steffen (2018), Lee and Yannakakis, Black Box Checking (only its first page), Tretmans, GK-tail, Somé and Lethbridge, and among the low-priority items Schürr, the TSE reflexion paper, Sneed and Erdos, CBMC (TACAS 2004; the 2006 user manual is held), *Pattern Hatching*, ISO/IEC 19506 and the historical extraction papers other than Bandera. The current list of what is missing is [`notes/wanted.md`](notes/wanted.md); what is held is in [`library.md`](library.md).
 
 Checked against `docs/research/library.md` and `docs/research/notes/wanted.md`. None of the items below is already held. SiLift (ASE 2011) was read in full in the earlier research and is excluded. Items with an author copy already found are not listed: MoDisco (HAL), Hettel et al. (QUT), Smeenk et al. and Schuts et al. (Radboud), MINT (White Rose), Cosentino et al. and Hainaut (core.ac.uk/Namur), the lens, delta-lens, least-change and Benchmarx papers, and the 2022 sync-regions paper. Fetch those for free first. Keep everything in the git-ignored `downloads/` folder.
 

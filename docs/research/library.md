@@ -5,7 +5,7 @@ Standards, books and papers that maintainers keep locally (in the git-ignored
 **The files are never committed**; this page lists the references so that
 anyone can obtain them. What qed takes from them is in the [topic notes](README.md).
 
-## Standards (free from OMG)
+## Standards
 
 | Reference | Link |
 | --- | --- |
@@ -16,6 +16,8 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | OMG, *UML Profile for MARTE*, v1.3, formal/24-06-03, June 2024 | https://www.omg.org/spec/MARTE/ |
 | OMG, *Systems Modeling Language (SysML)*, v2.0, Part 1: Language Specification, formal/26-03-02, March 2026 | https://www.omg.org/spec/SysML/ |
 | OMG, *SysML* v2.0, Part 2: SysML v1 to SysML v2 Transformation, formal/26-03-03, March 2026 | https://www.omg.org/spec/SysML/ |
+| IEC 60812:2018, *Failure modes and effects analysis (FMEA and FMECA)*, as UNE-EN IEC 60812:2018 (English text) | Not free (IEC/national bodies) |
+| American Bureau of Shipping, *Guidance Notes on Failure Mode and Effects Analysis (FMEA) for Classification*, 2015 (updated 2018) | Free from ABS |
 
 ## Books
 
@@ -33,6 +35,8 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | M. Broy, B. Jonsson, J.-P. Katoen, M. Leucker, A. Pretschner (eds.), *Model-Based Testing of Reactive Systems: Advanced Lectures*, LNCS 3472, Springer, 2005 | Conformance test suites (W, Wp, UIO, ADS), ioco, automata learning: step 18c |
 | D. Lo, S.-C. Khoo, J. Han, C. Liu (eds.), *Mining Software Specifications: Methodologies and Applications*, CRC Press, 2011 | Specification mining (automata, rules, invariants): step 18b |
 | H. Balzert, *Lehrbuch der Softwaretechnik: Basiskonzepte und Requirements Engineering*, 3rd ed., Spektrum, 2009 (German) | Requirements engineering textbook |
+| C. de la Higuera, *Grammatical Inference: Learning Automata and Grammars*, Cambridge University Press, 2010 | Passive learning (RPNI, EDSM, k-tails): step 18b |
+| J. Vlissides, J. Coplien, N. Kerth (eds.), *Pattern Languages of Program Design 2*, Addison-Wesley, 1996 | Pattern catalogue (not *Pattern Hatching*) |
 
 ## Papers
 
@@ -114,6 +118,7 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | A. Salmon, K. Hammer et al., "Debugging Without Error Messages", 2025 | https://arxiv.org/abs/2501.05706 |
 | M. Sulír, J. Porubän, S. Chodarev, "Local Software Buildability across Java Versions (Registered Report)", 2024 | https://arxiv.org/abs/2408.11544 |
 | N. Meng, *Empirical Studies on Bugs*, lecture slides, Virginia Tech, 2016 | |
+| M. Le-Anh, C. C. Le, T. N. Nguyen et al., "Enhancing Program Repair with Specification Guidance and Intermediate Behavioral Signals", 2026 | https://arxiv.org/abs/2604.11770 |
 
 ### Reverse engineering and round trip (step 18)
 
@@ -136,6 +141,40 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | A. Pnueli, M. Siegel, E. Singerman, "Translation Validation", TACAS 1998, LNCS 1384 | https://doi.org/10.1007/BFb0054170 |
 | L. Zuck, A. Pnueli, Y. Fang, B. Goldberg, "Translation and Run-Time Validation of Optimized Code", ENTCS 70(4), 2002 | https://doi.org/10.1016/S1571-0661(04)80584-X |
 | L. Zuck et al., "Translation and Run-Time Validation of Loop Transformations", Formal Methods in System Design 27, 2005 | |
+| G. Ammons, R. Bodík, J. R. Larus, "Mining Specifications", POPL 2002 | |
+| J. Yang, D. Evans, D. Bhardwaj, T. Bhat, M. Das, "Perracotta: Mining Temporal API Rules from Imperfect Traces", ICSE 2006 (with slides by T. Xia, 2006) | |
+| G. Reger, H. Barringer, D. Rydeheard, "Automata-based Pattern Mining from Imperfect Traces", ACM SIGSOFT SEN, 2015 | Manchester Research Explorer |
+| J. C. Corbett et al., "Bandera: Extracting Finite-state Models from Java Source Code", ICSE 2000 | |
+| G. C. Murphy, D. Notkin, K. Sullivan, "Software Reflexion Models: Bridging the Gap between Source and High-Level Models", FSE 1995 | |
+| I. Pashov, M. Riebisch, "Using Feature Modeling for Program Comprehension and Software Architecture Recovery", ECBS 2004 | |
+| N. Walkinshaw, K. Bogdanov, M. Holcombe, "Identifying State Transitions and their Functions in Source Code" (year to confirm, about 2006) | |
+| N. Walkinshaw, K. Bogdanov, "Automated Comparison of State-Based Software Models in Terms of Their Language and Structure", ACM TOSEM 22(2), 2013 | https://doi.org/10.1145/2430545.2430549 |
+| O. O. Adesina, T. C. Lethbridge, S. S. Somé et al., "Improving Formal Analysis of State Machines with Particular Emphasis on And-Cross Transitions", accepted manuscript, 2017 | |
+| A. J. Mooij, J. Ketema, S. Klusener, M. Schuts, "Reducing Code Complexity through Code Refactoring and Model-Based Rejuvenation", 2020 | |
+| H. A. Siala, K. Lano, "Leveraging LLMs for Abstracting UML and OCL Representations from Java and Python Programs", JSS preprint (year to confirm, about 2025) | |
+| M. Latreche et al. (BNP Paribas), "LLM-Assisted Retro-Documentation for Legacy COBOL Applications in Banking", ACM | https://doi.org/10.1145/3786170.3788390 |
+| D. Angluin, "Learning Regular Sets from Queries and Counterexamples", Information and Computation 75, 1987 | |
+| M. Isberner, F. Howar, B. Steffen, "The TTT Algorithm: A Redundancy-Free Approach to Active Automata Learning", RV 2014 | |
+| M. Isberner, F. Howar, B. Steffen, "Learning register automata: from languages to program structures", Machine Learning, 2014 | https://doi.org/10.1007/s10994-013-5419-7 |
+| S. Cassel et al., "A succinct canonical register automaton model", JLAMP 84, 2015 | |
+| B. K. Aichernig, M. Tappler, "Probabilistic black-box reachability checking (extended version)", Formal Methods in System Design 54, 2019 | https://doi.org/10.1007/s10703-019-00333-0 |
+| J. Moerman, *Nominal Techniques and Black Box Testing for Automata Learning*, PhD thesis, Radboud University, 2019 | |
+| M. Tappler, *Learning-Based Testing in Networked Environments in the Presence of Timed and Stochastic Behaviour*, PhD thesis, TU Graz, 2019 | |
+| T. S. Chow, "Testing Software Design Modeled by Finite-State Machines", IEEE TSE 4(3), 1978 | |
+| S. Fujiwara, G. v. Bochmann, F. Khendek, M. Amalou, A. Ghedamsi, "Test selection based on finite state models", IEEE TSE, 1991 | |
+| C. de la Higuera, *Grammatical inference*, slides, PASCAL bootcamp, Marseille | |
+| Y. Xiong, D. Liu, Z. Hu, H. Zhao, M. Takeichi, H. Mei, "Towards Automatic Model Synchronization from Model Transformations", ASE 2007 | |
+| P. Stevens, "Bidirectional model transformations in QVT: semantic issues and open questions", SoSyM 9, 2010 | https://doi.org/10.1007/s10270-008-0109-9 |
+| H.-S. Ko, T. Zan, Z. Hu, "BiGUL: A Formally Verified Core Language for Putback-Based Bidirectional Programming", PEPM 2016 | |
+| E. Kindler, R. Wagner, *Triple Graph Grammars: Concepts, Extensions, Implementations, and Application Scenarios*, tech. report tr-ri-07-284, University of Paderborn, 2007 | |
+| J. Greenyer, E. Kindler, "Comparing relational model transformation technologies: implementing QVT with Triple Graph Grammars", SoSyM 9, 2010 | https://doi.org/10.1007/s10270-009-0121-8 |
+| H. Ehrig, F. Hermann et al., "Propagation of constraints along model transformations using triple graph grammars and borrowed context", JVLC 24, 2013 | |
+| F. Hermann, H. Ehrig, F. Orejas et al., "Formal analysis of model transformations based on triple graph grammars", MSCS 24(4), 2014 | https://doi.org/10.1017/S0960129512000370 |
+| H. Giese, S. Hildebrandt, L. Lambers, "Bridging the gap between formal semantics and implementation of triple graph grammars", SoSyM 13, 2014 | https://doi.org/10.1007/s10270-012-0247-y |
+| F. Hermann, H. Ehrig, F. Orejas, K. Czarnecki et al., "Model synchronization based on triple graph grammars: correctness, completeness and invertibility", SoSyM 14, 2015 | https://doi.org/10.1007/s10270-012-0309-1 |
+| L. Fritsche, J. Kosiol, A. Schürr et al., "Avoiding unnecessary information loss: correct and efficient model synchronization based on triple graph grammars", STTT, 2020 | https://doi.org/10.1007/s10009-020-00588-7 |
+| G. C. Necula, "Translation Validation for an Optimizing Compiler", PLDI 2000 | |
+| E. Clarke, D. Kroening, *ANSI-C Bounded Model Checker User Manual*, CMU, 2006 | |
 
 ### Benchmarks and spec-driven tools (step 16)
 
