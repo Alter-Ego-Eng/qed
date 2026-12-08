@@ -14,13 +14,21 @@ qed change model/domain/pump.tuml \
 Each round:
 
 1. The source proposes a whole patch, written against the unchanged model.
-2. qed parses it with the patch grammar and applies it. A patch that does not
-   follow the grammar, or names something the model does not have, is
-   **invalid**: the source is told where and why.
-3. The Lean gate checks the patched model. If it refuses it, the source gets
+2. qed corrects what has only one plausible correction: a misspelled name
+   whose nearest name of the right kind is unique (`Runing` → `Running`,
+   `the rat` → `the rate`). The corrected patch is the one checked; the
+   corrections are recorded in the transcript and told to the source with
+   any other feedback.
+3. qed parses the patch with the patch grammar and applies it. A patch that
+   does not follow the grammar, or names something the model does not have,
+   is **invalid**: the source is told every problem at once, one line each,
+   with its fixes. The parser resumes at the next `Add`, `Replace` or
+   `Remove`; each operation that does not apply is skipped and reported; a
+   name used where a skipped element was meant is not reported again.
+4. The Lean gate checks the patched model. If it refuses it, the source gets
    the gate's report in Markdown: every error at once, each with its rule, the
    offending line quoted, and how to fix it.
-4. A patch that passes ends the loop; the model is written in canonical form.
+5. A patch that passes ends the loop; the model is written in canonical form.
 
 After `--rounds N` refused proposals (3 by default), qed stops, the model is
 unchanged, and the exit status is 1.
@@ -73,8 +81,8 @@ the source at a proxy. qed can be built without HTTPS:
 
 `--transcript FILE.json` records the session: the model, the change, the
 source, whether a patch passed, and for each round the patch, the outcome
-(`accepted`, `invalid`, `rejected`), the gate rules broken, the feedback, and
-the tokens used. It contains no times, so a replayed session gives the same
+(`accepted`, `invalid`, `rejected`), the gate rules broken, the feedback, the
+corrections qed made, and the tokens used. It contains no times, so a replayed session gives the same
 bytes.
 
 `model/sessions/` holds recorded sessions. `scripts/check-sessions.sh` replays

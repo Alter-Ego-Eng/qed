@@ -2,7 +2,8 @@
 //! `file:line:column`), JSON, or Markdown with the offending source line.
 
 use qed_model::ir::{Diagnostic, Severity};
-use qed_model::tuml::SourceMap;
+use qed_model::tuml::fix::{self, Applicability, Fix};
+use qed_model::tuml::{self, SourceMap};
 use serde_json::{Value, json};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +159,157 @@ pub fn markdown(diagnostics: &[Diagnostic], locations: &[Option<Location>]) -> S
         }
     }
     out
+}
+
+/// Problems found while reading a model or a patch (syntax, names, patch
+/// operations), each with its fixes: `files` are the model's and the
+/// patch's file names and texts.
+pub struct Reading<'a> {
+    pub problems: &'a [tuml::Error],
+    pub model: (&'a str, &'a str),
+    pub patch: Option<(&'a str, &'a str)>,
+}
+
+impl Reading<'_> {
+    fn file(&self, e: &tuml::Error) -> (&str, &str) {
+        match (e.pos.patch, self.patch) {
+            (true, Some(p)) => p,
+            _ => self.model,
+        }
+    }
+
+    fn line(&self, e: &tuml::Error) -> String {
+        self.file(e)
+            .1
+            .lines()
+            .nth(e.pos.line.saturating_sub(1) as usize)
+            .unwrap_or("")
+            .to_string()
+    }
+
+    fn fixes(e: &tuml::Error) -> Vec<Fix> {
+        fix::fixes(e)
+    }
+
+    fn fix_note(f: &Fix) -> String {
+        match f.applicability {
+            Applicability::MachineApplicable => format!("{} (qed fix applies it)", f.title),
+            Applicability::MaybeIncorrect => f.title.clone(),
+        }
+    }
+
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for e in self.problems {
+            out += &format!(
+                "{}:{}:{}: error: {}\n",
+                self.file(e).0,
+                e.pos.line,
+                e.pos.column,
+                e.message
+            );
+            for f in Self::fixes(e) {
+                out += &format!("  fix: {}\n", Self::fix_note(&f));
+            }
+        }
+        out += &format!("{}\n", plural(self.problems.len(), "error"));
+        out
+    }
+
+    pub fn json(&self) -> Value {
+        Value::Array(
+            self.problems
+                .iter()
+                .map(|e| {
+                    json!({
+                        "rule": "Read",
+                        "severity": "error",
+                        "message": e.message,
+                        "location": {"file": self.file(e).0, "line": e.pos.line, "column": e.pos.column},
+                        "fixes": Self::fixes(e).iter().map(|f| json!({
+                            "title": f.title,
+                            "automatic": f.applicability == Applicability::MachineApplicable,
+                            "edit": {"line": f.pos.line, "column": f.pos.column, "length": f.len, "text": f.text},
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    pub fn markdown(&self) -> String {
+        let mut out = format!(
+            "# qed check: {} (the text does not read as a model or patch)\n",
+            plural(self.problems.len(), "error")
+        );
+        for (i, e) in self.problems.iter().enumerate() {
+            let line = self.line(e);
+            let fence = if line.contains("```") { "~~~" } else { "```" };
+            out += &format!(
+                "\n## {}. `{}`, line {}, column {}\n\n{fence}tuml\n{line}\n{fence}\n\n{}.\n",
+                i + 1,
+                self.file(e).0,
+                e.pos.line,
+                e.pos.column,
+                e.message.trim_end_matches('.')
+            );
+            let fixes = Self::fixes(e);
+            if !fixes.is_empty() {
+                out += "\n**Fix:** ";
+                out += &fixes
+                    .iter()
+                    .map(Self::fix_note)
+                    .collect::<Vec<_>>()
+                    .join("; or ");
+                out += ".\n";
+            }
+        }
+        out
+    }
+
+    /// For an LLM: one line per problem, with its fixes; nothing repeated.
+    pub fn feedback(&self) -> String {
+        let line = |e: &tuml::Error| {
+            let mut l = format!(
+                "{}, line {}, column {}: {}.",
+                if e.pos.patch && self.patch.is_some() {
+                    "the patch"
+                } else {
+                    self.model.0
+                },
+                e.pos.line,
+                e.pos.column,
+                e.message.trim_end_matches('.')
+            );
+            let fixes: Vec<String> = Self::fixes(e).iter().map(|f| f.title.clone()).collect();
+            if !fixes.is_empty() {
+                l += &format!(" Fix: {}.", fixes.join("; or "));
+            }
+            l
+        };
+        let head = "The patch does not follow the grammar or does not apply to the model";
+        match self.problems {
+            [one] => format!("{head}: {}\n", line(one)),
+            many => {
+                let mut out = format!("{head} ({} problems):\n", many.len());
+                for e in many {
+                    out += &format!("- {}\n", line(e));
+                }
+                out
+            }
+        }
+    }
+
+    pub fn render(&self, format: Format) -> String {
+        match format {
+            Format::Text => self.text(),
+            Format::Json => format!(
+                "{}\n",
+                serde_json::to_string_pretty(&self.json()).expect("json")
+            ),
+            Format::Markdown => self.markdown(),
+        }
+    }
 }
 
 #[cfg(test)]

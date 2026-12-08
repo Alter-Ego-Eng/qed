@@ -307,6 +307,20 @@ pub fn parse_patch(tokens: &[Token]) -> Result<Patch, Error> {
     Parser::new(tokens, false).patch()
 }
 
+/// Parse a patch, recovering after an error in an operation: every error, in
+/// order, and the patch of the operations that parse (`None` when the header
+/// itself is wrong).
+pub fn parse_patch_recovering(tokens: &[Token]) -> (Option<Patch>, Vec<Error>) {
+    let mut p = Parser::new(tokens, true);
+    match p.patch() {
+        Ok(patch) => (Some(patch), p.errors),
+        Err(e) => {
+            p.errors.push(e);
+            (None, p.errors)
+        }
+    }
+}
+
 /// Parse a model, recovering after an error in a declaration: every error,
 /// in order, and the document of the declarations that parse (`None` when
 /// the header itself is wrong).
@@ -599,6 +613,21 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// Skip to the next patch operation: `Add`, `Replace` or `Remove` at the
+    /// start of a line, after the one that failed (which began at `begin`).
+    fn skip_operation(&mut self, begin: usize) {
+        while *self.peek() != Tok::Eof {
+            let t = &self.tokens[self.i];
+            if self.i > begin
+                && t.pos.column == 1
+                && matches!(&t.tok, Tok::Word(w) if ["Add", "Replace", "Remove"].contains(&w.as_str()))
+            {
+                break;
+            }
+            self.bump();
+        }
+    }
+
     fn version(&mut self, after: &Ident) -> Result<i64, Error> {
         match self.peek().clone() {
             Tok::Number(n) if !n.contains('.') => {
@@ -618,9 +647,20 @@ impl<'t> Parser<'t> {
         self.word("version")?;
         let version = self.version(&model)?;
         self.punct(Tok::Period)?;
-        let mut ops = vec![self.operation()?];
-        while !self.at(&Tok::Eof) {
-            ops.push(self.operation()?);
+        let mut ops = Vec::new();
+        loop {
+            let begin = self.i;
+            match self.operation() {
+                Ok(op) => ops.push(op),
+                Err(e) if self.recover => {
+                    self.errors.push(e);
+                    self.skip_operation(begin);
+                }
+                Err(e) => return Err(e),
+            }
+            if self.at(&Tok::Eof) {
+                break;
+            }
         }
         Ok(Patch {
             model,

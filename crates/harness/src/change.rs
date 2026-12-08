@@ -5,6 +5,11 @@
 //! the source tries again on the same, unchanged model, up to a number of
 //! rounds. The model file is written only when a patch passes.
 //!
+//! Before anything is reported, qed corrects what has only one plausible
+//! correction (a misspelled name with one nearest name of the right kind):
+//! the corrected patch is the one checked, and the corrections are recorded
+//! and told to the source, so it does not spend a round on them.
+//!
 //! The transcript (`--transcript FILE`) records each round: the patch, the
 //! outcome, the rules broken, the feedback, and the tokens an LLM used. Replayed
 //! from recorded patches (`--patches`), it is deterministic, and golden tests
@@ -130,6 +135,9 @@ struct Round {
     rules: Vec<String>,
     /// What the source was told (empty when accepted).
     feedback: String,
+    /// Corrections qed made to the patch before checking it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    corrected: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     usage: Option<Usage>,
 }
@@ -168,16 +176,22 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
             break;
         };
         let patch_name = format!("patch, round {round}");
-        let (outcome, rules, fb, model) = match tuml::apply_located(&model_text, &proposal.patch) {
-            Err(e) => {
-                let where_ = if e.pos.patch { "the patch" } else { model_file };
-                let fb = format!(
-                    "The patch does not follow the grammar or does not apply to the model: \
-                         {where_}, line {}, column {}: {}.\n",
-                    e.pos.line,
-                    e.pos.column,
-                    e.message.trim_end_matches('.')
-                );
+        let (patch, fixes) = tuml::fix::auto_patch(&model_text, &proposal.patch);
+        let corrected: Vec<String> = fixes
+            .iter()
+            .map(|f| format!("line {}: {}", f.pos.line, f.title))
+            .collect();
+        for c in &corrected {
+            eprintln!("qed: round {round}: corrected {c}");
+        }
+        let (outcome, rules, fb, model) = match tuml::apply_all(&model_text, &patch) {
+            Err(problems) => {
+                let r = report::Reading {
+                    problems: &problems,
+                    model: (model_file, &model_text),
+                    patch: Some((&patch_name, &patch)),
+                };
+                let fb = r.feedback();
                 (Outcome::Invalid, Vec::new(), fb, None)
             }
             Ok((model, map)) => {
@@ -191,7 +205,7 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
                 } else {
                     let sources = Sources {
                         model: Some((model_file, &model_text)),
-                        patch: Some((&patch_name, &proposal.patch)),
+                        patch: Some((&patch_name, &patch)),
                         map: Some(&map),
                     };
                     let locations: Vec<_> = diagnostics.iter().map(|d| sources.locate(d)).collect();
@@ -218,12 +232,22 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
                 u.output_tokens
             );
         }
+        // The source learns what qed corrected, with the rest.
+        let fb = if corrected.is_empty() || fb.is_empty() {
+            fb
+        } else {
+            format!(
+                "qed corrected: {}. Keep these corrections.\n\n{fb}",
+                corrected.join("; ")
+            )
+        };
         rounds.push(Round {
             round,
             patch: proposal.patch.clone(),
             outcome,
             rules,
             feedback: fb.clone(),
+            corrected,
             usage: proposal.usage,
         });
         if let Some(m) = model {

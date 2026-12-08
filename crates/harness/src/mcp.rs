@@ -49,7 +49,7 @@ fn tools() -> Value {
         },
         {
             "name": "apply",
-            "description": "Apply a patch to a model. The model file is rewritten only if the patch follows the grammar and the gate accepts the result; otherwise every problem is returned. dry_run returns the patched model without writing it.",
+            "description": "Apply a patch to a model. Misspelled names with one plausible correction are corrected first (and reported). The model file is rewritten only if the patch follows the grammar and the gate accepts the result; otherwise every problem is returned, with fixes. dry_run returns the patched model without writing it.",
             "inputSchema": {"type": "object", "required": ["model", "patch"], "properties": {
                 "model": path("the .tuml model to change"),
                 "patch": {"type": "string", "description": "the patch text, starting with `Patch for NAME, version N.`"},
@@ -180,7 +180,14 @@ fn call(name: &str, args: &Value) -> std::result::Result<(String, bool), String>
                     .ok_or("the argument \"patch\" is required")?,
             )
             .map_err(|e| e.to_string())?;
-            let mut a = vec!["apply", &model, patch.path(), "--format", "markdown"];
+            let mut a = vec![
+                "apply",
+                &model,
+                patch.path(),
+                "--fix",
+                "--format",
+                "markdown",
+            ];
             if flag("dry_run") {
                 a.push("--dry-run");
             }

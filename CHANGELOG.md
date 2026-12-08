@@ -6,6 +6,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- One pass (step 13, first part): every problem reading a model or a patch
+  at once, in source order: all syntax errors (a patch now resumes at the
+  next `Add`, `Replace` or `Remove`), each patch operation that does not
+  apply, and every name that does not resolve. A declaration, attribute,
+  case or transition with a problem is skipped and the rest read; uses of a
+  skipped element are not reported again. Before, only the first name
+  problem was reported.
+- Fixes with applicability (`qed_model::tuml::fix`): a misspelled name is
+  compared with the names of the right kind in scope; the nearest is applied
+  automatically when it is the only plausible one, otherwise suggested.
+  `qed fix MODEL [--patch PATCH] [--dry-run]`, `qed apply --fix`, the MCP
+  `apply` tool and the change loop apply them and say so (the transcript
+  records `corrected`); `qed check`, `qed apply` and the language server
+  show the fixes with each problem.
 - Library operations (step 11c): an operation with a body of cases
   (`Operation NAME ... gives T:` then `- VALUE if CONDITION`, `- refuses
   if CONDITION`, `- VALUE otherwise`), the first whose condition holds

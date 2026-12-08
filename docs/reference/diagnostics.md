@@ -1,10 +1,49 @@
 # Diagnostics
 
-## Parser errors
+## Reading problems
 
-`line L, column C: message`, for example
-`line 12, column 7: Order has no attribute "discount"`.
-The parser stops at the first error.
+Problems reading a model or a patch (syntax, names, patch operations) are
+reported all at once, in source order, as `file:line:column: error: message`,
+each followed by its fixes:
+
+```text
+pump.tuml:24:7: error: Pump has no attribute "delivred"
+  fix: change "delivred" to "delivered" (qed fix applies it)
+pump.tuml:29:105: error: unknown state Programed
+  fix: change "Programed" to "Programmed" (qed fix applies it)
+2 errors
+```
+
+- Syntax: every error; the parser resumes at the next declaration (in a
+  patch, at the next `Add`, `Replace` or `Remove` at the start of a line).
+- Names: when the text parses, every name that does not resolve. A
+  declaration, attribute, case or transition with a problem is skipped and the
+  rest read; a use of a skipped element (such as an effect setting an
+  attribute whose type is misspelled) is a follow-on problem and is not
+  reported: its root cause is.
+- Patch operations: each operation that does not apply to the model (removing
+  something it does not have, replacing an element that does not exist) is
+  skipped and reported.
+
+`--format json` gives each problem as `{"rule": "Read", "message", "location",
+"fixes": [{"title", "automatic", "edit": {"line", "column", "length", "text"}}]}`.
+
+### Fixes
+
+A misspelled name is compared with the names of the right kind in scope: the
+states of the machine for a state, the attributes of the class (with the
+event's parameters) for an attribute, the values of the enumerations, the
+types, the operations. Names within two edits (or a quarter of the name's
+length, for long names) are suggested, nearest first. When one name is
+nearest, and within two edits, the fix is **machine-applicable** (as rustc's
+applicability levels): `qed fix`, `qed apply --fix`, the MCP `apply` tool and
+the change loop apply it without asking, and say so. Otherwise it is a
+suggestion. Where the grammar allows only one word or symbol, inserting it is
+suggested.
+
+Unknown names are about half of all build errors, and about three quarters
+of them are typos (Seo et al., ICSE 2014), so these fixes save most repair
+rounds of this kind.
 
 ## Gate diagnostics
 

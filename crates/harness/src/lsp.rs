@@ -602,6 +602,17 @@ fn fixes(text: &str, e: &tuml::Error, model: Option<&Model>) -> Vec<Value> {
         return out;
     };
     let len = unknown.chars().count() as u32;
+    if e.unknown.is_some() {
+        // The reader knows the names in scope, of the right kind.
+        for f in tuml::fix::fixes(e).iter().filter(|f| f.len > 0) {
+            out.push(json!({
+                "title": format!("Change to \"{}\"", f.text),
+                "preferred": out.is_empty()
+                    && f.applicability == tuml::fix::Applicability::MachineApplicable,
+                "edit": at(f.len, f.text.clone()),
+            }));
+        }
+    }
     let mut near: Vec<(usize, &Element)> = all
         .iter()
         .filter(|el| kinds.contains(&el.kind))
@@ -614,7 +625,7 @@ fn fixes(text: &str, e: &tuml::Error, model: Option<&Model>) -> Vec<Value> {
         .collect();
     near.sort_by_key(|(d, el)| (*d, el.text.clone()));
     near.dedup_by(|a, b| a.1.text == b.1.text);
-    for (_, el) in near.iter().take(3) {
+    for (_, el) in near.iter().take(if e.unknown.is_some() { 0 } else { 3 }) {
         out.push(json!({
             "title": format!("Change to \"{}\"", el.text),
             "preferred": out.is_empty(),

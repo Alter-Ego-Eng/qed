@@ -10,60 +10,83 @@ use super::Error;
 use super::names::camel;
 use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TypeItem};
 
-pub fn apply(mut doc: Document, patch: &Patch) -> Result<Document, Error> {
+pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
+    let (doc, mut errors) = apply_all(doc, patch);
+    if errors.is_empty() {
+        Ok(doc)
+    } else {
+        Err(errors.remove(0))
+    }
+}
+
+/// Apply every operation that applies, and return the problems of the
+/// others (each is skipped), in the patch's order.
+pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
     if patch.model.text != doc.name.text {
-        return Err(Error::at(
+        let e = Error::at(
             patch.model.pos,
             format!(
                 "this patch is for model {}, but the model is {}",
                 patch.model.text, doc.name.text
             ),
-        ));
+        );
+        return (doc, vec![e]);
     }
     if patch.version != doc.version {
-        return Err(Error::at(
+        let e = Error::at(
             patch.model.pos,
             format!(
                 "this patch is for version {} of {}, but the model is at version {}",
                 patch.version, doc.name.text, doc.version
             ),
-        ));
+        );
+        return (doc, vec![e]);
     }
+    let mut errors = Vec::new();
+    let mut note = |r: Result<(), Error>| {
+        if let Err(e) = r {
+            errors.push(e);
+        }
+    };
     for op in &patch.ops {
         match op {
             Op::Add(decls) => {
                 for d in decls {
-                    add(&mut doc, d)?;
+                    note(add(&mut doc, d));
                 }
             }
             Op::Replace(decls) => {
                 for d in decls {
-                    replace(&mut doc, d)?;
+                    note(replace(&mut doc, d));
                 }
             }
-            Op::RemoveElement(name) => remove_element(&mut doc, name)?,
-            Op::RemoveOperation(name) => {
-                let i = find_operation(&doc, name).ok_or_else(|| no_operation(&doc, name))?;
-                doc.decls.remove(i);
-            }
+            Op::RemoveElement(name) => note(remove_element(&mut doc, name)),
+            Op::RemoveOperation(name) => match find_operation(&doc, name) {
+                Some(i) => {
+                    doc.decls.remove(i);
+                }
+                None => note(Err(no_operation(&doc, name))),
+            },
             Op::RemoveFromType { ty, items } => {
                 for item in items {
-                    remove_from_type(&mut doc, ty, item)?;
+                    note(remove_from_type(&mut doc, ty, item));
                 }
             }
             Op::RemoveFromMachine {
                 machine,
                 context,
                 items,
-            } => {
-                let idx = find_machine(&doc, machine, context)?;
-                for item in items {
-                    remove_from_machine(&mut doc.decls[idx], item)?;
+            } => match find_machine(&doc, machine, context) {
+                Ok(idx) => {
+                    for item in items {
+                        note(remove_from_machine(&mut doc.decls[idx], item));
+                    }
                 }
-            }
+                Err(e) => note(Err(e)),
+            },
         }
     }
-    Ok(doc)
+    (doc, errors)
 }
 
 fn words(name: &Name) -> String {

@@ -5,11 +5,12 @@
 //! Only what is needed to build a well-typed IR value is checked here; model
 //! well-formedness (reachability, typing of rules, …) is the Lean gate's job.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Error;
 use super::lexer::Pos;
-use super::names::{camel, is_valid_word};
+use super::names::{camel, is_valid_word, words};
 use super::syntax::{
     self, AttrDecl, BinOp, Decl, Document, Ident, LiteralDecl, Mult, Name, ParamDecl, TypeSpec,
 };
@@ -20,192 +21,250 @@ use crate::ir::{
     Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
 };
 
+/// Resolve a document; the first problem if any.
 pub fn resolve(doc: &Document) -> Result<Model, Error> {
+    resolve_all(doc).map_err(|mut errors| errors.remove(0))
+}
+
+/// Resolve a document and report every problem, in source order. A
+/// declaration, attribute, case or transition with a problem is skipped and
+/// the rest resolved; a reference to a skipped element is not reported again
+/// (its problem is the root cause).
+pub fn resolve_all(doc: &Document) -> Result<Model, Vec<Error>> {
     let mut r = Resolver::default();
-    r.declare_types(doc)?;
-    let mut model = Model {
-        ir_version: IR_VERSION,
-        name: doc.name.text.clone(),
-        version: doc.version,
-        description: doc.description.clone(),
-        enums: Vec::new(),
-        classes: Vec::new(),
-        associations: Vec::new(),
-        operations: Vec::new(),
-    };
-    // Enumerations and classes first, so rules and state machines can refer to them.
-    for decl in &doc.decls {
-        match decl {
-            Decl::Enum {
-                name,
-                literals,
-                description,
-            } => {
-                let mut e = r.enumeration(name, literals)?;
-                e.description = description.clone();
-                model.enums.push(e);
-            }
-            Decl::Class {
-                name,
-                is_abstract,
-                superclass,
-                attrs,
-                description,
-            } => {
-                let mut c = r.class(name, *is_abstract, superclass.as_ref(), attrs)?;
-                c.description = description.clone();
-                model.classes.push(c);
-            }
-            _ => {}
-        }
+    let model = r.run(doc);
+    let quiet = r.quiet.into_inner();
+    let mut errors: Vec<Error> = r
+        .errors
+        .into_inner()
+        .into_iter()
+        .filter(|e| !quiet.contains(&e.pos))
+        .collect();
+    if errors.is_empty() {
+        return Ok(model);
     }
-    r.check_inheritance(&model)?;
-    // Operations before state machines, which call them.
-    for decl in &doc.decls {
-        if let Decl::Operation {
-            name,
-            params,
-            result,
-            refuses,
-            description,
-            cases,
-        } = decl
-        {
-            let id = r.name(name)?;
-            if model.operations.iter().any(|o| o.id == id) {
-                return Err(Error::at(
-                    name.pos,
-                    format!("operation \"{}\" is already declared", name.words.join(" ")),
-                ));
-            }
-            let mut ps: Vec<Parameter> = Vec::new();
-            for p in params {
-                let q = r.param(p)?;
-                if ps.iter().any(|o| o.name == q.name) {
-                    return Err(Error::at(p.name.pos, "parameter declared twice"));
+    errors.sort_by_key(|e| e.pos);
+    errors.dedup();
+    Err(errors)
+}
+
+impl Resolver {
+    fn run(&mut self, doc: &Document) -> Model {
+        let r = self;
+        r.declare_types(doc);
+        let mut model = Model {
+            ir_version: IR_VERSION,
+            name: doc.name.text.clone(),
+            version: doc.version,
+            description: doc.description.clone(),
+            enums: Vec::new(),
+            classes: Vec::new(),
+            associations: Vec::new(),
+            operations: Vec::new(),
+        };
+        // Enumerations and classes first, so rules and state machines can refer to them.
+        for decl in &doc.decls {
+            match decl {
+                Decl::Enum {
+                    name,
+                    literals,
+                    description,
+                } => {
+                    let mut e = r.enumeration(name, literals);
+                    e.description = description.clone();
+                    model.enums.push(e);
                 }
-                ps.push(q);
+                Decl::Class {
+                    name,
+                    is_abstract,
+                    superclass,
+                    attrs,
+                    description,
+                } => {
+                    let mut c = r.class(name, *is_abstract, superclass.as_ref(), attrs);
+                    c.description = description.clone();
+                    model.classes.push(c);
+                }
+                _ => {}
             }
-            // A body sees the operation's parameters only.
-            let scope = Scope {
-                model: &model,
-                class: None,
-                params: &ps,
-            };
-            let mut body = Vec::new();
-            for c in cases {
-                body.push(Case {
-                    condition: c
-                        .condition
-                        .as_ref()
-                        .map(|g| r.expr(&scope, g))
-                        .transpose()?,
-                    result: c.result.as_ref().map(|v| r.expr(&scope, v)).transpose()?,
-                });
-            }
-            model.operations.push(Operation {
-                id: id.clone(),
-                name: id,
-                params: ps,
-                result: r.param(result)?,
-                refuses: *refuses,
-                description: description.clone(),
-                cases: body,
-            });
         }
-    }
-    for decl in &doc.decls {
-        match decl {
-            Decl::Rule {
+        r.check_inheritance(&model);
+        // Operations before state machines, which call them.
+        for decl in &doc.decls {
+            if let Decl::Operation {
                 name,
-                name_pos,
-                context,
-                condition,
+                params,
+                result,
+                refuses,
                 description,
-            } => {
-                let idx = r.class_index(context)?;
-                let words: Vec<String> = name.split(' ').map(str::to_string).collect();
-                let rule_name = camel(&words);
-                let id = format!("{}.{}", context.text, rule_name);
-                if model.classes[idx].invariants.iter().any(|i| i.id == id) {
-                    return Err(Error::at(
-                        *name_pos,
-                        format!("rule \"{name}\" is already declared for {}", context.text),
+                cases,
+            } = decl
+            {
+                let Some(id) = r.ok(r.name(name)) else {
+                    continue;
+                };
+                if model.operations.iter().any(|o| o.id == id) {
+                    r.note(Error::at(
+                        name.pos,
+                        format!("operation \"{}\" is already declared", name.words.join(" ")),
                     ));
+                    continue;
                 }
+                let mut ps: Vec<Parameter> = Vec::new();
+                for p in params {
+                    let Some(q) = r.ok(r.param(p)) else {
+                        r.fail(format!("{id}({})", camel(&p.name.words)));
+                        continue;
+                    };
+                    if ps.iter().any(|o| o.name == q.name) {
+                        r.note(Error::at(p.name.pos, "parameter declared twice"));
+                        continue;
+                    }
+                    ps.push(q);
+                }
+                let result = r.ok(r.param(result));
+                // A body sees the operation's parameters only.
                 let scope = Scope {
                     model: &model,
-                    class: Some(idx),
-                    params: &[],
+                    class: None,
+                    params: &ps,
                 };
-                let expr = r.expr(&scope, condition)?;
-                model.classes[idx].invariants.push(Invariant {
-                    id,
-                    name: rule_name,
-                    expr,
+                let mut body = Vec::new();
+                for c in cases {
+                    let condition = c.condition.as_ref().map(|g| r.expr(&scope, g)).transpose();
+                    let value = c.result.as_ref().map(|v| r.expr(&scope, v)).transpose();
+                    if let (Some(condition), Some(result)) = (r.ok(condition), r.ok(value)) {
+                        body.push(Case { condition, result });
+                    }
+                }
+                let Some(result) = result else {
+                    continue;
+                };
+                model.operations.push(Operation {
+                    id: id.clone(),
+                    name: id,
+                    params: ps,
+                    result,
+                    refuses: *refuses,
                     description: description.clone(),
+                    cases: body,
                 });
             }
-            Decl::StateMachine {
-                name,
-                context,
-                states,
-                transitions,
-                description,
-            } => {
-                let idx = r.class_index(context)?;
-                if model.classes[idx].statemachine.is_some() {
-                    return Err(Error::at(
-                        name.pos,
-                        format!("{} already has a state machine", context.text),
-                    ));
-                }
-                let mut sm = r.statemachine(&model, idx, name, states, transitions)?;
-                sm.description = description.clone();
-                model.classes[idx].statemachine = Some(sm);
-            }
-            Decl::Association {
-                name,
-                ends,
-                description,
-            } => {
-                r.declare_unique(&name.text, name.pos)?;
-                let mut out = Vec::new();
-                let mut seen = BTreeSet::new();
-                for end in ends {
-                    let end_name = r.name(&end.name)?;
-                    if !seen.insert(end_name.clone()) {
-                        return Err(Error::at(end.name.pos, "association end declared twice"));
-                    }
-                    let participant = r
-                        .classes
-                        .get(&end.participant.text)
-                        .map(|_| end.participant.text.clone());
-                    let Some(participant) = participant else {
-                        return Err(Error::at(
-                            end.participant.pos,
-                            format!("unknown class {}", end.participant.text),
-                        ));
+        }
+        for decl in &doc.decls {
+            match decl {
+                Decl::Rule {
+                    name,
+                    name_pos,
+                    context,
+                    condition,
+                    description,
+                } => {
+                    let Some(idx) = r.ok(r.class_index(context)) else {
+                        continue;
                     };
-                    out.push(AssociationEnd {
-                        id: format!("{}.{}", name.text, end_name),
-                        name: end_name,
-                        participant,
-                        multiplicity: multiplicity(end.mult, None),
-                        description: end.description.clone(),
+                    let words: Vec<String> = name.split(' ').map(str::to_string).collect();
+                    let rule_name = camel(&words);
+                    let id = format!("{}.{}", context.text, rule_name);
+                    if model.classes[idx].invariants.iter().any(|i| i.id == id) {
+                        r.note(Error::at(
+                            *name_pos,
+                            format!("rule \"{name}\" is already declared for {}", context.text),
+                        ));
+                        continue;
+                    }
+                    let scope = Scope {
+                        model: &model,
+                        class: Some(idx),
+                        params: &[],
+                    };
+                    let Some(expr) = r.ok(r.expr(&scope, condition)) else {
+                        continue;
+                    };
+                    model.classes[idx].invariants.push(Invariant {
+                        id,
+                        name: rule_name,
+                        expr,
+                        description: description.clone(),
                     });
                 }
-                model.associations.push(Association {
-                    id: name.text.clone(),
-                    name: name.text.clone(),
-                    ends: out,
-                    description: description.clone(),
-                });
+                Decl::StateMachine {
+                    name,
+                    context,
+                    states,
+                    transitions,
+                    description,
+                } => {
+                    let Some(idx) = r.ok(r.class_index(context)) else {
+                        continue;
+                    };
+                    if model.classes[idx].statemachine.is_some() {
+                        r.note(Error::at(
+                            name.pos,
+                            format!("{} already has a state machine", context.text),
+                        ));
+                        continue;
+                    }
+                    let Some(mut sm) = r.statemachine(&model, idx, name, states, transitions)
+                    else {
+                        continue;
+                    };
+                    sm.description = description.clone();
+                    model.classes[idx].statemachine = Some(sm);
+                }
+                Decl::Association {
+                    name,
+                    ends,
+                    description,
+                } => {
+                    if let Err(e) = r.declare_unique(&name.text, name.pos) {
+                        r.note(e);
+                        continue;
+                    }
+                    let mut out = Vec::new();
+                    let mut seen = BTreeSet::new();
+                    for end in ends {
+                        let Some(end_name) = r.ok(r.name(&end.name)) else {
+                            continue;
+                        };
+                        if !seen.insert(end_name.clone()) {
+                            r.note(Error::at(end.name.pos, "association end declared twice"));
+                            continue;
+                        }
+                        let participant = r
+                            .classes
+                            .get(&end.participant.text)
+                            .map(|_| end.participant.text.clone());
+                        let Some(participant) = participant else {
+                            r.note(
+                                Error::at(
+                                    end.participant.pos,
+                                    format!("unknown class {}", end.participant.text),
+                                )
+                                .about(&end.participant.text, r.class_names()),
+                            );
+                            continue;
+                        };
+                        out.push(AssociationEnd {
+                            id: format!("{}.{}", name.text, end_name),
+                            name: end_name,
+                            participant,
+                            multiplicity: multiplicity(end.mult, None),
+                            description: end.description.clone(),
+                        });
+                    }
+                    model.associations.push(Association {
+                        id: name.text.clone(),
+                        name: name.text.clone(),
+                        ends: out,
+                        description: description.clone(),
+                    });
+                }
+                Decl::Enum { .. } | Decl::Class { .. } | Decl::Operation { .. } => {}
             }
-            Decl::Enum { .. } | Decl::Class { .. } | Decl::Operation { .. } => {}
         }
+        model
     }
-    Ok(model)
 }
 
 #[derive(Default)]
@@ -218,6 +277,14 @@ struct Resolver {
     supers: BTreeMap<String, Option<String>>,
     /// Every top-level name (types and associations share one namespace).
     names: BTreeSet<String>,
+    /// Problems found so far, in the order found.
+    errors: RefCell<Vec<Error>>,
+    /// Elements skipped because of a problem: `Class.attribute`,
+    /// `operation(parameter)`.
+    failed: RefCell<BTreeSet<String>>,
+    /// Positions of references to skipped elements: follow-on problems,
+    /// not reported.
+    quiet: RefCell<Vec<Pos>>,
 }
 
 struct Scope<'m> {
@@ -238,6 +305,53 @@ fn multiplicity(m: Mult, max: Option<i64>) -> Multiplicity {
 }
 
 impl Resolver {
+    fn note(&self, e: Error) {
+        self.errors.borrow_mut().push(e);
+    }
+
+    /// The value, or `None` after noting the problem.
+    fn ok<T>(&self, r: Result<T, Error>) -> Option<T> {
+        r.map_err(|e| self.note(e)).ok()
+    }
+
+    fn class_names(&self) -> Vec<String> {
+        self.classes.keys().cloned().collect()
+    }
+
+    /// The attributes visible in a class (its own and inherited), as
+    /// written; only lists when `lists`.
+    fn attr_names(&self, model: &Model, class: Option<usize>, lists: bool) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut cur = class;
+        while let Some(i) = cur {
+            let c = &model.classes[i];
+            out.extend(
+                c.attrs
+                    .iter()
+                    .filter(|a| !lists || a.multiplicity.upper != Some(1))
+                    .map(|a| words(&a.name)),
+            );
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| self.classes.get(s).copied());
+        }
+        out
+    }
+
+    fn fail(&self, key: String) {
+        self.failed.borrow_mut().insert(key);
+    }
+
+    /// A reference to `key` that does not resolve: a follow-on problem (not
+    /// reported) when `key` was skipped because of its own problem.
+    fn missing(&self, key: &str, e: Error) -> Error {
+        if self.failed.borrow().contains(key) {
+            self.quiet.borrow_mut().push(e.pos);
+        }
+        e
+    }
+
     fn declare_unique(&mut self, name: &str, pos: Pos) -> Result<(), Error> {
         if self.names.insert(name.to_string()) {
             Ok(())
@@ -246,12 +360,14 @@ impl Resolver {
         }
     }
 
-    fn declare_types(&mut self, doc: &Document) -> Result<(), Error> {
+    fn declare_types(&mut self, doc: &Document) {
         let mut class_count = 0;
         for decl in &doc.decls {
             match decl {
                 Decl::Enum { name, literals, .. } => {
-                    self.declare_unique(&name.text, name.pos)?;
+                    if let Err(e) = self.declare_unique(&name.text, name.pos) {
+                        self.note(e);
+                    }
                     self.enums.insert(
                         name.text.clone(),
                         literals.iter().map(|l| l.name.text.clone()).collect(),
@@ -260,7 +376,9 @@ impl Resolver {
                 Decl::Class {
                     name, superclass, ..
                 } => {
-                    self.declare_unique(&name.text, name.pos)?;
+                    if let Err(e) = self.declare_unique(&name.text, name.pos) {
+                        self.note(e);
+                    }
                     self.classes.insert(name.text.clone(), class_count);
                     self.supers.insert(
                         name.text.clone(),
@@ -271,7 +389,6 @@ impl Resolver {
                 _ => {}
             }
         }
-        Ok(())
     }
 
     fn name(&self, name: &Name) -> Result<String, Error> {
@@ -298,13 +415,13 @@ impl Resolver {
     }
 
     fn class_index(&self, id: &Ident) -> Result<usize, Error> {
-        self.classes
-            .get(&id.text)
-            .copied()
-            .ok_or_else(|| Error::at(id.pos, format!("unknown class {}", id.text)))
+        self.classes.get(&id.text).copied().ok_or_else(|| {
+            Error::at(id.pos, format!("unknown class {}", id.text))
+                .about(&id.text, self.class_names())
+        })
     }
 
-    fn enumeration(&self, name: &Ident, literals: &[LiteralDecl]) -> Result<Enum, Error> {
+    fn enumeration(&self, name: &Ident, literals: &[LiteralDecl]) -> Enum {
         let mut seen = BTreeSet::new();
         let mut out = Vec::new();
         for LiteralDecl {
@@ -313,7 +430,8 @@ impl Resolver {
         } in literals
         {
             if !seen.insert(&l.text) {
-                return Err(Error::at(l.pos, format!("{} is listed twice", l.text)));
+                self.note(Error::at(l.pos, format!("{} is listed twice", l.text)));
+                continue;
             }
             out.push(EnumLiteral {
                 id: format!("{}.{}", name.text, l.text),
@@ -321,12 +439,12 @@ impl Resolver {
                 description: description.clone(),
             });
         }
-        Ok(Enum {
+        Enum {
             id: name.text.clone(),
             name: name.text.clone(),
             literals: out,
             description: None,
-        })
+        }
     }
 
     fn type_ref(&self, ty: &Ident) -> Result<TypeRef, Error> {
@@ -349,7 +467,17 @@ impl Resolver {
                 target: ty.text.clone(),
             })
         } else {
-            Err(Error::at(ty.pos, format!("unknown type {}", ty.text)))
+            let prims = ["text", "integer", "decimal", "boolean", "identifier"];
+            Err(
+                Error::at(ty.pos, format!("unknown type {}", ty.text)).about(
+                    &ty.text,
+                    prims
+                        .iter()
+                        .map(|p| (*p).to_string())
+                        .chain(self.enums.keys().cloned())
+                        .chain(self.class_names()),
+                ),
+            )
         }
     }
 
@@ -395,21 +523,30 @@ impl Resolver {
         is_abstract: bool,
         superclass: Option<&Ident>,
         attrs: &[AttrDecl],
-    ) -> Result<Class, Error> {
+    ) -> Class {
+        let mut superclass = superclass;
         if let Some(s) = superclass
             && !self.classes.contains_key(&s.text)
         {
-            return Err(Error::at(s.pos, format!("unknown class {}", s.text)));
+            self.note(
+                Error::at(s.pos, format!("unknown class {}", s.text))
+                    .about(&s.text, self.class_names()),
+            );
+            superclass = None;
         }
         let mut out: Vec<Attribute> = Vec::new();
         for a in attrs {
-            let attr = self.attribute(&name.text, a)?;
+            let Some(attr) = self.ok(self.attribute(&name.text, a)) else {
+                self.fail(format!("{}.{}", name.text, camel(&a.name.words)));
+                continue;
+            };
             if out.iter().any(|b| b.name == attr.name) {
-                return Err(Error::at(a.name.pos, "attribute declared twice"));
+                self.note(Error::at(a.name.pos, "attribute declared twice"));
+                continue;
             }
             out.push(attr);
         }
-        Ok(Class {
+        Class {
             id: name.text.clone(),
             name: name.text.clone(),
             r#abstract: is_abstract,
@@ -418,24 +555,24 @@ impl Resolver {
             invariants: Vec::new(),
             statemachine: None,
             description: None,
-        })
+        }
     }
 
-    fn check_inheritance(&self, model: &Model) -> Result<(), Error> {
+    fn check_inheritance(&self, model: &Model) {
         for class in &model.classes {
             let mut seen = BTreeSet::from([class.name.clone()]);
             let mut cur = class.superclass.clone();
             while let Some(s) = cur {
                 if !seen.insert(s.clone()) {
-                    return Err(Error::at(
+                    self.note(Error::at(
                         Pos::default(),
                         format!("{} inherits from itself", class.name),
                     ));
+                    break;
                 }
                 cur = self.supers.get(&s).cloned().flatten();
             }
         }
-        Ok(())
     }
 
     /// Attributes visible in a class: its own, then inherited ones.
@@ -466,24 +603,26 @@ impl Resolver {
         name: &Ident,
         states: &[syntax::StateDecl],
         transitions: &[syntax::TransitionDecl],
-    ) -> Result<StateMachine, Error> {
+    ) -> Option<StateMachine> {
         let class_name = &model.classes[class].name;
         let sm_id = format!("{class_name}.{}", name.text);
         let mut out_states = Vec::new();
         let mut initial = None;
         for s in states {
             if out_states.iter().any(|o: &State| o.name == s.name.text) {
-                return Err(Error::at(
+                self.note(Error::at(
                     s.name.pos,
                     format!("state {} is listed twice", s.name.text),
                 ));
+                continue;
             }
             let id = format!("{sm_id}.{}", s.name.text);
             if s.initial {
                 if initial.is_some() {
-                    return Err(Error::at(s.name.pos, "only one state can be initial"));
+                    self.note(Error::at(s.name.pos, "only one state can be initial"));
+                } else {
+                    initial = Some(id.clone());
                 }
-                initial = Some(id.clone());
             }
             out_states.push(State {
                 id,
@@ -492,67 +631,117 @@ impl Resolver {
                 description: s.description.clone(),
             });
         }
-        let Some(initial) = initial else {
-            return Err(Error::at(name.pos, "mark one state as (initial)"));
-        };
+        if initial.is_none() {
+            self.note(Error::at(name.pos, "mark one state as (initial)"));
+        }
         let state_id = |s: &Ident| -> Result<String, Error> {
             if out_states.iter().any(|o| o.name == s.text) {
                 Ok(format!("{sm_id}.{}", s.text))
             } else {
-                Err(Error::at(s.pos, format!("unknown state {}", s.text)))
+                Err(Error::at(s.pos, format!("unknown state {}", s.text))
+                    .about(&s.text, out_states.iter().map(|o| o.name.clone())))
             }
         };
         let mut out_transitions: Vec<Transition> = Vec::new();
         for t in transitions {
-            let event = self.name(&t.event)?;
-            let mut params = Vec::new();
-            for decl in &t.params {
-                let p = &decl.name;
-                let pname = self.name(p)?;
-                if params.iter().any(|q: &Parameter| q.name == pname) {
-                    return Err(Error::at(p.pos, "parameter declared twice"));
+            if let Some(tr) = self.transition(model, class, &sm_id, t, &state_id) {
+                if out_transitions.iter().any(|o| o.id == tr.id) {
+                    self.note(Error::at(t.pos, "this transition is declared twice"));
+                    continue;
                 }
-                if self.find_attr(model, Some(class), &pname).is_some() {
-                    return Err(Error::at(
-                        p.pos,
-                        format!(
-                            "parameter \"{}\" has the same name as an attribute",
-                            p.words.join(" ")
-                        ),
-                    ));
-                }
-                params.push(self.param(decl)?);
+                out_transitions.push(tr);
             }
-            let id = format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text);
-            if out_transitions.iter().any(|o| o.id == id) {
-                return Err(Error::at(t.pos, "this transition is declared twice"));
-            }
-            let scope = Scope {
-                model,
-                class: Some(class),
-                params: &params,
+        }
+        Some(StateMachine {
+            id: sm_id,
+            name: name.text.clone(),
+            initial: initial?,
+            states: out_states,
+            transitions: out_transitions,
+            description: None,
+        })
+    }
+
+    /// One transition; every problem in it is noted (it is then skipped).
+    fn transition(
+        &self,
+        model: &Model,
+        class: usize,
+        sm_id: &str,
+        t: &syntax::TransitionDecl,
+        state_id: &dyn Fn(&Ident) -> Result<String, Error>,
+    ) -> Option<Transition> {
+        let class_name = &model.classes[class].name;
+        let before = self.errors.borrow().len();
+        let source = self.ok(state_id(&t.source));
+        let target = self.ok(state_id(&t.target));
+        let event = self.ok(self.name(&t.event));
+        let mut params = Vec::new();
+        for decl in &t.params {
+            let p = &decl.name;
+            let Some(pname) = self.ok(self.name(p)) else {
+                continue;
             };
-            let guard = t.guard.as_ref().map(|g| self.expr(&scope, g)).transpose()?;
-            let mut effect = Vec::new();
-            for (target, value) in &t.effects {
-                let tname = self.name(target)?;
-                let Some(attr) = self.find_attr(model, Some(class), &tname) else {
-                    return Err(Error::at(
-                        target.pos,
-                        format!(
-                            "{class_name} has no attribute \"{}\"",
-                            target.words.join(" ")
+            if params.iter().any(|q: &Parameter| q.name == pname) {
+                self.note(Error::at(p.pos, "parameter declared twice"));
+                continue;
+            }
+            if self.find_attr(model, Some(class), &pname).is_some() {
+                self.note(Error::at(
+                    p.pos,
+                    format!(
+                        "parameter \"{}\" has the same name as an attribute",
+                        p.words.join(" ")
+                    ),
+                ));
+                continue;
+            }
+            if let Some(q) = self.ok(self.param(decl)) {
+                params.push(q);
+            }
+        }
+        let scope = Scope {
+            model,
+            class: Some(class),
+            params: &params,
+        };
+        let guard = self.ok(t.guard.as_ref().map(|g| self.expr(&scope, g)).transpose());
+        let mut effect = Vec::new();
+        for (target, value) in &t.effects {
+            let attr = self.name(target).and_then(|tname| {
+                self.find_attr(model, Some(class), &tname).ok_or_else(|| {
+                    self.missing_attr(
+                        model,
+                        Some(class),
+                        &tname,
+                        Error::at(
+                            target.pos,
+                            format!(
+                                "{class_name} has no attribute \"{}\"",
+                                target.words.join(" ")
+                            ),
+                        )
+                        .about(
+                            target.words.join(" "),
+                            self.attr_names(model, Some(class), false),
                         ),
-                    ));
-                };
+                    )
+                })
+            });
+            let attr = self.ok(attr);
+            let value = self.ok(self.expr(&scope, value));
+            if let (Some(attr), Some(value)) = (attr, value) {
                 effect.push(Assignment {
                     target: attr.id.clone(),
-                    value: self.expr(&scope, value)?,
+                    value,
                 });
             }
-            let mut updates = Vec::new();
-            for (target, value) in &t.updates {
-                let attr = self.list_attr(&scope, target)?;
+        }
+        let mut updates = Vec::new();
+        for (target, value) in &t.updates {
+            let attr = self.ok(self.list_attr(&scope, target));
+            let value = self.ok(value.as_ref().map(|v| self.expr(&scope, v)).transpose());
+            if let (Some(attr), Some(value)) = (attr, value) {
                 updates.push(ListUpdate {
                     target: attr.id.clone(),
                     op: if value.is_some() {
@@ -560,62 +749,102 @@ impl Resolver {
                     } else {
                         ListOp::Clear
                     },
-                    value: value.as_ref().map(|v| self.expr(&scope, v)).transpose()?,
+                    value,
                 });
             }
-            let mut calls = Vec::new();
-            for c in &t.calls {
-                let tname = self.name(&c.target)?;
-                let Some(attr) = self.find_attr(model, Some(class), &tname) else {
-                    return Err(Error::at(
-                        c.target.pos,
-                        format!(
-                            "{class_name} has no attribute \"{}\"",
-                            c.target.words.join(" ")
+        }
+        let mut calls = Vec::new();
+        for c in &t.calls {
+            let attr = self.name(&c.target).and_then(|tname| {
+                self.find_attr(model, Some(class), &tname).ok_or_else(|| {
+                    self.missing_attr(
+                        model,
+                        Some(class),
+                        &tname,
+                        Error::at(
+                            c.target.pos,
+                            format!(
+                                "{class_name} has no attribute \"{}\"",
+                                c.target.words.join(" ")
+                            ),
+                        )
+                        .about(
+                            c.target.words.join(" "),
+                            self.attr_names(model, Some(class), false),
                         ),
-                    ));
-                };
-                let oname = self.name(&c.operation)?;
-                let Some(op) = model.operations.iter().find(|o| o.id == oname) else {
-                    return Err(Error::at(
-                        c.operation.pos,
-                        format!("there is no operation \"{}\"", c.operation.words.join(" ")),
-                    ));
-                };
+                    )
+                })
+            });
+            let attr = self.ok(attr);
+            let op = self.name(&c.operation).and_then(|oname| {
+                model
+                    .operations
+                    .iter()
+                    .find(|o| o.id == oname)
+                    .ok_or_else(|| {
+                        Error::at(
+                            c.operation.pos,
+                            format!("there is no operation \"{}\"", c.operation.words.join(" ")),
+                        )
+                        .about(
+                            c.operation.words.join(" "),
+                            model.operations.iter().map(|o| words(&o.name)),
+                        )
+                    })
+            });
+            let op = self.ok(op);
+            let args: Vec<Option<Expr>> = c
+                .args
+                .iter()
+                .map(|a| self.ok(self.expr(&scope, a)))
+                .collect();
+            if let (Some(attr), Some(op)) = (attr, op)
+                && args.iter().all(Option::is_some)
+            {
                 calls.push(Call {
                     target: attr.id.clone(),
                     operation: op.id.clone(),
-                    args: c
-                        .args
-                        .iter()
-                        .map(|a| self.expr(&scope, a))
-                        .collect::<Result<_, _>>()?,
+                    args: args.into_iter().flatten().collect(),
                     refuse: c.refuse,
                 });
             }
-            out_transitions.push(Transition {
-                id,
-                source: state_id(&t.source)?,
-                target: state_id(&t.target)?,
-                event: Event {
-                    name: event,
-                    params: params.clone(),
-                },
-                guard,
-                effect,
-                updates,
-                calls,
-                description: t.description.clone(),
-            });
         }
-        Ok(StateMachine {
-            id: sm_id,
-            name: name.text.clone(),
-            initial,
-            states: out_states,
-            transitions: out_transitions,
-            description: None,
+        if self.errors.borrow().len() > before {
+            return None;
+        }
+        let (source, target, event, guard) = (source?, target?, event?, guard?);
+        Some(Transition {
+            id: format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text),
+            source,
+            target,
+            event: Event {
+                name: event,
+                params: params.clone(),
+            },
+            guard,
+            effect,
+            updates,
+            calls,
+            description: t.description.clone(),
         })
+    }
+
+    /// A reference to an attribute that does not resolve: a follow-on
+    /// problem when the attribute (in the class or a superclass) was skipped.
+    fn missing_attr(&self, model: &Model, class: Option<usize>, name: &str, e: Error) -> Error {
+        let mut cur = class;
+        while let Some(i) = cur {
+            let c = &model.classes[i];
+            let key = format!("{}.{name}", c.name);
+            if self.failed.borrow().contains(&key) {
+                return self.missing(&key, e);
+            }
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| self.classes.get(s).copied());
+        }
+        e
     }
 
     fn enum_literal(&self, id: &Ident) -> Result<Expr, Error> {
@@ -632,7 +861,8 @@ impl Resolver {
             [] => Err(Error::at(
                 id.pos,
                 format!("{} is not a value of any enumeration", id.text),
-            )),
+            )
+            .about(&id.text, self.enums.values().flatten().cloned())),
             _ => Err(Error::at(
                 id.pos,
                 format!("{} is a value of several enumerations", id.text),
@@ -669,9 +899,18 @@ impl Resolver {
                 Some(c) => scope.model.classes[c].name.clone(),
                 None => "an operation".to_string(),
             };
-            return Err(Error::at(
-                name.pos,
-                format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
+            return Err(self.missing_attr(
+                scope.model,
+                scope.class,
+                &n,
+                Error::at(
+                    name.pos,
+                    format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
+                )
+                .about(
+                    name.words.join(" "),
+                    self.attr_names(scope.model, scope.class, true),
+                ),
             ));
         };
         if attr.multiplicity.upper == Some(1) {
@@ -748,17 +987,28 @@ impl Resolver {
                         attr: attr.id.clone(),
                     }
                 } else if let Some(c) = scope.class {
-                    return Err(Error::at(
-                        name.pos,
-                        format!(
-                            "{} has no attribute \"{}\"{}",
-                            scope.model.classes[c].name,
+                    return Err(self.missing_attr(
+                        scope.model,
+                        scope.class,
+                        &n,
+                        Error::at(
+                            name.pos,
+                            format!(
+                                "{} has no attribute \"{}\"{}",
+                                scope.model.classes[c].name,
+                                name.words.join(" "),
+                                if scope.params.is_empty() {
+                                    ""
+                                } else {
+                                    " and the event has no such parameter"
+                                }
+                            ),
+                        )
+                        .about(
                             name.words.join(" "),
-                            if scope.params.is_empty() {
-                                ""
-                            } else {
-                                " and the event has no such parameter"
-                            }
+                            self.attr_names(scope.model, scope.class, false)
+                                .into_iter()
+                                .chain(scope.params.iter().map(|p| words(&p.name))),
                         ),
                     ));
                 } else {
@@ -768,6 +1018,10 @@ impl Resolver {
                             "the operation has no parameter \"{}\": its body sees only its parameters",
                             name.words.join(" ")
                         ),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        scope.params.iter().map(|p| words(&p.name)),
                     ));
                 }
             }
@@ -784,10 +1038,13 @@ impl Resolver {
             S::Length(text) => Expr::Length {
                 text: Box::new(self.expr(scope, text)?),
             },
-            S::Contains(text, part) => Expr::Contains {
-                text: Box::new(self.expr(scope, text)?),
-                part: Box::new(self.expr(scope, part)?),
-            },
+            S::Contains(text, part) => {
+                let (text, part) = self.both(self.expr(scope, text), self.expr(scope, part))?;
+                Expr::Contains {
+                    text: Box::new(text),
+                    part: Box::new(part),
+                }
+            }
             S::Exists(var, list, body) => {
                 let (var, list, body) = self.quantified(scope, var, list, body)?;
                 Expr::Exists {
@@ -804,24 +1061,40 @@ impl Resolver {
                     body: Box::new(body),
                 }
             }
-            S::Binary(op, l, r) => Expr::Binary {
-                op: match op {
-                    BinOp::Plus => BinaryOp::Add,
-                    BinOp::Minus => BinaryOp::Sub,
-                    BinOp::Times => BinaryOp::Mul,
-                    BinOp::Eq => BinaryOp::Eq,
-                    BinOp::Ne => BinaryOp::Ne,
-                    BinOp::Gt => BinaryOp::Gt,
-                    BinOp::Lt => BinaryOp::Lt,
-                    BinOp::Ge => BinaryOp::Ge,
-                    BinOp::Le => BinaryOp::Le,
-                    BinOp::And => BinaryOp::And,
-                    BinOp::Or => BinaryOp::Or,
-                },
-                lhs: Box::new(self.expr(scope, l)?),
-                rhs: Box::new(self.expr(scope, r)?),
-            },
+            S::Binary(op, l, r) => {
+                let (lhs, rhs) = self.both(self.expr(scope, l), self.expr(scope, r))?;
+                Expr::Binary {
+                    op: match op {
+                        BinOp::Plus => BinaryOp::Add,
+                        BinOp::Minus => BinaryOp::Sub,
+                        BinOp::Times => BinaryOp::Mul,
+                        BinOp::Eq => BinaryOp::Eq,
+                        BinOp::Ne => BinaryOp::Ne,
+                        BinOp::Gt => BinaryOp::Gt,
+                        BinOp::Lt => BinaryOp::Lt,
+                        BinOp::Ge => BinaryOp::Ge,
+                        BinOp::Le => BinaryOp::Le,
+                        BinOp::And => BinaryOp::And,
+                        BinOp::Or => BinaryOp::Or,
+                    },
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                }
+            }
         })
+    }
+
+    /// Both operands, or a problem; when both have one, the first is noted
+    /// and the second returned, so neither is lost.
+    fn both(&self, a: Result<Expr, Error>, b: Result<Expr, Error>) -> Result<(Expr, Expr), Error> {
+        match (a, b) {
+            (Ok(a), Ok(b)) => Ok((a, b)),
+            (Err(a), Err(b)) => {
+                self.note(a);
+                Err(b)
+            }
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        }
     }
 }
 

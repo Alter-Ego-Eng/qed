@@ -60,11 +60,18 @@ usage:
                             QED_GUARD_EXEMPT=prefix:prefix allows some models
   qed agent-files [--check] render integrations/instructions.md as the Claude
                             Code skill, AGENTS.md and GEMINI.md
-  qed apply MODEL.tuml PATCH.tpatch [--dry-run] [--format F] [--review FILE.md]
+  qed fix MODEL.tuml [--patch PATCH.tpatch] [--dry-run]
+                            apply the fixes that are the only plausible ones
+                            (a misspelled name with one nearest name of the
+                            right kind) to the model, or to the patch; then
+                            list the problems left, with suggested fixes
+  qed apply MODEL.tuml PATCH.tpatch [--fix] [--dry-run] [--format F] [--review FILE.md]
                             apply a patch, run the gate, and rewrite the
                             model only if the gate passes (--dry-run: print
                             the patched model instead of writing it;
-                            --review: write the review page of the change)
+                            --fix: correct misspelled names that have one
+                            plausible correction first; --review: write the
+                            review page of the change)
   qed lower MODEL --profile NAME [--format json|markdown]
                             run the gate, lower the model for
                             profiles/NAME.toml to its platform-specific model,
@@ -109,6 +116,7 @@ fn main() -> ExitCode {
             }
         },
         ["change", model, rest @ ..] => change::run(model, rest),
+        ["fix", model, rest @ ..] => fix(model, rest),
         ["lsp"] => lsp::run(),
         ["mcp"] => mcp::run(),
         ["guard"] => agents::guard(),
@@ -134,6 +142,7 @@ fn main() -> ExitCode {
         ["check", file, flags @ ..] => match parse_flags(flags) {
             Some(Flags {
                 dry_run: false,
+                fix: false,
                 review: None,
                 format,
             }) => check(file, format),
@@ -457,17 +466,20 @@ fn check(file: &str, format: Format) -> Result<()> {
             let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
             return report(&run_target_gate(&target)?, &Sources::default(), format);
         }
-        let problems = tuml::problems(&text);
-        if problems.len() > 1 {
-            // Every syntax error at once (the parser resumes at the next
-            // declaration).
-            for e in &problems {
-                eprintln!("qed: {file}: {e}");
+        // Every problem at once: all syntax errors (the parser resumes at the
+        // next declaration), or else every name that does not resolve.
+        let (model, map) = match tuml::parse_all(&text) {
+            Ok(m) => m,
+            Err(problems) => {
+                let r = report::Reading {
+                    problems: &problems,
+                    model: (file, &text),
+                    patch: None,
+                };
+                print!("{}", r.render(format));
+                return Err(Rejected.into());
             }
-            eprintln!("qed: {} syntax errors", problems.len());
-            return Err(Rejected.into());
-        }
-        let (model, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
+        };
         let sources = Sources {
             model: Some((file, &text)),
             patch: None,
@@ -501,6 +513,8 @@ fn report(diagnostics: &[Diagnostic], sources: &Sources<'_>, format: Format) -> 
 /// `--json` (the same as `--format json`), `--format text|json|markdown`.
 struct Flags<'a> {
     dry_run: bool,
+    /// `apply --fix`: correct what has one plausible correction first.
+    fix: bool,
     review: Option<&'a str>,
     format: Format,
 }
@@ -508,6 +522,7 @@ struct Flags<'a> {
 fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
     let mut out = Flags {
         dry_run: false,
+        fix: false,
         review: None,
         format: Format::Text,
     };
@@ -515,6 +530,7 @@ fn parse_flags<'a>(flags: &[&'a str]) -> Option<Flags<'a>> {
     while let Some(f) = it.next() {
         match *f {
             "--dry-run" => out.dry_run = true,
+            "--fix" => out.fix = true,
             "--json" => out.format = Format::Json,
             "--format" => out.format = Format::parse(it.next()?)?,
             "--review" => out.review = Some(*it.next()?),
@@ -607,11 +623,33 @@ fn diff(old: &str, new: &str, json: bool) -> Result<()> {
 
 fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
     let model_text = std::fs::read_to_string(model_file)?;
-    let patch_text = std::fs::read_to_string(patch_file)?;
-    let (model, map) = tuml::apply_located(&model_text, &patch_text).map_err(|e| {
-        let file = if e.pos.patch { patch_file } else { model_file };
-        format!("{file}: {e}")
-    })?;
+    let mut patch_text = std::fs::read_to_string(patch_file)?;
+    if flags.fix {
+        let (fixed, applied) = tuml::fix::auto_patch(&model_text, &patch_text);
+        for f in &applied {
+            let line = format!("qed: corrected the patch, line {}: {}", f.pos.line, f.title);
+            // Told on standard output too, so an agent sees it with the result.
+            if flags.format == Format::Text {
+                eprintln!("{line}");
+            } else {
+                println!("{line}\n");
+            }
+        }
+        patch_text = fixed;
+    }
+    let (model, map) = match tuml::apply_all(&model_text, &patch_text) {
+        Ok(m) => m,
+        Err(problems) => {
+            eprintln!("qed: the patch cannot be applied; {model_file} is unchanged");
+            let r = report::Reading {
+                problems: &problems,
+                model: (model_file, &model_text),
+                patch: Some((patch_file, &patch_text)),
+            };
+            print!("{}", r.render(flags.format));
+            return Err(Rejected.into());
+        }
+    };
     let diagnostics = run_gate(&model)?;
     let sources = Sources {
         model: Some((model_file, &model_text)),
@@ -637,6 +675,64 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
     }
     if flags.format != Format::Text {
         report(&diagnostics, &sources, flags.format)?;
+    }
+    Ok(())
+}
+
+/// `qed fix MODEL [--patch PATCH] [--dry-run]`: apply the fixes that are the
+/// only plausible ones (misspelled names with one nearest name of the right
+/// kind), to the model or to the patch, then report what is left.
+fn fix(model_file: &str, args: &[&str]) -> Result<()> {
+    let (mut patch_file, mut dry_run) = (None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--patch" => patch_file = Some(*it.next().ok_or("--patch needs a file")?),
+            "--dry-run" => dry_run = true,
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    let model_text = std::fs::read_to_string(model_file)?;
+    let (file, before, (after, applied)) = match patch_file {
+        Some(p) => {
+            let text = std::fs::read_to_string(p)?;
+            let fixed = tuml::fix::auto_patch(&model_text, &text);
+            (p, text, fixed)
+        }
+        None => (
+            model_file,
+            model_text.clone(),
+            tuml::fix::auto_model(&model_text),
+        ),
+    };
+    for f in &applied {
+        eprintln!("qed: {file}:{}:{}: {}", f.pos.line, f.pos.column, f.title);
+    }
+    if dry_run {
+        print!("{after}");
+    } else if after != before {
+        std::fs::write(file, &after)?;
+    }
+    eprintln!(
+        "qed: {} applied{}",
+        match applied.len() {
+            1 => "1 fix".to_string(),
+            n => format!("{n} fixes"),
+        },
+        if dry_run { " (dry run)" } else { "" }
+    );
+    let remaining = match patch_file {
+        Some(_) => tuml::apply_all(&model_text, &after).err(),
+        None => tuml::parse_all(&after).err(),
+    };
+    if let Some(problems) = remaining {
+        let r = report::Reading {
+            problems: &problems,
+            model: (model_file, &model_text),
+            patch: patch_file.map(|p| (p, after.as_str())),
+        };
+        print!("{}", r.text());
+        return Err(Rejected.into());
     }
     Ok(())
 }

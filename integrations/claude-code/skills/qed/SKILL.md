@@ -26,7 +26,9 @@ deterministic generators after a Lean gate has verified the model.
    grammar with the `grammar` tool, whose names are the model's own.
 4. **Fix every problem at once.** A rejected patch comes back with all
    problems, each with its element, the rule broken and a fix. Address all of
-   them in the next patch; do not stop at the first.
+   them in the next patch; do not stop at the first. Misspelled names with
+   one plausible correction are corrected for you, and the result says so:
+   keep those corrections.
 5. **Show the change.** After a patch passes, the `review` tool shows the
    change as sentences and diagrams before and after; include it in your
    summary or pull request.

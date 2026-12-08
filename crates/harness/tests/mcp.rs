@@ -152,6 +152,24 @@ fn an_agent_session() {
             .contains("on boost")
     );
 
+    // Misspelled names with one plausible correction are corrected, and the
+    // correction is reported with the result.
+    let typo = "Patch for Lamp, version 1.\n\nAdd:\n  State machine Life for a Lamp:\n    - on dim, Litt becomes Lit if the levl is at least 1, then set the level to the level minus 1\n";
+    let (text, err) = call(
+        &mut request,
+        "apply",
+        json!({"model": "lamp.tuml", "patch": typo}),
+    );
+    assert!(
+        !err && text.contains("change \"Litt\" to \"Lit\"") && text.contains("\"levl\""),
+        "{text}"
+    );
+    assert!(
+        std::fs::read_to_string(dir.join("lamp.tuml"))
+            .unwrap()
+            .contains("on dim, Lit becomes Lit if the level is at least 1")
+    );
+
     let (text, err) = call(
         &mut request,
         "complete",

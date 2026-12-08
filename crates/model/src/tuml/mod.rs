@@ -5,6 +5,7 @@
 //! `print` = the one canonical spelling of an IR model, so that
 //! `parse(print(m)) == m` for every model `parse` can produce.
 
+pub mod fix;
 mod lexer;
 mod locate;
 pub mod names;
@@ -30,6 +31,11 @@ pub struct Error {
     /// For a syntax error: what the grammar allows at `pos` (for completion
     /// and repair); empty otherwise.
     pub expected: Vec<Expected>,
+    /// For a name that does not resolve: the name as written, and the names
+    /// of the right kind it could have meant, as written in a model (for
+    /// spelling fixes).
+    pub unknown: Option<String>,
+    pub candidates: Vec<String>,
 }
 
 impl Error {
@@ -38,7 +44,24 @@ impl Error {
             pos,
             message: message.into(),
             expected: Vec::new(),
+            unknown: None,
+            candidates: Vec::new(),
         }
+    }
+
+    /// About a name that does not resolve: the name as written and the
+    /// names of the right kind it could have meant.
+    pub(crate) fn about(
+        mut self,
+        name: impl Into<String>,
+        candidates: impl IntoIterator<Item = String>,
+    ) -> Self {
+        let mut c: Vec<String> = candidates.into_iter().collect();
+        c.sort();
+        c.dedup();
+        self.unknown = Some(name.into());
+        self.candidates = c;
+        self
     }
 }
 
@@ -58,8 +81,8 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// Every problem of a model text, for an editor: all syntax errors (the
-/// parser resumes at the next declaration), or, if there is none, the first
-/// name that does not resolve. Empty when the text parses.
+/// parser resumes at the next declaration), or, if there is none, every name
+/// that does not resolve. Empty when the text parses.
 pub fn problems(text: &str) -> Vec<Error> {
     let tokens = match lexer::tokenize(text) {
         Ok(t) => t,
@@ -67,19 +90,19 @@ pub fn problems(text: &str) -> Vec<Error> {
     };
     match syntax::parse_recovering(&tokens) {
         (Some(doc), errors) if errors.is_empty() => {
-            resolve::resolve(&doc).err().into_iter().collect()
+            resolve::resolve_all(&doc).err().unwrap_or_default()
         }
         (_, errors) => errors,
     }
 }
 
-/// The syntax error of a patch text, if any (patches stop at the first).
+/// The syntax errors of a patch text (the parser resumes at the next
+/// `Add`, `Replace` or `Remove`). Empty when the patch parses.
 pub fn patch_problems(text: &str) -> Vec<Error> {
-    lexer::tokenize_in(text, true)
-        .and_then(|t| syntax::parse_patch(&t))
-        .err()
-        .into_iter()
-        .collect()
+    match lexer::tokenize_in(text, true) {
+        Ok(t) => syntax::parse_patch_recovering(&t).1,
+        Err(e) => vec![e],
+    }
 }
 
 /// The model a text is about: its name, from `Model Name, version N.` or
@@ -146,6 +169,42 @@ pub fn apply_located(model_text: &str, patch_text: &str) -> Result<(Model, Sourc
     let patch = syntax::parse_patch(&lexer::tokenize_in(patch_text, true)?)?;
     let doc = patch::apply(doc, &patch)?;
     Ok((resolve::resolve(&doc)?, locate::positions(&doc)))
+}
+
+/// Parse `.tuml` text with every problem at once: all syntax errors, or, if
+/// there is none, every name that does not resolve (in source order).
+pub fn parse_all(text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
+    let tokens = lexer::tokenize(text).map_err(|e| vec![e])?;
+    match syntax::parse_recovering(&tokens) {
+        (Some(doc), errors) if errors.is_empty() => {
+            let model = resolve::resolve_all(&doc)?;
+            Ok((model, locate::positions(&doc)))
+        }
+        (_, errors) => Err(errors),
+    }
+}
+
+/// Apply a patch with every problem at once: the patch's syntax errors; or
+/// else the operations that do not apply (each skipped); or else every name
+/// of the result that does not resolve. Problems in the patch have
+/// `pos.patch` set; the model's own syntax errors come first.
+pub fn apply_all(model_text: &str, patch_text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
+    let doc = match syntax::parse_recovering(&lexer::tokenize(model_text).map_err(|e| vec![e])?) {
+        (Some(doc), errors) if errors.is_empty() => doc,
+        (_, errors) => return Err(errors),
+    };
+    let patch = match syntax::parse_patch_recovering(
+        &lexer::tokenize_in(patch_text, true).map_err(|e| vec![e])?,
+    ) {
+        (Some(patch), errors) if errors.is_empty() => patch,
+        (_, errors) => return Err(errors),
+    };
+    let (doc, errors) = patch::apply_all(doc, &patch);
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    let model = resolve::resolve_all(&doc)?;
+    Ok((model, locate::positions(&doc)))
 }
 
 /// Print an IR model in canonical `.tuml` form.

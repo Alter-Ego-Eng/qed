@@ -1,0 +1,248 @@
+//! Fixes for problems found while reading a model or a patch: edits of the
+//! text, computed deterministically from the problem. A fix is
+//! *machine-applicable* when it is the only plausible one (as rustc's
+//! applicability levels): `qed fix` and the change loop apply those without
+//! asking; the others are offered to people and LLMs as suggestions.
+
+use super::{Error, Expected, Pos};
+
+/// How sure a fix is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Applicability {
+    /// The only plausible fix: applied automatically.
+    MachineApplicable,
+    /// A plausible fix that needs a decision.
+    MaybeIncorrect,
+}
+
+/// Replace `len` characters at `pos` (in the model, or in the patch when
+/// `pos.patch`) with `text`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fix {
+    pub title: String,
+    pub pos: Pos,
+    pub len: u32,
+    pub text: String,
+    pub applicability: Applicability,
+}
+
+/// Edit distance between two names, ignoring case.
+pub fn distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.to_lowercase().chars().collect();
+    let b: Vec<char> = b.to_lowercase().chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cur = row[j + 1];
+            row[j + 1] = (prev + usize::from(ca != cb)).min(row[j] + 1).min(cur + 1);
+            prev = cur;
+        }
+    }
+    row[b.len()]
+}
+
+/// The names closest to `name` among `candidates`, nearest first: within
+/// two edits, or a quarter of the name's length for long names.
+pub fn nearest<'c>(name: &str, candidates: &'c [String]) -> Vec<(usize, &'c str)> {
+    let limit = 2.max(name.chars().count() / 4);
+    let mut near: Vec<(usize, &str)> = candidates
+        .iter()
+        .map(|c| (distance(name, c), c.as_str()))
+        .filter(|(d, _)| *d > 0 && *d <= limit)
+        .collect();
+    near.sort();
+    near
+}
+
+/// The fixes of a problem, most plausible first.
+pub fn fixes(e: &Error) -> Vec<Fix> {
+    let mut out = Vec::new();
+    if let Some(name) = &e.unknown {
+        let near = nearest(name, &e.candidates);
+        // Sure only when one name is nearest, and closer than the others.
+        let sure = match near.as_slice() {
+            [(d, _)] => *d <= 2,
+            [(d, _), (d2, _), ..] => *d <= 2 && d2 > d,
+            [] => false,
+        };
+        for (i, (_, c)) in near.iter().take(3).enumerate() {
+            out.push(Fix {
+                title: format!("change \"{name}\" to \"{c}\""),
+                pos: e.pos,
+                len: name.chars().count() as u32,
+                text: (*c).to_string(),
+                applicability: if i == 0 && sure {
+                    Applicability::MachineApplicable
+                } else {
+                    Applicability::MaybeIncorrect
+                },
+            });
+        }
+    }
+    if let [only] = e.expected.as_slice() {
+        let text = match only {
+            Expected::Word(w) => Some(w.clone()),
+            Expected::Symbol(s) => Some((*s).to_string()),
+            _ => None,
+        };
+        if let Some(text) = text {
+            out.push(Fix {
+                title: format!("insert \"{text}\""),
+                pos: e.pos,
+                len: 0,
+                text,
+                applicability: Applicability::MaybeIncorrect,
+            });
+        }
+    }
+    out
+}
+
+/// Apply fixes to a text (those whose `pos.patch` is `patch`). Overlapping
+/// fixes after the first are left out. Returns the new text and the fixes
+/// applied.
+pub fn apply(text: &str, fixes: &[Fix], patch: bool) -> (String, Vec<Fix>) {
+    let mut chosen: Vec<&Fix> = fixes.iter().filter(|f| f.pos.patch == patch).collect();
+    chosen.sort_by_key(|f| (f.pos.line, f.pos.column));
+    let mut kept: Vec<&Fix> = Vec::new();
+    for f in chosen {
+        let overlaps = kept.last().is_some_and(|k| {
+            k.pos.line == f.pos.line && k.pos.column + k.len > f.pos.column
+                || k.pos.line == f.pos.line && k.pos.column == f.pos.column
+        });
+        if !overlaps {
+            kept.push(f);
+        }
+    }
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    // From the end, so earlier positions stay valid.
+    for f in kept.iter().rev() {
+        let Some(line) = lines.get_mut(f.pos.line.saturating_sub(1) as usize) else {
+            continue;
+        };
+        let chars: Vec<char> = line.chars().collect();
+        let start = (f.pos.column.saturating_sub(1) as usize).min(chars.len());
+        let end = (start + f.len as usize).min(chars.len());
+        let mut text = f.text.clone();
+        // An inserted word is separated from its neighbours by spaces.
+        if f.len == 0 && text.chars().all(char::is_alphanumeric) {
+            if start > 0 && !chars[start - 1].is_whitespace() {
+                text.insert(0, ' ');
+            }
+            if chars.get(start).is_some_and(|c| c.is_alphanumeric()) {
+                text.push(' ');
+            }
+        }
+        *line = chars[..start].iter().collect::<String>()
+            + &text
+            + &chars[end..].iter().collect::<String>();
+    }
+    (lines.join("\n"), kept.into_iter().cloned().collect())
+}
+
+/// The machine-applicable fixes of a model text, applied until none is
+/// left (at most a few rounds: a fix can reveal the next problem). Returns
+/// the new text and the fixes applied, in order.
+pub fn auto_model(text: &str) -> (String, Vec<Fix>) {
+    auto(
+        text,
+        |t| super::parse_all(t).err().unwrap_or_default(),
+        false,
+    )
+}
+
+/// The machine-applicable fixes of a patch, against a model, applied to the
+/// patch text until none is left.
+pub fn auto_patch(model_text: &str, patch_text: &str) -> (String, Vec<Fix>) {
+    auto(
+        patch_text,
+        |p| super::apply_all(model_text, p).err().unwrap_or_default(),
+        true,
+    )
+}
+
+fn auto(text: &str, problems: impl Fn(&str) -> Vec<Error>, patch: bool) -> (String, Vec<Fix>) {
+    let mut text = text.to_string();
+    let mut applied = Vec::new();
+    for _ in 0..4 {
+        let sure: Vec<Fix> = problems(&text)
+            .iter()
+            .filter_map(|e| fixes(e).into_iter().next())
+            .filter(|f| f.applicability == Applicability::MachineApplicable && f.pos.patch == patch)
+            .collect();
+        if sure.is_empty() {
+            break;
+        }
+        let (next, used) = apply(&text, &sure, patch);
+        if used.is_empty() || next == text {
+            break;
+        }
+        text = next;
+        applied.extend(used);
+    }
+    (text, applied)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn err(name: &str, candidates: &[&str]) -> Error {
+        Error::at(
+            Pos {
+                line: 1,
+                column: 5,
+                patch: false,
+            },
+            "unknown",
+        )
+        .about(name, candidates.iter().map(|c| (*c).to_string()))
+    }
+
+    #[test]
+    fn one_nearest_name_is_machine_applicable() {
+        let f = fixes(&err("delivred", &["delivered", "remaining", "rate"]));
+        assert_eq!(f[0].text, "delivered");
+        assert_eq!(f[0].applicability, Applicability::MachineApplicable);
+    }
+
+    #[test]
+    fn ties_are_only_suggested() {
+        let f = fixes(&err("rat", &["rate", "rats"]));
+        assert_eq!(f.len(), 2);
+        assert!(
+            f.iter()
+                .all(|f| f.applicability == Applicability::MaybeIncorrect)
+        );
+    }
+
+    #[test]
+    fn far_names_are_not_suggested() {
+        assert!(fixes(&err("volume", &["rate", "alarm"])).is_empty());
+    }
+
+    #[test]
+    fn applies_from_the_end() {
+        let text = "the delivred plus the remaning";
+        let mk = |col, len, t: &str| Fix {
+            title: String::new(),
+            pos: Pos {
+                line: 1,
+                column: col,
+                patch: false,
+            },
+            len,
+            text: t.into(),
+            applicability: Applicability::MachineApplicable,
+        };
+        let (out, used) = apply(
+            text,
+            &[mk(23, 8, "remaining"), mk(5, 8, "delivered")],
+            false,
+        );
+        assert_eq!(out, "the delivered plus the remaining");
+        assert_eq!(used.len(), 2);
+    }
+}
