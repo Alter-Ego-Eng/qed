@@ -25,6 +25,21 @@ qed: verified models as the interface between LLMs and engineering artifacts.
    trustworthy toolchain. Fixed-point evidence.
 5. One mechanism (profile + Lean rules + cartridge) carries over to other
    engineering domains. Case studies.
+6. Reviews are visual and synthetic: people judge a change faster and more
+   accurately from sentences and one merged coloured diagram than from a text
+   diff. A review study is needed (time, defects found).
+7. qed is faster than the alternatives during build: parse, gate and generate
+   in less time than an LLM rewriting the code, or than template frameworks.
+   Wall-clock benchmarks per step.
+8. The generated code uses resources well: time, CPU, RAM, disk and bandwidth
+   (binary size, allocations, latency, image size), compared with code an LLM
+   writes directly and with other generators.
+9. QA gives stronger safety guarantees by design: what the gate proves
+   (ranges, overflow, reachability, contracts) holds for every generated
+   target, which tests alone do not show. Mutation and fault-seeding evidence.
+
+The user's criterion over all of these (2026-12-08): qed must be a better
+engineering experience than the state of the art.
 
 ## Related work
 
