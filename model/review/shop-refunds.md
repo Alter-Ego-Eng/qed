@@ -4,6 +4,14 @@
 
 **`+4 -1`**
 
+**Hazards:** 🗄 data 2 · ⚙ behaviour 1
+
+- 🗄 **data**: adds the refunded amount to Order without an initial value: existing Order objects need one
+- 🗄 **data**: adds the rule "refund within payment" to Order: stored objects may break it
+- ⚙ **behaviour**: Order: the event cancel is no longer accepted in Placed
+
+**Changes:**
+
 - 🟩 add the attribute refunded amount to Order
 - 🟩 add the rule "refund within payment" to Order
 - 🟩 add the state Refunded to Order

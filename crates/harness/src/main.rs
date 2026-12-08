@@ -5,6 +5,7 @@ use std::process::ExitCode;
 mod agents;
 mod change;
 mod gatefix;
+mod impact;
 mod lsp;
 mod mcp;
 mod report;
@@ -84,11 +85,15 @@ usage:
   qed render MODEL          print the documentation page of a model
                             (Markdown with Mermaid diagrams)
   qed diff OLD (NEW | --patch PATCH) [--format markdown|term|json]
-           [--color auto|always|never]
+           [--color auto|always|never] [--impact] [--profile P]...
+           [--because TEXT]
                             the review of a change: a badge, one sentence per
                             change (renames and moves found), and the merged
                             diagram (markdown, for GitHub and pages), coloured
-                            boxes (term), or the change set (json; --json)
+                            boxes (term), or the change set (json; --json);
+                            hazards first; --impact: the generated files each
+                            profile changes (or those of --profile); --because:
+                            the requester's rationale, labelled
   qed view MODEL --target c|rust|systemverilog|wit
                             print the bounded view of a model for a
                             fixed-size target (JSON): what its cartridge
@@ -680,10 +685,14 @@ fn render_page(file: &str) -> Result<()> {
 /// [--json] [--color auto|always|never]`.
 fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
     let (mut new_file, mut patch, mut format, mut color) = (None, None, "markdown", "auto");
+    let (mut with_impact, mut profiles, mut because) = (false, Vec::new(), None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match *a {
             "--patch" => patch = Some(*it.next().ok_or("--patch needs a file")?),
+            "--impact" => with_impact = true,
+            "--profile" => profiles.push(*it.next().ok_or("--profile needs a name")?),
+            "--because" => because = Some(*it.next().ok_or("--because needs a text")?),
             "--json" => format = "json",
             "--format" => format = it.next().ok_or("--format needs a value")?,
             "--color" => color = it.next().ok_or("--color needs a value")?,
@@ -713,13 +722,28 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
         }
         _ => return Err("give the new model, or --patch PATCH".into()),
     };
+    let impact = if with_impact || !profiles.is_empty() {
+        Some(impact::impact(&old, &new, &profiles)?)
+    } else {
+        None
+    };
+    // The rationale is the requester's, labelled as such: qed never writes it.
+    let why = because.map(|b| format!("Why (as requested): {b}\n\n"));
     match format {
         "json" => {
-            let changes: Vec<_> = qed_review::change_set(&old, &new)?
-                .iter()
-                .map(qed_review::Item::to_json)
-                .collect();
-            println!("{}", serde_json::to_string_pretty(&changes)?);
+            let items = qed_review::change_set(&old, &new)?;
+            let hazards = qed_review::risk::hazards(&old, &new, &items)?;
+            let out = serde_json::json!({
+                "because": because,
+                "changes": items.iter().map(qed_review::Item::to_json).collect::<Vec<_>>(),
+                "hazards": hazards.iter().map(|h| serde_json::json!({
+                    "category": h.category.words(),
+                    "element": h.element,
+                    "sentence": h.sentence,
+                })).collect::<Vec<_>>(),
+                "impact": impact.as_deref().map(impact::json),
+            });
+            println!("{}", serde_json::to_string_pretty(&out)?);
         }
         "term" => {
             use std::io::IsTerminal;
@@ -732,9 +756,24 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
                 .ok()
                 .and_then(|c| c.parse().ok())
                 .unwrap_or(100);
+            print!("{}", why.unwrap_or_default());
             print!("{}", qed_review::term::review(&old, &new, paint, width)?);
+            if let Some(i) = &impact {
+                print!("\n{}", impact::markdown(i));
+            }
         }
-        "markdown" => println!("{}", qed_review::review(&old, &new)?),
+        "markdown" => {
+            let page = qed_review::review(&old, &new)?;
+            // The rationale and the impact go under the title.
+            let (head, rest) = page.split_once("\n\n").unwrap_or((&page, ""));
+            let (title, rest) = rest.split_once("\n\n").unwrap_or((rest, ""));
+            let mut extra = why.unwrap_or_default();
+            if let Some(i) = &impact {
+                extra += &impact::markdown(i);
+                extra.push('\n');
+            }
+            println!("{head}\n\n{title}\n\n{extra}{rest}");
+        }
         other => {
             return Err(format!("unknown format {other:?}: use markdown, term or json").into());
         }

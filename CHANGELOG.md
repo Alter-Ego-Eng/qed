@@ -47,6 +47,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- Rationale, impact and risk (step 14): reviews name **hazards** first,
+  each a sentence with a category (safety, data, interface, behaviour,
+  resources) and an icon, found by typed rules per kind of change and
+  element, counted, never scored; range changes drawn on a number line.
+  `qed diff --impact` (or `--profile P`) generates every profile before and
+  after and lists the generated files and lines each changes, and profiles
+  that start or stop taking the model. `--because TEXT`: the requester's
+  rationale, labelled. `qed diff --format json` is one object: changes,
+  hazards, impact, because.
 - The end-to-end check of the generated shop reports its image size,
   memory and request latency (p50/p95/p99) in the CI job summary.
 - Speed: the Lean gate decodes and prints JSON with its own module

@@ -9,6 +9,7 @@ pub mod diff;
 pub mod mermaid;
 pub mod page;
 mod platform;
+pub mod risk;
 pub mod term;
 
 pub use changes::{Item, Kind, badge, change_set};

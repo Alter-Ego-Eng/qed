@@ -107,6 +107,22 @@ pub fn review(old: &Model, new: &Model, color: bool, max: usize) -> Result<Strin
     if items.is_empty() {
         return Ok(out);
     }
+    let hazards = crate::risk::hazards(old, new, &items)?;
+    out += &format!("{}\n", p.on("1", &crate::risk::summary(&hazards)));
+    for h in &hazards {
+        out += &format!(
+            "  {} {}: {}\n",
+            h.category.icon(),
+            p.on("1", h.category.words()),
+            h.sentence
+        );
+        if let Some((b, a)) = &h.ranges {
+            for l in crate::risk::number_line(b, a, 40) {
+                out += &format!("      {}\n", p.on("2", &l));
+            }
+        }
+    }
+    out += &format!("{}\n", p.on("1", "Changes"));
     for i in &items {
         out += &format!("  {} {}\n", p.kind(i.kind, i.kind.sign()), i.sentence);
     }

@@ -440,6 +440,28 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
     // In short: the badge and one sentence per change.
     let items = change_set(old, new)?;
     s.push_str(&format!("**`{}`**\n\n", badge(&items)));
+    // Hazards first: what to check, named and counted, never a score.
+    let hazards = crate::risk::hazards(old, new, &items)?;
+    s.push_str(&format!(
+        "**Hazards:** {}\n\n",
+        crate::risk::summary(&hazards)
+    ));
+    for h in &hazards {
+        s.push_str(&format!(
+            "- {} **{}**: {}\n",
+            h.category.icon(),
+            h.category.words(),
+            md(&h.sentence)
+        ));
+        if let Some((b, a)) = &h.ranges {
+            let [x, y] = crate::risk::number_line(b, a, 40);
+            s.push_str(&format!("\n  ```text\n  {x}\n  {y}\n  ```\n\n"));
+        }
+    }
+    if !hazards.is_empty() {
+        s.push('\n');
+    }
+    s.push_str("**Changes:**\n\n");
     for i in &items {
         s.push_str(&format!("- {} {}\n", icon(i.kind), md(&i.sentence)));
     }

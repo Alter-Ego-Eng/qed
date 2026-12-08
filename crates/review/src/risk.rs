@@ -1,0 +1,493 @@
+//! Hazards of a change: what a reviewer must check, named, with a category,
+//! from typed rules (one per kind of change and kind of element, as Briand
+//! 2006 and Lehnert 2013 type change impact), not from a score. A risk
+//! matrix or a single number mis-ranks (Cox 2008) and colour alone biases;
+//! so each hazard is a sentence with a category word, counted per category.
+
+use qed_model::ir::{Attribute, Class, Model, Range, Transition, TypeRef};
+use qed_model::tuml::{ElementKind, names};
+
+use crate::changes::{Item, Kind, name};
+
+/// What a hazard puts at stake, most serious first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Category {
+    /// A rule or a guard that protected the model is removed or changed.
+    Safety,
+    /// Stored values must be converted, or are lost.
+    Data,
+    /// Clients see a different API, event or contract.
+    Interface,
+    /// What happens on an event changes.
+    Behaviour,
+    /// Memory or code on fixed-size targets grows.
+    Resources,
+}
+
+impl Category {
+    pub fn words(self) -> &'static str {
+        match self {
+            Category::Safety => "safety",
+            Category::Data => "data",
+            Category::Interface => "interface",
+            Category::Behaviour => "behaviour",
+            Category::Resources => "resources",
+        }
+    }
+
+    /// A well-known sign, always shown with the word.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Category::Safety => "🛡",
+            Category::Data => "🗄",
+            Category::Interface => "🔌",
+            Category::Behaviour => "⚙",
+            Category::Resources => "📦",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hazard {
+    pub category: Category,
+    /// The element, as its IR identifier.
+    pub element: String,
+    pub sentence: String,
+    /// A range before and after, for a number line.
+    pub ranges: Option<(Range, Range)>,
+}
+
+fn class<'m>(m: &'m Model, name: &str) -> Option<&'m Class> {
+    m.classes.iter().find(|c| c.name == name)
+}
+
+fn attr<'m>(m: &'m Model, id: &str) -> Option<&'m Attribute> {
+    m.classes.iter().flat_map(|c| &c.attrs).find(|a| a.id == id)
+}
+
+fn transition<'m>(m: &'m Model, id: &str) -> Option<&'m Transition> {
+    m.classes
+        .iter()
+        .filter_map(|c| c.statemachine.as_ref())
+        .flat_map(|sm| &sm.transitions)
+        .find(|t| t.id == id)
+}
+
+/// Bytes of the smallest fixed-width integer that holds a range.
+fn width(r: &Range) -> u8 {
+    let fits = |lo: i64, hi: i64| r.min >= lo && r.max <= hi;
+    if fits(i64::from(i8::MIN), i64::from(u8::MAX)) && (r.min >= 0 || r.max <= i64::from(i8::MAX)) {
+        1
+    } else if fits(i64::from(i16::MIN), i64::from(u16::MAX))
+        && (r.min >= 0 || r.max <= i64::from(i16::MAX))
+    {
+        2
+    } else if fits(i64::from(i32::MIN), i64::from(u32::MAX)) {
+        4
+    } else {
+        8
+    }
+}
+
+fn stored(m: &Model, owner: &str) -> bool {
+    // Every class is stored by the service targets and held by the
+    // fixed-size ones; an association is stored too.
+    class(m, owner).is_some() || m.associations.iter().any(|a| a.name == owner)
+}
+
+fn the(e: &str) -> String {
+    format!("the {}", names::words(names::last_segment(e)))
+}
+
+/// The hazards of a change set, most serious category first, in the order
+/// of the change set within a category.
+pub fn hazards(
+    old: &Model,
+    new: &Model,
+    items: &[Item],
+) -> Result<Vec<Hazard>, qed_model::tuml::PrintError> {
+    let mut out = Vec::new();
+    let mut put = |category, element: &str, sentence: String| {
+        out.push(Hazard {
+            category,
+            element: element.to_string(),
+            sentence,
+            ranges: None,
+        });
+    };
+    let mut ranges = Vec::new();
+    for i in items {
+        let e = i.element();
+        let owner = e.owner.as_str();
+        match (e.kind, i.kind) {
+            (ElementKind::Class, Kind::Removed) => put(
+                Category::Data,
+                &e.id,
+                format!("removes the class {}: its stored objects are lost", e.id),
+            ),
+            (ElementKind::Attribute, Kind::Removed) if stored(old, owner) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "removes {} of {owner}: its stored values are lost",
+                    the(&e.id)
+                ),
+            ),
+            (ElementKind::Attribute, Kind::Added) => {
+                if let Some(a) = attr(new, &e.id)
+                    && a.initial.is_none()
+                    && a.multiplicity.lower > 0
+                    && !matches!(a.r#type, TypeRef::ClassTypeRef { .. })
+                {
+                    put(
+                        Category::Data,
+                        &e.id,
+                        format!(
+                            "adds {} to {owner} without an initial value: existing {owner} objects need one",
+                            the(&e.id)
+                        ),
+                    );
+                }
+            }
+            (ElementKind::Attribute, Kind::Renamed | Kind::Moved) => put(
+                Category::Interface,
+                &e.id,
+                format!(
+                    "{} {} of {}: the API field and the stored column change too",
+                    if i.kind == Kind::Renamed {
+                        "renames"
+                    } else {
+                        "moves"
+                    },
+                    name(i.before.as_ref().unwrap_or(e)),
+                    i.before.as_ref().map_or(owner, |b| b.owner.as_str())
+                ),
+            ),
+            (ElementKind::Attribute, Kind::Changed) => {
+                let (Some(b), Some(a)) = (attr(old, &e.id), attr(new, &e.id)) else {
+                    continue;
+                };
+                let what = format!("{} of {owner}", the(&e.id));
+                if b.r#type != a.r#type || b.kind != a.kind {
+                    put(
+                        Category::Data,
+                        &e.id,
+                        format!("changes the type of {what}: stored values need converting"),
+                    );
+                }
+                if b.multiplicity != a.multiplicity || b.length != a.length {
+                    put(
+                        Category::Data,
+                        &e.id,
+                        format!(
+                            "changes how many values or characters {what} holds: stored values may not fit"
+                        ),
+                    );
+                }
+                match (&b.range, &a.range) {
+                    (Some(rb), Some(ra)) if rb != ra => {
+                        if ra.min > rb.min || ra.max < rb.max {
+                            put(
+                                Category::Data,
+                                &e.id,
+                                format!(
+                                    "narrows the range of {what}: stored values outside it need converting, and events with them are refused"
+                                ),
+                            );
+                        }
+                        if ra.min < rb.min || ra.max > rb.max {
+                            put(
+                                Category::Behaviour,
+                                &e.id,
+                                format!(
+                                    "widens the range of {what}: values never seen before are accepted"
+                                ),
+                            );
+                        }
+                        if width(ra) > width(rb) {
+                            put(
+                                Category::Resources,
+                                &e.id,
+                                format!(
+                                    "{what} needs {} bytes instead of {} on fixed-size targets",
+                                    width(ra),
+                                    width(rb)
+                                ),
+                            );
+                        }
+                        ranges.push((e.id.clone(), rb.clone(), ra.clone()));
+                    }
+                    (Some(_), None) => put(
+                        Category::Safety,
+                        &e.id,
+                        format!("removes the range of {what}: nothing bounds its values any more"),
+                    ),
+                    _ => {}
+                }
+                if b.initial != a.initial {
+                    put(
+                        Category::Behaviour,
+                        &e.id,
+                        format!(
+                            "changes the initial value of {what}: new objects start differently"
+                        ),
+                    );
+                }
+            }
+            (ElementKind::Rule, Kind::Removed) => put(
+                Category::Safety,
+                &e.id,
+                format!(
+                    "removes the rule {} of {owner}: what it guaranteed is no longer checked",
+                    name(e)
+                ),
+            ),
+            (ElementKind::Rule, Kind::Changed) => put(
+                Category::Safety,
+                &e.id,
+                format!(
+                    "changes the rule {} of {owner}: check that it is not weaker",
+                    name(e)
+                ),
+            ),
+            (ElementKind::Rule, Kind::Added) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "adds the rule {} to {owner}: stored objects may break it",
+                    name(e)
+                ),
+            ),
+            (ElementKind::State, Kind::Removed) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "removes the state {} of {owner}: stored objects in it need another state",
+                    names::last_segment(&e.id)
+                ),
+            ),
+            (ElementKind::State, Kind::Renamed) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "renames the state {} of {owner}: stored states need converting",
+                    i.before.as_ref().map_or("", |b| names::last_segment(&b.id))
+                ),
+            ),
+            (ElementKind::Transition, Kind::Removed) => {
+                if let Some(t) = transition(old, &e.id) {
+                    put(
+                        Category::Behaviour,
+                        &e.id,
+                        format!(
+                            "{owner}: the event {} is no longer accepted in {}",
+                            names::words(&t.event.name),
+                            names::last_segment(&t.source)
+                        ),
+                    );
+                }
+            }
+            (ElementKind::Transition, Kind::Changed) => {
+                let (Some(b), Some(a)) = (transition(old, &e.id), transition(new, &e.id)) else {
+                    continue;
+                };
+                let what = format!(
+                    "the transition on {} from {} of {owner}",
+                    names::words(&a.event.name),
+                    names::last_segment(&a.source)
+                );
+                match (&b.guard, &a.guard) {
+                    (Some(_), None) => put(
+                        Category::Safety,
+                        &e.id,
+                        format!("removes the condition of {what}: it now happens always"),
+                    ),
+                    (Some(x), Some(y)) if x != y => put(
+                        Category::Safety,
+                        &e.id,
+                        format!("changes the condition of {what}: check that it is not weaker"),
+                    ),
+                    _ => {}
+                }
+                if b.effect != a.effect || b.updates != a.updates || b.calls != a.calls {
+                    put(
+                        Category::Behaviour,
+                        &e.id,
+                        format!("changes what {what} does"),
+                    );
+                }
+                if b.event.params != a.event.params {
+                    put(
+                        Category::Interface,
+                        &e.id,
+                        format!(
+                            "changes the parameters of the event {}: clients send other values",
+                            names::words(&a.event.name)
+                        ),
+                    );
+                }
+            }
+            (ElementKind::Literal, Kind::Removed | Kind::Renamed) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "{} the value {} of {owner}: stored values need converting",
+                    if i.kind == Kind::Removed {
+                        "removes"
+                    } else {
+                        "renames"
+                    },
+                    i.before.as_ref().map_or("", |b| names::last_segment(&b.id))
+                ),
+            ),
+            (ElementKind::Operation, Kind::Changed | Kind::Removed) => put(
+                Category::Interface,
+                &e.id,
+                format!(
+                    "{} the operation {}: every library that implements it must follow",
+                    if i.kind == Kind::Removed {
+                        "removes"
+                    } else {
+                        "changes"
+                    },
+                    name(e)
+                ),
+            ),
+            (ElementKind::Association | ElementKind::End, Kind::Removed | Kind::Changed) => put(
+                Category::Data,
+                &e.id,
+                format!(
+                    "{} the association {}: stored links may not fit",
+                    if i.kind == Kind::Removed {
+                        "removes"
+                    } else {
+                        "changes"
+                    },
+                    owner
+                ),
+            ),
+            _ => {}
+        }
+    }
+    for (id, rb, ra) in ranges {
+        if let Some(h) = out.iter_mut().find(|h| h.element == id) {
+            h.ranges = Some((rb, ra));
+        }
+    }
+    out.sort_by_key(|h| h.category);
+    Ok(out)
+}
+
+/// Counts per category: `🛡 safety 1 · 🗄 data 2`.
+pub fn summary(hazards: &[Hazard]) -> String {
+    let mut parts = Vec::new();
+    for c in [
+        Category::Safety,
+        Category::Data,
+        Category::Interface,
+        Category::Behaviour,
+        Category::Resources,
+    ] {
+        let n = hazards.iter().filter(|h| h.category == c).count();
+        if n > 0 {
+            parts.push(format!("{} {} {n}", c.icon(), c.words()));
+        }
+    }
+    if parts.is_empty() {
+        "no hazard found".into()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+/// Two ranges on one number line, `width` characters for the span of both:
+/// before above, after below.
+pub fn number_line(before: &Range, after: &Range, width: usize) -> [String; 2] {
+    let lo = before.min.min(after.min);
+    let hi = before.max.max(after.max);
+    let span = (hi - lo).max(1) as f64;
+    let at = |v: i64| ((v - lo) as f64 / span * (width - 1) as f64).round() as usize;
+    let line = |r: &Range, label: &str| {
+        let (a, b) = (at(r.min), at(r.max));
+        let mut s = String::new();
+        for i in 0..width {
+            s.push(if i == a || i == b {
+                '┃'
+            } else if i > a && i < b {
+                '━'
+            } else {
+                '·'
+            });
+        }
+        format!("{label} {s} {} to {}", r.min, r.max)
+    };
+    [line(before, "before"), line(after, "after ")]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::changes::change_set;
+    use qed_model::tuml;
+
+    const PUMP: &str = include_str!("../../../model/domain/pump.tuml");
+
+    fn of(new: &str) -> Vec<Hazard> {
+        let (o, n) = (tuml::parse(PUMP).unwrap(), tuml::parse(new).unwrap());
+        hazards(&o, &n, &change_set(&o, &n).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn a_narrowed_range_is_a_data_hazard() {
+        let new = PUMP.replace(
+            "rate: integer from 0 to 1200",
+            "rate: integer from 0 to 900",
+        );
+        let h = of(&new);
+        assert_eq!(h.len(), 1, "{h:#?}");
+        assert_eq!(h[0].category, Category::Data);
+        assert!(
+            h[0].sentence
+                .starts_with("narrows the range of the rate of Pump")
+        );
+        assert!(h[0].ranges.is_some());
+        assert_eq!(summary(&h), "🗄 data 1");
+    }
+
+    #[test]
+    fn widening_past_a_byte_costs_resources() {
+        let new = PUMP.replace(
+            "alarm count: integer from 0 to 9",
+            "alarm count: integer from 0 to 300",
+        );
+        let h = of(&new);
+        let cats: Vec<Category> = h.iter().map(|h| h.category).collect();
+        assert_eq!(cats, [Category::Behaviour, Category::Resources], "{h:#?}");
+        assert!(h[1].sentence.contains("needs 2 bytes instead of 1"));
+    }
+
+    #[test]
+    fn a_removed_rule_is_a_safety_hazard_first() {
+        let new = PUMP.replace(
+            "Rule \"never more than programmed\" for a Pump:\n  the delivered plus the remaining is at most 5000.\n",
+            "",
+        );
+        let h = of(&new);
+        assert_eq!(h[0].category, Category::Safety, "{h:#?}");
+        assert!(
+            h[0].sentence
+                .starts_with("removes the rule \"never more than programmed\"")
+        );
+    }
+
+    #[test]
+    fn number_lines_share_one_scale() {
+        let [b, a] = number_line(
+            &Range { min: 0, max: 1200 },
+            &Range { min: 0, max: 1500 },
+            11,
+        );
+        assert_eq!(b, "before ┃━━━━━━━┃·· 0 to 1200");
+        assert_eq!(a, "after  ┃━━━━━━━━━┃ 0 to 1500");
+    }
+}

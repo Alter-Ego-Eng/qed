@@ -88,6 +88,58 @@ documentation changes too.
 [Example: the refunds patch](review-example.md) (this book draws the Mermaid
 diagrams in the browser, as GitHub does).
 
+## Hazards
+
+Before the list of changes, the review names what a reviewer must check:
+each **hazard** is a sentence with a category, found by a typed rule for its
+kind of change and kind of element (as change impact analyses type them,
+Briand 2006, Lehnert 2013), and counted per category. There is no risk score
+and no coloured matrix: those mis-rank changes (Cox 2008), and a word with
+each icon keeps the meaning when colour is lost.
+
+| Category | Found when the change |
+| --- | --- |
+| 🛡 safety | removes or changes a rule; removes or changes the condition of a transition; removes the range of an attribute |
+| 🗄 data | removes a class, an attribute, a state or an enumeration value; changes a type, a multiplicity or a length; narrows a range; adds an attribute without an initial value, or a rule stored objects may break; renames a state or a value |
+| 🔌 interface | renames or moves an attribute (API field and column); changes an event's parameters or an operation's contract |
+| ⚙ behaviour | removes a transition (the event is no longer accepted there); changes what a transition does; widens a range; changes an initial value |
+| 📦 resources | makes a value need more bytes on fixed-size targets |
+
+Hazards come first, the most serious category first; every change is still
+listed after them, so nothing is hidden. A changed range is drawn on a number
+line, before above after, on one scale:
+
+```text
+🗄 data: narrows the range of the rate of Pump: stored values outside it need converting, and events with them are refused
+    before ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃ 0 to 1200
+    after  ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃·········· 0 to 900
+```
+
+## Impact on generated code
+
+`qed diff OLD NEW --impact` generates every profile that takes the model,
+before and after the change, and compares the files: per profile and
+cartridge, the files added, changed and removed and the lines added and
+removed, and the profiles that refuse the model after the change (or start
+taking it). Generation is deterministic, so this is the exact impact, not a
+prediction. `--profile P` (repeatable) limits it to some profiles.
+
+```text
+| Profile | Cartridge | Files added | Files changed | Files removed | Lines + | Lines − |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| local | rust-axum | 0 | 4 | 0 | 72 | 12 |
+| local | sql-postgres | 0 | 1 | 0 | 2 | 1 |
+```
+
+## Rationale
+
+`--because TEXT` puts the requester's reason first, labelled "Why (as
+requested)". qed writes what changed from the patch itself and never writes
+the why: rationale reconstructed afterwards is mostly wrong (about 0.28
+precision in the study the research notes cite), and descriptions that
+disagree with the change get rejected. The change loop keeps the request with
+the session.
+
 ## In a terminal
 
 `qed diff OLD NEW --format term` prints the badge and the sentences, then a
@@ -120,10 +172,12 @@ Pump, version 1  ~1 ⇄1 -1
 
 ## For tools
 
-`qed diff OLD NEW --format json` (or `--json`) prints the change set: for
-each change, whether it is an addition, change, rename, move or removal, the
-element kind, its sentence, its identifier, owner and text before and
-after, and the elements folded under it.
+`qed diff OLD NEW --format json` (or `--json`) prints one object:
+`changes` (for each change, whether it is an addition, change, rename, move
+or removal, the element kind, its sentence, its identifier, owner and text
+before and after, and the elements folded under it), `hazards` (category,
+element, sentence), `impact` (with `--impact` or `--profile`) and
+`because`.
 
 ## On pull requests
 
