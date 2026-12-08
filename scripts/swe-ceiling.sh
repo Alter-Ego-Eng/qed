@@ -5,6 +5,8 @@
 #
 #   scripts/swe-ceiling.sh [WORKDIR]     (default: ./.swe)
 #
+# QED_BENCH=PATH uses a prebuilt qed-bench (for a machine without Rust).
+#
 # Writes docs/benchmarks/results/swe-ceiling.json.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -43,6 +45,10 @@ for repo in $(python3 -c 'import json,sys; print("\n".join(sorted({json.loads(l)
 done
 
 cd "$root"
-cargo build -q --release -p qed-bench
+bench=${QED_BENCH:-}
+if [ -z "$bench" ]; then
+  cargo build -q --release -p qed-bench
+  bench=target/release/qed-bench
+fi
 mkdir -p docs/benchmarks/results
-target/release/qed-bench swe "$tasks" --repos "$work/repos" --out docs/benchmarks/results/swe-ceiling.json
+"$bench" swe "$tasks" --repos "$work/repos" --out docs/benchmarks/results/swe-ceiling.json

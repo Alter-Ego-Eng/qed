@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed-bench swe` and `scripts/swe-ceiling.sh`: the deterministic ceiling on
+  SWE-bench Verified, no LLM. First results on all 500 tasks
+  (`docs/benchmarks/swe-ceiling.md`): a gold file in the top 5 for 71% of
+  held-out tasks; the impact of the gold patch reaches 77% of the tests that
+  must flip, selecting a median 6.8% of the suite; the outline of the gold
+  files is a seventh of their tokens
 - `qed lift DIR`: the structure level of an existing Python codebase, lifted
   deterministically (declarations only, no LLM): modules, classes, functions,
   attributes and their resolved dependencies, libraries as external concepts;

@@ -43,6 +43,7 @@
   - [Fault injection](benchmarks/faults.md)
   - [Speed](benchmarks/speed.md)
   - [Resources of the generated code](benchmarks/resources.md)
+  - [SWE-bench: the deterministic ceiling](benchmarks/swe-ceiling.md)
 - [Review study: protocol](study/protocol.md)
 - [Research and references](research/README.md)
 - [Paper notes](paper/notes.md)
