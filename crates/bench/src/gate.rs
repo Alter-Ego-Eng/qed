@@ -7,7 +7,20 @@
 //! - `initial`: an initial value just above its range;
 //! - `guard`: the condition of a transition that adds to or subtracts from a
 //!   ranged attribute removed (a transition whose guard did not protect a
-//!   range still passes: counted as `silent`, not as a fault).
+//!   range still passes: counted as `silent`, not as a fault);
+//! - `comparison`: the first comparison of a transition's condition or of a
+//!   case of an operation turned into its opposite (`is at most` into `is
+//!   greater than`);
+//! - `constant`: the number of that comparison moved one step the weak way
+//!   (`is at most 8` into `is at most 9`, `is less than 7` into `8`);
+//! - `target`: a transition going to another state of its machine;
+//! - `otherwise`: the `otherwise` case of an operation removed;
+//! - `transition`: a transition removed.
+//!
+//! The last five are faults a model can have and still parse: some only a
+//! reviewer can catch. A fault the gate does not reject is `silent`; for it
+//! the benchmark records whether the gate warns and whether the review page
+//! (`qed diff`) shows a hazard on it.
 //!
 //! The faulty model goes through `qed check` (the real gate); a literal
 //! repairer applies every concrete hint as written (the bounds, the initial
@@ -21,7 +34,58 @@ use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-pub const KINDS: [&str; 3] = ["bounds", "initial", "guard"];
+pub const KINDS: [&str; 8] = [
+    "bounds",
+    "initial",
+    "guard",
+    "comparison",
+    "constant",
+    "target",
+    "otherwise",
+    "transition",
+];
+
+/// Comparisons and their opposites, as written in a condition.
+const OPPOSITE: [(&str, &str); 4] = [
+    (" is at most ", " is greater than "),
+    (" is greater than ", " is at most "),
+    (" is less than ", " is at least "),
+    (" is at least ", " is less than "),
+];
+
+/// Where a condition is on a line: a transition's (`if` up to `, then` or
+/// the end) or an operation case's (`- VALUE if CONDITION`).
+fn condition_span(l: &str) -> Option<(usize, usize)> {
+    let t = l.trim_start();
+    if !t.starts_with("- ") {
+        return None;
+    }
+    let i = l.find(" if ")? + " if ".len();
+    let j = l[i..].find(", then ").map_or(l.len(), |j| i + j);
+    Some((i, j))
+}
+
+/// The first comparison in `l[i..j]`: (offset, comparison, its opposite).
+fn first_comparison(l: &str, i: usize, j: usize) -> Option<(usize, &'static str, &'static str)> {
+    OPPOSITE
+        .iter()
+        .filter_map(|(c, o)| l[i..j].find(c).map(|at| (i + at, *c, *o)))
+        .min_by_key(|(at, _, _)| *at)
+}
+
+/// The states of the machine a transition at line `i` belongs to.
+fn states_before(lines: &[&str], i: usize) -> Vec<String> {
+    lines[..i]
+        .iter()
+        .rev()
+        .find_map(|l| l.trim_start().strip_prefix("- states: "))
+        .map(|s| {
+            s.split(", ")
+                .map(|w| w.split(' ').next().unwrap_or("").to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 /// The faulty variants of one kind of a model: (line, the faulty text).
 pub fn faults(text: &str, kind: &str) -> Vec<(usize, String)> {
@@ -49,6 +113,53 @@ pub fn faults(text: &str, kind: &str) -> Vec<(usize, String)> {
                     (true, Some(i), Some(j)) if i < j => Some(format!("{}{}", &l[..i], &l[j..])),
                     _ => None,
                 }
+            }
+            "comparison" => condition_span(l).and_then(|(a, b)| {
+                let (at, c, o) = first_comparison(l, a, b)?;
+                Some(format!("{}{o}{}", &l[..at], &l[at + c.len()..]))
+            }),
+            "constant" => condition_span(l).and_then(|(a, b)| {
+                let (at, c, _) = first_comparison(l, a, b)?;
+                let from = at + c.len();
+                let digits: String = l[from..].chars().take_while(char::is_ascii_digit).collect();
+                let k: i64 = digits.parse().ok()?;
+                // The weak way: more values pass the condition.
+                let k2 = match c {
+                    " is at most " | " is less than " => k + 1,
+                    _ => k - 1,
+                };
+                let k2 = if k2 < 0 {
+                    format!("negative {}", -k2)
+                } else {
+                    k2.to_string()
+                };
+                Some(format!("{}{k2}{}", &l[..from], &l[from + digits.len()..]))
+            }),
+            "target" => (|| {
+                let at = l.find(" becomes ")? + " becomes ".len();
+                let end = l[at..].find([' ', ',']).map_or(l.len(), |e| at + e);
+                let to = &l[at..end];
+                if !l.trim_start().starts_with("- on ") {
+                    return None;
+                }
+                states_before(&lines, i)
+                    .into_iter()
+                    .find(|s| s != to && !s.is_empty())
+                    .map(|s| format!("{}{s}{}", &l[..at], &l[end..]))
+            })(),
+            "otherwise" | "transition" => {
+                let t = l.trim_start();
+                let hit = if kind == "otherwise" {
+                    t.starts_with("- ") && t.ends_with(" otherwise")
+                } else {
+                    t.starts_with("- on ") && t.contains(" becomes ")
+                };
+                if hit {
+                    let mut v: Vec<&str> = lines.clone();
+                    v.remove(i);
+                    out.push((i + 1, v.join("\n")));
+                }
+                None
             }
             _ => None,
         };
@@ -121,7 +232,12 @@ fn check(
     Ok(v.as_array()
         .into_iter()
         .flatten()
-        .filter(|d| d["severity"] == "Error")
+        // Gate errors (`Error`) and reading errors (`error`).
+        .filter(|d| {
+            d["severity"]
+                .as_str()
+                .is_some_and(|v| v.eq_ignore_ascii_case("error"))
+        })
         .map(|d| {
             (
                 d["location"]["line"].as_u64().unwrap_or(0) as usize,
@@ -132,6 +248,34 @@ fn check(
         .collect())
 }
 
+/// The hazards the review page (`qed diff`) shows for a change, and how
+/// many of them say what changed (`… instead of …`, `no longer …`) rather
+/// than only what to check.
+fn hazards(qed: &str, before: &str, after: &str, work: &std::path::Path) -> Result<(usize, usize)> {
+    let (a, b) = (work.join("before.tuml"), work.join("after.tuml"));
+    std::fs::write(&a, before)?;
+    std::fs::write(&b, after)?;
+    let out = Command::new(qed)
+        .arg("diff")
+        .arg(&a)
+        .arg(&b)
+        .args(["--format", "json"])
+        .output()?;
+    let v: Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| format!("qed diff: {e}: {}", String::from_utf8_lossy(&out.stderr)))?;
+    let all: Vec<&str> = v["hazards"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|h| h["sentence"].as_str())
+        .collect();
+    let specific = all
+        .iter()
+        .filter(|s| s.contains(" instead of ") || s.contains(" no longer "))
+        .count();
+    Ok((all.len(), specific))
+}
+
 /// What a concrete hint asks for, if it can be applied as written.
 enum Edit {
     Replace(String, String),
@@ -139,6 +283,8 @@ enum Edit {
     Condition(String),
     /// The hint says to change nothing here (it follows from another).
     Nothing,
+    /// On the line of the transition on an event: (event, old, new).
+    Transition(String, String, String),
 }
 
 fn quoted(s: &str) -> Option<&str> {
@@ -147,7 +293,7 @@ fn quoted(s: &str) -> Option<&str> {
 
 fn edit(hint: &str) -> Option<Edit> {
     // Exact, and says to change nothing at this element.
-    if hint.starts_with("this follows from the empty range ") {
+    if hint.starts_with("this follows from ") && hint.ends_with("change nothing here") {
         return Some(Edit::Nothing);
     }
     if let Some(r) = hint.strip_prefix("write the bounds in order: ") {
@@ -155,6 +301,12 @@ fn edit(hint: &str) -> Option<Edit> {
         let mut w = new.split(' ');
         let (_, a, _, b) = (w.next()?, w.next()?, w.next()?, w.next()?);
         return Some(Edit::Replace(format!("from {b} to {a}"), new.to_string()));
+    }
+    if let Some(r) = hint.strip_prefix("in the transition on ") {
+        let (event, rest) = r.split_once(", write ")?;
+        let new = quoted(rest)?;
+        let old = rest.split("instead of \"").nth(1)?.split('"').next()?;
+        return Some(Edit::Transition(event.into(), old.into(), new.into()));
     }
     if hint.starts_with("write \"initially ") {
         return Some(Edit::Initial(
@@ -186,6 +338,17 @@ fn repair(text: &str, errors: &[(usize, String, String)]) -> (String, usize) {
     let mut applied = 0;
     let mut conditions: Vec<(usize, Vec<String>)> = Vec::new();
     for (line, _, hint) in errors {
+        // A transition's head, wherever it is written.
+        if let Some(Edit::Transition(event, old, new)) = edit(hint) {
+            let heads = [format!("- on {event}, "), format!("- on {event} with ")];
+            if let Some(l) = lines.iter_mut().find(|l| {
+                heads.iter().any(|h| l.trim_start().starts_with(&h[..])) && l.contains(&old)
+            }) {
+                *l = l.replacen(&old, &new, 1);
+                applied += 1;
+            }
+            continue;
+        }
         let Some(l) = lines.get_mut(line.wrapping_sub(1)) else {
             continue;
         };
@@ -250,12 +413,23 @@ fn run_with(
     for kind in KINDS {
         let (mut faults_n, mut silent, mut errors_n, mut concrete) = (0, 0, 0, 0);
         let (mut one_round, mut repaired, mut rounds_sum, mut restored) = (0, 0, 0, 0);
-        let mut clean = 0;
+        let (mut clean, mut warned, mut flagged, mut said) = (0, 0, 0, 0);
         for (name, text) in models {
             for (line, faulty) in faults(text, kind) {
                 let errors = check(qed, hints, &faulty, &file)?;
                 if errors.is_empty() {
+                    // Passes the gate: does the gate warn, does the review
+                    // page show a hazard?
                     silent += 1;
+                    let w = !warnings(qed, hints, &faulty, &file)?.is_empty();
+                    let (h, specific) = hazards(qed, text, &faulty, work)?;
+                    warned += usize::from(w);
+                    flagged += usize::from(h > 0);
+                    said += usize::from(specific > 0);
+                    samples.push(json!({
+                        "model": name, "kind": kind, "line": line, "rules": [],
+                        "warned": w, "hazards": h, "hazards saying what changed": specific,
+                    }));
                     continue;
                 }
                 faults_n += 1;
@@ -319,6 +493,9 @@ fn run_with(
             json!({
                 "faults": faults_n,
                 "silent": silent,
+                "silent, warned by the gate": warned,
+                "silent, with a hazard on the review page": flagged,
+                "silent, with a hazard saying what changed": said,
                 "errors": errors_n,
                 "concrete hints": share(concrete, errors_n),
                 "repaired in one round": share(one_round, faults_n),

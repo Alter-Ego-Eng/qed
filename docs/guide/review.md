@@ -99,11 +99,22 @@ each icon keeps the meaning when colour is lost.
 
 | Category | Found when the change |
 | --- | --- |
-| 🛡 safety | removes or changes a rule; removes or changes the condition of a transition; removes the range of an attribute |
+| 🛡 safety | removes or changes a rule; removes or changes the condition of a transition or of a case of an operation; removes the range of an attribute |
 | 🗄 data | removes a class, an attribute, a state or an enumeration value; changes a type, a multiplicity or a length; narrows a range; adds an attribute without an initial value, or a rule stored objects may break; renames a state or a value |
 | 🔌 interface | renames or moves an attribute (API field and column); changes an event's parameters or an operation's contract |
-| ⚙ behaviour | removes a transition (the event is no longer accepted there); changes what a transition does; widens a range; changes an initial value |
+| ⚙ behaviour | removes a transition (the event is no longer accepted there, or no longer leads to that state); sends an event to another state; changes what a transition does; widens a range; changes an initial value |
 | 📦 resources | makes a value need more bytes on fixed-size targets |
+
+A hazard says what changed when it can be computed, not only what to check.
+When one comparison of a condition changed, it says whether the condition
+is reversed, weaker (more values pass) or stronger, with both texts; a
+transition replaced by one from the same state on the same event is a change
+of target:
+
+```text
+🛡 safety: changes the condition of the transition on tick from Running to Running of Pump: weaker: "the remaining is greater than 99" instead of "the remaining is greater than 100" lets more values through
+⚙ behaviour: Pump: on pause, Running now becomes Idle instead of Paused
+```
 
 Hazards come first, the most serious category first; every change is still
 listed after them, so nothing is hidden. The changes are listed **most

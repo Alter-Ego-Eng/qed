@@ -31,6 +31,7 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
             }
             "R.InitialRange" => initial_range(model, &d.element),
             "SM.Exclusive" => exclusive(model, &d.element, &d.message),
+            "SM.Reachable" => reachable(model, &d.element),
             _ => None,
         };
         if let Some(h) = better {
@@ -311,6 +312,54 @@ fn range_empty(model: &Model, element: &str, message: &str) -> Option<String> {
     })
 }
 
+/// Whether an event is named after a state (`deliver` and `Delivered`,
+/// `filter` and `Filtering`, `pause` and `Paused`).
+fn named_after(event: &str, state: &str) -> bool {
+    let (e, s) = (event.to_lowercase(), state.to_lowercase());
+    let stem = e.strip_suffix('e').unwrap_or(&e);
+    e.len() >= 4 && !e.contains(' ') && s.starts_with(stem)
+}
+
+/// A state no transition reaches: one reached from another such state
+/// follows from it; otherwise, when exactly one transition has an event
+/// named after the state and goes elsewhere, it is the likely one (a target
+/// written wrong).
+fn reachable(model: &Model, element: &str) -> Option<String> {
+    let m = model
+        .classes
+        .iter()
+        .filter_map(|c| c.statemachine.as_ref())
+        .find(|m| m.states.iter().any(|s| s.id == element))?;
+    let name = |id: &str| m.states.iter().find(|s| s.id == id).map(|s| s.name.clone());
+    let lost = name(element)?;
+    // Reached from another state, which no transition reaches either: that
+    // one is the problem.
+    if let Some(t) = m
+        .transitions
+        .iter()
+        .find(|t| t.target == element && t.source != element)
+    {
+        let from = name(&t.source)?;
+        return Some(format!(
+            "this follows from {from}, which cannot be reached either (on {}, {from} becomes {lost}); change nothing here",
+            t.event.name
+        ));
+    }
+    let mut near = m
+        .transitions
+        .iter()
+        .filter(|t| t.target != element && named_after(&t.event.name, &lost));
+    let t = near.next()?;
+    if near.next().is_some() {
+        return None;
+    }
+    let (from, to) = (name(&t.source)?, name(&t.target)?);
+    Some(format!(
+        "in the transition on {}, write \"{from} becomes {lost}\" instead of \"{from} becomes {to}\", or add a transition that ends in {lost}",
+        t.event.name
+    ))
+}
+
 fn initial_range(model: &Model, element: &str) -> Option<String> {
     let (_, a) = attribute(model, element)?;
     let r = a.range.as_ref()?;
@@ -435,6 +484,36 @@ mod tests {
             d[1].hint.as_deref(),
             Some("add the condition \"if the level is greater than 10\" before \", then\"")
         );
+    }
+
+    #[test]
+    fn an_unreachable_state_points_at_the_transition_named_after_it() {
+        let m = tuml::parse(
+            "Model M, version 1.\n\nAn Order has:\n  - total: integer\n\nState machine Life for an Order:\n  - states: Draft (initial), Placed, Delivered (final)\n  - on place, Draft becomes Placed\n  - on deliver, Placed becomes Draft\n",
+        )
+        .unwrap();
+        let mut d = [diag("Order.Life.Delivered", "SM.Reachable", "unreachable")];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "in the transition on deliver, write \"Placed becomes Delivered\" instead of \"Placed becomes Draft\", or add a transition that ends in Delivered"
+            )
+        );
+        let m = tuml::parse(
+            "Model M, version 1.\n\nAn Order has:\n  - total: integer\n\nState machine Life for an Order:\n  - states: Draft (initial), Placed, Delivered (final)\n  - on deliver, Placed becomes Delivered\n",
+        )
+        .unwrap();
+        let mut d = [diag("Order.Life.Delivered", "SM.Reachable", "unreachable")];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "this follows from Placed, which cannot be reached either (on deliver, Placed becomes Delivered); change nothing here"
+            )
+        );
+        assert!(named_after("pause", "Paused") && named_after("sample", "Sampling"));
+        assert!(!named_after("pay", "Paid") && !named_after("tick", "Running"));
     }
 
     #[test]

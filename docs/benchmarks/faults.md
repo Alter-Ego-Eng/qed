@@ -94,10 +94,8 @@ Before these two changes, the first report showed 38% of five faults.
 
 ## Limits and next steps
 
-These faults are reading faults. Faults the Lean gate finds (overflows, a
-missing `otherwise`, unreachable states) and their fix templates are the next
-increment. So is the same measurement on patches written by LLMs, which needs
-a budget. The oracle repairer is an upper bound on what a good repairer
+These faults are reading faults; faults the Lean gate finds are measured
+below. The same measurement on patches written by LLMs needs a budget. The oracle repairer is an upper bound on what a good repairer
 gains, not a prediction of an LLM's rounds.
 
 ## Gate faults: concrete hints
@@ -152,4 +150,42 @@ and the hint proposes exactly that condition. With generic hints, the
 gate's own exact hint for a full list (`R.ListFull`: "if the number of the
 readings is less than 8") passed the gate twice, but left rival transitions
 that may both happen.
+
+## Faults that still make sense
+
+The faults above are mistakes the gate must reject. A change can also be
+wrong and still well formed: a comparison reversed, a bound moved by one, a
+transition to the wrong state, a case or a transition left out. `qed-bench
+gate` injects five such faults at every site:
+
+| Fault | Sites | Rejected by the gate | Hints concrete | Repaired as written | Passing the gate | Warned | Hazard says what changed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 70% | 6 of 8 | 6 | 4 | 6 of 6 |
+| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 3 | 100% | 3 of 3 | 9 | 5 | 9 of 9 |
+| transition to another state of its machine | 30 | 12 | 71% | 3 of 12 | 18 | 0 | 18 of 18 |
+| `otherwise` case removed | 2 | 2 | 0% | 0 of 2 | 0 | | |
+| transition removed | 30 | 10 | 71% | 0 of 10 | 20 | 0 | 20 of 20 |
+
+**Rejected** faults are measured as above. A transition to the wrong state is
+rejected when another state can no longer be reached (`SM.Reachable`); the
+hint names the transition to send back there when exactly one transition has
+an event named after the state (`deliver` and `Delivered`), and every state
+that is unreachable only because an unreachable state leads to it says
+"change nothing here", as follow-on range problems do. A removed transition
+or `otherwise` case cannot be restored from the model alone: which event,
+which value, is the author's decision.
+
+**Passing the gate**, a fault is the reviewer's to catch, so for these the
+benchmark asks the review page (`qed diff`): does a hazard say *what*
+changed (`… instead of …`, `no longer …`), not only that something did? All
+53 do. A hazard that only said "check that it is not weaker" now says
+whether the condition is reversed, weaker or stronger, with both texts, for
+transitions and for cases of an operation (inside `for each` and `there is`
+too), and a transition replaced by one on the same event from the same
+state is a change of target ("on pause, Running now becomes Idle instead
+of Paused"), not "the event pause is no longer accepted", which was false.
+That states never deadlock (a state with no way out) and every state can
+still reach a final one were checked on these faults too: they would catch 4
+of the 38 silent wrong or removed transitions, so they are not gate rules
+yet.
 

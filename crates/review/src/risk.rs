@@ -4,7 +4,7 @@
 //! matrix or a single number mis-ranks (Cox 2008) and colour alone biases;
 //! so each hazard is a sentence with a category word, counted per category.
 
-use qed_model::ir::{Attribute, Class, Model, Range, Transition, TypeRef};
+use qed_model::ir::{Attribute, BinaryOp, Class, Expr, Model, Range, Transition, TypeRef};
 use qed_model::tuml::{ElementKind, names};
 
 use crate::changes::{Item, Kind, name, replace_word};
@@ -97,6 +97,163 @@ fn stored(m: &Model, owner: &str) -> bool {
 
 fn the(e: &str) -> String {
     format!("the {}", names::words(names::last_segment(e)))
+}
+
+/// What a removed transition changes: the event goes elsewhere (a new
+/// transition from the same state on the same event), or is no longer
+/// accepted in that state.
+fn removed_transition(old: &Model, new: &Model, owner: &str, t: &Transition) -> String {
+    let (event, from) = (names::words(&t.event.name), names::last_segment(&t.source));
+    let same = |m: &Model| -> Vec<Transition> {
+        m.classes
+            .iter()
+            .filter_map(|c| c.statemachine.as_ref())
+            .flat_map(|m| m.transitions.iter())
+            .filter(|u| u.source == t.source && u.event.name == t.event.name)
+            .cloned()
+            .collect()
+    };
+    let before = same(old);
+    let added: Vec<Transition> = same(new)
+        .into_iter()
+        .filter(|u| !before.iter().any(|b| b.id == u.id))
+        .collect();
+    let to = names::last_segment(&t.target);
+    match added.as_slice() {
+        [u] => format!(
+            "{owner}: on {event}, {from} now becomes {} instead of {to}",
+            names::last_segment(&u.target)
+        ),
+        _ if !same(new).is_empty() => {
+            format!("{owner}: on {event}, {from} no longer becomes {to}")
+        }
+        _ => format!("{owner}: the event {event} is no longer accepted in {from}"),
+    }
+}
+
+/// How a condition changed when one comparison in it did: reversed, or a
+/// number moved so that more (weaker) or fewer (stronger) values pass.
+/// None when more changed, or a comparison sits under `not`.
+fn guard_change(before: &Expr, after: &Expr) -> Option<String> {
+    fn diff<'e>(a: &'e Expr, b: &'e Expr, out: &mut Vec<(&'e Expr, &'e Expr)>) -> bool {
+        match (a, b) {
+            _ if a == b => true,
+            (
+                Expr::Binary {
+                    op: o1,
+                    lhs: l1,
+                    rhs: r1,
+                },
+                Expr::Binary {
+                    op: o2,
+                    lhs: l2,
+                    rhs: r2,
+                },
+            ) if o1 == o2 && matches!(o1, BinaryOp::And | BinaryOp::Or) => {
+                diff(l1, l2, out) && diff(r1, r2, out)
+            }
+            // Both quantifiers are monotone in their body: weaker inside
+            // is weaker outside.
+            (
+                Expr::Exists {
+                    var: v1,
+                    list: l1,
+                    body: b1,
+                },
+                Expr::Exists {
+                    var: v2,
+                    list: l2,
+                    body: b2,
+                },
+            )
+            | (
+                Expr::ForAll {
+                    var: v1,
+                    list: l1,
+                    body: b1,
+                },
+                Expr::ForAll {
+                    var: v2,
+                    list: l2,
+                    body: b2,
+                },
+            ) if v1 == v2 && l1 == l2 => diff(b1, b2, out),
+            (Expr::Binary { op, .. }, Expr::Binary { .. }) if is_comparison(op) => {
+                out.push((a, b));
+                true
+            }
+            _ => false,
+        }
+    }
+    let mut changed = Vec::new();
+    if !diff(before, after, &mut changed) {
+        return None;
+    }
+    let [(x, y)] = changed.as_slice() else {
+        return None;
+    };
+    let (
+        Expr::Binary {
+            op: o1,
+            lhs: l1,
+            rhs: r1,
+        },
+        Expr::Binary {
+            op: o2,
+            lhs: l2,
+            rhs: r2,
+        },
+    ) = (x, y)
+    else {
+        return None;
+    };
+    if l1 != l2 {
+        return None;
+    }
+    let (old, new) = (
+        qed_model::tuml::condition_text(x).ok()?,
+        qed_model::tuml::condition_text(y).ok()?,
+    );
+    if r1 == r2 && negated(o1) == Some(o2.clone()) {
+        return Some(format!("reversed: \"{new}\" instead of \"{old}\""));
+    }
+    if let (Expr::IntLit { value: k1 }, Expr::IntLit { value: k2 }) = (&**r1, &**r2)
+        && o1 == o2
+        && k1 != k2
+    {
+        // More values pass a bound `at most`/`less than` when it rises, a
+        // bound `at least`/`greater than` when it falls.
+        let weaker = match o1 {
+            BinaryOp::Lt | BinaryOp::Le => k2 > k1,
+            BinaryOp::Gt | BinaryOp::Ge => k2 < k1,
+            _ => return Some(format!("\"{new}\" instead of \"{old}\"")),
+        };
+        return Some(if weaker {
+            format!("weaker: \"{new}\" instead of \"{old}\" lets more values through")
+        } else {
+            format!("stronger: \"{new}\" instead of \"{old}\" lets fewer values through")
+        });
+    }
+    Some(format!("\"{new}\" instead of \"{old}\""))
+}
+
+fn is_comparison(op: &BinaryOp) -> bool {
+    matches!(
+        op,
+        BinaryOp::Eq | BinaryOp::Ne | BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge
+    )
+}
+
+fn negated(op: &BinaryOp) -> Option<BinaryOp> {
+    Some(match op {
+        BinaryOp::Eq => BinaryOp::Ne,
+        BinaryOp::Ne => BinaryOp::Eq,
+        BinaryOp::Lt => BinaryOp::Ge,
+        BinaryOp::Ge => BinaryOp::Lt,
+        BinaryOp::Gt => BinaryOp::Le,
+        BinaryOp::Le => BinaryOp::Gt,
+        _ => return None,
+    })
 }
 
 /// The hazards of a change set, most serious category first, in the order
@@ -284,11 +441,7 @@ pub fn hazards(
                     put(
                         Category::Behaviour,
                         &e.id,
-                        format!(
-                            "{owner}: the event {} is no longer accepted in {}",
-                            names::words(&t.event.name),
-                            names::last_segment(&t.source)
-                        ),
+                        removed_transition(old, new, owner, t),
                     );
                 }
             }
@@ -311,7 +464,12 @@ pub fn hazards(
                     (Some(x), Some(y)) if x != y => put(
                         Category::Safety,
                         &e.id,
-                        format!("changes the condition of {what}: check that it is not weaker"),
+                        match guard_change(x, y) {
+                            Some(how) => format!("changes the condition of {what}: {how}"),
+                            None => format!(
+                                "changes the condition of {what}: check that it is not weaker"
+                            ),
+                        },
                     ),
                     _ => {}
                 }
@@ -346,19 +504,44 @@ pub fn hazards(
                     i.before.as_ref().map_or("", |b| names::last_segment(&b.id))
                 ),
             ),
-            (ElementKind::Operation, Kind::Changed | Kind::Removed) => put(
-                Category::Interface,
-                &e.id,
-                format!(
-                    "{} the operation {}: every library that implements it must follow",
-                    if i.kind == Kind::Removed {
-                        "removes"
-                    } else {
-                        "changes"
-                    },
-                    name(e)
-                ),
-            ),
+            (ElementKind::Operation, Kind::Changed | Kind::Removed) => {
+                put(
+                    Category::Interface,
+                    &e.id,
+                    format!(
+                        "{} the operation {}: every library that implements it must follow",
+                        if i.kind == Kind::Removed {
+                            "removes"
+                        } else {
+                            "changes"
+                        },
+                        name(e)
+                    ),
+                );
+                // A case whose condition changed: how.
+                let op = |m: &'_ Model| m.operations.iter().find(|o| o.id == e.id).cloned();
+                if let (Some(b), Some(a)) = (op(old), op(new))
+                    && b.cases.len() == a.cases.len()
+                {
+                    for (x, y) in b.cases.iter().zip(&a.cases) {
+                        if let (Some(cx), Some(cy)) = (&x.condition, &y.condition)
+                            && cx != cy
+                            && let Some(how) = guard_change(cx, cy)
+                        {
+                            let gives = y
+                                .result
+                                .as_ref()
+                                .and_then(|r| qed_model::tuml::value_text(r).ok())
+                                .map_or_else(|| "refuses".to_string(), |v| format!("gives {v}"));
+                            put(
+                                Category::Safety,
+                                &e.id,
+                                format!("changes when the operation {} {gives}: {how}", name(e)),
+                            );
+                        }
+                    }
+                }
+            }
             (ElementKind::Association | ElementKind::End, Kind::Removed | Kind::Changed) => put(
                 Category::Data,
                 &e.id,
@@ -576,5 +759,32 @@ mod tests {
         );
         assert_eq!(b, "before ┃━━━━━━━┃·· 0 to 1200");
         assert_eq!(a, "after  ┃━━━━━━━━━┃ 0 to 1500");
+    }
+
+    #[test]
+    fn hazards_say_what_changed_in_a_condition_or_a_target() {
+        let says = |from: &str, to: &str| -> Vec<String> {
+            let new = PUMP.replacen(from, to, 1);
+            assert_ne!(new, PUMP, "{from}");
+            of(&new).into_iter().map(|h| h.sentence).collect()
+        };
+        assert_eq!(
+            says("Running becomes Paused", "Running becomes Idle"),
+            ["Pump: on pause, Running now becomes Idle instead of Paused"]
+        );
+        let reversed = says("remaining is greater than 100", "remaining is at most 100");
+        assert!(
+            reversed[0].ends_with(
+                "reversed: \"the remaining is at most 100\" instead of \"the remaining is greater than 100\""
+            ),
+            "{reversed:?}"
+        );
+        let weaker = says(
+            "remaining is greater than 100",
+            "remaining is greater than 99",
+        );
+        assert!(weaker[0].contains(": weaker: "), "{weaker:?}");
+        let stronger = says("alarm count is less than 9", "alarm count is less than 8");
+        assert!(stronger[0].contains(": stronger: "), "{stronger:?}");
     }
 }

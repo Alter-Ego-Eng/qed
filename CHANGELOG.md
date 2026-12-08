@@ -47,6 +47,21 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- `qed-bench gate` adds five faults a model can have and still parse:
+  comparison reversed, bound moved by one, transition to another state,
+  `otherwise` removed, transition removed (88 sites). It also reads parse
+  errors (severity `error`), which it ignored. For faults that pass the
+  gate it records whether the gate warns and whether a review hazard says
+  what changed: all 53 do.
+- Review hazards say what changed: a condition with one comparison changed
+  is "reversed", "weaker" or "stronger", with both texts (transitions and
+  cases of operations, inside quantifiers too); a transition replaced on the
+  same event from the same state is "now becomes T instead of S" (it was
+  "the event is no longer accepted", which was false).
+- `SM.Reachable` gets concrete hints: a state reached only from another
+  unreachable state follows from it ("change nothing here"); otherwise the
+  one transition whose event is named after the state is named, with its
+  target to write.
 - `qed fix` repairs a name whose swapped letters make it start in lowercase
   (`lPaced` for `Placed`): it tries the capitalised names of the model within
   two edits and applies the one strictly nearest (two swapped letters count
