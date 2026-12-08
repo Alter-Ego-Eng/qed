@@ -47,6 +47,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   the table in the job summary. no_std Rust: a list's count is the smallest
   unsigned type that holds the largest list (`u8` here, was `usize`): the
   sampler's state is 24 bytes instead of 28, the probe's 20 instead of 24.
+- no_std Rust: conditions over a list (`there is`, `for each`, element
+  ranges) and sums are plain loops on the list (`any_int`, `all_int`,
+  `sum`) instead of iterator adapters, which rustc instantiated once per
+  condition: Cortex-M4 code of the sampler 1002 → 794 bytes, of the probe
+  672 → 576. The pump's three extra flip-flops are explained: the 3-bit
+  `status` output.
 - `SM.Exclusive` (a gate warning, proved sound in Lean): two transitions from
   the same state on the same event that may both happen, unless a part of
   each condition excludes the other (opposite comparisons of the same

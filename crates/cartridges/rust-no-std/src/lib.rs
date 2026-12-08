@@ -484,12 +484,29 @@ impl<'a> Core<'a> {
                             let int = c.values.iter().any(|v| {
                                 v.attr.id == *list && matches!(v.kind, Kind::IntKind { .. })
                             });
-                            uses.borrow_mut().insert(if int { "ints" } else { "items" });
+                            let exists = matches!(y, Expr::Exists { .. });
+                            uses.borrow_mut().insert(match (exists, int) {
+                                (true, true) => "any_int",
+                                (false, true) => "all_int",
+                                (true, false) => "any",
+                                (false, false) => "all",
+                            });
                         }
                         _ => {}
                     }
                     false
                 });
+            }
+        }
+        // The range check of a list of integers narrower than its storage.
+        for c in &self.classes {
+            for v in c.values.iter().filter(|v| v.capacity.is_some()) {
+                if let Kind::IntKind { range: r } = &v.kind {
+                    let st = storage(r);
+                    if r.min > st.min || r.max < st.max {
+                        uses.borrow_mut().insert("all_int");
+                    }
+                }
             }
         }
         let uses = uses.into_inner();
@@ -536,7 +553,15 @@ impl<'a> Core<'a> {
              \x20   pub fn as_slice(&self) -> &[T] {{\n\
              \x20       self.items.get(..{at}).unwrap_or(&[])\n    }}\n",
         );
-        let ops: [(&str, String); 4] = [
+        let ops: [(&str, String); 6] = [
+            (
+                "any",
+                "\n    /// Whether some value meets `f` (`there is`).\n    #[inline]\n    fn any(&self, f: impl Fn(T) -> bool) -> bool {\n        for &x in self.as_slice() {\n            if f(x) {\n                return true;\n            }\n        }\n        false\n    }\n".to_string(),
+            ),
+            (
+                "all",
+                "\n    /// Whether every value meets `f` (`for each`).\n    #[inline]\n    fn all(&self, f: impl Fn(T) -> bool) -> bool {\n        for &x in self.as_slice() {\n            if !f(x) {\n                return false;\n            }\n        }\n        true\n    }\n".to_string(),
+            ),
             (
                 "items",
                 "\n    fn items(&self) -> impl Iterator<Item = T> + '_ {\n        self.as_slice().iter().copied()\n    }\n".to_string(),
@@ -570,14 +595,38 @@ impl<'a> Core<'a> {
             }
         }
         s.push_str("}\n");
-        if uses.contains("ints") || uses.contains("sum") {
+        let int_ops = ["ints", "sum", "any_int", "all_int"];
+        if int_ops.iter().any(|o| uses.contains(o)) {
             s.push_str("\nimpl<T: Copy, const N: usize> List<T, N>\nwhere\n    i32: From<T>,\n{");
+            // After `{` a newline; each text ends with one, so between two
+            // the newline makes a blank line.
+            let put = |s: &mut String, text: &str| {
+                s.push('\n');
+                s.push_str(text);
+            };
             if uses.contains("ints") {
-                s.push_str("\n    fn ints(&self) -> impl Iterator<Item = i32> + '_ {\n        self.as_slice().iter().copied().map(i32::from)\n    }\n");
+                put(
+                    &mut s,
+                    "    fn ints(&self) -> impl Iterator<Item = i32> + '_ {\n        self.as_slice().iter().copied().map(i32::from)\n    }\n",
+                );
             }
             if uses.contains("sum") {
-                s.push('\n');
-                s.push_str("    /// The sum, which the gate proved fits (rule `R.Aggregate`).\n    fn sum(&self) -> i32 {\n        self.as_slice().iter().copied().map(i32::from).sum()\n    }\n");
+                put(
+                    &mut s,
+                    "    /// The sum, which the gate proved fits (rule `R.Aggregate`).\n    #[inline]\n    fn sum(&self) -> i32 {\n        let mut total = 0;\n        for &x in self.as_slice() {\n            total += i32::from(x);\n        }\n        total\n    }\n",
+                );
+            }
+            if uses.contains("any_int") {
+                put(
+                    &mut s,
+                    "    /// Whether some value meets `f` (`there is`).\n    #[inline]\n    fn any_int(&self, f: impl Fn(i32) -> bool) -> bool {\n        for &x in self.as_slice() {\n            if f(i32::from(x)) {\n                return true;\n            }\n        }\n        false\n    }\n",
+                );
+            }
+            if uses.contains("all_int") {
+                put(
+                    &mut s,
+                    "    /// Whether every value meets `f` (`for each`).\n    #[inline]\n    fn all_int(&self, f: impl Fn(i32) -> bool) -> bool {\n        for &x in self.as_slice() {\n            if !f(i32::from(x)) {\n                return false;\n            }\n        }\n        true\n    }\n",
+                );
             }
             s.push_str("}\n");
         }
@@ -824,10 +873,7 @@ impl<'a> Core<'a> {
                 (false, false) => continue,
             };
             let check = if v.capacity.is_some() {
-                format!(
-                    "self.{}.ints().all(|x| {check})",
-                    ident(&snake(&v.attr.name))
-                )
+                format!("self.{}.all_int(|x| {check})", ident(&snake(&v.attr.name)))
             } else {
                 check
             };
@@ -1486,9 +1532,12 @@ impl<'a> Core<'a> {
                 } else {
                     "all"
                 };
+                // Plain loops on the list (no iterator adapters to
+                // instantiate per condition): `any_int` for integers.
+                let suffix = if elements == "ints" { "_int" } else { "" };
                 (
                     format!(
-                        "{obj}.{}.{elements}().{quantifier}(|{}| {})",
+                        "{obj}.{}.{quantifier}{suffix}(|{}| {})",
                         ident(&snake(&v.attr.name)),
                         local(var),
                         b.0

@@ -77,13 +77,36 @@ impl<T: Copy, const N: usize> List<T, N>
 where
     i32: From<T>,
 {
-    fn ints(&self) -> impl Iterator<Item = i32> + '_ {
-        self.as_slice().iter().copied().map(i32::from)
+    /// The sum, which the gate proved fits (rule `R.Aggregate`).
+    #[inline]
+    fn sum(&self) -> i32 {
+        let mut total = 0;
+        for &x in self.as_slice() {
+            total += i32::from(x);
+        }
+        total
     }
 
-    /// The sum, which the gate proved fits (rule `R.Aggregate`).
-    fn sum(&self) -> i32 {
-        self.as_slice().iter().copied().map(i32::from).sum()
+    /// Whether some value meets `f` (`there is`).
+    #[inline]
+    fn any_int(&self, f: impl Fn(i32) -> bool) -> bool {
+        for &x in self.as_slice() {
+            if f(i32::from(x)) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether every value meets `f` (`for each`).
+    #[inline]
+    fn all_int(&self, f: impl Fn(i32) -> bool) -> bool {
+        for &x in self.as_slice() {
+            if !f(i32::from(x)) {
+                return false;
+            }
+        }
+        true
     }
 }
 
@@ -190,13 +213,13 @@ impl Sampler {
         let total = i32::from(self.total);
         let mut holds = true;
         // Sampler.readings: from 0 to 1000
-        holds &= self.readings.ints().all(|x| x <= 1000);
+        holds &= self.readings.all_int(|x| x <= 1000);
         // Sampler.limit: from 0 to 1000
         holds &= limit <= 1000;
         // Sampler.total: from 0 to 8000
         holds &= total <= 8000;
         // Sampler.anAlarmHasACause: rule "an alarm has a cause"
-        holds &= self.level == Level::Normal || self.readings.ints().any(|reading| reading > limit);
+        holds &= self.level == Level::Normal || self.readings.any_int(|reading| reading > limit);
         // Sampler.theTotalIsTheSum: rule "the total is the sum"
         holds &= total == self.readings.sum();
         holds
@@ -256,13 +279,13 @@ impl Sampler {
         let limit = i32::from(self.limit);
         let mut next = *self;
         if self.sampling == SamplerSampling::Full
-            && self.readings.ints().any(|reading| reading > limit)
+            && self.readings.any_int(|reading| reading > limit)
         {
             // Sampler.Sampling[Full->Alarmed on check]
             next.level = Level::Alarm;
             next.sampling = SamplerSampling::Alarmed;
         } else if self.sampling == SamplerSampling::Full
-            && self.readings.ints().all(|reading| reading <= limit)
+            && self.readings.all_int(|reading| reading <= limit)
         {
             // Sampler.Sampling[Full->Full on check]
             next.sampling = SamplerSampling::Full;

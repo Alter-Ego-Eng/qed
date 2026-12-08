@@ -21,15 +21,18 @@ job summary on every push):
 | Model | Least bits | Least bytes | C state | Rust state | Flip-flops | C `.text` host | C `.text` M4 | Rust `.text` M4 | Deepest C frame | Cells |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | pump | 46 | 9 | 10 | 10 | 49 | 1663 | 984 | 992 | 48 | 1576 |
-| sampler | 110 | 23 | 24 | 24 | — | 875 | 668 | 1002 | 64 | — |
-| probe | 98 | 18 | 18 | 20 | — | 932 | 726 | 672 | 80 | — |
+| sampler | 110 | 23 | 24 | 24 | — | 875 | 668 | 794 | 64 | — |
+| probe | 98 | 18 | 18 | 20 | — | 932 | 726 | 576 | 80 | — |
 
 (Bytes; the sampler and the probe hold lists, which the hardware target does
 not take yet. gcc 13 on x86-64, arm-none-eabi-gcc 13, yosys 0.33.)
 
 **What this shows.** The C state is the least number of bytes, rounded up to
-the alignment of its widest member; the circuit holds three flip-flops more
-than the least bits (not yet explained: to look into). Each integer
+the alignment of its widest member. The circuit holds exactly the least
+bits plus three: the three are the registered `status` output, the result
+of the last event (five values: done, out of range, not allowed, refused,
+rule broken), which is part of the interface, not of the model's state
+(46 + 3 = 49 for the pump). Each integer
 has the smallest fixed-width type of its range (`uint16_t` for 0 to 5000,
 `int8_t` for −40 to 125), and the C members are ordered by alignment, widest
 first, so the structure has no padding between them; on the Arm embedded ABI
@@ -40,6 +43,17 @@ pump: 1767 to 1663 bytes on the host). In Rust, a list kept its count in a
 holds the largest list's maximum (`u8` for these models): the sampler's state
 went from 28 to 24 bytes, the probe's from 24 to 20. rustc orders fields
 itself and stores small enumerations in a byte.
+
+The Rust code of the list models was larger than their C because each
+condition over a list (`there is a reading such that …`, `for each …`, the
+range check of the elements, the sum) went through iterator adapters
+(`.iter().copied().map(i32::from).any(…)`), and rustc emitted a copy of
+`fold` or `try_fold` for every closure, 30 to 40 bytes each, which `opt-level
+= "s"` does not inline. The list now has `any_int`, `all_int` and `sum`
+written as plain `for` loops: the sampler went from 1002 to 794 bytes, the
+probe from 672 to 576 (below its C, 726). What is left between the sampler's
+Rust and its C (794 against 668 bytes) is in `sample` and `rules_hold`, and
+the two accessors (`readings`, `as_slice`) the C interface does not have.
 
 ## Services
 
@@ -52,7 +66,7 @@ insert and a list through the API, one client, 300 requests each
 
 ## Next
 
-- Why the sampler's Rust code is larger than its C (1002 against 668 bytes).
+- The rest of the gap between the sampler's Rust and its C (794 against 668
+  bytes).
 - Comparison with C written by hand, and by an LLM, from the same
   requirements (`docs/benchmarks/plan.md`).
-- The generated services: binary and image size, memory, latency.

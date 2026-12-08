@@ -82,6 +82,17 @@ where
     fn ints(&self) -> impl Iterator<Item = i32> + '_ {
         self.as_slice().iter().copied().map(i32::from)
     }
+
+    /// Whether every value meets `f` (`for each`).
+    #[inline]
+    fn all_int(&self, f: impl Fn(i32) -> bool) -> bool {
+        for &x in self.as_slice() {
+            if !f(i32::from(x)) {
+                return false;
+            }
+        }
+        true
+    }
 }
 
 impl<T: Copy + PartialEq, const N: usize> PartialEq for List<T, N> {
@@ -250,7 +261,7 @@ impl Probe {
         let margin = i32::from(self.margin);
         let mut holds = true;
         // Probe.samples: from 0 to 4095
-        holds &= self.samples.ints().all(|x| x <= 4095);
+        holds &= self.samples.all_int(|x| x <= 4095);
         // Probe.filtered: from 0 to 4095
         holds &= filtered <= 4095;
         // Probe.temperature: from negative 40 to 125
