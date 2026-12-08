@@ -30,6 +30,9 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | B. C. Pierce (ed.), *Advanced Topics in Types and Programming Languages*, MIT Press, 2005 | |
 | M. Voelter et al., *DSL Engineering: Designing, Implementing and Using Domain-Specific Languages*, dslbook.org, 2013 | Donationware: http://dslbook.org |
 | D. H. Stamatis, *Failure Mode and Effect Analysis: FMEA from Theory to Execution*, 2nd ed., ASQ Quality Press, 2003 | Severity, occurrence, detection; RPN and its pitfalls |
+| M. Broy, B. Jonsson, J.-P. Katoen, M. Leucker, A. Pretschner (eds.), *Model-Based Testing of Reactive Systems: Advanced Lectures*, LNCS 3472, Springer, 2005 | Conformance test suites (W, Wp, UIO, ADS), ioco, automata learning: step 18c |
+| D. Lo, S.-C. Khoo, J. Han, C. Liu (eds.), *Mining Software Specifications: Methodologies and Applications*, CRC Press, 2011 | Specification mining (automata, rules, invariants): step 18b |
+| H. Balzert, *Lehrbuch der Softwaretechnik: Basiskonzepte und Requirements Engineering*, 3rd ed., Spektrum, 2009 (German) | Requirements engineering textbook |
 
 ## Papers
 
@@ -68,6 +71,14 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | K. Misue, P. Eades, W. Lai, K. Sugiyama, "Layout adjustment and the mental map", J. Visual Languages and Computing 6(2), 1995 | https://doi.org/10.1006/jvlc.1995.1010 |
 | T. Baum, K. Schneider, A. Bacchelli, "Associating working memory capacity and code change ordering with code review performance", Empirical Software Engineering 24(4), 2019 | https://doi.org/10.1007/s10664-018-9676-8 |
 | V.-G. Dulcă, I. Avram, *Diagram merging and diffing in the context of online IDEs*, Diplomarbeit, TU Wien, 2022 | https://repositum.tuwien.at |
+| G. W. Furnas, "Generalized Fisheye Views", CHI 1986 | https://doi.org/10.1145/22627.22342 |
+| B. Fluri, H. C. Gall, M. Pinzger, "Fine-Grained Analysis of Change Couplings", SCAM 2005 | |
+| B. Fluri, M. Würsch, E. Giger, H. C. Gall, "Analyzing the co-evolution of comments and source code", Software Quality Journal 17(4), 2009 | https://doi.org/10.1007/s11219-009-9075-x |
+| H. C. Gall, B. Fluri, M. Pinzger, "Change Analysis with Evolizer and ChangeDistiller", IEEE Software 26(1), 2009 | |
+| B. Fluri et al., "A Retrospective of ChangeDistiller", IEEE TSE, 2025 (author version) | |
+| G. A. Oliva, M. A. Gerosa, "Change Coupling Between Software Artifacts: Learning from Past Changes", chapter 11 of *The Art and Science of Analyzing Software Data*, Morgan Kaufmann, 2015 | |
+| S. Levin, A. Yehudai, "Boosting Automatic Commit Classification Into Maintenance Activities By Utilizing Source Code Changes", PROMISE 2017 | |
+| S. Levin, A. Yehudai, "The Co-Evolution of Test Maintenance and Code Maintenance Through the Lens of Fine-Grained Semantic Changes", ICSME 2017 | |
 
 ### Change impact and risk (step 14)
 
@@ -85,6 +96,8 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | J. S. O'Neal, *Analyzing the impact of changing software requirements: a traceability-based methodology*, PhD thesis, Louisiana State University, 2003 | https://repository.lsu.edu |
 | A. Mockus, D. M. Weiss, "Predicting risk of software changes", Bell Labs Technical Journal 5(2), 2000 | https://doi.org/10.1002/bltj.2229 |
 | L. A. Cox Jr., "What's Wrong with Risk Matrices?", Risk Analysis 28(2), 2008 | https://doi.org/10.1111/j.1539-6924.2008.01030.x |
+| G. Gulacsik, *The Impact of Color-Coded Uncertainty on Understanding and Decision-Making*, MSc thesis, University of Washington, 2019 | |
+| E. Cardinaels et al., "Navigating Through the Noise: The Effect of Color-Coded Performance Feedback on Decision Making", SSRN 4688492 (year to confirm) | https://ssrn.com/abstract=4688492 |
 
 ### Repair and diagnostics (step 13)
 
@@ -102,10 +115,33 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | M. Sulír, J. Porubän, S. Chodarev, "Local Software Buildability across Java Versions (Registered Report)", 2024 | https://arxiv.org/abs/2408.11544 |
 | N. Meng, *Empirical Studies on Bugs*, lecture slides, Virginia Tech, 2016 | |
 
+### Reverse engineering and round trip (step 18)
+
+| Reference | Open version |
+| --- | --- |
+| A. Grosche, B. Igel, O. Spinczyk, "Transformation- and Pattern-based State Machine Mining from Embedded C Code", ICSOFT 2020 | https://www.scitepress.org/Papers/2020/97698/97698.pdf |
+| W. Said, J. Quante, R. Koschke, "Towards Interactive Mining of Understandable State Machine Models from Embedded Software", MODELSWARD 2018 | https://www.scitepress.org/PublishedPapers/2018/65935/65935.pdf |
+| W. Said, J. Quante, R. Koschke, "Mining understandable state machine models from embedded code", Empirical Software Engineering 25, 2020 | https://doi.org/10.1007/s10664-020-09865-0 |
+| J. Quante, R. Koschke, "Dynamic object process graphs", Journal of Systems and Software 81(4), 2008 | https://doi.org/10.1016/j.jss.2007.06.005 |
+| Chiranjeevi B S, S. Chimalakonda, "LLM Vs Rule-Based: The COBRAIN Tool and An Empirical Study on Extracting Business Rules from COBOL", ACM, 2025 | https://doi.org/10.1145/3756681.3756982 |
+| B. Steffen, F. Howar, M. Merten, "Introduction to Active Automata Learning from a Practical Perspective", SFM 2011, LNCS 6659 | |
+| S. Cassel, F. Howar, B. Jonsson, B. Steffen, "Active learning for extended finite state machines", Formal Aspects of Computing 28(2), 2016 | https://doi.org/10.1007/s00165-016-0355-5 |
+| F. Aarts, P. Fiterău-Broştean, H. Kuppens, F. Vaandrager, "Learning Nondeterministic Register Automata Using Mappers", slides, MBSD colloquium, Radboud University, 2015 | |
+| M. Hofmann, B. C. Pierce, D. Wagner, "Edit Lenses", POPL 2012 | https://doi.org/10.1145/2103656.2103715 |
+| Z. Diskin, Y. Xiong, K. Czarnecki, "From State- to Delta-Based Bidirectional Model Transformations: the Asymmetric Case", Journal of Object Technology 10(1), 2011 | https://doi.org/10.5381/jot.2011.10.1.a6 |
+| Y. Xiong et al., "From Bidirectional Model Transformation to Model Synchronization", ENTCS, 2009 | |
+| H. Giese, R. Wagner, "Incremental Model Synchronization with Triple Graph Grammars", MoDELS 2006, LNCS 4199 | |
+| H. Giese, R. Wagner, "From model transformation to incremental bidirectional model synchronization", SoSyM 8(1), 2009 | https://doi.org/10.1007/s10270-008-0089-9 |
+| J. Greenyer, S. Pook, J. Rieke, "Preventing Information Loss in Incremental Model Synchronization by Reusing Elements", ECMFA 2011 | |
+| A. Pnueli, M. Siegel, E. Singerman, "Translation Validation", TACAS 1998, LNCS 1384 | https://doi.org/10.1007/BFb0054170 |
+| L. Zuck, A. Pnueli, Y. Fang, B. Goldberg, "Translation and Run-Time Validation of Optimized Code", ENTCS 70(4), 2002 | https://doi.org/10.1016/S1571-0661(04)80584-X |
+| L. Zuck et al., "Translation and Run-Time Validation of Loop Transformations", Formal Methods in System Design 27, 2005 | |
+
 ### Benchmarks and spec-driven tools (step 16)
 
 | Reference | Open version |
 | --- | --- |
+| S. E. Farrag, "The Productivity-Reliability Paradox: Specification-Driven Governance for AI-Augmented Software Development", 2026 | https://arxiv.org/abs/2605.01160 |
 | R. Just, D. Jalali, M. D. Ernst, "Defects4J: A Database of Existing Faults to Enable Controlled Testing Studies for Java Programs", ISSTA 2014 | https://doi.org/10.1145/2610384.2628055 |
 | B. Hill, "Specification Artifacts in Open-Source Pull Request Workflows Do Not Reduce Defects", ESEM 2026 (LIPIcs) | LIPIcs.ESEM.2026.84 |
 | B. Böckeler, "Understanding Spec-Driven-Development: Kiro, spec-kit, and Tessl", martinfowler.com, 2025 | https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html |
