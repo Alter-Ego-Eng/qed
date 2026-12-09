@@ -1,0 +1,267 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Tank.alarms",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "alarms",
+          "range": {
+            "max": 9,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Tank",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Tank.level"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 10
+                }
+              }
+            }
+          },
+          "id": "Tank.someWater",
+          "name": "someWater"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Tank.alarms"
+                }
+              },
+              "op": "Gt",
+              "rhs": {
+                "IntLit": {
+                  "value": 9
+                }
+              }
+            }
+          },
+          "id": "Tank.overflow",
+          "name": "overflow"
+        }
+      ],
+      "name": "Tank",
+      "statemachine": {
+        "description": null,
+        "id": "Tank.Use",
+        "initial": "Tank.Use.Empty",
+        "name": "Use",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Empty",
+            "name": "Empty"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Filling",
+            "name": "Filling"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Blocked",
+            "name": "Blocked"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Leaking",
+            "name": "Leaking"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Tank.Use.Closed",
+            "name": "Closed"
+          }
+        ],
+        "transitions": [
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Use[Empty->Filling on fill]",
+            "source": "Tank.Use.Empty",
+            "target": "Tank.Use.Filling",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Gt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 100
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Filling->Closed on fill]",
+            "source": "Tank.Use.Filling",
+            "target": "Tank.Use.Closed",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "jam",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Use[Filling->Blocked on jam]",
+            "source": "Tank.Use.Filling",
+            "target": "Tank.Use.Blocked",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "leak",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Use[Filling->Leaking on leak]",
+            "source": "Tank.Use.Filling",
+            "target": "Tank.Use.Leaking",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "leak",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Tank.level"
+                  }
+                },
+                "op": "Ge",
+                "rhs": {
+                  "IntLit": {
+                    "value": 1
+                  }
+                }
+              }
+            },
+            "id": "Tank.Use[Leaking->Leaking on leak]",
+            "source": "Tank.Use.Leaking",
+            "target": "Tank.Use.Leaking",
+            "updates": []
+          },
+          {
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "close",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Use[Empty->Closed on close]",
+            "source": "Tank.Use.Empty",
+            "target": "Tank.Use.Closed",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Incoherent",
+  "operations": [],
+  "uses": [],
+  "version": 1
+}

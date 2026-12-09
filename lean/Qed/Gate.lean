@@ -12,31 +12,34 @@ import Qed.Gate.Lists
 import Qed.Gate.Bridges
 import Qed.Gate.Library
 import Qed.Gate.Exclusive
+import Qed.Gate.Coherence
 
 namespace Qed
 open Qed.IR
 
 def Spec (m : Model) : Prop :=
   Names.Spec m ∧ Structure.Spec m ∧ StateMachines.Spec m ∧ Expressions.Spec m ∧ Ranges.Spec m
-  ∧ Lists.Spec m ∧ Bridges.Spec m ∧ Library.Spec m
+  ∧ Lists.Spec m ∧ Bridges.Spec m ∧ Library.Spec m ∧ Coherence.Spec m
 
 /-- All diagnostics, root causes first, without duplicates. -/
 def gate (m : Model) : List Diagnostic :=
   (Names.check m ++ Structure.check m ++ StateMachines.check m ++ Expressions.check m
-    ++ Ranges.check m ++ Lists.check m ++ Bridges.check m ++ Library.check m).eraseDups
+    ++ Ranges.check m ++ Lists.check m ++ Bridges.check m ++ Library.check m
+    ++ Coherence.check m).eraseDups
 
 theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
   unfold gate at h
-  have h5 : Names.check m ++ Structure.check m ++ StateMachines.check m
+  have h6 : Names.check m ++ Structure.check m ++ StateMachines.check m
       ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m
-      ++ Library.check m = [] := by
+      ++ Library.check m ++ Coherence.check m = [] := by
     cases hc : Names.check m ++ Structure.check m ++ StateMachines.check m
       ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m
-      ++ Library.check m with
+      ++ Library.check m ++ Coherence.check m with
     | nil => rfl
     | cons d ds =>
       rw [hc, List.eraseDups_cons] at h
       cases h
+  have h5 := append_eq_nil_left h6
   have h4 := append_eq_nil_left h5
   have h3 := append_eq_nil_left h4
   have h2 := append_eq_nil_left h3
@@ -46,6 +49,7 @@ theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
     StateMachines.sound m (append_eq_nil_right (append_eq_nil_left h1)),
     Expressions.sound m (append_eq_nil_right h1),
     Ranges.sound m (append_eq_nil_right h2), Lists.sound m (append_eq_nil_right h3),
-    Bridges.sound m (append_eq_nil_right h4), Library.sound m (append_eq_nil_right h5)⟩
+    Bridges.sound m (append_eq_nil_right h4), Library.sound m (append_eq_nil_right h5),
+    Coherence.sound m (append_eq_nil_right h6)⟩
 
 end Qed

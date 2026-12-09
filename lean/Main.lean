@@ -113,8 +113,10 @@ def main (args : List String) : IO UInt32 := do
     | .ok model =>
       -- `Qed.gate_sound`: no error means the model meets `Qed.Spec`;
       -- `Qed.Exclusive.advice_sound`: no warning means rival transitions
-      -- never both can happen.
-      emit (Qed.gate model ++ Qed.Exclusive.advice model)
+      -- never both can happen. `Qed.Coherence`: each of its warnings is a
+      -- true finding (`ruleNever_sound`, `transitionNever_sound`,
+      -- `stuck_sound`, `progress_sound`).
+      emit (Qed.gate model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model)
   | _ =>
     IO.eprintln usage
     return 2

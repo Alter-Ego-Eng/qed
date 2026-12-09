@@ -7,3 +7,7 @@ import Qed
 #print axioms Qed.LanguageGate.language_gate_sound
 #print axioms Qed.LanguageGate.opener_capitalised
 #print axioms Qed.Exclusive.advice_sound
+#print axioms Qed.Coherence.ruleNever_sound
+#print axioms Qed.Coherence.transitionNever_sound
+#print axioms Qed.Coherence.stuck_sound
+#print axioms Qed.Coherence.progress_sound

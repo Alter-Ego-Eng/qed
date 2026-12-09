@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The gate finds incoherent models: a new object that breaks a rule of its
+  class (`R.InitialRule`, an error); a rule no value within the ranges
+  meets (`R.Never`), a transition whose condition never holds (`SM.Never`),
+  a reachable state with no way out that is not final (`SM.Stuck`), a state
+  from which no final state is reachable (`SM.Progress`), all warnings proved
+  true (`lean/Qed/Gate/Coherence.lean`).
 - `qed lift` reads C++: namespaces, classes and members (in the class or
   `A::f` out of it), aliases, templates, googletest, Catch2 and doctest
   tests; a header declaration and its definition share a qualified name.

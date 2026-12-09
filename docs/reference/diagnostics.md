@@ -155,6 +155,13 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 `Qed.gate_sound` combines them: if `qed check` reports nothing, the model meets
 `Qed.Spec`. CI fails if any proof uses `sorry`.
 
+**Coherence warnings.** `SM.Stuck`, `SM.Progress`, `SM.Never` and `R.Never`
+(`lean/Qed/Gate/Coherence.lean`) do not refuse a model: they point at what it
+says that is very likely not meant. They are the converse of `SM.Exclusive`:
+each comes with a theorem that what it reports is true (the state is reachable
+and has no way out; no state within the ranges meets the condition), so a
+warning is never a doubt. What the checks cannot show is not reported.
+
 ## Rules
 
 | Rule | Element | Specification |
@@ -172,6 +179,11 @@ stating that an empty report implies the family's specification (a Lean `Prop`).
 | `SM.FinalNoExit` | transition | does not leave a final state |
 | `SM.Deterministic` | transition | an unguarded transition has no rival with the same source and event |
 | `SM.Exclusive` (warning) | transition | rivals (same source and event) never both happen: some part of one condition compares the same calculation with numbers no value meets together (`is greater than 100` and `is at most 100`, `is 7` and `is not 7`), compares the same value with two different enumeration values, or is `there is … such that C` against `for each …, not C`. A transition without a condition rivals any other. Proved sound (`Qed.Exclusive.advice_sound`) but outside `Qed.Spec`: conditions may exclude each other for reasons it does not see, so it does not refuse the model. On the transition with fewer conditions; the hint adds the opposite of a part of the other's condition |
+| `SM.Stuck` (warning) | state | a reachable state that is not final has a transition out; otherwise an object that reaches it stays there. A true finding (`Qed.Coherence.stuck_sound`) |
+| `SM.Progress` (warning) | state | in a machine with final states, some final state can be reached from every reachable state that has a transition out (whatever the conditions); otherwise an object that reaches it never ends. A true finding (`progress_sound`) |
+| `SM.Never` (warning) | transition | its condition can hold for values within their ranges: no part of it compares a value with a number outside what the ranges and the rest of the condition allow (`the level is greater than 100` for a level from 0 to 100), and no two parts exclude each other. A true finding (`transitionNever_sound`) |
+| `R.Never` (warning) | rule | the rule can hold for values within their ranges, as for `SM.Never`; otherwise no object can be valid. A true finding (`ruleNever_sound`) |
+| `R.InitialRule` | rule | a new object meets the rule: with its initial values, its lists empty, the rule is not false. A rule that reads a value without an initial value is not decided here |
 | `E.RuleType` | rule | the rule is a well-typed true/false condition |
 | `E.GuardType` | transition | the `if` condition is a well-typed true/false condition |
 | `E.AssignTarget` | transition | `set` targets a single-valued attribute of the class |

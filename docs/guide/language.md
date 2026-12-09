@@ -386,6 +386,42 @@ check its calls. Generated code runs the body itself, with no check of the
 result: it is proved. People and LLMs read library operations through their
 contracts: `qed context` shows bodies only at the full level.
 
+## What the gate finds in a model
+
+Besides refusing models that break a rule, the gate points at what a model
+says that cannot be meant. This model is accepted, with four warnings:
+
+```tuml
+Model Cistern, version 1.
+
+A Cistern has:
+  - level: integer from 0 to 100, initially 0
+  - alarms: integer from 0 to 9
+
+Rule "few alarms" for a Cistern:
+  the alarms is greater than 9.
+
+State machine Use for a Cistern:
+  - states: Empty (initial), Filling, Blocked, Leaking, Closed (final)
+  - on fill, Empty becomes Filling
+  - on fill, Filling becomes Closed if the level is greater than 100
+  - on jam, Filling becomes Blocked
+  - on leak, Filling becomes Leaking
+  - on leak, Leaking becomes Leaking if the level is at least 1
+  - on close, Empty becomes Closed
+```
+
+- `R.Never`: the alarms never exceed 9, so no cistern meets the rule. Had
+  the alarms an initial value, a new cistern would break the rule: that is
+  an error (`R.InitialRule`).
+- `SM.Never`: the level is at most 100, so the cistern never closes from
+  Filling.
+- `SM.Stuck`: Blocked has no way out and is not final.
+- `SM.Progress`: from Leaking no final state can be reached.
+
+Each warning is proved true, so it is worth reading even when the model is
+accepted; see [diagnostics](../reference/diagnostics.md#rules).
+
 ## Models of existing code: the structure level
 
 A model can stand for one module of an existing codebase. It names the

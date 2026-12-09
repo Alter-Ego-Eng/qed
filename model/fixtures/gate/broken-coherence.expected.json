@@ -1,0 +1,44 @@
+[
+  {
+    "element": "Tank.someWater",
+    "hint": "change an initial value so that the rule holds, or change the rule",
+    "message": "a new Tank breaks the rule \"some water\": its initial values do not meet it",
+    "rule": "R.InitialRule",
+    "severity": "Error"
+  },
+  {
+    "element": "Tank.overflow",
+    "hint": "change an initial value so that the rule holds, or change the rule",
+    "message": "a new Tank breaks the rule \"overflow\": its initial values do not meet it",
+    "rule": "R.InitialRule",
+    "severity": "Error"
+  },
+  {
+    "element": "Tank.overflow",
+    "hint": "compare with numbers inside the ranges, or widen a range",
+    "message": "the rule \"overflow\" cannot hold for values within their ranges: no Tank can meet it",
+    "rule": "R.Never",
+    "severity": "Warning"
+  },
+  {
+    "element": "Tank.Use[Filling->Closed on fill]",
+    "hint": "compare with numbers inside the ranges, or remove the transition",
+    "message": "\"on fill, Filling becomes Closed\" never happens: its condition cannot hold for values within their ranges",
+    "rule": "SM.Never",
+    "severity": "Warning"
+  },
+  {
+    "element": "Tank.Use.Blocked",
+    "hint": "mark Blocked (final), or add a transition from it",
+    "message": "state Blocked has no transition out and is not final: an object that reaches it stays there",
+    "rule": "SM.Stuck",
+    "severity": "Warning"
+  },
+  {
+    "element": "Tank.Use.Leaking",
+    "hint": "add a transition from Leaking, or from a state it leads to, toward a final state",
+    "message": "no final state can be reached from state Leaking: an object that reaches it never ends",
+    "rule": "SM.Progress",
+    "severity": "Warning"
+  }
+]
