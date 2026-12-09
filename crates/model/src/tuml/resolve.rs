@@ -17,9 +17,37 @@ use super::syntax::{
 use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Case, Class,
-    Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model, Multiplicity, Operation,
-    Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef, UnaryOp,
+    CodeElement, CodeKind, Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model,
+    Multiplicity, Operation, Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef,
+    UnaryOp,
 };
+
+/// The identifier of an element defined in code, from its symbol alone (so
+/// that the quoted and unquoted spellings of a symbol agree): an operation
+/// whose symbol is words joined by `_` gets the name of those words
+/// (`bulk_create`: `bulkCreate`); anything else keeps its symbol.
+pub fn code_id(kind: syntax::CodeDeclKind, code: &str) -> String {
+    match kind {
+        syntax::CodeDeclKind::Operation => match code_words(code) {
+            Some(w) => camel(&w),
+            None => code.to_string(),
+        },
+        syntax::CodeDeclKind::Type => code.to_string(),
+    }
+}
+
+/// The words of an operation's symbol, if it can be written as a name:
+/// lowercase words joined by `_`, none of them reserved.
+pub fn code_words(code: &str) -> Option<Vec<String>> {
+    let w: Vec<String> = code.split('_').map(String::from).collect();
+    w.iter()
+        .all(|x| {
+            is_valid_word(x)
+                && x.starts_with(|c: char| c.is_ascii_lowercase())
+                && !syntax::RESERVED.contains(&x.as_str())
+        })
+        .then_some(w)
+}
 
 /// Resolve a document; the first problem if any.
 pub fn resolve(doc: &Document) -> Result<Model, Error> {
@@ -61,7 +89,27 @@ impl Resolver {
             classes: Vec::new(),
             associations: Vec::new(),
             operations: Vec::new(),
+            uses: Vec::new(),
+            libraries: Vec::new(),
+            declared: Vec::new(),
         };
+        for (list, out, what) in [
+            (&doc.uses, &mut model.uses, "model"),
+            (&doc.libraries, &mut model.libraries, "library"),
+        ] {
+            for u in list {
+                if u.text == doc.name.text && what == "model" {
+                    r.note(Error::at(u.pos, "a model does not use itself"));
+                } else if out.contains(&u.text) {
+                    r.note(Error::at(
+                        u.pos,
+                        format!("{what} \"{}\" is named twice", u.text),
+                    ));
+                } else {
+                    out.push(u.text.clone());
+                }
+            }
+        }
         // Enumerations and classes first, so rules and state machines can refer to them.
         for decl in &doc.decls {
             match decl {
@@ -89,6 +137,49 @@ impl Resolver {
             }
         }
         r.check_inheritance(&model);
+        // Elements defined in code: known by their kind and symbol only.
+        for decl in &doc.decls {
+            if let Decl::Code {
+                kind,
+                name,
+                quoted,
+                pos,
+                description,
+            } = decl
+            {
+                let code = if *quoted || *kind == syntax::CodeDeclKind::Type {
+                    name.clone()
+                } else {
+                    name.replace(' ', "_")
+                };
+                if code.is_empty() || code.contains('"') {
+                    r.note(Error::at(
+                        *pos,
+                        "a symbol in code is not empty and has no quotes",
+                    ));
+                    continue;
+                }
+                let id = code_id(*kind, &code);
+                let kind = match kind {
+                    syntax::CodeDeclKind::Type => CodeKind::Type,
+                    syntax::CodeDeclKind::Operation => CodeKind::Operation,
+                };
+                if model.declared.iter().any(|d| d.id == id && d.kind == kind) {
+                    r.note(Error::at(
+                        *pos,
+                        format!("\"{name}\" is already defined in code"),
+                    ));
+                    continue;
+                }
+                model.declared.push(CodeElement {
+                    id: id.clone(),
+                    name: id,
+                    kind,
+                    code,
+                    description: description.clone(),
+                });
+            }
+        }
         // Operations before state machines, which call them.
         for decl in &doc.decls {
             if let Decl::Operation {
@@ -103,7 +194,12 @@ impl Resolver {
                 let Some(id) = r.ok(r.name(name)) else {
                     continue;
                 };
-                if model.operations.iter().any(|o| o.id == id) {
+                if model.operations.iter().any(|o| o.id == id)
+                    || model
+                        .declared
+                        .iter()
+                        .any(|d| d.id == id && d.kind == CodeKind::Operation)
+                {
                     r.note(Error::at(
                         name.pos,
                         format!("operation \"{}\" is already declared", name.words.join(" ")),
@@ -260,7 +356,10 @@ impl Resolver {
                         description: description.clone(),
                     });
                 }
-                Decl::Enum { .. } | Decl::Class { .. } | Decl::Operation { .. } => {}
+                Decl::Enum { .. }
+                | Decl::Class { .. }
+                | Decl::Operation { .. }
+                | Decl::Code { .. } => {}
             }
         }
         model
@@ -372,6 +471,16 @@ impl Resolver {
                         name.text.clone(),
                         literals.iter().map(|l| l.name.text.clone()).collect(),
                     );
+                }
+                Decl::Code {
+                    kind: syntax::CodeDeclKind::Type,
+                    name,
+                    pos,
+                    ..
+                } => {
+                    if let Err(e) = self.declare_unique(name, *pos) {
+                        self.note(e);
+                    }
                 }
                 Decl::Class {
                     name, superclass, ..

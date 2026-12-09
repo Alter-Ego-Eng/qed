@@ -213,10 +213,13 @@
       "superclass": null
     }
   ],
+  "declared": [],
   "description": null,
   "enums": [],
   "irVersion": 1,
+  "libraries": [],
   "name": "Rivals",
   "operations": [],
+  "uses": [],
   "version": 1
 }

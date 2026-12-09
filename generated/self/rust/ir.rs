@@ -58,6 +58,13 @@ pub enum ListOp {
     Clear,
 }
 
+/// What an element defined in code is, at the structure level.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum CodeKind {
+    Type,
+    Operation,
+}
+
 /// A whole model: one package of enumerations, classes and associations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -74,6 +81,16 @@ pub struct Model {
     /// Bridges: operations known only by their contract, bound per target
     /// to a library.
     pub operations: Vec<Operation>,
+    /// The models this one depends on (`uses Catalog and Payments`): a
+    /// model is one module of an assembly of loosely coupled models, as a
+    /// codebase is of modules.
+    pub uses: Vec<String>,
+    /// The libraries this model uses (`and the library Stripe`); they stay
+    /// abstract.
+    pub libraries: Vec<String>,
+    /// Elements that exist only in code (`A Basket is defined in code.`),
+    /// known at the structure level.
+    pub declared: Vec<CodeElement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -369,4 +386,18 @@ pub struct Case {
     pub condition: Option<Expr>,
     /// The value the operation gives; none when it refuses.
     pub result: Option<Expr>,
+}
+
+/// An element known only at the structure level: it exists in code, by
+/// its kind and its symbol, and can later be made precise (a contract, a
+/// state machine, full behaviour) without changing what refers to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CodeElement {
+    pub id: Id,
+    pub name: String,
+    pub kind: CodeKind,
+    /// Its exact symbol in the code (`bulk_create`, `QuerySet`).
+    pub code: String,
+    pub description: Option<String>,
 }

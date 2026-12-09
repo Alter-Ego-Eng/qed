@@ -51,8 +51,19 @@ pub struct Name {
 pub struct Document {
     pub name: Ident,
     pub version: i64,
+    /// `uses Catalog and Payments`: the models this one depends on.
+    pub uses: Vec<Ident>,
+    /// `and the library Stripe`: the libraries it uses.
+    pub libraries: Vec<Ident>,
     pub description: Option<String>,
     pub decls: Vec<Decl>,
+}
+
+/// What an element defined in code is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeDeclKind {
+    Type,
+    Operation,
 }
 
 /// An enumeration value.
@@ -93,6 +104,18 @@ pub enum Decl {
     Association {
         name: Ident,
         ends: Vec<EndDecl>,
+        description: Option<String>,
+    },
+    /// `A Basket is defined in code.`, `Operation place order is defined in
+    /// code.`: an element known only at the structure level. A symbol that is
+    /// not a valid name is written in quotes (`Operation "get_or_create" …`).
+    Code {
+        kind: CodeDeclKind,
+        /// The name as written: a type name, the words of an operation name
+        /// joined by spaces, or the quoted symbol.
+        name: String,
+        quoted: bool,
+        pos: Pos,
         description: Option<String>,
     },
     /// `Operation NAME with P (T) and … gives T [or refuses].`: a bridge,
@@ -569,6 +592,12 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Comma)?;
         self.word("version")?;
         let version = self.version(&name)?;
+        let (uses, libraries) = if self.at(&Tok::Comma) {
+            self.bump();
+            self.uses()?
+        } else {
+            (Vec::new(), Vec::new())
+        };
         self.punct(Tok::Period)?;
         let description = self.description();
         let mut decls = Vec::new();
@@ -598,8 +627,62 @@ impl<'t> Parser<'t> {
         Ok(Document {
             name,
             version,
+            uses,
+            libraries,
             description,
             decls,
+        })
+    }
+
+    /// `uses A, B and C and the libraries X and Y` (models, then libraries;
+    /// either may be absent, not both).
+    fn uses(&mut self) -> Result<(Vec<Ident>, Vec<Ident>), Error> {
+        self.word("uses")?;
+        let (mut models, mut libraries) = (Vec::new(), Vec::new());
+        loop {
+            if self.eat_word("the") {
+                if !self.eat_word("library") {
+                    self.word("libraries")?;
+                }
+                loop {
+                    libraries.push(self.upper("a library name")?);
+                    if self.at(&Tok::Comma) || self.is_word("and") {
+                        self.bump();
+                    } else {
+                        break;
+                    }
+                }
+                break;
+            }
+            models.push(self.upper("a model name, or \"the library\"")?);
+            if self.at(&Tok::Comma) || self.is_word("and") {
+                self.bump();
+            } else {
+                break;
+            }
+        }
+        Ok((models, libraries))
+    }
+
+    /// `is defined in code.` and the description after it.
+    fn defined_in_code(
+        &mut self,
+        kind: CodeDeclKind,
+        name: String,
+        quoted: bool,
+        pos: Pos,
+    ) -> Result<Decl, Error> {
+        self.word("is")?;
+        self.word("defined")?;
+        self.word("in")?;
+        self.word("code")?;
+        self.punct(Tok::Period)?;
+        Ok(Decl::Code {
+            kind,
+            name,
+            quoted,
+            pos,
+            description: self.description(),
         })
     }
 
@@ -813,7 +896,16 @@ impl<'t> Parser<'t> {
     /// `Operation NAME [with P (T) and …] gives T [or refuses].`
     fn operation_decl(&mut self) -> Result<Decl, Error> {
         self.word("Operation")?;
+        if let Tok::Str(s) = self.peek().clone() {
+            let pos = self.pos();
+            self.bump();
+            return self.defined_in_code(CodeDeclKind::Operation, s, true, pos);
+        }
         let name = self.name("an operation name")?;
+        if self.is_word("is") {
+            let text = name.words.join(" ");
+            return self.defined_in_code(CodeDeclKind::Operation, text, false, name.pos);
+        }
         let mut params = Vec::new();
         if self.eat_word("with") {
             loop {
@@ -917,7 +1009,15 @@ impl<'t> Parser<'t> {
 
     fn enum_or_class(&mut self) -> Result<Decl, Error> {
         self.article()?;
+        if let Tok::Str(s) = self.peek().clone() {
+            let pos = self.pos();
+            self.bump();
+            return self.defined_in_code(CodeDeclKind::Type, s, true, pos);
+        }
         let name = self.upper("a type name")?;
+        if self.is_word("is") && self.is_word_at(1, "defined") {
+            return self.defined_in_code(CodeDeclKind::Type, name.text, false, name.pos);
+        }
         if self.eat_word("has") {
             self.punct(Tok::Colon)?;
             let description = self.description();
@@ -978,7 +1078,7 @@ impl<'t> Parser<'t> {
             self.word("of")?;
             (is_abstract, Some(self.upper("a type name")?))
         } else {
-            return self.error("\"one of\", \"abstract\" or \"a kind of\"");
+            return self.error("\"one of\", \"abstract\", \"a kind of\" or \"defined in code\"");
         };
         let (attrs, description) = if self.eat_word("and") {
             self.word("has")?;

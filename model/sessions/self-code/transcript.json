@@ -1,0 +1,15 @@
+{
+  "model": "model/sessions/self-code/before.tuml",
+  "change": "Add the structure level of reverse engineering (roadmap step 18a): a model is one module of an assembly of loosely coupled models, as a codebase is of modules. A model names the models it uses and the libraries it uses (which stay abstract), and declares elements that exist only in code, known at the structure level by their kind (a type or an operation) and their exact symbol in the code, so that they can later be made precise without changing what refers to them.",
+  "source": "patches",
+  "accepted": true,
+  "rounds": [
+    {
+      "round": 1,
+      "patch": "Patch for Qed, version 1.\n\nAdd:\n  A CodeKind is one of: Type, Operation.\n  > What an element defined in code is, at the structure level.\n  A Model has:\n    - uses: list of text\n      > The models this one depends on (`uses Catalog and Payments`): a\n      > model is one module of an assembly of loosely coupled models, as a\n      > codebase is of modules.\n    - libraries: list of text\n      > The libraries this model uses (`and the library Stripe`); they stay\n      > abstract.\n    - declared: list of CodeElement\n      > Elements that exist only in code (`A Basket is defined in code.`),\n      > known at the structure level.\n  A CodeElement has:\n  > An element known only at the structure level: it exists in code, by\n  > its kind and its symbol, and can later be made precise (a contract, a\n  > state machine, full behaviour) without changing what refers to it.\n    - id: identifier\n    - name: text\n    - kind: CodeKind\n    - code: text\n      > Its exact symbol in the code (`bulk_create`, `QuerySet`).\n    - description: optional text\n",
+      "outcome": "accepted",
+      "rules": [],
+      "feedback": ""
+    }
+  ]
+}

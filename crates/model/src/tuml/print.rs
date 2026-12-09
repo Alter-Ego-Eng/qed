@@ -98,10 +98,74 @@ fn desc(out: &mut String, text: &Option<String>, indent: &str, detail: Detail) {
     }
 }
 
+/// `Model NAME, version N[, uses A, B and C and the libraries X and Y].`
+pub fn header(model: &Model) -> String {
+    fn list(items: &[String]) -> String {
+        match items {
+            [] => String::new(),
+            [one] => one.clone(),
+            [init @ .., last] => format!("{} and {last}", init.join(", ")),
+        }
+    }
+    let mut s = format!("Model {}, version {}", model.name, model.version);
+    if !model.uses.is_empty() || !model.libraries.is_empty() {
+        s.push_str(", uses ");
+        // `uses A, B and the library X`: one "and", before the libraries.
+        if model.libraries.is_empty() {
+            s.push_str(&list(&model.uses));
+        } else {
+            s.push_str(&model.uses.join(", "));
+        }
+        if !model.libraries.is_empty() {
+            if !model.uses.is_empty() {
+                s.push_str(" and ");
+            }
+            s.push_str(if model.libraries.len() == 1 {
+                "the library "
+            } else {
+                "the libraries "
+            });
+            s.push_str(&list(&model.libraries));
+        }
+    }
+    s.push('.');
+    s
+}
+
+/// `A Basket is defined in code.`, `Operation place order is defined in
+/// code.`, or the symbol in quotes when it is not a valid name.
+pub fn code_line(d: &crate::ir::CodeElement) -> String {
+    use super::resolve::code_words;
+    match d.kind {
+        crate::ir::CodeKind::Type => {
+            let plain = d.code.starts_with(|c: char| c.is_ascii_uppercase())
+                && d.code.chars().all(|c| c.is_ascii_alphanumeric());
+            let name = if plain {
+                d.code.clone()
+            } else {
+                format!("\"{}\"", d.code)
+            };
+            let first = d
+                .code
+                .trim_start_matches(|c: char| !c.is_ascii_alphabetic());
+            format!("{} {name} is defined in code.", article(first, true))
+        }
+        crate::ir::CodeKind::Operation => match code_words(&d.code) {
+            Some(w) => format!("Operation {} is defined in code.", w.join(" ")),
+            None => format!("Operation \"{}\" is defined in code.", d.code),
+        },
+    }
+}
+
 pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
-    let mut head = format!("Model {}, version {}.\n", model.name, model.version);
+    let mut head = format!("{}\n", header(model));
     desc(&mut head, &model.description, "", detail);
     let mut blocks: Vec<String> = vec![head];
+    for d in &model.declared {
+        let mut s = format!("{}\n", code_line(d));
+        desc(&mut s, &d.description, "", detail);
+        blocks.push(s);
+    }
     for e in &model.enums {
         let long =
             detail != Detail::Structure && e.literals.iter().any(|l| l.description.is_some());
@@ -705,6 +769,8 @@ pub enum ElementKind {
     Association,
     End,
     Operation,
+    /// An element defined in code, known at the structure level.
+    Code,
 }
 
 impl ElementKind {
@@ -723,6 +789,7 @@ impl ElementKind {
             ElementKind::Association => "association",
             ElementKind::End => "association end",
             ElementKind::Operation => "operation",
+            ElementKind::Code => "element defined in code",
         }
     }
 }
@@ -758,9 +825,12 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
         &model.name,
         "",
         ElementKind::Model,
-        format!("Model {}, version {}.", model.name, model.version),
+        header(model),
         &model.description,
     );
+    for d in &model.declared {
+        push(&d.id, "", ElementKind::Code, code_line(d), &d.description);
+    }
     for e in &model.enums {
         push(
             &e.id,

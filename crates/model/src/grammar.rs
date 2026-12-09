@@ -221,6 +221,7 @@ fn model_rule() -> G {
         lit(","),
         lit("version"),
         r("NUMBER"),
+        opt(seq(vec![lit(","), r("uses")])),
         lit("."),
         d(),
         star(r("declaration")),
@@ -231,6 +232,40 @@ fn common_rules() -> Vec<(&'static str, G)> {
     vec![
         ("description", plus(r("DESCLINE"))),
         (
+            "uses",
+            seq(vec![
+                lit("uses"),
+                alt(vec![
+                    seq(vec![
+                        r("UPPER"),
+                        star(seq(vec![alt(vec![lit(","), lit("and")]), r("UPPER")])),
+                        opt(seq(vec![lit("and"), r("libraries")])),
+                    ]),
+                    r("libraries"),
+                ]),
+            ]),
+        ),
+        (
+            "libraries",
+            seq(vec![
+                lit("the"),
+                alt(vec![lit("library"), lit("libraries")]),
+                r("UPPER"),
+                star(seq(vec![alt(vec![lit(","), lit("and")]), r("UPPER")])),
+            ]),
+        ),
+        (
+            "code_element",
+            seq(vec![
+                alt(vec![
+                    seq(vec![r("article"), alt(vec![r("UPPER"), r("STRING")])]),
+                    seq(vec![lit("Operation"), alt(vec![r("name"), r("STRING")])]),
+                ]),
+                phrase("is defined in code ."),
+                d(),
+            ]),
+        ),
+        (
             "declaration",
             alt(vec![
                 r("enumeration"),
@@ -239,6 +274,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("statemachine"),
                 r("association"),
                 r("bridge"),
+                r("code_element"),
             ]),
         ),
         (
@@ -692,6 +728,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("patch_statemachine"),
                 r("association"),
                 r("bridge"),
+                r("code_element"),
             ]),
         ),
         (
@@ -714,6 +751,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("statemachine"),
                     r("association"),
                     r("bridge"),
+                    r("code_element"),
                 ]),
             ),
             ("removable", r("UPPER")),

@@ -275,6 +275,46 @@
       ],
       "type": "object"
     },
+    "CodeElement": {
+      "additionalProperties": false,
+      "description": "An element known only at the structure level: it exists in code, by\nits kind and its symbol, and can later be made precise (a contract, a\nstate machine, full behaviour) without changing what refers to it.",
+      "properties": {
+        "code": {
+          "description": "Its exact symbol in the code (`bulk_create`, `QuerySet`).",
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/CodeKind"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "code"
+      ],
+      "type": "object"
+    },
+    "CodeKind": {
+      "description": "What an element defined in code is, at the structure level.",
+      "enum": [
+        "Type",
+        "Operation"
+      ],
+      "type": "string"
+    },
     "Enum": {
       "additionalProperties": false,
       "properties": {
@@ -1125,6 +1165,13 @@
       },
       "type": "array"
     },
+    "declared": {
+      "description": "Elements that exist only in code (`A Basket is defined in code.`),\nknown at the structure level.",
+      "items": {
+        "$ref": "#/$defs/CodeElement"
+      },
+      "type": "array"
+    },
     "description": {
       "type": [
         "string",
@@ -1142,6 +1189,13 @@
       "format": "int64",
       "type": "integer"
     },
+    "libraries": {
+      "description": "The libraries this model uses (`and the library Stripe`); they stay\nabstract.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
     "name": {
       "type": "string"
     },
@@ -1149,6 +1203,13 @@
       "description": "Bridges: operations known only by their contract, bound per target\nto a library.",
       "items": {
         "$ref": "#/$defs/Operation"
+      },
+      "type": "array"
+    },
+    "uses": {
+      "description": "The models this one depends on (`uses Catalog and Payments`): a\nmodel is one module of an assembly of loosely coupled models, as a\ncodebase is of modules.",
+      "items": {
+        "type": "string"
       },
       "type": "array"
     },
@@ -1165,7 +1226,10 @@
     "enums",
     "classes",
     "associations",
-    "operations"
+    "operations",
+    "uses",
+    "libraries",
+    "declared"
   ],
   "title": "qed IR v1",
   "type": "object"

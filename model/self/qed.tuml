@@ -16,6 +16,9 @@ A Severity is one of: Error, Warning.
 
 A ListOp is one of: Append, Clear.
 
+A CodeKind is one of: Type, Operation.
+> What an element defined in code is, at the structure level.
+
 A Model has:
 > A whole model: one package of enumerations, classes and associations.
   - ir version: integer
@@ -30,6 +33,16 @@ A Model has:
   - operations: list of Operation
     > Bridges: operations known only by their contract, bound per target
     > to a library.
+  - uses: list of text
+    > The models this one depends on (`uses Catalog and Payments`): a
+    > model is one module of an assembly of loosely coupled models, as a
+    > codebase is of modules.
+  - libraries: list of text
+    > The libraries this model uses (`and the library Stripe`); they stay
+    > abstract.
+  - declared: list of CodeElement
+    > Elements that exist only in code (`A Basket is defined in code.`),
+    > known at the structure level.
 
 An Enum has:
   - id: identifier
@@ -273,3 +286,14 @@ A Case has:
     > When the case applies; none for the last case, `otherwise`.
   - result: optional Expr
     > The value the operation gives; none when it refuses.
+
+A CodeElement has:
+> An element known only at the structure level: it exists in code, by
+> its kind and its symbol, and can later be made precise (a contract, a
+> state machine, full behaviour) without changing what refers to it.
+  - id: identifier
+  - name: text
+  - kind: CodeKind
+  - code: text
+    > Its exact symbol in the code (`bulk_create`, `QuerySet`).
+  - description: optional text

@@ -23,9 +23,15 @@
        such contains gives otherwise
 *)
 
-model         = "Model" UPPER "," "version" NUMBER "." [ description ] { declaration } ;
+model         = "Model" UPPER "," "version" NUMBER [ "," uses ] "." [ description ] { declaration } ;
+uses          = "uses" ( UPPER { ( "," | "and" ) UPPER } [ "and" libraries ] | libraries ) ;
+                                                 (* the models this one depends on, then libraries *)
+libraries     = "the" ( "library" | "libraries" ) UPPER { ( "," | "and" ) UPPER } ;
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
-declaration   = enumeration | class | rule | statemachine | association | bridge ;
+declaration   = enumeration | class | rule | statemachine | association | bridge | code_element ;
+code_element  = ( article ( UPPER | STRING ) | "Operation" ( name | STRING ) ) "is" "defined" "in" "code" "." [ description ] ;
+                                                 (* known at the structure level only; STRING: a symbol
+                                                    that is not a valid name, e.g. "get_or_create" *)
 article       = "A" | "An" ;                    (* canonical: "An" before a vowel *)
 
 (* An enumeration:  A Currency is one of: EUR, USD. *)
@@ -152,7 +158,7 @@ operation     = "Add" ":" patchdecl { patchdecl }
               | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
               | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
                   machineitem { machineitem } ;
-patchdecl     = enumeration | class | rule | association | bridge
+patchdecl     = enumeration | class | rule | association | bridge | code_element
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)
 typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;

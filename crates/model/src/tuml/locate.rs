@@ -28,6 +28,20 @@ pub fn positions(doc: &Document) -> SourceMap {
                     put(format!("{}.{}", name.text, l.name.text), l.name.pos);
                 }
             }
+            Decl::Code {
+                kind,
+                name,
+                quoted,
+                pos,
+                ..
+            } => {
+                let code = if *quoted || *kind == super::syntax::CodeDeclKind::Type {
+                    name.clone()
+                } else {
+                    name.replace(' ', "_")
+                };
+                put(super::resolve::code_id(*kind, &code), *pos);
+            }
             Decl::Class { name, attrs, .. } => {
                 put(name.text.clone(), name.pos);
                 for a in attrs {

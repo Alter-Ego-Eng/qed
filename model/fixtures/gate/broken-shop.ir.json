@@ -395,6 +395,7 @@
       "superclass": "Ghost"
     }
   ],
+  "declared": [],
   "description": null,
   "enums": [
     {
@@ -416,7 +417,9 @@
     }
   ],
   "irVersion": 1,
+  "libraries": [],
   "name": "BrokenShop",
   "operations": [],
+  "uses": [],
   "version": 1
 }

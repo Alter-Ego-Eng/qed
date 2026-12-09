@@ -353,10 +353,13 @@
       "superclass": null
     }
   ],
+  "declared": [],
   "description": null,
   "enums": [],
   "irVersion": 1,
+  "libraries": [],
   "name": "Heater",
   "operations": [],
+  "uses": [],
   "version": 1
 }

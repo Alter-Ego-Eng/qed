@@ -19,6 +19,7 @@ use std::fmt;
 
 pub use lexer::Pos;
 pub use locate::SourceMap;
+pub use resolve::{code_id, code_words};
 pub use syntax::Expected;
 
 use crate::ir::Model;

@@ -397,6 +397,7 @@
       "superclass": null
     }
   ],
+  "declared": [],
   "description": null,
   "enums": [
     {
@@ -418,7 +419,9 @@
     }
   ],
   "irVersion": 1,
+  "libraries": [],
   "name": "BrokenStructure",
   "operations": [],
+  "uses": [],
   "version": 1
 }

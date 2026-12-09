@@ -29,6 +29,37 @@ evaluates nothing. It is fast: the Python standard library (about a thousand
 files) takes under a second in a release build. Given the same files, it
 gives the same bytes.
 
+## Models, one per module
+
+```sh
+qed lift DIR --tuml OUT
+```
+
+This writes one structure-level model per module, `OUT/<path>.tuml`, with
+test files left out. Each model:
+- **is named** after the module's dotted path in capitals
+  (`django.db.models.query` becomes `DjangoDbModelsQuery`);
+- **uses** the models of the other modules it depends on, and the libraries
+  it imports;
+- **declares** its public top-level classes and functions as elements
+  defined in code, each described by the first paragraph of its docstring.
+
+```tuml
+Model JsonDecoder, version 1, uses JsonScanner and the library Re.
+> Implementation of JSONDecoder
+
+A JSONDecoder is defined in code.
+> Simple JSON <https://json.org> decoder
+
+Operation py scanstring is defined in code.
+```
+
+The models are written by qed's own printer, so they are canonical, and they
+pass the gate. The Python standard library gives 524 models in under a
+second. Private names (a leading `_`) and methods stay in the concept graph
+only. Each model is then made precise concept by concept, by patches
+([the structure level](language.md#models-of-existing-code-the-structure-level)).
+
 ## What it is used for
 
 ```sh
@@ -66,9 +97,9 @@ with the tests to run, without reading whole files.
 ## Limits
 
 - **Python only for now.** C, Rust and SystemVerilog follow.
-- **The graph is not yet `.tuml`.** Modules, dependencies and ports join the
-  metamodel next, and the lift will then print the structure level as an
-  ordinary model.
+- **Ports are next.** The models do not yet state the contracts at which
+  generated and hand-written code meet. Patches cannot yet change a model's
+  `uses` clause either: the lift rewrites it.
 - **Dynamic Python is out of reach of a syntax scan.** This covers
   `getattr`, monkey-patching and names built at run time. A dependency the
   scan cannot resolve is left out, not guessed.

@@ -386,6 +386,44 @@ check its calls. Generated code runs the body itself, with no check of the
 result: it is proved. People and LLMs read library operations through their
 contracts: `qed context` shows bodies only at the full level.
 
+## Models of existing code: the structure level
+
+A model can stand for one module of an existing codebase. It names the
+models it uses and the libraries it uses, and it declares the elements that
+exist only in code. Each element is known by its kind (a type or an
+operation) and its exact symbol in the code:
+
+```tuml
+Model Orders, version 1, uses Catalog, Pricing and the library Stripe.
+> Taking and paying orders.
+
+A Basket is defined in code.
+> What a customer is about to buy.
+
+Operation place order is defined in code.
+
+Operation "get_or_create" is defined in code.
+```
+
+- **Libraries** stay abstract: the model only says that it uses them.
+- **Operation names** follow the symbol: `place order` stands for
+  `place_order`. A symbol that cannot be written as a name (a reserved word
+  such as `or`, capitals, a leading underscore) is written in quotes. The
+  printer chooses between the two forms, so each element has one spelling.
+- **Making an element precise.** A patch that adds a class, an enumeration or
+  an operation of the same name replaces the element defined in code. What
+  refers to it does not change:
+
+```tuml
+Model Shop, version 1.
+
+A Basket has:
+  - items: integer from 0 to 50
+```
+
+`qed lift DIR --tuml OUT` writes such models for a whole Python codebase, one
+per module ([Existing code](existing-code.md)).
+
 ## Errors and completion
 
 The parser never backtracks, so at every point it knows exactly which words,

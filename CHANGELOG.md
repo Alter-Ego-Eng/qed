@@ -6,6 +6,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The structure level in the language: `Model Orders, version 1, uses
+  Catalog and the library Stripe.` (a model is one module of an assembly of
+  loosely coupled models); `A Basket is defined in code.`, `Operation place
+  order is defined in code.` (a symbol that is not a name in quotes). A patch
+  that adds a class or an operation of the same name makes the element
+  precise. Metamodel: `Model.uses`, `Model.libraries`, `Model.declared`,
+  `CodeElement`, `CodeKind` (recorded session `self-code`); IR fixtures,
+  schema, exported grammar and editor words updated. `qed lift DIR --tuml
+  OUT` writes one canonical, gated model per Python module
 - `qed lift --rank`: file paths (tracebacks) and qualified names the text
   names, identifiers weighted by rarity; impact through pytest fixtures.
   SWE-bench Verified, held-out split: a gold file first for 49% of tasks

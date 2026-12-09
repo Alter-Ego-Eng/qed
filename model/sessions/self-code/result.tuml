@@ -1,0 +1,299 @@
+Model Qed, version 1.
+> The metamodel of qed: the intermediate representation (IR) that every
+> `.tuml` model resolves to.
+>
+> The `self` cartridge generates the Rust and Lean IR types from this model.
+
+A PrimType is one of: Bool, Int, Decimal, String, Id.
+
+An AttrKind is one of: Value, Ref.
+
+A UnaryOp is one of: Not, Neg.
+
+A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
+
+A Severity is one of: Error, Warning.
+
+A ListOp is one of: Append, Clear.
+
+A CodeKind is one of: Type, Operation.
+> What an element defined in code is, at the structure level.
+
+A Model has:
+> A whole model: one package of enumerations, classes and associations.
+  - ir version: integer
+    > Version of the IR format, not of the model.
+  - name: text
+  - version: integer
+    > The model version; patches name it.
+  - enums: list of Enum
+  - classes: list of Class
+  - associations: list of Association
+  - description: optional text
+  - operations: list of Operation
+    > Bridges: operations known only by their contract, bound per target
+    > to a library.
+  - uses: list of text
+    > The models this one depends on (`uses Catalog and Payments`): a
+    > model is one module of an assembly of loosely coupled models, as a
+    > codebase is of modules.
+  - libraries: list of text
+    > The libraries this model uses (`and the library Stripe`); they stay
+    > abstract.
+  - declared: list of CodeElement
+    > Elements that exist only in code (`A Basket is defined in code.`),
+    > known at the structure level.
+
+An Enum has:
+  - id: identifier
+  - name: text
+  - literals: list of EnumLiteral
+  - description: optional text
+
+An EnumLiteral has:
+  - id: identifier
+  - name: text
+  - description: optional text
+
+A Class has:
+  - id: identifier
+  - name: text
+  - abstract: boolean
+  - superclass: optional reference to Class
+  - attrs: list of Attribute
+  - invariants: list of Invariant
+  - statemachine: optional StateMachine
+  - description: optional text
+
+A Multiplicity has:
+  - lower: integer
+  - upper: optional integer
+
+A Range has:
+> The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
+> targets need them to choose fixed-width types, and the gate proves that
+> effects keep values within them.
+  - min: integer
+  - max: integer
+
+An Attribute has:
+> A property of a class: a value, or a reference to another class.
+  - id: identifier
+  - name: text
+  - kind: AttrKind
+  - type: TypeRef
+  - multiplicity: Multiplicity
+  - range: optional Range
+  - initial: optional Expr
+    > The value of a new object (`initially 0`): a literal of the
+    > attribute's type.
+  - description: optional text
+  - length: optional integer
+    > The most characters a text holds (`text of at most 80 characters`).
+
+A TypeRef is abstract.
+> The type of an attribute or parameter.
+
+A PrimTypeRef is a kind of TypeRef and has:
+  - prim: PrimType
+
+An EnumTypeRef is a kind of TypeRef and has:
+  - target: reference to Enum
+
+A ClassTypeRef is a kind of TypeRef and has:
+  - target: reference to Class
+
+An Association has:
+  - id: identifier
+  - name: text
+  - ends: list of AssociationEnd
+  - description: optional text
+
+An AssociationEnd has:
+  - id: identifier
+  - name: text
+  - participant: reference to Class
+  - multiplicity: Multiplicity
+  - description: optional text
+
+An Invariant has:
+  - id: identifier
+  - name: text
+  - expr: Expr
+  - description: optional text
+
+A StateMachine has:
+> The behaviour of a class: states and the events that move between them.
+  - id: identifier
+  - name: text
+  - initial: reference to State
+    > The state a new object starts in.
+  - states: list of State
+  - transitions: list of Transition
+  - description: optional text
+
+A State has:
+  - id: identifier
+  - name: text
+  - final: boolean
+  - description: optional text
+
+A Transition has:
+> A change of state on an event, optionally guarded, with effects.
+  - id: identifier
+  - source: reference to State
+  - target: reference to State
+  - event: Event
+  - guard: optional Expr
+    > A boolean condition; the transition happens only when it holds.
+  - effect: list of Assignment
+  - description: optional text
+  - updates: list of ListUpdate
+    > Changes of list attributes (`add the amount to the doses`, `clear
+    > the doses`); like assignments, they read the values from before the
+    > event.
+  - calls: list of Call
+    > Attributes set to the result of an operation (`set the level to the
+    > result of parse level with (the code) or refuse`); like assignments,
+    > the arguments read the values from before the event.
+
+An Event has:
+  - name: text
+  - params: list of Parameter
+
+A Parameter has:
+  - name: text
+  - type: TypeRef
+  - range: optional Range
+    > Checked when the event arrives: a value outside is refused.
+  - length: optional integer
+    > The most characters a text parameter holds.
+  - capacity: optional integer
+    > The most values a list parameter of an operation holds (`list of at
+    > most 8 integer`); events take single values.
+
+An Assignment has:
+  - target: reference to Attribute
+  - value: Expr
+
+An Expr is abstract.
+> A side-effect-free expression of the bounded action language.
+
+A BoolLit is a kind of Expr and has:
+  - value: boolean
+
+An IntLit is a kind of Expr and has:
+  - value: integer
+
+A DecimalLit is a kind of Expr and has:
+  - value: decimal
+
+A StringLit is a kind of Expr and has:
+  - value: text
+
+An EnumLit is a kind of Expr and has:
+  - literal: reference to EnumLiteral
+
+An AttrRef is a kind of Expr and has:
+  - attr: reference to Attribute
+
+A ParamRef is a kind of Expr and has:
+  - name: text
+
+A Unary is a kind of Expr and has:
+  - op: UnaryOp
+  - operand: Expr
+
+A Binary is a kind of Expr and has:
+  - op: BinaryOp
+  - lhs: Expr
+  - rhs: Expr
+
+A Diagnostic has:
+> A gate finding, phrased with model words.
+  - element: identifier
+  - rule: text
+  - severity: Severity
+  - message: text
+  - hint: optional text
+
+A ListUpdate has:
+  - target: reference to Attribute
+  - op: ListOp
+  - value: optional Expr
+    > The element added, for `Append`.
+
+A Count is a kind of Expr and has:
+  - list: reference to Attribute
+    > `the number of the doses`: how many elements the list holds.
+
+A Sum is a kind of Expr and has:
+  - list: reference to Attribute
+    > `the sum of the doses`: the sum of a list of integers, 0 when empty.
+
+A Length is a kind of Expr and has:
+  - text: Expr
+    > `the length of the name`: how many characters the text has.
+
+A Contains is a kind of Expr and has:
+  - text: Expr
+  - part: Expr
+    > `the name contains "x"`: whether the part occurs in the text.
+
+An Exists is a kind of Expr and has:
+  - var: text
+    > The element's name in the condition (`there is a dose of the doses
+    > such that the dose is greater than 40`).
+  - list: reference to Attribute
+  - body: Expr
+
+A ForAll is a kind of Expr and has:
+  - var: text
+    > The element's name in the condition (`for each dose of the doses,
+    > the dose is at most 50`).
+  - list: reference to Attribute
+  - body: Expr
+
+An Operation has:
+> An external operation, stated by its contract: what it takes, what it
+> gives, and whether it may refuse. A target binds it to a library.
+  - id: identifier
+  - name: text
+  - params: list of Parameter
+    > What the operation takes: their ranges, sizes and lengths are its
+    > preconditions.
+  - result: Parameter
+    > What it gives, named "result": its range is what it guarantees.
+  - refuses: boolean
+    > Whether it may give no result; a call must then refuse the event.
+  - description: optional text
+  - cases: list of Case
+    > The body of a library operation, proved to meet the contract: the
+    > first case whose condition holds decides. A bridge has none.
+
+A Call has:
+  - target: reference to Attribute
+  - operation: reference to Operation
+  - args: list of Expr
+  - refuse: boolean
+    > The call says `or refuse`: if the operation refuses, so does the
+    > event.
+
+A Case has:
+> One case of an operation's body (`- 0 if the value is less than 0`,
+> `- refuses if the raw is greater than 4000`, `- the value otherwise`).
+  - condition: optional Expr
+    > When the case applies; none for the last case, `otherwise`.
+  - result: optional Expr
+    > The value the operation gives; none when it refuses.
+
+A CodeElement has:
+> An element known only at the structure level: it exists in code, by
+> its kind and its symbol, and can later be made precise (a contract, a
+> state machine, full behaviour) without changing what refers to it.
+  - id: identifier
+  - name: text
+  - kind: CodeKind
+  - code: text
+    > Its exact symbol in the code (`bulk_create`, `QuerySet`).
+  - description: optional text

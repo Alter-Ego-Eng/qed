@@ -339,6 +339,7 @@
       "superclass": null
     }
   ],
+  "declared": [],
   "description": null,
   "enums": [
     {
@@ -360,7 +361,9 @@
     }
   ],
   "irVersion": 1,
+  "libraries": [],
   "name": "BrokenNames",
   "operations": [],
+  "uses": [],
   "version": 1
 }

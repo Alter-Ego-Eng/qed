@@ -55,11 +55,18 @@ classDiagram
     Append
     Clear
   }
+  class CodeKind {
+    <<enumeration>>
+    Type
+    Operation
+  }
   class Model {
     ir version: integer
     name: text
     version: integer
     description: optional text
+    uses: list of text
+    libraries: list of text
   }
   class Enum {
     id: identifier
@@ -195,10 +202,18 @@ classDiagram
     refuse: boolean
   }
   class Case
+  class CodeElement {
+    id: identifier
+    name: text
+    kind: CodeKind
+    code: text
+    description: optional text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
   Model *-- "*" Operation : operations
+  Model *-- "*" CodeElement : declared
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -271,6 +286,7 @@ classDiagram
   Call *-- "*" Expr : args
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
+  click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -281,6 +297,7 @@ classDiagram
   click Diagnostic href "#diagnostic" "A gate finding, phrased with model words."
   click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
   click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
+  click CodeElement href "#codeelement" "An element known only at the structure level: it exists in code, by"
 ```
 
 ## PrimType
@@ -337,6 +354,15 @@ classDiagram
 - **Append**
 - **Clear**
 
+## CodeKind
+
+*Enumeration.*
+
+What an element defined in code is, at the structure level.
+
+- **Type**
+- **Operation**
+
 ## Model
 
 *Class.*
@@ -367,6 +393,22 @@ Attributes:
 
   Bridges: operations known only by their contract, bound per target
   to a library.
+
+- **uses**: list of text
+
+  The models this one depends on (`uses Catalog and Payments`): a
+  model is one module of an assembly of loosely coupled models, as a
+  codebase is of modules.
+
+- **libraries**: list of text
+
+  The libraries this model uses (`and the library Stripe`); they stay
+  abstract.
+
+- **declared**: list of CodeElement
+
+  Elements that exist only in code (`A Basket is defined in code.`),
+  known at the structure level.
 
 ## Enum
 
@@ -878,4 +920,26 @@ Attributes:
 - **result**: optional Expr
 
   The value the operation gives; none when it refuses.
+
+## CodeElement
+
+*Class.*
+
+An element known only at the structure level: it exists in code, by
+its kind and its symbol, and can later be made precise (a contract, a
+state machine, full behaviour) without changing what refers to it.
+
+Attributes:
+
+- **id**: identifier
+
+- **name**: text
+
+- **kind**: CodeKind
+
+- **code**: text
+
+  Its exact symbol in the code (`bulk_create`, `QuerySet`).
+
+- **description**: optional text
 

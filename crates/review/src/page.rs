@@ -199,7 +199,8 @@ fn section(kind: ElementKind) -> u8 {
         | ElementKind::Enum
         | ElementKind::Class
         | ElementKind::Association
-        | ElementKind::Operation => 0,
+        | ElementKind::Operation
+        | ElementKind::Code => 0,
         ElementKind::Literal | ElementKind::Attribute | ElementKind::End => 1,
         ElementKind::Rule => 2,
         ElementKind::StateMachine => 3,

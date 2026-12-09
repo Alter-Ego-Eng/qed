@@ -120,7 +120,42 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Rule { .. } => "a rule",
         Decl::StateMachine { .. } => "a state machine",
         Decl::Operation { .. } => "an operation",
+        Decl::Code { .. } => "an element defined in code",
     }
+}
+
+/// The element defined in code that `d` makes precise, if any: a class or an
+/// enumeration for a type, an operation for an operation, of the same name.
+fn code_decl_for(doc: &Document, d: &Decl) -> Option<usize> {
+    use super::resolve::code_id;
+    use super::syntax::CodeDeclKind;
+    let (kind, id) = match d {
+        Decl::Class { name, .. } | Decl::Enum { name, .. } => {
+            (CodeDeclKind::Type, name.text.clone())
+        }
+        Decl::Operation { name, .. } => (CodeDeclKind::Operation, super::names::camel(&name.words)),
+        _ => return None,
+    };
+    doc.decls.iter().position(|e| match e {
+        Decl::Code {
+            kind: k,
+            name,
+            quoted,
+            ..
+        } if *k == kind => {
+            let code = if *quoted || kind == CodeDeclKind::Type {
+                name.clone()
+            } else {
+                name.replace(' ', "_")
+            };
+            code_id(kind, &code) == id
+        }
+        _ => false,
+    })
+}
+
+fn same_code(a: &Decl, b: &Decl) -> bool {
+    matches!((a, b), (Decl::Code { kind: k1, name: n1, .. }, Decl::Code { kind: k2, name: n2, .. }) if k1 == k2 && n1 == n2)
 }
 
 fn find_operation(doc: &Document, op: &Name) -> Option<usize> {
@@ -181,7 +216,21 @@ fn find_machine(doc: &Document, machine: &Ident, context: &Ident) -> Result<usiz
 }
 
 fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
+    // Making an element defined in code precise: the declaration takes its place.
+    if let Some(i) = code_decl_for(doc, d) {
+        doc.decls[i] = d.clone();
+        return Ok(());
+    }
     match d {
+        Decl::Code { name, pos, .. } => {
+            if doc.decls.iter().any(|e| same_code(e, d)) {
+                return Err(Error::at(
+                    *pos,
+                    format!("\"{name}\" is already defined in code"),
+                ));
+            }
+            doc.decls.push(d.clone());
+        }
         Decl::Enum {
             name,
             literals,
@@ -414,6 +463,11 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         return Ok(());
     }
     let (found, pos, what) = match d {
+        Decl::Code { name, pos, .. } => (
+            doc.decls.iter().position(|e| same_code(e, d)),
+            *pos,
+            format!("\"{name}\" defined in code"),
+        ),
         Decl::Enum { name, .. } | Decl::Class { name, .. } | Decl::Association { name, .. } => (
             find_top(doc, &name.text)
                 .filter(|&i| std::mem::discriminant(&doc.decls[i]) == std::mem::discriminant(d)),

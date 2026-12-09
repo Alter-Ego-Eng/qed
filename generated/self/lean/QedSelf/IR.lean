@@ -145,6 +145,23 @@ instance : FromJson ListOp where
     | .str "Clear" => .ok .Clear
     | _ => .error "expected a ListOp"
 
+/-- What an element defined in code is, at the structure level. -/
+inductive CodeKind where
+  | «Type»
+  | Operation
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson CodeKind where
+  toJson
+    | .«Type» => .str "Type"
+    | .Operation => .str "Operation"
+
+instance : FromJson CodeKind where
+  fromJson?
+    | .str "Type" => .ok .«Type»
+    | .str "Operation" => .ok .Operation
+    | _ => .error "expected a CodeKind"
+
 structure EnumLiteral where
   id : Id
   name : String
@@ -710,6 +727,35 @@ instance : FromJson Operation where
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       cases := (← j.getWith (Json.toArray fromJson?) "cases") }
 
+/-- An element known only at the structure level: it exists in code, by
+  its kind and its symbol, and can later be made precise (a contract, a
+  state machine, full behaviour) without changing what refers to it. -/
+structure CodeElement where
+  id : Id
+  name : String
+  kind : CodeKind
+  /-- Its exact symbol in the code (`bulk_create`, `QuerySet`). -/
+  code : String
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson CodeElement where
+  toJson x := .obj #[
+    ("id", toJson x.id),
+    ("name", toJson x.name),
+    ("kind", toJson x.kind),
+    ("code", toJson x.code),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson CodeElement where
+  fromJson? j := do
+    return {
+      id := (← j.getWith fromJson? "id"),
+      name := (← j.getWith fromJson? "name"),
+      kind := (← j.getWith fromJson? "kind"),
+      code := (← j.getWith fromJson? "code"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 /-- A whole model: one package of enumerations, classes and associations. -/
 structure Model where
   /-- Version of the IR format, not of the model. -/
@@ -724,6 +770,16 @@ structure Model where
   /-- Bridges: operations known only by their contract, bound per target
     to a library. -/
   operations : Array Operation
+  /-- The models this one depends on (`uses Catalog and Payments`): a
+    model is one module of an assembly of loosely coupled models, as a
+    codebase is of modules. -/
+  uses : Array String
+  /-- The libraries this model uses (`and the library Stripe`); they stay
+    abstract. -/
+  libraries : Array String
+  /-- Elements that exist only in code (`A Basket is defined in code.`),
+    known at the structure level. -/
+  declared : Array CodeElement
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Model where
@@ -735,7 +791,10 @@ instance : ToJson Model where
     ("classes", (Json.ofArray toJson) x.classes),
     ("associations", (Json.ofArray toJson) x.associations),
     ("description", (Json.ofOption toJson) x.description),
-    ("operations", (Json.ofArray toJson) x.operations)]
+    ("operations", (Json.ofArray toJson) x.operations),
+    ("uses", (Json.ofArray toJson) x.uses),
+    ("libraries", (Json.ofArray toJson) x.libraries),
+    ("declared", (Json.ofArray toJson) x.declared)]
 
 instance : FromJson Model where
   fromJson? j := do
@@ -747,7 +806,10 @@ instance : FromJson Model where
       classes := (← j.getWith (Json.toArray fromJson?) "classes"),
       associations := (← j.getWith (Json.toArray fromJson?) "associations"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      operations := (← j.getWith (Json.toArray fromJson?) "operations") }
+      operations := (← j.getWith (Json.toArray fromJson?) "operations"),
+      uses := (← j.getWith (Json.toArray fromJson?) "uses"),
+      libraries := (← j.getWith (Json.toArray fromJson?) "libraries"),
+      declared := (← j.getWith (Json.toArray fromJson?) "declared") }
 
 /-- A gate finding, phrased with model words. -/
 structure Diagnostic where
