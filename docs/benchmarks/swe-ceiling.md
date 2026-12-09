@@ -131,17 +131,17 @@ as C and C++, because ponyc's tests are C++). Results:
 
 | Held-out split | Rust (186 tasks) | C (99; 90 with code in the gold patch) | C++ (102) | Python, Verified (404) |
 | --- | --- | --- | --- | --- |
-| A gold file first / top 5 / top 10 | 50% / 82% / 89% | 40% / 69% / 81% | 59% / 96% / 98% | 49% / 78% / 86% |
-| All gold files in the top 10 | 51% | 48% | 67% | 78% |
+| A gold file first / top 5 / top 10 | 50% / 82% / 89% | 38% / 68% / 80% | 59% / 96% / 98% | 49% / 78% / 86% |
+| All gold files in the top 10 | 51% | 47% | 67% | 78% |
 | FAIL_TO_PASS tests mapped to code | 95% | 77% | 14% | 91% |
 | … of which the impact reaches | 27% | 100% | 100% (1 test) | 78% |
-| Share of tests selected (median) | 12% | 79% | 96% | 8% |
+| Share of tests selected (median) | 12% | 79% | 95% | 8% |
 | Program tests: impact reaches `main` (depth 1 / 3 / any) | – | 32% / 62% / 91% of 34 | 0% / 100% / 100% of 6 | – |
 | Gold files / outline / changed concepts (median tokens) | 18,301 / 1,759 / 1,541 | 15,036 / 1,128 / 1,285 | 44,654 / 7,976 / 1,522 | 8,518 / 1,132 / 589 |
 | Lift time (median) | 68 ms | 166 ms | 168 ms | 875 ms |
 
 The development fifth: Rust 38% / 64% / 79% (31% of FAIL_TO_PASS
-reached), C 38% / 54% / 63%, C++ 67% / 89% / 89%.
+reached), C 33% / 50% / 63%, C++ 67% / 89% / 89%.
 
 *Program tests* are failing tests named by a program run rather than by a
 test in the code: jq's `tests/jqtest` (a script), Catch2's `approvaltests`,
@@ -164,7 +164,7 @@ depth, apart from the tests the lift maps to code.
 | tokio-rs/tracing | 21 | 20 / 21 | 2 / 3 | 6% | – | 71 |
 | facebook/zstd | 29 | 28 / 29 | – | – | 8 / 13 / 15 of 15 | 160 |
 | jqlang/jq | 17 | 10 / 14 | – | – | 4 / 8 / 14 of 17 | 52 |
-| ponylang/ponyc | 82 | 37 / 71 | 133 / 136 | 82% | 0 / 4 / 11 of 20 | 168 |
+| ponylang/ponyc | 82 | 35 / 71 | 133 / 136 | 82% | 0 / 4 / 11 of 20 | 168 |
 | catchorg/Catch2 | 12 | 8 / 12 | – | – | 0 / 8 / 8 of 8 | 166 |
 | fmtlib/fmt | 41 | 40 / 41 | – | – | – | 100 |
 | nlohmann/json | 55 | 55 / 55 | – | – | – | 178 |
@@ -193,19 +193,110 @@ depth, apart from the tests the lift maps to code.
   "run the tests", which is the honest answer for such suites.
 - **Most C++ tasks name no test in the code** (fmt, nlohmann/json and
   simdjson list none as failing), so their impact is not measured.
+- **Reading C++ headers as C++ cost C two points** (second run, same
+  day). A `.h` with `::`, `namespace` or `template <` is now C++ even in a
+  C codebase, and namespace macros no longer hide what follows. ponyc
+  vendors googletest (`lib/gtest`) and zstd has a C++ contrib (`pzstd`).
+  Read correctly, these headers bring more concepts, and they compete with
+  the C files in the ranking: ponyc's top 5 went from 37 to 35 of 71, the
+  C top 1 from 40% to 38%. The reading is right, so the change stays. Vendored
+  code ranking above the codebase's own is a ranking question, to be
+  answered for every language, not by special-casing ponyc. C++ rankings
+  did not move; FAIL_TO_PASS reached went from 97% to 99%, and fewer tests
+  are selected at depth 3 (44% to 31%).
 - **SWE-bench Verified did not move** with the new skip rule: the same
   binary gives the second round's numbers to the decimal.
+
+## Multi-SWE-bench: Go, Java, TypeScript and JavaScript, 2026-12-09
+
+The same protocol with the Go, Java and TypeScript lifters (`--lang
+go|java|ts|js`, `scripts/multi-swe-ceiling.sh`): 428 Go tasks in 3
+repositories, 128 Java tasks in 9, 224 TypeScript tasks in 3, 356
+JavaScript tasks in 6. Test names are mapped as each runner writes them:
+Go's `TestX/subtest`, a Java test class or Gradle's `Class > method`,
+`file:title`, Vitest's `file > describe > test`, a test file, or a bare
+title. Results: `results/multi-swe-ceiling-{go,java,ts,js}.json`.
+
+| Held-out split | Go (346) | Java (105) | TypeScript (185) | JavaScript (294) |
+| --- | --- | --- | --- | --- |
+| A gold file first / top 5 / top 10 | 29% / 55% / 69% | 46% / 71% / 77% | 23% / 46% / 54% | 13% / 43% / 61% |
+| All gold files in the top 10 | 38% | 60% | 27% | 35% |
+| FAIL_TO_PASS tests mapped to code | 99% | 64% | 90% | 12% |
+| … of which the impact reaches (depth 1 / 3 / any) | 44% / 83% / 89% | 28% / 83% / 96% | 39% / 68% / 73% | 85% / 88% / 88% |
+| Share of tests selected (median, any depth) | 1.9% | 80% | 11% | 85% |
+| Gold files / outline / changed concepts (median tokens) | 3,698 / 177 / 1,038 | 6,476 / 665 / 1,827 | 4,201 / 107 / 837 | 5,604 / 548 / 1,398 |
+| Lift time (median) | 150 ms | 289 ms | 1.8 s | 177 ms |
+
+The development fifth: Go 26% / 57% / 68% (99% reached), Java 48% / 83% /
+83% (100%), TypeScript 23% / 49% / 56% (65%), JavaScript 13% / 43% / 56%
+(63%).
+
+| Repository | Tasks | A gold file in the top 5 | FAIL_TO_PASS reached / mapped / named | Tests selected (median) | Lift (ms) |
+| --- | --- | --- | --- | --- | --- |
+| cli/cli | 321 | 172 / 321 | 858 / 955 / 963 | 2% | 141 |
+| grpc/grpc-go | 13 | 8 / 13 | 4 / 9 / 9 | 3% | 201 |
+| zeromicro/go-zero | 12 | 10 / 12 | 3 / 3 / 3 | 1% | 195 |
+| alibaba/fastjson2 | 6 | 6 / 6 | 5 / 5 / 5 | 95% | 1,993 |
+| apache/dubbo | 1 | 1 / 1 | 1 / 1 / 1 | 10% | 1,087 |
+| elastic/logstash | 32 | 25 / 29 | 24 / 26 / 59 | 7% | 210 |
+| fasterxml/jackson-core | 14 | 14 / 14 | 9 / 9 / 9 | 81% | 301 |
+| fasterxml/jackson-databind | 36 | 14 / 36 | 30 / 30 / 30 | 95% | 1,512 |
+| fasterxml/jackson-dataformat-xml | 2 | 2 / 2 | 2 / 2 / 2 | 89% | 88 |
+| google/gson | 5 | 3 / 5 | 2 / 3 / 3 | 78% | 110 |
+| googlecontainertools/jib | 4 | 4 / 4 | 0 / 0 / 6 | 6% | 185 |
+| mockito/mockito | 5 | 4 / 5 | 0 / 0 / 5 | 1% | 251 |
+| darkreader/darkreader | 1 | 1 / 1 | 5 / 5 / 5 | 3% | 46 |
+| mui/material-ui | 144 | 60 / 144 | 214 / 278 / 322 | 18% | 2,048 |
+| vuejs/core | 40 | 25 / 40 | 80 / 124 / 125 | 10% | 239 |
+| Kong/insomnia | 1 | 0 / 1 | 0 / 0 / 1 | 0% | 365 |
+| anuraghazra/github-readme-stats | 17 | 16 / 17 | 49 / 57 / 58 | 17% | 7 |
+| axios/axios | 3 | 2 / 3 | 4 / 4 / 4 | 31% | 31 |
+| expressjs/express | 4 | 2 / 4 | 0 / 3 / 6 | 1% | 39 |
+| iamkun/dayjs | 48 | 31 / 46 | 52 / 62 / 62 | 0% | 27 |
+| sveltejs/svelte | 221 | 74 / 221 | 15 / 15 / 994 | 85% | 190 |
+
+**Reading.**
+- **Go gives the sharpest impact yet:** 89% of the failing tests reached
+  while selecting 1.9% of the suite. A Go package is a directory, tests sit
+  beside the code, and calls name their package (`cmdutil.Factory`): the
+  scan sees nearly what the compiler sees.
+- **Java reaches almost everything, but selects most of it** where a test
+  base class or a shared mapper is used everywhere (jackson-databind: 95%).
+  Gradle task names (`jib-cli:test`, `compileTestJava`) name no test, and
+  are counted as not mapped.
+- **TypeScript tests are named by their titles**, which the lift keeps
+  (`describe('Suspense')` › `test('nested suspense …')`). Where a test is
+  reached, the selection is small (11%).
+- **svelte's tests are samples**: a runner file walks directories of
+  inputs (`tests/validator/samples/<name>/`), and the failing test is a
+  directory's name. Nothing in the code names it, so 15 of 994 are mapped;
+  this is why JavaScript maps 12%. Mapping data-driven tests to their
+  samples is a separate rule, not done.
+- **Ranking is weaker where issues speak the user's language**: `gh pr
+  create …` in cli/cli, component names and visual descriptions in
+  material-ui. The scan ranks what the text names; a user-level command
+  needs a link from words to code (command names in `cobra.Command{Use:
+  "create"}`, component names in docs).
+- **A lift must stay linear.** The first TypeScript run took 160 s per
+  material-ui task: committed Babel output (`lib/index.js`, 74,000 lines,
+  10,000 `require`s) multiplied by a copy of the file's imports in each of
+  its 10,000 variables. Imports now belong to the module (2 s, 140 MB
+  instead of 13 GB for the icons package). Java and Go keep imports per
+  concept, since a package's files share one module.
 
 ## Next
 
 - **Impact:** dependencies named in strings (Django settings, Sphinx
   extensions, entry points), and the selected tests ranked by distance, so
   that an agent runs the nearest ones first.
-- **Other languages:** Go, Java and TypeScript for the rest of
-  Multi-SWE-bench (step 19b).
-- **C++ precision:** concepts inside large headers (templates,
-  specialisations, macros that open namespaces such as
-  `FMT_BEGIN_NAMESPACE`), since there the file is found and the concept is
-  what is missing.
+- **Data-driven tests:** a test named by a sample (svelte's
+  `samples/<name>/`) mapped to the runner that reads it.
+- **User words to code:** command names (`Use: "create"`), component names
+  and documentation titles as retrieval terms, for issues written by users.
+- **C++ precision:** macros that open namespaces, partial
+  specialisations and `A::A::f` are read (2026-12-09); templates defined
+  through macros remain.
+- **Vendored code:** third-party copies inside a repository (`lib/gtest`,
+  `extern/`, `third_party/`) rank with the codebase's own files.
 - **Rust impact:** method calls resolved by the receiver's declared type
   where a `let x: T` or a parameter names it.

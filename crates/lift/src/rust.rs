@@ -308,7 +308,7 @@ impl Scanner<'_> {
                     {
                         j += 1;
                     }
-                    _ if matches!(self.toks.get(j).map(|t| &t.t), Some(T::Lit)) => j += 1, // extern "C"
+                    _ if matches!(self.toks.get(j).map(|t| &t.t), Some(T::Lit(_))) => j += 1, // extern "C"
                     _ => break,
                 }
             }
@@ -437,7 +437,7 @@ impl Scanner<'_> {
                 }
                 T::Op(',') => s.push_str(", "),
                 T::Op(c) => s.push(*c),
-                T::Lit => s.push_str("\"…\""),
+                T::Lit(_) => s.push_str("\"…\""),
                 T::Num => s.push('0'),
                 _ => {}
             }

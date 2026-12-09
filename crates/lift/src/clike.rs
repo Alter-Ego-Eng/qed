@@ -8,8 +8,9 @@
 pub enum T {
     Name(String),
     Op(char),
-    /// A string or character literal (its text is not needed).
-    Lit,
+    /// A string or character literal, with its text between the quotes
+    /// (escapes kept as written; empty for raw strings).
+    Lit(String),
     Num,
     /// `#` at the start of a C preprocessor line.
     Hash,
@@ -142,7 +143,7 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
                 j += 1;
             }
             out.push(Tok {
-                t: T::Lit,
+                t: T::Lit(String::new()),
                 line: start_line,
             });
             i = (j + close_seq.len()).min(c.len());
@@ -171,7 +172,10 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
                     }
                     j += 1;
                 }
-                out.push(Tok { t: T::Lit, line });
+                out.push(Tok {
+                    t: T::Lit(String::new()),
+                    line,
+                });
                 i = j;
                 continue;
             }
@@ -179,6 +183,7 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
         if ch == '"' || (rust && ch == 'b' && c.get(i + 1) == Some(&'"')) {
             let start_line = line;
             let mut j = if ch == 'b' { i + 2 } else { i + 1 };
+            let from = j;
             while j < c.len() && c[j] != '"' {
                 if c[j] == '\\' {
                     j += 1;
@@ -189,8 +194,24 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
                 j += 1;
             }
             out.push(Tok {
-                t: T::Lit,
+                t: T::Lit(c[from..j.min(c.len())].iter().collect()),
                 line: start_line,
+            });
+            i = j + 1;
+            continue;
+        }
+        // Go raw strings and JavaScript template literals: `…`, over lines.
+        if ch == '`' && !rust {
+            let mut j = i + 1;
+            while j < c.len() && c[j] != '`' {
+                if c[j] == '\n' {
+                    line += 1;
+                }
+                j += 1;
+            }
+            out.push(Tok {
+                t: T::Lit(c[(i + 1).min(c.len())..j.min(c.len())].iter().collect()),
+                line,
             });
             i = j + 1;
             continue;
@@ -214,7 +235,10 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
                 }
                 j += 1;
             }
-            out.push(Tok { t: T::Lit, line });
+            out.push(Tok {
+                t: T::Lit(c[(i + 1).min(c.len())..j.min(c.len())].iter().collect()),
+                line,
+            });
             i = j + 1;
             continue;
         }

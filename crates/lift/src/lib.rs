@@ -14,11 +14,16 @@
 //! ([`Graph::rank_files`]).
 
 pub mod c;
+mod check;
+pub use check::Problem;
 mod clike;
 pub mod cpp;
+pub mod go;
+pub mod java;
 pub mod python;
 mod retrieve;
 pub mod rust;
+pub mod ts;
 
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,6 +36,10 @@ pub enum Language {
     Rust,
     C,
     Cpp,
+    Go,
+    Java,
+    /// TypeScript and JavaScript.
+    TypeScript,
 }
 
 impl Language {
@@ -40,6 +49,9 @@ impl Language {
             "rust" | "rs" => Some(Language::Rust),
             "c" => Some(Language::C),
             "cpp" | "c++" => Some(Language::Cpp),
+            "go" => Some(Language::Go),
+            "java" => Some(Language::Java),
+            "ts" | "typescript" | "js" | "javascript" => Some(Language::TypeScript),
             _ => None,
         }
     }
@@ -51,12 +63,19 @@ impl Language {
             Language::Rust => name.ends_with(".rs") || name == "Cargo.toml",
             Language::C => name.ends_with(".c") || name.ends_with(".h"),
             Language::Cpp => cpp::is_cpp(name) || name.ends_with(".h"),
+            Language::Go => name.ends_with(".go") || name == "go.mod",
+            Language::Java => name.ends_with(".java"),
+            Language::TypeScript => ts::is_source(name) || name == "package.json",
         }
     }
 
     /// Whether a source file is of a language the lift reads.
     pub fn source(file: &str) -> bool {
-        [".py", ".rs", ".c", ".h"].iter().any(|e| file.ends_with(e)) || cpp::is_cpp(file)
+        [".py", ".rs", ".c", ".h", ".go", ".java"]
+            .iter()
+            .any(|e| file.ends_with(e))
+            || cpp::is_cpp(file)
+            || ts::is_source(file)
     }
 }
 
@@ -103,6 +122,14 @@ pub struct Concept {
     /// A method's first parameter (`self`, `cls`).
     #[serde(skip)]
     pub self_name: Option<String>,
+    /// Python module: every name its code binds outside functions and
+    /// classes (in blocks, tuple targets, loops), and names functions declare
+    /// `global`; with `dynamic`, names it may also make at run time.
+    #[serde(skip)]
+    pub binds: BTreeSet<String>,
+    /// Python module: it makes names at run time (`globals()`, `exec`).
+    #[serde(skip)]
+    pub dynamic: bool,
     /// Resolved dependencies: concept ids this one uses.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub depends: BTreeSet<String>,
@@ -130,6 +157,8 @@ impl Concept {
             bases: Vec::new(),
             uses: Vec::new(),
             imports: Vec::new(),
+            binds: BTreeSet::new(),
+            dynamic: false,
             self_name: None,
             depends: BTreeSet::new(),
             public: !id.rsplit('.').next().unwrap_or(id).starts_with('_'),
@@ -210,7 +239,15 @@ impl Graph {
     pub fn lift(root: &Path) -> std::io::Result<Graph> {
         Graph::lift_languages(
             root,
-            &[Language::Python, Language::Rust, Language::C, Language::Cpp],
+            &[
+                Language::Python,
+                Language::Rust,
+                Language::C,
+                Language::Cpp,
+                Language::Go,
+                Language::Java,
+                Language::TypeScript,
+            ],
         )
     }
 
@@ -239,10 +276,27 @@ impl Graph {
             .collect();
         let mut g = Graph::from_python_sources_unresolved(root, &py);
         let crates = rust::crates(sources);
+        let go_mods = go::modules(sources);
+        let ts_resolve = ts_resolver(sources);
         // `.h` is C in a codebase with C sources, C++ otherwise.
         let c_headers = sources.iter().any(|(p, _)| p.ends_with(".c"));
         for (rel, src) in sources {
-            if rel.ends_with(".rs") {
+            if cpp::is_header(rel) && fortran(src) {
+                continue; // a Fortran include file (`interface … end interface`)
+            }
+            if ts::is_source(rel) {
+                let module = ts::module_name(rel);
+                let resolve = |spec: &str| ts_resolve(rel, spec);
+                g.add_file(rel, &module, ts::scan(src, &module, rel, &resolve));
+            } else if rel.ends_with(".java") {
+                let module = java::module_name(rel, src);
+                g.add_file(rel, &module, java::scan(src, &module, rel));
+            } else if rel.ends_with(".go") {
+                let module = go::module_name(rel, &go_mods);
+                let concepts = go::scan(src, &module, rel, &go_mods);
+                let module = concepts[0].id.clone();
+                g.add_file(rel, &module, concepts);
+            } else if rel.ends_with(".rs") {
                 let (module, root_module) = rust::module_name(rel, &crates);
                 let module = if g.concepts.contains_key(&module) {
                     rel.trim_end_matches(".rs").replace('/', ".")
@@ -250,7 +304,9 @@ impl Graph {
                     module
                 };
                 g.add_file(rel, &module, rust::scan(src, &module, &root_module, rel));
-            } else if rel.ends_with(".c") || (rel.ends_with(".h") && c_headers) {
+            } else if rel.ends_with(".c")
+                || (rel.ends_with(".h") && c_headers && !cpp::looks_cpp(src))
+            {
                 let module = c::module_name(rel);
                 g.add_file(rel, &module, c::scan(src, &module, rel));
             } else if cpp::is_cpp(rel) || rel.ends_with(".h") {
@@ -630,6 +686,22 @@ impl Graph {
             let t = self.member(&class, first, 0)?;
             return Some(Target::Concept(self.walk(t, &rest[1..], 0)));
         }
+        // Java: a member of an enclosing class (or of its bases), unqualified.
+        // Not from a class itself: its bases resolve through the scopes
+        // (`member` looks them up from the class).
+        if me.file.ends_with(".java") && me.kind != Kind::Class {
+            let mut cur = Some(me);
+            while let Some(c) = cur {
+                if c.kind == Kind::Class {
+                    if let Some(m) = self.member(&c.id, head, 0) {
+                        if m != from {
+                            return Some(Target::Concept(self.walk(m, &rest, 0)));
+                        }
+                    }
+                }
+                cur = c.parent.as_ref().and_then(|p| self.concepts.get(p));
+            }
+        }
         for scope in self.scopes(from) {
             if let Some(t) = self.binding(scope, head, 0) {
                 return Some(match t {
@@ -653,8 +725,11 @@ impl Graph {
     /// What `name` means in `scope`: a child concept or an import.
     fn binding(&self, scope: &Concept, name: &str, depth: u32) -> Option<Target> {
         let child = format!("{}.{}", scope.id, name);
+        // A JavaScript test is named by its title, which is not a name in
+        // the code (`describe('run', …)` does not define `run`).
+        let titled = |c: &Concept| c.test && ts::is_source(&c.file);
         if matches!(scope.kind, Kind::Module | Kind::Function | Kind::Method)
-            && self.concepts.contains_key(&child)
+            && self.concepts.get(&child).is_some_and(|c| !titled(c))
         {
             return Some(Target::Concept(child));
         }
@@ -876,11 +951,15 @@ impl Graph {
         let name = file.rsplit('/').next().unwrap_or(file);
         name.starts_with("test_")
             || name.ends_with("_test.py")
+            || name.ends_with("_test.go")
+            || [".test.", ".spec.", ".tests."]
+                .iter()
+                .any(|t| name.contains(t))
             || name == "tests.py"
             || name == "conftest.py"
             || file
                 .split('/')
-                .any(|d| d == "tests" || d == "test" || d == "testing")
+                .any(|d| d == "tests" || d == "test" || d == "testing" || d == "__tests__")
     }
 
     /// The `main` functions of C and C++ programs: a test that runs a
@@ -929,8 +1008,87 @@ enum Target {
     External(String),
 }
 
+/// Fortran text in a file named like a C header: its first line that is not
+/// blank or a preprocessor line is a `!` comment, or it has an `interface`
+/// line. C and C++ never start a line with `!`.
+fn fortran(src: &str) -> bool {
+    let mut lines = src
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    lines.next().is_some_and(|l| l.starts_with('!'))
+        || src
+            .lines()
+            .any(|l| l.trim().eq_ignore_ascii_case("interface"))
+}
+
 fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     collect_with(root, dir, out, &|n| n.ends_with(".py"))
+}
+
+/// Resolves TypeScript and JavaScript import specifiers to module ids, as
+/// Node and bundlers do: a relative path (`./util`, `../x.js` for `x.ts`),
+/// a file or a directory's `index`; a workspace package by the name in its
+/// `package.json` (`@scope/pkg/sub`), under the package or its `src/`.
+fn ts_resolver(sources: &[(String, String)]) -> impl Fn(&str, &str) -> Option<String> {
+    let stems: BTreeMap<String, String> = sources
+        .iter()
+        .filter(|(p, _)| ts::is_source(p))
+        .map(|(p, _)| (ts::stem(p).to_string(), ts::module_name(p)))
+        .collect();
+    let mut packages: Vec<(String, String)> = sources
+        .iter()
+        .filter(|(p, _)| p == "package.json" || p.ends_with("/package.json"))
+        .filter_map(|(p, s)| {
+            let v: serde_json::Value = serde_json::from_str(s).ok()?;
+            let name = v.get("name")?.as_str()?.to_string();
+            let dir = p
+                .strip_suffix("package.json")
+                .unwrap_or("")
+                .trim_end_matches('/');
+            Some((name, dir.to_string()))
+        })
+        .collect();
+    packages.sort_by_key(|(n, _)| std::cmp::Reverse(n.len()));
+    move |from: &str, spec: &str| {
+        let find = |base: &str| -> Option<String> {
+            let base = ts::stem(base);
+            [base.to_string(), format!("{base}/index")]
+                .iter()
+                .find_map(|c| stems.get(c.trim_start_matches('/')).cloned())
+        };
+        if spec.starts_with('.') {
+            let mut parts: Vec<&str> = from.split('/').collect();
+            parts.pop();
+            for seg in spec.split('/') {
+                match seg {
+                    "." | "" => {}
+                    ".." => {
+                        parts.pop();
+                    }
+                    s => parts.push(s),
+                }
+            }
+            return find(&parts.join("/"));
+        }
+        // A path from the root (`baseUrl: "."` in `tsconfig.json`).
+        if let Some(m) = find(spec) {
+            return Some(m);
+        }
+        let (name, dir) = packages
+            .iter()
+            .find(|(n, _)| spec == n || spec.starts_with(&format!("{n}/")))?;
+        let rest = spec[name.len()..].trim_start_matches('/');
+        let join = |a: &str, b: &str| {
+            [a, b]
+                .iter()
+                .filter(|s| !s.is_empty())
+                .copied()
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+        find(&join(dir, rest)).or_else(|| find(&join(&join(dir, "src"), rest)))
+    }
 }
 
 fn collect_with(
@@ -949,6 +1107,8 @@ fn collect_with(
             if !SKIP.contains(&name.as_str())
                 && !(at_root && SKIP_AT_ROOT.contains(&name.as_str()))
                 && !name.starts_with('.')
+                // A CMake build tree (sources it fetched, generated files).
+                && !path.join("CMakeCache.txt").exists()
             {
                 collect_with(root, &path, out, keep)?;
             }
@@ -1202,5 +1362,149 @@ mod tests {
         assert!(hit.contains("include.p_h.p.Parser.parse"), "{hit:?}");
         assert!(hit.contains("test.p_test.ParserTest.Parses"), "{hit:?}");
         assert!(g.is_test("test.p_test.ParserTest.Parses"));
+    }
+
+    #[test]
+    fn the_check_reports_missing_imports_and_undefined_declarations() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src("pkg/__init__.py", ""),
+                src(
+                    "pkg/a.py",
+                    "FILES, ATTRS = 0, 1\ntry:\n    import fast\n    SPEED = 2\nexcept ImportError:\n    SPEED = 1\ndef f():\n    global LATE\n    LATE = 3\n",
+                ),
+                src(
+                    "pkg/b.py",
+                    "from pkg.a import FILES, ATTRS, SPEED, LATE, f, gone\nfrom pkg.dyn import anything\n",
+                ),
+                src("pkg/dyn.py", "globals().update({'anything': 1})\n"),
+                src(
+                    "lib/m.h",
+                    "#define DECL(U, l) l\nint used(int x);\nint dead(void);\nvoid DECL(F, f);\nint here(int);\n",
+                ),
+                src(
+                    "lib/m.c",
+                    "#include \"m.h\"\nint here(int x) { return used(x); }\n",
+                ),
+                src(
+                    "cc/n.hpp",
+                    "#define NS_BEGIN(n) namespace n {\nNS_BEGIN(app)\nstruct Grid {\n  void set(int v);\n  void drop();\n  template <class T> static std::true_type probe(decltype(T::x) *);\n};\nNS_END(app)\n",
+                ),
+                src(
+                    "cc/n.cpp",
+                    "#include \"n.hpp\"\nvoid Grid::Grid::set(int v) {}\n",
+                ),
+            ],
+        );
+        let problems = g.problems(None);
+        let found: Vec<(&str, &str)> = problems
+            .iter()
+            .map(|p| (p.rule, p.id.rsplit('.').next().unwrap_or("")))
+            .collect();
+        let messages: Vec<&str> = problems.iter().map(|p| p.message.as_str()).collect();
+        assert_eq!(
+            found,
+            vec![
+                ("C.Undefined", "drop"),
+                ("C.Undefined", "used"),
+                ("C.Undefined", "dead"),
+                ("C.Import", "b"),
+            ],
+            "{messages:#?}"
+        );
+        assert!(messages[3].contains("has no gone"), "{messages:#?}");
+        assert!(messages[1].contains("1 concept uses it"), "{messages:#?}");
+    }
+
+    #[test]
+    fn java_go_and_typescript_names_resolve_across_files() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src(
+                    "src/main/java/org/acme/Strings.java",
+                    "package org.acme;\nimport org.acme.core.Core;\npublic class Strings {\n  public static String join(String a) { return Core.concat(a); }\n  String twice(String a) { return join(a) + this.join(a); }\n}\n",
+                ),
+                src(
+                    "src/main/java/org/acme/core/Core.java",
+                    "package org.acme.core;\npublic class Core {\n  public static String concat(String a) { return a; }\n}\n",
+                ),
+                src(
+                    "src/test/java/org/acme/StringsTest.java",
+                    "package org.acme;\nclass StringsTest {\n  @Test\n  void joins() { Strings.join(\"a\"); }\n}\n",
+                ),
+                src("packages/core/package.json", "{\"name\": \"@acme/core\"}"),
+                src(
+                    "packages/core/src/sum.ts",
+                    "export function sum(a: number[]) { return 0; }\n",
+                ),
+                src(
+                    "packages/core/src/index.ts",
+                    "import { sum } from './sum.js';\nexport const total = (a: number[]) => sum(a);\n",
+                ),
+                src(
+                    "packages/app/main.ts",
+                    "import { total } from '@acme/core';\nexport function run() { return total([1]); }\n",
+                ),
+                src(
+                    "packages/app/main.test.ts",
+                    "import { run } from './main';\ndescribe('run', () => {\n  it('adds', () => { run(); });\n});\n",
+                ),
+                src("go.mod", "module example.com/tool\n\ngo 1.22\n"),
+                src(
+                    "walk/walk.go",
+                    "package walk\n\nfunc Walk() int { return depth() }\n",
+                ),
+                src(
+                    "walk/depth.go",
+                    "package walk\n\nfunc depth() int { return 1 }\n",
+                ),
+                src(
+                    "cmd/main.go",
+                    "package main\n\nimport \"example.com/tool/walk\"\n\nfunc main() { walk.Walk() }\n",
+                ),
+                src(
+                    "walk/walk_test.go",
+                    "package walk\n\nimport \"testing\"\n\nfunc TestWalk(t *testing.T) { Walk() }\n",
+                ),
+            ],
+        );
+        let deps = |id: &str| g.concepts[id].depends.clone();
+        assert!(deps("packages.core.src.index.total").contains("packages.core.src.sum.sum"));
+        assert!(deps("packages.app.main.run").contains("packages.core.src.index.total"));
+        let hit = g.impact(
+            &BTreeSet::from(["packages.core.src.sum.sum".to_string()]),
+            None,
+        );
+        assert!(hit.contains("packages.app.main_test.run.adds"), "{hit:?}");
+        assert!(g.is_test("packages.app.main_test.run.adds"));
+        assert!(deps("org.acme.Strings.join").contains("org.acme.core.Core.concat"));
+        assert!(deps("org.acme.Strings.twice").contains("org.acme.Strings.join"));
+        assert!(deps("tool.walk.Walk").contains("tool.walk.depth"));
+        assert!(deps("tool.cmd.main").contains("tool.walk.Walk"));
+        let hit = g.impact(&BTreeSet::from(["tool.walk.depth".to_string()]), None);
+        assert!(hit.contains("tool.walk.TestWalk"), "{hit:?}");
+        assert!(g.is_test("tool.walk.TestWalk"));
+        let hit = g.impact(
+            &BTreeSet::from(["org.acme.core.Core.concat".to_string()]),
+            None,
+        );
+        assert!(hit.contains("org.acme.StringsTest.joins"), "{hit:?}");
+    }
+
+    #[test]
+    fn java_bases_in_a_cycle_terminate() {
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[(
+                "A.java".to_string(),
+                "package p;\nclass A extends B { void f() { g(); } }\nclass B extends A { }\n"
+                    .to_string(),
+            )],
+        );
+        assert!(g.concepts.contains_key("p.A.f"));
     }
 }

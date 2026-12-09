@@ -68,7 +68,7 @@ struct ImpactAt {
     reaches_main: bool,
 }
 
-/// `qed-bench swe TASKS.jsonl --repos DIR [--lang python|rust|c] [--split dev|test] [--only REPO] [--limit N] --out FILE`
+/// `qed-bench swe TASKS.jsonl --repos DIR [--lang python,rust,c,cpp,go] [--split dev|test] [--only REPO] [--limit N] --out FILE`
 ///
 /// TASKS: SWE-bench rows, or Multi-SWE-bench rows (read as SWE-bench's).
 pub fn run(args: &[&str]) -> Result<()> {
@@ -315,8 +315,17 @@ fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
     let mut impact = Vec::new();
     for d in DEPTHS {
         let set = g.impact(&changed, d);
-        let found =
-            |ids: &[Option<String>]| ids.iter().flatten().filter(|id| set.contains(*id)).count();
+        // A test class or a test file, as runners name them, is reached
+        // when one of the tests inside it is.
+        let reached = |id: &String| {
+            let inside = format!("{id}.");
+            set.contains(id)
+                || set
+                    .range::<String, _>(inside.clone()..)
+                    .take_while(|t| t.starts_with(&inside))
+                    .any(|t| g.is_test(t))
+        };
+        let found = |ids: &[Option<String>]| ids.iter().flatten().filter(|id| reached(id)).count();
         impact.push(ImpactAt {
             depth: d,
             concepts: set.len(),
@@ -417,10 +426,34 @@ fn changed_lines(diff: &str) -> BTreeMap<String, BTreeSet<u32>> {
 
 /// The concept of a test named as SWE-bench names it:
 /// `path/test_x.py::Class::test_m[param]` (pytest), `test_m (module.Class)`
-/// (Django's runner), or a bare `test_m` (SymPy's), looked up in the files
-/// the test patch touches first.
+/// (Django's runner), or a bare `test_m` (SymPy's, Go's `TestX/case`),
+/// looked up in the files the test patch touches first.
 fn test_concept(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<String> {
+    // A concept's own name: a Java test class (`org.acme.StringsTest`).
+    if g.concepts.contains_key(name) {
+        return Some(name.to_string());
+    }
+    // Gradle: `org.acme.StringsTest > joinsTwo`.
+    if let Some((class, method)) = name.split_once(" > ") {
+        let id = format!(
+            "{class}.{}",
+            method.split('(').next().unwrap_or(method).trim()
+        );
+        if g.concepts.contains_key(&id) {
+            return Some(id);
+        }
+    }
+    // JavaScript runners: `path/x.test.ts:title`, a test file, or a title.
+    if let Some(id) = titled_test(g, name, test_files) {
+        return Some(id);
+    }
     let name = name.split('[').next().unwrap_or(name).trim();
+    // Go's subtests (`TestRun/empty_input`) belong to their test function.
+    let name = if name.contains("::") {
+        name
+    } else {
+        name.split('/').next().unwrap_or(name)
+    };
     if let Some((path, rest)) = name.split_once("::") {
         if let Some(module) = g.modules.get(path) {
             let id = format!("{module}.{}", rest.replace("::", "."));
@@ -474,6 +507,64 @@ fn test_concept(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<
         return all.first().map(|s| s.to_string());
     }
     None
+}
+
+/// A test named as JavaScript runners name it: `file:title`, Vitest's
+/// `file > describe > title`, `file` (all its tests), or a title alone. A
+/// title is a test's own, or joined with the titles of the `describe`
+/// blocks around it. A file may be named from outside the repository
+/// (`/home/repo/packages/…`).
+fn titled_test(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<String> {
+    let js = |f: &str| qed_lift::ts::is_source(f);
+    // The file as the graph knows it: the longest suffix of the path it has.
+    let file = |path: &str| -> Option<String> {
+        let mut p = path.trim_start_matches('/');
+        loop {
+            if g.modules.contains_key(p) {
+                return Some(p.to_string());
+            }
+            p = p.split_once('/')?.1;
+        }
+    };
+    let chain = |c: &qed_lift::Concept| {
+        let mut parts = vec![c.signature.trim().to_string()];
+        let mut cur = c.parent.as_ref().and_then(|p| g.concepts.get(p));
+        while let Some(p) = cur.filter(|p| p.test) {
+            parts.push(p.signature.trim().to_string());
+            cur = p.parent.as_ref().and_then(|q| g.concepts.get(q));
+        }
+        parts.reverse();
+        parts
+    };
+    let titled = |c: &qed_lift::Concept, titles: &[&str]| {
+        c.test
+            && js(&c.file)
+            && match titles {
+                [one] => c.signature.trim() == *one || chain(c).join(" ") == *one,
+                many => chain(c).iter().eq(many.iter()),
+            }
+    };
+    let (path, titles): (&str, Vec<&str>) = if name.contains(" > ") {
+        let mut parts = name.split(" > ").map(str::trim);
+        (parts.next()?, parts.collect())
+    } else if let Some((f, t)) = name.split_once(':').filter(|(f, _)| js(f)) {
+        (f, vec![t.trim()])
+    } else if js(name) {
+        return file(name).and_then(|f| g.modules.get(&f).cloned());
+    } else {
+        ("", vec![name.trim()])
+    };
+    if !path.is_empty() {
+        let f = file(path)?;
+        return g
+            .in_file(&f)
+            .find(|c| titled(c, &titles))
+            .map(|c| c.id.clone());
+    }
+    let mut found: Vec<&qed_lift::Concept> =
+        g.concepts.values().filter(|c| titled(c, &titles)).collect();
+    found.sort_by_key(|c| (!test_files.contains(&c.file), c.id.len()));
+    found.first().map(|c| c.id.clone())
 }
 
 #[derive(Serialize, Default)]

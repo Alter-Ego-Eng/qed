@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The deterministic ceiling on Multi-SWE-bench (roadmap step 19b), for the
-# languages qed lifts besides Python: Rust, C and C++. No LLM. Heavy (clones
+# languages qed lifts besides Python: Rust, C, C++, Go, Java and TypeScript. No LLM. Heavy (clones
 # about a dozen repositories): run on `aec` or in CI, never on a laptop.
 #
-#   scripts/multi-swe-ceiling.sh LANG [WORKDIR]      LANG: rust | c | cpp  (default WORKDIR: ./.swe)
+#   scripts/multi-swe-ceiling.sh LANG [WORKDIR]      LANG: rust | c | cpp | go | java | ts  (default WORKDIR: ./.swe)
 #
 # C tasks are lifted as C and C++ (their tests are often C++).
 #
@@ -12,7 +12,7 @@
 # Writes docs/benchmarks/results/multi-swe-ceiling-LANG.json.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-lang=${1:?usage: multi-swe-ceiling.sh rust|c|cpp [WORKDIR]}
+lang=${1:?usage: multi-swe-ceiling.sh rust|c|cpp|go|java|ts [WORKDIR]}
 lift=$lang
 [ "$lang" = c ] && lift=c,cpp
 work=${2:-$root/.swe}

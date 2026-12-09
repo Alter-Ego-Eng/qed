@@ -306,6 +306,16 @@ Each diagnostic names a model and points at its header.
 | `A.Library` | model | none of its libraries is a model of the assembly (write `uses X`) |
 | `A.Cycle` (warning) | model | the model does not depend on itself through `uses`. Reported once per tangle (models that all depend on each other), on its first model by name, with one cycle and the members. The search is not trusted: each cycle is checked edge by edge before it is reported (`advice_sound`: a warning's model depends on itself) |
 
+## Code checks
+
+`qed lift DIR --check` reports, as warnings, what the structure level of a
+codebase shows (`crates/lift/src/check.rs`):
+
+| Rule | Element | Finding |
+| --- | --- | --- |
+| `C.Import` | Python module or function | an import of one of the codebase's own modules names nothing in it (not a module, class, function or value it binds, and nothing on disk) |
+| `C.Undefined` | C or C++ function | declared in a header, defined nowhere in the C and C++ code read; the message says how many concepts use it |
+
 ## Generators in the same report
 
 `qed check MODEL --profile P` (repeatable; the MCP `check` tool's `profiles`;

@@ -8,7 +8,7 @@
 //! declares, weighted by how rare they are. Fixed parameters, no learning:
 //! the same graph and text always give the same ranking.
 
-use crate::Graph;
+use crate::{Graph, Language};
 use std::collections::{BTreeMap, BTreeSet};
 
 const K1: f64 = 1.2;
@@ -22,11 +22,11 @@ const PATH: f64 = 10.0;
 /// name of one of the file's concepts.
 const QUALIFIED: f64 = 6.0;
 
-/// File paths a text names (`django/db/models/query.py`), without a leading
-/// directory outside the codebase.
+/// Source file paths a text names (`django/db/models/query.py`,
+/// `pkg/cmd/pr/create.go`), without a leading directory outside the codebase.
 fn paths(text: &str) -> BTreeSet<String> {
     text.split(|c: char| !(c.is_alphanumeric() || "_/.-".contains(c)))
-        .filter(|w| w.ends_with(".py") && w.len() > 3)
+        .filter(|w| Language::source(w) && w.contains('.') && w.len() > 3)
         .map(|w| w.trim_start_matches(['.', '/']).to_string())
         .collect()
 }
@@ -37,7 +37,7 @@ fn qualified(text: &str) -> BTreeSet<String> {
         .map(|w| w.trim_matches('.'))
         .filter(|w| {
             w.contains('.')
-                && !w.ends_with(".py")
+                && !Language::source(w)
                 && w.split('.')
                     .all(|p| !p.is_empty() && !p.chars().next().is_some_and(|c| c.is_ascii_digit()))
         })

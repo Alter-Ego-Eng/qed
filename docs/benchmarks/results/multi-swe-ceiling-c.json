@@ -26,8 +26,8 @@
         [
           "all",
           1.0,
-          0.8418272662384011,
-          0.8175
+          0.8539614561027837,
+          0.8203
         ]
       ],
       "impact_program": [
@@ -48,19 +48,19 @@
           1.0
         ]
       ],
-      "median_lift_ms": 164,
+      "median_lift_ms": 171,
       "median_tokens_changed": 688,
       "median_tokens_gold_files": 11403,
       "median_tokens_outline": 835,
       "skipped": 5,
       "split": "dev",
       "tasks": 29,
-      "top1": 0.375,
+      "top1": 0.3333333333333333,
       "top10": 0.625,
-      "top5": 0.5416666666666666
+      "top5": 0.5
     },
     {
-      "all_top10": 0.4777777777777778,
+      "all_top10": 0.4666666666666667,
       "f2p_mapped": 0.7655172413793103,
       "f2p_program": 34,
       "impact": [
@@ -86,7 +86,7 @@
           "all",
           1.0,
           0.7928744080020438,
-          0.7889
+          0.7893
         ]
       ],
       "impact_program": [
@@ -107,19 +107,19 @@
           0.9117647058823529
         ]
       ],
-      "median_lift_ms": 166,
+      "median_lift_ms": 170,
       "median_tokens_changed": 1285,
       "median_tokens_gold_files": 15036,
       "median_tokens_outline": 1128,
       "skipped": 9,
       "split": "test",
       "tasks": 99,
-      "top1": 0.4,
-      "top10": 0.8111111111111111,
-      "top5": 0.6888888888888889
+      "top1": 0.37777777777777777,
+      "top10": 0.8,
+      "top5": 0.6777777777777778
     },
     {
-      "all_top10": 0.4473684210526316,
+      "all_top10": 0.43859649122807015,
       "f2p_mapped": 0.7556818181818182,
       "f2p_program": 43,
       "impact": [
@@ -144,8 +144,8 @@
         [
           "all",
           1.0,
-          0.8034423779219378,
-          0.7896
+          0.80606191349369,
+          0.791
         ]
       ],
       "impact_program": [
@@ -166,16 +166,16 @@
           0.9302325581395349
         ]
       ],
-      "median_lift_ms": 165,
+      "median_lift_ms": 170,
       "median_tokens_changed": 1229,
       "median_tokens_gold_files": 13026,
       "median_tokens_outline": 1095,
       "skipped": 14,
       "split": "all",
       "tasks": 128,
-      "top1": 0.39473684210526316,
-      "top10": 0.7719298245614035,
-      "top5": 0.6578947368421053
+      "top1": 0.3684210526315789,
+      "top10": 0.7631578947368421,
+      "top5": 0.6403508771929824
     }
   ],
   "tasks": [
@@ -193,7 +193,7 @@
         "lib.compress.zstd_compress.ZSTD_sizeof_matchState",
         "lib.compress.zstd_opt.ZSTD_insertAndFindFirstIndexHash3"
       ],
-      "concepts": 6684,
+      "concepts": 6862,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -229,20 +229,20 @@
           "tests": 0
         },
         {
-          "concepts": 329,
+          "concepts": 337,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 25
+          "tests": 29
         }
       ],
-      "lift_ms": 148,
+      "lift_ms": 150,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
         1,
-        68
+        71
       ],
       "repo": "facebook/zstd",
       "split": "test",
@@ -264,7 +264,7 @@
         "lib.zstd_h.ZSTD_frameHeaderSize",
         "lib.zstd_h.ZSTD_getFrameHeader"
       ],
-      "concepts": 6698,
+      "concepts": 6876,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -308,7 +308,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 141,
+      "lift_ms": 142,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -327,7 +327,7 @@
         "lib.compress.zstd_compress",
         "lib.zstd_h"
       ],
-      "concepts": 6703,
+      "concepts": 6881,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -371,7 +371,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 141,
+      "lift_ms": 143,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -391,7 +391,7 @@
         "lib.compress.zstd_compress.ZSTD_compressEnd",
         "lib.compress.zstd_compress.ZSTD_writeFrameHeader"
       ],
-      "concepts": 6707,
+      "concepts": 6885,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -434,7 +434,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 142,
+      "lift_ms": 152,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -457,7 +457,7 @@
         "lib.compress.zstd_compress.ZSTD_startNewCompression",
         "lib.zstd_h"
       ],
-      "concepts": 6707,
+      "concepts": 6885,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -485,7 +485,7 @@
           "tests": 0
         },
         {
-          "concepts": 65,
+          "concepts": 67,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -493,15 +493,15 @@
           "tests": 0
         },
         {
-          "concepts": 166,
+          "concepts": 190,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 3
+          "tests": 7
         }
       ],
-      "lift_ms": 142,
+      "lift_ms": 146,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -520,7 +520,7 @@
         "lib.compress.zstd_compress.ZSTD_resetCCtx_usingCDict",
         "lib.compress.zstd_compress.ZSTD_reset_matchState"
       ],
-      "concepts": 6921,
+      "concepts": 7099,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -563,7 +563,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 149,
+      "lift_ms": 151,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -585,7 +585,7 @@
         "lib.decompress.zstd_decompress.ZSTD_decompressMultiFrame",
         "lib.decompress.zstd_decompress.ZSTD_getcBlockSize"
       ],
-      "concepts": 7228,
+      "concepts": 7406,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -628,7 +628,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 155,
+      "lift_ms": 158,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -677,7 +677,7 @@
         "programs.zstdcli.main",
         "programs.zstdcli.usage_advanced"
       ],
-      "concepts": 7264,
+      "concepts": 7442,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -721,24 +721,24 @@
           "tests": 0
         },
         {
-          "concepts": 389,
+          "concepts": 413,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 3
+          "tests": 7
         }
       ],
-      "lift_ms": 157,
+      "lift_ms": 160,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        5,
+        4,
         7,
         14,
-        39,
+        43,
         3,
-        4,
+        6,
         1,
         9,
         13,
@@ -756,7 +756,7 @@
         "lib.compress.zstd_compress.ZSTD_estimateCCtxSize",
         "lib.compress.zstd_compress.ZSTD_estimateCStreamSize"
       ],
-      "concepts": 7466,
+      "concepts": 7644,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -799,7 +799,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 161,
+      "lift_ms": 164,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -820,7 +820,7 @@
         "programs.fileio.FIO_decompressMultipleFilenames",
         "programs.fileio.FIO_openDstFile"
       ],
-      "concepts": 7469,
+      "concepts": 7647,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -863,7 +863,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 160,
+      "lift_ms": 165,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -887,7 +887,7 @@
         "lib.compress.zstdmt_compress.ZSTDMT_getMTCtxParameter",
         "lib.compress.zstdmt_compress.ZSTDMT_initJobCCtxParams"
       ],
-      "concepts": 7501,
+      "concepts": 7679,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -931,7 +931,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 161,
+      "lift_ms": 171,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -959,7 +959,7 @@
         "lib.zstd_h.ZSTD_CCtxParam_getParameter",
         "lib.zstd_h.ZSTD_CCtxParam_setParameter"
       ],
-      "concepts": 7502,
+      "concepts": 7680,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1004,7 +1004,7 @@
           "tests": 1
         }
       ],
-      "lift_ms": 162,
+      "lift_ms": 176,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -1055,7 +1055,7 @@
         "lib.decompress.zstd_decompress_block.ZSTD_execSequenceLast7",
         "lib.decompress.zstd_decompress_block.ZSTD_execSequenceLong"
       ],
-      "concepts": 7502,
+      "concepts": 7680,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1093,22 +1093,22 @@
           "tests": 0
         },
         {
-          "concepts": 469,
+          "concepts": 493,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 3
+          "tests": 7
         }
       ],
-      "lift_ms": 162,
+      "lift_ms": 168,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        18,
+        19,
         2,
         10,
-        84
+        91
       ],
       "repo": "facebook/zstd",
       "split": "test",
@@ -1132,7 +1132,7 @@
         "programs.zstdcli.main",
         "programs.zstdcli.usage_advanced"
       ],
-      "concepts": 7640,
+      "concepts": 7818,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1177,12 +1177,12 @@
           "tests": 0
         }
       ],
-      "lift_ms": 167,
+      "lift_ms": 169,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        28,
-        65,
+        31,
+        70,
         14
       ],
       "repo": "facebook/zstd",
@@ -1214,7 +1214,7 @@
         "programs.zstdcli.main",
         "programs.zstdcli.usage_advanced"
       ],
-      "concepts": 7642,
+      "concepts": 7820,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1254,15 +1254,15 @@
           "tests": 0
         },
         {
-          "concepts": 492,
+          "concepts": 516,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 3
+          "tests": 7
         }
       ],
-      "lift_ms": 164,
+      "lift_ms": 170,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -1270,7 +1270,7 @@
         30,
         1,
         32,
-        60,
+        64,
         10
       ],
       "repo": "facebook/zstd",
@@ -1299,7 +1299,7 @@
         "zlibWrapper.zstd_zlibwrapper.ZWRAP_DEFAULT_CLEVEL",
         "zlibWrapper.zstd_zlibwrapper.ZWRAP_createDCtx"
       ],
-      "concepts": 7687,
+      "concepts": 7865,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1345,14 +1345,14 @@
           "tests": 2
         }
       ],
-      "lift_ms": 169,
+      "lift_ms": 176,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
         2,
         1,
         28,
-        55
+        53
       ],
       "repo": "facebook/zstd",
       "split": "dev",
@@ -1376,7 +1376,7 @@
         "lib.zstd_h.ZSTD_dParameter",
         "lib.zstd_h.ZSTD_d_format"
       ],
-      "concepts": 7692,
+      "concepts": 7870,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1415,20 +1415,20 @@
           "tests": 2
         },
         {
-          "concepts": 110,
+          "concepts": 134,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 4
+          "tests": 8
         }
       ],
-      "lift_ms": 169,
+      "lift_ms": 173,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        161,
-        52,
+        169,
+        53,
         7,
         35,
         1
@@ -1454,7 +1454,7 @@
         "lib.zstd_h.ZSTD_cParameter",
         "lib.zstd_h.ZSTD_estimateCCtxSize"
       ],
-      "concepts": 7723,
+      "concepts": 7901,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1499,11 +1499,11 @@
           "tests": 1
         }
       ],
-      "lift_ms": 169,
+      "lift_ms": 174,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        129,
+        138,
         3,
         1
       ],
@@ -1519,7 +1519,7 @@
         "lib.compress.zstd_compress",
         "lib.compress.zstd_compress.ZSTD_adjustCParams_internal"
       ],
-      "concepts": 7058,
+      "concepts": 7140,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1538,7 +1538,7 @@
           "tests": 0
         },
         {
-          "concepts": 25,
+          "concepts": 24,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1546,7 +1546,7 @@
           "tests": 0
         },
         {
-          "concepts": 61,
+          "concepts": 59,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1554,7 +1554,7 @@
           "tests": 0
         },
         {
-          "concepts": 256,
+          "concepts": 248,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1562,7 +1562,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 154,
+      "lift_ms": 158,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -1586,7 +1586,7 @@
         "programs.zstdcli.main",
         "programs.zstdcli.usage_advanced"
       ],
-      "concepts": 7645,
+      "concepts": 7730,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
@@ -1632,13 +1632,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 170,
+      "lift_ms": 177,
       "p2p": 24,
       "p2p_mapped": 0,
       "ranks": [
         1,
         2,
-        62,
+        64,
         5
       ],
       "repo": "facebook/zstd",
@@ -1656,7 +1656,7 @@
         "lib.zstd_h.ZSTD_compressBound",
         "lib.zstd_h.ZSTD_isError"
       ],
-      "concepts": 7676,
+      "concepts": 7772,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -1668,7 +1668,7 @@
       "id": "facebook__zstd-3362",
       "impact": [
         {
-          "concepts": 52,
+          "concepts": 55,
           "depth": 1,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1676,77 +1676,7 @@
           "tests": 1
         },
         {
-          "concepts": 96,
-          "depth": 2,
-          "f2p_found": 0,
-          "p2p_found": 0,
-          "reaches_main": true,
-          "tests": 1
-        },
-        {
-          "concepts": 143,
-          "depth": 3,
-          "f2p_found": 0,
-          "p2p_found": 0,
-          "reaches_main": true,
-          "tests": 1
-        },
-        {
-          "concepts": 253,
-          "depth": null,
-          "f2p_found": 0,
-          "p2p_found": 0,
-          "reaches_main": true,
-          "tests": 4
-        }
-      ],
-      "lift_ms": 176,
-      "p2p": 0,
-      "p2p_mapped": 0,
-      "ranks": [
-        9,
-        1
-      ],
-      "repo": "facebook/zstd",
-      "split": "test",
-      "tests_total": 59,
-      "tokens_changed": 148,
-      "tokens_gold_files": 110943,
-      "tokens_outline": 23095
-    },
-    {
-      "changed": [
-        "lib.compress.zstd_compress.ZSTD_adjustCParams",
-        "lib.compress.zstd_compress.ZSTD_adjustCParams_internal",
-        "lib.compress.zstd_compress.ZSTD_getCParamsFromCCtxParams",
-        "lib.compress.zstd_compress.ZSTD_getCParams_internal",
-        "lib.compress.zstd_compress.ZSTD_resetCCtx_byAttachingCDict",
-        "lib.compress.zstd_lazy.ZSTD_ROW_HASH_TAG_BITS",
-        "lib.compress.zstd_lazy_h",
-        "lib.compress.zstd_lazy_h.ZSTD_insertAndFindFirstIndex"
-      ],
-      "concepts": 7757,
-      "f2p": 0,
-      "f2p_mapped": 0,
-      "f2p_program": 0,
-      "files": 259,
-      "gold_files": [
-        "lib/compress/zstd_compress.c",
-        "lib/compress/zstd_lazy.c",
-        "lib/compress/zstd_lazy.h"
-      ],
-      "id": "facebook__zstd-3438",
-      "impact": [
-        {
-          "concepts": 34,
-          "depth": 1,
-          "f2p_found": 0,
-          "p2p_found": 0,
-          "reaches_main": false,
-          "tests": 0
-        },
-        {
-          "concepts": 76,
+          "concepts": 108,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1762,7 +1692,77 @@
           "tests": 1
         },
         {
-          "concepts": 329,
+          "concepts": 271,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "reaches_main": true,
+          "tests": 8
+        }
+      ],
+      "lift_ms": 176,
+      "p2p": 0,
+      "p2p_mapped": 0,
+      "ranks": [
+        9,
+        1
+      ],
+      "repo": "facebook/zstd",
+      "split": "test",
+      "tests_total": 59,
+      "tokens_changed": 148,
+      "tokens_gold_files": 110943,
+      "tokens_outline": 22612
+    },
+    {
+      "changed": [
+        "lib.compress.zstd_compress.ZSTD_adjustCParams",
+        "lib.compress.zstd_compress.ZSTD_adjustCParams_internal",
+        "lib.compress.zstd_compress.ZSTD_getCParamsFromCCtxParams",
+        "lib.compress.zstd_compress.ZSTD_getCParams_internal",
+        "lib.compress.zstd_compress.ZSTD_resetCCtx_byAttachingCDict",
+        "lib.compress.zstd_lazy.ZSTD_ROW_HASH_TAG_BITS",
+        "lib.compress.zstd_lazy_h",
+        "lib.compress.zstd_lazy_h.ZSTD_insertAndFindFirstIndex"
+      ],
+      "concepts": 7855,
+      "f2p": 0,
+      "f2p_mapped": 0,
+      "f2p_program": 0,
+      "files": 259,
+      "gold_files": [
+        "lib/compress/zstd_compress.c",
+        "lib/compress/zstd_lazy.c",
+        "lib/compress/zstd_lazy.h"
+      ],
+      "id": "facebook__zstd-3438",
+      "impact": [
+        {
+          "concepts": 33,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "reaches_main": false,
+          "tests": 0
+        },
+        {
+          "concepts": 74,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "reaches_main": true,
+          "tests": 1
+        },
+        {
+          "concepts": 153,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "reaches_main": true,
+          "tests": 1
+        },
+        {
+          "concepts": 321,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -1770,13 +1770,13 @@
           "tests": 5
         }
       ],
-      "lift_ms": 179,
+      "lift_ms": 180,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
         2,
         5,
-        35
+        36
       ],
       "repo": "facebook/zstd",
       "split": "test",
@@ -1791,7 +1791,7 @@
         "lib.zstd_h",
         "lib.zstd_h.ZSTD_CCtx_setCParams"
       ],
-      "concepts": 7699,
+      "concepts": 7795,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -1835,25 +1835,25 @@
           "tests": 1
         }
       ],
-      "lift_ms": 176,
+      "lift_ms": 180,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        2,
-        1
+        1,
+        2
       ],
       "repo": "facebook/zstd",
       "split": "test",
       "tests_total": 61,
       "tokens_changed": 166,
       "tokens_gold_files": 119204,
-      "tokens_outline": 23785
+      "tokens_outline": 23355
     },
     {
       "changed": [
         "programs.zstdcli.main"
       ],
-      "concepts": 7867,
+      "concepts": 7980,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -1896,7 +1896,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 180,
+      "lift_ms": 186,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -1915,7 +1915,7 @@
         "lib.compress.zstdmt_compress.ZSTDMT_compressChunk",
         "lib.compress.zstdmt_compress.g_debugLevel"
       ],
-      "concepts": 4622,
+      "concepts": 4800,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -1958,7 +1958,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 98,
+      "lift_ms": 97,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -1977,7 +1977,7 @@
         "lib.dictBuilder.cover.ZDICT_optimizeTrainFromBuffer_cover",
         "lib.dictBuilder.cover.ZDICT_trainFromBuffer_cover"
       ],
-      "concepts": 6352,
+      "concepts": 6530,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -2020,7 +2020,7 @@
           "tests": 3
         }
       ],
-      "lift_ms": 135,
+      "lift_ms": 136,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -2054,7 +2054,7 @@
         "lib.zstd_h.ZSTD_insertBlock",
         "lib.zstd_h.ZSTD_nextInputType_e"
       ],
-      "concepts": 6435,
+      "concepts": 6613,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -2090,15 +2090,15 @@
           "tests": 1
         },
         {
-          "concepts": 168,
+          "concepts": 192,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 5
+          "tests": 9
         }
       ],
-      "lift_ms": 136,
+      "lift_ms": 135,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -2133,7 +2133,7 @@
         "programs.util_h.UTIL_getTime",
         "programs.util_h.UTIL_time_t"
       ],
-      "concepts": 6641,
+      "concepts": 6819,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -2179,12 +2179,12 @@
           "tests": 0
         }
       ],
-      "lift_ms": 140,
+      "lift_ms": 141,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        42,
-        38,
+        45,
+        40,
         4,
         30
       ],
@@ -2199,7 +2199,7 @@
       "changed": [
         "lib.compress.zstd_compress.ZSTD_compressBegin_usingCDict_advanced"
       ],
-      "concepts": 6651,
+      "concepts": 6829,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -2242,7 +2242,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 141,
+      "lift_ms": 139,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -2302,7 +2302,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 28,
+      "lift_ms": 27,
       "p2p": 18,
       "p2p_mapped": 0,
       "ranks": [
@@ -2416,7 +2416,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 51,
+      "lift_ms": 50,
       "p2p": 27,
       "p2p_mapped": 0,
       "ranks": [
@@ -2472,7 +2472,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 50,
+      "lift_ms": 51,
       "p2p": 27,
       "p2p_mapped": 0,
       "ranks": [],
@@ -2537,7 +2537,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 52,
+      "lift_ms": 50,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -2716,7 +2716,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 51,
+      "lift_ms": 50,
       "p2p": 27,
       "p2p_mapped": 0,
       "ranks": [],
@@ -2774,7 +2774,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 51,
+      "lift_ms": 50,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -2838,7 +2838,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 52,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -2898,7 +2898,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 52,
+      "lift_ms": 50,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -2958,7 +2958,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 52,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -3018,7 +3018,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 51,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -3078,7 +3078,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 52,
       "p2p": 28,
       "p2p_mapped": 0,
       "ranks": [
@@ -3201,7 +3201,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 52,
       "p2p": 29,
       "p2p_mapped": 0,
       "ranks": [
@@ -3261,7 +3261,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 53,
+      "lift_ms": 54,
       "p2p": 29,
       "p2p_mapped": 0,
       "ranks": [
@@ -3282,7 +3282,7 @@
         "src.libponyc.expr.reference_h",
         "src.libponyc.expr.reference_h.expr_compile_intrinsic"
       ],
-      "concepts": 5696,
+      "concepts": 9348,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
@@ -3319,25 +3319,25 @@
           "tests": 0
         },
         {
-          "concepts": 2701,
+          "concepts": 3292,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 703,
           "reaches_main": true,
-          "tests": 740
+          "tests": 754
         }
       ],
-      "lift_ms": 131,
+      "lift_ms": 214,
       "p2p": 703,
       "p2p_mapped": 703,
       "ranks": [
-        24,
-        13,
-        137
+        32,
+        16,
+        135
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 745,
+      "tests_total": 755,
       "tokens_changed": 526,
       "tokens_gold_files": 9799,
       "tokens_outline": 676
@@ -3347,7 +3347,7 @@
         "src.libponyc.expr.control.expr_return",
         "src.libponyc.pass.syntax.syntax_return"
       ],
-      "concepts": 5712,
+      "concepts": 9364,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
@@ -3383,24 +3383,24 @@
           "tests": 0
         },
         {
-          "concepts": 2708,
+          "concepts": 3299,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 704,
           "reaches_main": true,
-          "tests": 742
+          "tests": 756
         }
       ],
-      "lift_ms": 138,
+      "lift_ms": 214,
       "p2p": 704,
       "p2p_mapped": 704,
       "ranks": [
-        12,
+        15,
         8
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 747,
+      "tests_total": 757,
       "tokens_changed": 812,
       "tokens_gold_files": 10413,
       "tokens_outline": 830
@@ -3412,7 +3412,7 @@
         "src.libponyc.expr.reference.expr_fieldref",
         "src.libponyc.expr.reference.expr_this"
       ],
-      "concepts": 5742,
+      "concepts": 9394,
       "f2p": 10,
       "f2p_mapped": 10,
       "f2p_program": 0,
@@ -3448,24 +3448,24 @@
           "tests": 0
         },
         {
-          "concepts": 2727,
+          "concepts": 3318,
           "depth": null,
           "f2p_found": 10,
           "p2p_found": 704,
           "reaches_main": true,
-          "tests": 750
+          "tests": 764
         }
       ],
-      "lift_ms": 132,
+      "lift_ms": 211,
       "p2p": 704,
       "p2p_mapped": 704,
       "ranks": [
-        47,
+        57,
         4
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 755,
+      "tests_total": 765,
       "tokens_changed": 1082,
       "tokens_gold_files": 11645,
       "tokens_outline": 616
@@ -3475,7 +3475,7 @@
         "src.libponyc.expr.literal.uifset",
         "src.libponyc.type.matchtype.is_x_match_nominal"
       ],
-      "concepts": 5745,
+      "concepts": 9397,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -3511,24 +3511,24 @@
           "tests": 7
         },
         {
-          "concepts": 2729,
+          "concepts": 3320,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 544,
           "reaches_main": true,
-          "tests": 751
+          "tests": 765
         }
       ],
-      "lift_ms": 136,
+      "lift_ms": 220,
       "p2p": 544,
       "p2p_mapped": 544,
       "ranks": [
-        30,
+        33,
         1
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 756,
+      "tests_total": 766,
       "tokens_changed": 569,
       "tokens_gold_files": 9257,
       "tokens_outline": 938
@@ -3543,11 +3543,11 @@
         "src.libponyc.type.cap_h",
         "src.libponyc.type.cap_h.cap_safetowrite"
       ],
-      "concepts": 5938,
+      "concepts": 9573,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 313,
+      "files": 312,
       "gold_files": [
         "src/libponyc/type/alias.c",
         "src/libponyc/type/alias.h",
@@ -3581,26 +3581,26 @@
           "tests": 0
         },
         {
-          "concepts": 2824,
+          "concepts": 3415,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 767,
           "reaches_main": true,
-          "tests": 805
+          "tests": 819
         }
       ],
-      "lift_ms": 136,
+      "lift_ms": 216,
       "p2p": 767,
       "p2p_mapped": 767,
       "ranks": [
-        46,
-        54,
-        240,
+        50,
+        58,
+        239,
         1
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 810,
+      "tests_total": 820,
       "tokens_changed": 716,
       "tokens_gold_files": 7945,
       "tokens_outline": 873
@@ -3609,7 +3609,7 @@
       "changed": [
         "src.libponyc.expr.reference.check_main_create"
       ],
-      "concepts": 5828,
+      "concepts": 9482,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
@@ -3644,15 +3644,15 @@
           "tests": 0
         },
         {
-          "concepts": 2753,
+          "concepts": 3258,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 718,
           "reaches_main": true,
-          "tests": 755
+          "tests": 769
         }
       ],
-      "lift_ms": 133,
+      "lift_ms": 214,
       "p2p": 718,
       "p2p_mapped": 718,
       "ranks": [
@@ -3660,7 +3660,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 760,
+      "tests_total": 770,
       "tokens_changed": 291,
       "tokens_gold_files": 8846,
       "tokens_outline": 428
@@ -3669,11 +3669,11 @@
       "changed": [
         "src.libponyc.expr.reference.expr_reference"
       ],
-      "concepts": 5951,
+      "concepts": 9585,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 313,
+      "files": 312,
       "gold_files": [
         "src/libponyc/expr/reference.c"
       ],
@@ -3704,23 +3704,23 @@
           "tests": 0
         },
         {
-          "concepts": 2826,
+          "concepts": 3417,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 768,
           "reaches_main": true,
-          "tests": 806
+          "tests": 820
         }
       ],
-      "lift_ms": 144,
+      "lift_ms": 216,
       "p2p": 768,
       "p2p_mapped": 768,
       "ranks": [
-        39
+        49
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 811,
+      "tests_total": 821,
       "tokens_changed": 1245,
       "tokens_gold_files": 7479,
       "tokens_outline": 369
@@ -3751,11 +3751,11 @@
         "src.libponyc.type.alias_h",
         "src.libponyc.type.alias_h.sendable"
       ],
-      "concepts": 5967,
+      "concepts": 9601,
       "f2p": 6,
       "f2p_mapped": 6,
       "f2p_program": 0,
-      "files": 314,
+      "files": 313,
       "gold_files": [
         "src/libponyc/ast/lexer.c",
         "src/libponyc/ast/parser.c",
@@ -3788,7 +3788,7 @@
           "tests": 2
         },
         {
-          "concepts": 833,
+          "concepts": 843,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 185,
@@ -3796,33 +3796,33 @@
           "tests": 188
         },
         {
-          "concepts": 2881,
+          "concepts": 3472,
           "depth": null,
           "f2p_found": 6,
           "p2p_found": 772,
           "reaches_main": true,
-          "tests": 814
+          "tests": 828
         }
       ],
-      "lift_ms": 144,
+      "lift_ms": 220,
       "p2p": 772,
       "p2p_mapped": 772,
       "ranks": [
-        9,
-        112,
-        27,
+        13,
+        111,
+        21,
         59,
-        41,
-        6,
-        37,
-        169,
-        31,
-        200,
-        201
+        46,
+        7,
+        45,
+        168,
+        38,
+        199,
+        200
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 819,
+      "tests_total": 829,
       "tokens_changed": 7019,
       "tokens_gold_files": 42764,
       "tokens_outline": 4782
@@ -3837,11 +3837,11 @@
         "src.libponyc.expr.postfix.method_access",
         "src.libponyc.expr.reference.expr_reference"
       ],
-      "concepts": 6002,
+      "concepts": 9636,
       "f2p": 5,
       "f2p_mapped": 5,
       "f2p_program": 0,
-      "files": 315,
+      "files": 314,
       "gold_files": [
         "src/libponyc/expr/call.c",
         "src/libponyc/expr/postfix.c",
@@ -3874,25 +3874,25 @@
           "tests": 0
         },
         {
-          "concepts": 2865,
+          "concepts": 3456,
           "depth": null,
           "f2p_found": 5,
           "p2p_found": 786,
           "reaches_main": true,
-          "tests": 829
+          "tests": 843
         }
       ],
-      "lift_ms": 142,
+      "lift_ms": 219,
       "p2p": 786,
       "p2p_mapped": 786,
       "ranks": [
-        37,
-        57,
+        34,
+        60,
         6
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 834,
+      "tests_total": 844,
       "tokens_changed": 2224,
       "tokens_gold_files": 16095,
       "tokens_outline": 870
@@ -3901,11 +3901,11 @@
       "changed": [
         "src.libponyc.expr.match.expr_case"
       ],
-      "concepts": 6070,
+      "concepts": 9704,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 317,
+      "files": 316,
       "gold_files": [
         "src/libponyc/expr/match.c"
       ],
@@ -3936,23 +3936,23 @@
           "tests": 0
         },
         {
-          "concepts": 2914,
+          "concepts": 3505,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 825,
           "reaches_main": true,
-          "tests": 864
+          "tests": 878
         }
       ],
-      "lift_ms": 143,
+      "lift_ms": 221,
       "p2p": 825,
       "p2p_mapped": 825,
       "ranks": [
-        1
+        3
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 869,
+      "tests_total": 879,
       "tokens_changed": 519,
       "tokens_gold_files": 2249,
       "tokens_outline": 93
@@ -3961,11 +3961,11 @@
       "changed": [
         "src.libponyc.codegen.gentype.make_struct"
       ],
-      "concepts": 6133,
+      "concepts": 9769,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 318,
+      "files": 317,
       "gold_files": [
         "src/libponyc/codegen/gentype.c"
       ],
@@ -3996,23 +3996,23 @@
           "tests": 0
         },
         {
-          "concepts": 773,
+          "concepts": 3531,
           "depth": null,
           "f2p_found": 1,
-          "p2p_found": 661,
+          "p2p_found": 831,
           "reaches_main": true,
-          "tests": 666
+          "tests": 884
         }
       ],
-      "lift_ms": 143,
+      "lift_ms": 222,
       "p2p": 831,
       "p2p_mapped": 831,
       "ranks": [
-        155
+        154
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 875,
+      "tests_total": 885,
       "tokens_changed": 447,
       "tokens_gold_files": 5086,
       "tokens_outline": 399
@@ -4066,11 +4066,11 @@
         "src.libponyc.reach.reach_h.reach_type",
         "src.libponyc.reach.reach_h.reach_type_t"
       ],
-      "concepts": 6885,
+      "concepts": 10859,
       "f2p": 6,
       "f2p_mapped": 6,
       "f2p_program": 0,
-      "files": 384,
+      "files": 383,
       "gold_files": [
         "src/libponyc/codegen/codegen.c",
         "src/libponyc/codegen/codegen.h",
@@ -4089,7 +4089,7 @@
       "id": "ponylang__ponyc-1726",
       "impact": [
         {
-          "concepts": 427,
+          "concepts": 429,
           "depth": 1,
           "f2p_found": 0,
           "p2p_found": 5,
@@ -4097,7 +4097,7 @@
           "tests": 5
         },
         {
-          "concepts": 500,
+          "concepts": 504,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 12,
@@ -4105,43 +4105,43 @@
           "tests": 16
         },
         {
-          "concepts": 1279,
+          "concepts": 1302,
           "depth": 3,
           "f2p_found": 6,
           "p2p_found": 681,
           "reaches_main": false,
-          "tests": 691
+          "tests": 695
         },
         {
-          "concepts": 3197,
+          "concepts": 3988,
           "depth": null,
           "f2p_found": 6,
           "p2p_found": 846,
           "reaches_main": true,
-          "tests": 891
+          "tests": 905
         }
       ],
-      "lift_ms": 168,
+      "lift_ms": 244,
       "p2p": 846,
       "p2p_mapped": 846,
       "ranks": [
-        132,
-        155,
-        67,
-        139,
-        25,
-        68,
-        137,
-        270,
-        42,
-        93,
-        47,
-        14,
-        11
+        135,
+        159,
+        77,
+        153,
+        35,
+        84,
+        156,
+        269,
+        60,
+        106,
+        59,
+        15,
+        16
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 896,
+      "tests_total": 906,
       "tokens_changed": 14621,
       "tokens_gold_files": 39036,
       "tokens_outline": 4638
@@ -4156,11 +4156,11 @@
         "src.libponyc.codegen.genjit_h.gen_jit_and_run",
         "src.libponyrt.gc.serialise.ponyint_serialise_setup"
       ],
-      "concepts": 6924,
+      "concepts": 10897,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 384,
+      "files": 383,
       "gold_files": [
         "src/libponyc/codegen/gendesc.c",
         "src/libponyc/codegen/genexe.c",
@@ -4179,7 +4179,7 @@
           "tests": 0
         },
         {
-          "concepts": 96,
+          "concepts": 98,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -4187,35 +4187,35 @@
           "tests": 34
         },
         {
-          "concepts": 813,
+          "concepts": 834,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": false,
-          "tests": 688
+          "tests": 692
         },
         {
-          "concepts": 817,
+          "concepts": 1105,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 688
+          "tests": 696
         }
       ],
-      "lift_ms": 168,
+      "lift_ms": 249,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        26,
-        18,
-        2,
+        28,
+        21,
+        4,
         5,
-        11
+        12
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 898,
+      "tests_total": 908,
       "tokens_changed": 2321,
       "tokens_gold_files": 11102,
       "tokens_outline": 1095
@@ -4352,11 +4352,11 @@
         "src.libponyc.type.subtype_h",
         "src.libponyc.type.subtype_h.is_entity"
       ],
-      "concepts": 7064,
+      "concepts": 11037,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 388,
+      "files": 387,
       "gold_files": [
         "src/libponyc/ast/ast.c",
         "src/libponyc/ast/ast.h",
@@ -4410,7 +4410,7 @@
           "tests": 9
         },
         {
-          "concepts": 979,
+          "concepts": 982,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -4418,70 +4418,70 @@
           "tests": 135
         },
         {
-          "concepts": 2072,
+          "concepts": 2103,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 879
+          "tests": 883
         },
         {
-          "concepts": 3349,
+          "concepts": 4139,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 964
+          "tests": 978
         }
       ],
-      "lift_ms": 168,
+      "lift_ms": 251,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        75,
-        77,
-        69,
-        32,
-        156,
-        60,
+        80,
+        82,
+        74,
+        27,
+        155,
+        53,
+        164,
         165,
-        166,
-        9,
-        68,
-        173,
-        174,
-        176,
-        16,
-        33,
-        180,
-        186,
-        7,
-        193,
-        195,
-        197,
-        24,
-        202,
-        206,
-        210,
-        214,
-        216,
-        219,
-        40,
-        57,
         12,
-        20,
-        48,
-        19,
-        23,
+        71,
+        172,
+        173,
+        175,
+        18,
+        34,
+        179,
+        185,
+        5,
+        192,
+        194,
+        196,
         22,
-        244,
-        254,
-        259,
-        260
+        201,
+        205,
+        209,
+        213,
+        215,
+        218,
+        48,
+        64,
+        11,
+        17,
+        43,
+        15,
+        16,
+        21,
+        243,
+        253,
+        258,
+        259
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 969,
+      "tests_total": 979,
       "tokens_changed": 42484,
       "tokens_gold_files": 178682,
       "tokens_outline": 20609
@@ -4493,11 +4493,11 @@
         "src.libponyc.pass.refer.refer_reference",
         "src.libponyc.pass.refer.refer_this"
       ],
-      "concepts": 6998,
+      "concepts": 10971,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 387,
+      "files": 386,
       "gold_files": [
         "src/libponyc/expr/reference.c",
         "src/libponyc/pass/refer.c"
@@ -4529,24 +4529,24 @@
           "tests": 0
         },
         {
-          "concepts": 1021,
+          "concepts": 1114,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 529,
           "reaches_main": true,
-          "tests": 701
+          "tests": 709
         }
       ],
-      "lift_ms": 173,
+      "lift_ms": 250,
       "p2p": 668,
       "p2p_mapped": 668,
       "ranks": [
-        5,
+        8,
         12
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 911,
+      "tests_total": 921,
       "tokens_changed": 1577,
       "tokens_gold_files": 13026,
       "tokens_outline": 831
@@ -4563,11 +4563,11 @@
         "src.libponyc.pass.sugar.add_as_type",
         "src.libponyc.pass.sugar.sugar_as"
       ],
-      "concepts": 7294,
+      "concepts": 11269,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 394,
+      "files": 393,
       "gold_files": [
         "src/libponyc/expr/match.c",
         "src/libponyc/expr/operator.c",
@@ -4602,27 +4602,27 @@
           "tests": 0
         },
         {
-          "concepts": 1126,
+          "concepts": 1220,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 790,
           "reaches_main": true,
-          "tests": 798
+          "tests": 807
         }
       ],
-      "lift_ms": 175,
+      "lift_ms": 257,
       "p2p": 960,
       "p2p_mapped": 960,
       "ranks": [
-        128,
-        147,
-        127,
-        269,
+        144,
+        156,
+        139,
+        268,
         1
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1013,
+      "tests_total": 1024,
       "tokens_changed": 2317,
       "tokens_gold_files": 16886,
       "tokens_outline": 995
@@ -4633,11 +4633,11 @@
         "src.libponyc.type.typeparam.typeparam_current_inner",
         "src.libponyc.type.typeparam.typeparamref_current"
       ],
-      "concepts": 7291,
+      "concepts": 11266,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 394,
+      "files": 393,
       "gold_files": [
         "src/libponyc/type/typeparam.c"
       ],
@@ -4668,23 +4668,23 @@
           "tests": 0
         },
         {
-          "concepts": 1121,
+          "concepts": 1215,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 787,
           "reaches_main": true,
-          "tests": 795
+          "tests": 804
         }
       ],
-      "lift_ms": 176,
+      "lift_ms": 261,
       "p2p": 957,
       "p2p_mapped": 957,
       "ranks": [
-        21
+        28
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1010,
+      "tests_total": 1021,
       "tokens_changed": 421,
       "tokens_gold_files": 2936,
       "tokens_outline": 196
@@ -4693,11 +4693,11 @@
       "changed": [
         "src.libponyc.expr.array.expr_array"
       ],
-      "concepts": 7368,
+      "concepts": 11342,
       "f2p": 3,
       "f2p_mapped": 3,
       "f2p_program": 0,
-      "files": 395,
+      "files": 394,
       "gold_files": [
         "src/libponyc/expr/array.c"
       ],
@@ -4728,23 +4728,23 @@
           "tests": 0
         },
         {
-          "concepts": 1145,
+          "concepts": 1239,
           "depth": null,
           "f2p_found": 3,
           "p2p_found": 811,
           "reaches_main": true,
-          "tests": 821
+          "tests": 830
         }
       ],
-      "lift_ms": 189,
+      "lift_ms": 259,
       "p2p": 981,
       "p2p_mapped": 981,
       "ranks": [
-        66
+        86
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1037,
+      "tests_total": 1048,
       "tokens_changed": 777,
       "tokens_gold_files": 860,
       "tokens_outline": 20
@@ -4817,11 +4817,11 @@
         "src.libponyc.type.subtype_h.is_subtype_fun",
         "src.libponyc.verify.call.check_partial_function_call"
       ],
-      "concepts": 7476,
+      "concepts": 11451,
       "f2p": 36,
       "f2p_mapped": 36,
       "f2p_program": 0,
-      "files": 397,
+      "files": 396,
       "gold_files": [
         "src/libponyc/ast/parser.c",
         "src/libponyc/ast/treecheckdef.h",
@@ -4879,50 +4879,50 @@
           "tests": 0
         },
         {
-          "concepts": 1398,
+          "concepts": 1492,
           "depth": null,
           "f2p_found": 36,
           "p2p_found": 822,
           "reaches_main": true,
-          "tests": 865
+          "tests": 874
         }
       ],
-      "lift_ms": 183,
+      "lift_ms": 265,
       "p2p": 1000,
       "p2p_mapped": 1000,
       "ranks": [
-        182,
-        188,
-        88,
-        209,
+        181,
+        187,
+        93,
+        208,
+        12,
         11,
-        10,
-        68,
-        3,
+        78,
         4,
-        58,
-        55,
-        83,
-        57,
+        3,
+        70,
+        65,
+        94,
+        67,
+        225,
         226,
         227,
-        228,
-        17,
-        26,
-        235,
-        239,
-        14,
-        243,
-        42,
-        72,
-        35,
-        102,
-        80,
-        260
+        23,
+        32,
+        234,
+        238,
+        16,
+        242,
+        48,
+        84,
+        43,
+        114,
+        90,
+        259
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1090,
+      "tests_total": 1101,
       "tokens_changed": 21164,
       "tokens_gold_files": 126238,
       "tokens_outline": 10363
@@ -4932,11 +4932,11 @@
         "src.libponyc.codegen.genexpr",
         "src.libponyc.codegen.genexpr.gen_assign_cast"
       ],
-      "concepts": 7402,
+      "concepts": 11377,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 395,
+      "files": 394,
       "gold_files": [
         "src/libponyc/codegen/genexpr.c"
       ],
@@ -4967,23 +4967,23 @@
           "tests": 0
         },
         {
-          "concepts": 1192,
+          "concepts": 1286,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 328,
           "reaches_main": true,
-          "tests": 837
+          "tests": 846
         }
       ],
-      "lift_ms": 178,
+      "lift_ms": 264,
       "p2p": 437,
       "p2p_mapped": 437,
       "ranks": [
-        2
+        3
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1055,
+      "tests_total": 1066,
       "tokens_changed": 453,
       "tokens_gold_files": 1726,
       "tokens_outline": 72
@@ -4998,11 +4998,11 @@
         "src.libponyc.pass.verify.pass_verify",
         "src.libponyc.pass.verify.verify_dontcareref"
       ],
-      "concepts": 7415,
+      "concepts": 11390,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 395,
+      "files": 394,
       "gold_files": [
         "src/libponyc/expr/reference.c",
         "src/libponyc/pass/verify.c"
@@ -5034,24 +5034,24 @@
           "tests": 0
         },
         {
-          "concepts": 1168,
+          "concepts": 1262,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 351,
           "reaches_main": true,
-          "tests": 839
+          "tests": 848
         }
       ],
-      "lift_ms": 181,
+      "lift_ms": 262,
       "p2p": 460,
       "p2p_mapped": 460,
       "ranks": [
-        64,
-        49
+        71,
+        63
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1057,
+      "tests_total": 1068,
       "tokens_changed": 887,
       "tokens_gold_files": 7092,
       "tokens_outline": 324
@@ -5060,11 +5060,11 @@
       "changed": [
         "src.libponyc.codegen.genbox.gen_box"
       ],
-      "concepts": 7416,
+      "concepts": 11391,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 395,
+      "files": 394,
       "gold_files": [
         "src/libponyc/codegen/genbox.c"
       ],
@@ -5095,23 +5095,23 @@
           "tests": 0
         },
         {
-          "concepts": 1197,
+          "concepts": 1291,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 833,
           "reaches_main": true,
-          "tests": 841
+          "tests": 850
         }
       ],
-      "lift_ms": 182,
+      "lift_ms": 263,
       "p2p": 1004,
       "p2p_mapped": 1004,
       "ranks": [
-        1
+        2
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1059,
+      "tests_total": 1070,
       "tokens_changed": 232,
       "tokens_gold_files": 506,
       "tokens_outline": 44
@@ -5153,11 +5153,11 @@
         "src.libponyc.codegen.gentype.make_dispatch",
         "src.libponyc.codegen.host.LLVMSetMetadataStr"
       ],
-      "concepts": 7444,
+      "concepts": 11419,
       "f2p": 7,
       "f2p_mapped": 7,
       "f2p_program": 0,
-      "files": 396,
+      "files": 395,
       "gold_files": [
         "src/libponyc/codegen/codegen.c",
         "src/libponyc/codegen/codegen.h",
@@ -5183,7 +5183,7 @@
           "tests": 0
         },
         {
-          "concepts": 210,
+          "concepts": 213,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -5191,42 +5191,42 @@
           "tests": 5
         },
         {
-          "concepts": 1157,
+          "concepts": 1179,
           "depth": 3,
           "f2p_found": 7,
           "p2p_found": 839,
           "reaches_main": true,
-          "tests": 853
+          "tests": 858
         },
         {
-          "concepts": 1284,
+          "concepts": 1378,
           "depth": null,
           "f2p_found": 7,
           "p2p_found": 839,
           "reaches_main": true,
-          "tests": 853
+          "tests": 862
         }
       ],
-      "lift_ms": 181,
+      "lift_ms": 263,
       "p2p": 1010,
       "p2p_mapped": 1010,
       "ranks": [
-        43,
-        23,
-        11,
-        118,
-        13,
-        129,
-        36,
-        75,
-        149,
-        85,
-        24,
-        54
+        45,
+        27,
+        12,
+        128,
+        14,
+        144,
+        39,
+        83,
+        164,
+        89,
+        29,
+        61
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1071,
+      "tests_total": 1082,
       "tokens_changed": 10786,
       "tokens_gold_files": 75810,
       "tokens_outline": 6799
@@ -5235,11 +5235,11 @@
       "changed": [
         "src.libponyc.ast.lexer.character"
       ],
-      "concepts": 7462,
+      "concepts": 11437,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 396,
+      "files": 395,
       "gold_files": [
         "src/libponyc/ast/lexer.c"
       ],
@@ -5262,7 +5262,7 @@
           "tests": 1
         },
         {
-          "concepts": 129,
+          "concepts": 137,
           "depth": 3,
           "f2p_found": 2,
           "p2p_found": 109,
@@ -5270,15 +5270,15 @@
           "tests": 112
         },
         {
-          "concepts": 1436,
+          "concepts": 2305,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 1024,
           "reaches_main": true,
-          "tests": 1059
+          "tests": 1085
         }
       ],
-      "lift_ms": 183,
+      "lift_ms": 265,
       "p2p": 1024,
       "p2p_mapped": 1024,
       "ranks": [
@@ -5286,7 +5286,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1080,
+      "tests_total": 1091,
       "tokens_changed": 184,
       "tokens_gold_files": 7468,
       "tokens_outline": 673
@@ -5298,18 +5298,18 @@
         "src.libponyc.ast.lexer.string",
         "src.libponyc.ast.lexer.triple_string"
       ],
-      "concepts": 7468,
+      "concepts": 11443,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 396,
+      "files": 395,
       "gold_files": [
         "src/libponyc/ast/lexer.c"
       ],
       "id": "ponylang__ponyc-2221",
       "impact": [
         {
-          "concepts": 35,
+          "concepts": 27,
           "depth": 1,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -5317,7 +5317,7 @@
           "tests": 1
         },
         {
-          "concepts": 358,
+          "concepts": 350,
           "depth": 2,
           "f2p_found": 2,
           "p2p_found": 140,
@@ -5325,7 +5325,7 @@
           "tests": 144
         },
         {
-          "concepts": 1720,
+          "concepts": 1709,
           "depth": 3,
           "f2p_found": 2,
           "p2p_found": 354,
@@ -5333,15 +5333,15 @@
           "tests": 376
         },
         {
-          "concepts": 3427,
+          "concepts": 4206,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 1030,
           "reaches_main": true,
-          "tests": 1083
+          "tests": 1093
         }
       ],
-      "lift_ms": 187,
+      "lift_ms": 265,
       "p2p": 1030,
       "p2p_mapped": 1030,
       "ranks": [
@@ -5349,7 +5349,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1086,
+      "tests_total": 1097,
       "tokens_changed": 850,
       "tokens_gold_files": 7543,
       "tokens_outline": 673
@@ -5358,11 +5358,11 @@
       "changed": [
         "src.libponyc.codegen.genprim.genprim_string_serialise_trace"
       ],
-      "concepts": 7510,
+      "concepts": 11485,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 397,
+      "files": 396,
       "gold_files": [
         "src/libponyc/codegen/genprim.c"
       ],
@@ -5393,23 +5393,23 @@
           "tests": 0
         },
         {
-          "concepts": 1008,
+          "concepts": 1303,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 370,
           "reaches_main": true,
-          "tests": 867
+          "tests": 876
         }
       ],
-      "lift_ms": 185,
+      "lift_ms": 269,
       "p2p": 492,
       "p2p_mapped": 492,
       "ranks": [
-        19
+        17
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1098,
+      "tests_total": 1109,
       "tokens_changed": 388,
       "tokens_gold_files": 16679,
       "tokens_outline": 1424
@@ -5418,11 +5418,11 @@
       "changed": [
         "src.libponyc.verify.call.check_partial_function_call"
       ],
-      "concepts": 7519,
+      "concepts": 11494,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 397,
+      "files": 396,
       "gold_files": [
         "src/libponyc/verify/call.c"
       ],
@@ -5453,23 +5453,23 @@
           "tests": 0
         },
         {
-          "concepts": 1213,
+          "concepts": 1307,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 865,
           "reaches_main": true,
-          "tests": 873
+          "tests": 882
         }
       ],
-      "lift_ms": 187,
+      "lift_ms": 271,
       "p2p": 1049,
       "p2p_mapped": 1049,
       "ranks": [
-        7
+        10
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1104,
+      "tests_total": 1115,
       "tokens_changed": 584,
       "tokens_gold_files": 1190,
       "tokens_outline": 82
@@ -5531,11 +5531,11 @@
         "src.libponyrt.gc.serialise_h.pony_serialise",
         "src.libponyrt.gc.serialise_h.pony_serialise_offset"
       ],
-      "concepts": 7520,
+      "concepts": 11495,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 398,
+      "files": 397,
       "gold_files": [
         "src/libponyc/ast/ast.c",
         "src/libponyc/ast/ast.h",
@@ -5558,7 +5558,7 @@
       "id": "ponylang__ponyc-2272",
       "impact": [
         {
-          "concepts": 1175,
+          "concepts": 1188,
           "depth": 1,
           "f2p_found": 0,
           "p2p_found": 0,
@@ -5566,55 +5566,55 @@
           "tests": 36
         },
         {
-          "concepts": 1921,
+          "concepts": 1958,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 493
+          "tests": 495
         },
         {
-          "concepts": 2695,
+          "concepts": 2764,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 1050
+          "tests": 1058
         },
         {
-          "concepts": 3535,
+          "concepts": 4314,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 1107
+          "tests": 1117
         }
       ],
-      "lift_ms": 184,
+      "lift_ms": 268,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        60,
+        56,
+        167,
+        88,
+        47,
+        18,
+        37,
         150,
-        79,
-        57,
-        20,
-        33,
-        141,
-        111,
-        62,
+        126,
+        70,
         6,
         1,
-        22,
+        23,
         19,
-        121,
-        126,
-        30,
-        41
+        138,
+        141,
+        34,
+        49
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1110,
+      "tests_total": 1121,
       "tokens_changed": 5661,
       "tokens_gold_files": 57926,
       "tokens_outline": 11083
@@ -5623,11 +5623,11 @@
       "changed": [
         "src.libponyc.expr.match.is_match_exhaustive"
       ],
-      "concepts": 7613,
+      "concepts": 11588,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 401,
+      "files": 400,
       "gold_files": [
         "src/libponyc/expr/match.c"
       ],
@@ -5658,23 +5658,23 @@
           "tests": 0
         },
         {
-          "concepts": 1228,
+          "concepts": 1658,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 880,
           "reaches_main": true,
-          "tests": 889
+          "tests": 898
         }
       ],
-      "lift_ms": 191,
+      "lift_ms": 273,
       "p2p": 1064,
       "p2p_mapped": 1064,
       "ranks": [
-        1
+        3
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1120,
+      "tests_total": 1131,
       "tokens_changed": 475,
       "tokens_gold_files": 3885,
       "tokens_outline": 162
@@ -5683,11 +5683,11 @@
       "changed": [
         "src.libponyc.expr.call.apply_default_arg"
       ],
-      "concepts": 7866,
+      "concepts": 11953,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 412,
+      "files": 411,
       "gold_files": [
         "src/libponyc/expr/call.c"
       ],
@@ -5718,23 +5718,23 @@
           "tests": 0
         },
         {
-          "concepts": 1235,
+          "concepts": 1644,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 73,
           "reaches_main": true,
-          "tests": 895
+          "tests": 905
         }
       ],
-      "lift_ms": 190,
+      "lift_ms": 279,
       "p2p": 73,
       "p2p_mapped": 73,
       "ranks": [
-        5
+        6
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1127,
+      "tests_total": 1139,
       "tokens_changed": 214,
       "tokens_gold_files": 6155,
       "tokens_outline": 323
@@ -5752,11 +5752,11 @@
         "src.libponyc.type.subtype_h",
         "src.libponyc.type.subtype_h.is_entity"
       ],
-      "concepts": 7875,
+      "concepts": 11962,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 412,
+      "files": 411,
       "gold_files": [
         "src/libponyc/codegen/genmatch.c",
         "src/libponyc/type/matchtype.c",
@@ -5790,26 +5790,26 @@
           "tests": 7
         },
         {
-          "concepts": 1370,
+          "concepts": 1779,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 888,
           "reaches_main": true,
-          "tests": 897
+          "tests": 907
         }
       ],
-      "lift_ms": 200,
+      "lift_ms": 278,
       "p2p": 1072,
       "p2p_mapped": 1072,
       "ranks": [
-        5,
-        20,
-        62,
-        79
+        7,
+        26,
+        67,
+        95
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1130,
+      "tests_total": 1142,
       "tokens_changed": 1195,
       "tokens_gold_files": 22799,
       "tokens_outline": 2872
@@ -5820,11 +5820,11 @@
         "src.libponyc.pass.sugar.sugar_docstring",
         "src.libponyc.pass.sugar.sugar_entity"
       ],
-      "concepts": 8066,
+      "concepts": 12199,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 416,
+      "files": 415,
       "gold_files": [
         "src/libponyc/pass/sugar.c"
       ],
@@ -5855,15 +5855,15 @@
           "tests": 0
         },
         {
-          "concepts": 1217,
+          "concepts": 1746,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 864,
           "reaches_main": true,
-          "tests": 874
+          "tests": 884
         }
       ],
-      "lift_ms": 203,
+      "lift_ms": 291,
       "p2p": 1048,
       "p2p_mapped": 1048,
       "ranks": [
@@ -5871,7 +5871,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1110,
+      "tests_total": 1122,
       "tokens_changed": 588,
       "tokens_gold_files": 7353,
       "tokens_outline": 484
@@ -5888,11 +5888,11 @@
         "src.libponyc.type.matchtype.is_x_match_typeparam",
         "src.libponyc.type.subtype.is_reified_fun_sub_fun"
       ],
-      "concepts": 8136,
+      "concepts": 12269,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 417,
+      "files": 416,
       "gold_files": [
         "src/libponyc/expr/lambda.c",
         "src/libponyc/type/alias.c",
@@ -5919,7 +5919,7 @@
           "tests": 5
         },
         {
-          "concepts": 127,
+          "concepts": 128,
           "depth": 3,
           "f2p_found": 2,
           "p2p_found": 10,
@@ -5927,27 +5927,27 @@
           "tests": 12
         },
         {
-          "concepts": 1796,
+          "concepts": 2091,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 874,
           "reaches_main": true,
-          "tests": 885
+          "tests": 895
         }
       ],
-      "lift_ms": 202,
+      "lift_ms": 292,
       "p2p": 1058,
       "p2p_mapped": 1058,
       "ranks": [
-        36,
+        41,
         15,
         8,
-        140,
+        147,
         6
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1121,
+      "tests_total": 1133,
       "tokens_changed": 4933,
       "tokens_gold_files": 31609,
       "tokens_outline": 2726
@@ -5956,11 +5956,11 @@
       "changed": [
         "src.libponyc.codegen.genreference.gen_tuple"
       ],
-      "concepts": 8103,
+      "concepts": 12236,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 416,
+      "files": 415,
       "gold_files": [
         "src/libponyc/codegen/genreference.c"
       ],
@@ -5991,23 +5991,23 @@
           "tests": 0
         },
         {
-          "concepts": 1219,
+          "concepts": 1748,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 395,
           "reaches_main": true,
-          "tests": 882
+          "tests": 892
         }
       ],
-      "lift_ms": 201,
+      "lift_ms": 286,
       "p2p": 517,
       "p2p_mapped": 517,
       "ranks": [
-        29
+        36
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1118,
+      "tests_total": 1130,
       "tokens_changed": 405,
       "tokens_gold_files": 4130,
       "tokens_outline": 415
@@ -6020,11 +6020,11 @@
         "src.libponyc.codegen.gencontrol.gen_continue",
         "src.libponyc.codegen.gencontrol.gen_return"
       ],
-      "concepts": 8198,
+      "concepts": 12372,
       "f2p": 5,
       "f2p_mapped": 5,
       "f2p_program": 0,
-      "files": 431,
+      "files": 430,
       "gold_files": [
         "src/libponyc/ast/ast.c",
         "src/libponyc/codegen/gencontrol.c"
@@ -6056,15 +6056,15 @@
           "tests": 0
         },
         {
-          "concepts": 1254,
+          "concepts": 1796,
           "depth": null,
           "f2p_found": 5,
           "p2p_found": 895,
           "reaches_main": true,
-          "tests": 909
+          "tests": 925
         }
       ],
-      "lift_ms": 211,
+      "lift_ms": 290,
       "p2p": 1079,
       "p2p_mapped": 1079,
       "ranks": [
@@ -6073,7 +6073,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1169,
+      "tests_total": 1181,
       "tokens_changed": 718,
       "tokens_gold_files": 17590,
       "tokens_outline": 1886
@@ -6085,11 +6085,11 @@
         "src.libponyc.pass.sugar.pass_sugar",
         "src.libponyc.pass.sugar.sugar_binop"
       ],
-      "concepts": 8213,
+      "concepts": 12387,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 432,
+      "files": 431,
       "gold_files": [
         "src/libponyc/ast/bnfprint.c",
         "src/libponyc/ast/lexer.c",
@@ -6122,36 +6122,36 @@
           "tests": 1
         },
         {
-          "concepts": 1733,
+          "concepts": 2806,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 1091,
           "reaches_main": true,
-          "tests": 1127
+          "tests": 1165
         }
       ],
-      "lift_ms": 204,
+      "lift_ms": 290,
       "p2p": 1091,
       "p2p_mapped": 1091,
       "ranks": [
-        117,
+        132,
         8,
-        78
+        91
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1177,
+      "tests_total": 1189,
       "tokens_changed": 1285,
       "tokens_gold_files": 20616,
       "tokens_outline": 1750
     },
     {
       "changed": [],
-      "concepts": 8264,
+      "concepts": 12438,
       "f2p": 3,
       "f2p_mapped": 3,
       "f2p_program": 0,
-      "files": 433,
+      "files": 432,
       "gold_files": [],
       "id": "ponylang__ponyc-2950",
       "impact": [
@@ -6188,13 +6188,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 202,
+      "lift_ms": 296,
       "p2p": 1094,
       "p2p_mapped": 1094,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1182,
+      "tests_total": 1194,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -6203,11 +6203,11 @@
       "changed": [
         "src.libponyc.pass.flatten.pass_flatten"
       ],
-      "concepts": 8290,
+      "concepts": 12464,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 433,
+      "files": 432,
       "gold_files": [
         "src/libponyc/pass/flatten.c"
       ],
@@ -6238,23 +6238,23 @@
           "tests": 0
         },
         {
-          "concepts": 1268,
+          "concepts": 1811,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 764,
           "reaches_main": true,
-          "tests": 918
+          "tests": 934
         }
       ],
-      "lift_ms": 207,
+      "lift_ms": 304,
       "p2p": 926,
       "p2p_mapped": 926,
       "ranks": [
-        6
+        14
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1187,
+      "tests_total": 1199,
       "tokens_changed": 448,
       "tokens_gold_files": 2123,
       "tokens_outline": 212
@@ -6295,11 +6295,11 @@
         "src.libponyc.type.subtype_h.is_maybe",
         "src.libponyrt.gc.serialise.pony_deserialise_offset"
       ],
-      "concepts": 8338,
+      "concepts": 12512,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 435,
+      "files": 434,
       "gold_files": [
         "src/libponyc/codegen/codegen.c",
         "src/libponyc/codegen/codegen.h",
@@ -6337,7 +6337,7 @@
           "tests": 3
         },
         {
-          "concepts": 298,
+          "concepts": 300,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 12,
@@ -6345,49 +6345,49 @@
           "tests": 32
         },
         {
-          "concepts": 1462,
+          "concepts": 2004,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 958,
           "reaches_main": true,
-          "tests": 979
+          "tests": 995
         }
       ],
-      "lift_ms": 202,
+      "lift_ms": 295,
       "p2p": 1151,
       "p2p_mapped": 1151,
       "ranks": [
-        12,
-        10,
-        47,
-        60,
-        33,
+        14,
+        11,
+        45,
+        64,
+        38,
         3,
         2,
-        16,
-        6,
+        22,
+        7,
         8,
-        25,
-        42,
-        127,
+        31,
+        59,
+        133,
         1,
         4,
-        100
+        109
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1236,
+      "tests_total": 1248,
       "tokens_changed": 13513,
       "tokens_gold_files": 89023,
       "tokens_outline": 8476
     },
     {
       "changed": [],
-      "concepts": 8806,
+      "concepts": 13034,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 451,
+      "files": 450,
       "gold_files": [],
       "id": "ponylang__ponyc-3442",
       "impact": [
@@ -6424,13 +6424,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 214,
+      "lift_ms": 309,
       "p2p": 1653,
       "p2p_mapped": 1405,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1481,
+      "tests_total": 1493,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -6443,7 +6443,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 340,
+      "files": 339,
       "gold_files": [
         "src/libponyc/pass/sugar.c"
       ],
@@ -6474,15 +6474,15 @@
           "tests": 0
         },
         {
-          "concepts": 1546,
+          "concepts": 1569,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 45,
           "reaches_main": true,
-          "tests": 1186
+          "tests": 1192
         }
       ],
-      "lift_ms": 163,
+      "lift_ms": 169,
       "p2p": 87,
       "p2p_mapped": 87,
       "ranks": [
@@ -6490,7 +6490,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1428,
+      "tests_total": 1434,
       "tokens_changed": 191,
       "tokens_gold_files": 7954,
       "tokens_outline": 523
@@ -6501,7 +6501,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 340,
+      "files": 339,
       "gold_files": [],
       "id": "ponylang__ponyc-3603",
       "impact": [
@@ -6538,13 +6538,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 162,
+      "lift_ms": 165,
       "p2p": 1415,
       "p2p_mapped": 1415,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1430,
+      "tests_total": 1436,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -6557,7 +6557,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 340,
+      "files": 339,
       "gold_files": [
         "src/libponyc/pass/refer.c"
       ],
@@ -6588,15 +6588,15 @@
           "tests": 0
         },
         {
-          "concepts": 1557,
+          "concepts": 1580,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 316,
           "reaches_main": true,
-          "tests": 1197
+          "tests": 1203
         }
       ],
-      "lift_ms": 165,
+      "lift_ms": 166,
       "p2p": 399,
       "p2p_mapped": 399,
       "ranks": [
@@ -6604,7 +6604,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1441,
+      "tests_total": 1447,
       "tokens_changed": 683,
       "tokens_gold_files": 11403,
       "tokens_outline": 835
@@ -6619,7 +6619,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 340,
+      "files": 339,
       "gold_files": [
         "src/libponyc/pass/refer.c",
         "src/libponyc/pass/syntax.c"
@@ -6651,15 +6651,15 @@
           "tests": 0
         },
         {
-          "concepts": 1578,
+          "concepts": 1601,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 297,
           "reaches_main": true,
-          "tests": 1200
+          "tests": 1206
         }
       ],
-      "lift_ms": 166,
+      "lift_ms": 170,
       "p2p": 490,
       "p2p_mapped": 490,
       "ranks": [
@@ -6668,7 +6668,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1444,
+      "tests_total": 1450,
       "tokens_changed": 1304,
       "tokens_gold_files": 20298,
       "tokens_outline": 1616
@@ -6679,7 +6679,7 @@
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 340,
+      "files": 339,
       "gold_files": [],
       "id": "ponylang__ponyc-3675",
       "impact": [
@@ -6716,13 +6716,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 166,
+      "lift_ms": 171,
       "p2p": 1691,
       "p2p_mapped": 1431,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1446,
+      "tests_total": 1452,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -6735,7 +6735,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/codegen/genfun.c"
       ],
@@ -6766,12 +6766,12 @@
           "tests": 0
         },
         {
-          "concepts": 1365,
+          "concepts": 1388,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1168,
           "reaches_main": true,
-          "tests": 1204
+          "tests": 1210
         }
       ],
       "lift_ms": 169,
@@ -6782,7 +6782,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1448,
+      "tests_total": 1454,
       "tokens_changed": 478,
       "tokens_gold_files": 7072,
       "tokens_outline": 534
@@ -6795,7 +6795,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/pass/traits.c"
       ],
@@ -6826,15 +6826,15 @@
           "tests": 0
         },
         {
-          "concepts": 1567,
+          "concepts": 1590,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 675,
           "reaches_main": true,
-          "tests": 1205
+          "tests": 1211
         }
       ],
-      "lift_ms": 164,
+      "lift_ms": 166,
       "p2p": 872,
       "p2p_mapped": 872,
       "ranks": [
@@ -6842,7 +6842,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1449,
+      "tests_total": 1455,
       "tokens_changed": 213,
       "tokens_gold_files": 5854,
       "tokens_outline": 333
@@ -6865,7 +6865,7 @@
       "f2p": 3,
       "f2p_mapped": 3,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/ast/parser.c",
         "src/libponyc/ast/treecheckdef.h",
@@ -6903,30 +6903,30 @@
           "tests": 4
         },
         {
-          "concepts": 1566,
+          "concepts": 1589,
           "depth": null,
           "f2p_found": 3,
           "p2p_found": 1184,
           "reaches_main": true,
-          "tests": 1195
+          "tests": 1201
         }
       ],
       "lift_ms": 166,
       "p2p": 1421,
       "p2p_mapped": 1421,
       "ranks": [
-        198,
-        203,
+        197,
+        202,
         3,
         71,
         9,
         1,
-        20,
+        19,
         6
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1439,
+      "tests_total": 1445,
       "tokens_changed": 5269,
       "tokens_gold_files": 53186,
       "tokens_outline": 4062
@@ -6960,7 +6960,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/expr/match.c",
         "src/libponyc/expr/operator.c",
@@ -6994,15 +6994,15 @@
           "tests": 9
         },
         {
-          "concepts": 1614,
+          "concepts": 1637,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 0,
           "reaches_main": true,
-          "tests": 1213
+          "tests": 1219
         }
       ],
-      "lift_ms": 169,
+      "lift_ms": 165,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
@@ -7013,7 +7013,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1459,
+      "tests_total": 1465,
       "tokens_changed": 6541,
       "tokens_gold_files": 14456,
       "tokens_outline": 1208
@@ -7026,7 +7026,7 @@
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/pass/expr.c"
       ],
@@ -7057,15 +7057,15 @@
           "tests": 0
         },
         {
-          "concepts": 1562,
+          "concepts": 1585,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 1194,
           "reaches_main": true,
-          "tests": 1203
+          "tests": 1209
         }
       ],
-      "lift_ms": 168,
+      "lift_ms": 167,
       "p2p": 1433,
       "p2p_mapped": 1433,
       "ranks": [
@@ -7073,7 +7073,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1449,
+      "tests_total": 1455,
       "tokens_changed": 83,
       "tokens_gold_files": 4394,
       "tokens_outline": 146
@@ -7086,7 +7086,7 @@
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/pass/scope.c"
       ],
@@ -7117,15 +7117,15 @@
           "tests": 0
         },
         {
-          "concepts": 1564,
+          "concepts": 1587,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1054,
           "reaches_main": true,
-          "tests": 1204
+          "tests": 1210
         }
       ],
-      "lift_ms": 168,
+      "lift_ms": 172,
       "p2p": 1142,
       "p2p_mapped": 1142,
       "ranks": [
@@ -7133,7 +7133,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1450,
+      "tests_total": 1456,
       "tokens_changed": 638,
       "tokens_gold_files": 2334,
       "tokens_outline": 179
@@ -7144,7 +7144,7 @@
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 341,
+      "files": 340,
       "gold_files": [],
       "id": "ponylang__ponyc-3777",
       "impact": [
@@ -7181,13 +7181,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 170,
+      "lift_ms": 172,
       "p2p": 1698,
       "p2p_mapped": 1435,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1450,
+      "tests_total": 1456,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -7201,7 +7201,7 @@
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/verify/fun.c"
       ],
@@ -7232,15 +7232,15 @@
           "tests": 0
         },
         {
-          "concepts": 1565,
+          "concepts": 1588,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 1196,
           "reaches_main": true,
-          "tests": 1206
+          "tests": 1212
         }
       ],
-      "lift_ms": 169,
+      "lift_ms": 168,
       "p2p": 1435,
       "p2p_mapped": 1435,
       "ranks": [
@@ -7248,18 +7248,18 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1452,
+      "tests_total": 1458,
       "tokens_changed": 541,
       "tokens_gold_files": 3409,
       "tokens_outline": 178
     },
     {
       "changed": [],
-      "concepts": 7098,
+      "concepts": 7097,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [],
       "id": "ponylang__ponyc-3819",
       "impact": [
@@ -7302,7 +7302,7 @@
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1452,
+      "tests_total": 1458,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -7328,11 +7328,11 @@
         "src.libponyc.verify.fun",
         "src.libponyc.verify.fun.verify_fun"
       ],
-      "concepts": 7034,
+      "concepts": 7032,
       "f2p": 11,
       "f2p_mapped": 11,
       "f2p_program": 0,
-      "files": 342,
+      "files": 341,
       "gold_files": [
         "src/libponyc/expr/array.c",
         "src/libponyc/expr/call.c",
@@ -7375,46 +7375,46 @@
           "tests": 56
         },
         {
-          "concepts": 1891,
+          "concepts": 1913,
           "depth": null,
           "f2p_found": 11,
           "p2p_found": 1147,
           "reaches_main": true,
-          "tests": 1166
+          "tests": 1172
         }
       ],
-      "lift_ms": 163,
+      "lift_ms": 164,
       "p2p": 1378,
       "p2p_mapped": 1378,
       "ranks": [
-        68,
+        69,
         14,
-        67,
-        206,
+        68,
+        205,
         138,
-        78,
-        207,
+        79,
+        206,
         137,
         6,
-        94,
+        95,
         1,
-        195,
-        82
+        194,
+        83
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1409,
+      "tests_total": 1415,
       "tokens_changed": 7276,
       "tokens_gold_files": 51964,
       "tokens_outline": 3278
     },
     {
       "changed": [],
-      "concepts": 7023,
+      "concepts": 7021,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 343,
+      "files": 342,
       "gold_files": [],
       "id": "ponylang__ponyc-3962",
       "impact": [
@@ -7451,13 +7451,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 165,
+      "lift_ms": 164,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1391,
+      "tests_total": 1397,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -7466,11 +7466,11 @@
       "changed": [
         "src.libponyc.pass.syntax.syntax_return"
       ],
-      "concepts": 7021,
+      "concepts": 7019,
       "f2p": 2,
       "f2p_mapped": 0,
       "f2p_program": 2,
-      "files": 343,
+      "files": 342,
       "gold_files": [
         "src/libponyc/pass/syntax.c"
       ],
@@ -7501,15 +7501,15 @@
           "tests": 0
         },
         {
-          "concepts": 1495,
+          "concepts": 1517,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1132,
           "reaches_main": true,
-          "tests": 1140
+          "tests": 1146
         }
       ],
-      "lift_ms": 163,
+      "lift_ms": 167,
       "p2p": 1438,
       "p2p_mapped": 1371,
       "ranks": [
@@ -7517,7 +7517,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1391,
+      "tests_total": 1397,
       "tokens_changed": 359,
       "tokens_gold_files": 8956,
       "tokens_outline": 781
@@ -7529,11 +7529,11 @@
         "src.libponyc.verify.type_h",
         "src.libponyc.verify.type_h.verify_struct"
       ],
-      "concepts": 7013,
+      "concepts": 7011,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/pass/verify.c",
         "src/libponyc/verify/type.c",
@@ -7566,36 +7566,36 @@
           "tests": 0
         },
         {
-          "concepts": 1494,
+          "concepts": 1516,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 1132,
           "reaches_main": true,
-          "tests": 1141
+          "tests": 1147
         }
       ],
-      "lift_ms": 166,
+      "lift_ms": 172,
       "p2p": 1371,
       "p2p_mapped": 1371,
       "ranks": [
         67,
-        132,
-        201
+        131,
+        199
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1392,
+      "tests_total": 1398,
       "tokens_changed": 362,
       "tokens_gold_files": 3940,
       "tokens_outline": 310
     },
     {
       "changed": [],
-      "concepts": 6989,
+      "concepts": 6987,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 341,
+      "files": 340,
       "gold_files": [],
       "id": "ponylang__ponyc-3991",
       "impact": [
@@ -7632,13 +7632,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 166,
+      "lift_ms": 159,
       "p2p": 1445,
       "p2p_mapped": 1348,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1368,
+      "tests_total": 1374,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -7647,11 +7647,11 @@
       "changed": [
         "src.libponyc.pass.flatten.flatten_typeparamref"
       ],
-      "concepts": 7019,
+      "concepts": 7017,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 344,
+      "files": 343,
       "gold_files": [
         "src/libponyc/pass/flatten.c"
       ],
@@ -7682,15 +7682,15 @@
           "tests": 0
         },
         {
-          "concepts": 1494,
+          "concepts": 1516,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 538,
           "reaches_main": true,
-          "tests": 1134
+          "tests": 1140
         }
       ],
-      "lift_ms": 166,
+      "lift_ms": 164,
       "p2p": 610,
       "p2p_mapped": 610,
       "ranks": [
@@ -7698,7 +7698,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1385,
+      "tests_total": 1391,
       "tokens_changed": 265,
       "tokens_gold_files": 2037,
       "tokens_outline": 212
@@ -7719,11 +7719,11 @@
         "src.libponyc.verify.fun_h",
         "src.libponyc.verify.fun_h.verify_fun"
       ],
-      "concepts": 6989,
+      "concepts": 6987,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 341,
+      "files": 340,
       "gold_files": [
         "src/libponyc/pass/pass.c",
         "src/libponyc/pass/pass.h",
@@ -7742,7 +7742,7 @@
           "tests": 0
         },
         {
-          "concepts": 102,
+          "concepts": 104,
           "depth": 2,
           "f2p_found": 0,
           "p2p_found": 37,
@@ -7750,7 +7750,7 @@
           "tests": 38
         },
         {
-          "concepts": 200,
+          "concepts": 204,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 59,
@@ -7758,15 +7758,15 @@
           "tests": 66
         },
         {
-          "concepts": 1669,
+          "concepts": 1692,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1134,
           "reaches_main": true,
-          "tests": 1143
+          "tests": 1149
         }
       ],
-      "lift_ms": 164,
+      "lift_ms": 166,
       "p2p": 1445,
       "p2p_mapped": 1348,
       "ranks": [
@@ -7778,7 +7778,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1368,
+      "tests_total": 1374,
       "tokens_changed": 3826,
       "tokens_gold_files": 20498,
       "tokens_outline": 2136
@@ -7789,11 +7789,11 @@
         "src.libponyc.pass.flatten.flatten_isect",
         "src.libponyc.pass.flatten.flatten_typeparamref"
       ],
-      "concepts": 7005,
+      "concepts": 7003,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 343,
+      "files": 342,
       "gold_files": [
         "src/libponyc/pass/flatten.c"
       ],
@@ -7824,15 +7824,15 @@
           "tests": 0
         },
         {
-          "concepts": 1483,
+          "concepts": 1505,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 5,
           "reaches_main": true,
-          "tests": 1125
+          "tests": 1131
         }
       ],
-      "lift_ms": 164,
+      "lift_ms": 172,
       "p2p": 57,
       "p2p_mapped": 57,
       "ranks": [
@@ -7840,7 +7840,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1376,
+      "tests_total": 1382,
       "tokens_changed": 688,
       "tokens_gold_files": 2331,
       "tokens_outline": 212
@@ -7881,11 +7881,11 @@
         "src.libponyc.verify.control_h",
         "src.libponyc.verify.control_h.verify_try"
       ],
-      "concepts": 7003,
+      "concepts": 7001,
       "f2p": 3,
       "f2p_mapped": 0,
       "f2p_program": 3,
-      "files": 343,
+      "files": 342,
       "gold_files": [
         "src/libponyc/ast/ast.c",
         "src/libponyc/ast/ast.h",
@@ -7927,7 +7927,7 @@
           "tests": 42
         },
         {
-          "concepts": 1127,
+          "concepts": 1130,
           "depth": 3,
           "f2p_found": 0,
           "p2p_found": 270,
@@ -7935,53 +7935,53 @@
           "tests": 278
         },
         {
-          "concepts": 3477,
+          "concepts": 3506,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1320,
           "reaches_main": true,
-          "tests": 1334
+          "tests": 1340
         }
       ],
-      "lift_ms": 159,
+      "lift_ms": 160,
       "p2p": 1461,
       "p2p_mapped": 1353,
       "ranks": [
-        24,
+        25,
         28,
-        217,
+        216,
         5,
-        59,
+        58,
         2,
-        214,
-        54,
+        213,
+        52,
         104,
-        197,
+        196,
         72,
         55,
-        145,
+        144,
         68,
         9,
         21,
-        140,
+        139,
         49,
-        116,
-        110
+        117,
+        111
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1373,
+      "tests_total": 1379,
       "tokens_changed": 11018,
       "tokens_gold_files": 91872,
       "tokens_outline": 10752
     },
     {
       "changed": [],
-      "concepts": 7015,
+      "concepts": 7013,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 343,
+      "files": 342,
       "gold_files": [],
       "id": "ponylang__ponyc-4034",
       "impact": [
@@ -8018,13 +8018,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 161,
+      "lift_ms": 164,
       "p2p": 1466,
       "p2p_mapped": 1353,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1373,
+      "tests_total": 1379,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -8033,11 +8033,11 @@
       "changed": [
         "src.libponyc.codegen.genmatch.gen_match"
       ],
-      "concepts": 7039,
+      "concepts": 7037,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 344,
+      "files": 343,
       "gold_files": [
         "src/libponyc/codegen/genmatch.c"
       ],
@@ -8068,23 +8068,23 @@
           "tests": 0
         },
         {
-          "concepts": 1497,
+          "concepts": 1519,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1133,
           "reaches_main": true,
-          "tests": 1141
+          "tests": 1147
         }
       ],
-      "lift_ms": 162,
+      "lift_ms": 166,
       "p2p": 1486,
       "p2p_mapped": 1372,
       "ranks": [
-        48
+        47
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1392,
+      "tests_total": 1398,
       "tokens_changed": 885,
       "tokens_gold_files": 6823,
       "tokens_outline": 748
@@ -8096,11 +8096,11 @@
         "src.libponyc.pass.sugar.sugar_fun",
         "src.libponyc.pass.sugar.sugar_new"
       ],
-      "concepts": 7039,
+      "concepts": 7037,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 344,
+      "files": 343,
       "gold_files": [
         "src/libponyc/pass/sugar.c"
       ],
@@ -8131,12 +8131,12 @@
           "tests": 0
         },
         {
-          "concepts": 1500,
+          "concepts": 1522,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 1132,
           "reaches_main": true,
-          "tests": 1141
+          "tests": 1147
         }
       ],
       "lift_ms": 164,
@@ -8147,7 +8147,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1392,
+      "tests_total": 1398,
       "tokens_changed": 295,
       "tokens_gold_files": 7878,
       "tokens_outline": 523
@@ -8156,11 +8156,11 @@
       "changed": [
         "src.libponyc.codegen.genopt.HeapToStack.runOnInstruction"
       ],
-      "concepts": 7041,
+      "concepts": 7039,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 344,
+      "files": 343,
       "gold_files": [
         "src/libponyc/codegen/genopt.cc"
       ],
@@ -8199,7 +8199,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 164,
+      "lift_ms": 169,
       "p2p": 1487,
       "p2p_mapped": 1372,
       "ranks": [
@@ -8207,7 +8207,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1392,
+      "tests_total": 1398,
       "tokens_changed": 710,
       "tokens_gold_files": 10072,
       "tokens_outline": 980
@@ -8216,11 +8216,11 @@
       "changed": [
         "src.libponyc.pass.syntax.syntax_ffi_call"
       ],
-      "concepts": 7058,
+      "concepts": 7056,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 346,
+      "files": 345,
       "gold_files": [
         "src/libponyc/pass/syntax.c"
       ],
@@ -8251,12 +8251,12 @@
           "tests": 0
         },
         {
-          "concepts": 1509,
+          "concepts": 1531,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1141,
           "reaches_main": true,
-          "tests": 1149
+          "tests": 1155
         }
       ],
       "lift_ms": 166,
@@ -8267,18 +8267,18 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1400,
+      "tests_total": 1406,
       "tokens_changed": 207,
       "tokens_gold_files": 9368,
       "tokens_outline": 814
     },
     {
       "changed": [],
-      "concepts": 7070,
+      "concepts": 7067,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 346,
+      "files": 345,
       "gold_files": [],
       "id": "ponylang__ponyc-4132",
       "impact": [
@@ -8315,13 +8315,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 165,
+      "lift_ms": 166,
       "p2p": 1846,
       "p2p_mapped": 1380,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1400,
+      "tests_total": 1406,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -8335,11 +8335,11 @@
         "src.libponyc.pass.verify",
         "src.libponyc.pass.verify.pass_verify"
       ],
-      "concepts": 7197,
+      "concepts": 7194,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 350,
+      "files": 349,
       "gold_files": [
         "src/libponyc/pass/refer.c",
         "src/libponyc/pass/verify.c"
@@ -8371,24 +8371,24 @@
           "tests": 0
         },
         {
-          "concepts": 1523,
+          "concepts": 1545,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 1152,
           "reaches_main": true,
-          "tests": 1162
+          "tests": 1168
         }
       ],
-      "lift_ms": 171,
+      "lift_ms": 170,
       "p2p": 1391,
       "p2p_mapped": 1391,
       "ranks": [
         1,
-        180
+        179
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1413,
+      "tests_total": 1419,
       "tokens_changed": 1024,
       "tokens_gold_files": 15036,
       "tokens_outline": 1070
@@ -8397,11 +8397,11 @@
       "changed": [
         "src.libponyc.expr.call.check_auto_recover_newref"
       ],
-      "concepts": 7212,
+      "concepts": 7209,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 351,
+      "files": 350,
       "gold_files": [
         "src/libponyc/expr/call.c"
       ],
@@ -8432,15 +8432,15 @@
           "tests": 0
         },
         {
-          "concepts": 1520,
+          "concepts": 1542,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1154,
           "reaches_main": true,
-          "tests": 1162
+          "tests": 1168
         }
       ],
-      "lift_ms": 171,
+      "lift_ms": 169,
       "p2p": 1516,
       "p2p_mapped": 1393,
       "ranks": [
@@ -8448,7 +8448,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1413,
+      "tests_total": 1419,
       "tokens_changed": 285,
       "tokens_gold_files": 6945,
       "tokens_outline": 342
@@ -8457,11 +8457,11 @@
       "changed": [
         "src.libponyc.type.safeto.safe_to_mutate"
       ],
-      "concepts": 7236,
+      "concepts": 7233,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 352,
+      "files": 351,
       "gold_files": [
         "src/libponyc/type/safeto.c"
       ],
@@ -8492,15 +8492,15 @@
           "tests": 0
         },
         {
-          "concepts": 1536,
+          "concepts": 1558,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 143,
           "reaches_main": true,
-          "tests": 1175
+          "tests": 1181
         }
       ],
-      "lift_ms": 172,
+      "lift_ms": 167,
       "p2p": 195,
       "p2p_mapped": 195,
       "ranks": [
@@ -8508,7 +8508,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1426,
+      "tests_total": 1432,
       "tokens_changed": 310,
       "tokens_gold_files": 1423,
       "tokens_outline": 72
@@ -8518,11 +8518,11 @@
         "src.libponyrt.gc.gc.mark_remote_object",
         "src.libponyrt.gc.gc.send_remote_object"
       ],
-      "concepts": 7236,
+      "concepts": 7233,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 352,
+      "files": 351,
       "gold_files": [
         "src/libponyrt/gc/gc.c"
       ],
@@ -8561,7 +8561,7 @@
           "tests": 0
         }
       ],
-      "lift_ms": 173,
+      "lift_ms": 169,
       "p2p": 1532,
       "p2p_mapped": 1406,
       "ranks": [
@@ -8569,7 +8569,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1426,
+      "tests_total": 1432,
       "tokens_changed": 1248,
       "tokens_gold_files": 6143,
       "tokens_outline": 912
@@ -8578,11 +8578,11 @@
       "changed": [
         "src.libponyc.expr.operator.expr_assign"
       ],
-      "concepts": 7237,
+      "concepts": 7234,
       "f2p": 1,
       "f2p_mapped": 1,
       "f2p_program": 0,
-      "files": 352,
+      "files": 351,
       "gold_files": [
         "src/libponyc/expr/operator.c"
       ],
@@ -8613,15 +8613,15 @@
           "tests": 0
         },
         {
-          "concepts": 1536,
+          "concepts": 1558,
           "depth": null,
           "f2p_found": 1,
           "p2p_found": 1167,
           "reaches_main": true,
-          "tests": 1176
+          "tests": 1182
         }
       ],
-      "lift_ms": 175,
+      "lift_ms": 171,
       "p2p": 1406,
       "p2p_mapped": 1406,
       "ranks": [
@@ -8629,7 +8629,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1427,
+      "tests_total": 1433,
       "tokens_changed": 1229,
       "tokens_gold_files": 4681,
       "tokens_outline": 215
@@ -8638,11 +8638,11 @@
       "changed": [
         "src.libponyc.type.alias.sendable"
       ],
-      "concepts": 7239,
+      "concepts": 7236,
       "f2p": 2,
       "f2p_mapped": 2,
       "f2p_program": 0,
-      "files": 353,
+      "files": 352,
       "gold_files": [
         "src/libponyc/type/alias.c"
       ],
@@ -8673,23 +8673,23 @@
           "tests": 0
         },
         {
-          "concepts": 1549,
+          "concepts": 1571,
           "depth": null,
           "f2p_found": 2,
           "p2p_found": 1169,
           "reaches_main": true,
-          "tests": 1179
+          "tests": 1185
         }
       ],
-      "lift_ms": 167,
+      "lift_ms": 168,
       "p2p": 1408,
       "p2p_mapped": 1408,
       "ranks": [
-        71
+        72
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1430,
+      "tests_total": 1436,
       "tokens_changed": 243,
       "tokens_gold_files": 3712,
       "tokens_outline": 205
@@ -8707,11 +8707,11 @@
         "src.libponyc.pass.refer.refer_multi_dot",
         "src.libponyc.pass.refer.valid_reference"
       ],
-      "concepts": 7250,
+      "concepts": 7247,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
-      "files": 354,
+      "files": 353,
       "gold_files": [
         "src/libponyc/pass/refer.c"
       ],
@@ -8742,15 +8742,15 @@
           "tests": 0
         },
         {
-          "concepts": 1561,
+          "concepts": 1583,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1036,
           "reaches_main": true,
-          "tests": 1181
+          "tests": 1187
         }
       ],
-      "lift_ms": 165,
+      "lift_ms": 178,
       "p2p": 1265,
       "p2p_mapped": 1265,
       "ranks": [
@@ -8758,7 +8758,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1432,
+      "tests_total": 1438,
       "tokens_changed": 2631,
       "tokens_gold_files": 11142,
       "tokens_outline": 806
@@ -8852,11 +8852,11 @@
         "src.libponyc.codegen.genserialise.make_serialise",
         "src.libponyc.codegen.gentype.make_trace"
       ],
-      "concepts": 7250,
+      "concepts": 7247,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 354,
+      "files": 353,
       "gold_files": [
         "src/libponyc/codegen/gencontrol.c",
         "src/libponyc/codegen/gendesc.c",
@@ -8896,12 +8896,12 @@
           "tests": 0
         },
         {
-          "concepts": 1645,
+          "concepts": 1667,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1173,
           "reaches_main": true,
-          "tests": 1181
+          "tests": 1187
         }
       ],
       "lift_ms": 167,
@@ -8913,15 +8913,15 @@
         6,
         73,
         92,
-        189,
+        188,
         155,
-        200,
-        202,
+        199,
+        201,
         35
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1432,
+      "tests_total": 1438,
       "tokens_changed": 19564,
       "tokens_gold_files": 59603,
       "tokens_outline": 4507
@@ -8934,11 +8934,11 @@
         "src.libponyrt.sched.scheduler.steal",
         "src.libponyrt.sched.scheduler.suspend_scheduler"
       ],
-      "concepts": 7303,
+      "concepts": 7300,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 357,
+      "files": 356,
       "gold_files": [
         "src/libponyrt/sched/scheduler.c"
       ],
@@ -8985,7 +8985,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1432,
+      "tests_total": 1438,
       "tokens_changed": 5989,
       "tokens_gold_files": 17411,
       "tokens_outline": 1128
@@ -9000,11 +9000,11 @@
         "src.libponyc.type.matchtype_h",
         "src.libponyc.type.subtype.is_sub_cap_and_eph"
       ],
-      "concepts": 7320,
+      "concepts": 7317,
       "f2p": 3,
       "f2p_mapped": 3,
       "f2p_program": 0,
-      "files": 357,
+      "files": 356,
       "gold_files": [
         "src/libponyc/codegen/genmatch.c",
         "src/libponyc/expr/match.c",
@@ -9039,12 +9039,12 @@
           "tests": 9
         },
         {
-          "concepts": 1684,
+          "concepts": 1706,
           "depth": null,
           "f2p_found": 3,
           "p2p_found": 1172,
           "reaches_main": true,
-          "tests": 1183
+          "tests": 1189
         }
       ],
       "lift_ms": 171,
@@ -9052,25 +9052,25 @@
       "p2p_mapped": 1411,
       "ranks": [
         28,
-        65,
+        64,
         56,
-        101,
-        112
+        100,
+        111
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1434,
+      "tests_total": 1440,
       "tokens_changed": 2733,
       "tokens_gold_files": 31247,
       "tokens_outline": 3169
     },
     {
       "changed": [],
-      "concepts": 7318,
+      "concepts": 7315,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 357,
+      "files": 356,
       "gold_files": [],
       "id": "ponylang__ponyc-4593",
       "impact": [
@@ -9107,13 +9107,13 @@
           "tests": 0
         }
       ],
-      "lift_ms": 170,
+      "lift_ms": 169,
       "p2p": 1888,
       "p2p_mapped": 1412,
       "ranks": [],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 1432,
+      "tests_total": 1438,
       "tokens_changed": 0,
       "tokens_gold_files": 0,
       "tokens_outline": 0
@@ -9122,11 +9122,11 @@
       "changed": [
         "src.libponyc.codegen.genmatch.dynamic_tuple_ptr"
       ],
-      "concepts": 7318,
+      "concepts": 7315,
       "f2p": 1,
       "f2p_mapped": 0,
       "f2p_program": 1,
-      "files": 357,
+      "files": 356,
       "gold_files": [
         "src/libponyc/codegen/genmatch.c"
       ],
@@ -9157,12 +9157,12 @@
           "tests": 0
         },
         {
-          "concepts": 1545,
+          "concepts": 1567,
           "depth": null,
           "f2p_found": 0,
           "p2p_found": 1173,
           "reaches_main": true,
-          "tests": 1181
+          "tests": 1187
         }
       ],
       "lift_ms": 171,
@@ -9173,7 +9173,7 @@
       ],
       "repo": "ponylang/ponyc",
       "split": "dev",
-      "tests_total": 1432,
+      "tests_total": 1438,
       "tokens_changed": 179,
       "tokens_gold_files": 6762,
       "tokens_outline": 748
@@ -9184,7 +9184,7 @@
         "src.libponyc.pkg.program.program_lib_build_args",
         "src.libponyc.pkg.program_h.program_lib_build_args"
       ],
-      "concepts": 5406,
+      "concepts": 9033,
       "f2p": 0,
       "f2p_mapped": 0,
       "f2p_program": 0,
@@ -9229,17 +9229,17 @@
           "tests": 9
         }
       ],
-      "lift_ms": 125,
+      "lift_ms": 201,
       "p2p": 0,
       "p2p_mapped": 0,
       "ranks": [
-        105,
+        117,
         3,
         1
       ],
       "repo": "ponylang/ponyc",
       "split": "test",
-      "tests_total": 666,
+      "tests_total": 672,
       "tokens_changed": 1547,
       "tokens_gold_files": 4524,
       "tokens_outline": 632

@@ -12,7 +12,8 @@ by concept where they matter, and libraries stay at the structure level.
 qed lift DIR > graph.json
 ```
 
-`qed lift` reads every Python, Rust, C and C++ file under `DIR` and writes its
+`qed lift` reads every Python, Rust, C, C++, Go, Java, TypeScript and
+JavaScript file under `DIR` and writes its
 *concept graph* as canonical JSON, one concept per line:
 
 - **Concepts:** modules, classes, functions, methods, and module and class
@@ -29,7 +30,7 @@ evaluates nothing. It is fast: the Python standard library (about a thousand
 files) takes under a second in a release build. Given the same files, it
 gives the same bytes.
 
-### Rust, C and C++
+### Rust, C, C++, Go, Java and TypeScript
 
 The same graph, read the way each language names things:
 
@@ -52,7 +53,12 @@ to either reaches the users of both. Names resolve through the enclosing
 classes (with their bases) and namespaces, then by qualified name. Tests
 written with googletest are named `Suite.Name`; Catch2 and doctest test
 cases by their line (`test_case_30`). A `.h` file is C in a codebase with
-`.c` files, C++ otherwise.
+`.c` files, unless it uses `::`, `namespace` or `template <`; C++
+otherwise. A header whose text is Fortran (an `interface` block, `!`
+comments) is not read. A macro call that stands alone
+(`PYBIND11_NAMESPACE_BEGIN(detail)`, no `;`) is passed over, so what follows
+is read as written; `A::A::f` is `A::f`. Directories holding
+`CMakeCache.txt` are build trees and are not read.
 
 In C and C++, conditional branches that open a body the same way (`#ifdef
 WIN32 int umain(…) { #else int main(…) { #endif`) are alternatives: the
@@ -63,6 +69,15 @@ be tested by running its binary, so its integration tests depend on `main`.
 The same holds for tests that ask Cargo for the binary (`cargo_bin`). A
 change that reaches `main` therefore selects every such test: that is what
 running the binary means, and the selection says so.
+
+| | Go | Java | TypeScript and JavaScript |
+| --- | --- | --- | --- |
+| Modules | One per package (a directory), named from `go.mod`: `pkg/cmd/pr` in module `github.com/cli/cli/v2` is `cli.pkg.cmd.pr`. The files of a package share it. | One per package (`package org.acme.util;`), shared by its files; the directory when there is none. | One per file, by path: `src/util/parse.ts` is `src.util.parse`. |
+| Concepts | Functions, types (structs, interfaces), constants, variables; methods under their receiver's type. | Classes, interfaces, enumerations (with their constants), records, annotation types; methods, constructors and fields; nested types. Overloads share a concept. | Functions, classes with their methods and properties, interfaces, type aliases, enumerations, namespaces, top-level `const`/`let`/`var` (a function when its value is one), CommonJS `exports.f`. |
+| Names | Imports by path, `pkg.F`, `recv.m` through the receiver's type, embedded types as bases. | Imports (single, `*`, `static`), `extends` and `implements` as bases, members of the enclosing classes unqualified. | `import` (named, default, `* as`), `export … from` (re-exports), `require`; relative paths, `index` files, and workspace packages by the name in their `package.json`. |
+| Descriptions | The `//` comment above a declaration. | `/** … */` (Javadoc). | `/** … */` (JSDoc). |
+| Tests | `TestX`, `BenchmarkX`, `ExampleX`, `FuzzX` in `_test.go` files. | Methods annotated `@Test` (and JUnit's `@ParameterizedTest`, `@RepeatedTest`, …). | `describe`, `it` and `test` calls, named by their title and nested as written; a test file without them is a test script. |
+| Visibility | A capital initial. | `public`; interface members. | Everything (exports are not yet distinguished). |
 
 ## Models, one per module
 
@@ -135,6 +150,39 @@ its own files: nothing generated overwrites it, and nothing has to subclass
 generated code. Moving the boundary is one patch either way: an operation
 with a contract can be made executable in the model, or returned to code.
 
+## Problems the lift shows
+
+```sh
+qed lift DIR --check [--format text|json]
+```
+
+lists what the structure level establishes is wrong, or at least not in
+the code, in the format of `qed check` (file, line, rule, element, hint):
+
+- `C.Import` (Python): an import of one of the codebase's own modules names
+  nothing there: `from ada.core.vector_utils import global_2_local_nodes`
+  when that module has no such name, or `ada.visualize` when the package was
+  removed. The import fails, unless the name is made at build time (such
+  as a `version.py` written by the build), which the hint says to note.
+- `C.Undefined` (C, C++): a function declared in a header is defined nowhere
+  in the C and C++ code read, with how many concepts use it. When nothing
+  uses it, it is a dead declaration. When something does, a library, a
+  generated file or another language must provide it.
+
+Only facts are reported. A module that makes names at run time
+(`globals()`, `exec`, `vars`, `@enum.global_enum`, `__getattr__`, `from x
+import *`) is not checked. The same holds for dunder names, names a module
+binds in a block, a loop or a tuple, or declares `global`, and modules on
+disk that were not read. Declarations named by a macro, names passed to a
+macro call, pure virtual, defaulted and deleted functions, and SFINAE
+probes (used only inside `decltype`) are left out too.
+
+Measured: the Python 3.12 standard library gives one finding (an import of
+`test.test_tools`, which this installation does not ship). A 2.5-million-line
+C, C++, Fortran and Python codebase went from 17,126 findings at first to
+16: Fortran headers read as C, C++ headers read as C, and macro-made names
+were the noise, each fixed by a general rule.
+
 ## What it is used for
 
 ```sh
@@ -171,9 +219,13 @@ with the tests to run, without reading whole files.
 
 ## Limits
 
-- **Python, Rust, C and C++.** Go, Java, TypeScript and SystemVerilog follow.
-  Rust macros are not expanded, and C macros are not either: a name a macro
-  makes is not seen.
+- **Python, Rust, C, C++, Go, Java, TypeScript and JavaScript.** Kotlin,
+  C# and SystemVerilog follow. Rust macros are not expanded, and C macros
+  are not either: a name a macro makes is not seen. Method calls on a value
+  (`x.m()` in Go, Java or TypeScript) resolve only through `this`, a
+  receiver or a class name, since the scan infers no types. JavaScript
+  regular expression literals are read as text and may hide what follows
+  on their line.
 - **Ports are next.** The models do not yet state the contracts at which
   generated and hand-written code meet. Patches cannot yet change a model's
   `uses` clause either: the lift rewrites it.

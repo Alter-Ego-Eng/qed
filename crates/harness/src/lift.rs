@@ -14,6 +14,9 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     match args {
         [] => print!("{}", g.to_json()),
         ["--outline", file] => print!("{}", g.outline(file)),
+        ["--check"] => check(&g, Path::new(dir), false),
+        ["--check", "--format", "text"] => check(&g, Path::new(dir), false),
+        ["--check", "--format", "json"] | ["--check", "--json"] => check(&g, Path::new(dir), true),
         ["--tuml", out] => {
             let n = write_models(&g, Path::new(out))?;
             eprintln!("qed lift: {n} models written to {out}");
@@ -56,10 +59,50 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
             }
         }
         _ => {
-            return Err("usage: qed lift DIR [--tuml OUTDIR | --outline FILE | --impact FILE:LINE... [--depth N] | --rank TEXTFILE [--top N]]".into());
+            return Err("usage: qed lift DIR [--tuml OUTDIR | --check [--format text|json] | --outline FILE | --impact FILE:LINE... [--depth N] | --rank TEXTFILE [--top N]]".into());
         }
     }
     Ok(())
+}
+
+/// `qed lift DIR --check`: the problems the structure level shows, as
+/// warnings in the format of `qed check`.
+fn check(g: &Graph, root: &Path, json: bool) {
+    let mut items = Vec::new();
+    for p in g.problems(Some(root)) {
+        // The exact line: the first from the scope's start that has the words.
+        let line = p
+            .find
+            .as_ref()
+            .and_then(|w| {
+                let text = std::fs::read_to_string(root.join(&p.file)).ok()?;
+                text.lines()
+                    .enumerate()
+                    .skip(p.line.saturating_sub(1) as usize)
+                    .find(|(_, l)| l.contains("import") && l.contains(w.as_str()))
+                    .map(|(i, _)| i as u32 + 1)
+            })
+            .unwrap_or(p.line);
+        if json {
+            items.push(serde_json::json!({
+                "element": p.id, "rule": p.rule, "severity": "Warning",
+                "message": p.message, "hint": p.hint,
+                "location": {"file": p.file, "line": line, "column": 1},
+            }));
+        } else {
+            println!(
+                "{}:{line}:1: warning[{}] {}: {}",
+                p.file, p.rule, p.id, p.message
+            );
+            println!("  hint: {}", p.hint);
+        }
+    }
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&items).unwrap_or_default()
+        );
+    }
 }
 
 /// A model name for a module: its dotted path in UpperCamelCase

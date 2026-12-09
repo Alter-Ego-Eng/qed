@@ -110,6 +110,9 @@ usage:
                             as a concept graph (canonical JSON; deterministic)
   qed lift DIR --tuml OUT   one structure-level model per module; check them
                             together with `qed check OUT`
+  qed lift DIR --check [--format text|json]
+                            imports that name nothing, functions declared and
+                            defined nowhere
   qed lift DIR --outline FILE     signatures and docstrings of one file
   qed lift DIR --impact FILE:LINE... [--depth N]
                             the concepts and tests that depend on those lines

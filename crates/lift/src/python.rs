@@ -207,6 +207,7 @@ pub fn scan(src: &str, module: &str, package: &str, file: &str) -> Vec<Concept> 
         let owner = stack.last().map_or(0, |b| b.concept);
         let direct = *body.entry(owner).or_insert(l.indent) == l.indent;
         let toks = &l.toks;
+        binds(toks, out[owner].kind == Kind::Module, &mut out[0]);
         // A docstring is the first statement of a module, class or function.
         if let Some(c) = want_doc.take() {
             if let [Tok::Str(s)] = toks.as_slice() {
@@ -482,6 +483,82 @@ fn first_param(rest: &[Tok]) -> Option<String> {
 }
 
 /// The name an assignment statement binds at its own level, if any.
+/// Names a line binds in its module: at module level (also in blocks) the
+/// targets of `=`, `for … in` and `as`; anywhere, names declared `global`.
+/// A use of `globals`, `exec` or `vars` marks the module dynamic.
+fn binds(toks: &[Tok], at_module: bool, module: &mut Concept) {
+    fn name(t: &Tok) -> Option<&str> {
+        match t {
+            Tok::Name(n) => Some(n.as_str()),
+            _ => None,
+        }
+    }
+    let Some(first) = toks.first() else {
+        return;
+    };
+    if toks
+        .iter()
+        .any(|t| matches!(name(t), Some("globals" | "exec" | "vars" | "global_enum")))
+    {
+        module.dynamic = true;
+    }
+    if name(first) == Some("global") {
+        module
+            .binds
+            .extend(toks[1..].iter().filter_map(name).map(String::from));
+        return;
+    }
+    if !at_module {
+        return;
+    }
+    // The targets before the first `=` at bracket depth 0 (not `==`, `<=`, …).
+    let mut depth = 0i32;
+    let mut end = None;
+    for (i, t) in toks.iter().enumerate() {
+        match t {
+            Tok::Op('(' | '[' | '{') => depth += 1,
+            Tok::Op(')' | ']' | '}') => depth -= 1,
+            Tok::Op('=') if depth == 0 => {
+                let prev = i.checked_sub(1).map(|j| &toks[j]);
+                let after = toks.get(i + 1);
+                let compound = matches!(prev, Some(Tok::Op('=' | '<' | '>' | '!' | ':')))
+                    || matches!(after, Some(Tok::Op('=')));
+                if !compound {
+                    end = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut targets: Vec<&[Tok]> = Vec::new();
+    if let Some(e) = end {
+        targets.push(&toks[..e]);
+    }
+    if name(first) == Some("for") {
+        if let Some(e) = toks.iter().position(|t| name(t) == Some("in")) {
+            targets.push(&toks[1..e]);
+        }
+    }
+    for (i, t) in toks.iter().enumerate() {
+        if name(t) == Some("as") {
+            if let Some(n) = toks.get(i + 1).and_then(name) {
+                module.binds.insert(n.to_string());
+            }
+        }
+    }
+    for part in targets {
+        for (i, t) in part.iter().enumerate() {
+            let Some(n) = name(t) else { continue };
+            let member = matches!(i.checked_sub(1).map(|j| &part[j]), Some(Tok::Op('.')))
+                || matches!(part.get(i + 1), Some(Tok::Op('.' | '[' | '(')));
+            if !member {
+                module.binds.insert(n.to_string());
+            }
+        }
+    }
+}
+
 fn assigned(toks: &[Tok]) -> Option<String> {
     const KEYWORDS: [&str; 18] = [
         "if", "elif", "else", "for", "while", "with", "try", "except", "finally", "return", "del",

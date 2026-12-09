@@ -122,6 +122,16 @@ pub fn is_cpp(file: &str) -> bool {
 }
 
 /// Whether a file is a header.
+/// A header written in C++: it uses `::`, `namespace` or `template <`,
+/// which C has not.
+pub fn looks_cpp(src: &str) -> bool {
+    src.contains("::")
+        || src.lines().any(|l| {
+            let l = l.trim_start();
+            l.starts_with("namespace ") || l.starts_with("template <") || l.starts_with("template<")
+        })
+}
+
 pub fn is_header(file: &str) -> bool {
     [".h", ".hpp", ".hh", ".hxx", ".ipp", ".tpp", ".inl"]
         .iter()
@@ -203,6 +213,16 @@ impl Scanner<'_> {
     }
 
     /// The `;` ending a statement from `k`, past brackets.
+    /// After a macro call's `)`: nothing that continues an expression or a
+    /// declaration (`;`, `{`, `:`, `,`, `=`, `->`, `)`).
+    fn bare(&self, end: usize) -> bool {
+        match self.toks.get(end + 1).map(|t| &t.t) {
+            None => true,
+            Some(T::Op(';' | '{' | ':' | ',' | '=' | ')' | '-' | '(' | '<')) => false,
+            _ => true,
+        }
+    }
+
     fn statement_end(&self, k: usize, to: usize) -> usize {
         let mut j = k;
         while j < to {
@@ -262,7 +282,7 @@ impl Scanner<'_> {
                     self.namespace(k + 1, to, owner)
                 }
                 "extern"
-                    if matches!(self.toks.get(k + 1).map(|t| &t.t), Some(T::Lit))
+                    if matches!(self.toks.get(k + 1).map(|t| &t.t), Some(T::Lit(_)))
                         && self.op(k + 2, '{') =>
                 {
                     let end = close(self.toks, k + 2);
@@ -273,6 +293,32 @@ impl Scanner<'_> {
                 "friend" | "static_assert" => self.statement_end(k, to) + 1,
                 w if GTEST.contains(&w) && self.op(k + 1, '(') => self.gtest(k, owner),
                 w if CASES.contains(&w) && self.op(k + 1, '(') => self.case(k, owner),
+                // `NAMESPACE_BEGIN(detail)`, `DECLARE_TYPE(T)`: a macro call
+                // that stands alone; what follows is read as written.
+                w if macro_like(w) && self.op(k + 1, '(') && self.bare(close(self.toks, k + 1)) => {
+                    // Its arguments may be names it defines
+                    // (`MATH_OPERATOR(operator~, …)`).
+                    let end = close(self.toks, k + 1);
+                    let mut arg = String::new();
+                    let mut depth = 0;
+                    for t in &self.toks[k + 2..end] {
+                        match &t.t {
+                            T::Op('(' | '[' | '{') => depth += 1,
+                            T::Op(')' | ']' | '}') => depth -= 1,
+                            _ => {}
+                        }
+                        match &t.t {
+                            T::Op(',') if depth == 0 => {
+                                self.out[0].binds.insert(std::mem::take(&mut arg));
+                            }
+                            T::Name(n) => arg.push_str(n),
+                            T::Op(c) => arg.push(*c),
+                            _ => {}
+                        }
+                    }
+                    self.out[0].binds.insert(arg);
+                    end + 1
+                }
                 _ => self.declaration(k, to, owner, access),
             };
             if let Some(d) = doc.take() {
@@ -651,6 +697,8 @@ impl Scanner<'_> {
             y = z;
         }
         q.reverse();
+        // `A::A::f` is `A::f` (the class's own name inside it).
+        q.dedup();
         q
     }
 
@@ -699,18 +747,29 @@ impl Scanner<'_> {
         if kw == "enum" && matches!(self.name_at(x), Some("class" | "struct")) {
             x += 1;
         }
-        let colon = (x..open)
-            .find(|&y| self.op(y, ':') && !self.op(y + 1, ':') && !self.op(y.wrapping_sub(1), ':'));
-        let head_end = colon.unwrap_or(open);
-        let n = (x..head_end)
-            .rev()
-            .find(|&y| {
-                self.name_at(y)
-                    .is_some_and(|n| n != "final" && !KEYWORDS.contains(&n))
-                    && !self.op(y + 1, '(')
-            })
-            .and_then(|y| self.name_at(y))
-            .map(String::from);
+        // Outside template arguments (`remove_class<R (C::*)(A...)>`): the
+        // last name before the bases' `:` or the body.
+        let (mut colon, mut name_at) = (None, None);
+        let mut y = x;
+        while y < open {
+            if self.op(y, '<') {
+                y = self.skip_angles(y, open);
+                continue;
+            }
+            if self.op(y, ':') && !self.op(y + 1, ':') && !self.op(y.wrapping_sub(1), ':') {
+                colon = Some(y);
+                break;
+            }
+            if self
+                .name_at(y)
+                .is_some_and(|n| n != "final" && !KEYWORDS.contains(&n))
+                && !self.op(y + 1, '(')
+            {
+                name_at = Some(y);
+            }
+            y += 1;
+        }
+        let n = name_at.and_then(|y| self.name_at(y)).map(String::from);
         let after = self.statement_end(end, self.toks.len());
         let Some(n) = n else {
             // An anonymous type: its members belong to the enclosing scope.
@@ -843,6 +902,13 @@ impl Scanner<'_> {
     }
 }
 
+/// A macro's name: capitals, digits and `_`, with at least two capitals.
+fn macro_like(w: &str) -> bool {
+    w.chars()
+        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        && w.chars().filter(char::is_ascii_uppercase).count() >= 2
+}
+
 fn render(toks: &[Tok]) -> String {
     let mut s = String::new();
     for t in toks {
@@ -857,7 +923,7 @@ fn render(toks: &[Tok]) -> String {
             }
             T::Op(',') => s.push(','),
             T::Op(c) => s.push(*c),
-            T::Lit => s.push_str("\"…\""),
+            T::Lit(_) => s.push_str("\"…\""),
             T::Num => s.push('0'),
             _ => {}
         }

@@ -95,7 +95,7 @@ pub fn scan(src: &str, module: &str, file: &str) -> Vec<Concept> {
         }
         // `extern "C" {`: read the block's contents as top level.
         if name(&toks[k]) == Some("extern")
-            && matches!(toks.get(k + 1).map(|t| &t.t), Some(T::Lit))
+            && matches!(toks.get(k + 1).map(|t| &t.t), Some(T::Lit(_)))
             && is_op(toks.get(k + 2), '{')
         {
             k += 3;
@@ -385,7 +385,7 @@ fn render(toks: &[Tok]) -> String {
             }
             T::Op(',') => s.push(','),
             T::Op(c) => s.push(*c),
-            T::Lit => s.push_str("\"…\""),
+            T::Lit(_) => s.push_str("\"…\""),
             T::Num => s.push('0'),
             _ => {}
         }

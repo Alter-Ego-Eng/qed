@@ -6,6 +6,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift` reads Go (packages from `go.mod`, receivers, embedded types,
+  `TestX` functions), Java (packages, nested types, overloads, `@Test`
+  methods) and TypeScript and JavaScript (ES imports and re-exports,
+  `require`, workspace packages by their `package.json` name, root paths;
+  `describe`/`it`/`test` calls named by their titles; test scripts).
+  Retrieval recognises a source path of any language in an issue.
+  Multi-SWE-bench held-out: Go reaches 89% of failing tests with 1.9% of
+  the suite selected; Java 96%, TypeScript 73% (`benchmarks/swe-ceiling.md`).
+- `qed lift DIR --check`: imports of the codebase's own modules that name
+  nothing there (`C.Import`), functions declared in a header and defined
+  nowhere (`C.Undefined`). C++ reading: stand-alone macro calls (namespace
+  macros) no longer swallow what follows, partial specialisations keep
+  their name, `A::A::f` is `A::f`; a `.h` with C++ syntax is C++ in a C
+  codebase; Fortran headers and CMake build trees are not read.
 - `qed check DIR` checks every model under DIR, then the models together
   (the assembly gate, `lean/Qed/AssemblyGate.lean`): `uses` names a model of
   the assembly (`A.Uses`), names are unique (`A.Unique`), a library is not an
