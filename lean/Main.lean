@@ -26,6 +26,11 @@ def decodeLanguage (text : String) : Except String Qed.Language.Language := do
   let json ← Json.parse text
   fromJson? json
 
+/-- Decode the models of an assembly: a JSON array of IR models. -/
+def decodeAssembly (text : String) : Except String (Array Model) := do
+  let json ← Json.parse text
+  fromJson? json
+
 /-- Print the diagnostics as JSON; exit 1 if any is an error. -/
 def emit (diagnostics : List Diagnostic) : IO UInt32 := do
   IO.println (toJson diagnostics.toArray).compress
@@ -36,7 +41,8 @@ def usage : String :=
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
   "       qed-check --view-roundtrip VIEW.json\n" ++
-  "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json"
+  "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json\n" ++
+  "       qed-check --assembly MODELS.json"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -105,6 +111,15 @@ def main (args : List String) : IO UInt32 := do
     | .ok l =>
       -- `Qed.LanguageGate.language_gate_sound`: no diagnostics means `Spec l`.
       emit (Qed.LanguageGate.gate l)
+  | ["--assembly", path] =>
+    match decodeAssembly (← IO.FS.readFile path) with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode an assembly from {path}: {err}"
+      return 2
+    | .ok ms =>
+      -- `Qed.AssemblyGate.assembly_gate_sound`: no error means `Spec ms`;
+      -- an `A.Cycle` warning is a true cycle (`cycle_sound`).
+      emit (Qed.AssemblyGate.check ms.toList ++ Qed.AssemblyGate.advice ms.toList)
   | [path] =>
     match decodeModel (← IO.FS.readFile path) with
     | .error err =>

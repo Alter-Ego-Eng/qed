@@ -11,3 +11,5 @@ import Qed
 #print axioms Qed.Coherence.transitionNever_sound
 #print axioms Qed.Coherence.stuck_sound
 #print axioms Qed.Coherence.progress_sound
+#print axioms Qed.AssemblyGate.assembly_gate_sound
+#print axioms Qed.AssemblyGate.advice_sound

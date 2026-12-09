@@ -33,7 +33,8 @@ usage:
                             into generated/PROFILE/<service>/<cartridge>/
                             (or DIR/<cartridge>/); --check: fail if the
                             committed output differs
-  qed check FILE [--format text|json|markdown] [--profile P]...
+  qed check FILE|DIR [--format text|json|markdown] [--profile P]...
+                            (a directory: every model, then the models together)
                             run the Lean verification gate on a model
                             (.tuml or IR JSON; *.psm.json: the platform gate;
                             a target model or *.target.json: the target gate);
@@ -105,8 +106,10 @@ usage:
                             from, and its line in MODEL; without places,
                             each finding read from standard input (gcc,
                             clippy, cppcheck, Verilator) followed by it
-  qed lift DIR              the structure of a Python codebase as a concept graph
-                            (canonical JSON; deterministic, declarations only)
+  qed lift DIR [--lang L,..] the structure of a codebase (Python, Rust, C, C++)
+                            as a concept graph (canonical JSON; deterministic)
+  qed lift DIR --tuml OUT   one structure-level model per module; check them
+                            together with `qed check OUT`
   qed lift DIR --outline FILE     signatures and docstrings of one file
   qed lift DIR --impact FILE:LINE... [--depth N]
                             the concepts and tests that depend on those lines
@@ -480,6 +483,9 @@ fn load_model(file: &str) -> Result<Model> {
 }
 
 fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
+    if std::path::Path::new(file).is_dir() {
+        return check_assembly(file, format, profiles);
+    }
     if file.ends_with(".psm.json") {
         let platform: qed_model::psm::Platform =
             canonical::from_str(&std::fs::read_to_string(file)?)?;
@@ -523,6 +529,99 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
     } else {
         report(&run_gate(&load_model(file)?)?, &Sources::default(), format)
     }
+}
+
+/// `qed check DIR`: every model under DIR (models of the modules of one
+/// codebase or system) through the gate, then the assembly gate on them
+/// together: `uses` names a model of the assembly, names are unique, and
+/// models that depend on each other in a cycle are reported.
+fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {
+        for e in std::fs::read_dir(dir)? {
+            let p = e?.path();
+            if p.is_dir() {
+                walk(&p, out)?;
+            } else if p.extension().is_some_and(|x| x == "tuml") {
+                out.push(p);
+            }
+        }
+        Ok(())
+    }
+    let mut files = Vec::new();
+    walk(std::path::Path::new(dir), &mut files)?;
+    files.sort();
+    let mut diagnostics = Vec::new();
+    let mut locations = Vec::new();
+    let mut models: Vec<(String, String, Model)> = Vec::new();
+    let mut unreadable = false;
+    for f in &files {
+        let path = f.display().to_string();
+        let text = std::fs::read_to_string(f)?;
+        if tuml::target::is_target(&text) {
+            continue;
+        }
+        let (model, map) = match tuml::parse_all(&text) {
+            Ok(m) => m,
+            Err(problems) => {
+                let r = report::Reading {
+                    problems: &problems,
+                    model: (&path, &text),
+                    patch: None,
+                };
+                print!("{}", r.render(format));
+                unreadable = true;
+                continue;
+            }
+        };
+        let sources = Sources {
+            model: Some((&path, &text)),
+            patch: None,
+            map: Some(&map),
+        };
+        let mut found = run_gate(&model)?;
+        for p in profiles {
+            found.extend(profile_diagnostics(&model, p)?);
+        }
+        locations.extend(found.iter().map(|d| sources.locate(d)));
+        diagnostics.extend(found);
+        models.push((path, text, model));
+    }
+    let json = models
+        .iter()
+        .map(|(_, _, m)| canonical::to_string(m))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let assembly = run_checker(&["--assembly"], &format!("[{}]", json.join(",")))?;
+    for d in &assembly {
+        // An assembly diagnostic names a model: point at its header.
+        let at = models.iter().find(|(_, _, m)| m.name == d.element);
+        locations.push(at.map(|(path, text, _)| report::Location {
+            file: path.clone(),
+            line: 1,
+            column: 7,
+            source: text.lines().next().unwrap_or("").to_string(),
+        }));
+    }
+    diagnostics.extend(assembly);
+    let passes = !unreadable && !diagnostics.iter().any(|d| d.severity == Severity::Error);
+    match format {
+        Format::Text => {
+            let text = report::text(&diagnostics, &locations);
+            let pass = "qed: the model passes the gate\n";
+            print!("{}", text.strip_suffix(pass).unwrap_or(&text));
+            if passes {
+                println!("qed: {} models pass the gate together", models.len());
+            }
+        }
+        Format::Json => println!(
+            "{}",
+            serde_json::to_string_pretty(&report::json(&diagnostics, &locations))?
+        ),
+        Format::Markdown => print!("{}", report::markdown(&diagnostics, &locations)),
+    }
+    if !passes {
+        return Err(Rejected.into());
+    }
+    Ok(())
 }
 
 /// What a profile refuses in a model, as diagnostics: the lowering, the

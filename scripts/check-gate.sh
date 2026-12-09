@@ -26,6 +26,17 @@ for f in model/fixtures/gate/*.ir.json; do
     echo "FAIL (diagnostics differ): $f"; status=1
   fi
 done
+# Assemblies: the models of a directory checked together.
+if QED_CHECK=$gate "$qed" check model/domain >/dev/null; then echo "assembly passes: model/domain"
+else echo "FAIL (expected to pass): assembly model/domain"; status=1; fi
+for d in model/fixtures/assembly/*/; do
+  d=${d%/}
+  if diff <(QED_CHECK=$gate "$qed" check "$d" --format json || true) "$d.expected.json"; then
+    echo "assembly diagnostics as expected: $d"
+  else
+    echo "FAIL (assembly diagnostics differ): $d"; status=1
+  fi
+done
 for f in model/fixtures/platform/*.psm.json; do
   expected=${f%.psm.json}.expected.json
   if diff <("$gate" --platform "$f" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2, sort_keys=True))') "$expected"; then

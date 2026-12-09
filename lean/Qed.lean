@@ -5,5 +5,6 @@ import Qed.Gate
 import Qed.PlatformGate
 import Qed.TargetGate
 import Qed.LanguageGate
+import Qed.AssemblyGate
 import QedSelf.Bounded
 import QedSelf.Language

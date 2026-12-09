@@ -30,6 +30,7 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
                 range_empty(model, &d.element, &d.message)
             }
             "R.InitialRange" => initial_range(model, &d.element),
+            "R.InitialRule" => initial_rule(model, &d.element),
             "SM.Exclusive" => exclusive(model, &d.element, &d.message),
             "SM.Reachable" => reachable(model, &d.element),
             _ => None,
@@ -229,6 +230,76 @@ fn opposite(e: &Expr) -> Option<Expr> {
     }
 }
 
+/// A comparison of a calculation with a number, the number on the right.
+fn compared(e: &Expr) -> Option<(&Expr, BinaryOp, i64)> {
+    let Expr::Binary { op, lhs, rhs } = e else {
+        return None;
+    };
+    if matches!(
+        op,
+        BinaryOp::And | BinaryOp::Or | BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul
+    ) {
+        return None;
+    }
+    match (lhs.as_ref(), rhs.as_ref()) {
+        (x, Expr::IntLit { value }) => Some((x, op.clone(), *value)),
+        (Expr::IntLit { value }, x) => Some((
+            x,
+            match op {
+                BinaryOp::Lt => BinaryOp::Gt,
+                BinaryOp::Le => BinaryOp::Ge,
+                BinaryOp::Gt => BinaryOp::Lt,
+                BinaryOp::Ge => BinaryOp::Le,
+                o => o.clone(),
+            },
+            *value,
+        )),
+        _ => None,
+    }
+}
+
+/// No value meets both conditions, as the gate's `atomsApart` sees it:
+/// comparisons of the same calculation with numbers, an enumeration value
+/// against another, or a condition against its opposite.
+fn excludes(a: &Expr, b: &Expr) -> bool {
+    if opposite(a).as_ref() == Some(b) {
+        return true;
+    }
+    let bounds = |op: &BinaryOp, k: i64| match op {
+        BinaryOp::Lt => (i64::MIN, k - 1),
+        BinaryOp::Le => (i64::MIN, k),
+        BinaryOp::Gt => (k + 1, i64::MAX),
+        BinaryOp::Ge => (k, i64::MAX),
+        BinaryOp::Eq => (k, k),
+        _ => (i64::MIN, i64::MAX),
+    };
+    if let (Some((x, o1, k1)), Some((y, o2, k2))) = (compared(a), compared(b)) {
+        if x == y {
+            let ((l1, h1), (l2, h2)) = (bounds(&o1, k1), bounds(&o2, k2));
+            let ne_eq = k1 == k2
+                && matches!(
+                    (&o1, &o2),
+                    (BinaryOp::Eq, BinaryOp::Ne) | (BinaryOp::Ne, BinaryOp::Eq)
+                );
+            return h1 < l2 || h2 < l1 || ne_eq;
+        }
+    }
+    let enum_eq = |e: &Expr| match e {
+        Expr::Binary {
+            op: BinaryOp::Eq,
+            lhs,
+            rhs,
+        } => match (lhs.as_ref(), rhs.as_ref()) {
+            (x, Expr::EnumLit { literal }) | (Expr::EnumLit { literal }, x) => {
+                Some((x.clone(), literal.clone()))
+            }
+            _ => None,
+        },
+        _ => None,
+    };
+    matches!((enum_eq(a), enum_eq(b)), (Some((x, l)), Some((y, m))) if x == y && l != m)
+}
+
 fn conjuncts(e: &Expr) -> Vec<&Expr> {
     match e {
         Expr::Binary {
@@ -266,9 +337,21 @@ fn exclusive(model: &Model, element: &str, message: &str) -> Option<String> {
                 last_segment(&u.target)
             ))
     })?;
-    let part = conjuncts(rival.guard.as_ref()?)
+    let own = t.guard.as_ref().map(conjuncts).unwrap_or_default();
+    // An opposite that excludes a part of the transition's own condition
+    // would make it never happen (`SM.Never`): not a repair.
+    let Some(part) = conjuncts(rival.guard.as_ref()?)
         .into_iter()
-        .find_map(opposite)?;
+        .filter_map(opposite)
+        .find(|p| !own.iter().any(|o| excludes(p, o)))
+    else {
+        return Some(format!(
+            "no opposite of a part of the condition of \"on {}, {} becomes {}\" fits this condition: they overlap, so one of them is probably wrong (a comparison reversed, a bound moved); change one so that a part of each excludes the other",
+            rival.event.name,
+            last_segment(&rival.source),
+            last_segment(&rival.target)
+        ));
+    };
     let text = qed_model::tuml::condition_text(&part).ok()?;
     Some(match &t.guard {
         None => format!("add the condition \"if {text}\" before \", then\""),
@@ -372,6 +455,137 @@ fn initial_range(model: &Model, element: &str) -> Option<String> {
     let fit = value.clamp(r.min, r.max);
     (fit != value)
         .then(|| format!("write \"initially {fit}\", or widen the range to include {value}"))
+}
+
+/// A value of a new object: what its initial values and empty lists fix.
+#[derive(Debug, Clone, PartialEq)]
+enum New {
+    Int(i64),
+    Enum(String),
+}
+
+fn new_value(model: &Model, e: &Expr) -> Option<New> {
+    let attr = |id: &str| {
+        model
+            .classes
+            .iter()
+            .find_map(|c| c.attrs.iter().find(|a| a.id == id))
+    };
+    let int = |e: &Expr| match new_value(model, e) {
+        Some(New::Int(v)) => Some(v),
+        _ => None,
+    };
+    Some(match e {
+        Expr::IntLit { value } => New::Int(*value),
+        Expr::EnumLit { literal } => New::Enum(literal.clone()),
+        Expr::AttrRef { attr: a } => {
+            let a = attr(a)?;
+            if a.multiplicity.upper != Some(1) {
+                return None;
+            }
+            new_value(model, a.initial.as_ref()?)?
+        }
+        Expr::Count { list } | Expr::Sum { list } => {
+            (attr(list)?.multiplicity.upper != Some(1)).then_some(New::Int(0))?
+        }
+        Expr::Length { text } => match text.as_ref() {
+            Expr::StringLit { value } => New::Int(value.chars().count() as i64),
+            _ => return None,
+        },
+        Expr::Unary {
+            op: qed_model::ir::UnaryOp::Neg,
+            operand,
+        } => New::Int(int(operand)?.checked_neg()?),
+        Expr::Binary { op, lhs, rhs } => {
+            let (l, r) = (int(lhs)?, int(rhs)?);
+            New::Int(match op {
+                BinaryOp::Add => l.checked_add(r)?,
+                BinaryOp::Sub => l.checked_sub(r)?,
+                BinaryOp::Mul => l.checked_mul(r)?,
+                _ => return None,
+            })
+        }
+        _ => return None,
+    })
+}
+
+/// `R.InitialRule`: when a part of the rule (joined by `and`) compares a
+/// single-valued attribute with what a new object already fixes, the initial
+/// value that meets it (`the total is equal to the sum of the readings`:
+/// "initially 0").
+fn initial_rule(model: &Model, element: &str) -> Option<String> {
+    let rule = model
+        .classes
+        .iter()
+        .find_map(|c| c.invariants.iter().find(|i| i.id == element))?;
+    fn parts(e: &Expr) -> Vec<&Expr> {
+        match e {
+            Expr::Binary {
+                op: BinaryOp::And,
+                lhs,
+                rhs,
+            } => [parts(lhs), parts(rhs)].concat(),
+            e => vec![e],
+        }
+    }
+    for part in parts(&rule.expr) {
+        let Expr::Binary { op, lhs, rhs } = part else {
+            continue;
+        };
+        let (a, other, op) = match (lhs.as_ref(), rhs.as_ref()) {
+            (Expr::AttrRef { attr }, e) => (attr, e, op.clone()),
+            (e, Expr::AttrRef { attr }) => (
+                attr,
+                e,
+                match op {
+                    BinaryOp::Lt => BinaryOp::Gt,
+                    BinaryOp::Le => BinaryOp::Ge,
+                    BinaryOp::Gt => BinaryOp::Lt,
+                    BinaryOp::Ge => BinaryOp::Le,
+                    o => o.clone(),
+                },
+            ),
+            _ => continue,
+        };
+        let Some((_, x)) = attribute(model, a) else {
+            continue;
+        };
+        if x.multiplicity.upper != Some(1) || x.initial.is_none() {
+            continue;
+        }
+        let (Some(now), Some(target)) = (
+            new_value(model, &Expr::AttrRef { attr: a.clone() }),
+            new_value(model, other),
+        ) else {
+            continue;
+        };
+        let value = match (&now, &target, &op) {
+            (New::Enum(n), New::Enum(t), BinaryOp::Eq) if n != t => last_segment(t).to_string(),
+            (New::Int(n), New::Int(t), _) => {
+                let want = match op {
+                    BinaryOp::Eq if n != t => *t,
+                    BinaryOp::Le if n > t => *t,
+                    BinaryOp::Lt if n >= t => t - 1,
+                    BinaryOp::Ge if n < t => *t,
+                    BinaryOp::Gt if n <= t => t + 1,
+                    _ => continue,
+                };
+                if let Some(r) = &x.range {
+                    if want < r.min || want > r.max {
+                        continue;
+                    }
+                }
+                want.to_string()
+            }
+            _ => continue,
+        };
+        return Some(format!(
+            "write \"initially {value}\" for {}, so that a new {} meets the rule",
+            the(&x.id),
+            rule.id.rsplit_once('.').map_or("object", |p| p.0)
+        ));
+    }
+    None
 }
 
 #[cfg(test)]
@@ -527,5 +741,44 @@ mod tests {
             "write \"initially 100\", or widen the range to include 120"
         );
         assert_eq!(hint("Tank.level", "S.Other"), "generic");
+    }
+
+    #[test]
+    fn overlapping_rivals_are_not_given_a_condition_that_never_holds() {
+        let m = tuml::parse(
+            "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 100\n\nState machine Use for a Tank:\n  - states: Open (initial), Full\n  - on fill, Open becomes Full if the level is at most 50\n  - on fill, Open becomes Open if the level is at most 50\n",
+        )
+        .unwrap();
+        let mut d = [diag(
+            "Tank.Use[Open->Open on fill]",
+            "SM.Exclusive",
+            "\"on fill, Open becomes Open\" and \"on fill, Open becomes Full\" may both be able to happen",
+        )];
+        concrete(&m, &mut d);
+        let h = d[0].hint.as_deref().unwrap();
+        assert!(
+            h.starts_with(
+                "no opposite of a part of the condition of \"on fill, Open becomes Full\""
+            ),
+            "{h}"
+        );
+    }
+
+    #[test]
+    fn a_rule_a_new_object_breaks_gets_the_initial_value_that_meets_it() {
+        let m = tuml::parse(
+            "Model M, version 1.\n\nA Window has:\n  - readings: list of at most 8 integer from 0 to 1000\n  - total: integer from 0 to 8000, initially 7\n\nRule \"the total is the sum\" for a Window:\n  the total is equal to the sum of the readings.\n",
+        )
+        .unwrap();
+        let mut d = [diag(
+            "Window.theTotalIsTheSum",
+            "R.InitialRule",
+            "a new Window breaks the rule",
+        )];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some("write \"initially 0\" for the total, so that a new Window meets the rule")
+        );
     }
 }

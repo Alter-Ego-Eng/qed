@@ -160,11 +160,11 @@ gate` injects five such faults at every site:
 
 | Fault | Sites | Rejected by the gate | Hints concrete | Repaired as written | Passing the gate | Warned | Hazard says what changed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 70% | 6 of 8 | 6 | 4 | 6 of 6 |
-| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 3 | 100% | 3 of 3 | 9 | 5 | 9 of 9 |
+| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 70% | 2 of 8 | 6 | 4 | 6 of 6 |
+| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 3 | 100% | 1 of 3 | 9 | 5 | 9 of 9 |
 | transition to another state of its machine | 30 | 12 | 71% | 3 of 12 | 18 | 0 | 18 of 18 |
 | `otherwise` case removed | 2 | 2 | 0% | 0 of 2 | 0 | | |
-| transition removed | 30 | 10 | 71% | 0 of 10 | 20 | 0 | 20 of 20 |
+| transition removed | 30 | 10 | 71% | 0 of 10 | 20 | 4 | 20 of 20 |
 
 **Rejected** faults are measured as above. A transition to the wrong state is
 rejected when another state can no longer be reached (`SM.Reachable`); the
@@ -185,7 +185,21 @@ too), and a transition replaced by one on the same event from the same
 state is a change of target ("on pause, Running now becomes Idle instead
 of Paused"), not "the event pause is no longer accepted", which was false.
 That states never deadlock (a state with no way out) and every state can
-still reach a final one were checked on these faults too: they would catch 4
-of the 38 silent wrong or removed transitions, so they are not gate rules
-yet.
+still reach a final one are now gate warnings (`SM.Stuck`, `SM.Progress`,
+2026-12-09): they catch 4 of the 20 silent removed transitions, each a true
+finding.
 
+**Repaired as written** counts repairs that leave no warning. Since
+2026-12-09 the gate also warns when a condition can never hold (`SM.Never`),
+and this showed that most repairs of a reversed comparison or a moved bound
+that passed before were not repairs: applying both the range hint and the
+`SM.Exclusive` hint as written gave a transition whose condition contradicts
+itself (`the remaining is at most 100 and … greater than 100`), so it never
+happens. The `SM.Exclusive` hint no longer proposes a part that contradicts
+the transition's own condition; when every part would, it says that the two
+conditions overlap and one of them is probably wrong. Comparison faults went
+from "6 of 8" to 2 of 8, bound faults from 3 of 3 to 1 of 3: lower, and
+true. A new object that breaks a rule is now an error (`R.InitialRule`), with
+the initial value that meets the rule as its hint; it caught 3 of the 8
+initial-value faults a second time, and all 8 are still repaired in one
+round.

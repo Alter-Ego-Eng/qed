@@ -1,0 +1,38 @@
+[
+  {
+    "element": "Orders",
+    "hint": "add the model Billing, fix the name, or write it as a library",
+    "location": {
+      "column": 7,
+      "file": "model/fixtures/assembly/broken/orders.tuml",
+      "line": 1
+    },
+    "message": "Orders uses Billing, which is not a model of the assembly",
+    "rule": "A.Uses",
+    "severity": "Error"
+  },
+  {
+    "element": "Orders",
+    "hint": "write \"uses Pricing\" instead of \"the library Pricing\"",
+    "location": {
+      "column": 7,
+      "file": "model/fixtures/assembly/broken/orders.tuml",
+      "line": 1
+    },
+    "message": "Orders uses the library Pricing, which is a model of the assembly",
+    "rule": "A.Library",
+    "severity": "Error"
+  },
+  {
+    "element": "Catalog",
+    "hint": "move what they share into a model they both use, or make one use a contract (an operation defined in code) instead of the other",
+    "location": {
+      "column": 7,
+      "file": "model/fixtures/assembly/broken/sub/catalog.tuml",
+      "line": 1
+    },
+    "message": "Catalog depends on itself: Catalog → Orders → Catalog. Such modules cannot be understood, tested or replaced one at a time",
+    "rule": "A.Cycle",
+    "severity": "Warning"
+  }
+]

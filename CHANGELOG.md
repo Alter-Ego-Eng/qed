@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed check DIR` checks every model under DIR, then the models together
+  (the assembly gate, `lean/Qed/AssemblyGate.lean`): `uses` names a model of
+  the assembly (`A.Uses`), names are unique (`A.Unique`), a library is not an
+  own model (`A.Library`); dependency cycles are reported once per tangle
+  with a checked cycle (`A.Cycle`, warning). `qed lift --tuml OUT` then
+  `qed check OUT`: the Python standard library in 4 seconds.
 - The gate finds incoherent models: a new object that breaks a rule of its
   class (`R.InitialRule`, an error); a rule no value within the ranges
   meets (`R.Never`), a transition whose condition never holds (`SM.Never`),

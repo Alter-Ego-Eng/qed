@@ -279,7 +279,7 @@ fn hazards(qed: &str, before: &str, after: &str, work: &std::path::Path) -> Resu
 /// What a concrete hint asks for, if it can be applied as written.
 enum Edit {
     Replace(String, String),
-    Initial(String),
+    Initial(String, Option<String>),
     Condition(String),
     /// The hint says to change nothing here (it follows from another).
     Nothing,
@@ -309,8 +309,14 @@ fn edit(hint: &str) -> Option<Edit> {
         return Some(Edit::Transition(event.into(), old.into(), new.into()));
     }
     if hint.starts_with("write \"initially ") {
+        // "… for the total, …": the attribute to write it on.
+        let on = hint
+            .split(" for the ")
+            .nth(1)
+            .map(|r| r.split(',').next().unwrap_or(r).to_string());
         return Some(Edit::Initial(
             quoted(hint)?.strip_prefix("initially ")?.to_string(),
+            on,
         ));
     }
     if hint.starts_with("add the condition \"if ") {
@@ -349,7 +355,15 @@ fn repair(text: &str, errors: &[(usize, String, String)]) -> (String, usize) {
             }
             continue;
         }
-        let Some(l) = lines.get_mut(line.wrapping_sub(1)) else {
+        // An initial value for a named attribute, on that attribute's line.
+        let at = match edit(hint) {
+            Some(Edit::Initial(_, Some(a))) => lines
+                .iter()
+                .position(|l| l.trim_start().starts_with(&format!("- {a}:")))
+                .map_or(*line, |i| i + 1),
+            _ => *line,
+        };
+        let Some(l) = lines.get_mut(at.wrapping_sub(1)) else {
             continue;
         };
         match edit(hint) {
@@ -357,7 +371,7 @@ fn repair(text: &str, errors: &[(usize, String, String)]) -> (String, usize) {
                 *l = l.replacen(&old, &new, 1);
                 applied += 1;
             }
-            Some(Edit::Initial(v)) => {
+            Some(Edit::Initial(v, _)) => {
                 if let Some(at) = l.find(", initially ").map(|a| a + ", initially ".len()) {
                     let end = l[at..].find([',', ' ']).map_or(l.len(), |e| at + e);
                     *l = format!("{}{v}{}", &l[..at], &l[end..]);

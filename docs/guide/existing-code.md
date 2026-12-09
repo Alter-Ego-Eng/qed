@@ -92,10 +92,31 @@ Operation py scanstring is defined in code.
 ```
 
 The models are written by qed's own printer, so they are canonical, and they
-pass the gate. The Python standard library gives 524 models in under a
-second. Private names (a leading `_`) and methods stay in the concept graph
+pass the gate. The Python 3.12 standard library gives 693 models in about
+4 seconds. Private names (a leading `_`) and methods stay in the concept graph
 only. Each model is then made precise concept by concept, by patches
 ([the structure level](language.md#models-of-existing-code-the-structure-level)).
+
+### Checking the models together
+
+```sh
+qed check OUT
+```
+
+`qed check` on a directory checks every model in it, then the models as one
+assembly (rules `A.*` in [diagnostics](../reference/diagnostics.md#assembly-gate)):
+a `uses` names a model of the assembly, no two models share a name, and a
+library is not one of the assembly's own models. Modules that depend on each
+other in a cycle are reported once per tangle, with one cycle spelled out:
+
+```text
+std/asyncio/base_events.tuml:1:7: warning[A.Cycle] AsyncioBaseEvents: AsyncioBaseEvents depends on itself: AsyncioBaseEvents → AsyncioEvents → AsyncioWindowsEvents → AsyncioBaseEvents; 12 models depend on each other: …
+```
+
+The Python 3.12 standard library (693 models) is checked in 4 seconds and has 8
+such tangles. A cycle is a fact about the code, not a refusal: the warning
+names where to cut (a model both use, or a contract in place of a direct
+use), and the next `qed lift` shows whether the cut was made.
 
 ### From an element defined in code to a port
 

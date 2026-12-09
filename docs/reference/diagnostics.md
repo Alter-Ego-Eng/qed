@@ -292,6 +292,20 @@ support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 | `L.Types` | language | the type words are exactly the IR's built-in types, one each |
 | `L.Values` | language | the value words are exactly `true` and `false` |
 
+## Assembly gate
+
+`qed check DIR` runs the gate on every model under DIR, then the assembly
+gate (`lean/Qed/AssemblyGate.lean`, `qed-check --assembly MODELS.json`) on
+all of them together. `assembly_gate_sound`: no error means its `Spec`.
+Each diagnostic names a model and points at its header.
+
+| Rule | Element | Requirement |
+| --- | --- | --- |
+| `A.Unique` | model | no other model of the assembly has its name |
+| `A.Uses` | model | each model it uses is another model of the assembly |
+| `A.Library` | model | none of its libraries is a model of the assembly (write `uses X`) |
+| `A.Cycle` (warning) | model | the model does not depend on itself through `uses`. Reported once per tangle (models that all depend on each other), on its first model by name, with one cycle and the members. The search is not trusted: each cycle is checked edge by edge before it is reported (`advice_sound`: a warning's model depends on itself) |
+
 ## Generators in the same report
 
 `qed check MODEL --profile P` (repeatable; the MCP `check` tool's `profiles`;
