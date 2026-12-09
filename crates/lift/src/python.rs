@@ -379,7 +379,7 @@ pub fn scan(src: &str, module: &str, package: &str, file: &str) -> Vec<Concept> 
     out
 }
 
-fn first_paragraph(s: &str) -> String {
+pub(crate) fn first_paragraph(s: &str) -> String {
     s.trim()
         .split("\n\n")
         .next()

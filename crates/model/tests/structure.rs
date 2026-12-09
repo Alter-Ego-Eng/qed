@@ -110,3 +110,13 @@ fn a_patch_makes_an_element_defined_in_code_precise() {
     let twice = "Patch for Shop, version 1.\n\nAdd:\n  A Basket is defined in code.\n";
     assert!(tuml::apply(model, twice).is_err());
 }
+
+#[test]
+fn an_operation_defined_in_code_becomes_a_contract() {
+    let model = "Model Shop, version 1.\n\nOperation total is defined in code.\n";
+    let patch = "Patch for Shop, version 1.\n\nAdd:\n  Operation total with items (integer from 0 to 50) gives integer from 0 to 5000.\n";
+    let m = tuml::apply(model, patch).unwrap_or_else(|e| panic!("{e}"));
+    assert!(m.declared.is_empty());
+    assert_eq!(m.operations.len(), 1);
+    assert_eq!(m.operations[0].id, "total");
+}

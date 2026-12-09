@@ -1,4 +1,5 @@
-//! `qed lift`: the structure level of an existing codebase, deterministically.
+//! `qed lift`: the structure level of an existing codebase (Python, Rust,
+//! C), deterministically.
 
 use qed_lift::{Graph, Kind};
 use qed_model::ir::{CodeElement, CodeKind, Model};
@@ -9,7 +10,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 /// `qed lift DIR [--outline FILE | --impact FILE:LINE... [--depth N] | --rank TEXTFILE [--top N]]`
 pub fn run(dir: &str, args: &[&str]) -> Result<()> {
-    let g = Graph::lift_python(Path::new(dir))?;
+    let g = Graph::lift(Path::new(dir))?;
     match args {
         [] => print!("{}", g.to_json()),
         ["--outline", file] => print!("{}", g.outline(file)),
@@ -145,7 +146,7 @@ fn write_models(g: &Graph, out: &Path) -> Result<usize> {
             }
             let top_level = c.parent.as_deref() == Some(module.as_str());
             let symbol = c.id.rsplit('.').next().unwrap_or("");
-            if !top_level || symbol.starts_with('_') {
+            if !top_level || !c.public {
                 continue;
             }
             let kind = match c.kind {
@@ -193,7 +194,10 @@ fn write_models(g: &Graph, out: &Path) -> Result<usize> {
             declared,
         };
         let text = qed_model::tuml::print(&model).map_err(|e| format!("{file}: {e:?}"))?;
-        let path = out.join(file.trim_end_matches(".py").to_string() + ".tuml");
+        // `x.py` gives `x.tuml`; `x.rs`, `x.c` and `x.h` keep their extension
+        // in the name (`x.h.tuml`) so a header and its source stay apart.
+        let stem = file.strip_suffix(".py").unwrap_or(file);
+        let path = out.join(stem.to_string() + ".tuml");
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }

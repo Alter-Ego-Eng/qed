@@ -12,8 +12,8 @@ by concept where they matter, and libraries stay at the structure level.
 qed lift DIR > graph.json
 ```
 
-`qed lift` reads every `.py` file under `DIR` and writes its *concept graph*
-as canonical JSON, one concept per line:
+`qed lift` reads every Python, Rust and C file under `DIR` and writes its
+*concept graph* as canonical JSON, one concept per line:
 
 - **Concepts:** modules, classes, functions, methods, and module and class
   attributes. Each has a qualified name (`package.module.Class.method`), a file
@@ -29,13 +29,34 @@ evaluates nothing. It is fast: the Python standard library (about a thousand
 files) takes under a second in a release build. Given the same files, it
 gives the same bytes.
 
+### Rust and C
+
+The same graph, read the way each language names things:
+
+| | Rust | C |
+| --- | --- | --- |
+| Modules | One per file, named from the crate (`Cargo.toml`): `src/walk/mod.rs` in crate `fd-find` is `fd_find.walk`; inline `mod` blocks too. `tests/`, `benches/`, `examples/` and `src/bin/` files are crates of their own (`fd_find_tests.cli`). | One per file, by path: `src/jv.c` is `src.jv`, `src/jv.h` is `src.jv_h`. |
+| Concepts | Functions, structs, enums, unions, traits, type aliases, constants, statics, `macro_rules!`; methods of `impl` and trait blocks under their type. | Functions, structures, unions, enumerations and their constants, typedefs, globals, `#define` macros. Both branches of `#if … #else` are read; a second definition becomes a second span. |
+| Names | `use` trees (`crate::`, `self::`, `super::`, groups, `as`, `*`), paths in bodies (`a::b::c`, `Self::f`, `self.f`). | One global namespace: a name resolves to its definition in a `.c` file before a declaration in a header. |
+| Descriptions | `///` and `//!` comments. | `/** … */` comments. |
+| Tests | `#[test]` functions (also `#[tokio::test]`). | — |
+| Visibility | `pub`. | Not `static`. |
+
+A Rust crate with no library (`src/main.rs` without `src/lib.rs`) can only
+be tested by running its binary, so its integration tests depend on `main`.
+The same holds for tests that ask Cargo for the binary (`cargo_bin`). A
+change that reaches `main` therefore selects every such test: that is what
+running the binary means, and the selection says so.
+
 ## Models, one per module
 
 ```sh
 qed lift DIR --tuml OUT
 ```
 
-This writes one structure-level model per module, `OUT/<path>.tuml`, with
+This writes one structure-level model per module, `OUT/<path>.tuml` (a Python
+file loses its `.py`; `x.rs`, `x.c` and `x.h` give `x.rs.tuml`, `x.c.tuml` and
+`x.h.tuml`), with
 test files left out. Each model:
 - **is named** after the module's dotted path in capitals
   (`django.db.models.query` becomes `DjangoDbModelsQuery`);
@@ -59,6 +80,23 @@ pass the gate. The Python standard library gives 524 models in under a
 second. Private names (a leading `_`) and methods stay in the concept graph
 only. Each model is then made precise concept by concept, by patches
 ([the structure level](language.md#models-of-existing-code-the-structure-level)).
+
+### From an element defined in code to a port
+
+An operation defined in code becomes a *port* when a patch gives it a
+contract, as a [bridge](language.md#bridges-operations-of-libraries):
+
+```tuml
+Model Shop, version 1.
+
+Operation total with items (integer from 0 to 50) gives integer from 0 to 5000.
+```
+
+The generated code calls the hand-written `total` through that interface,
+and checks the result against the contract. The hand-written code stays in
+its own files: nothing generated overwrites it, and nothing has to subclass
+generated code. Moving the boundary is one patch either way: an operation
+with a contract can be made executable in the model, or returned to code.
 
 ## What it is used for
 
@@ -96,7 +134,9 @@ with the tests to run, without reading whole files.
 
 ## Limits
 
-- **Python only for now.** C, Rust and SystemVerilog follow.
+- **Python, Rust and C.** C++, Go, Java, TypeScript and SystemVerilog follow.
+  Rust macros are not expanded, and C macros are not either: a name a macro
+  makes is not seen.
 - **Ports are next.** The models do not yet state the contracts at which
   generated and hand-written code meet. Patches cannot yet change a model's
   `uses` clause either: the lift rewrites it.

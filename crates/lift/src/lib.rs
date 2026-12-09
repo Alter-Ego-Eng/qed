@@ -13,12 +13,48 @@
 //! and deterministic retrieval of the files an issue text is about
 //! ([`Graph::rank_files`]).
 
+pub mod c;
+mod clike;
 pub mod python;
 mod retrieve;
+pub mod rust;
 
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+
+/// A language the lift reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    Python,
+    Rust,
+    C,
+}
+
+impl Language {
+    pub fn parse(s: &str) -> Option<Language> {
+        match s {
+            "python" | "py" => Some(Language::Python),
+            "rust" | "rs" => Some(Language::Rust),
+            "c" => Some(Language::C),
+            _ => None,
+        }
+    }
+
+    /// Whether a file of this name is read for this language.
+    fn reads(self, name: &str) -> bool {
+        match self {
+            Language::Python => name.ends_with(".py"),
+            Language::Rust => name.ends_with(".rs") || name == "Cargo.toml",
+            Language::C => name.ends_with(".c") || name.ends_with(".h"),
+        }
+    }
+
+    /// Whether a source file is of a language the lift reads.
+    pub fn source(file: &str) -> bool {
+        [".py", ".rs", ".c", ".h"].iter().any(|e| file.ends_with(e))
+    }
+}
 
 /// What a concept is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -66,6 +102,13 @@ pub struct Concept {
     /// Resolved dependencies: concept ids this one uses.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub depends: BTreeSet<String>,
+    /// Visible outside its module (Python: no leading `_`; Rust: `pub`;
+    /// C: not `static`).
+    #[serde(skip)]
+    pub public: bool,
+    /// Marked as a test by an attribute (`#[test]`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub test: bool,
 }
 
 impl Concept {
@@ -85,6 +128,8 @@ impl Concept {
             imports: Vec::new(),
             self_name: None,
             depends: BTreeSet::new(),
+            public: !id.rsplit('.').next().unwrap_or(id).starts_with('_'),
+            test: false,
         }
     }
 }
@@ -105,10 +150,13 @@ pub struct Graph {
     /// First segments of the codebase's own modules.
     #[serde(skip)]
     tops: BTreeSet<String>,
+    /// C: the one global namespace, a name to its definition.
+    #[serde(skip)]
+    globals: BTreeMap<String, String>,
 }
 
 /// Directories never read: version control, environments, caches, builds.
-const SKIP: [&str; 12] = [
+const SKIP: [&str; 10] = [
     ".git",
     ".hg",
     ".tox",
@@ -117,11 +165,13 @@ const SKIP: [&str; 12] = [
     "venv",
     "node_modules",
     "__pycache__",
-    "build",
-    "dist",
     ".eggs",
     "site-packages",
 ];
+
+/// Build outputs, skipped at the root only: deeper, such a directory is
+/// source (Rust's `src/build/` module, a Python package named `build`).
+const SKIP_AT_ROOT: [&str; 3] = ["build", "dist", "target"];
 
 impl Graph {
     /// Lifts every `.py` file under `root` (sorted, so the result does not
@@ -138,9 +188,120 @@ impl Graph {
         Ok(Graph::from_python_sources(root, &sources))
     }
 
+    /// Lifts every Python, Rust and C file under `root`.
+    pub fn lift(root: &Path) -> std::io::Result<Graph> {
+        Graph::lift_languages(root, &[Language::Python, Language::Rust, Language::C])
+    }
+
+    /// Lifts the files of the given languages under `root`.
+    pub fn lift_languages(root: &Path, languages: &[Language]) -> std::io::Result<Graph> {
+        let mut files = Vec::new();
+        collect_with(root, root, &mut files, &|n| {
+            languages.iter().any(|l| l.reads(n))
+        })?;
+        files.sort();
+        let mut sources = Vec::new();
+        for rel in &files {
+            let bytes = std::fs::read(root.join(rel))?;
+            sources.push((rel.clone(), String::from_utf8_lossy(&bytes).into_owned()));
+        }
+        Ok(Graph::from_sources(root, &sources))
+    }
+
+    /// Lifts the given files of any supported language; `Cargo.toml` files
+    /// name Rust crates.
+    pub fn from_sources(root: &Path, sources: &[(String, String)]) -> Graph {
+        let py: Vec<(String, String)> = sources
+            .iter()
+            .filter(|(p, _)| p.ends_with(".py"))
+            .cloned()
+            .collect();
+        let mut g = Graph::from_python_sources_unresolved(root, &py);
+        let crates = rust::crates(sources);
+        for (rel, src) in sources {
+            if rel.ends_with(".rs") {
+                let (module, root_module) = rust::module_name(rel, &crates);
+                let module = if g.concepts.contains_key(&module) {
+                    rel.trim_end_matches(".rs").replace('/', ".")
+                } else {
+                    module
+                };
+                g.add_file(rel, &module, rust::scan(src, &module, &root_module, rel));
+            } else if rel.ends_with(".c") || rel.ends_with(".h") {
+                let module = c::module_name(rel);
+                g.add_file(rel, &module, c::scan(src, &module, rel));
+            }
+        }
+        // Rust: an integration test runs the crate's binary when the crate has
+        // no library (it can reach nothing else), or when it asks Cargo for
+        // the binary (`cargo_bin`, assert_cmd): it then depends on `main`.
+        for krate in &crates {
+            let mains: Vec<String> = krate
+                .bins
+                .iter()
+                .map(|(_, p)| format!("{}.main", rust::module_name(p, &crates).0))
+                .filter(|m| g.concepts.contains_key(m))
+                .collect();
+            if mains.is_empty() {
+                continue;
+            }
+            let tests = if krate.dir.is_empty() {
+                "tests/".to_string()
+            } else {
+                format!("{}/tests/", krate.dir)
+            };
+            for c in g.concepts.values_mut() {
+                let runs_binary =
+                    krate.lib.is_none() || c.uses.iter().any(|u| u.ends_with("cargo_bin"));
+                if c.file.starts_with(&tests) && c.kind == Kind::Function && runs_binary {
+                    c.uses.extend(mains.iter().cloned());
+                }
+            }
+        }
+        // C: one global namespace; a definition in a `.c` file wins over a
+        // declaration in a header.
+        for c in g.concepts.values() {
+            if (c.file.ends_with(".c") || c.file.ends_with(".h"))
+                && c.parent
+                    .as_deref()
+                    .is_some_and(|p| g.concepts.get(p).is_some_and(|m| m.kind == Kind::Module))
+            {
+                {
+                    let name = c.id.rsplit('.').next().unwrap_or("").to_string();
+                    let better = match g.globals.get(&name) {
+                        None => true,
+                        Some(old) => g.concepts[old].file.ends_with(".h") && c.file.ends_with(".c"),
+                    };
+                    if better && c.kind != Kind::Module {
+                        g.globals.insert(name, c.id.clone());
+                    }
+                }
+            }
+        }
+        g.resolve();
+        g
+    }
+
+    fn add_file(&mut self, rel: &str, module: &str, concepts: Vec<Concept>) {
+        self.modules.insert(rel.to_string(), module.to_string());
+        for c in concepts {
+            self.by_file
+                .entry(rel.to_string())
+                .or_default()
+                .push(c.id.clone());
+            self.concepts.entry(c.id.clone()).or_insert(c);
+        }
+    }
+
     /// Lifts the given files (relative paths with `/`, and their text).
     /// `root`, when it exists, is used to find packages (`__init__.py`).
     pub fn from_python_sources(root: &Path, sources: &[(String, String)]) -> Graph {
+        let mut g = Graph::from_python_sources_unresolved(root, sources);
+        g.resolve();
+        g
+    }
+
+    fn from_python_sources_unresolved(root: &Path, sources: &[(String, String)]) -> Graph {
         let paths: BTreeSet<&str> = sources.iter().map(|(p, _)| p.as_str()).collect();
         let mut g = Graph::default();
         for (rel, src) in sources {
@@ -154,7 +315,6 @@ impl Graph {
                 g.concepts.entry(c.id.clone()).or_insert(c);
             }
         }
-        g.resolve();
         g
     }
 
@@ -303,6 +463,15 @@ impl Graph {
                     Target::Concept(c) => Target::Concept(self.walk(c, &rest, 0)),
                     e => e,
                 });
+            }
+        }
+        // An absolute path into the codebase (Rust's `crate::a::b`, made `krate.a.b`).
+        if self.tops.contains(head) && !rest.is_empty() && me.file.ends_with(".rs") {
+            return self.path(name, 0);
+        }
+        if let Some(g) = self.globals.get(head) {
+            if me.file.ends_with(".c") || me.file.ends_with(".h") {
+                return Some(Target::Concept(self.walk(g.clone(), &rest, 0)));
             }
         }
         None
@@ -544,12 +713,13 @@ impl Graph {
     /// Whether a concept is a test: a `test…` function or method in a test file.
     pub fn is_test(&self, id: &str) -> bool {
         self.concepts.get(id).is_some_and(|c| {
-            matches!(c.kind, Kind::Function | Kind::Method)
-                && c.id
-                    .rsplit('.')
-                    .next()
-                    .is_some_and(|n| n.starts_with("test"))
-                && Graph::is_test_file(&c.file)
+            c.test
+                || matches!(c.kind, Kind::Function | Kind::Method)
+                    && c.id
+                        .rsplit('.')
+                        .next()
+                        .is_some_and(|n| n.starts_with("test"))
+                    && Graph::is_test_file(&c.file)
         })
     }
 
@@ -572,16 +742,29 @@ enum Target {
 }
 
 fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
+    collect_with(root, dir, out, &|n| n.ends_with(".py"))
+}
+
+fn collect_with(
+    root: &Path,
+    dir: &Path,
+    out: &mut Vec<String>,
+    keep: &dyn Fn(&str) -> bool,
+) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         let ft = entry.file_type()?;
         if ft.is_dir() {
-            if !SKIP.contains(&name.as_str()) && !name.starts_with('.') {
-                collect(root, &path, out)?;
+            let at_root = dir == root;
+            if !SKIP.contains(&name.as_str())
+                && !(at_root && SKIP_AT_ROOT.contains(&name.as_str()))
+                && !name.starts_with('.')
+            {
+                collect_with(root, &path, out, keep)?;
             }
-        } else if ft.is_file() && name.ends_with(".py") {
+        } else if ft.is_file() && keep(&name) {
             if let Ok(rel) = path.strip_prefix(root) {
                 out.push(rel.to_string_lossy().replace('\\', "/"));
             }
@@ -711,5 +894,93 @@ mod tests {
                 .outline("pkg/core.py")
                 .starts_with("module pkg.core\nclass Base\n    def run(self)\n")
         );
+    }
+
+    #[test]
+    fn rust_crates_paths_and_binary_tests() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src("Cargo.toml", "[package]\nname = \"fd-find\"\n"),
+                src(
+                    "src/main.rs",
+                    "mod walk;\nfn main() { run(); }\nfn run() { crate::walk::scan(); }\n",
+                ),
+                src(
+                    "src/walk/mod.rs",
+                    "pub fn scan() { helper() }\nfn helper() {}\n",
+                ),
+                src(
+                    "tests/cli.rs",
+                    "mod utils;\n#[test]\nfn finds() { utils::check(); }\n",
+                ),
+                src("tests/utils.rs", "pub fn check() {}\n"),
+            ],
+        );
+        assert_eq!(g.modules["src/walk/mod.rs"], "fd_find.walk");
+        assert_eq!(g.modules["tests/cli.rs"], "fd_find_tests.cli");
+        assert!(
+            g.concepts["fd_find.run"]
+                .depends
+                .contains("fd_find.walk.scan")
+        );
+        // A crate with no library: its integration tests run the binary.
+        let hit = g.impact(&BTreeSet::from(["fd_find.walk.helper".to_string()]), None);
+        assert!(hit.contains("fd_find_tests.cli.finds"), "{hit:?}");
+        assert!(g.is_test("fd_find_tests.cli.finds"));
+        assert!(
+            g.concepts["fd_find_tests.cli.finds"]
+                .depends
+                .contains("fd_find_tests.utils.check")
+        );
+    }
+
+    #[test]
+    fn c_names_resolve_globally_to_definitions() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src("src/jv.h", "int jv_equal(int a, int b);\n"),
+                src(
+                    "src/jv.c",
+                    "#include \"jv.h\"\nint jv_equal(int a, int b) { return a == b; }\n",
+                ),
+                src("src/main.c", "int main(void) { return jv_equal(1, 2); }\n"),
+            ],
+        );
+        assert!(
+            g.concepts["src.main.main"]
+                .depends
+                .contains("src.jv.jv_equal")
+        );
+    }
+
+    #[test]
+    fn rust_binary_targets_and_macro_tests() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src(
+                    "Cargo.toml",
+                    "[package]\nname = \"ripgrep\"\n\n[[bin]]\nname = \"rg\"\npath = \"crates/core/main.rs\"\n",
+                ),
+                src(
+                    "crates/core/main.rs",
+                    "mod flags;\nfn main() { crate::flags::parse(); }\n",
+                ),
+                src("crates/core/flags/mod.rs", "pub fn parse() {}\n"),
+                src(
+                    "tests/regression.rs",
+                    "rgtest!(r1159, |dir, cmd| { cmd.arg(\"x\"); });\n",
+                ),
+            ],
+        );
+        assert_eq!(g.modules["crates/core/flags/mod.rs"], "ripgrep.flags");
+        assert!(g.is_test("ripgrep_tests.regression.r1159"));
+        let hit = g.impact(&BTreeSet::from(["ripgrep.flags.parse".to_string()]), None);
+        assert!(hit.contains("ripgrep_tests.regression.r1159"), "{hit:?}");
     }
 }

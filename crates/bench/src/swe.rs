@@ -17,7 +17,7 @@
 //! fifth and a held-out rest by a hash of their id, so that any tuning can
 //! be done on the first and reported on the second.
 
-use qed_lift::Graph;
+use qed_lift::{Graph, Language};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -63,10 +63,13 @@ struct ImpactAt {
     p2p_found: usize,
 }
 
-/// `qed-bench swe TASKS.jsonl --repos DIR [--split dev|test] [--only REPO] [--limit N] --out FILE`
+/// `qed-bench swe TASKS.jsonl --repos DIR [--lang python|rust|c] [--split dev|test] [--only REPO] [--limit N] --out FILE`
+///
+/// TASKS: SWE-bench rows, or Multi-SWE-bench rows (read as SWE-bench's).
 pub fn run(args: &[&str]) -> Result<()> {
     let (mut tasks, mut repos, mut out, mut only, mut limit, mut part) =
         (None, None, None, None, usize::MAX, None);
+    let mut languages = vec![Language::Python];
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().copied().ok_or(format!("{a} needs a value"));
@@ -76,6 +79,10 @@ pub fn run(args: &[&str]) -> Result<()> {
             "--only" => only = Some(value()?.to_string()),
             "--limit" => limit = value()?.parse()?,
             "--split" => part = Some(value()?.to_string()),
+            "--lang" => {
+                let v = value()?;
+                languages = vec![Language::parse(v).ok_or(format!("unknown language {v:?}"))?];
+            }
             t if tasks.is_none() && !t.starts_with("--") => tasks = Some(t.to_string()),
             other => return Err(format!("unexpected argument {other:?}").into()),
         }
@@ -86,7 +93,7 @@ pub fn run(args: &[&str]) -> Result<()> {
     let mut list: Vec<Value> = std::fs::read_to_string(&tasks)?
         .lines()
         .filter(|l| !l.trim().is_empty())
-        .map(serde_json::from_str)
+        .map(|l| serde_json::from_str(l).map(normalise))
         .collect::<std::result::Result<_, _>>()?;
     list.retain(|t| only.as_deref().is_none_or(|r| str_of(t, "repo") == r));
     list.retain(|t| {
@@ -100,7 +107,8 @@ pub fn run(args: &[&str]) -> Result<()> {
     list.truncate(limit);
     let mut results = Vec::new();
     for (n, t) in list.iter().enumerate() {
-        let r = task(t, Path::new(&repos)).unwrap_or_else(|e| skipped(t, e.to_string()));
+        let r =
+            task(t, Path::new(&repos), &languages).unwrap_or_else(|e| skipped(t, e.to_string()));
         eprintln!(
             "[{}/{}] {} {}",
             n + 1,
@@ -115,6 +123,52 @@ pub fn run(args: &[&str]) -> Result<()> {
     std::fs::write(&out, serde_json::to_string_pretty(&doc)? + "\n")?;
     println!("{}", serde_json::to_string_pretty(&summary)?);
     Ok(())
+}
+
+/// A Multi-SWE-bench row in SWE-bench's terms: `base.sha` is the base
+/// commit, `fix_patch` the gold patch, the resolved issues the problem
+/// statement, and the keys of `f2p_tests` and `p2p_tests` the tests.
+fn normalise(mut t: Value) -> Value {
+    let Some(fix) = t.get("fix_patch").cloned() else {
+        return t;
+    };
+    let keys = |k: &str| -> Value {
+        Value::Array(
+            t.get(k)
+                .and_then(Value::as_object)
+                .map(|m| m.keys().map(|k| Value::String(k.clone())).collect())
+                .unwrap_or_default(),
+        )
+    };
+    let mut problem = format!("{}\n{}\n", str_of(&t, "title"), str_of(&t, "body"));
+    for issue in t
+        .get("resolved_issues")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        problem.push_str(&format!(
+            "{}\n{}\n",
+            str_of(issue, "title"),
+            str_of(issue, "body")
+        ));
+    }
+    let base = t
+        .get("base")
+        .and_then(|b| b.get("sha"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let repo = format!("{}/{}", str_of(&t, "org"), str_of(&t, "repo"));
+    let (f2p, p2p) = (keys("f2p_tests"), keys("p2p_tests"));
+    let o = t.as_object_mut().expect("a JSON object");
+    o.insert("patch".into(), fix);
+    o.insert("base_commit".into(), Value::String(base));
+    o.insert("problem_statement".into(), Value::String(problem));
+    o.insert("repo".into(), Value::String(repo));
+    o.insert("FAIL_TO_PASS".into(), f2p);
+    o.insert("PASS_TO_PASS".into(), p2p);
+    t
 }
 
 fn str_of<'a>(t: &'a Value, k: &str) -> &'a str {
@@ -195,7 +249,7 @@ fn git(dir: &Path, args: &[&str], stdin: Option<&str>) -> Result<()> {
     }
 }
 
-fn task(t: &Value, repos: &Path) -> Result<TaskResult> {
+fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
     let id = str_of(t, "instance_id").to_string();
     let repo = str_of(t, "repo").to_string();
     let dir = repos.join(repo.replace('/', "__"));
@@ -207,14 +261,14 @@ fn task(t: &Value, repos: &Path) -> Result<TaskResult> {
     git(&dir, &["clean", "-q", "-f", "-d", "-x"], None)?;
     git(&dir, &["apply", "-"], Some(str_of(t, "test_patch")))?;
     let started = std::time::Instant::now();
-    let g = Graph::lift_python(&dir)?;
+    let g = Graph::lift_languages(&dir, languages)?;
     let lift_ms = started.elapsed().as_millis();
 
     // The gold patch: files, and old-file lines changed (or next to an insertion).
     let hunks = changed_lines(str_of(t, "patch"));
     let gold_files: Vec<String> = hunks
         .keys()
-        .filter(|f| f.ends_with(".py"))
+        .filter(|f| Language::source(f))
         .cloned()
         .collect();
     let ranked = g.rank_files(str_of(t, "problem_statement"));
@@ -352,9 +406,19 @@ fn changed_lines(diff: &str) -> BTreeMap<String, BTreeSet<u32>> {
 fn test_concept(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<String> {
     let name = name.split('[').next().unwrap_or(name).trim();
     if let Some((path, rest)) = name.split_once("::") {
-        let module = g.modules.get(path)?;
-        let id = format!("{module}.{}", rest.replace("::", "."));
-        return g.concepts.contains_key(&id).then_some(id);
+        if let Some(module) = g.modules.get(path) {
+            let id = format!("{module}.{}", rest.replace("::", "."));
+            return g.concepts.contains_key(&id).then_some(id);
+        }
+        // Rust's test harness: `module::path::test`, relative to its crate.
+        let suffix = format!(".{}", name.replace("::", "."));
+        let mut found: Vec<&String> = g
+            .concepts
+            .keys()
+            .filter(|k| k.ends_with(&suffix) && g.is_test(k))
+            .collect();
+        found.sort_by_key(|k| (!test_files.contains(&g.concepts[*k].file), k.len()));
+        return found.first().map(|s| s.to_string());
     }
     if let Some((test, owner)) = name.split_once(" (") {
         let owner = owner.trim_end_matches(')');

@@ -6,6 +6,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift` reads Rust and C as well as Python: Cargo packages and targets
+  (`[lib]`, `[[bin]]`, `src/bin`), `use` trees, paths in bodies, `impl`
+  methods, `#[test]` and macro-written tests, doc comments; C functions,
+  types, globals, macros, both branches of `#if`, and one global namespace.
+  Tests that can only run a binary depend on its `main`. Build outputs are
+  skipped at the root only. `qed-bench swe` reads Multi-SWE-bench rows
+  (`--lang rust|c`); `scripts/multi-swe-ceiling.sh`. Held-out results: a
+  gold file in the top 5 for 82% of Rust tasks and 69% of C tasks
+  (`docs/benchmarks/swe-ceiling.md`).
+- The guide shows how an operation defined in code becomes a port, by a
+  patch giving it a contract.
 - The structure level in the language: `Model Orders, version 1, uses
   Catalog and the library Stripe.` (a model is one module of an assembly of
   loosely coupled models); `A Basket is defined in code.`, `Operation place

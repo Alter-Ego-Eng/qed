@@ -1,4 +1,4 @@
-# The deterministic ceiling on SWE-bench Verified
+# The deterministic ceiling on SWE-bench Verified and Multi-SWE-bench
 
 First results 2026-12-08, second round 2026-12-09 (roadmap step 19). The question: what does qed's
 structure lift (`qed lift`, no LLM) contribute to an agent fixing issues in
@@ -118,10 +118,71 @@ the rules do not just fit the tuning tasks. The fixture rule helps little:
 the suites that are out of reach (pytest, Sphinx, pylint) drive the code
 through test projects and subprocesses, not through fixtures.
 
+## Multi-SWE-bench: Rust and C, 2026-12-09
+
+The same protocol on the Rust and C tasks of Multi-SWE-bench (ByteDance
+Seed, 2025): 239 Rust tasks in 10 repositories, 128 C tasks in 3, none
+skipped, the same FNV-1a split. A row's `fix_patch` is the gold patch, its
+resolved issues the problem statement, the keys of `f2p_tests` and
+`p2p_tests` the tests (`qed-bench swe … --lang rust|c`,
+`scripts/multi-swe-ceiling.sh`). Results:
+`results/multi-swe-ceiling-rust.json`, `results/multi-swe-ceiling-c.json`.
+
+| Held-out split | Rust (186 tasks) | C (99 tasks, 89 with C gold files) | Python, Verified (404) |
+| --- | --- | --- | --- |
+| A gold file first / top 5 / top 10 | 50% / 82% / 89% | 40% / 69% / 81% | 49% / 78% / 86% |
+| All gold files in the top 10 | 51% | 47% | 78% |
+| FAIL_TO_PASS tests reached (mapped) | 27% | not mapped | 78% |
+| Share of tests selected (median) | 12% | – | 8% |
+| Gold files / outline / changed concepts (median tokens) | 18,301 / 1,759 / 1,541 | 15,036 / 1,128 / 1,285 | 8,518 / 1,132 / 589 |
+| Lift time (median) | 68 ms | 108 ms | 875 ms |
+
+The development fifth: Rust 38% / 64% / 79%, 31% of FAIL_TO_PASS reached;
+C 33% / 50% / 63%.
+
+| Repository | Tasks | First gold file in the top 5 | FAIL_TO_PASS reached | Tests selected (median) | Lift (ms) |
+| --- | --- | --- | --- | --- | --- |
+| BurntSushi/ripgrep | 14 | 7 / 14 | 7 / 13 | 17% | 53 |
+| clap-rs/clap | 132 | 65 / 132 | 98 / 396 | 29% | 68 |
+| nushell/nushell | 14 | 1 / 14 | 0 / 20 | 0% | 473 |
+| rayon-rs/rayon | 2 | 2 / 2 | – | – | 68 |
+| serde-rs/serde | 2 | 0 / 2 | – | – | 62 |
+| sharkdp/bat | 10 | 4 / 10 | 5 / 17 | 7% | 21 |
+| sharkdp/fd | 14 | 3 / 14 | 16 / 16 | 73% | 6 |
+| tokio-rs/bytes | 5 | 5 / 5 | 1 / 2 | 81% | 12 |
+| tokio-rs/tokio | 25 | 15 / 25 | – | – | 192 |
+| tokio-rs/tracing | 21 | 14 / 21 | 2 / 3 | 6% | 71 |
+| facebook/zstd | 29 | 22 / 29 | – | – | 145 |
+| jqlang/jq | 17 | 10 / 14 | – | – | 49 |
+| ponylang/ponyc | 82 | 21 / 70 | – | – | 106 |
+
+**Reading.**
+- **Localisation carries over.** A token scan of Rust or C ranks files as
+  well as the Python scan, without a compiler, a build or an index. Rust
+  ranks a little better than Python at the top 5; doc comments and module
+  paths (`parse::errors`) naming what an issue talks about may explain it,
+  untested.
+- **Impact in Rust is limited by what a scan cannot follow.** Method calls
+  through `.` on a value (`app.subcommand(…)`) need types; macros that run
+  the binary (nushell's `nu!`) need expansion. Three rules taken from what
+  Cargo and Rust mean, not from the tasks, raised the share reached on the
+  held-out split from 7% to 27%: tests of a crate without a library run its binary, and so depend
+  on `main` (fd: 16 of 16); `Type::new(…)` also depends on `Type`; tests
+  written as macro calls (`rgtest!(name, …)`) are tests. Moving the build
+  outputs (`build/`, `dist/`, `target/`) to a root-only skip also restored
+  clap's `src/build/` module.
+- **C tests are not code the lift reads.** jq's tests are jq scripts run by a
+  shell, zstd's are shell and Python, ponyc's are C++ (googletest). Mapping
+  them needs a C++ lifter and test runners by name; the ranking does not.
+- **SWE-bench Verified did not move** with the new skip rule: the same
+  binary gives the second round's numbers to the decimal.
+
 ## Next
 
 - **Impact:** dependencies named in strings (Django settings, Sphinx
   extensions, entry points), and the selected tests ranked by distance, so
   that an agent runs the nearest ones first.
-- **Other languages:** a structure lifter for C and Rust, then
-  Multi-SWE-bench (step 19b).
+- **Other languages:** C++ (and googletest names), then Go, Java and
+  TypeScript for the rest of Multi-SWE-bench (step 19b).
+- **Rust impact:** method calls resolved by the receiver's declared type
+  where a `let x: T` or a parameter names it.
