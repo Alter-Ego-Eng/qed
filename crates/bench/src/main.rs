@@ -247,7 +247,7 @@ fn main() {
                   qed-bench faults [--seed N] [--per N] [--out FILE]\n       \
                   qed-bench gate [--qed PATH] [--out FILE]\n       \
                   qed-bench speed [--qed PATH] [--runs N] [--out FILE] [--markdown]\n       \
-                  qed-bench swe TASKS.jsonl --repos DIR [--only REPO] [--limit N] --out FILE"
+                  qed-bench swe TASKS.jsonl --repos DIR [--split dev|test] [--only REPO] [--limit N] --out FILE"
                 .into(),
         ),
     };

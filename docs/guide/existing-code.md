@@ -46,11 +46,17 @@ qed lift DIR --rank ISSUE.txt [--top N]
   - A static scan cannot tell which method a call on an object reaches, so a
     reached method also reaches its class, and the users of the class are
     reached in turn.
+  - A test that takes a parameter named after a pytest fixture depends on
+    that fixture. The fixture is looked up in the test's module, then in
+    `conftest.py` files up the tree, then by its name anywhere.
   - `--depth` limits the number of steps.
 - `--rank` ranks the source files against a text such as an issue:
   - Okapi BM25 over the words of each file's names, docstrings and path, with
     identifiers split into their parts;
-  - a bonus for identifiers that the text names exactly;
+  - bonuses for a file path the text names (a traceback line), for a
+    qualified name that ends one of the file's concepts
+    (`QuerySet.bulk_create`), and for the identifiers the file declares,
+    weighted by how rare they are;
   - test files left out.
 
 Together, these let qed sit between an agent and a large codebase. The agent

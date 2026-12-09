@@ -2,17 +2,48 @@
 //!
 //! Okapi BM25 over the words of each source file's concepts (identifiers
 //! split at underscores and case changes, signatures, first docstring
-//! paragraphs, the path), plus a bonus for identifiers the text names
-//! exactly (`QuerySet.bulk_create`, `bulk_create`). Fixed parameters, no
-//! learning: the same graph and text always give the same ranking.
+//! paragraphs, the path), plus bonuses for what the text names exactly:
+//! a file path (as in a traceback), a qualified name that ends a concept's
+//! (`QuerySet.bulk_create`, `django.db.models.Q`), and identifiers the file
+//! declares, weighted by how rare they are. Fixed parameters, no learning:
+//! the same graph and text always give the same ranking.
 
 use crate::Graph;
 use std::collections::{BTreeMap, BTreeSet};
 
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
-/// Added per identifier of the file that the text names exactly.
-const EXACT: f64 = 2.0;
+/// Added per identifier of the file that the text names exactly, times
+/// the identifier's rarity across files.
+const EXACT: f64 = 1.0;
+/// Added when the text names the file's path (a traceback line).
+const PATH: f64 = 10.0;
+/// Added per qualified name (two parts or more) of the text that ends the
+/// name of one of the file's concepts.
+const QUALIFIED: f64 = 6.0;
+
+/// File paths a text names (`django/db/models/query.py`), without a leading
+/// directory outside the codebase.
+fn paths(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !(c.is_alphanumeric() || "_/.-".contains(c)))
+        .filter(|w| w.ends_with(".py") && w.len() > 3)
+        .map(|w| w.trim_start_matches(['.', '/']).to_string())
+        .collect()
+}
+
+/// Qualified names a text names: two parts or more, joined by dots.
+fn qualified(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+        .map(|w| w.trim_matches('.'))
+        .filter(|w| {
+            w.contains('.')
+                && !w.ends_with(".py")
+                && w.split('.')
+                    .all(|p| !p.is_empty() && !p.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        })
+        .map(String::from)
+        .collect()
+}
 
 /// Lowercase words of a text, identifiers split into their parts.
 pub fn words(text: &str) -> Vec<String> {
@@ -110,6 +141,14 @@ pub fn rank(g: &Graph, text: &str) -> Vec<(String, f64)> {
     }
     let query: BTreeSet<String> = words(text).into_iter().collect();
     let named = identifiers(text);
+    let named_paths = paths(text);
+    let named_qualified = qualified(text);
+    let mut name_df: BTreeMap<&str, u32> = BTreeMap::new();
+    for (_, _, names) in docs.values() {
+        for nm in names {
+            *name_df.entry(nm.as_str()).or_insert(0) += 1;
+        }
+    }
     let mut scores: Vec<(String, f64)> = docs
         .iter()
         .map(|(file, (tf, len, names))| {
@@ -122,7 +161,24 @@ pub fn rank(g: &Graph, text: &str) -> Vec<(String, f64)> {
                 let f = f as f64;
                 s += idf * f * (K1 + 1.0) / (f + K1 * (1.0 - B + B * *len as f64 / avg.max(1.0)));
             }
-            s += EXACT * named.iter().filter(|i| names.contains(*i)).count() as f64;
+            for i in named.iter().filter(|i| names.contains(*i)) {
+                let d = name_df.get(i.as_str()).copied().unwrap_or(1) as f64;
+                s += EXACT * (1.0 + n / d).ln();
+            }
+            if named_paths
+                .iter()
+                .any(|p| file.ends_with(p.as_str()) || p.ends_with(file.as_str()))
+            {
+                s += PATH;
+            }
+            for q in &named_qualified {
+                let suffix = format!(".{q}");
+                if g.in_file(file)
+                    .any(|c| c.id == *q || c.id.ends_with(&suffix))
+                {
+                    s += QUALIFIED;
+                }
+            }
             (file.clone(), s)
         })
         .collect();
@@ -141,5 +197,12 @@ mod tests {
             ["query", "set", "bulk", "create", "fails"]
         );
         assert!(identifiers("Calling QuerySet.bulk_create() with x").contains("bulk_create"));
+        let tb =
+            "File \"/usr/lib/python3/site-packages/django/db/models/query.py\", line 3, in get";
+        assert!(paths(tb).contains("usr/lib/python3/site-packages/django/db/models/query.py"));
+        assert_eq!(
+            qualified("see django.db.models.Q and v1.2 or x."),
+            ["django.db.models.Q".to_string()].into()
+        );
     }
 }

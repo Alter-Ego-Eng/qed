@@ -46,7 +46,10 @@ well-known public benchmarks, in the role it can honestly claim in each:
 | Benchmark | qed's role | What is compared |
 | --- | --- | --- |
 | SWE-bench Verified; Multi-SWE-bench (C, Rust, Java); a contamination-resistant variant (SWE-bench Pro, SWE-rebench) | the medium between an agent and the codebase: concept map, localisation, impact, tests to run | the same agent and LLM with and without qed's tools: resolve rate, tokens and cost per task |
-| VerilogEval, RTLLM | the generator: the LLM writes a small model, the gate checks it, the Verilog cartridge writes the RTL | RTL written directly by the same LLM: pass rate, repair rounds, tokens, area |
+| Multi-SWE-bench (C, C++, Rust, Java, Go, TypeScript, JavaScript); SWE-bench Multilingual; SWE-PolyBench | the medium, with a structure lifter per language (C and Rust first) | as above, per language |
+| Localisation benchmarks (Loc-Bench) | the ranking alone | file and function recall at k against published localisers |
+| Defects4J | deterministic repair templates | bugs fixed with no LLM, against template-based repair (PAR, TBar) |
+| VerilogEval, RTLLM, CVDP | the generator: the LLM writes a small model, the gate checks it, the Verilog cartridge writes the RTL | RTL written directly by the same LLM: pass rate, repair rounds, tokens, area |
 
 ### The deterministic ceiling, before any LLM run
 

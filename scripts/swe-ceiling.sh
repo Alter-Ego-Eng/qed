@@ -3,7 +3,7 @@
 # qed's structure lift contributes, measured with no LLM. Heavy (clones about
 # a dozen repositories): run on `aec` or in CI, never on a laptop.
 #
-#   scripts/swe-ceiling.sh [WORKDIR]     (default: ./.swe)
+#   scripts/swe-ceiling.sh [WORKDIR [--split dev|test]]     (default: ./.swe, all tasks)
 #
 # QED_BENCH=PATH uses a prebuilt qed-bench (for a machine without Rust).
 #
@@ -11,6 +11,8 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${1:-$root/.swe}
+shift || true
+out=docs/benchmarks/results/swe-ceiling${1:+-${2:-}}.json
 mkdir -p "$work/repos"
 tasks=$work/verified.jsonl
 
@@ -51,4 +53,4 @@ if [ -z "$bench" ]; then
   bench=target/release/qed-bench
 fi
 mkdir -p docs/benchmarks/results
-"$bench" swe "$tasks" --repos "$work/repos" --out docs/benchmarks/results/swe-ceiling.json
+"$bench" swe "$tasks" --repos "$work/repos" "$@" --out "$out"

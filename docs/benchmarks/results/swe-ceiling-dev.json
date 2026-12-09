@@ -1,0 +1,5601 @@
+{
+  "summary": [
+    {
+      "all_top10": 0.7395833333333334,
+      "f2p_mapped": 0.8789473684210526,
+      "impact": [
+        [
+          "1",
+          0.2874251497005988,
+          0.10615181324328292,
+          0.0004
+        ],
+        [
+          "2",
+          0.5029940119760479,
+          0.3614006753780649,
+          0.0034
+        ],
+        [
+          "3",
+          0.7125748502994012,
+          0.5759066216414623,
+          0.0109
+        ],
+        [
+          "all",
+          0.844311377245509,
+          0.8144178534723242,
+          0.2631
+        ]
+      ],
+      "median_lift_ms": 842,
+      "median_tokens_changed": 740,
+      "median_tokens_gold_files": 8761,
+      "median_tokens_outline": 1269,
+      "skipped": 0,
+      "split": "dev",
+      "tasks": 96,
+      "top1": 0.5104166666666666,
+      "top10": 0.84375,
+      "top5": 0.7708333333333334
+    },
+    {
+      "all_top10": 0.0,
+      "f2p_mapped": 0.0,
+      "impact": [
+        [
+          "1",
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          "2",
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          "3",
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          "all",
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "median_lift_ms": 0,
+      "median_tokens_changed": 0,
+      "median_tokens_gold_files": 0,
+      "median_tokens_outline": 0,
+      "skipped": 0,
+      "split": "test",
+      "tasks": 0,
+      "top1": 0.0,
+      "top10": 0.0,
+      "top5": 0.0
+    },
+    {
+      "all_top10": 0.7395833333333334,
+      "f2p_mapped": 0.8789473684210526,
+      "impact": [
+        [
+          "1",
+          0.2874251497005988,
+          0.10615181324328292,
+          0.0004
+        ],
+        [
+          "2",
+          0.5029940119760479,
+          0.3614006753780649,
+          0.0034
+        ],
+        [
+          "3",
+          0.7125748502994012,
+          0.5759066216414623,
+          0.0109
+        ],
+        [
+          "all",
+          0.844311377245509,
+          0.8144178534723242,
+          0.2631
+        ]
+      ],
+      "median_lift_ms": 842,
+      "median_tokens_changed": 740,
+      "median_tokens_gold_files": 8761,
+      "median_tokens_outline": 1269,
+      "skipped": 0,
+      "split": "all",
+      "tasks": 96,
+      "top1": 0.5104166666666666,
+      "top10": 0.84375,
+      "top5": 0.7708333333333334
+    }
+  ],
+  "tasks": [
+    {
+      "changed": [
+        "astropy.modeling.separable._cstack"
+      ],
+      "concepts": 22831,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 908,
+      "gold_files": [
+        "astropy/modeling/separable.py"
+      ],
+      "id": "astropy__astropy-12907",
+      "impact": [
+        {
+          "concepts": 4,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 1
+        },
+        {
+          "concepts": 5,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 1
+        },
+        {
+          "concepts": 7,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 1
+        },
+        {
+          "concepts": 11,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 10,
+          "tests": 5
+        }
+      ],
+      "lift_ms": 605,
+      "p2p": 13,
+      "p2p_mapped": 13,
+      "ranks": [
+        1
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 7195,
+      "tokens_changed": 202,
+      "tokens_gold_files": 2470,
+      "tokens_outline": 257
+    },
+    {
+      "changed": [
+        "astropy.io.ascii.rst.RST",
+        "astropy.io.ascii.rst.RST.__init__",
+        "astropy.io.ascii.rst.RST.write",
+        "astropy.io.ascii.rst.SimpleRSTData.start_line"
+      ],
+      "concepts": 23304,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 929,
+      "gold_files": [
+        "astropy/io/ascii/rst.py"
+      ],
+      "id": "astropy__astropy-14182",
+      "impact": [
+        {
+          "concepts": 18,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 9,
+          "tests": 9
+        },
+        {
+          "concepts": 19,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 9,
+          "tests": 9
+        },
+        {
+          "concepts": 20,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 9,
+          "tests": 9
+        },
+        {
+          "concepts": 1627,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 9,
+          "tests": 1190
+        }
+      ],
+      "lift_ms": 591,
+      "p2p": 9,
+      "p2p_mapped": 9,
+      "ranks": [
+        3
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 7417,
+      "tokens_changed": 285,
+      "tokens_gold_files": 413,
+      "tokens_outline": 149
+    },
+    {
+      "changed": [
+        "astropy.io.fits.connect.is_fits"
+      ],
+      "concepts": 23444,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 939,
+      "gold_files": [
+        "astropy/io/fits/connect.py"
+      ],
+      "id": "astropy__astropy-14309",
+      "impact": [
+        {
+          "concepts": 4,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        }
+      ],
+      "lift_ms": 602,
+      "p2p": 141,
+      "p2p_mapped": 141,
+      "ranks": [
+        21
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 7467,
+      "tokens_changed": 189,
+      "tokens_gold_files": 4190,
+      "tokens_outline": 226
+    },
+    {
+      "changed": [
+        "astropy.nddata.mixins.ndarithmetic.NDArithmeticMixin._arithmetic_mask"
+      ],
+      "concepts": 23038,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 897,
+      "gold_files": [
+        "astropy/nddata/mixins/ndarithmetic.py"
+      ],
+      "id": "astropy__astropy-14995",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 38,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 16
+        },
+        {
+          "concepts": 101,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 179,
+          "tests": 70
+        },
+        {
+          "concepts": 132,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 179,
+          "tests": 101
+        }
+      ],
+      "lift_ms": 603,
+      "p2p": 179,
+      "p2p_mapped": 179,
+      "ranks": [
+        6
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 7534,
+      "tokens_changed": 404,
+      "tokens_gold_files": 7281,
+      "tokens_outline": 386
+    },
+    {
+      "changed": [
+        "astropy.units.core.UnitBase.__eq__",
+        "astropy.units.core.UnrecognizedUnit",
+        "astropy.units.core.UnrecognizedUnit.__eq__"
+      ],
+      "concepts": 16315,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 719,
+      "gold_files": [
+        "astropy/units/core.py"
+      ],
+      "id": "astropy__astropy-7606",
+      "impact": [
+        {
+          "concepts": 58,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 10
+        },
+        {
+          "concepts": 680,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 79,
+          "tests": 220
+        },
+        {
+          "concepts": 3103,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 140,
+          "tests": 1475
+        },
+        {
+          "concepts": 7059,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 142,
+          "tests": 3577
+        }
+      ],
+      "lift_ms": 390,
+      "p2p": 241,
+      "p2p_mapped": 241,
+      "ranks": [
+        1
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 4345,
+      "tokens_changed": 642,
+      "tokens_gold_files": 19458,
+      "tokens_outline": 2699
+    },
+    {
+      "changed": [
+        "astropy.units.quantity.Quantity",
+        "astropy.units.quantity.Quantity.__new__"
+      ],
+      "concepts": 17458,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 786,
+      "gold_files": [
+        "astropy/units/quantity.py"
+      ],
+      "id": "astropy__astropy-8872",
+      "impact": [
+        {
+          "concepts": 504,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 48,
+          "tests": 195
+        },
+        {
+          "concepts": 2260,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 58,
+          "tests": 1016
+        },
+        {
+          "concepts": 4464,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 58,
+          "tests": 2178
+        },
+        {
+          "concepts": 7649,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 79,
+          "tests": 3919
+        }
+      ],
+      "lift_ms": 426,
+      "p2p": 80,
+      "p2p_mapped": 80,
+      "ranks": [
+        2
+      ],
+      "repo": "astropy/astropy",
+      "split": "dev",
+      "tests_total": 4724,
+      "tokens_changed": 15315,
+      "tokens_gold_files": 16594,
+      "tokens_outline": 2168
+    },
+    {
+      "changed": [
+        "django.conf.global_settings",
+        "django.conf.global_settings.FILE_UPLOAD_PERMISSIONS"
+      ],
+      "concepts": 46457,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2534,
+      "gold_files": [
+        "django/conf/global_settings.py"
+      ],
+      "id": "django__django-10914",
+      "impact": [
+        {
+          "concepts": 8,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 23,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 9
+        },
+        {
+          "concepts": 768,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 168
+        },
+        {
+          "concepts": 27695,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 58,
+          "tests": 10424
+        }
+      ],
+      "lift_ms": 820,
+      "p2p": 98,
+      "p2p_mapped": 96,
+      "ranks": [
+        5
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12048,
+      "tokens_changed": 8,
+      "tokens_gold_files": 5484,
+      "tokens_outline": 909
+    },
+    {
+      "changed": [
+        "django.contrib.contenttypes.management.RenameContentType._rename"
+      ],
+      "concepts": 46999,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2548,
+      "gold_files": [
+        "django/contrib/contenttypes/management/__init__.py"
+      ],
+      "id": "django__django-11066",
+      "impact": [
+        {
+          "concepts": 8,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 13,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 13,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 13,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        }
+      ],
+      "lift_ms": 825,
+      "p2p": 3,
+      "p2p_mapped": 3,
+      "ranks": [
+        2
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12232,
+      "tokens_changed": 284,
+      "tokens_gold_files": 1215,
+      "tokens_outline": 186
+    },
+    {
+      "changed": [
+        "django.db.models.deletion",
+        "django.db.models.deletion.Collector",
+        "django.db.models.deletion.Collector.can_fast_delete",
+        "django.db.models.deletion.Collector.collect"
+      ],
+      "concepts": 46758,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2545,
+      "gold_files": [
+        "django/db/models/deletion.py"
+      ],
+      "id": "django__django-11087",
+      "impact": [
+        {
+          "concepts": 13,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 1
+        },
+        {
+          "concepts": 1892,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 22
+        },
+        {
+          "concepts": 8957,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 39,
+          "tests": 3788
+        },
+        {
+          "concepts": 14915,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 41,
+          "tests": 7040
+        }
+      ],
+      "lift_ms": 819,
+      "p2p": 41,
+      "p2p_mapped": 41,
+      "ranks": [
+        5
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12153,
+      "tokens_changed": 4214,
+      "tokens_gold_files": 3508,
+      "tokens_outline": 488
+    },
+    {
+      "changed": [
+        "django.contrib.auth.validators.ASCIIUsernameValidator.message",
+        "django.contrib.auth.validators.ASCIIUsernameValidator.regex",
+        "django.contrib.auth.validators.UnicodeUsernameValidator.message",
+        "django.contrib.auth.validators.UnicodeUsernameValidator.regex"
+      ],
+      "concepts": 46690,
+      "f2p": 3,
+      "f2p_mapped": 3,
+      "files": 2548,
+      "gold_files": [
+        "django/contrib/auth/validators.py"
+      ],
+      "id": "django__django-11099",
+      "impact": [
+        {
+          "concepts": 23,
+          "depth": 1,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 4
+        },
+        {
+          "concepts": 31,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 5
+        },
+        {
+          "concepts": 170,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 47
+        },
+        {
+          "concepts": 508,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 244
+        }
+      ],
+      "lift_ms": 815,
+      "p2p": 19,
+      "p2p_mapped": 19,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12121,
+      "tokens_changed": 86,
+      "tokens_gold_files": 172,
+      "tokens_outline": 67
+    },
+    {
+      "changed": [
+        "django.db.backends.mysql.operations.DatabaseOperations._convert_field_to_tz",
+        "django.db.backends.oracle.operations.DatabaseOperations",
+        "django.db.backends.oracle.operations.DatabaseOperations._convert_field_to_tz",
+        "django.db.backends.sqlite3.base.DatabaseWrapper.get_new_connection",
+        "django.db.backends.sqlite3.base._sqlite_datetime_cast_date",
+        "django.db.backends.sqlite3.base._sqlite_datetime_cast_time",
+        "django.db.backends.sqlite3.base._sqlite_datetime_extract",
+        "django.db.backends.sqlite3.base._sqlite_datetime_parse",
+        "django.db.backends.sqlite3.base._sqlite_datetime_trunc",
+        "django.db.backends.sqlite3.operations.DatabaseOperations",
+        "django.db.backends.sqlite3.operations.DatabaseOperations._convert_tzname_to_sql",
+        "django.db.backends.sqlite3.operations.DatabaseOperations.datetime_cast_date_sql",
+        "django.db.backends.sqlite3.operations.DatabaseOperations.datetime_cast_time_sql",
+        "django.db.backends.sqlite3.operations.DatabaseOperations.datetime_extract_sql",
+        "django.db.backends.sqlite3.operations.DatabaseOperations.datetime_trunc_sql"
+      ],
+      "concepts": 46733,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2545,
+      "gold_files": [
+        "django/db/backends/mysql/operations.py",
+        "django/db/backends/oracle/operations.py",
+        "django/db/backends/sqlite3/base.py",
+        "django/db/backends/sqlite3/operations.py"
+      ],
+      "id": "django__django-11138",
+      "impact": [
+        {
+          "concepts": 41,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 46,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 46,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 46,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        }
+      ],
+      "lift_ms": 823,
+      "p2p": 73,
+      "p2p_mapped": 73,
+      "ranks": [
+        5,
+        16,
+        38,
+        7
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12149,
+      "tokens_changed": 11428,
+      "tokens_gold_files": 18998,
+      "tokens_outline": 2881
+    },
+    {
+      "changed": [
+        "django.contrib.admin.options.InlineModelAdmin",
+        "django.contrib.admin.options.InlineModelAdmin.has_add_permission",
+        "django.contrib.admin.options.InlineModelAdmin.has_change_permission",
+        "django.contrib.admin.options.InlineModelAdmin.has_delete_permission",
+        "django.contrib.admin.options.InlineModelAdmin.has_view_permission"
+      ],
+      "concepts": 46726,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2545,
+      "gold_files": [
+        "django/contrib/admin/options.py"
+      ],
+      "id": "django__django-11149",
+      "impact": [
+        {
+          "concepts": 28,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 131,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 6
+        },
+        {
+          "concepts": 631,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 50
+        },
+        {
+          "concepts": 1114,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 377
+        }
+      ],
+      "lift_ms": 823,
+      "p2p": 46,
+      "p2p_mapped": 36,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12144,
+      "tokens_changed": 2806,
+      "tokens_gold_files": 22891,
+      "tokens_outline": 3617
+    },
+    {
+      "changed": [
+        "django.core.management.base.BaseCommand",
+        "django.core.management.base.BaseCommand.base_stealth_options",
+        "django.core.management.base.BaseCommand.create_parser",
+        "django.core.management.base.BaseCommand.execute",
+        "django.core.management.base.DjangoHelpFormatter.show_last"
+      ],
+      "concepts": 46789,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2547,
+      "gold_files": [
+        "django/core/management/base.py"
+      ],
+      "id": "django__django-11292",
+      "impact": [
+        {
+          "concepts": 70,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 7
+        },
+        {
+          "concepts": 561,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 19,
+          "tests": 378
+        },
+        {
+          "concepts": 1360,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 19,
+          "tests": 462
+        },
+        {
+          "concepts": 1545,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 19,
+          "tests": 497
+        }
+      ],
+      "lift_ms": 815,
+      "p2p": 31,
+      "p2p_mapped": 28,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12166,
+      "tokens_changed": 4368,
+      "tokens_gold_files": 5309,
+      "tokens_outline": 1185
+    },
+    {
+      "changed": [
+        "django.contrib.admin.filters.RelatedFieldListFilter.field_choices",
+        "django.contrib.admin.filters.RelatedOnlyFieldListFilter.field_choices",
+        "django.db.models.fields.Field.get_choices",
+        "django.db.models.fields.reverse_related.ForeignObjectRel.get_choices"
+      ],
+      "concepts": 47454,
+      "f2p": 6,
+      "f2p_mapped": 3,
+      "files": 2568,
+      "gold_files": [
+        "django/contrib/admin/filters.py",
+        "django/db/models/fields/__init__.py",
+        "django/db/models/fields/reverse_related.py"
+      ],
+      "id": "django__django-11400",
+      "impact": [
+        {
+          "concepts": 105,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 10
+        },
+        {
+          "concepts": 5288,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 10,
+          "tests": 522
+        },
+        {
+          "concepts": 14260,
+          "depth": 3,
+          "f2p_found": 3,
+          "p2p_found": 41,
+          "tests": 4588
+        },
+        {
+          "concepts": 20787,
+          "depth": null,
+          "f2p_found": 3,
+          "p2p_found": 43,
+          "tests": 7924
+        }
+      ],
+      "lift_ms": 830,
+      "p2p": 58,
+      "p2p_mapped": 49,
+      "ranks": [
+        1,
+        9,
+        12
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12349,
+      "tokens_changed": 554,
+      "tokens_gold_files": 28375,
+      "tokens_outline": 5503
+    },
+    {
+      "changed": [
+        "django.db.models.fields.AutoFieldMixin",
+        "django.db.models.fields.AutoFieldMixin.get_prep_value",
+        "django.db.models.fields.related_lookups.RelatedLookupMixin.get_prep_lookup",
+        "django.db.models.sql.query.Query.split_exclude"
+      ],
+      "concepts": 47573,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2570,
+      "gold_files": [
+        "django/db/models/fields/__init__.py",
+        "django/db/models/fields/related_lookups.py",
+        "django/db/models/sql/query.py"
+      ],
+      "id": "django__django-11734",
+      "impact": [
+        {
+          "concepts": 58,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 10
+        },
+        {
+          "concepts": 727,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 168
+        },
+        {
+          "concepts": 2950,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 411
+        },
+        {
+          "concepts": 20831,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 266,
+          "tests": 7961
+        }
+      ],
+      "lift_ms": 828,
+      "p2p": 275,
+      "p2p_mapped": 271,
+      "ranks": [
+        10,
+        251,
+        4
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12392,
+      "tokens_changed": 1571,
+      "tokens_gold_files": 49663,
+      "tokens_outline": 7672
+    },
+    {
+      "changed": [
+        "django.db.migrations.autodetector.MigrationAutodetector.generate_altered_fields"
+      ],
+      "concepts": 47576,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2570,
+      "gold_files": [
+        "django/db/migrations/autodetector.py"
+      ],
+      "id": "django__django-11740",
+      "impact": [
+        {
+          "concepts": 16,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 4,
+          "tests": 6
+        },
+        {
+          "concepts": 123,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 71,
+          "tests": 112
+        },
+        {
+          "concepts": 123,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 71,
+          "tests": 112
+        },
+        {
+          "concepts": 123,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 71,
+          "tests": 112
+        }
+      ],
+      "lift_ms": 829,
+      "p2p": 109,
+      "p2p_mapped": 72,
+      "ranks": [
+        5
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12394,
+      "tokens_changed": 1122,
+      "tokens_gold_files": 15978,
+      "tokens_outline": 1502
+    },
+    {
+      "changed": [
+        "django.db.backends.ddl_references.Columns.__str__",
+        "django.db.backends.ddl_references.Columns.__str__.col_str",
+        "django.db.backends.ddl_references.IndexColumns.__str__.col_str"
+      ],
+      "concepts": 47991,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2578,
+      "gold_files": [
+        "django/db/backends/ddl_references.py"
+      ],
+      "id": "django__django-12039",
+      "impact": [
+        {
+          "concepts": 16,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 32,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 53,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 3
+        },
+        {
+          "concepts": 71,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 4
+        }
+      ],
+      "lift_ms": 849,
+      "p2p": 11,
+      "p2p_mapped": 11,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12534,
+      "tokens_changed": 225,
+      "tokens_gold_files": 1627,
+      "tokens_outline": 631
+    },
+    {
+      "changed": [
+        "django.conf.global_settings.SECURE_REFERRER_POLICY",
+        "django.conf.global_settings.SECURE_SSL_HOST"
+      ],
+      "concepts": 48459,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2593,
+      "gold_files": [
+        "django/conf/global_settings.py"
+      ],
+      "id": "django__django-12419",
+      "impact": [
+        {
+          "concepts": 12,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 31,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 12
+        },
+        {
+          "concepts": 784,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 186
+        },
+        {
+          "concepts": 28905,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 10987
+        }
+      ],
+      "lift_ms": 853,
+      "p2p": 0,
+      "p2p_mapped": 0,
+      "ranks": [
+        5
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12706,
+      "tokens_changed": 14,
+      "tokens_gold_files": 5551,
+      "tokens_outline": 950
+    },
+    {
+      "changed": [
+        "django.db.models.query.QuerySet.in_bulk"
+      ],
+      "concepts": 48983,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2611,
+      "gold_files": [
+        "django/db/models/query.py"
+      ],
+      "id": "django__django-12774",
+      "impact": [
+        {
+          "concepts": 29,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 4
+        },
+        {
+          "concepts": 54,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        },
+        {
+          "concepts": 518,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 45
+        },
+        {
+          "concepts": 7239,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 4,
+          "tests": 3392
+        }
+      ],
+      "lift_ms": 862,
+      "p2p": 41,
+      "p2p_mapped": 39,
+      "ranks": [
+        2
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12888,
+      "tokens_changed": 351,
+      "tokens_gold_files": 20598,
+      "tokens_outline": 3272
+    },
+    {
+      "changed": [
+        "django.db.models.base.Model._check_ordering"
+      ],
+      "concepts": 48913,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2611,
+      "gold_files": [
+        "django/db/models/base.py"
+      ],
+      "id": "django__django-12858",
+      "impact": [
+        {
+          "concepts": 1989,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 16
+        },
+        {
+          "concepts": 9509,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 72,
+          "tests": 4081
+        },
+        {
+          "concepts": 11727,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 72,
+          "tests": 5117
+        },
+        {
+          "concepts": 15746,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 72,
+          "tests": 7528
+        }
+      ],
+      "lift_ms": 867,
+      "p2p": 73,
+      "p2p_mapped": 73,
+      "ranks": [
+        4
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12911,
+      "tokens_changed": 905,
+      "tokens_gold_files": 20392,
+      "tokens_outline": 1530
+    },
+    {
+      "changed": [
+        "django.db.models.sql.compiler.SQLDeleteCompiler.single_alias"
+      ],
+      "concepts": 49204,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2618,
+      "gold_files": [
+        "django/db/models/sql/compiler.py"
+      ],
+      "id": "django__django-12965",
+      "impact": [
+        {
+          "concepts": 8,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 11,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 11,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 11,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        }
+      ],
+      "lift_ms": 871,
+      "p2p": 52,
+      "p2p_mapped": 52,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 12993,
+      "tokens_changed": 35,
+      "tokens_gold_files": 18199,
+      "tokens_outline": 1649
+    },
+    {
+      "changed": [
+        "django.db.models.sql.query.Query.check_filterable"
+      ],
+      "concepts": 49364,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2641,
+      "gold_files": [
+        "django/db/models/sql/query.py"
+      ],
+      "id": "django__django-13028",
+      "impact": [
+        {
+          "concepts": 49,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 16
+        },
+        {
+          "concepts": 484,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 148
+        },
+        {
+          "concepts": 2686,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 280
+        },
+        {
+          "concepts": 21777,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 267,
+          "tests": 8452
+        }
+      ],
+      "lift_ms": 872,
+      "p2p": 276,
+      "p2p_mapped": 272,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13051,
+      "tokens_changed": 125,
+      "tokens_gold_files": 26972,
+      "tokens_outline": 3355
+    },
+    {
+      "changed": [
+        "django.db.models.fields.related.ForeignKey.validate"
+      ],
+      "concepts": 49562,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2647,
+      "gold_files": [
+        "django/db/models/fields/related.py"
+      ],
+      "id": "django__django-13109",
+      "impact": [
+        {
+          "concepts": 1644,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 93
+        },
+        {
+          "concepts": 4981,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 24,
+          "tests": 2088
+        },
+        {
+          "concepts": 6524,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 45,
+          "tests": 2492
+        },
+        {
+          "concepts": 21916,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 146,
+          "tests": 8506
+        }
+      ],
+      "lift_ms": 879,
+      "p2p": 170,
+      "p2p_mapped": 160,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13128,
+      "tokens_changed": 227,
+      "tokens_gold_files": 17549,
+      "tokens_outline": 2238
+    },
+    {
+      "changed": [
+        "django.db.backends.base.operations.BaseDatabaseOperations",
+        "django.db.backends.base.operations.BaseDatabaseOperations.date_interval_sql",
+        "django.db.backends.mysql.operations",
+        "django.db.backends.mysql.operations.DatabaseOperations",
+        "django.db.backends.mysql.operations.DatabaseOperations.date_interval_sql",
+        "django.db.backends.sqlite3.operations",
+        "django.db.backends.sqlite3.operations.DatabaseOperations",
+        "django.db.backends.sqlite3.operations.DatabaseOperations.date_interval_sql",
+        "django.db.models.expressions",
+        "django.db.models.expressions.Combinable._combine",
+        "django.db.models.expressions.CombinedExpression.as_sql",
+        "django.db.models.expressions.DurationExpression.compile",
+        "django.db.models.expressions.DurationValue",
+        "django.db.models.expressions.DurationValue.as_sql"
+      ],
+      "concepts": 49584,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2647,
+      "gold_files": [
+        "django/db/backends/base/operations.py",
+        "django/db/backends/mysql/operations.py",
+        "django/db/backends/sqlite3/operations.py",
+        "django/db/models/expressions.py"
+      ],
+      "id": "django__django-13121",
+      "impact": [
+        {
+          "concepts": 65,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 5,
+          "tests": 5
+        },
+        {
+          "concepts": 520,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 85,
+          "tests": 311
+        },
+        {
+          "concepts": 1466,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 128,
+          "tests": 609
+        },
+        {
+          "concepts": 21945,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 141,
+          "tests": 8514
+        }
+      ],
+      "lift_ms": 877,
+      "p2p": 168,
+      "p2p_mapped": 168,
+      "ranks": [
+        3,
+        5,
+        4,
+        6
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13136,
+      "tokens_changed": 15090,
+      "tokens_gold_files": 26817,
+      "tokens_outline": 7319
+    },
+    {
+      "changed": [
+        "django.contrib.sessions.backends.base.SessionBase",
+        "django.contrib.sessions.backends.base.SessionBase._legacy_decode",
+        "django.contrib.sessions.backends.base.SessionBase.encode"
+      ],
+      "concepts": 49908,
+      "f2p": 9,
+      "f2p_mapped": 0,
+      "files": 2669,
+      "gold_files": [
+        "django/contrib/sessions/backends/base.py"
+      ],
+      "id": "django__django-13279",
+      "impact": [
+        {
+          "concepts": 15,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 38,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 66,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 10
+        },
+        {
+          "concepts": 101,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 12,
+          "tests": 34
+        }
+      ],
+      "lift_ms": 881,
+      "p2p": 346,
+      "p2p_mapped": 30,
+      "ranks": [
+        8
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13248,
+      "tokens_changed": 3301,
+      "tokens_gold_files": 3261,
+      "tokens_outline": 932
+    },
+    {
+      "changed": [
+        "django.db.models.functions.datetime.TruncDate.as_sql",
+        "django.db.models.functions.datetime.TruncTime.as_sql"
+      ],
+      "concepts": 50016,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2673,
+      "gold_files": [
+        "django/db/models/functions/datetime.py"
+      ],
+      "id": "django__django-13363",
+      "impact": [
+        {
+          "concepts": 12,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 5
+        },
+        {
+          "concepts": 12,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 5
+        },
+        {
+          "concepts": 12,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 5
+        },
+        {
+          "concepts": 12,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 5
+        }
+      ],
+      "lift_ms": 882,
+      "p2p": 76,
+      "p2p_mapped": 40,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13288,
+      "tokens_changed": 165,
+      "tokens_gold_files": 2899,
+      "tokens_outline": 623
+    },
+    {
+      "changed": [
+        "django.db.models.fields.Field",
+        "django.db.models.fields.Field.__eq__",
+        "django.db.models.fields.Field.__hash__",
+        "django.db.models.fields.Field.__lt__"
+      ],
+      "concepts": 50049,
+      "f2p": 1,
+      "f2p_mapped": 0,
+      "files": 2673,
+      "gold_files": [
+        "django/db/models/fields/__init__.py"
+      ],
+      "id": "django__django-13401",
+      "impact": [
+        {
+          "concepts": 71,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 8
+        },
+        {
+          "concepts": 4628,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 7,
+          "tests": 474
+        },
+        {
+          "concepts": 13905,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 16,
+          "tests": 4605
+        },
+        {
+          "concepts": 22195,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 17,
+          "tests": 8641
+        }
+      ],
+      "lift_ms": 882,
+      "p2p": 32,
+      "p2p_mapped": 25,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13304,
+      "tokens_changed": 8586,
+      "tokens_gold_files": 22129,
+      "tokens_outline": 4231
+    },
+    {
+      "changed": [
+        "django.views.debug",
+        "django.views.debug.ExceptionReporter.get_traceback_frames",
+        "django.views.debug.ExceptionReporter.get_traceback_frames.explicit_or_implicit_cause"
+      ],
+      "concepts": 50260,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2679,
+      "gold_files": [
+        "django/views/debug.py"
+      ],
+      "id": "django__django-13513",
+      "impact": [
+        {
+          "concepts": 43,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 33
+        },
+        {
+          "concepts": 46,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 33
+        },
+        {
+          "concepts": 47,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 33
+        },
+        {
+          "concepts": 51,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 33
+        }
+      ],
+      "lift_ms": 882,
+      "p2p": 83,
+      "p2p_mapped": 72,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13374,
+      "tokens_changed": 896,
+      "tokens_gold_files": 5474,
+      "tokens_outline": 823
+    },
+    {
+      "changed": [
+        "django.core.management.base.OutputWrapper",
+        "django.core.management.base.OutputWrapper.isatty"
+      ],
+      "concepts": 50257,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2679,
+      "gold_files": [
+        "django/core/management/base.py"
+      ],
+      "id": "django__django-13516",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 81,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 7
+        },
+        {
+          "concepts": 632,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 30,
+          "tests": 434
+        },
+        {
+          "concepts": 1700,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 30,
+          "tests": 575
+        }
+      ],
+      "lift_ms": 881,
+      "p2p": 43,
+      "p2p_mapped": 40,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13372,
+      "tokens_changed": 256,
+      "tokens_gold_files": 5645,
+      "tokens_outline": 1197
+    },
+    {
+      "changed": [
+        "django.contrib.auth.checks.check_user_model"
+      ],
+      "concepts": 50323,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2679,
+      "gold_files": [
+        "django/contrib/auth/checks.py"
+      ],
+      "id": "django__django-13568",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 5,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 5,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 5,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        }
+      ],
+      "lift_ms": 878,
+      "p2p": 13,
+      "p2p_mapped": 11,
+      "ranks": [
+        77
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13395,
+      "tokens_changed": 853,
+      "tokens_gold_files": 2035,
+      "tokens_outline": 35
+    },
+    {
+      "changed": [
+        "django.db.backends.sqlite3.base",
+        "django.db.backends.sqlite3.base.check_sqlite_version"
+      ],
+      "concepts": 50754,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2693,
+      "gold_files": [
+        "django/db/backends/sqlite3/base.py"
+      ],
+      "id": "django__django-13821",
+      "impact": [
+        {
+          "concepts": 4,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 4,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        }
+      ],
+      "lift_ms": 904,
+      "p2p": 14,
+      "p2p_mapped": 11,
+      "ranks": [
+        3
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13575,
+      "tokens_changed": 47,
+      "tokens_gold_files": 6524,
+      "tokens_outline": 840
+    },
+    {
+      "changed": [
+        "django.db.models.base.Model._prepare_related_fields_for_save"
+      ],
+      "concepts": 50827,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2684,
+      "gold_files": [
+        "django/db/models/base.py"
+      ],
+      "id": "django__django-13964",
+      "impact": [
+        {
+          "concepts": 2098,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 16
+        },
+        {
+          "concepts": 9949,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 31,
+          "tests": 4312
+        },
+        {
+          "concepts": 12360,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 31,
+          "tests": 5439
+        },
+        {
+          "concepts": 16505,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 31,
+          "tests": 7920
+        }
+      ],
+      "lift_ms": 901,
+      "p2p": 36,
+      "p2p_mapped": 35,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13588,
+      "tokens_changed": 506,
+      "tokens_gold_files": 22316,
+      "tokens_outline": 1564
+    },
+    {
+      "changed": [
+        "django.contrib.staticfiles.storage.HashedFilesMixin",
+        "django.contrib.staticfiles.storage.HashedFilesMixin._post_process",
+        "django.contrib.staticfiles.storage.HashedFilesMixin.post_process"
+      ],
+      "concepts": 51018,
+      "f2p": 1,
+      "f2p_mapped": 0,
+      "files": 2685,
+      "gold_files": [
+        "django/contrib/staticfiles/storage.py"
+      ],
+      "id": "django__django-14053",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 8,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 11,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 11,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        }
+      ],
+      "lift_ms": 910,
+      "p2p": 31,
+      "p2p_mapped": 15,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13642,
+      "tokens_changed": 4648,
+      "tokens_gold_files": 4405,
+      "tokens_outline": 500
+    },
+    {
+      "changed": [
+        "django.db.models.query_utils.Q.deconstruct"
+      ],
+      "concepts": 51121,
+      "f2p": 4,
+      "f2p_mapped": 4,
+      "files": 2686,
+      "gold_files": [
+        "django/db/models/query_utils.py"
+      ],
+      "id": "django__django-14140",
+      "impact": [
+        {
+          "concepts": 468,
+          "depth": 1,
+          "f2p_found": 4,
+          "p2p_found": 25,
+          "tests": 257
+        },
+        {
+          "concepts": 3584,
+          "depth": 2,
+          "f2p_found": 4,
+          "p2p_found": 47,
+          "tests": 624
+        },
+        {
+          "concepts": 11557,
+          "depth": 3,
+          "f2p_found": 4,
+          "p2p_found": 170,
+          "tests": 4718
+        },
+        {
+          "concepts": 22832,
+          "depth": null,
+          "f2p_found": 4,
+          "p2p_found": 186,
+          "tests": 8917
+        }
+      ],
+      "lift_ms": 925,
+      "p2p": 199,
+      "p2p_mapped": 188,
+      "ranks": [
+        87
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13697,
+      "tokens_changed": 172,
+      "tokens_gold_files": 2968,
+      "tokens_outline": 744
+    },
+    {
+      "changed": [
+        "django.urls.resolvers.ResolverMatch.__repr__"
+      ],
+      "concepts": 51224,
+      "f2p": 3,
+      "f2p_mapped": 3,
+      "files": 2688,
+      "gold_files": [
+        "django/urls/resolvers.py"
+      ],
+      "id": "django__django-14155",
+      "impact": [
+        {
+          "concepts": 9,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 1
+        },
+        {
+          "concepts": 21,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 4
+        },
+        {
+          "concepts": 43,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 5
+        },
+        {
+          "concepts": 6511,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 42,
+          "tests": 3198
+        }
+      ],
+      "lift_ms": 916,
+      "p2p": 89,
+      "p2p_mapped": 58,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13747,
+      "tokens_changed": 69,
+      "tokens_gold_files": 6974,
+      "tokens_outline": 762
+    },
+    {
+      "changed": [
+        "django.db.models.fields",
+        "django.db.models.fields.AutoFieldMeta.__subclasscheck__"
+      ],
+      "concepts": 51298,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2691,
+      "gold_files": [
+        "django/db/models/fields/__init__.py"
+      ],
+      "id": "django__django-14238",
+      "impact": [
+        {
+          "concepts": 6,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 423,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 79
+        },
+        {
+          "concepts": 747,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 306
+        },
+        {
+          "concepts": 22824,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 15,
+          "tests": 8955
+        }
+      ],
+      "lift_ms": 917,
+      "p2p": 39,
+      "p2p_mapped": 15,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13769,
+      "tokens_changed": 32,
+      "tokens_gold_files": 23087,
+      "tokens_outline": 4305
+    },
+    {
+      "changed": [
+        "django.db.backends.base.client.BaseDatabaseClient.runshell",
+        "django.db.backends.postgresql.client.DatabaseClient",
+        "django.db.backends.postgresql.client.DatabaseClient.settings_to_cmd_args_env"
+      ],
+      "concepts": 51365,
+      "f2p": 11,
+      "f2p_mapped": 11,
+      "files": 2691,
+      "gold_files": [
+        "django/db/backends/base/client.py",
+        "django/db/backends/postgresql/client.py"
+      ],
+      "id": "django__django-14315",
+      "impact": [
+        {
+          "concepts": 17,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 41,
+          "depth": 2,
+          "f2p_found": 10,
+          "p2p_found": 0,
+          "tests": 14
+        },
+        {
+          "concepts": 47,
+          "depth": 3,
+          "f2p_found": 10,
+          "p2p_found": 0,
+          "tests": 15
+        },
+        {
+          "concepts": 47,
+          "depth": null,
+          "f2p_found": 10,
+          "p2p_found": 0,
+          "tests": 15
+        }
+      ],
+      "lift_ms": 918,
+      "p2p": 0,
+      "p2p_mapped": 0,
+      "ranks": [
+        3,
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13791,
+      "tokens_changed": 925,
+      "tokens_gold_files": 740,
+      "tokens_outline": 126
+    },
+    {
+      "changed": [
+        "django.forms.boundfield.BoundWidget",
+        "django.forms.boundfield.BoundWidget.id_for_label"
+      ],
+      "concepts": 51970,
+      "f2p": 2,
+      "f2p_mapped": 1,
+      "files": 2698,
+      "gold_files": [
+        "django/forms/boundfield.py"
+      ],
+      "id": "django__django-14534",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 10,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 32,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 24582,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 96,
+          "tests": 9681
+        }
+      ],
+      "lift_ms": 942,
+      "p2p": 118,
+      "p2p_mapped": 99,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14024,
+      "tokens_changed": 326,
+      "tokens_gold_files": 2634,
+      "tokens_outline": 664
+    },
+    {
+      "changed": [
+        "django.db.models.query.QuerySet",
+        "django.db.models.query.QuerySet.bulk_update"
+      ],
+      "concepts": 51647,
+      "f2p": 3,
+      "f2p_mapped": 3,
+      "files": 2695,
+      "gold_files": [
+        "django/db/models/query.py"
+      ],
+      "id": "django__django-14559",
+      "impact": [
+        {
+          "concepts": 29,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 4
+        },
+        {
+          "concepts": 54,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        },
+        {
+          "concepts": 527,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 45
+        },
+        {
+          "concepts": 7610,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 3582
+        }
+      ],
+      "lift_ms": 919,
+      "p2p": 23,
+      "p2p_mapped": 23,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 13899,
+      "tokens_changed": 13546,
+      "tokens_gold_files": 21307,
+      "tokens_outline": 3322
+    },
+    {
+      "changed": [
+        "django.forms.models.BaseModelFormSet",
+        "django.forms.models.BaseModelFormSet.save",
+        "django.forms.models.inlineformset_factory",
+        "django.forms.models.modelformset_factory"
+      ],
+      "concepts": 53174,
+      "f2p": 3,
+      "f2p_mapped": 3,
+      "files": 2732,
+      "gold_files": [
+        "django/forms/models.py"
+      ],
+      "id": "django__django-14725",
+      "impact": [
+        {
+          "concepts": 134,
+          "depth": 1,
+          "f2p_found": 3,
+          "p2p_found": 56,
+          "tests": 103
+        },
+        {
+          "concepts": 613,
+          "depth": 2,
+          "f2p_found": 3,
+          "p2p_found": 56,
+          "tests": 157
+        },
+        {
+          "concepts": 1164,
+          "depth": 3,
+          "f2p_found": 3,
+          "p2p_found": 56,
+          "tests": 461
+        },
+        {
+          "concepts": 1418,
+          "depth": null,
+          "f2p_found": 3,
+          "p2p_found": 56,
+          "tests": 561
+        }
+      ],
+      "lift_ms": 960,
+      "p2p": 64,
+      "p2p_mapped": 57,
+      "ranks": [
+        10
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14462,
+      "tokens_changed": 4367,
+      "tokens_gold_files": 14668,
+      "tokens_outline": 2038
+    },
+    {
+      "changed": [
+        "django.utils.timezone",
+        "django.utils.timezone._get_timezone_name"
+      ],
+      "concepts": 52102,
+      "f2p": 2,
+      "f2p_mapped": 1,
+      "files": 2698,
+      "gold_files": [
+        "django/utils/timezone.py"
+      ],
+      "id": "django__django-14792",
+      "impact": [
+        {
+          "concepts": 15,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 50,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 3,
+          "tests": 15
+        },
+        {
+          "concepts": 95,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 3,
+          "tests": 31
+        },
+        {
+          "concepts": 7867,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 5,
+          "tests": 3724
+        }
+      ],
+      "lift_ms": 939,
+      "p2p": 23,
+      "p2p_mapped": 23,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14072,
+      "tokens_changed": 26,
+      "tokens_gold_files": 1992,
+      "tokens_outline": 476
+    },
+    {
+      "changed": [
+        "django.forms.models.ModelChoiceIteratorValue",
+        "django.forms.models.ModelChoiceIteratorValue.__eq__"
+      ],
+      "concepts": 52430,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2701,
+      "gold_files": [
+        "django/forms/models.py"
+      ],
+      "id": "django__django-14915",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 13,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 58,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 11,
+          "tests": 16
+        },
+        {
+          "concepts": 23325,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 20,
+          "tests": 9151
+        }
+      ],
+      "lift_ms": 941,
+      "p2p": 23,
+      "p2p_mapped": 20,
+      "ranks": [
+        3
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14152,
+      "tokens_changed": 124,
+      "tokens_gold_files": 14654,
+      "tokens_outline": 2033
+    },
+    {
+      "changed": [
+        "django.template.defaultfilters.json_script",
+        "django.utils.html",
+        "django.utils.html.json_script"
+      ],
+      "concepts": 52735,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2722,
+      "gold_files": [
+        "django/template/defaultfilters.py",
+        "django/utils/html.py"
+      ],
+      "id": "django__django-15103",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 7,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 7,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 7,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        }
+      ],
+      "lift_ms": 953,
+      "p2p": 17,
+      "p2p_mapped": 17,
+      "ranks": [
+        2,
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14276,
+      "tokens_changed": 186,
+      "tokens_gold_files": 10273,
+      "tokens_outline": 2379
+    },
+    {
+      "changed": [
+        "django.db.backends.sqlite3.schema.DatabaseSchemaEditor.add_field"
+      ],
+      "concepts": 53004,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2728,
+      "gold_files": [
+        "django/db/backends/sqlite3/schema.py"
+      ],
+      "id": "django__django-15278",
+      "impact": [
+        {
+          "concepts": 6,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 10,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 10,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 10,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        }
+      ],
+      "lift_ms": 953,
+      "p2p": 138,
+      "p2p_mapped": 83,
+      "ranks": [
+        11
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14384,
+      "tokens_changed": 109,
+      "tokens_gold_files": 5273,
+      "tokens_outline": 454
+    },
+    {
+      "changed": [
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._field_should_be_altered",
+        "django.db.models.fields.Field"
+      ],
+      "concepts": 53633,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2742,
+      "gold_files": [
+        "django/db/backends/base/schema.py",
+        "django/db/models/fields/__init__.py"
+      ],
+      "id": "django__django-15561",
+      "impact": [
+        {
+          "concepts": 83,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 10
+        },
+        {
+          "concepts": 4940,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 24,
+          "tests": 555
+        },
+        {
+          "concepts": 14923,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 77,
+          "tests": 5076
+        },
+        {
+          "concepts": 23793,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 86,
+          "tests": 9459
+        }
+      ],
+      "lift_ms": 980,
+      "p2p": 141,
+      "p2p_mapped": 86,
+      "ranks": [
+        6,
+        18
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14619,
+      "tokens_changed": 9046,
+      "tokens_gold_files": 40207,
+      "tokens_outline": 6639
+    },
+    {
+      "changed": [
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._alter_field",
+        "django.db.backends.oracle.features.DatabaseFeatures.django_test_skips",
+        "django.db.backends.sqlite3.schema.DatabaseSchemaEditor._alter_field",
+        "django.db.models.fields.related.ForeignKey",
+        "django.db.models.fields.related.ForeignKey.db_parameters"
+      ],
+      "concepts": 53798,
+      "f2p": 2,
+      "f2p_mapped": 0,
+      "files": 2747,
+      "gold_files": [
+        "django/db/backends/base/schema.py",
+        "django/db/backends/oracle/features.py",
+        "django/db/backends/sqlite3/schema.py",
+        "django/db/models/fields/related.py"
+      ],
+      "id": "django__django-15629",
+      "impact": [
+        {
+          "concepts": 1789,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 11,
+          "tests": 115
+        },
+        {
+          "concepts": 5413,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 35,
+          "tests": 2288
+        },
+        {
+          "concepts": 8389,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 42,
+          "tests": 2776
+        },
+        {
+          "concepts": 23879,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 53,
+          "tests": 9511
+        }
+      ],
+      "lift_ms": 981,
+      "p2p": 115,
+      "p2p_mapped": 55,
+      "ranks": [
+        1,
+        61,
+        3,
+        10
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14680,
+      "tokens_changed": 7472,
+      "tokens_gold_files": 43089,
+      "tokens_outline": 5521
+    },
+    {
+      "changed": [
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor",
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._create_unique_sql",
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._create_unique_sql.create_unique_name",
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._delete_composed_index",
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor._delete_unique_sql",
+        "django.db.backends.base.schema.BaseDatabaseSchemaEditor.alter_unique_together"
+      ],
+      "concepts": 53979,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2748,
+      "gold_files": [
+        "django/db/backends/base/schema.py"
+      ],
+      "id": "django__django-15732",
+      "impact": [
+        {
+          "concepts": 18,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 32,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 51,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        },
+        {
+          "concepts": 59,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        }
+      ],
+      "lift_ms": 973,
+      "p2p": 125,
+      "p2p_mapped": 63,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14735,
+      "tokens_changed": 17907,
+      "tokens_gold_files": 17250,
+      "tokens_outline": 2270
+    },
+    {
+      "changed": [
+        "django.forms.models",
+        "django.forms.models.ModelFormMetaclass.__new__",
+        "django.forms.models.ModelFormOptions.__init__",
+        "django.forms.models.modelform_factory"
+      ],
+      "concepts": 54184,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2748,
+      "gold_files": [
+        "django/forms/models.py"
+      ],
+      "id": "django__django-15916",
+      "impact": [
+        {
+          "concepts": 43,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 5,
+          "tests": 21
+        },
+        {
+          "concepts": 745,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 5,
+          "tests": 108
+        },
+        {
+          "concepts": 1557,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 87,
+          "tests": 663
+        },
+        {
+          "concepts": 1955,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 95,
+          "tests": 782
+        }
+      ],
+      "lift_ms": 980,
+      "p2p": 149,
+      "p2p_mapped": 107,
+      "ranks": [
+        2
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14832,
+      "tokens_changed": 1732,
+      "tokens_gold_files": 15086,
+      "tokens_outline": 2055
+    },
+    {
+      "changed": [
+        "django.views.generic.base.View",
+        "django.views.generic.base.View.http_method_not_allowed"
+      ],
+      "concepts": 54375,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 2751,
+      "gold_files": [
+        "django/views/generic/base.py"
+      ],
+      "id": "django__django-16136",
+      "impact": [
+        {
+          "concepts": 47,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        },
+        {
+          "concepts": 121,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 2,
+          "tests": 27
+        },
+        {
+          "concepts": 443,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 114
+        },
+        {
+          "concepts": 7119,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 2,
+          "tests": 3517
+        }
+      ],
+      "lift_ms": 996,
+      "p2p": 7,
+      "p2p_mapped": 5,
+      "ranks": [
+        2
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 14911,
+      "tokens_changed": 1288,
+      "tokens_gold_files": 2274,
+      "tokens_outline": 623
+    },
+    {
+      "changed": [
+        "django.utils.timesince.timesince"
+      ],
+      "concepts": 54805,
+      "f2p": 4,
+      "f2p_mapped": 0,
+      "files": 2755,
+      "gold_files": [
+        "django/utils/timesince.py"
+      ],
+      "id": "django__django-16429",
+      "impact": [
+        {
+          "concepts": 23,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 16
+        },
+        {
+          "concepts": 31,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 20
+        },
+        {
+          "concepts": 37,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 24
+        },
+        {
+          "concepts": 37,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 24
+        }
+      ],
+      "lift_ms": 1017,
+      "p2p": 21,
+      "p2p_mapped": 8,
+      "ranks": [
+        2
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 15057,
+      "tokens_changed": 922,
+      "tokens_gold_files": 1187,
+      "tokens_outline": 137
+    },
+    {
+      "changed": [
+        "django.core.servers.basehttp",
+        "django.core.servers.basehttp.ServerHandler.cleanup_headers"
+      ],
+      "concepts": 54585,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 2744,
+      "gold_files": [
+        "django/core/servers/basehttp.py"
+      ],
+      "id": "django__django-16502",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 15,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 2,
+          "tests": 5
+        },
+        {
+          "concepts": 21,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 2,
+          "tests": 5
+        },
+        {
+          "concepts": 94,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 2,
+          "tests": 16
+        }
+      ],
+      "lift_ms": 1013,
+      "p2p": 4,
+      "p2p_mapped": 2,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 15011,
+      "tokens_changed": 191,
+      "tokens_gold_files": 2201,
+      "tokens_outline": 466
+    },
+    {
+      "changed": [
+        "django.db.migrations.writer.MigrationWriter.as_string"
+      ],
+      "concepts": 54808,
+      "f2p": 1,
+      "f2p_mapped": 0,
+      "files": 2745,
+      "gold_files": [
+        "django/db/migrations/writer.py"
+      ],
+      "id": "django__django-16662",
+      "impact": [
+        {
+          "concepts": 18,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 6
+        },
+        {
+          "concepts": 19,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 6
+        },
+        {
+          "concepts": 19,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 6
+        },
+        {
+          "concepts": 19,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 6
+        }
+      ],
+      "lift_ms": 1015,
+      "p2p": 51,
+      "p2p_mapped": 43,
+      "ranks": [
+        105
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 15099,
+      "tokens_changed": 841,
+      "tokens_gold_files": 2865,
+      "tokens_outline": 187
+    },
+    {
+      "changed": [
+        "django.template.defaultfilters",
+        "django.template.defaultfilters.force_escape"
+      ],
+      "concepts": 55203,
+      "f2p": 4,
+      "f2p_mapped": 4,
+      "files": 2750,
+      "gold_files": [
+        "django/template/defaultfilters.py"
+      ],
+      "id": "django__django-16877",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 5,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 5,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        },
+        {
+          "concepts": 5,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 2
+        }
+      ],
+      "lift_ms": 1029,
+      "p2p": 0,
+      "p2p_mapped": 0,
+      "ranks": [
+        1
+      ],
+      "repo": "django/django",
+      "split": "dev",
+      "tests_total": 15251,
+      "tokens_changed": 70,
+      "tokens_gold_files": 7024,
+      "tokens_outline": 1609
+    },
+    {
+      "changed": [
+        "matplotlib.axes._axes.Axes.hist"
+      ],
+      "concepts": 15009,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 856,
+      "gold_files": [
+        "lib/matplotlib/axes/_axes.py"
+      ],
+      "id": "matplotlib__matplotlib-13989",
+      "impact": [
+        {
+          "concepts": 36,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 230,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 24
+        },
+        {
+          "concepts": 1012,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 69,
+          "tests": 329
+        },
+        {
+          "concepts": 6066,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 411,
+          "tests": 1230
+        }
+      ],
+      "lift_ms": 330,
+      "p2p": 411,
+      "p2p_mapped": 411,
+      "ranks": [
+        29
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 1521,
+      "tokens_changed": 5359,
+      "tokens_gold_files": 77815,
+      "tokens_outline": 2803
+    },
+    {
+      "changed": [
+        "matplotlib.axis.Axis.clear"
+      ],
+      "concepts": 15474,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 887,
+      "gold_files": [
+        "lib/matplotlib/axis.py"
+      ],
+      "id": "matplotlib__matplotlib-20826",
+      "impact": [
+        {
+          "concepts": 10,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 59,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 94,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 3
+        },
+        {
+          "concepts": 6785,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 673,
+          "tests": 1831
+        }
+      ],
+      "lift_ms": 332,
+      "p2p": 673,
+      "p2p_mapped": 673,
+      "ranks": [
+        9
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 1993,
+      "tokens_changed": 185,
+      "tokens_gold_files": 22776,
+      "tokens_outline": 3484
+    },
+    {
+      "changed": [
+        "matplotlib.dates._wrap_in_tex"
+      ],
+      "concepts": 15801,
+      "f2p": 4,
+      "f2p_mapped": 4,
+      "files": 900,
+      "gold_files": [
+        "lib/matplotlib/dates.py"
+      ],
+      "id": "matplotlib__matplotlib-21568",
+      "impact": [
+        {
+          "concepts": 8,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 31,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 10,
+          "tests": 4
+        },
+        {
+          "concepts": 48,
+          "depth": 3,
+          "f2p_found": 4,
+          "p2p_found": 19,
+          "tests": 13
+        },
+        {
+          "concepts": 68,
+          "depth": null,
+          "f2p_found": 4,
+          "p2p_found": 19,
+          "tests": 13
+        }
+      ],
+      "lift_ms": 339,
+      "p2p": 73,
+      "p2p_mapped": 73,
+      "ranks": [
+        5
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2062,
+      "tokens_changed": 78,
+      "tokens_gold_files": 16852,
+      "tokens_outline": 2608
+    },
+    {
+      "changed": [
+        "mpl_toolkits.mplot3d.axes3d.Axes3D.draw"
+      ],
+      "concepts": 15994,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 894,
+      "gold_files": [
+        "lib/mpl_toolkits/mplot3d/axes3d.py"
+      ],
+      "id": "matplotlib__matplotlib-23314",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 3
+        },
+        {
+          "concepts": 7,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 3
+        },
+        {
+          "concepts": 7,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 3
+        },
+        {
+          "concepts": 7,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 3
+        }
+      ],
+      "lift_ms": 340,
+      "p2p": 862,
+      "p2p_mapped": 862,
+      "ranks": [
+        49
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2260,
+      "tokens_changed": 542,
+      "tokens_gold_files": 30365,
+      "tokens_outline": 2767
+    },
+    {
+      "changed": [
+        "matplotlib.figure.Figure.__getstate__"
+      ],
+      "concepts": 16007,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 890,
+      "gold_files": [
+        "lib/matplotlib/figure.py"
+      ],
+      "id": "matplotlib__matplotlib-23476",
+      "impact": [
+        {
+          "concepts": 72,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 17
+        },
+        {
+          "concepts": 765,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 53,
+          "tests": 388
+        },
+        {
+          "concepts": 2394,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 73,
+          "tests": 1189
+        },
+        {
+          "concepts": 7202,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 103,
+          "tests": 2119
+        }
+      ],
+      "lift_ms": 348,
+      "p2p": 104,
+      "p2p_mapped": 104,
+      "ranks": [
+        14
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2284,
+      "tokens_changed": 185,
+      "tokens_gold_files": 32013,
+      "tokens_outline": 2884
+    },
+    {
+      "changed": [
+        "matplotlib.mlab._spectral_helper"
+      ],
+      "concepts": 16203,
+      "f2p": 12,
+      "f2p_mapped": 12,
+      "files": 899,
+      "gold_files": [
+        "lib/matplotlib/mlab.py"
+      ],
+      "id": "matplotlib__matplotlib-25122",
+      "impact": [
+        {
+          "concepts": 9,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 528,
+          "tests": 3
+        },
+        {
+          "concepts": 26,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1716,
+          "tests": 11
+        },
+        {
+          "concepts": 72,
+          "depth": 3,
+          "f2p_found": 12,
+          "p2p_found": 2433,
+          "tests": 27
+        },
+        {
+          "concepts": 7384,
+          "depth": null,
+          "f2p_found": 12,
+          "p2p_found": 2433,
+          "tests": 2306
+        }
+      ],
+      "lift_ms": 350,
+      "p2p": 2476,
+      "p2p_mapped": 2476,
+      "ranks": [
+        1
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2467,
+      "tokens_changed": 1343,
+      "tokens_gold_files": 8165,
+      "tokens_outline": 683
+    },
+    {
+      "changed": [
+        "matplotlib.cbook.Grouper",
+        "matplotlib.cbook.Grouper.__contains__"
+      ],
+      "concepts": 16214,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 892,
+      "gold_files": [
+        "lib/matplotlib/cbook.py"
+      ],
+      "id": "matplotlib__matplotlib-25332",
+      "impact": [
+        {
+          "concepts": 14,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 5
+        },
+        {
+          "concepts": 52,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 9
+        },
+        {
+          "concepts": 796,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 4,
+          "tests": 426
+        },
+        {
+          "concepts": 7392,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 180,
+          "tests": 2319
+        }
+      ],
+      "lift_ms": 356,
+      "p2p": 181,
+      "p2p_mapped": 181,
+      "ranks": [
+        56
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2481,
+      "tokens_changed": 740,
+      "tokens_gold_files": 18708,
+      "tokens_outline": 2434
+    },
+    {
+      "changed": [
+        "matplotlib.axes._axes.Axes.hexbin"
+      ],
+      "concepts": 16228,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 895,
+      "gold_files": [
+        "lib/matplotlib/axes/_axes.py"
+      ],
+      "id": "matplotlib__matplotlib-26113",
+      "impact": [
+        {
+          "concepts": 41,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 6
+        },
+        {
+          "concepts": 477,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 147,
+          "tests": 223
+        },
+        {
+          "concepts": 1337,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 299,
+          "tests": 730
+        },
+        {
+          "concepts": 7356,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 812,
+          "tests": 2383
+        }
+      ],
+      "lift_ms": 355,
+      "p2p": 812,
+      "p2p_mapped": 812,
+      "ranks": [
+        6
+      ],
+      "repo": "matplotlib/matplotlib",
+      "split": "dev",
+      "tests_total": 2559,
+      "tokens_changed": 3825,
+      "tokens_gold_files": 83075,
+      "tokens_outline": 2948
+    },
+    {
+      "changed": [
+        "requests.sessions",
+        "requests.sessions.Session.request"
+      ],
+      "concepts": 1091,
+      "f2p": 6,
+      "f2p_mapped": 6,
+      "files": 75,
+      "gold_files": [
+        "requests/sessions.py"
+      ],
+      "id": "psf__requests-1724",
+      "impact": [
+        {
+          "concepts": 24,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 11,
+          "tests": 11
+        },
+        {
+          "concepts": 44,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 21,
+          "tests": 24
+        },
+        {
+          "concepts": 67,
+          "depth": 3,
+          "f2p_found": 6,
+          "p2p_found": 39,
+          "tests": 47
+        },
+        {
+          "concepts": 67,
+          "depth": null,
+          "f2p_found": 6,
+          "p2p_found": 39,
+          "tests": 47
+        }
+      ],
+      "lift_ms": 17,
+      "p2p": 79,
+      "p2p_mapped": 79,
+      "ranks": [
+        1
+      ],
+      "repo": "psf/requests",
+      "split": "dev",
+      "tests_total": 88,
+      "tokens_changed": 896,
+      "tokens_gold_files": 4678,
+      "tokens_outline": 637
+    },
+    {
+      "changed": [
+        "requests.sessions.merge_setting"
+      ],
+      "concepts": 1156,
+      "f2p": 6,
+      "f2p_mapped": 6,
+      "files": 76,
+      "gold_files": [
+        "requests/sessions.py"
+      ],
+      "id": "psf__requests-1921",
+      "impact": [
+        {
+          "concepts": 6,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 30,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 11,
+          "tests": 14
+        },
+        {
+          "concepts": 52,
+          "depth": 3,
+          "f2p_found": 4,
+          "p2p_found": 20,
+          "tests": 29
+        },
+        {
+          "concepts": 78,
+          "depth": null,
+          "f2p_found": 6,
+          "p2p_found": 44,
+          "tests": 55
+        }
+      ],
+      "lift_ms": 18,
+      "p2p": 107,
+      "p2p_mapped": 107,
+      "ranks": [
+        1
+      ],
+      "repo": "psf/requests",
+      "split": "dev",
+      "tests_total": 119,
+      "tokens_changed": 237,
+      "tokens_gold_files": 4976,
+      "tokens_outline": 649
+    },
+    {
+      "changed": [
+        "requests.models.PreparedRequest.prepare_url"
+      ],
+      "concepts": 889,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 35,
+      "gold_files": [
+        "requests/models.py"
+      ],
+      "id": "psf__requests-5414",
+      "impact": [
+        {
+          "concepts": 13,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 12,
+          "tests": 4
+        },
+        {
+          "concepts": 101,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 68,
+          "tests": 85
+        },
+        {
+          "concepts": 135,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 69,
+          "tests": 104
+        },
+        {
+          "concepts": 224,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 83,
+          "tests": 189
+        }
+      ],
+      "lift_ms": 14,
+      "p2p": 130,
+      "p2p_mapped": 130,
+      "ranks": [
+        1
+      ],
+      "repo": "psf/requests",
+      "split": "dev",
+      "tests_total": 316,
+      "tokens_changed": 799,
+      "tokens_gold_files": 8761,
+      "tokens_outline": 1119
+    },
+    {
+      "changed": [
+        "xarray.core.dataarray.DataArray.to_unstacked_dataset"
+      ],
+      "concepts": 5512,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 144,
+      "gold_files": [
+        "xarray/core/dataarray.py"
+      ],
+      "id": "pydata__xarray-4094",
+      "impact": [
+        {
+          "concepts": 868,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 94,
+          "tests": 662
+        },
+        {
+          "concepts": 1665,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 236,
+          "tests": 1207
+        },
+        {
+          "concepts": 2290,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 857,
+          "tests": 1533
+        },
+        {
+          "concepts": 2665,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 859,
+          "tests": 1597
+        }
+      ],
+      "lift_ms": 133,
+      "p2p": 862,
+      "p2p_mapped": 862,
+      "ranks": [
+        1
+      ],
+      "repo": "pydata/xarray",
+      "split": "dev",
+      "tests_total": 2112,
+      "tokens_changed": 551,
+      "tokens_gold_files": 34601,
+      "tokens_outline": 4446
+    },
+    {
+      "changed": [
+        "xarray.core.dataarray._LocIndexer",
+        "xarray.core.dataarray._LocIndexer.__getitem__"
+      ],
+      "concepts": 5688,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 149,
+      "gold_files": [
+        "xarray/core/dataarray.py"
+      ],
+      "id": "pydata__xarray-4695",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 915,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 467,
+          "tests": 706
+        },
+        {
+          "concepts": 1748,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 847,
+          "tests": 1266
+        },
+        {
+          "concepts": 2977,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 867,
+          "tests": 1752
+        }
+      ],
+      "lift_ms": 145,
+      "p2p": 875,
+      "p2p_mapped": 875,
+      "ranks": [
+        1
+      ],
+      "repo": "pydata/xarray",
+      "split": "dev",
+      "tests_total": 2208,
+      "tokens_changed": 294,
+      "tokens_gold_files": 38631,
+      "tokens_outline": 4437
+    },
+    {
+      "changed": [
+        "xarray.core.dataset.Dataset",
+        "xarray.core.dataset.Dataset.reset_index",
+        "xarray.core.dataset.Dataset.set_index",
+        "xarray.core.indexes.PandasMultiIndex.keep_levels"
+      ],
+      "concepts": 7136,
+      "f2p": 12,
+      "f2p_mapped": 12,
+      "files": 167,
+      "gold_files": [
+        "xarray/core/dataset.py",
+        "xarray/core/indexes.py"
+      ],
+      "id": "pydata__xarray-6992",
+      "impact": [
+        {
+          "concepts": 931,
+          "depth": 1,
+          "f2p_found": 11,
+          "p2p_found": 311,
+          "tests": 594
+        },
+        {
+          "concepts": 2841,
+          "depth": 2,
+          "f2p_found": 12,
+          "p2p_found": 865,
+          "tests": 1798
+        },
+        {
+          "concepts": 3392,
+          "depth": 3,
+          "f2p_found": 12,
+          "p2p_found": 926,
+          "tests": 2023
+        },
+        {
+          "concepts": 3838,
+          "depth": null,
+          "f2p_found": 12,
+          "p2p_found": 929,
+          "tests": 2146
+        }
+      ],
+      "lift_ms": 186,
+      "p2p": 945,
+      "p2p_mapped": 945,
+      "ranks": [
+        1,
+        5
+      ],
+      "repo": "pydata/xarray",
+      "split": "dev",
+      "tests_total": 2667,
+      "tokens_changed": 84236,
+      "tokens_gold_files": 97891,
+      "tokens_outline": 10127
+    },
+    {
+      "changed": [
+        "pylint.checkers.similar.Similar.run"
+      ],
+      "concepts": 9389,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 878,
+      "gold_files": [
+        "pylint/checkers/similar.py"
+      ],
+      "id": "pylint-dev__pylint-4970",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 26,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 17,
+          "tests": 18
+        },
+        {
+          "concepts": 27,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 17,
+          "tests": 19
+        },
+        {
+          "concepts": 27,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 17,
+          "tests": 19
+        }
+      ],
+      "lift_ms": 127,
+      "p2p": 17,
+      "p2p_mapped": 17,
+      "ranks": [
+        4
+      ],
+      "repo": "pylint-dev/pylint",
+      "split": "dev",
+      "tests_total": 893,
+      "tokens_changed": 38,
+      "tokens_gold_files": 8553,
+      "tokens_outline": 1662
+    },
+    {
+      "changed": [
+        "pylint.config.argument._CallableArgument.__init__",
+        "pylint.config.arguments_manager._ArgumentsManager._add_parser_option",
+        "pylint.config.utils.PREPROCESSABLE_OPTIONS",
+        "pylint.config.utils._convert_option_to_argument",
+        "pylint.config.utils._preprocess_options",
+        "pylint.lint.base_options._make_run_options"
+      ],
+      "concepts": 11961,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1386,
+      "gold_files": [
+        "pylint/config/argument.py",
+        "pylint/config/arguments_manager.py",
+        "pylint/config/utils.py",
+        "pylint/lint/base_options.py"
+      ],
+      "id": "pylint-dev__pylint-6386",
+      "impact": [
+        {
+          "concepts": 22,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 279,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 6,
+          "tests": 94
+        },
+        {
+          "concepts": 478,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 7,
+          "tests": 137
+        },
+        {
+          "concepts": 831,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 7,
+          "tests": 292
+        }
+      ],
+      "lift_ms": 153,
+      "p2p": 7,
+      "p2p_mapped": 7,
+      "ranks": [
+        20,
+        4,
+        3,
+        40
+      ],
+      "repo": "pylint-dev/pylint",
+      "split": "dev",
+      "tests_total": 853,
+      "tokens_changed": 3864,
+      "tokens_gold_files": 18101,
+      "tokens_outline": 2242
+    },
+    {
+      "changed": [
+        "pylint.lint.run._query_cpu"
+      ],
+      "concepts": 12899,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1839,
+      "gold_files": [
+        "pylint/lint/run.py"
+      ],
+      "id": "pylint-dev__pylint-6903",
+      "impact": [
+        {
+          "concepts": 3,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 6,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 31,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 4
+        },
+        {
+          "concepts": 170,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 113
+        }
+      ],
+      "lift_ms": 169,
+      "p2p": 8,
+      "p2p_mapped": 8,
+      "ranks": [
+        1
+      ],
+      "repo": "pylint-dev/pylint",
+      "split": "dev",
+      "tests_total": 891,
+      "tokens_changed": 320,
+      "tokens_gold_files": 2065,
+      "tokens_outline": 178
+    },
+    {
+      "changed": [
+        "_pytest.logging",
+        "_pytest.logging.LogCaptureFixture",
+        "_pytest.logging.LogCaptureFixture.clear",
+        "_pytest.logging.LogCaptureHandler",
+        "_pytest.logging.LogCaptureHandler.handleError"
+      ],
+      "concepts": 6336,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 245,
+      "gold_files": [
+        "src/_pytest/logging.py"
+      ],
+      "id": "pytest-dev__pytest-10051",
+      "impact": [
+        {
+          "concepts": 9,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 26,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 10
+        },
+        {
+          "concepts": 28,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 10
+        },
+        {
+          "concepts": 28,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 10
+        }
+      ],
+      "lift_ms": 111,
+      "p2p": 15,
+      "p2p_mapped": 15,
+      "ranks": [
+        1
+      ],
+      "repo": "pytest-dev/pytest",
+      "split": "dev",
+      "tests_total": 2406,
+      "tokens_changed": 1554,
+      "tokens_gold_files": 7503,
+      "tokens_outline": 1485
+    },
+    {
+      "changed": [
+        "_pytest.capture.FDCaptureBinary.__init__"
+      ],
+      "concepts": 5828,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 215,
+      "gold_files": [
+        "src/_pytest/capture.py"
+      ],
+      "id": "pytest-dev__pytest-7521",
+      "impact": [
+        {
+          "concepts": 8,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 2,
+          "tests": 2
+        },
+        {
+          "concepts": 18,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 8,
+          "tests": 8
+        },
+        {
+          "concepts": 35,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 17,
+          "tests": 17
+        },
+        {
+          "concepts": 1645,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 75,
+          "tests": 1464
+        }
+      ],
+      "lift_ms": 97,
+      "p2p": 125,
+      "p2p_mapped": 99,
+      "ranks": [
+        1
+      ],
+      "repo": "pytest-dev/pytest",
+      "split": "dev",
+      "tests_total": 2207,
+      "tokens_changed": 444,
+      "tokens_gold_files": 7333,
+      "tokens_outline": 1587
+    },
+    {
+      "changed": [
+        "sklearn.model_selection._split.StratifiedKFold",
+        "sklearn.model_selection._split.StratifiedKFold._make_test_folds"
+      ],
+      "concepts": 12114,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 739,
+      "gold_files": [
+        "sklearn/model_selection/_split.py"
+      ],
+      "id": "scikit-learn__scikit-learn-13124",
+      "impact": [
+        {
+          "concepts": 33,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 11,
+          "tests": 20
+        },
+        {
+          "concepts": 63,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 25
+        },
+        {
+          "concepts": 158,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 91
+        },
+        {
+          "concepts": 433,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 225
+        }
+      ],
+      "lift_ms": 324,
+      "p2p": 60,
+      "p2p_mapped": 60,
+      "ranks": [
+        1
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 2787,
+      "tokens_changed": 2239,
+      "tokens_gold_files": 20632,
+      "tokens_outline": 1746
+    },
+    {
+      "changed": [
+        "sklearn.mixture.base.BaseMixture.fit_predict"
+      ],
+      "concepts": 12122,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 739,
+      "gold_files": [
+        "sklearn/mixture/base.py"
+      ],
+      "id": "scikit-learn__scikit-learn-13142",
+      "impact": [
+        {
+          "concepts": 6,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 57,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 45,
+          "tests": 41
+        },
+        {
+          "concepts": 63,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 45,
+          "tests": 41
+        },
+        {
+          "concepts": 65,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 45,
+          "tests": 41
+        }
+      ],
+      "lift_ms": 321,
+      "p2p": 54,
+      "p2p_mapped": 54,
+      "ranks": [
+        3
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 2791,
+      "tokens_changed": 789,
+      "tokens_gold_files": 4542,
+      "tokens_outline": 602
+    },
+    {
+      "changed": [
+        "sklearn.linear_model.huber.HuberRegressor.fit"
+      ],
+      "concepts": 12428,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 747,
+      "gold_files": [
+        "sklearn/linear_model/huber.py"
+      ],
+      "id": "scikit-learn__scikit-learn-13328",
+      "impact": [
+        {
+          "concepts": 14,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 9
+        },
+        {
+          "concepts": 15,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 9
+        },
+        {
+          "concepts": 15,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 9
+        },
+        {
+          "concepts": 15,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 9
+        }
+      ],
+      "lift_ms": 340,
+      "p2p": 9,
+      "p2p_mapped": 9,
+      "ranks": [
+        1
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 2860,
+      "tokens_changed": 711,
+      "tokens_gold_files": 2764,
+      "tokens_outline": 119
+    },
+    {
+      "changed": [
+        "sklearn.linear_model.logistic.LogisticRegressionCV.fit"
+      ],
+      "concepts": 11761,
+      "f2p": 3,
+      "f2p_mapped": 3,
+      "files": 724,
+      "gold_files": [
+        "sklearn/linear_model/logistic.py"
+      ],
+      "id": "scikit-learn__scikit-learn-14087",
+      "impact": [
+        {
+          "concepts": 26,
+          "depth": 1,
+          "f2p_found": 3,
+          "p2p_found": 46,
+          "tests": 23
+        },
+        {
+          "concepts": 26,
+          "depth": 2,
+          "f2p_found": 3,
+          "p2p_found": 46,
+          "tests": 23
+        },
+        {
+          "concepts": 26,
+          "depth": 3,
+          "f2p_found": 3,
+          "p2p_found": 46,
+          "tests": 23
+        },
+        {
+          "concepts": 26,
+          "depth": null,
+          "f2p_found": 3,
+          "p2p_found": 46,
+          "tests": 23
+        }
+      ],
+      "lift_ms": 325,
+      "p2p": 172,
+      "p2p_mapped": 172,
+      "ranks": [
+        1
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 3004,
+      "tokens_changed": 3053,
+      "tokens_gold_files": 22922,
+      "tokens_outline": 833
+    },
+    {
+      "changed": [
+        "sklearn.utils._show_versions._get_deps_info"
+      ],
+      "concepts": 11783,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 725,
+      "gold_files": [
+        "sklearn/utils/_show_versions.py"
+      ],
+      "id": "scikit-learn__scikit-learn-14141",
+      "impact": [
+        {
+          "concepts": 4,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 5,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 5,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 5,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 2
+        }
+      ],
+      "lift_ms": 327,
+      "p2p": 2,
+      "p2p_mapped": 2,
+      "ranks": [
+        1
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 3015,
+      "tokens_changed": 200,
+      "tokens_gold_files": 629,
+      "tokens_outline": 87
+    },
+    {
+      "changed": [
+        "sklearn.base.BaseEstimator._validate_data",
+        "sklearn.feature_selection._base",
+        "sklearn.feature_selection._base.SelectorMixin",
+        "sklearn.feature_selection._base.SelectorMixin._transform",
+        "sklearn.feature_selection._base.SelectorMixin.transform"
+      ],
+      "concepts": 16079,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 905,
+      "gold_files": [
+        "sklearn/base.py",
+        "sklearn/feature_selection/_base.py"
+      ],
+      "id": "scikit-learn__scikit-learn-25102",
+      "impact": [
+        {
+          "concepts": 540,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 4
+        },
+        {
+          "concepts": 3388,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 5,
+          "tests": 1979
+        },
+        {
+          "concepts": 5103,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 28,
+          "tests": 2865
+        },
+        {
+          "concepts": 6120,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 37,
+          "tests": 3226
+        }
+      ],
+      "lift_ms": 462,
+      "p2p": 59,
+      "p2p_mapped": 59,
+      "ranks": [
+        4,
+        13
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 4394,
+      "tokens_changed": 2813,
+      "tokens_gold_files": 11878,
+      "tokens_outline": 1295
+    },
+    {
+      "changed": [
+        "sklearn.ensemble._iforest.IsolationForest.fit",
+        "sklearn.ensemble._iforest.IsolationForest.score_samples"
+      ],
+      "concepts": 16102,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 906,
+      "gold_files": [
+        "sklearn/ensemble/_iforest.py"
+      ],
+      "id": "scikit-learn__scikit-learn-25931",
+      "impact": [
+        {
+          "concepts": 25,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 16,
+          "tests": 16
+        },
+        {
+          "concepts": 32,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 20,
+          "tests": 18
+        },
+        {
+          "concepts": 32,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 20,
+          "tests": 18
+        },
+        {
+          "concepts": 32,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 20,
+          "tests": 18
+        }
+      ],
+      "lift_ms": 465,
+      "p2p": 21,
+      "p2p_mapped": 21,
+      "ranks": [
+        2
+      ],
+      "repo": "scikit-learn/scikit-learn",
+      "split": "dev",
+      "tests_total": 4421,
+      "tokens_changed": 1048,
+      "tokens_gold_files": 5029,
+      "tokens_outline": 337
+    },
+    {
+      "changed": [
+        "sphinx.domains.python._parse_annotation.unparse",
+        "sphinx.pycode.ast.unparse"
+      ],
+      "concepts": 8624,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 487,
+      "gold_files": [
+        "sphinx/domains/python.py",
+        "sphinx/pycode/ast.py"
+      ],
+      "id": "sphinx-doc__sphinx-7462",
+      "impact": [
+        {
+          "concepts": 19,
+          "depth": 1,
+          "f2p_found": 2,
+          "p2p_found": 22,
+          "tests": 4
+        },
+        {
+          "concepts": 37,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 22,
+          "tests": 10
+        },
+        {
+          "concepts": 66,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 22,
+          "tests": 29
+        },
+        {
+          "concepts": 73,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 23,
+          "tests": 30
+        }
+      ],
+      "lift_ms": 161,
+      "p2p": 49,
+      "p2p_mapped": 49,
+      "ranks": [
+        1,
+        48
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 906,
+      "tokens_changed": 1043,
+      "tokens_gold_files": 14494,
+      "tokens_outline": 2194
+    },
+    {
+      "changed": [
+        "sphinx.ext.napoleon.docstring.GoogleDocstring._consume_fields",
+        "sphinx.ext.napoleon.docstring.GoogleDocstring._parse_parameters_section"
+      ],
+      "concepts": 9080,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 510,
+      "gold_files": [
+        "sphinx/ext/napoleon/docstring.py"
+      ],
+      "id": "sphinx-doc__sphinx-8056",
+      "impact": [
+        {
+          "concepts": 34,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 18,
+          "tests": 18
+        },
+        {
+          "concepts": 58,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 35,
+          "tests": 36
+        },
+        {
+          "concepts": 59,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 35,
+          "tests": 37
+        },
+        {
+          "concepts": 59,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 35,
+          "tests": 37
+        }
+      ],
+      "lift_ms": 167,
+      "p2p": 40,
+      "p2p_mapped": 40,
+      "ranks": [
+        20
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 986,
+      "tokens_changed": 180,
+      "tokens_gold_files": 11205,
+      "tokens_outline": 1473
+    },
+    {
+      "changed": [
+        "sphinx.builders.linkcheck.CheckExternalLinksBuilder.check_thread.check_uri"
+      ],
+      "concepts": 9127,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 515,
+      "gold_files": [
+        "sphinx/builders/linkcheck.py"
+      ],
+      "id": "sphinx-doc__sphinx-8269",
+      "impact": [
+        {
+          "concepts": 7,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 7,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 7,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 7,
+          "depth": null,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        }
+      ],
+      "lift_ms": 168,
+      "p2p": 5,
+      "p2p_mapped": 5,
+      "ranks": [
+        2
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 995,
+      "tokens_changed": 827,
+      "tokens_gold_files": 3694,
+      "tokens_outline": 360
+    },
+    {
+      "changed": [
+        "sphinx.builders.html.transforms.KeyboardTransform",
+        "sphinx.builders.html.transforms.KeyboardTransform.pattern"
+      ],
+      "concepts": 9431,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 532,
+      "gold_files": [
+        "sphinx/builders/html/transforms.py"
+      ],
+      "id": "sphinx-doc__sphinx-8621",
+      "impact": [
+        {
+          "concepts": 6,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 7,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 11,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 15,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 22,
+          "tests": 3
+        }
+      ],
+      "lift_ms": 173,
+      "p2p": 31,
+      "p2p_mapped": 31,
+      "ranks": [
+        2
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 1080,
+      "tokens_changed": 285,
+      "tokens_gold_files": 438,
+      "tokens_outline": 89
+    },
+    {
+      "changed": [
+        "sphinx.util.inspect.object_description"
+      ],
+      "concepts": 9637,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 543,
+      "gold_files": [
+        "sphinx/util/inspect.py"
+      ],
+      "id": "sphinx-doc__sphinx-9281",
+      "impact": [
+        {
+          "concepts": 17,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 6,
+          "tests": 7
+        },
+        {
+          "concepts": 45,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 12,
+          "tests": 13
+        },
+        {
+          "concepts": 76,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 12,
+          "tests": 17
+        },
+        {
+          "concepts": 1625,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 21,
+          "tests": 867
+        }
+      ],
+      "lift_ms": 177,
+      "p2p": 38,
+      "p2p_mapped": 38,
+      "ranks": [
+        9
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 1146,
+      "tokens_changed": 356,
+      "tokens_gold_files": 7533,
+      "tokens_outline": 1263
+    },
+    {
+      "changed": [
+        "sphinx.ext.autodoc.mock._MockObject",
+        "sphinx.ext.autodoc.mock._MockObject.__display_name__",
+        "sphinx.ext.autodoc.mock._MockObject.__init__",
+        "sphinx.ext.autodoc.mock._MockObject.__sphinx_mock__",
+        "sphinx.ext.autodoc.mock._make_subclass"
+      ],
+      "concepts": 9705,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 548,
+      "gold_files": [
+        "sphinx/ext/autodoc/mock.py"
+      ],
+      "id": "sphinx-doc__sphinx-9658",
+      "impact": [
+        {
+          "concepts": 29,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 6
+        },
+        {
+          "concepts": 55,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 8
+        },
+        {
+          "concepts": 96,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 12
+        },
+        {
+          "concepts": 1660,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 881
+        }
+      ],
+      "lift_ms": 177,
+      "p2p": 24,
+      "p2p_mapped": 24,
+      "ranks": [
+        16
+      ],
+      "repo": "sphinx-doc/sphinx",
+      "split": "dev",
+      "tests_total": 1171,
+      "tokens_changed": 498,
+      "tokens_gold_files": 1398,
+      "tokens_outline": 474
+    },
+    {
+      "changed": [
+        "sympy.matrices.sparse.MutableSparseMatrix.col_join",
+        "sympy.matrices.sparse.MutableSparseMatrix.row_join"
+      ],
+      "concepts": 27804,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1126,
+      "gold_files": [
+        "sympy/matrices/sparse.py"
+      ],
+      "id": "sympy__sympy-13031",
+      "impact": [
+        {
+          "concepts": 9,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 31,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 7
+        },
+        {
+          "concepts": 142,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 57
+        },
+        {
+          "concepts": 17178,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 1,
+          "tests": 7135
+        }
+      ],
+      "lift_ms": 842,
+      "p2p": 9,
+      "p2p_mapped": 9,
+      "ranks": [
+        24
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 7612,
+      "tokens_changed": 735,
+      "tokens_gold_files": 9760,
+      "tokens_outline": 1171
+    },
+    {
+      "changed": [
+        "sympy.polys.polytools.Poly",
+        "sympy.polys.polytools.Poly.is_Poly"
+      ],
+      "concepts": 30523,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1186,
+      "gold_files": [
+        "sympy/polys/polytools.py"
+      ],
+      "id": "sympy__sympy-13757",
+      "impact": [
+        {
+          "concepts": 335,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 118,
+          "tests": 151
+        },
+        {
+          "concepts": 1450,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 123,
+          "tests": 643
+        },
+        {
+          "concepts": 5803,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 126,
+          "tests": 2827
+        },
+        {
+          "concepts": 19409,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 166,
+          "tests": 7715
+        }
+      ],
+      "lift_ms": 1238,
+      "p2p": 166,
+      "p2p_mapped": 166,
+      "ranks": [
+        17
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 8216,
+      "tokens_changed": 26402,
+      "tokens_gold_files": 44948,
+      "tokens_outline": 5156
+    },
+    {
+      "changed": [
+        "sympy.matrices.matrices",
+        "sympy.matrices.matrices.MatrixDeterminant._eval_det_bareiss",
+        "sympy.matrices.matrices.MatrixDeterminant._eval_det_bareiss._find_pivot",
+        "sympy.matrices.matrices.MatrixDeterminant._eval_det_bareiss.bareiss",
+        "sympy.utilities.randtest",
+        "sympy.utilities.randtest.random_complex_number"
+      ],
+      "concepts": 31348,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1199,
+      "gold_files": [
+        "sympy/matrices/matrices.py",
+        "sympy/utilities/randtest.py"
+      ],
+      "id": "sympy__sympy-13877",
+      "impact": [
+        {
+          "concepts": 35,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 17
+        },
+        {
+          "concepts": 282,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 59
+        },
+        {
+          "concepts": 4126,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 7,
+          "tests": 1862
+        },
+        {
+          "concepts": 19627,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 81,
+          "tests": 7795
+        }
+      ],
+      "lift_ms": 1262,
+      "p2p": 110,
+      "p2p_mapped": 110,
+      "ranks": [
+        1,
+        338
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 8301,
+      "tokens_changed": 957,
+      "tokens_gold_files": 37196,
+      "tokens_outline": 4596
+    },
+    {
+      "changed": [
+        "sympy.printing.latex.LatexPrinter",
+        "sympy.printing.latex.LatexPrinter._print_MatAdd",
+        "sympy.printing.latex.LatexPrinter._print_MatMul",
+        "sympy.printing.pretty.pretty.PrettyPrinter",
+        "sympy.printing.pretty.pretty.PrettyPrinter._print_MatAdd",
+        "sympy.printing.str.StrPrinter",
+        "sympy.printing.str.StrPrinter._print_MatAdd",
+        "sympy.printing.str.StrPrinter._print_MatMul"
+      ],
+      "concepts": 31566,
+      "f2p": 2,
+      "f2p_mapped": 2,
+      "files": 1215,
+      "gold_files": [
+        "sympy/printing/latex.py",
+        "sympy/printing/pretty/pretty.py",
+        "sympy/printing/str.py"
+      ],
+      "id": "sympy__sympy-14248",
+      "impact": [
+        {
+          "concepts": 58,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 11,
+          "tests": 16
+        },
+        {
+          "concepts": 507,
+          "depth": 2,
+          "f2p_found": 2,
+          "p2p_found": 221,
+          "tests": 294
+        },
+        {
+          "concepts": 1910,
+          "depth": 3,
+          "f2p_found": 2,
+          "p2p_found": 259,
+          "tests": 946
+        },
+        {
+          "concepts": 20169,
+          "depth": null,
+          "f2p_found": 2,
+          "p2p_found": 428,
+          "tests": 7875
+        }
+      ],
+      "lift_ms": 1272,
+      "p2p": 433,
+      "p2p_mapped": 433,
+      "ranks": [
+        7,
+        1,
+        17
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 8408,
+      "tokens_changed": 43931,
+      "tokens_gold_files": 47455,
+      "tokens_outline": 6289
+    },
+    {
+      "changed": [
+        "sympy.algebras.quaternion.Quaternion.to_rotation_matrix"
+      ],
+      "concepts": 42675,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1300,
+      "gold_files": [
+        "sympy/algebras/quaternion.py"
+      ],
+      "id": "sympy__sympy-15349",
+      "impact": [
+        {
+          "concepts": 21,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 3,
+          "tests": 8
+        },
+        {
+          "concepts": 29,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 3,
+          "tests": 8
+        },
+        {
+          "concepts": 29,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 3,
+          "tests": 8
+        },
+        {
+          "concepts": 29,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 3,
+          "tests": 8
+        }
+      ],
+      "lift_ms": 1730,
+      "p2p": 3,
+      "p2p_mapped": 3,
+      "ranks": [
+        1
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 8875,
+      "tokens_changed": 532,
+      "tokens_gold_files": 4237,
+      "tokens_outline": 530
+    },
+    {
+      "changed": [
+        "sympy.simplify.radsimp.rad_rationalize",
+        "sympy.simplify.radsimp.split_surds",
+        "sympy.simplify.sqrtdenest._sqrt_match"
+      ],
+      "concepts": 44541,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1323,
+      "gold_files": [
+        "sympy/simplify/radsimp.py",
+        "sympy/simplify/sqrtdenest.py"
+      ],
+      "id": "sympy__sympy-17318",
+      "impact": [
+        {
+          "concepts": 36,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 22
+        },
+        {
+          "concepts": 265,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 30
+        },
+        {
+          "concepts": 4779,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 2119
+        },
+        {
+          "concepts": 31814,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 9,
+          "tests": 9028
+        }
+      ],
+      "lift_ms": 1770,
+      "p2p": 10,
+      "p2p_mapped": 10,
+      "ranks": [
+        2,
+        1
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 9523,
+      "tokens_changed": 1093,
+      "tokens_gold_files": 14766,
+      "tokens_outline": 1145
+    },
+    {
+      "changed": [
+        "sympy.sets.conditionset.ConditionSet",
+        "sympy.sets.conditionset.ConditionSet._eval_subs"
+      ],
+      "concepts": 46892,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1403,
+      "gold_files": [
+        "sympy/sets/conditionset.py"
+      ],
+      "id": "sympy__sympy-19495",
+      "impact": [
+        {
+          "concepts": 52,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 29
+        },
+        {
+          "concepts": 131,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 40
+        },
+        {
+          "concepts": 1999,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 781
+        },
+        {
+          "concepts": 33194,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 9667
+        }
+      ],
+      "lift_ms": 1727,
+      "p2p": 8,
+      "p2p_mapped": 8,
+      "ranks": [
+        22
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 10218,
+      "tokens_changed": 2778,
+      "tokens_gold_files": 2435,
+      "tokens_outline": 120
+    },
+    {
+      "changed": [
+        "sympy.core.sympify.kernS"
+      ],
+      "concepts": 47034,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1410,
+      "gold_files": [
+        "sympy/core/sympify.py"
+      ],
+      "id": "sympy__sympy-19637",
+      "impact": [
+        {
+          "concepts": 546,
+          "depth": 1,
+          "f2p_found": 1,
+          "p2p_found": 0,
+          "tests": 42
+        },
+        {
+          "concepts": 6618,
+          "depth": 2,
+          "f2p_found": 1,
+          "p2p_found": 4,
+          "tests": 2594
+        },
+        {
+          "concepts": 17098,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 8,
+          "tests": 5663
+        },
+        {
+          "concepts": 33379,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 40,
+          "tests": 9707
+        }
+      ],
+      "lift_ms": 1725,
+      "p2p": 40,
+      "p2p_mapped": 40,
+      "ranks": [
+        1
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 10254,
+      "tokens_changed": 790,
+      "tokens_gold_files": 4366,
+      "tokens_outline": 282
+    },
+    {
+      "changed": [
+        "sympy.printing.str.StrPrinter._print_Mul"
+      ],
+      "concepts": 49076,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1507,
+      "gold_files": [
+        "sympy/printing/str.py"
+      ],
+      "id": "sympy__sympy-21612",
+      "impact": [
+        {
+          "concepts": 20,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 2
+        },
+        {
+          "concepts": 247,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 24,
+          "tests": 37
+        },
+        {
+          "concepts": 3064,
+          "depth": 3,
+          "f2p_found": 0,
+          "p2p_found": 30,
+          "tests": 1648
+        },
+        {
+          "concepts": 34503,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 96,
+          "tests": 10292
+        }
+      ],
+      "lift_ms": 1789,
+      "p2p": 98,
+      "p2p_mapped": 98,
+      "ranks": [
+        47
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 10875,
+      "tokens_changed": 1066,
+      "tokens_gold_files": 8054,
+      "tokens_outline": 1365
+    },
+    {
+      "changed": [
+        "sympy.utilities.lambdify._recursive_to_string"
+      ],
+      "concepts": 50626,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1544,
+      "gold_files": [
+        "sympy/utilities/lambdify.py"
+      ],
+      "id": "sympy__sympy-23262",
+      "impact": [
+        {
+          "concepts": 10,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 1
+        },
+        {
+          "concepts": 18,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 1,
+          "tests": 3
+        },
+        {
+          "concepts": 229,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 54,
+          "tests": 163
+        },
+        {
+          "concepts": 35768,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 61,
+          "tests": 10773
+        }
+      ],
+      "lift_ms": 1776,
+      "p2p": 61,
+      "p2p_mapped": 61,
+      "ranks": [
+        1
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 11347,
+      "tokens_changed": 225,
+      "tokens_gold_files": 12781,
+      "tokens_outline": 714
+    },
+    {
+      "changed": [
+        "sympy.parsing.sympy_parser.EvaluateFalseTransformer",
+        "sympy.parsing.sympy_parser.EvaluateFalseTransformer.flatten"
+      ],
+      "concepts": 40902,
+      "f2p": 1,
+      "f2p_mapped": 1,
+      "files": 1510,
+      "gold_files": [
+        "sympy/parsing/sympy_parser.py"
+      ],
+      "id": "sympy__sympy-24661",
+      "impact": [
+        {
+          "concepts": 5,
+          "depth": 1,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 6,
+          "depth": 2,
+          "f2p_found": 0,
+          "p2p_found": 0,
+          "tests": 0
+        },
+        {
+          "concepts": 45,
+          "depth": 3,
+          "f2p_found": 1,
+          "p2p_found": 26,
+          "tests": 38
+        },
+        {
+          "concepts": 27327,
+          "depth": null,
+          "f2p_found": 1,
+          "p2p_found": 26,
+          "tests": 10638
+        }
+      ],
+      "lift_ms": 1118,
+      "p2p": 27,
+      "p2p_mapped": 27,
+      "ranks": [
+        1
+      ],
+      "repo": "sympy/sympy",
+      "split": "dev",
+      "tests_total": 11190,
+      "tokens_changed": 1039,
+      "tokens_gold_files": 10750,
+      "tokens_outline": 1269
+    }
+  ]
+}

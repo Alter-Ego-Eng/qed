@@ -166,6 +166,7 @@ impl Graph {
             .map(String::from)
             .collect();
         let ids: Vec<String> = self.concepts.keys().cloned().collect();
+        let fixtures = self.fixtures();
         let mut externals = BTreeSet::new();
         let mut resolved: Vec<(String, BTreeSet<String>)> = Vec::new();
         for id in &ids {
@@ -181,6 +182,14 @@ impl Graph {
                         let e = format!("<{top}>");
                         externals.insert(top);
                         deps.insert(e);
+                    }
+                    // A pytest fixture, requested by naming it as a parameter.
+                    None if !name.contains('.') => {
+                        if let Some(f) = self.fixture(c, name, &fixtures) {
+                            if &f != id {
+                                deps.insert(f);
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -198,6 +207,67 @@ impl Graph {
             self.concepts
                 .insert(id.clone(), Concept::new(&id, Kind::External, "", 0, 0));
         }
+    }
+
+    /// pytest fixtures (functions decorated `pytest.fixture` or `fixture`) by name.
+    fn fixtures(&self) -> BTreeMap<String, Vec<String>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for c in self.concepts.values() {
+            if c.kind == Kind::Function
+                && c.uses
+                    .iter()
+                    .any(|u| u == "pytest.fixture" || u == "fixture")
+            {
+                out.entry(c.id.rsplit('.').next().unwrap_or("").to_string())
+                    .or_default()
+                    .push(c.id.clone());
+            }
+        }
+        out
+    }
+
+    /// The fixture a test function's parameter `name` requests, as pytest
+    /// finds it: in the test's own module, then in `conftest.py` files from
+    /// the test's directory up, then the only fixture of that name anywhere
+    /// (a plugin).
+    fn fixture(
+        &self,
+        c: &Concept,
+        name: &str,
+        fixtures: &BTreeMap<String, Vec<String>>,
+    ) -> Option<String> {
+        if !matches!(c.kind, Kind::Function | Kind::Method) || !Graph::is_test_file(&c.file) {
+            return None;
+        }
+        let found = fixtures.get(name)?;
+        let module = self.modules.get(&c.file)?;
+        if let Some(f) = found.iter().find(|f| {
+            f.strip_prefix(module.as_str())
+                .is_some_and(|r| r.starts_with('.'))
+        }) {
+            return Some(f.clone());
+        }
+        let mut dir = c.file.rsplit_once('/').map_or("", |(d, _)| d).to_string();
+        loop {
+            let conftest = if dir.is_empty() {
+                "conftest.py".to_string()
+            } else {
+                format!("{dir}/conftest.py")
+            };
+            if let Some(m) = self.modules.get(&conftest) {
+                if let Some(f) = found.iter().find(|f| {
+                    f.strip_prefix(m.as_str())
+                        .is_some_and(|r| r.starts_with('.'))
+                }) {
+                    return Some(f.clone());
+                }
+            }
+            if dir.is_empty() {
+                break;
+            }
+            dir = dir.rsplit_once('/').map_or("", |(d, _)| d).to_string();
+        }
+        (found.len() == 1).then(|| found[0].clone())
     }
 
     /// The scopes a name is looked up in, innermost first: the functions and
@@ -604,6 +674,33 @@ mod tests {
         assert_eq!(tests, ["test_api.test_go"]);
         let near = g.impact(&changed, Some(1));
         assert!(near.contains("pkg.core.Engine.step") && !near.contains("test_api.test_go"));
+    }
+
+    #[test]
+    fn tests_depend_on_the_fixtures_they_request() {
+        let files = [
+            ("app.py", "def make():\n    return 1\n"),
+            (
+                "tests/conftest.py",
+                "import pytest\nfrom app import make\n\n@pytest.fixture\ndef thing():\n    return make()\n",
+            ),
+            (
+                "tests/test_x.py",
+                "def test_uses(thing):\n    assert thing\n",
+            ),
+        ];
+        let sources: Vec<(String, String)> = files
+            .iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect();
+        let g = Graph::from_python_sources(Path::new("/nonexistent"), &sources);
+        assert!(
+            g.concepts["test_x.test_uses"]
+                .depends
+                .contains("conftest.thing")
+        );
+        let all = g.impact(&["app.make".to_string()].into(), None);
+        assert!(all.contains("test_x.test_uses"));
     }
 
     #[test]

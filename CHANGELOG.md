@@ -6,6 +6,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift --rank`: file paths (tracebacks) and qualified names the text
+  names, identifiers weighted by rarity; impact through pytest fixtures.
+  SWE-bench Verified, held-out split: a gold file first for 49% of tasks
+  (was 43%), in the top 5 for 78% (71%), top 10 for 86% (83%).
+  `qed-bench swe --split dev|test`. Roadmap step 19 lists Multi-SWE-bench,
+  SWE-bench Multilingual, Pro and SWE-rebench, SWE-PolyBench, Loc-Bench,
+  Defects4J, VerilogEval, RTLLM and CVDP
 - `qed-bench swe` and `scripts/swe-ceiling.sh`: the deterministic ceiling on
   SWE-bench Verified, no LLM. First results on all 500 tasks
   (`docs/benchmarks/swe-ceiling.md`): a gold file in the top 5 for 71% of

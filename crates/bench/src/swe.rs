@@ -63,9 +63,10 @@ struct ImpactAt {
     p2p_found: usize,
 }
 
-/// `qed-bench swe TASKS.jsonl --repos DIR [--only REPO] [--limit N] --out FILE`
+/// `qed-bench swe TASKS.jsonl --repos DIR [--split dev|test] [--only REPO] [--limit N] --out FILE`
 pub fn run(args: &[&str]) -> Result<()> {
-    let (mut tasks, mut repos, mut out, mut only, mut limit) = (None, None, None, None, usize::MAX);
+    let (mut tasks, mut repos, mut out, mut only, mut limit, mut part) =
+        (None, None, None, None, usize::MAX, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = || it.next().copied().ok_or(format!("{a} needs a value"));
@@ -74,6 +75,7 @@ pub fn run(args: &[&str]) -> Result<()> {
             "--out" => out = Some(value()?.to_string()),
             "--only" => only = Some(value()?.to_string()),
             "--limit" => limit = value()?.parse()?,
+            "--split" => part = Some(value()?.to_string()),
             t if tasks.is_none() && !t.starts_with("--") => tasks = Some(t.to_string()),
             other => return Err(format!("unexpected argument {other:?}").into()),
         }
@@ -87,6 +89,10 @@ pub fn run(args: &[&str]) -> Result<()> {
         .map(serde_json::from_str)
         .collect::<std::result::Result<_, _>>()?;
     list.retain(|t| only.as_deref().is_none_or(|r| str_of(t, "repo") == r));
+    list.retain(|t| {
+        part.as_deref()
+            .is_none_or(|s| split(str_of(t, "instance_id")) == s)
+    });
     list.sort_by(|a, b| {
         (str_of(a, "repo"), str_of(a, "instance_id"))
             .cmp(&(str_of(b, "repo"), str_of(b, "instance_id")))

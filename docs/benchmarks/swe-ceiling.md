@@ -1,9 +1,11 @@
 # The deterministic ceiling on SWE-bench Verified
 
-First results, 2026-12-08 (roadmap step 19). The question: what does qed's
+First results 2026-12-08, second round 2026-12-09 (roadmap step 19). The question: what does qed's
 structure lift (`qed lift`, no LLM) contribute to an agent fixing issues in
-large Python codebases? Raw results: `results/swe-ceiling.json`. To rerun on
-`aec` or in CI: `scripts/swe-ceiling.sh`.
+large Python codebases? Raw results: `results/swe-ceiling-r1.json` (first
+round, all tasks), `results/swe-ceiling-dev.json` and `results/swe-ceiling-test.json`
+(second round). To rerun on `aec` or in CI:
+`scripts/swe-ceiling.sh [WORKDIR --split dev|test]`.
 
 ## Protocol
 
@@ -19,7 +21,7 @@ large Python codebases? Raw results: `results/swe-ceiling.json`. To rerun on
   been tuned yet.
 - **Token count:** approximate (bytes / 4).
 
-## Results (held-out split, 404 tasks)
+## First round: results (held-out split, 404 tasks)
 
 | Measure | Result |
 | --- | --- |
@@ -81,13 +83,45 @@ The development split gives the same picture: top 1, 5 and 10 at 39%, 68% and
   1% of the tests and reach 41% of FAIL_TO_PASS (held-out). Unlimited depth
   reaches 77% with a median of 6.8%.
 
+## Second round, 2026-12-09
+
+Three ranking rules and one impact rule were added. They were chosen and
+checked on the development split only:
+- **Ranking:**
+  - a file path the issue names, as in a traceback, adds 10;
+  - a qualified name the issue names (`QuerySet.bulk_create`,
+    `django.db.models.Q`) adds 6 to each file that has a concept whose name
+    ends with it;
+  - an identifier the file declares counts by its rarity across files,
+    ln(1 + files / files declaring it), instead of a flat 2.
+- **Impact:** a test that takes a parameter named after a pytest fixture
+  depends on that fixture. The fixture is looked up in the test's module,
+  then in `conftest.py` files up the tree, then as the only fixture of that
+  name anywhere.
+
+The held-out split was then run once:
+
+| Held-out split, 404 tasks | First round | Second round |
+| --- | --- | --- |
+| A gold file ranked first | 43.3% | 49.0% |
+| … within the top 5 | 71.3% | 77.5% |
+| … within the top 10 | 82.9% | 85.6% |
+| All gold files within the top 10 | 75.5% | 78.2% |
+| FAIL_TO_PASS reached, unlimited depth | 77.2% | 77.8% |
+| PASS_TO_PASS reached, unlimited depth | 71.8% | 73.8% |
+| Share of tests selected (median), unlimited depth | 6.8% | 8.2% |
+| FAIL_TO_PASS reached within 3 steps | 40.9% | 41.0% |
+
+On the development split, the same changes moved the top 1, 5 and 10 from 39%,
+68% and 83% to 51%, 77% and 84%. The held-out gains are of the same size, so
+the rules do not just fit the tuning tasks. The fixture rule helps little:
+the suites that are out of reach (pytest, Sphinx, pylint) drive the code
+through test projects and subprocesses, not through fixtures.
+
 ## Next
 
-On the development split only:
-1. **Ranking:** weights per field (names, docstrings, path), and a bonus for
-   files that the issue's traceback names.
-2. **Impact:** dependencies through fixtures (pytest `conftest.py`) and
-   through string references (Django settings, Sphinx extensions), as rules,
-   and a ranking of the selected tests by distance.
-
-Then the held-out split is reported once more, with the changes listed.
+- **Impact:** dependencies named in strings (Django settings, Sphinx
+  extensions, entry points), and the selected tests ranked by distance, so
+  that an agent runs the nearest ones first.
+- **Other languages:** a structure lifter for C and Rust, then
+  Multi-SWE-bench (step 19b).
