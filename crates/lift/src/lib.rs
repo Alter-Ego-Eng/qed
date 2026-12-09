@@ -15,6 +15,7 @@
 
 pub mod c;
 mod clike;
+pub mod cpp;
 pub mod python;
 mod retrieve;
 pub mod rust;
@@ -29,6 +30,7 @@ pub enum Language {
     Python,
     Rust,
     C,
+    Cpp,
 }
 
 impl Language {
@@ -37,6 +39,7 @@ impl Language {
             "python" | "py" => Some(Language::Python),
             "rust" | "rs" => Some(Language::Rust),
             "c" => Some(Language::C),
+            "cpp" | "c++" => Some(Language::Cpp),
             _ => None,
         }
     }
@@ -47,12 +50,13 @@ impl Language {
             Language::Python => name.ends_with(".py"),
             Language::Rust => name.ends_with(".rs") || name == "Cargo.toml",
             Language::C => name.ends_with(".c") || name.ends_with(".h"),
+            Language::Cpp => cpp::is_cpp(name) || name.ends_with(".h"),
         }
     }
 
     /// Whether a source file is of a language the lift reads.
     pub fn source(file: &str) -> bool {
-        [".py", ".rs", ".c", ".h"].iter().any(|e| file.ends_with(e))
+        [".py", ".rs", ".c", ".h"].iter().any(|e| file.ends_with(e)) || cpp::is_cpp(file)
     }
 }
 
@@ -153,6 +157,20 @@ pub struct Graph {
     /// C: the one global namespace, a name to its definition.
     #[serde(skip)]
     globals: BTreeMap<String, String>,
+    /// C++: concepts by qualified name (`fmt.v11.buffer.grow`, the module
+    /// left out), a definition before a declaration in a header.
+    #[serde(skip)]
+    cpp_keys: BTreeMap<String, Vec<String>>,
+    /// C++: qualified names by their last segment.
+    #[serde(skip)]
+    cpp_tails: BTreeMap<String, Vec<String>>,
+    /// Files read as C++.
+    #[serde(skip)]
+    cpp_files: BTreeSet<String>,
+    /// Nesting of C++ lookups (a class's bases are looked up from the
+    /// class, which may lead back to it): bounded.
+    #[serde(skip)]
+    cpp_depth: std::cell::Cell<u32>,
 }
 
 /// Directories never read: version control, environments, caches, builds.
@@ -190,7 +208,10 @@ impl Graph {
 
     /// Lifts every Python, Rust and C file under `root`.
     pub fn lift(root: &Path) -> std::io::Result<Graph> {
-        Graph::lift_languages(root, &[Language::Python, Language::Rust, Language::C])
+        Graph::lift_languages(
+            root,
+            &[Language::Python, Language::Rust, Language::C, Language::Cpp],
+        )
     }
 
     /// Lifts the files of the given languages under `root`.
@@ -218,6 +239,8 @@ impl Graph {
             .collect();
         let mut g = Graph::from_python_sources_unresolved(root, &py);
         let crates = rust::crates(sources);
+        // `.h` is C in a codebase with C sources, C++ otherwise.
+        let c_headers = sources.iter().any(|(p, _)| p.ends_with(".c"));
         for (rel, src) in sources {
             if rel.ends_with(".rs") {
                 let (module, root_module) = rust::module_name(rel, &crates);
@@ -227,9 +250,13 @@ impl Graph {
                     module
                 };
                 g.add_file(rel, &module, rust::scan(src, &module, &root_module, rel));
-            } else if rel.ends_with(".c") || rel.ends_with(".h") {
+            } else if rel.ends_with(".c") || (rel.ends_with(".h") && c_headers) {
                 let module = c::module_name(rel);
                 g.add_file(rel, &module, c::scan(src, &module, rel));
+            } else if cpp::is_cpp(rel) || rel.ends_with(".h") {
+                let module = cpp::module_name(rel);
+                g.cpp_files.insert(rel.clone());
+                g.add_file(rel, &module, cpp::scan(src, &module, rel));
             }
         }
         // Rust: an integration test runs the crate's binary when the crate has
@@ -278,8 +305,146 @@ impl Graph {
                 }
             }
         }
+        g.index_cpp();
         g.resolve();
+        g.link_cpp();
         g
+    }
+
+    /// The C++ index: qualified names of the concepts of C++ files.
+    fn index_cpp(&mut self) {
+        for c in self.concepts.values() {
+            if !self.cpp_files.contains(&c.file) || c.kind == Kind::Module && c.parent.is_none() {
+                continue;
+            }
+            let Some(m) = self.modules.get(&c.file) else {
+                continue;
+            };
+            let Some(key) =
+                c.id.strip_prefix(m.as_str())
+                    .and_then(|k| k.strip_prefix('.'))
+            else {
+                continue;
+            };
+            self.cpp_keys
+                .entry(key.to_string())
+                .or_default()
+                .push(c.id.clone());
+        }
+        for (key, ids) in self.cpp_keys.iter_mut() {
+            // Definitions (outside headers) first, then by id.
+            ids.sort_by_key(|id| (cpp::is_header(&self.concepts[id].file), id.clone()));
+            let last = key.rsplit('.').next().unwrap_or(key).to_string();
+            self.cpp_tails.entry(last).or_default().push(key.clone());
+        }
+    }
+
+    /// A C++ declaration and its definition (a header and a source file,
+    /// one qualified name) reach each other.
+    fn link_cpp(&mut self) {
+        let groups: Vec<Vec<String>> = self
+            .cpp_keys
+            .values()
+            .filter(|v| v.len() > 1)
+            .cloned()
+            .collect();
+        for ids in groups {
+            for a in &ids {
+                for b in &ids {
+                    if a != b
+                        && self
+                            .concepts
+                            .get_mut(a)
+                            .is_some_and(|c| c.depends.insert(b.clone()))
+                    {
+                        self.users.entry(b.clone()).or_default().insert(a.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    /// A name used in C++: members of the enclosing classes (and their
+    /// bases) and namespaces, `using` declarations, then qualified names,
+    /// innermost namespace first, then a unique qualified name ending so.
+    fn lookup_cpp(&self, from: &str, name: &str) -> Option<Target> {
+        if self.cpp_depth.get() > 8 {
+            return None;
+        }
+        self.cpp_depth.set(self.cpp_depth.get() + 1);
+        let found = self.lookup_cpp_inner(from, name);
+        self.cpp_depth.set(self.cpp_depth.get() - 1);
+        found
+    }
+
+    fn lookup_cpp_inner(&self, from: &str, name: &str) -> Option<Target> {
+        let segs: Vec<&str> = name.split('.').collect();
+        let (head, rest) = (segs[0], &segs[1..]);
+        let me = &self.concepts[from];
+        let module = self.modules.get(&me.file)?;
+        let mut cur = Some(me);
+        while let Some(c) = cur {
+            if c.id != from || c.kind != Kind::Function {
+                let child = format!("{}.{}", c.id, head);
+                if self.concepts.contains_key(&child) {
+                    return Some(Target::Concept(self.walk(child, rest, 0)));
+                }
+                if c.kind == Kind::Class && c.id != from {
+                    if let Some(m) = self.member(&c.id, head, 0) {
+                        return Some(Target::Concept(self.walk(m, rest, 0)));
+                    }
+                }
+                for (local, path) in c.imports.iter().rev() {
+                    if local == head {
+                        let full = std::iter::once(path.as_str())
+                            .chain(rest.iter().copied())
+                            .collect::<Vec<_>>()
+                            .join(".");
+                        return self.cpp_key(&full, "");
+                    }
+                }
+            }
+            cur = c.parent.as_ref().and_then(|p| self.concepts.get(p));
+        }
+        // The namespaces around `from`, innermost first.
+        let key = from
+            .strip_prefix(module.as_str())
+            .and_then(|k| k.strip_prefix('.'))
+            .unwrap_or("");
+        self.cpp_key(name, key)
+    }
+
+    fn cpp_key(&self, name: &str, around: &str) -> Option<Target> {
+        let mut prefix: Vec<&str> = if around.is_empty() {
+            vec![]
+        } else {
+            around.split('.').collect()
+        };
+        loop {
+            let key = if prefix.is_empty() {
+                name.to_string()
+            } else {
+                format!("{}.{name}", prefix.join("."))
+            };
+            if let Some(ids) = self.cpp_keys.get(&key) {
+                return Some(Target::Concept(ids[0].clone()));
+            }
+            if prefix.pop().is_none() {
+                break;
+            }
+        }
+        let last = name.rsplit('.').next().unwrap_or(name);
+        let suffix = format!(".{name}");
+        let found: Vec<&String> = self
+            .cpp_tails
+            .get(last)?
+            .iter()
+            .filter(|k| k.as_str() == name || k.ends_with(&suffix))
+            .collect();
+        match found.as_slice() {
+            [one] => Some(Target::Concept(self.cpp_keys[*one][0].clone())),
+            _ => None,
+        }
     }
 
     fn add_file(&mut self, rel: &str, module: &str, concepts: Vec<Concept>) {
@@ -446,6 +611,14 @@ impl Graph {
     }
 
     fn lookup(&self, from: &str, name: &str) -> Option<Target> {
+        if self.cpp_files.contains(&self.concepts[from].file) {
+            if let Some(t) = self.lookup_cpp(from, name) {
+                return Some(t);
+            }
+            // C functions called from C++.
+            let head = name.split('.').next().unwrap_or(name);
+            return self.globals.get(head).map(|g| Target::Concept(g.clone()));
+        }
         let mut parts = name.split('.');
         let head = parts.next()?;
         let rest: Vec<&str> = parts.collect();
@@ -708,6 +881,21 @@ impl Graph {
             || file
                 .split('/')
                 .any(|d| d == "tests" || d == "test" || d == "testing")
+    }
+
+    /// The `main` functions of C and C++ programs: a test that runs a
+    /// program (a script, a test executable named by its build) reaches
+    /// what they reach.
+    pub fn mains(&self) -> Vec<String> {
+        self.concepts
+            .values()
+            .filter(|c| {
+                c.kind == Kind::Function
+                    && c.id.rsplit('.').next() == Some("main")
+                    && (c.file.ends_with(".c") || self.cpp_files.contains(&c.file))
+            })
+            .map(|c| c.id.clone())
+            .collect()
     }
 
     /// Whether a concept is a test: a `test…` function or method in a test file.
@@ -982,5 +1170,37 @@ mod tests {
         assert!(g.is_test("ripgrep_tests.regression.r1159"));
         let hit = g.impact(&BTreeSet::from(["ripgrep.flags.parse".to_string()]), None);
         assert!(hit.contains("ripgrep_tests.regression.r1159"), "{hit:?}");
+    }
+
+    #[test]
+    fn cpp_declarations_meet_definitions() {
+        let src = |p: &str, s: &str| (p.to_string(), s.to_string());
+        let g = Graph::from_sources(
+            Path::new("/nonexistent"),
+            &[
+                src(
+                    "include/p.h",
+                    "namespace p {\nclass Parser {\n public:\n  int parse();\n private:\n  int next();\n};\n}\n",
+                ),
+                src(
+                    "src/p.cc",
+                    "#include \"p.h\"\nnamespace p {\nint Parser::next() { return 1; }\nint Parser::parse() { return next(); }\n}\n",
+                ),
+                src(
+                    "test/p_test.cc",
+                    "TEST(ParserTest, Parses) {\n  p::Parser x;\n  EXPECT_EQ(x.parse(), 1);\n}\n",
+                ),
+            ],
+        );
+        assert_eq!(g.modules["include/p.h"], "include.p_h");
+        assert!(
+            g.concepts["src.p.p.Parser.parse"]
+                .depends
+                .contains("src.p.p.Parser.next")
+        );
+        let hit = g.impact(&BTreeSet::from(["src.p.p.Parser.next".to_string()]), None);
+        assert!(hit.contains("include.p_h.p.Parser.parse"), "{hit:?}");
+        assert!(hit.contains("test.p_test.ParserTest.Parses"), "{hit:?}");
+        assert!(g.is_test("test.p_test.ParserTest.Parses"));
     }
 }

@@ -118,62 +118,81 @@ the rules do not just fit the tuning tasks. The fixture rule helps little:
 the suites that are out of reach (pytest, Sphinx, pylint) drive the code
 through test projects and subprocesses, not through fixtures.
 
-## Multi-SWE-bench: Rust and C, 2026-12-09
+## Multi-SWE-bench: Rust, C and C++, 2026-12-09
 
-The same protocol on the Rust and C tasks of Multi-SWE-bench (ByteDance
-Seed, 2025): 239 Rust tasks in 10 repositories, 128 C tasks in 3, none
-skipped, the same FNV-1a split. A row's `fix_patch` is the gold patch, its
-resolved issues the problem statement, the keys of `f2p_tests` and
-`p2p_tests` the tests (`qed-bench swe … --lang rust|c`,
-`scripts/multi-swe-ceiling.sh`). Results:
-`results/multi-swe-ceiling-rust.json`, `results/multi-swe-ceiling-c.json`.
+The same protocol on the Rust, C and C++ tasks of Multi-SWE-bench
+(ByteDance Seed, 2025): 239 Rust tasks in 10 repositories, 128 C tasks in 3,
+129 C++ tasks in 5, none skipped, the same FNV-1a split. A row's
+`fix_patch` is the gold patch, its resolved issues the problem statement,
+the keys of `f2p_tests` and `p2p_tests` the tests (`qed-bench swe …
+--lang rust|c,cpp|cpp`, `scripts/multi-swe-ceiling.sh`; C tasks are lifted
+as C and C++, because ponyc's tests are C++). Results:
+`results/multi-swe-ceiling-{rust,c,cpp}.json`.
 
-| Held-out split | Rust (186 tasks) | C (99 tasks, 89 with C gold files) | Python, Verified (404) |
-| --- | --- | --- | --- |
-| A gold file first / top 5 / top 10 | 50% / 82% / 89% | 40% / 69% / 81% | 49% / 78% / 86% |
-| All gold files in the top 10 | 51% | 47% | 78% |
-| FAIL_TO_PASS tests reached (mapped) | 27% | not mapped | 78% |
-| Share of tests selected (median) | 12% | – | 8% |
-| Gold files / outline / changed concepts (median tokens) | 18,301 / 1,759 / 1,541 | 15,036 / 1,128 / 1,285 | 8,518 / 1,132 / 589 |
-| Lift time (median) | 68 ms | 108 ms | 875 ms |
+| Held-out split | Rust (186 tasks) | C (99; 90 with code in the gold patch) | C++ (102) | Python, Verified (404) |
+| --- | --- | --- | --- | --- |
+| A gold file first / top 5 / top 10 | 50% / 82% / 89% | 40% / 69% / 81% | 59% / 96% / 98% | 49% / 78% / 86% |
+| All gold files in the top 10 | 51% | 48% | 67% | 78% |
+| FAIL_TO_PASS tests mapped to code | 95% | 77% | 14% | 91% |
+| … of which the impact reaches | 27% | 100% | 100% (1 test) | 78% |
+| Share of tests selected (median) | 12% | 79% | 96% | 8% |
+| Program tests: impact reaches `main` (depth 1 / 3 / any) | – | 32% / 62% / 91% of 34 | 0% / 100% / 100% of 6 | – |
+| Gold files / outline / changed concepts (median tokens) | 18,301 / 1,759 / 1,541 | 15,036 / 1,128 / 1,285 | 44,654 / 7,976 / 1,522 | 8,518 / 1,132 / 589 |
+| Lift time (median) | 68 ms | 166 ms | 168 ms | 875 ms |
 
-The development fifth: Rust 38% / 64% / 79%, 31% of FAIL_TO_PASS reached;
-C 33% / 50% / 63%.
+The development fifth: Rust 38% / 64% / 79% (31% of FAIL_TO_PASS
+reached), C 38% / 54% / 63%, C++ 67% / 89% / 89%.
 
-| Repository | Tasks | First gold file in the top 5 | FAIL_TO_PASS reached | Tests selected (median) | Lift (ms) |
-| --- | --- | --- | --- | --- | --- |
-| BurntSushi/ripgrep | 14 | 7 / 14 | 7 / 13 | 17% | 53 |
-| clap-rs/clap | 132 | 65 / 132 | 98 / 396 | 29% | 68 |
-| nushell/nushell | 14 | 1 / 14 | 0 / 20 | 0% | 473 |
-| rayon-rs/rayon | 2 | 2 / 2 | – | – | 68 |
-| serde-rs/serde | 2 | 0 / 2 | – | – | 62 |
-| sharkdp/bat | 10 | 4 / 10 | 5 / 17 | 7% | 21 |
-| sharkdp/fd | 14 | 3 / 14 | 16 / 16 | 73% | 6 |
-| tokio-rs/bytes | 5 | 5 / 5 | 1 / 2 | 81% | 12 |
-| tokio-rs/tokio | 25 | 15 / 25 | – | – | 192 |
-| tokio-rs/tracing | 21 | 14 / 21 | 2 / 3 | 6% | 71 |
-| facebook/zstd | 29 | 22 / 29 | – | – | 145 |
-| jqlang/jq | 17 | 10 / 14 | – | – | 49 |
-| ponylang/ponyc | 82 | 21 / 70 | – | – | 106 |
+*Program tests* are failing tests named by a program run rather than by a
+test in the code: jq's `tests/jqtest` (a script), Catch2's `approvaltests`,
+zstd's `cli-tests`. Such a test exercises the program through its `main`,
+so it is reached when the change reaches a `main`. This is coarse (most
+changes in a program reach its `main` at some depth) and is reported per
+depth, apart from the tests the lift maps to code.
+
+| Repository | Tasks | A gold file in the top 5 | FAIL_TO_PASS reached | Tests selected (median) | Program tests reached (depth 1 / 3 / any) | Lift (ms) |
+| --- | --- | --- | --- | --- | --- | --- |
+| BurntSushi/ripgrep | 14 | 10 / 14 | 7 / 13 | 18% | – | 53 |
+| clap-rs/clap | 132 | 102 / 132 | 98 / 396 | 25% | – | 68 |
+| nushell/nushell | 14 | 6 / 14 | 0 / 20 | 0% | – | 473 |
+| rayon-rs/rayon | 2 | 2 / 2 | – | – | – | 68 |
+| serde-rs/serde | 2 | 1 / 2 | – | – | – | 62 |
+| sharkdp/bat | 10 | 6 / 10 | 5 / 17 | 1% | – | 21 |
+| sharkdp/fd | 14 | 12 / 14 | 16 / 16 | 73% | – | 6 |
+| tokio-rs/bytes | 5 | 5 / 5 | 1 / 2 | 82% | – | 12 |
+| tokio-rs/tokio | 25 | 22 / 25 | – | – | – | 192 |
+| tokio-rs/tracing | 21 | 20 / 21 | 2 / 3 | 6% | – | 71 |
+| facebook/zstd | 29 | 28 / 29 | – | – | 8 / 13 / 15 of 15 | 160 |
+| jqlang/jq | 17 | 10 / 14 | – | – | 4 / 8 / 14 of 17 | 52 |
+| ponylang/ponyc | 82 | 37 / 71 | 133 / 136 | 82% | 0 / 4 / 11 of 20 | 168 |
+| catchorg/Catch2 | 12 | 8 / 12 | – | – | 0 / 8 / 8 of 8 | 166 |
+| fmtlib/fmt | 41 | 40 / 41 | – | – | – | 100 |
+| nlohmann/json | 55 | 55 / 55 | – | – | – | 178 |
+| simdjson/simdjson | 20 | 18 / 20 | – | – | – | 221 |
+| yhirose/cpp-httplib | 1 | 1 / 1 | 1 / 1 | 97% | – | 60 |
 
 **Reading.**
-- **Localisation carries over.** A token scan of Rust or C ranks files as
-  well as the Python scan, without a compiler, a build or an index. Rust
-  ranks a little better than Python at the top 5; doc comments and module
-  paths (`parse::errors`) naming what an issue talks about may explain it,
-  untested.
+- **Localisation carries over.** A token scan of Rust, C or C++ ranks files
+  as well as the Python scan, without a compiler, a build or an index. C++
+  ranks highest, but its libraries are a few large headers (nlohmann/json's
+  gold file is in the top 5 for every task): the outline of the gold files
+  is then 8,000 tokens, and finding the concept inside the file matters more
+  than finding the file.
 - **Impact in Rust is limited by what a scan cannot follow.** Method calls
   through `.` on a value (`app.subcommand(…)`) need types; macros that run
   the binary (nushell's `nu!`) need expansion. Three rules taken from what
   Cargo and Rust mean, not from the tasks, raised the share reached on the
-  held-out split from 7% to 27%: tests of a crate without a library run its binary, and so depend
-  on `main` (fd: 16 of 16); `Type::new(…)` also depends on `Type`; tests
-  written as macro calls (`rgtest!(name, …)`) are tests. Moving the build
-  outputs (`build/`, `dist/`, `target/`) to a root-only skip also restored
-  clap's `src/build/` module.
-- **C tests are not code the lift reads.** jq's tests are jq scripts run by a
-  shell, zstd's are shell and Python, ponyc's are C++ (googletest). Mapping
-  them needs a C++ lifter and test runners by name; the ranking does not.
+  held-out split from 7% to 27%: tests of a crate without a library run its
+  binary, and so depend on `main` (fd: 16 of 16); `Type::new(…)` also
+  depends on `Type`; tests written as macro calls (`rgtest!(name, …)`) are
+  tests. Moving the build outputs (`build/`, `dist/`, `target/`) to a
+  root-only skip also restored clap's `src/build/` module.
+- **C and C++ tests reach everything.** ponyc's googletest tests are reached
+  (133 of 136) but select 82% of the suite: each test drives the whole
+  compiler through shared fixtures. The impact then says little more than
+  "run the tests", which is the honest answer for such suites.
+- **Most C++ tasks name no test in the code** (fmt, nlohmann/json and
+  simdjson list none as failing), so their impact is not measured.
 - **SWE-bench Verified did not move** with the new skip rule: the same
   binary gives the second round's numbers to the decimal.
 
@@ -182,7 +201,11 @@ C 33% / 50% / 63%.
 - **Impact:** dependencies named in strings (Django settings, Sphinx
   extensions, entry points), and the selected tests ranked by distance, so
   that an agent runs the nearest ones first.
-- **Other languages:** C++ (and googletest names), then Go, Java and
-  TypeScript for the rest of Multi-SWE-bench (step 19b).
+- **Other languages:** Go, Java and TypeScript for the rest of
+  Multi-SWE-bench (step 19b).
+- **C++ precision:** concepts inside large headers (templates,
+  specialisations, macros that open namespaces such as
+  `FMT_BEGIN_NAMESPACE`), since there the file is found and the concept is
+  what is missing.
 - **Rust impact:** method calls resolved by the receiver's declared type
   where a `let x: T` or a parameter names it.

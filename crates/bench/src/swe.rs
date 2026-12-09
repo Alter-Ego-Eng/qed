@@ -48,6 +48,9 @@ struct TaskResult {
     f2p_mapped: usize,
     p2p: usize,
     p2p_mapped: usize,
+    /// FAIL_TO_PASS tests that name a program run (a script, a test
+    /// executable), not a test in the code, in a codebase with `main`s.
+    f2p_program: usize,
     impact: Vec<ImpactAt>,
     tokens_gold_files: usize,
     tokens_outline: usize,
@@ -61,6 +64,8 @@ struct ImpactAt {
     tests: usize,
     f2p_found: usize,
     p2p_found: usize,
+    /// The impact reaches a `main`: the program tests are reached.
+    reaches_main: bool,
 }
 
 /// `qed-bench swe TASKS.jsonl --repos DIR [--lang python|rust|c] [--split dev|test] [--only REPO] [--limit N] --out FILE`
@@ -80,8 +85,10 @@ pub fn run(args: &[&str]) -> Result<()> {
             "--limit" => limit = value()?.parse()?,
             "--split" => part = Some(value()?.to_string()),
             "--lang" => {
-                let v = value()?;
-                languages = vec![Language::parse(v).ok_or(format!("unknown language {v:?}"))?];
+                languages = value()?
+                    .split(',')
+                    .map(|v| Language::parse(v).ok_or(format!("unknown language {v:?}")))
+                    .collect::<std::result::Result<_, _>>()?;
             }
             t if tasks.is_none() && !t.starts_with("--") => tasks = Some(t.to_string()),
             other => return Err(format!("unexpected argument {other:?}").into()),
@@ -217,6 +224,7 @@ fn skipped(t: &Value, why: String) -> TaskResult {
         f2p_mapped: 0,
         p2p: 0,
         p2p_mapped: 0,
+        f2p_program: 0,
         impact: vec![],
         tokens_gold_files: 0,
         tokens_outline: 0,
@@ -298,6 +306,12 @@ fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
     let p2p = list_of(t, "PASS_TO_PASS");
     let f2p_ids = map(&f2p);
     let p2p_ids = map(&p2p);
+    let mains = g.mains();
+    let f2p_program = if mains.is_empty() {
+        0
+    } else {
+        f2p_ids.iter().filter(|id| id.is_none()).count()
+    };
     let mut impact = Vec::new();
     for d in DEPTHS {
         let set = g.impact(&changed, d);
@@ -309,6 +323,7 @@ fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
             tests: set.iter().filter(|id| g.is_test(id)).count(),
             f2p_found: found(&f2p_ids),
             p2p_found: found(&p2p_ids),
+            reaches_main: mains.iter().any(|m| set.contains(m)),
         });
     }
 
@@ -354,6 +369,7 @@ fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
         f2p_mapped: f2p_ids.iter().flatten().count(),
         p2p: p2p.len(),
         p2p_mapped: p2p_ids.iter().flatten().count(),
+        f2p_program,
         impact,
         tokens_gold_files: tok(gold_bytes),
         tokens_outline: tok(outline_bytes),
@@ -444,7 +460,20 @@ fn test_concept(g: &Graph, name: &str, test_files: &BTreeSet<String>) -> Option<
         .flat_map(|f| g.in_file(f))
         .filter(|c| c.id.ends_with(&suffix))
         .map(|c| c.id.clone());
-    found.next()
+    if let Some(f) = found.next() {
+        return Some(f);
+    }
+    // googletest's `Suite.Name`, anywhere.
+    if name.contains('.') {
+        let mut all: Vec<&String> = g
+            .concepts
+            .keys()
+            .filter(|k| k.ends_with(&suffix) && g.is_test(k))
+            .collect();
+        all.sort_by_key(|k| k.len());
+        return all.first().map(|s| s.to_string());
+    }
+    None
 }
 
 #[derive(Serialize, Default)]
@@ -462,6 +491,10 @@ struct Summary {
     /// mapped ones), and the median share of the repository's tests selected.
     impact: Vec<(String, f64, f64, f64)>,
     f2p_mapped: f64,
+    /// FAIL_TO_PASS tests that are program runs, and per depth the share of
+    /// them whose task's impact reaches a `main`.
+    f2p_program: usize,
+    impact_program: Vec<(String, f64)>,
     median_tokens_gold_files: usize,
     median_tokens_outline: usize,
     median_tokens_changed: usize,
@@ -515,6 +548,22 @@ fn summarise(results: &[TaskResult]) -> Vec<Summary> {
                     median(sel) as f64 / 10_000.0,
                 ));
             }
+            let programs: usize = ok.iter().map(|r| r.f2p_program).sum();
+            let impact_program = DEPTHS
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    let reached: usize = ok
+                        .iter()
+                        .filter(|r| r.impact[i].reaches_main)
+                        .map(|r| r.f2p_program)
+                        .sum();
+                    (
+                        d.map_or("all".to_string(), |d| d.to_string()),
+                        reached as f64 / programs.max(1) as f64,
+                    )
+                })
+                .collect();
             let (f2p, f2pm): (usize, usize) = ok
                 .iter()
                 .fold((0, 0), |a, r| (a.0 + r.f2p, a.1 + r.f2p_mapped));
@@ -528,6 +577,8 @@ fn summarise(results: &[TaskResult]) -> Vec<Summary> {
                 all_top10: share(&|r| r.ranks.iter().all(|&k| k > 0 && k <= 10)),
                 impact,
                 f2p_mapped: f2pm as f64 / f2p.max(1) as f64,
+                f2p_program: programs,
+                impact_program,
                 median_tokens_gold_files: median(ok.iter().map(|r| r.tokens_gold_files).collect()),
                 median_tokens_outline: median(ok.iter().map(|r| r.tokens_outline).collect()),
                 median_tokens_changed: median(ok.iter().map(|r| r.tokens_changed).collect()),

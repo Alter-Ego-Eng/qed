@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # The deterministic ceiling on Multi-SWE-bench (roadmap step 19b), for the
-# languages qed lifts besides Python: Rust and C. No LLM. Heavy (clones
+# languages qed lifts besides Python: Rust, C and C++. No LLM. Heavy (clones
 # about a dozen repositories): run on `aec` or in CI, never on a laptop.
 #
-#   scripts/multi-swe-ceiling.sh LANG [WORKDIR]      LANG: rust | c  (default WORKDIR: ./.swe)
+#   scripts/multi-swe-ceiling.sh LANG [WORKDIR]      LANG: rust | c | cpp  (default WORKDIR: ./.swe)
+#
+# C tasks are lifted as C and C++ (their tests are often C++).
 #
 # QED_BENCH=PATH uses a prebuilt qed-bench (for a machine without Rust).
 #
 # Writes docs/benchmarks/results/multi-swe-ceiling-LANG.json.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-lang=${1:?usage: multi-swe-ceiling.sh rust|c [WORKDIR]}
+lang=${1:?usage: multi-swe-ceiling.sh rust|c|cpp [WORKDIR]}
+lift=$lang
+[ "$lang" = c ] && lift=c,cpp
 work=${2:-$root/.swe}
 mkdir -p "$work/repos" "$work/multi-swe"
 tasks=$work/multi-swe/$lang.jsonl
@@ -38,4 +42,4 @@ if [ -z "$bench" ]; then
   bench=target/release/qed-bench
 fi
 mkdir -p docs/benchmarks/results
-"$bench" swe "$tasks" --repos "$work/repos" --lang "$lang" --out "docs/benchmarks/results/multi-swe-ceiling-$lang.json"
+"$bench" swe "$tasks" --repos "$work/repos" --lang "$lift" --out "docs/benchmarks/results/multi-swe-ceiling-$lang.json"

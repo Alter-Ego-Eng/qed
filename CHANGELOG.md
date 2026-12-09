@@ -6,6 +6,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift` reads C++: namespaces, classes and members (in the class or
+  `A::f` out of it), aliases, templates, googletest, Catch2 and doctest
+  tests; a header declaration and its definition share a qualified name.
+  C and C++ conditional branches that open one body differently are read as
+  alternatives (the last). C arrays with initialisers are concepts.
+  `qed-bench swe --lang` takes a list (`c,cpp`), maps googletest names, and
+  reports tests that run a program (reached through `main`) apart.
+  Multi-SWE-bench C++ held-out: a gold file in the top 5 for 96% of tasks.
 - `qed lift` reads Rust and C as well as Python: Cargo packages and targets
   (`[lib]`, `[[bin]]`, `src/bin`), `use` trees, paths in bodies, `impl`
   methods, `#[test]` and macro-written tests, doc comments; C functions,

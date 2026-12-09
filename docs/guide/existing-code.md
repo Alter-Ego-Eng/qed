@@ -12,7 +12,7 @@ by concept where they matter, and libraries stay at the structure level.
 qed lift DIR > graph.json
 ```
 
-`qed lift` reads every Python, Rust and C file under `DIR` and writes its
+`qed lift` reads every Python, Rust, C and C++ file under `DIR` and writes its
 *concept graph* as canonical JSON, one concept per line:
 
 - **Concepts:** modules, classes, functions, methods, and module and class
@@ -29,7 +29,7 @@ evaluates nothing. It is fast: the Python standard library (about a thousand
 files) takes under a second in a release build. Given the same files, it
 gives the same bytes.
 
-### Rust and C
+### Rust, C and C++
 
 The same graph, read the way each language names things:
 
@@ -41,6 +41,22 @@ The same graph, read the way each language names things:
 | Descriptions | `///` and `//!` comments. | `/** … */` comments. |
 | Tests | `#[test]` functions (also `#[tokio::test]`). | — |
 | Visibility | `pub`. | Not `static`. |
+
+**C++** follows C, with what C++ adds: namespaces (nested, anonymous,
+`inline`, `a::b`), classes, structs and enumerations with their members,
+member functions defined in the class or out of it (`void Parser::parse()
+{` joins the class `Parser`), aliases (`using X = …`), `using a::b`, and
+templates, read through. A declaration in a header and its definition in a
+source file share their qualified name (`fmt.v11.buffer.grow`), so a change
+to either reaches the users of both. Names resolve through the enclosing
+classes (with their bases) and namespaces, then by qualified name. Tests
+written with googletest are named `Suite.Name`; Catch2 and doctest test
+cases by their line (`test_case_30`). A `.h` file is C in a codebase with
+`.c` files, C++ otherwise.
+
+In C and C++, conditional branches that open a body the same way (`#ifdef
+WIN32 int umain(…) { #else int main(…) { #endif`) are alternatives: the
+last one is read, or the braces would not match.
 
 A Rust crate with no library (`src/main.rs` without `src/lib.rs`) can only
 be tested by running its binary, so its integration tests depend on `main`.
@@ -134,7 +150,7 @@ with the tests to run, without reading whole files.
 
 ## Limits
 
-- **Python, Rust and C.** C++, Go, Java, TypeScript and SystemVerilog follow.
+- **Python, Rust, C and C++.** Go, Java, TypeScript and SystemVerilog follow.
   Rust macros are not expanded, and C macros are not either: a name a macro
   makes is not seen.
 - **Ports are next.** The models do not yet state the contracts at which

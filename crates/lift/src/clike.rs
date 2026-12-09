@@ -123,6 +123,31 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
             i += 1;
             continue;
         }
+        // C++ raw strings: R"delim(…)delim".
+        // (A token starts here, so `R` is not the end of a longer name.)
+        if !rust && ch == 'R' && c.get(i + 1) == Some(&'"') {
+            let mut j = i + 2;
+            let mut delim = String::new();
+            while j < c.len() && c[j] != '(' && delim.len() < 16 {
+                delim.push(c[j]);
+                j += 1;
+            }
+            let close_seq: Vec<char> = format!("){delim}\"").chars().collect();
+            let start_line = line;
+            j += 1;
+            while j < c.len() && c[j..].iter().take(close_seq.len()).ne(close_seq.iter()) {
+                if c[j] == '\n' {
+                    line += 1;
+                }
+                j += 1;
+            }
+            out.push(Tok {
+                t: T::Lit,
+                line: start_line,
+            });
+            i = (j + close_seq.len()).min(c.len());
+            continue;
+        }
         // Rust raw strings: r"…", r#"…"#, br#"…"#.
         if rust && (ch == 'r' || (ch == 'b' && c.get(i + 1) == Some(&'r'))) {
             let mut j = if ch == 'b' { i + 2 } else { i + 1 };
@@ -208,7 +233,10 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
             while i < c.len()
                 && (c[i].is_alphanumeric()
                     || c[i] == '_'
-                    || (c[i] == '.' && c.get(i + 1).is_some_and(char::is_ascii_digit)))
+                    || (c[i] == '.' && c.get(i + 1).is_some_and(char::is_ascii_digit))
+                    || (!rust
+                        && c[i] == '\''
+                        && c.get(i + 1).is_some_and(char::is_ascii_alphanumeric)))
             {
                 i += 1;
             }
@@ -224,7 +252,74 @@ pub fn tokens(src: &str, rust: bool) -> Vec<Tok> {
             line,
         });
     }
-    out
+    if rust { out } else { alternatives(out) }
+}
+
+/// Conditional branches that open or close braces the same way
+/// (`#ifdef WIN32 int umain(…) { #else int main(…) { #endif`) are
+/// alternatives for one body: only the last branch is kept, or braces would
+/// not match. Branches that leave braces balanced are all kept.
+fn alternatives(toks: Vec<Tok>) -> Vec<Tok> {
+    struct Frame {
+        start_depth: i32,
+        /// Each branch: its first token and its change of brace depth.
+        branches: Vec<(usize, i32)>,
+    }
+    let directive = |k: usize| -> Option<&str> {
+        match (&toks[k].t, toks.get(k + 1).map(|t| &t.t)) {
+            (T::Hash, Some(T::Name(n))) => Some(n.as_str()),
+            _ => None,
+        }
+    };
+    let mut drop = vec![false; toks.len()];
+    let mut stack: Vec<Frame> = Vec::new();
+    let mut depth = 0i32;
+    for (k, tok) in toks.iter().enumerate() {
+        match directive(k) {
+            Some("if" | "ifdef" | "ifndef") => stack.push(Frame {
+                start_depth: depth,
+                branches: vec![(k, 0)],
+            }),
+            Some("elif" | "else") => {
+                if let Some(f) = stack.last_mut() {
+                    if let Some(b) = f.branches.last_mut() {
+                        b.1 = depth - f.start_depth;
+                    }
+                    f.branches.push((k, 0));
+                    depth = f.start_depth;
+                }
+            }
+            Some("endif") => {
+                if let Some(mut f) = stack.pop() {
+                    if let Some(b) = f.branches.last_mut() {
+                        b.1 = depth - f.start_depth;
+                    }
+                    let first = f.branches[0].1;
+                    let alternative = f.branches.len() > 1
+                        && first != 0
+                        && f.branches.iter().all(|b| b.1 == first);
+                    if alternative {
+                        let last = f.branches[f.branches.len() - 1].0;
+                        for d in drop.iter_mut().take(last).skip(f.branches[0].0) {
+                            *d = true;
+                        }
+                    }
+                    // Braces as the first branch leaves them (the same for alternatives).
+                    depth = f.start_depth + first;
+                }
+            }
+            _ => match tok.t {
+                T::Op('{') => depth += 1,
+                T::Op('}') => depth -= 1,
+                _ => {}
+            },
+        }
+    }
+    toks.into_iter()
+        .zip(drop)
+        .filter(|(_, d)| !d)
+        .map(|(t, _)| t)
+        .collect()
 }
 
 /// Consecutive `///` lines make one comment.

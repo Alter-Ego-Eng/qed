@@ -116,7 +116,13 @@ pub fn scan(src: &str, module: &str, file: &str) -> Vec<Concept> {
 }
 
 /// A preprocessor line: `#define NAME …` becomes a concept.
-fn directive(toks: &[Tok], k: usize, module: &str, file: &str, out: &mut Vec<Concept>) -> usize {
+pub(crate) fn directive(
+    toks: &[Tok],
+    k: usize,
+    module: &str,
+    file: &str,
+    out: &mut Vec<Concept>,
+) -> usize {
     let end = (k..toks.len())
         .find(|&j| toks[j].t == T::LineEnd)
         .unwrap_or(toks.len());
@@ -299,7 +305,11 @@ fn declaration(toks: &[Tok], k: usize, module: &str, file: &str, out: &mut Vec<C
         // `struct x;` alone is a forward declaration, not a variable.
         let forward =
             words.len() == 2 && matches!(words[0], "struct" | "enum" | "union") && stop == end;
-        if !KEYWORDS.contains(&n) && words.len() > 1 && !forward && blocks.is_empty() {
+        if !KEYWORDS.contains(&n)
+            && words.len() > 1
+            && !forward
+            && blocks.iter().all(|&(o, _)| o > stop)
+        {
             add(
                 n,
                 Kind::Attribute,
@@ -402,6 +412,7 @@ enum kind { K_NULL, K_TRUE = 3 };
 
 static int counter = 0;
 int jq_flags[4];
+static const struct cfunction function_list[] = {{f_match, "match"}, {jv_equal, "eq"}};
 
 int jv_equal(jv a, jv b);
 
@@ -421,6 +432,13 @@ int jv_equal(jv a, jv b)
 #ifndef HAVE_ONIG
 static jv f_match(jq_state *jq, jv input) { return input; }
 #endif
+#ifdef WIN32
+int umain(int argc, char* argv[]) {
+#else
+int main(int argc, char* argv[]) {
+#endif
+  return 0;
+}
 "#;
 
     #[test]
@@ -431,7 +449,7 @@ static jv f_match(jq_state *jq, jv input) { return input; }
         assert_eq!(
             ids,
             [
-                ("src.builtin", 1, 34),
+                ("src.builtin", 1, 42),
                 ("src.builtin.MAX_DEPTH", 2, 2),
                 ("src.builtin.jq_state", 4, 4),
                 ("src.builtin.cmp_fn", 5, 5),
@@ -441,14 +459,25 @@ static jv f_match(jq_state *jq, jv input) { return input; }
                 ("src.builtin.K_TRUE", 12, 12),
                 ("src.builtin.counter", 14, 14),
                 ("src.builtin.jq_flags", 15, 15),
-                ("src.builtin.jv_equal", 28, 31),
-                ("src.builtin.f_match", 22, 26),
+                ("src.builtin.function_list", 16, 16),
+                ("src.builtin.jv_equal", 29, 32),
+                ("src.builtin.f_match", 23, 27),
+                ("src.builtin.main", 39, 42),
             ]
         );
-        let f = &cs[11];
+        let f = &cs[12];
         assert!(!f.public);
         assert_eq!(f.doc, "Matches a regex.");
-        assert_eq!(f.also, [(33, 33)]);
+        assert_eq!(f.also, [(34, 34)]);
+        // Alternative heads for one body: the last branch is read.
+        let main = cs.iter().find(|c| c.id == "src.builtin.main").unwrap();
+        assert_eq!((main.start, main.end), (39, 42));
+        assert!(!cs.iter().any(|c| c.id == "src.builtin.umain"));
+        let table = cs
+            .iter()
+            .find(|c| c.id == "src.builtin.function_list")
+            .unwrap();
+        assert!(table.uses.contains(&"f_match".to_string()));
         assert_eq!(
             f.uses,
             [
@@ -462,7 +491,7 @@ static jv f_match(jq_state *jq, jv input) { return input; }
                 "jv_copy"
             ]
         );
-        assert_eq!(cs[10].uses, ["K_TRUE", "a", "b", "f_match", "jv"]);
+        assert_eq!(cs[11].uses, ["K_TRUE", "a", "b", "f_match", "jv"]);
         assert_eq!(module_name("src/jv.h"), "src.jv_h");
     }
 }
