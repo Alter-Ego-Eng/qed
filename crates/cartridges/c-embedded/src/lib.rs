@@ -20,6 +20,21 @@
 //! and quantifiers (`there is`, `for each`) are static functions with one
 //! bounded loop each; adding checks the room the gate proved (`R.ListFull`)
 //! before writing, so no write can leave the array.
+//!
+//! The code carries ACSL contracts, for Frama-C's WP to prove on the C
+//! itself, independently of the gate (`scripts/check-frama-c.sh`):
+//! - a predicate `PREFIX_valid` per class: the ranges and the rules that are
+//!   plain arithmetic (a rule that calls a sum or a quantifier is left out,
+//!   and said so);
+//! - `PREFIX_rules_hold` returns true only for a valid object, and for every
+//!   valid one when the predicate states every rule;
+//! - every event keeps a valid object valid, leaves it unchanged when it
+//!   does not succeed and, when the predicate states every rule and no
+//!   integrator's function is called, never fails its own rule check: the
+//!   gate's proof, done again on the generated C;
+//! - loop invariants, assigns clauses and variants for every loop, so with
+//!   `-wp-rte` no overflow, no out-of-bounds access and no unsigned wrap is
+//!   left unproved.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -84,6 +99,43 @@ fn comment(text: &str, indent: &str) -> String {
     }
     s.push_str(&format!("{indent} */\n"));
     s
+}
+
+/// ACSL: every field of the object as it was before the call.
+fn unchanged(c: &ClassGen<'_>) -> Vec<String> {
+    let mut out = Vec::new();
+    for f in &c.fields {
+        match f.capacity {
+            Some((n, _)) => {
+                out.push(format!("self->{0} == \\old(self->{0})", f.count()));
+                out.push(format!(
+                    "(\\forall integer i; 0 <= i < {n} ==> self->{0}[i] == \\old(self->{0}[i]))",
+                    f.ident
+                ));
+            }
+            None => out.push(format!("self->{0} == \\old(self->{0})", f.ident)),
+        }
+    }
+    if c.machine.is_some() {
+        out.push(format!("self->{0} == \\old(self->{0})", c.state_field));
+    }
+    out
+}
+
+/// ACSL conjunction of terms, `\true` for none.
+fn acsl_and(terms: &[String]) -> String {
+    if terms.is_empty() {
+        "\\true".to_string()
+    } else {
+        terms.join(" && ")
+    }
+}
+
+/// Whether a C expression calls a function (`name(`), which an ACSL
+/// predicate cannot.
+fn calls_function(text: &str) -> bool {
+    let b = text.as_bytes();
+    (1..b.len()).any(|i| b[i] == b'(' && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
 }
 
 /// An integer literal of C (`INT32_MIN` cannot be written directly).
@@ -188,6 +240,9 @@ struct Gen<'a> {
     /// The elements of the quantifiers being written, innermost last: model
     /// name, C name, type.
     scope: RefCell<Vec<(String, String, CTy)>>,
+    /// Whether the ACSL predicate of the class being written states every
+    /// rule, so that its events can be proved never to fail their check.
+    complete: std::cell::Cell<bool>,
 }
 
 impl<'a> Gen<'a> {
@@ -200,6 +255,7 @@ impl<'a> Gen<'a> {
             bridges: bounded::bridges(model, targets::c())?,
             helpers: RefCell::new(Vec::new()),
             scope: RefCell::new(Vec::new()),
+            complete: std::cell::Cell::new(true),
         };
         for b in bounded {
             let cg = g.class(b)?;
@@ -434,6 +490,45 @@ impl<'a> Gen<'a> {
         params
     }
 
+    /// The ACSL contract of an operation's function: its parameters'
+    /// ranges and arrays, what it writes, and (`proved`) its result range.
+    fn bridge_acsl(&self, b: &bounded::Bridge<'_>, proved: bool) -> String {
+        let mut lines = Vec::new();
+        for p in &b.op.params {
+            let name = c_ident(&snake(&p.name));
+            match (p.capacity, &p.range) {
+                (Some(n), _) => {
+                    lines.push(format!("requires \\valid_read({name} + (0 .. {n} - 1));"))
+                }
+                (None, Some(r)) if matches!(p.r#type, TypeRef::PrimTypeRef { .. }) => {
+                    lines.push(format!(
+                        "requires {} <= {name} <= {};",
+                        int_lit(r.min).0,
+                        int_lit(r.max).0
+                    ))
+                }
+                _ => {}
+            }
+        }
+        let range = match (&b.result, &b.op.result.range) {
+            (Kind::IntKind { .. }, Some(r)) => Some((int_lit(r.min).0, int_lit(r.max).0)),
+            _ => None,
+        };
+        if b.op.refuses {
+            lines.push("requires \\valid(result);".to_string());
+            lines.push("assigns *result;".to_string());
+            if let (true, Some((lo, hi))) = (proved, &range) {
+                lines.push(format!("ensures \\result ==> {lo} <= *result <= {hi};"));
+            }
+        } else {
+            lines.push("assigns \\nothing;".to_string());
+            if let (true, Some((lo, hi))) = (proved, &range) {
+                lines.push(format!("ensures {lo} <= \\result <= {hi};"));
+            }
+        }
+        format!("/*@ {} */\n", lines.join("\n    "))
+    }
+
     /// The declaration of an operation's function, with its contract.
     fn bridge_header(&self, b: &bounded::Bridge<'_>) -> String {
         let mut text =
@@ -484,8 +579,9 @@ impl<'a> Gen<'a> {
             self.bridge_c_type(&b.result)
         };
         format!(
-            "\n{}{ret} {}({});\n",
+            "\n{}{}{ret} {}({});\n",
             comment(&text, ""),
+            self.bridge_acsl(b, false),
             self.bridge_function(b),
             self.bridge_params(b).join(", ")
         )
@@ -710,6 +806,20 @@ impl<'a> Gen<'a> {
         }
         for c in &self.classes {
             let mut body = self.rules_hold(c)?;
+            // An integrator's function is trusted by no proof: its result is
+            // checked at run time, so that check may fail.
+            let external = c.events.iter().any(|e| {
+                e.transitions.iter().any(|t| {
+                    t.calls.iter().any(|call| {
+                        self.bridges
+                            .iter()
+                            .any(|b| b.op.id == call.operation && b.op.cases.is_empty())
+                    })
+                })
+            });
+            if external {
+                self.complete.set(false);
+            }
             body.push_str(&self.init(c)?);
             for e in &c.events {
                 body.push_str(&self.event(c, e)?);
@@ -724,6 +834,9 @@ impl<'a> Gen<'a> {
     }
 
     fn rules_hold(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        // The predicate's conjuncts, in ACSL, as the checks are written.
+        let mut acc: Vec<String> = Vec::new();
+        let mut left_out: Vec<String> = Vec::new();
         let mut s = format!(
             "\nbool {}_rules_hold(const {}_t *self)\n{{\n    bool holds = false;\n    if (self != NULL) {{\n        holds = true;\n",
             c.prefix, c.prefix
@@ -735,6 +848,7 @@ impl<'a> Gen<'a> {
                     f.attr.id,
                     f.count()
                 ));
+                acc.push(format!("self->{} <= {n}", f.count()));
             }
             let Some(r) = &f.range else { continue };
             let (_, lo, hi) = storage(r);
@@ -759,13 +873,27 @@ impl<'a> Gen<'a> {
                 continue;
             }
             if let Some((n, count_type)) = f.capacity {
+                let each: Vec<String> = checks
+                    .iter()
+                    .map(|c| c.replace("[position]", "[i]"))
+                    .collect();
+                // In parentheses: a quantifier reaches as far right as it can.
+                let all = format!(
+                    "(\\forall integer i; 0 <= i < self->{} ==> ({}))",
+                    f.count(),
+                    each.join(" && ")
+                );
+                let before = acsl_and(&acc);
                 s.push_str(&format!(
-                    "        /* {}: each from {} to {} */\n        for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n",
+                    "        /* {}: each from {} to {} */\n        /*@ loop invariant 0 <= position <= {n};\n            loop invariant holds <==> ({before} && (\\forall integer i; 0 <= i < position ==> ({})));\n            loop invariant position <= self->{};\n            loop assigns position, holds;\n            loop variant {n} - position; */\n        for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n",
                     f.attr.id,
                     words_num(r.min),
                     words_num(r.max),
+                    each.join(" && "),
+                    f.count(),
                     f.count()
                 ));
+                acc.push(all);
                 for check in checks {
                     s.push_str(&format!("            holds = holds && {check};\n"));
                 }
@@ -780,6 +908,7 @@ impl<'a> Gen<'a> {
             ));
             for check in checks {
                 s.push_str(&format!("        holds = holds && {check};\n"));
+                acc.push(check);
             }
         }
         for inv in &c.class.invariants {
@@ -792,13 +921,59 @@ impl<'a> Gen<'a> {
                 inv.id,
                 tuml_words(&inv.name)
             ));
+            if calls_function(&text) {
+                left_out.push(inv.id.clone());
+            } else {
+                acc.push(format!("({text})"));
+            }
         }
         s.push_str("    }\n    return holds;\n}\n");
-        Ok(s)
+        self.complete.set(left_out.is_empty());
+        let name = format!("{}_valid", c.prefix);
+        let mut head = String::new();
+        if !left_out.is_empty() {
+            head.push_str(&format!(
+                "\n/* ACSL: {name} leaves out {}, which call a function; {}_rules_hold checks them. */",
+                left_out.join(", "),
+                c.prefix
+            ));
+        }
+        let body = if acc.is_empty() {
+            "\\true".to_string()
+        } else {
+            acc.join("\n      && ")
+        };
+        head.push_str(&format!(
+            "\n/*@ predicate {name}({}_t *self) =\n      {body}; */\n",
+            c.prefix
+        ));
+        let exact = if self.complete.get() {
+            format!("\n    ensures (self != \\null && {name}(self)) ==> \\result;")
+        } else {
+            String::new()
+        };
+        head.push_str(&format!(
+            "\n/*@ requires self == \\null || \\valid_read(self);\n    assigns \\nothing;\n    ensures \\result ==> (self != \\null && {name}(self));{exact} */"
+        ));
+        Ok(format!("{head}{s}"))
     }
 
     fn init(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        let always = if self.complete.get() {
+            format!(
+                "\n    ensures self != \\null ==> \\result == {};",
+                self.status(Outcome::Ok)
+            )
+        } else {
+            String::new()
+        };
         let mut s = format!(
+            "\n/*@ requires self == \\null || \\valid(self);\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures \\result == {} ==> {}_valid(self);{always} */",
+            self.status(Outcome::InvalidArgument),
+            self.status(Outcome::Ok),
+            c.prefix
+        );
+        s.push_str(&format!(
             "\n{} {}_init({}_t *self)\n{{\n    {} status = {};\n    if (self == NULL) {{\n        status = {};\n    }} else {{\n",
             self.status_type(),
             c.prefix,
@@ -806,7 +981,7 @@ impl<'a> Gen<'a> {
             self.status_type(),
             self.status(Outcome::Ok),
             self.status(Outcome::InvalidArgument),
-        );
+        ));
         for f in &c.fields {
             if let Some((n, count_type)) = f.capacity {
                 // A list starts empty; its elements hold a value of the type.
@@ -823,7 +998,8 @@ impl<'a> Gen<'a> {
                         .ok_or_else(|| unsupported(&f.attr.id, "an enumeration without values"))?,
                 };
                 s.push_str(&format!(
-                    "        for ({count_type} position = 0U; position < {n}U; position++) {{\n            self->{}[position] = {fill};\n        }}\n        self->{} = 0U;\n",
+                    "        /*@ loop invariant 0 <= position <= {n};\n            loop assigns position, self->{}[0 .. {n} - 1];\n            loop variant {n} - position; */\n        for ({count_type} position = 0U; position < {n}U; position++) {{\n            self->{}[position] = {fill};\n        }}\n        self->{} = 0U;\n",
+                    f.ident,
                     f.ident,
                     f.count()
                 ));
@@ -863,7 +1039,22 @@ impl<'a> Gen<'a> {
     }
 
     fn event(&self, c: &ClassGen<'_>, e: &EventView<'_>) -> Result<String, CartridgeError> {
-        let mut s = format!("\n{}\n{{\n", self.event_signature(c, e));
+        let never_broken = if self.complete.get() {
+            format!(
+                "\n    ensures \\result != {};",
+                self.status(Outcome::RuleBroken)
+            )
+        } else {
+            String::new()
+        };
+        let mut s = format!(
+            "\n/*@ requires self == \\null || (\\valid(self) && {p}_valid(self));\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures self != \\null ==> {p}_valid(self);\n    ensures (self != \\null && \\result != {}) ==> ({});{never_broken} */",
+            self.status(Outcome::InvalidArgument),
+            self.status(Outcome::Ok),
+            unchanged(c).join("\n        && "),
+            p = c.prefix
+        );
+        s.push_str(&format!("\n{}\n{{\n", self.event_signature(c, e)));
         s.push_str(&format!(
             "    {} status = {};\n",
             self.status_type(),
@@ -1099,8 +1290,9 @@ impl<'a> Gen<'a> {
             sig.push("void".to_string());
         }
         let mut s = format!(
-            "\n{}static {ret} {}({})\n{{\n",
+            "\n{}{}static {ret} {}({})\n{{\n",
             comment(&text, ""),
+            self.bridge_acsl(b, true),
             self.bridge_function(b),
             sig.join(", ")
         );
@@ -1220,7 +1412,7 @@ impl<'a> Gen<'a> {
                     format!("position < (uint32_t)self->{}", f.count())
                 };
                 s.push_str(&format!(
-                    "            {ty} {local}[{n}];\n            for (uint32_t position = 0U; position < {n}U; position++) {{\n                {local}[position] = ({within}) ? {value} : {zero};\n            }}\n"
+                    "            {ty} {local}[{n}];\n            /*@ loop invariant 0 <= position <= {n};\n                loop assigns position, {local}[0 .. {n} - 1];\n                loop variant {n} - position; */\n            for (uint32_t position = 0U; position < {n}U; position++) {{\n                {local}[position] = ({within}) ? {value} : {zero};\n            }}\n"
                 ));
                 args.push(local);
                 args.push(format!("(uint32_t)self->{}", f.count()));
@@ -1435,11 +1627,23 @@ impl<'a> Gen<'a> {
                 let name = self.helper(
                     &name,
                     format!(
-                        "\n/* {}: the sum of its values, which the gate proved fits (rule R.Aggregate). */\nstatic int32_t {{NAME}}(const {}_t *self)\n{{\n    int32_t sum = 0;\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n        sum += (int32_t)self->{}[position];\n    }}\n    return sum;\n}}\n",
+                        "\n/* {}: the sum of its values, which the gate proved fits (rule R.Aggregate). */\n/*@ requires \\valid_read(self);\n    assigns \\nothing;\n    ensures ({inside}) ==> self->{count} * {min} <= \\result <= self->{count} * {max}; */\nstatic int32_t {{NAME}}(const {}_t *self)\n{{\n    int32_t sum = 0;\n    /*@ loop invariant 0 <= position <= {n};\n        loop invariant position <= self->{count};\n        loop invariant position * {lo} <= sum <= position * {hi};\n        loop invariant ({inside}) ==> position * {min} <= sum <= position * {max};\n        loop assigns position, sum;\n        loop variant {n} - position; */\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n        sum += (int32_t)self->{}[position];\n    }}\n    return sum;\n}}\n",
                         f.attr.id,
                         c.prefix,
                         f.count(),
-                        f.ident
+                        f.ident,
+                        lo = f.range.as_ref().map_or(0, |r| storage(r).1),
+                        hi = f.range.as_ref().map_or(0, |r| storage(r).2),
+                        min = f.range.as_ref().map_or(0, |r| r.min),
+                        max = f.range.as_ref().map_or(0, |r| r.max),
+                        count = f.count(),
+                        inside = format!(
+                            "self->{c} <= {n} && \\forall integer i; 0 <= i < self->{c} ==> {} <= self->{}[i] <= {}",
+                            f.range.as_ref().map_or(0, |r| r.min),
+                            f.ident,
+                            f.range.as_ref().map_or(0, |r| r.max),
+                            c = f.count()
+                        ),
                     ),
                 );
                 (format!("{name}({})", pointer(obj)), CTy::Int, true)
@@ -1515,7 +1719,7 @@ impl<'a> Gen<'a> {
                 let name = self.helper(
                     &name,
                     format!(
-                        "\n/* {what}. */\nstatic bool {{NAME}}({})\n{{\n    bool {flag} = {start};\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U) && {cond}; position++) {{\n        const {elem_ty} {local} = {elem};\n        {flag} = {b};\n    }}\n    return {flag};\n}}\n",
+                        "\n/* {what}. */\n/*@ requires \\valid_read(self);\n    assigns \\nothing; */\nstatic bool {{NAME}}({})\n{{\n    bool {flag} = {start};\n    /*@ loop invariant 0 <= position <= {n};\n        loop assigns position, {flag};\n        loop variant {n} - position; */\n    for ({count_type} position = 0U; (position < self->{}) && (position < {n}U) && {cond}; position++) {{\n        const {elem_ty} {local} = {elem};\n        {flag} = {b};\n    }}\n    return {flag};\n}}\n",
                         decls.join(", "),
                         f.count(),
                     ),

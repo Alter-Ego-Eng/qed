@@ -48,6 +48,9 @@ typedef enum {
  * @param result the result from 0 to 4095
  * @return true with a result; false when it refuses (the event is then refused)
  */
+/*@ requires \valid_read(values + (0 .. 5 - 1));
+    requires \valid(result);
+    assigns *result; */
 bool probe_median(const int32_t values[], uint32_t values_count, int32_t *result);
 
 /**
@@ -59,6 +62,8 @@ bool probe_median(const int32_t values[], uint32_t values_count, int32_t *result
  * @param raw from 0 to 4095
  * @return the result from negative 40 to 125
  */
+/*@ requires 0 <= raw <= 4095;
+    assigns \nothing; */
 int32_t probe_celsius(int32_t raw);
 
 /**

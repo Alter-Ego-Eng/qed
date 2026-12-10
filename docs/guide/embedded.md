@@ -226,7 +226,8 @@ in their target models.
 
 ## Checks
 
-`scripts/check-embedded.sh`, run in CI:
+`scripts/check-embedded.sh`, run in CI (`scripts/install-tools.sh` installs
+the tools on a Debian or Ubuntu machine):
 
 - the C compiles with `gcc -std=c11 -Wall -Wextra -Wpedantic -Wconversion
   -Wsign-conversion -Wshadow -Wcast-qual -Wstrict-prototypes
@@ -243,6 +244,45 @@ in their target models.
   same scenarios, plus a 100,000-event random walk checking that the rules
   hold after every event and that refused events change nothing), and builds
   for a bare-metal Cortex-M4F (`thumbv7em-none-eabihf`).
+
+### Proofs of the C with Frama-C
+
+The C carries ACSL contracts, and `scripts/check-frama-c.sh` (in CI) proves
+them with Frama-C's WP plug-in and the Alt-Ergo prover. Frama-C comes from
+`PATH`, or else from the official Docker image `framac/frama-c:33.0`. The
+proofs are about the C itself, independently of the gate:
+
+- **A predicate per class**, `pump_valid`, states the ranges and the rules
+  that are plain arithmetic. A rule that calls a sum or a quantifier is left
+  out, and a comment says so: `pump_rules_hold` still checks it at run time.
+- **`pump_rules_hold` is right.** It returns true only for a valid object,
+  and for every valid one when the predicate states every rule.
+- **Every event keeps a valid object valid,** and leaves it unchanged when it
+  does not succeed.
+- **No event ever fails its own rule check** (`\result != PUMP_RULE_BROKEN`)
+  when the predicate states every rule and no integrator's function is
+  called. This is the gate's proof done again, by another tool, on the
+  generated C.
+- **No run-time error:** no signed overflow, no unsigned wrap, no narrowing
+  cast that loses a value, no access outside an array. Every loop has an
+  invariant, a frame and a variant, so it terminates.
+
+Library operations get their contract as ACSL `requires` and `ensures`, and
+WP proves their bodies meet it. An integrator's function gets `requires` and
+`assigns` only: its result is still checked at run time.
+
+The pump, the sampler and the probe prove in full: 1,051 goals, in about a
+minute and a half on 16 cores. A self-test loosens a guard, so that a tick
+can take the remaining volume below zero, and the proof must then fail.
+
+```c
+/*@ predicate pump_valid(pump_t *self) =
+      ((int32_t)self->rate <= 1200)
+      && ((int32_t)self->remaining <= 5000)
+      && ((int32_t)self->delivered <= 5000)
+      && ((int32_t)self->alarm_count <= 9)
+      && (((int32_t)self->delivered + (int32_t)self->remaining) <= 5000); */
+```
 
 ### MISRA C:2012 deviations
 

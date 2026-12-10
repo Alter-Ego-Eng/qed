@@ -6,6 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The embedded C carries ACSL contracts, proved by Frama-C WP and Alt-Ergo
+  (`scripts/check-frama-c.sh`, in CI through the official Frama-C image).
+  There is a predicate per class (ranges and arithmetic rules). The rule
+  check is proved right, and every event keeps the object valid and leaves
+  it unchanged on failure. When every rule is stated, no event ever fails
+  its rule check: the gate's proof, redone on the C. There is no overflow,
+  unsigned wrap, lossy cast or out-of-bounds access. Loop invariants and
+  variants are written for every loop. Library operations carry their
+  contracts. Pump, sampler and probe: 1,051 goals, all proved, and a
+  self-test that a loosened guard fails.
+- `scripts/install-tools.sh`: the tools of the checks (Rust with its
+  targets, wasm-tools, elan, cppcheck, Verilator, Yosys, z3, the Arm
+  compiler, the Frama-C image), as in CI.
 - `qed lift DIR --model MODEL --profile PROFILE`: edits of generated code
   lifted back into a model patch (roadmap step 18c), by the generators
   themselves. Candidate model changes are proposed for each edited region

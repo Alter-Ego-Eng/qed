@@ -90,6 +90,8 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y --no-install-recommends cppcheck
           scripts/check-embedded.sh
+      - name: Generated C is proved by Frama-C WP (contracts, no run-time error, self-test)
+        run: scripts/check-frama-c.sh
       - name: Generated SystemVerilog lints cleanly, simulates as modelled, and synthesises
         run: |
           sudo apt-get install -y --no-install-recommends verilator yosys z3

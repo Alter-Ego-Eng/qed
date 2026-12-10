@@ -8,9 +8,14 @@
 #include <stddef.h>
 
 /* whether some value of Sampler.readings meets the condition. */
+/*@ requires \valid_read(self);
+    assigns \nothing; */
 static bool sampler_exists_1(const sampler_t *self)
 {
     bool found = false;
+    /*@ loop invariant 0 <= position <= 8;
+        loop assigns position, found;
+        loop variant 8 - position; */
     for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U) && !found; position++) {
         const int32_t reading = (int32_t)self->readings[position];
         found = (reading > (int32_t)self->limit);
@@ -19,9 +24,18 @@ static bool sampler_exists_1(const sampler_t *self)
 }
 
 /* Sampler.readings: the sum of its values, which the gate proved fits (rule R.Aggregate). */
+/*@ requires \valid_read(self);
+    assigns \nothing;
+    ensures (self->readings_count <= 8 && \forall integer i; 0 <= i < self->readings_count ==> 0 <= self->readings[i] <= 1000) ==> self->readings_count * 0 <= \result <= self->readings_count * 1000; */
 static int32_t sampler_readings_sum(const sampler_t *self)
 {
     int32_t sum = 0;
+    /*@ loop invariant 0 <= position <= 8;
+        loop invariant position <= self->readings_count;
+        loop invariant position * 0 <= sum <= position * 65535;
+        loop invariant (self->readings_count <= 8 && \forall integer i; 0 <= i < self->readings_count ==> 0 <= self->readings[i] <= 1000) ==> position * 0 <= sum <= position * 1000;
+        loop assigns position, sum;
+        loop variant 8 - position; */
     for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U); position++) {
         sum += (int32_t)self->readings[position];
     }
@@ -29,9 +43,14 @@ static int32_t sampler_readings_sum(const sampler_t *self)
 }
 
 /* whether every value of Sampler.readings meets the condition. */
+/*@ requires \valid_read(self);
+    assigns \nothing; */
 static bool sampler_for_each_2(const sampler_t *self)
 {
     bool every = true;
+    /*@ loop invariant 0 <= position <= 8;
+        loop assigns position, every;
+        loop variant 8 - position; */
     for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U) && every; position++) {
         const int32_t reading = (int32_t)self->readings[position];
         every = (reading <= (int32_t)self->limit);
@@ -39,6 +58,16 @@ static bool sampler_for_each_2(const sampler_t *self)
     return every;
 }
 
+/* ACSL: sampler_valid leaves out Sampler.anAlarmHasACause, Sampler.theTotalIsTheSum, which call a function; sampler_rules_hold checks them. */
+/*@ predicate sampler_valid(sampler_t *self) =
+      self->readings_count <= 8
+      && (\forall integer i; 0 <= i < self->readings_count ==> (((int32_t)self->readings[i] <= 1000)))
+      && ((int32_t)self->limit <= 1000)
+      && ((int32_t)self->total <= 8000); */
+
+/*@ requires self == \null || \valid_read(self);
+    assigns \nothing;
+    ensures \result ==> (self != \null && sampler_valid(self)); */
 bool sampler_rules_hold(const sampler_t *self)
 {
     bool holds = false;
@@ -47,6 +76,11 @@ bool sampler_rules_hold(const sampler_t *self)
         /* Sampler.readings: at most 8 values */
         holds = holds && (self->readings_count <= 8U);
         /* Sampler.readings: each from 0 to 1000 */
+        /*@ loop invariant 0 <= position <= 8;
+            loop invariant holds <==> (self->readings_count <= 8 && (\forall integer i; 0 <= i < position ==> (((int32_t)self->readings[i] <= 1000))));
+            loop invariant position <= self->readings_count;
+            loop assigns position, holds;
+            loop variant 8 - position; */
         for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U); position++) {
             holds = holds && ((int32_t)self->readings[position] <= 1000);
         }
@@ -62,12 +96,19 @@ bool sampler_rules_hold(const sampler_t *self)
     return holds;
 }
 
+/*@ requires self == \null || \valid(self);
+    assigns *self;
+    ensures self == \null ==> \result == SAMPLER_INVALID_ARGUMENT;
+    ensures \result == SAMPLER_OK ==> sampler_valid(self); */
 sampler_status_t sampler_init(sampler_t *self)
 {
     sampler_status_t status = SAMPLER_OK;
     if (self == NULL) {
         status = SAMPLER_INVALID_ARGUMENT;
     } else {
+        /*@ loop invariant 0 <= position <= 8;
+            loop assigns position, self->readings[0 .. 8 - 1];
+            loop variant 8 - position; */
         for (uint8_t position = 0U; position < 8U; position++) {
             self->readings[position] = 0U;
         }
@@ -85,6 +126,16 @@ sampler_status_t sampler_init(sampler_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && sampler_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == SAMPLER_INVALID_ARGUMENT;
+    ensures self != \null ==> sampler_valid(self);
+    ensures (self != \null && \result != SAMPLER_OK) ==> (self->readings_count == \old(self->readings_count)
+        && (\forall integer i; 0 <= i < 8 ==> self->readings[i] == \old(self->readings[i]))
+        && self->limit == \old(self->limit)
+        && self->level == \old(self->level)
+        && self->total == \old(self->total)
+        && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_sample(sampler_t *self, int32_t value)
 {
     sampler_status_t status = SAMPLER_NOT_ALLOWED;
@@ -143,6 +194,16 @@ sampler_status_t sampler_sample(sampler_t *self, int32_t value)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && sampler_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == SAMPLER_INVALID_ARGUMENT;
+    ensures self != \null ==> sampler_valid(self);
+    ensures (self != \null && \result != SAMPLER_OK) ==> (self->readings_count == \old(self->readings_count)
+        && (\forall integer i; 0 <= i < 8 ==> self->readings[i] == \old(self->readings[i]))
+        && self->limit == \old(self->limit)
+        && self->level == \old(self->level)
+        && self->total == \old(self->total)
+        && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_check(sampler_t *self)
 {
     sampler_status_t status = SAMPLER_NOT_ALLOWED;
@@ -180,6 +241,16 @@ sampler_status_t sampler_check(sampler_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && sampler_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == SAMPLER_INVALID_ARGUMENT;
+    ensures self != \null ==> sampler_valid(self);
+    ensures (self != \null && \result != SAMPLER_OK) ==> (self->readings_count == \old(self->readings_count)
+        && (\forall integer i; 0 <= i < 8 ==> self->readings[i] == \old(self->readings[i]))
+        && self->limit == \old(self->limit)
+        && self->level == \old(self->level)
+        && self->total == \old(self->total)
+        && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_reset(sampler_t *self)
 {
     sampler_status_t status = SAMPLER_NOT_ALLOWED;

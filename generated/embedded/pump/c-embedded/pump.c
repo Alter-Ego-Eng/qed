@@ -7,6 +7,17 @@
 
 #include <stddef.h>
 
+/*@ predicate pump_valid(pump_t *self) =
+      ((int32_t)self->rate <= 1200)
+      && ((int32_t)self->remaining <= 5000)
+      && ((int32_t)self->delivered <= 5000)
+      && ((int32_t)self->alarm_count <= 9)
+      && (((int32_t)self->delivered + (int32_t)self->remaining) <= 5000); */
+
+/*@ requires self == \null || \valid_read(self);
+    assigns \nothing;
+    ensures \result ==> (self != \null && pump_valid(self));
+    ensures (self != \null && pump_valid(self)) ==> \result; */
 bool pump_rules_hold(const pump_t *self)
 {
     bool holds = false;
@@ -26,6 +37,11 @@ bool pump_rules_hold(const pump_t *self)
     return holds;
 }
 
+/*@ requires self == \null || \valid(self);
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures \result == PUMP_OK ==> pump_valid(self);
+    ensures self != \null ==> \result == PUMP_OK; */
 pump_status_t pump_init(pump_t *self)
 {
     pump_status_t status = PUMP_OK;
@@ -47,6 +63,17 @@ pump_status_t pump_init(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_program(pump_t *self, int32_t new_rate, int32_t volume)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -81,6 +108,17 @@ pump_status_t pump_program(pump_t *self, int32_t new_rate, int32_t volume)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_start(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -109,6 +147,17 @@ pump_status_t pump_start(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_tick(pump_t *self, int32_t dose)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -155,6 +204,17 @@ pump_status_t pump_tick(pump_t *self, int32_t dose)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_adjust(pump_t *self, int32_t new_rate)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -186,6 +246,17 @@ pump_status_t pump_adjust(pump_t *self, int32_t new_rate)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_pause(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -214,6 +285,17 @@ pump_status_t pump_pause(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_resume(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -242,6 +324,17 @@ pump_status_t pump_resume(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_occlusion(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -281,6 +374,17 @@ pump_status_t pump_occlusion(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_air_detected(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -320,6 +424,17 @@ pump_status_t pump_air_detected(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_acknowledge(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -349,6 +464,17 @@ pump_status_t pump_acknowledge(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_stop(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
@@ -379,6 +505,17 @@ pump_status_t pump_stop(pump_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PUMP_INVALID_ARGUMENT;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==> (self->rate == \old(self->rate)
+        && self->remaining == \old(self->remaining)
+        && self->delivered == \old(self->delivered)
+        && self->alarm == \old(self->alarm)
+        && self->alarm_count == \old(self->alarm_count)
+        && self->therapy == \old(self->therapy));
+    ensures \result != PUMP_RULE_BROKEN; */
 pump_status_t pump_finish(pump_t *self)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;

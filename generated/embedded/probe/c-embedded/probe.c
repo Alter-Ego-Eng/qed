@@ -13,6 +13,8 @@
  * Model element `classify`, a library operation: the gate proved that its
  * body meets the contract, so its results are not checked again.
  */
+/*@ requires 0 <= raw <= 4095;
+    assigns \nothing; */
 static status_t probe_classify(int32_t raw)
 {
     status_t result = STATUS_MEASURING;
@@ -30,6 +32,9 @@ static status_t probe_classify(int32_t raw)
  * Model element `faultMargin`, a library operation: the gate proved that its
  * body meets the contract, so its results are not checked again.
  */
+/*@ requires 0 <= raw <= 4095;
+    assigns \nothing;
+    ensures 0 <= \result <= 2000; */
 static int32_t probe_fault_margin(int32_t raw)
 {
     int32_t result = 0;
@@ -43,6 +48,18 @@ static int32_t probe_fault_margin(int32_t raw)
     return result;
 }
 
+/*@ predicate probe_valid(probe_t *self) =
+      self->samples_count <= 5
+      && (\forall integer i; 0 <= i < self->samples_count ==> (((int32_t)self->samples[i] <= 4095)))
+      && ((int32_t)self->filtered <= 4095)
+      && ((int32_t)self->temperature >= -40)
+      && ((int32_t)self->temperature <= 125)
+      && ((int32_t)self->margin <= 2000); */
+
+/*@ requires self == \null || \valid_read(self);
+    assigns \nothing;
+    ensures \result ==> (self != \null && probe_valid(self));
+    ensures (self != \null && probe_valid(self)) ==> \result; */
 bool probe_rules_hold(const probe_t *self)
 {
     bool holds = false;
@@ -51,6 +68,11 @@ bool probe_rules_hold(const probe_t *self)
         /* Probe.samples: at most 5 values */
         holds = holds && (self->samples_count <= 5U);
         /* Probe.samples: each from 0 to 4095 */
+        /*@ loop invariant 0 <= position <= 5;
+            loop invariant holds <==> (self->samples_count <= 5 && (\forall integer i; 0 <= i < position ==> (((int32_t)self->samples[i] <= 4095))));
+            loop invariant position <= self->samples_count;
+            loop assigns position, holds;
+            loop variant 5 - position; */
         for (uint8_t position = 0U; (position < self->samples_count) && (position < 5U); position++) {
             holds = holds && ((int32_t)self->samples[position] <= 4095);
         }
@@ -65,12 +87,19 @@ bool probe_rules_hold(const probe_t *self)
     return holds;
 }
 
+/*@ requires self == \null || \valid(self);
+    assigns *self;
+    ensures self == \null ==> \result == PROBE_INVALID_ARGUMENT;
+    ensures \result == PROBE_OK ==> probe_valid(self); */
 probe_status_t probe_init(probe_t *self)
 {
     probe_status_t status = PROBE_OK;
     if (self == NULL) {
         status = PROBE_INVALID_ARGUMENT;
     } else {
+        /*@ loop invariant 0 <= position <= 5;
+            loop assigns position, self->samples[0 .. 5 - 1];
+            loop variant 5 - position; */
         for (uint8_t position = 0U; position < 5U; position++) {
             self->samples[position] = 0U;
         }
@@ -89,6 +118,17 @@ probe_status_t probe_init(probe_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && probe_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PROBE_INVALID_ARGUMENT;
+    ensures self != \null ==> probe_valid(self);
+    ensures (self != \null && \result != PROBE_OK) ==> (self->samples_count == \old(self->samples_count)
+        && (\forall integer i; 0 <= i < 5 ==> self->samples[i] == \old(self->samples[i]))
+        && self->filtered == \old(self->filtered)
+        && self->temperature == \old(self->temperature)
+        && self->status == \old(self->status)
+        && self->margin == \old(self->margin)
+        && self->reading == \old(self->reading)); */
 probe_status_t probe_sample(probe_t *self, int32_t raw)
 {
     probe_status_t status = PROBE_NOT_ALLOWED;
@@ -142,6 +182,17 @@ probe_status_t probe_sample(probe_t *self, int32_t raw)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && probe_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PROBE_INVALID_ARGUMENT;
+    ensures self != \null ==> probe_valid(self);
+    ensures (self != \null && \result != PROBE_OK) ==> (self->samples_count == \old(self->samples_count)
+        && (\forall integer i; 0 <= i < 5 ==> self->samples[i] == \old(self->samples[i]))
+        && self->filtered == \old(self->filtered)
+        && self->temperature == \old(self->temperature)
+        && self->status == \old(self->status)
+        && self->margin == \old(self->margin)
+        && self->reading == \old(self->reading)); */
 probe_status_t probe_filter(probe_t *self)
 {
     probe_status_t status = PROBE_NOT_ALLOWED;
@@ -156,6 +207,9 @@ probe_status_t probe_filter(probe_t *self)
             status = PROBE_OK;
             next.samples_count = 0U;
             int32_t median_values[5];
+            /*@ loop invariant 0 <= position <= 5;
+                loop assigns position, median_values[0 .. 5 - 1];
+                loop variant 5 - position; */
             for (uint32_t position = 0U; position < 5U; position++) {
                 median_values[position] = (position < (uint32_t)self->samples_count) ? (int32_t)self->samples[position] : 0;
             }
@@ -186,6 +240,17 @@ probe_status_t probe_filter(probe_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && probe_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PROBE_INVALID_ARGUMENT;
+    ensures self != \null ==> probe_valid(self);
+    ensures (self != \null && \result != PROBE_OK) ==> (self->samples_count == \old(self->samples_count)
+        && (\forall integer i; 0 <= i < 5 ==> self->samples[i] == \old(self->samples[i]))
+        && self->filtered == \old(self->filtered)
+        && self->temperature == \old(self->temperature)
+        && self->status == \old(self->status)
+        && self->margin == \old(self->margin)
+        && self->reading == \old(self->reading)); */
 probe_status_t probe_fail(probe_t *self)
 {
     probe_status_t status = PROBE_NOT_ALLOWED;
@@ -217,6 +282,17 @@ probe_status_t probe_fail(probe_t *self)
     return status;
 }
 
+/*@ requires self == \null || (\valid(self) && probe_valid(self));
+    assigns *self;
+    ensures self == \null ==> \result == PROBE_INVALID_ARGUMENT;
+    ensures self != \null ==> probe_valid(self);
+    ensures (self != \null && \result != PROBE_OK) ==> (self->samples_count == \old(self->samples_count)
+        && (\forall integer i; 0 <= i < 5 ==> self->samples[i] == \old(self->samples[i]))
+        && self->filtered == \old(self->filtered)
+        && self->temperature == \old(self->temperature)
+        && self->status == \old(self->status)
+        && self->margin == \old(self->margin)
+        && self->reading == \old(self->reading)); */
 probe_status_t probe_convert(probe_t *self)
 {
     probe_status_t status = PROBE_NOT_ALLOWED;
