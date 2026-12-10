@@ -1,0 +1,2892 @@
+{
+ "problems": {
+  "Prob001_zero": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "zero": 1
+   }
+  },
+  "Prob002_m2014_q4i": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "out": 1
+   }
+  },
+  "Prob003_step_one": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "one": 1
+   }
+  },
+  "Prob004_vector2": {
+   "category": "beyond",
+   "cells": {},
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 32,
+    "out": 32
+   }
+  },
+  "Prob005_notgate": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob006_vectorr": {
+   "category": "beyond",
+   "cells": {},
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 8,
+    "out": 8
+   }
+  },
+  "Prob007_wire": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob008_m2014_q4h": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob009_popcount3": {
+   "category": "combinational",
+   "cells": {
+    "$add": 2
+   },
+   "needs": [
+    "arithmetic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 3,
+    "out": 2
+   }
+  },
+  "Prob010_mt2015_q4a": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  "Prob011_norgate": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out": 1
+   }
+  },
+  "Prob012_xnorgate": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out": 1
+   }
+  },
+  "Prob013_m2014_q4e": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in1": 1,
+    "in2": 1,
+    "out": 1
+   }
+  },
+  "Prob014_andgate": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out": 1
+   }
+  },
+  "Prob015_vector1": {
+   "category": "beyond",
+   "cells": {},
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 16,
+    "out_hi": 8,
+    "out_lo": 8
+   }
+  },
+  "Prob016_m2014_q4j": {
+   "category": "combinational",
+   "cells": {
+    "$add": 1
+   },
+   "needs": [
+    "arithmetic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "sum": 5,
+    "x": 4,
+    "y": 4
+   }
+  },
+  "Prob017_mux2to1v": {
+   "category": "combinational",
+   "cells": {
+    "$mux": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 100,
+    "b": 100,
+    "out": 100,
+    "sel": 1
+   }
+  },
+  "Prob018_mux256to1": {
+   "category": "beyond",
+   "cells": {
+    "$shiftx": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 256,
+    "out": 1,
+    "sel": 8
+   }
+  },
+  "Prob019_m2014_q4f": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1,
+    "$not": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in1": 1,
+    "in2": 1,
+    "out": 1
+   }
+  },
+  "Prob020_mt2015_eq2": {
+   "category": "combinational",
+   "cells": {
+    "$eq": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "A": 2,
+    "B": 2,
+    "z": 1
+   }
+  },
+  "Prob021_mux256to1v": {
+   "category": "beyond",
+   "cells": {
+    "$shiftx": 4
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1024,
+    "out": 4,
+    "sel": 8
+   }
+  },
+  "Prob022_mux2to1": {
+   "category": "combinational",
+   "cells": {
+    "$mux": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out": 1,
+    "sel": 1
+   }
+  },
+  "Prob023_vector100r": {
+   "category": "beyond",
+   "cells": {},
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 100,
+    "out": 100
+   }
+  },
+  "Prob024_hadd": {
+   "category": "combinational",
+   "cells": {
+    "$add": 1
+   },
+   "needs": [
+    "arithmetic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "cout": 1,
+    "sum": 1
+   }
+  },
+  "Prob025_reduction": {
+   "category": "beyond",
+   "cells": {
+    "$reduce_xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 8,
+    "parity": 1
+   }
+  },
+  "Prob026_alwaysblock1": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out_alwaysblock": 1,
+    "out_assign": 1
+   }
+  },
+  "Prob027_fadd": {
+   "category": "combinational",
+   "cells": {
+    "$add": 2
+   },
+   "needs": [
+    "arithmetic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "cin": 1,
+    "cout": 1,
+    "sum": 1
+   }
+  },
+  "Prob028_m2014_q4a": {
+   "category": "beyond",
+   "cells": {
+    "$dlatch": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "latch"
+   ],
+   "ports": {
+    "d": 1,
+    "ena": 1,
+    "q": 1
+   }
+  },
+  "Prob029_m2014_q4g": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$xor": 2
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in1": 1,
+    "in2": 1,
+    "in3": 1,
+    "out": 1
+   }
+  },
+  "Prob030_popcount255": {
+   "category": "beyond",
+   "cells": {
+    "$add": 254
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 255,
+    "out": 8
+   }
+  },
+  "Prob031_dff": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob032_vector0": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "o0": 1,
+    "o1": 1,
+    "o2": 1,
+    "outv": 3,
+    "vec": 3
+   }
+  },
+  "Prob033_ece241_2014_q1c": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$logic_and": 1,
+    "$logic_not": 1,
+    "$ne": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "a": 8,
+    "b": 8,
+    "overflow": 1,
+    "s": 8
+   }
+  },
+  "Prob034_dff8": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 8,
+    "q": 8
+   }
+  },
+  "Prob035_count1to10": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$eq": 1,
+    "$logic_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 4,
+    "reset": 1
+   }
+  },
+  "Prob036_ringer": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$not": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "motor": 1,
+    "ring": 1,
+    "ringer": 1,
+    "vibrate_mode": 1
+   }
+  },
+  "Prob037_review2015_count1k": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$eq": 1,
+    "$logic_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 10,
+    "reset": 1
+   }
+  },
+  "Prob038_count15": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 4,
+    "reset": 1
+   }
+  },
+  "Prob039_always_if": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1,
+    "$mux": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out_always": 1,
+    "out_assign": 1,
+    "sel_b1": 1,
+    "sel_b2": 1
+   }
+  },
+  "Prob040_count10": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$eq": 1,
+    "$logic_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 4,
+    "reset": 1
+   }
+  },
+  "Prob041_dff8r": {
+   "category": "in reach",
+   "cells": {
+    "$sdff": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 8,
+    "q": 8,
+    "reset": 1
+   }
+  },
+  "Prob042_vector4": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 8,
+    "out": 32
+   }
+  },
+  "Prob043_vector5": {
+   "category": "beyond",
+   "cells": {
+    "$not": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "e": 1,
+    "out": 25
+   }
+  },
+  "Prob044_vectorgates": {
+   "category": "beyond",
+   "cells": {
+    "$logic_or": 1,
+    "$not": 2,
+    "$or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 3,
+    "b": 3,
+    "out_not": 6,
+    "out_or_bitwise": 3,
+    "out_or_logical": 1
+   }
+  },
+  "Prob045_edgedetect2": {
+   "category": "beyond",
+   "cells": {
+    "$dff": 2,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "registers"
+   ],
+   "ports": {
+    "anyedge": 8,
+    "clk": 1,
+    "in": 8
+   }
+  },
+  "Prob046_dff8p": {
+   "category": "beyond",
+   "cells": {
+    "$sdff": 1
+   },
+   "needs": [
+    "falling edge",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 8,
+    "q": 8,
+    "reset": 1
+   }
+  },
+  "Prob047_dff8ar": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "d": 8,
+    "q": 8
+   }
+  },
+  "Prob048_m2014_q4c": {
+   "category": "in reach",
+   "cells": {
+    "$sdff": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 1,
+    "q": 1,
+    "r": 1
+   }
+  },
+  "Prob049_m2014_q4b": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "ar": 1,
+    "clk": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob050_kmap1": {
+   "category": "combinational",
+   "cells": {
+    "$or": 2
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "out": 1
+   }
+  },
+  "Prob051_gates4": {
+   "category": "beyond",
+   "cells": {
+    "$reduce_and": 1,
+    "$reduce_or": 1,
+    "$reduce_xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 4,
+    "out_and": 1,
+    "out_or": 1,
+    "out_xor": 1
+   }
+  },
+  "Prob052_gates100": {
+   "category": "beyond",
+   "cells": {
+    "$reduce_and": 1,
+    "$reduce_or": 1,
+    "$reduce_xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 100,
+    "out_and": 1,
+    "out_or": 1,
+    "out_xor": 1
+   }
+  },
+  "Prob053_m2014_q4d": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob054_edgedetect": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$dff": 2,
+    "$not": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 8,
+    "pedge": 8
+   }
+  },
+  "Prob055_conditional": {
+   "category": "combinational",
+   "cells": {
+    "$gt": 3,
+    "$mux": 3
+   },
+   "needs": [
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "a": 8,
+    "b": 8,
+    "c": 8,
+    "d": 8,
+    "min": 8
+   }
+  },
+  "Prob056_ece241_2013_q7": {
+   "category": "in reach",
+   "cells": {
+    "$and": 2,
+    "$dff": 1,
+    "$not": 2,
+    "$or": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "Q": 1,
+    "clk": 1,
+    "j": 1,
+    "k": 1
+   }
+  },
+  "Prob057_kmap2": {
+   "category": "combinational",
+   "cells": {
+    "$and": 6,
+    "$not": 4,
+    "$or": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "out": 1
+   }
+  },
+  "Prob058_alwaysblock2": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "clk": 1,
+    "out_always_comb": 1,
+    "out_always_ff": 1,
+    "out_assign": 1
+   }
+  },
+  "Prob059_wire4": {
+   "category": "combinational",
+   "cells": {},
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "w": 1,
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  "Prob060_m2014_q4k": {
+   "category": "beyond",
+   "cells": {
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 1,
+    "out": 1,
+    "resetn": 1
+   }
+  },
+  "Prob061_2014_q4a": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 1,
+    "$mux": 1,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "E": 1,
+    "L": 1,
+    "Q": 1,
+    "R": 1,
+    "clk": 1,
+    "w": 1
+   }
+  },
+  "Prob062_bugs_mux2": {
+   "category": "combinational",
+   "cells": {
+    "$mux": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 8,
+    "b": 8,
+    "out": 8,
+    "sel": 1
+   }
+  },
+  "Prob063_review2015_shiftcount": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 1,
+    "$mux": 1,
+    "$reduce_bool": 1,
+    "$sub": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "count_ena": 1,
+    "data": 1,
+    "q": 4,
+    "shift_ena": 1
+   }
+  },
+  "Prob064_vector3": {
+   "category": "beyond",
+   "cells": {},
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 5,
+    "b": 5,
+    "c": 5,
+    "d": 5,
+    "e": 5,
+    "f": 5,
+    "w": 8,
+    "x": 8,
+    "y": 8,
+    "z": 8
+   }
+  },
+  "Prob065_7420": {
+   "category": "beyond",
+   "cells": {
+    "$logic_not": 2,
+    "$reduce_and": 2
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "p1a": 1,
+    "p1b": 1,
+    "p1c": 1,
+    "p1d": 1,
+    "p1y": 1,
+    "p2a": 1,
+    "p2b": 1,
+    "p2c": 1,
+    "p2d": 1,
+    "p2y": 1
+   }
+  },
+  "Prob066_edgecapture": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$dff": 1,
+    "$not": 1,
+    "$or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 32,
+    "out": 32,
+    "reset": 1
+   }
+  },
+  "Prob067_countslow": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$eq": 1,
+    "$mux": 1,
+    "$sdffe": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 4,
+    "reset": 1,
+    "slowena": 1
+   }
+  },
+  "Prob068_countbcd": {
+   "category": "beyond",
+   "cells": {
+    "$add": 4,
+    "$eq": 6,
+    "$logic_and": 3,
+    "$logic_or": 4,
+    "$sdff": 1,
+    "$sdffe": 3
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "ena": 3,
+    "q": 16,
+    "reset": 1
+   }
+  },
+  "Prob069_truthtable1": {
+   "category": "combinational",
+   "cells": {
+    "$and": 7,
+    "$not": 3,
+    "$or": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "f": 1,
+    "x1": 1,
+    "x2": 1,
+    "x3": 1
+   }
+  },
+  "Prob070_ece241_2013_q2": {
+   "category": "combinational",
+   "cells": {
+    "$and": 5,
+    "$not": 2,
+    "$or": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "out_pos": 1,
+    "out_sop": 1
+   }
+  },
+  "Prob071_always_casez": {
+   "category": "beyond",
+   "cells": {
+    "$mux": 7
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 8,
+    "pos": 3
+   }
+  },
+  "Prob072_thermostat": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$mux": 1,
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "aircon": 1,
+    "fan": 1,
+    "fan_on": 1,
+    "heater": 1,
+    "mode": 1,
+    "too_cold": 1,
+    "too_hot": 1
+   }
+  },
+  "Prob073_dff16e": {
+   "category": "beyond",
+   "cells": {
+    "$sdffe": 2
+   },
+   "needs": [
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "byteena": 2,
+    "clk": 1,
+    "d": 16,
+    "q": 16,
+    "resetn": 1
+   }
+  },
+  "Prob074_ece241_2014_q4": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$dff": 1,
+    "$logic_not": 1,
+    "$not": 2,
+    "$or": 1,
+    "$reduce_or": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "x": 1,
+    "z": 1
+   }
+  },
+  "Prob075_counter_2bc": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$adffe": 1,
+    "$gt": 1,
+    "$logic_and": 2,
+    "$logic_not": 1,
+    "$lt": 1,
+    "$not": 1,
+    "$reduce_and": 1,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "arithmetic",
+    "asynchronous reset",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "state": 2,
+    "train_taken": 1,
+    "train_valid": 1
+   }
+  },
+  "Prob076_always_case": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 5,
+    "$logic_not": 1,
+    "$pmux": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "data0": 4,
+    "data1": 4,
+    "data2": 4,
+    "data3": 4,
+    "data4": 4,
+    "data5": 4,
+    "out": 4,
+    "sel": 3
+   }
+  },
+  "Prob077_wire_decl": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "out": 1,
+    "out_n": 1
+   }
+  },
+  "Prob078_dualedge": {
+   "category": "beyond",
+   "cells": {
+    "$dff": 2,
+    "$mux": 1
+   },
+   "needs": [
+    "falling edge",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob079_fsm3onehot": {
+   "category": "beyond",
+   "cells": {
+    "$and": 4,
+    "$not": 1,
+    "$or": 4
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1,
+    "next_state": 4,
+    "out": 1,
+    "state": 4
+   }
+  },
+  "Prob080_timer": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 1,
+    "$logic_not": 1,
+    "$mux": 1,
+    "$reduce_bool": 2,
+    "$sub": 1
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 10,
+    "load": 1,
+    "tc": 1
+   }
+  },
+  "Prob081_7458": {
+   "category": "beyond",
+   "cells": {
+    "$or": 2,
+    "$reduce_and": 4
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "p1a": 1,
+    "p1b": 1,
+    "p1c": 1,
+    "p1d": 1,
+    "p1e": 1,
+    "p1f": 1,
+    "p1y": 1,
+    "p2a": 1,
+    "p2b": 1,
+    "p2c": 1,
+    "p2d": 1,
+    "p2y": 1
+   }
+  },
+  "Prob082_lfsr32": {
+   "category": "beyond",
+   "cells": {
+    "$sdff": 1,
+    "$xor": 3
+   },
+   "needs": [
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 32,
+    "reset": 1
+   }
+  },
+  "Prob083_mt2015_q4b": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  "Prob084_ece241_2013_q12": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 1,
+    "$shiftx": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "A": 1,
+    "B": 1,
+    "C": 1,
+    "S": 1,
+    "Z": 1,
+    "clk": 1,
+    "enable": 1
+   }
+  },
+  "Prob085_shift4": {
+   "category": "beyond",
+   "cells": {
+    "$adffe": 1,
+    "$mux": 1,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "data": 4,
+    "ena": 1,
+    "load": 1,
+    "q": 4
+   }
+  },
+  "Prob086_lfsr5": {
+   "category": "beyond",
+   "cells": {
+    "$sdff": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "q": 5,
+    "reset": 1
+   }
+  },
+  "Prob087_gates": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$not": 3,
+    "$or": 1,
+    "$xnor": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "out_and": 1,
+    "out_anotb": 1,
+    "out_nand": 1,
+    "out_nor": 1,
+    "out_or": 1,
+    "out_xnor": 1,
+    "out_xor": 1
+   }
+  },
+  "Prob088_ece241_2014_q5b": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$logic_and": 2,
+    "$not": 2,
+    "$or": 2
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "x": 1,
+    "z": 1
+   }
+  },
+  "Prob089_ece241_2014_q5a": {
+   "category": "beyond",
+   "cells": {
+    "$adffe": 1,
+    "$eq": 2,
+    "$logic_not": 1,
+    "$mux": 2,
+    "$reduce_bool": 1,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "x": 1,
+    "z": 1
+   }
+  },
+  "Prob090_circuit1": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "q": 1
+   }
+  },
+  "Prob091_2012_q2b": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$not": 1,
+    "$or": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "Y1": 1,
+    "Y3": 1,
+    "w": 1,
+    "y": 6
+   }
+  },
+  "Prob092_gatesv100": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$or": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 100,
+    "out_any": 100,
+    "out_both": 100,
+    "out_different": 100
+   }
+  },
+  "Prob093_ece241_2014_q3": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "c": 1,
+    "d": 1,
+    "mux_in": 4
+   }
+  },
+  "Prob094_gatesv": {
+   "category": "beyond",
+   "cells": {
+    "$and": 1,
+    "$or": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 4,
+    "out_any": 4,
+    "out_both": 4,
+    "out_different": 4
+   }
+  },
+  "Prob095_review2015_fsmshift": {
+   "category": "beyond",
+   "cells": {
+    "$and": 4,
+    "$dlatch": 1,
+    "$eq": 4,
+    "$logic_not": 1,
+    "$logic_or": 3,
+    "$not": 5,
+    "$pmux": 1,
+    "$reduce_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "reset": 1,
+    "shift_ena": 1
+   }
+  },
+  "Prob096_review2015_fsmseq": {
+   "category": "beyond",
+   "cells": {
+    "$and": 4,
+    "$dlatch": 1,
+    "$eq": 4,
+    "$logic_not": 1,
+    "$not": 6,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 1,
+    "reset": 1,
+    "start_shifting": 1
+   }
+  },
+  "Prob097_mux9to1v": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 8,
+    "$logic_not": 1,
+    "$pmux": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "a": 16,
+    "b": 16,
+    "c": 16,
+    "d": 16,
+    "e": 16,
+    "f": 16,
+    "g": 16,
+    "h": 16,
+    "i": 16,
+    "out": 16,
+    "sel": 4
+   }
+  },
+  "Prob098_circuit7": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1,
+    "$not": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "a": 1,
+    "clk": 1,
+    "q": 1
+   }
+  },
+  "Prob099_m2014_q6c": {
+   "category": "combinational",
+   "cells": {
+    "$and": 2,
+    "$not": 1,
+    "$or": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "Y1": 1,
+    "Y3": 1,
+    "w": 1,
+    "y": 6
+   }
+  },
+  "Prob100_fsm3comb": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 3,
+    "$mux": 1,
+    "$pmux": 1,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "in": 1,
+    "next_state": 2,
+    "out": 1,
+    "state": 2
+   }
+  },
+  "Prob101_circuit4": {
+   "category": "combinational",
+   "cells": {
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob102_circuit3": {
+   "category": "combinational",
+   "cells": {
+    "$and": 1,
+    "$or": 2
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob103_circuit2": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$xor": 3
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "q": 1
+   }
+  },
+  "Prob104_mt2015_muxdff": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1,
+    "$mux": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "L": 1,
+    "Q": 1,
+    "clk": 1,
+    "q_in": 1,
+    "r_in": 1
+   }
+  },
+  "Prob105_rotate100": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 1,
+    "$eq": 2,
+    "$mux": 2,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 100,
+    "ena": 2,
+    "load": 1,
+    "q": 100
+   }
+  },
+  "Prob106_always_nolatches": {
+   "category": "combinational",
+   "cells": {
+    "$eq": 4
+   },
+   "needs": [
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "down": 1,
+    "left": 1,
+    "right": 1,
+    "scancode": 16,
+    "up": 1
+   }
+  },
+  "Prob107_fsm1s": {
+   "category": "in reach",
+   "cells": {
+    "$dff": 1,
+    "$mux": 1,
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 1,
+    "out": 1,
+    "reset": 1
+   }
+  },
+  "Prob108_rule90": {
+   "category": "beyond",
+   "cells": {
+    "$dff": 1,
+    "$mux": 1,
+    "$xor": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 512,
+    "load": 1,
+    "q": 512
+   }
+  },
+  "Prob109_fsm1": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$mux": 1,
+    "$not": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob110_fsm2": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$mux": 1,
+    "$not": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "j": 1,
+    "k": 1,
+    "out": 1
+   }
+  },
+  "Prob111_fsm2s": {
+   "category": "in reach",
+   "cells": {
+    "$mux": 1,
+    "$not": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "j": 1,
+    "k": 1,
+    "out": 1,
+    "reset": 1
+   }
+  },
+  "Prob112_always_case2": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "in": 4,
+    "pos": 2
+   }
+  },
+  "Prob113_2012_q1g": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "f": 1,
+    "x": 4
+   }
+  },
+  "Prob114_bugs_case": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 10,
+    "$pmux": 1,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "code": 8,
+    "out": 4,
+    "valid": 1
+   }
+  },
+  "Prob115_shift18": {
+   "category": "beyond",
+   "cells": {
+    "$dffe": 2,
+    "$eq": 3,
+    "$mux": 1,
+    "$ne": 2,
+    "$pmux": 1,
+    "$reduce_and": 1,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "amount": 2,
+    "clk": 1,
+    "data": 64,
+    "ena": 1,
+    "load": 1,
+    "q": 64
+   }
+  },
+  "Prob116_m2014_q3": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "f": 1,
+    "x": 4
+   }
+  },
+  "Prob117_circuit9": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$eq": 1,
+    "$mux": 1,
+    "$reduce_or": 1,
+    "$sdff": 2
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "a": 1,
+    "clk": 1,
+    "q": 3
+   }
+  },
+  "Prob118_history_shift": {
+   "category": "beyond",
+   "cells": {
+    "$adffe": 1,
+    "$mux": 1,
+    "$reduce_bool": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "predict_history": 32,
+    "predict_taken": 1,
+    "predict_valid": 1,
+    "train_history": 32,
+    "train_mispredicted": 1,
+    "train_taken": 1
+   }
+  },
+  "Prob119_fsm3": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$eq": 3,
+    "$mux": 1,
+    "$pmux": 1,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "in": 1,
+    "out": 1
+   }
+  },
+  "Prob120_fsm3s": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 3,
+    "$mux": 1,
+    "$pmux": 1,
+    "$reduce_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "in": 1,
+    "out": 1,
+    "reset": 1
+   }
+  },
+  "Prob121_2014_q3bfsm": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 4,
+    "$logic_or": 1,
+    "$mux": 2,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "reset": 1,
+    "x": 1,
+    "z": 1
+   }
+  },
+  "Prob122_kmap4": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "out": 1
+   }
+  },
+  "Prob123_bugs_addsubz": {
+   "category": "combinational",
+   "cells": {
+    "$logic_not": 1,
+    "$mux": 1,
+    "$neg": 1,
+    "$sub": 1
+   },
+   "needs": [
+    "arithmetic",
+    "combinational outputs"
+   ],
+   "ports": {
+    "a": 8,
+    "b": 8,
+    "do_sub": 1,
+    "out": 8,
+    "result_is_zero": 1
+   }
+  },
+  "Prob124_rule110": {
+   "category": "beyond",
+   "cells": {
+    "$and": 6,
+    "$dff": 1,
+    "$mux": 1,
+    "$not": 4,
+    "$or": 2
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 512,
+    "load": 1,
+    "q": 512
+   }
+  },
+  "Prob125_kmap3": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "c": 1,
+    "d": 1,
+    "out": 1
+   }
+  },
+  "Prob126_circuit6": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "a": 3,
+    "q": 16
+   }
+  },
+  "Prob127_lemmings1": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$mux": 1,
+    "$not": 2
+   },
+   "needs": [
+    "asynchronous reset",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "bump_left": 1,
+    "bump_right": 1,
+    "clk": 1,
+    "walk_left": 1,
+    "walk_right": 1
+   }
+  },
+  "Prob128_fsm_ps2": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 3,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "done": 1,
+    "in": 8,
+    "reset": 1
+   }
+  },
+  "Prob129_ece241_2013_q8": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$and": 1,
+    "$eq": 2,
+    "$mux": 2
+   },
+   "needs": [
+    "asynchronous reset",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "aresetn": 1,
+    "clk": 1,
+    "x": 1,
+    "z": 1
+   }
+  },
+  "Prob130_circuit5": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 3,
+    "$logic_not": 1,
+    "$pmux": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison"
+   ],
+   "ports": {
+    "a": 4,
+    "b": 4,
+    "c": 4,
+    "d": 4,
+    "e": 4,
+    "q": 4
+   }
+  },
+  "Prob131_mt2015_q4": {
+   "category": "combinational",
+   "cells": {
+    "$not": 1,
+    "$or": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "x": 1,
+    "y": 1,
+    "z": 1
+   }
+  },
+  "Prob132_always_if2": {
+   "category": "combinational",
+   "cells": {
+    "$logic_not": 1,
+    "$mux": 1
+   },
+   "needs": [
+    "combinational outputs"
+   ],
+   "ports": {
+    "arrived": 1,
+    "cpu_overheated": 1,
+    "gas_tank_empty": 1,
+    "keep_driving": 1,
+    "shut_off_computer": 1
+   }
+  },
+  "Prob133_2014_q3fsm": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 7,
+    "$mux": 2,
+    "$pmux": 1,
+    "$reduce_or": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "reset": 1,
+    "s": 1,
+    "w": 1,
+    "z": 1
+   }
+  },
+  "Prob134_2014_q3c": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 2,
+    "$mem_v2": 1,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs",
+    "comparison",
+    "memory"
+   ],
+   "ports": {
+    "Y0": 1,
+    "clk": 1,
+    "x": 1,
+    "y": 3,
+    "z": 1
+   }
+  },
+  "Prob135_m2014_q6b": {
+   "category": "beyond",
+   "cells": {
+    "$mem_v2": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "combinational outputs",
+    "memory"
+   ],
+   "ports": {
+    "Y1": 1,
+    "w": 1,
+    "y": 3
+   }
+  },
+  "Prob136_m2014_q6": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 5,
+    "$logic_or": 1,
+    "$mux": 1,
+    "$not": 1,
+    "$pmux": 1,
+    "$reduce_or": 2,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "reset": 1,
+    "w": 1,
+    "z": 1
+   }
+  },
+  "Prob137_fsm_serial": {
+   "category": "beyond",
+   "cells": {
+    "$and": 11,
+    "$dlatch": 1,
+    "$eq": 11,
+    "$logic_not": 1,
+    "$not": 13,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "done": 1,
+    "in": 1,
+    "reset": 1
+   }
+  },
+  "Prob138_2012_q2fsm": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 5,
+    "$logic_or": 1,
+    "$mux": 1,
+    "$not": 1,
+    "$pmux": 1,
+    "$reduce_or": 2,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "reset": 1,
+    "w": 1,
+    "z": 1
+   }
+  },
+  "Prob139_2013_q2bfsm": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 8,
+    "$logic_or": 2,
+    "$mux": 2,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "f": 1,
+    "g": 1,
+    "resetn": 1,
+    "x": 1,
+    "y": 1
+   }
+  },
+  "Prob140_fsm_hdlc": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 9,
+    "$mux": 1,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "disc": 1,
+    "err": 1,
+    "flag": 1,
+    "in": 1,
+    "reset": 1
+   }
+  },
+  "Prob141_count_clock": {
+   "category": "beyond",
+   "cells": {
+    "$add": 6,
+    "$eq": 11,
+    "$logic_and": 5,
+    "$mux": 7,
+    "$not": 1,
+    "$reduce_and": 6,
+    "$reduce_bool": 5,
+    "$sdffe": 7
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "ena": 1,
+    "hh": 8,
+    "mm": 8,
+    "pm": 1,
+    "reset": 1,
+    "ss": 8
+   }
+  },
+  "Prob142_lemmings2": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$eq": 3,
+    "$logic_not": 1,
+    "$logic_or": 1,
+    "$mux": 2,
+    "$not": 2,
+    "$pmux": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "aaah": 1,
+    "areset": 1,
+    "bump_left": 1,
+    "bump_right": 1,
+    "clk": 1,
+    "ground": 1,
+    "walk_left": 1,
+    "walk_right": 1
+   }
+  },
+  "Prob143_fsm_onehot": {
+   "category": "beyond",
+   "cells": {
+    "$logic_and": 10,
+    "$logic_not": 1,
+    "$or": 8,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "in": 1,
+    "next_state": 10,
+    "out1": 1,
+    "out2": 1,
+    "state": 10
+   }
+  },
+  "Prob144_conwaylife": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1792,
+    "$dff": 1,
+    "$eq": 256,
+    "$mux": 256,
+    "$or": 256
+   },
+   "needs": [
+    "arithmetic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "data": 256,
+    "load": 1,
+    "q": 256
+   }
+  },
+  "Prob145_circuit8": {
+   "category": "beyond",
+   "cells": {
+    "$dff": 1,
+    "$dlatch": 1
+   },
+   "needs": [
+    "falling edge",
+    "latch",
+    "registers"
+   ],
+   "ports": {
+    "a": 1,
+    "clock": 1,
+    "p": 1,
+    "q": 1
+   }
+  },
+  "Prob146_fsm_serialdata": {
+   "category": "beyond",
+   "cells": {
+    "$and": 11,
+    "$dff": 1,
+    "$dlatch": 1,
+    "$eq": 11,
+    "$logic_not": 1,
+    "$not": 13,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "done": 1,
+    "in": 1,
+    "out_byte": 8,
+    "reset": 1
+   }
+  },
+  "Prob147_circuit10": {
+   "category": "in reach",
+   "cells": {
+    "$and": 3,
+    "$dff": 1,
+    "$or": 2,
+    "$xor": 2
+   },
+   "needs": [
+    "registers"
+   ],
+   "ports": {
+    "a": 1,
+    "b": 1,
+    "clk": 1,
+    "q": 1,
+    "state": 1
+   }
+  },
+  "Prob148_2013_q2afsm": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 3,
+    "$mux": 2,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "g": 3,
+    "r": 3,
+    "resetn": 1
+   }
+  },
+  "Prob149_ece241_2013_q4": {
+   "category": "beyond",
+   "cells": {
+    "$eq": 5,
+    "$mux": 5,
+    "$pmux": 2,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "dfr": 1,
+    "fr0": 1,
+    "fr1": 1,
+    "fr2": 1,
+    "reset": 1,
+    "s": 3
+   }
+  },
+  "Prob150_review2015_fsmonehot": {
+   "category": "beyond",
+   "cells": {
+    "$and": 8,
+    "$not": 3,
+    "$or": 5,
+    "$reduce_or": 1
+   },
+   "needs": [
+    "bit-level logic",
+    "bit-level wiring",
+    "combinational outputs"
+   ],
+   "ports": {
+    "B3_next": 1,
+    "Count_next": 1,
+    "S1_next": 1,
+    "S_next": 1,
+    "Wait_next": 1,
+    "ack": 1,
+    "counting": 1,
+    "d": 1,
+    "done": 1,
+    "done_counting": 1,
+    "shift_ena": 1,
+    "state": 10
+   }
+  },
+  "Prob151_review2015_fsm": {
+   "error": [
+    "/tmp/tmpc77plp36/ref.sv:21: ERROR: syntax error, unexpected TOK_USER_TYPE"
+   ]
+  },
+  "Prob152_lemmings3": {
+   "category": "beyond",
+   "cells": {
+    "$adff": 1,
+    "$and": 5,
+    "$dlatch": 1,
+    "$eq": 5,
+    "$logic_not": 1,
+    "$logic_or": 2,
+    "$mux": 5,
+    "$not": 8,
+    "$pmux": 1
+   },
+   "needs": [
+    "asynchronous reset",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "aaah": 1,
+    "areset": 1,
+    "bump_left": 1,
+    "bump_right": 1,
+    "clk": 1,
+    "dig": 1,
+    "digging": 1,
+    "ground": 1,
+    "walk_left": 1,
+    "walk_right": 1
+   }
+  },
+  "Prob153_gshare": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$adff": 1,
+    "$adffe": 128,
+    "$eq": 254,
+    "$gt": 1,
+    "$logic_and": 2,
+    "$logic_not": 2,
+    "$lt": 1,
+    "$mux": 3,
+    "$ne": 256,
+    "$not": 1,
+    "$pmux": 2,
+    "$reduce_and": 128,
+    "$reduce_bool": 1,
+    "$xor": 2
+   },
+   "needs": [
+    "arithmetic",
+    "asynchronous reset",
+    "bit-level logic",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "areset": 1,
+    "clk": 1,
+    "predict_history": 7,
+    "predict_pc": 7,
+    "predict_taken": 1,
+    "predict_valid": 1,
+    "train_history": 7,
+    "train_mispredicted": 1,
+    "train_pc": 7,
+    "train_taken": 1,
+    "train_valid": 1
+   }
+  },
+  "Prob154_fsm_ps2data": {
+   "category": "beyond",
+   "cells": {
+    "$dff": 1,
+    "$eq": 3,
+    "$pmux": 1,
+    "$sdff": 1
+   },
+   "needs": [
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "clk": 1,
+    "done": 1,
+    "in": 8,
+    "out_bytes": 24,
+    "reset": 1
+   }
+  },
+  "Prob155_lemmings4": {
+   "category": "beyond",
+   "cells": {
+    "$add": 1,
+    "$adff": 1,
+    "$and": 6,
+    "$dlatch": 1,
+    "$eq": 6,
+    "$ge": 1,
+    "$logic_not": 1,
+    "$logic_or": 2,
+    "$lt": 1,
+    "$mux": 8,
+    "$not": 8,
+    "$pmux": 1,
+    "$sdffe": 1
+   },
+   "needs": [
+    "arithmetic",
+    "asynchronous reset",
+    "bit-level wiring",
+    "comparison",
+    "registers"
+   ],
+   "ports": {
+    "aaah": 1,
+    "areset": 1,
+    "bump_left": 1,
+    "bump_right": 1,
+    "clk": 1,
+    "dig": 1,
+    "digging": 1,
+    "ground": 1,
+    "walk_left": 1,
+    "walk_right": 1
+   }
+  },
+  "Prob156_review2015_fancytimer": {
+   "error": [
+    "/tmp/tmp93y2bx3h/ref.sv:25: ERROR: syntax error, unexpected TOK_USER_TYPE"
+   ]
+  }
+ },
+ "summary": {
+  "categories": {
+   "beyond": 96,
+   "combinational": 46,
+   "error": 2,
+   "in reach": 12
+  },
+  "needs": {
+   "arithmetic": 21,
+   "asynchronous reset": 16,
+   "bit-level logic": 35,
+   "bit-level wiring": 74,
+   "combinational outputs": 83,
+   "comparison": 43,
+   "falling edge": 3,
+   "latch": 2,
+   "memory": 8,
+   "registers": 71
+  },
+  "problems": 156
+ }
+}

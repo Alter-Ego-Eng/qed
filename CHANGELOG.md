@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- VerilogEval census (step 19d, deterministic, `scripts/verilog-eval-census.py`,
+  `docs/benchmarks/verilog-eval.md`). Yosys elaborates each reference and
+  sorts it by the constructs a qed model would need. 12 of 156 problems are
+  in reach today; with combinational outputs, 58; adding bit vectors, 126.
+  Those two constructs are the next hardware language step.
 - `qed conform DIR --model MODEL` (step 18d, first rungs of the conformance
   ladder). An interpreter of the model's state machines (`crates/sim`)
   derives tests: boundary values of parameters and of the model's
