@@ -91,6 +91,14 @@ fn tools() -> Value {
             }}
         },
         {
+            "name": "conform",
+            "description": "Run tests derived from the model on the embedded C in DIR (as generated, or edited) and on the model's interpreter; report the shortest test where they differ. Use it after an edit of generated C that the lift refuses: does the code still behave as the model?",
+            "inputSchema": {"type": "object", "required": ["dir", "model"], "properties": {
+                "dir": path("the directory with the C, as generated/embedded/NAME"),
+                "model": path("the .tuml model")
+            }}
+        },
+        {
             "name": "complete",
             "description": "What the grammar allows at a position of a model or patch text (1-based line and column): words, symbols, and kinds of names.",
             "inputSchema": {"type": "object", "required": ["text", "line", "column"], "properties": {
@@ -282,6 +290,10 @@ fn call(name: &str, args: &Value) -> std::result::Result<(String, bool), String>
             }
             let (dir, model) = (inside(args, "dir")?, inside(args, "model")?);
             qed(&["lift", &dir, "--model", &model, "--profile", profile])
+        }
+        "conform" => {
+            let (dir, model) = (inside(args, "dir")?, inside(args, "model")?);
+            qed(&["conform", &dir, "--model", &model])
         }
         "complete" => {
             let text = args["text"]

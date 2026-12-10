@@ -33,7 +33,10 @@ deterministic generators after a Lean gate has verified the model.
    them: `qed lift generated/PROFILE/NAME --model MODEL --profile PROFILE
    --out edit.tpatch` turns them into a patch (checked by regeneration and
    the gate), then apply it. An edit with no counterpart in the model is
-   refused with the model element it is in: change the model instead.
+   refused with the model element it is in: change the model instead. For
+   embedded C, `qed conform generated/embedded/NAME --model MODEL` (the
+   `conform` tool) says whether the edited code still behaves as the model,
+   with the shortest test where it does not.
 
 ## Writing patches
 
