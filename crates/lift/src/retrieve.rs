@@ -5,7 +5,10 @@
 //! paragraphs, the path), plus bonuses for what the text names exactly:
 //! a file path (as in a traceback), a qualified name that ends a concept's
 //! (`QuerySet.bulk_create`, `django.db.models.Q`), and identifiers the file
-//! declares, weighted by how rare they are. Fixed parameters, no learning:
+//! declares, weighted by how rare they are; a capitalised name of the text
+//! that is a file's stem (`<Rating />`). Files in directories of examples,
+//! documentation, benchmarks and scripts count half. Fixed parameters, no
+//! learning:
 //! the same graph and text always give the same ranking.
 
 use crate::{Graph, Language};
@@ -21,6 +24,53 @@ const PATH: f64 = 10.0;
 /// Added per qualified name (two parts or more) of the text that ends the
 /// name of one of the file's concepts.
 const QUALIFIED: f64 = 6.0;
+/// Added when the text names the file's stem as written (`<Rating />`,
+/// `[Link]`, `QuerySet`), times the stem's rarity across files.
+const STEM: f64 = 3.0;
+/// The weight of a file in a directory of examples, documentation,
+/// benchmarks or scripts: code about the codebase, rarely what an issue
+/// is about.
+const SECONDARY: f64 = 0.5;
+
+/// Directories of code about the codebase rather than of it.
+const SECONDARY_DIRS: [&str; 12] = [
+    "examples",
+    "example",
+    "docs",
+    "doc",
+    "demo",
+    "demos",
+    "benchmark",
+    "benchmarks",
+    "bench",
+    "scripts",
+    "samples",
+    "sample",
+];
+
+fn secondary(file: &str) -> bool {
+    let mut parts: Vec<&str> = file.split('/').collect();
+    parts.pop();
+    parts.iter().any(|d| SECONDARY_DIRS.contains(d))
+}
+
+/// A file's stem: its name without extensions (`Rating.d.ts`: `Rating`).
+fn stem(file: &str) -> &str {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.split('.').next().unwrap_or(name)
+}
+
+/// Names of a text as written that may be a file's stem: words of three
+/// letters or more that start with a capital, as components and classes
+/// are named (`Rating`, `QuerySet`). Lower-case names are left out: in C,
+/// Go, Rust and Python they named files less reliably than they misled
+/// (development split, 2026-12-10).
+fn stems(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| w.len() >= 3 && w.chars().next().is_some_and(char::is_uppercase))
+        .map(String::from)
+        .collect()
+}
 
 /// Source file paths a text names (`django/db/models/query.py`,
 /// `pkg/cmd/pr/create.go`), without a leading directory outside the codebase.
@@ -143,6 +193,11 @@ pub fn rank(g: &Graph, text: &str) -> Vec<(String, f64)> {
     let named = identifiers(text);
     let named_paths = paths(text);
     let named_qualified = qualified(text);
+    let named_stems = stems(text);
+    let mut stem_df: BTreeMap<&str, u32> = BTreeMap::new();
+    for file in docs.keys() {
+        *stem_df.entry(stem(file)).or_insert(0) += 1;
+    }
     let mut name_df: BTreeMap<&str, u32> = BTreeMap::new();
     for (_, _, names) in docs.values() {
         for nm in names {
@@ -179,6 +234,13 @@ pub fn rank(g: &Graph, text: &str) -> Vec<(String, f64)> {
                     s += QUALIFIED;
                 }
             }
+            if named_stems.contains(stem(file)) {
+                let d = stem_df.get(stem(file)).copied().unwrap_or(1) as f64;
+                s += STEM * (1.0 + n / d).ln();
+            }
+            if secondary(file) {
+                s *= SECONDARY;
+            }
             (file.clone(), s)
         })
         .collect();
@@ -189,6 +251,20 @@ pub fn rank(g: &Graph, text: &str) -> Vec<(String, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stems_and_secondary_directories() {
+        assert_eq!(
+            stem("packages/mui-material/src/Rating/Rating.d.ts"),
+            "Rating"
+        );
+        let s = stems("Can't position icons in <Rating /> (the rating_icon)");
+        assert!(s.contains("Rating") && !s.contains("rating_icon"));
+        assert!(secondary("examples/vite/src/App.tsx"));
+        assert!(secondary("docs/data/material/Demo.js"));
+        assert!(!secondary("packages/docs-utils.js"));
+        assert!(!secondary("src/docs.rs"));
+    }
 
     #[test]
     fn identifiers_split_into_words() {

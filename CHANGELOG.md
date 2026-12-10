@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- File ranking (`qed lift --rank`, localisation benchmarks). A capitalised
+  word of the text that is a file's stem (`<Rating />`, `[Link]`) adds to
+  that file's score by its rarity. Files under examples, docs, demos,
+  benchmarks and scripts count half. Tuned on the development split of
+  every language, then frozen. Held out, TypeScript's top 5 went from 46%
+  to 63%, Java's from 71% to 77%, and no language lost anything
+  (`docs/benchmarks/swe-ceiling.md`, third round).
+
 ### Added
 - VerilogEval census (step 19d, deterministic, `scripts/verilog-eval-census.py`,
   `docs/benchmarks/verilog-eval.md`). Yosys elaborates each reference and

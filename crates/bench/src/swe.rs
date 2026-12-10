@@ -280,10 +280,21 @@ fn task(t: &Value, repos: &Path, languages: &[Language]) -> Result<TaskResult> {
         .cloned()
         .collect();
     let ranked = g.rank_files(str_of(t, "problem_statement"));
-    let ranks = gold_files
+    let ranks: Vec<usize> = gold_files
         .iter()
         .map(|f| ranked.iter().position(|(r, _)| r == f).map_or(0, |p| p + 1))
         .collect();
+    // QED_BENCH_SHOW_TOP=N prints the first N files of each ranking (for
+    // studying misses), on stderr.
+    if let Some(n) = std::env::var("QED_BENCH_SHOW_TOP")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        eprintln!("== {id} gold {gold_files:?} at {ranks:?}");
+        for (k, (f, s)) in ranked.iter().take(n).enumerate() {
+            eprintln!("   {:>2} {s:>7.2} {f}", k + 1);
+        }
+    }
     let mut changed = BTreeSet::new();
     for (file, lines) in &hunks {
         for &l in lines {

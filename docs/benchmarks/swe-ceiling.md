@@ -1,6 +1,6 @@
 # The deterministic ceiling on SWE-bench Verified and Multi-SWE-bench
 
-First results 2026-12-08, second round 2026-12-09 (roadmap step 19). The question: what does qed's
+First results 2026-12-08, second round 2026-12-09, third round 2026-12-10 (roadmap step 19). The question: what does qed's
 structure lift (`qed lift`, no LLM) contribute to an agent fixing issues in
 large Python codebases? Raw results: `results/swe-ceiling-r1.json` (first
 round, all tasks), `results/swe-ceiling-dev.json` and `results/swe-ceiling-test.json`
@@ -284,6 +284,57 @@ The development fifth: Go 26% / 57% / 68% (99% reached), Java 48% / 83% /
   instead of 13 GB for the icons package). Java and Go keep imports per
   concept, since a package's files share one module.
 
+## Third round: names as written, and code about the code, 2026-12-10
+
+The TypeScript misses of the development split had two causes. Issues name
+a component as written (`[Link]`, `<Rating />`, `[Joy][Radio]`), and that
+name is the stem of the gold file (`Link/Link.js`). But a single
+capitalised word was not code-like, so it counted only as a lower-case
+word. Second, the files that best matched an issue's pasted code were
+examples, documentation demos and benchmark apps (`examples/*/src/App.tsx`).
+Two rules, for every language:
+
+- **A stem named as written:** a word of the text that starts with a
+  capital and is a file's stem (the name without extensions) adds
+  3 × ln(1 + files / files with that stem).
+- **Code about the code counts half:** a file in a directory named
+  `examples`, `docs`, `demo(s)`, `bench`, `benchmark(s)`, `scripts` or
+  `sample(s)` has its score halved.
+
+They were tuned on the development fifth of every language at once. A
+variant that also matched lower-case stems (`zstd_compress`) gained two
+more TypeScript tasks but lost one each in C, Go and Rust, so it was
+dropped. A rule must not cost any language anything.
+
+| Development split: top 5 / top 10 | Before | Stems (all) | Stems (capitals) and half weight |
+| --- | --- | --- | --- |
+| TypeScript (39) | 49% / 56% | 59% / 74% | 54% / 72% |
+| Java (23) | 83% / 83% | 91% / 91% | 91% / 91% |
+| Python, Verified (96) | 77% / 84% | 78% / 84% | 77% / 84% |
+| Rust (53) / C (29) / Go (82) | 66% / 81%, 50% / 67%, 57% / 68% | top 10 −1 task each | unchanged |
+
+The rules were then frozen and the held-out split run once:
+
+| Held-out split: first / top 5 / top 10 / all gold files in the top 10 | Before | After |
+| --- | --- | --- |
+| TypeScript (185) | 23% / 46% / 54% / 27% | 30% / 63% / 71% / 35% |
+| Java (105) | 46% / 71% / 77% / 60% | 51% / 77% / 82% / 65% |
+| JavaScript (294) | 13% / 43% / 61% / 35% | 13% / 43% / 62% / 36% |
+| Go (346) | 29% / 55% / 69% / 38% | 30% / 55% / 70% / 38% |
+| Rust (186) | 50% / 82% / 89% / 51% | 52% / 83% / 90% / 52% |
+| C++ (102) | 59% / 96% / 98% / 67% | 68% / 96% / 98% / 69% |
+| C (99) | 38% / 68% / 80% / 47% | 40% / 71% / 82% / 49% |
+| Python, Verified (404) | 49% / 78% / 86% / 78% | 49% / 78% / 86% / 79% |
+
+No language lost anything at any depth. TypeScript gained 17 points in the
+top 5, which closes most of its gap to Java. JavaScript barely moved: its
+largest repository (svelte) is a compiler whose issues paste templates,
+not component names. C's "before" is the result recorded on 2026-12-09, so
+its gain also includes the C++ header changes made since. For every other
+language, the recorded results equal the baseline of the development
+sweep. Impact and test selection are unchanged, since the rules touch only
+the ranking.
+
 ## Next
 
 - **Impact:** dependencies named in strings (Django settings, Sphinx
@@ -291,12 +342,15 @@ The development fifth: Go 26% / 57% / 68% (99% reached), Java 48% / 83% /
   that an agent runs the nearest ones first.
 - **Data-driven tests:** a test named by a sample (svelte's
   `samples/<name>/`) mapped to the runner that reads it.
-- **User words to code:** command names (`Use: "create"`), component names
-  and documentation titles as retrieval terms, for issues written by users.
+- **User words to code:** command names (`Use: "create"`) and
+  documentation titles as retrieval terms, for issues written by users
+  (component names as written: done, third round).
 - **C++ precision:** macros that open namespaces, partial
   specialisations and `A::A::f` are read (2026-12-09); templates defined
   through macros remain.
 - **Vendored code:** third-party copies inside a repository (`lib/gtest`,
-  `extern/`, `third_party/`) rank with the codebase's own files.
+  `extern/`, `third_party/`) rank with the codebase's own files. Examples,
+  documentation and benchmarks count half since the third round; vendored
+  code is still to do.
 - **Rust impact:** method calls resolved by the receiver's declared type
   where a `let x: T` or a parameter names it.
