@@ -52,6 +52,7 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | A. Bove, L. S. Barbosa, A. Pardo, J. S. Pinto (eds.), *Language Engineering and Rigorous Software Development*, LerNet ALFA Summer School 2008, LNCS 5520, Springer, 2009 | Tutorial lectures |
 | D. Fisman, G. Roşu (eds.), *TACAS 2022*, Part I, LNCS 13243, Springer, 2022 | Holds the published L# paper (Vaandrager et al.) |
 | T. Higashino (ed.), *OPODIS 2004*, LNCS 3544, Springer, 2005 | Holds Lee, Liu, Yannakakis, "Protocol System Integration, Interface and Interoperability" (interface-preserving minimisation) |
+| A. Zaidman, A. Hamou-Lhadj, O. Greevy, D. Röthlisberger (eds.), *PCODA 2008: Program Comprehension through Dynamic Analysis*, TU Delft report TUD-SERG-2008-036 | Execution traces as sequence diagrams, feature location (not BENEVOL 2008) |
 
 ## Papers
 
@@ -239,6 +240,16 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | D. Lee, C. Liu, M. Yannakakis, "Protocol System Integration, Interface and Interoperability", OPODIS 2004 (in the proceedings above) | |
 | J. Geist, T. Meade, S. Zhang, Y. Jin, "Improving FSM State Enumeration Performance for Hardware Security with RECUT and REFSM-SAT", 2023 | https://arxiv.org/abs/2311.10273 |
 | Q. Shi, X. Xu, X. Zhang, "Extracting Protocol Format as State Machine via Controlled Static Loop Analysis", 2023 | https://arxiv.org/abs/2305.13483 |
+| N. Walkinshaw, K. Bogdanov, S. Ali, M. Holcombe, "Automated discovery of state transitions and their functions in source code", STVR 18(2), 2008 | https://doi.org/10.1002/stvr.380 |
+| F. Aarts, P. Fiterău-Broştean, H. Kuppens, F. Vaandrager, "Learning Register Automata with Fresh Value Generation" (Tomte), ICTAC 2015 (conference and full versions) | Radboud author copy |
+| F. Vaandrager, "Model Learning", Communications of the ACM 60(2), 2017 | https://doi.org/10.1145/2967606 |
+| M. Schuts, J. Hooman, F. Vaandrager, "Refactoring of Legacy Software using Model Learning and Equivalence Checking: an Industrial Experience Report", iFM 2016, LNCS 9681 | Radboud author copy |
+| I. Beschastnikh, J. Abrahamson, Y. Brun, M. D. Ernst, "Synoptic: Studying Logged Behavior with Inferred Models", ESEC/FSE 2011 tool demonstration | |
+| I. Beschastnikh, Y. Brun, M. D. Ernst, A. Krishnamurthy, "Inferring Models of Concurrent Systems from Logs of Their Behavior with CSight", ICSE 2014 | |
+| H. Bruneliere, J. Cabot, G. Dupé, F. Madiot, "MoDisco: a Model Driven Reverse Engineering Framework", Information and Software Technology 56(8), 2014 | HAL hal-00972632 |
+| V. Cosentino, J. Cabot, P. Albert, P. Bauquel, J. Perronnet, "Extracting Business Rules from COBOL: A Model-Based Framework", WCRE 2013 | HAL hal-00869235 |
+| E. Börger, "The Abstract State Machines Method for High-Level System Design and Analysis", 2007 (BCS-FACS lecture) | Author copy |
+| S. Al-Fedaghi, "State-Based Behavior Modeling in Software and Systems Engineering", IJCSNS 22(5), 2022 | https://arxiv.org/abs/2205.07018 |
 
 ### LLMs, specifications and verification (steps 18 and 19)
 
@@ -279,6 +290,7 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | S. N. Ahmed, M. Galib, "AgentModernize: Preserving Business Logic in Legacy Modernization with Multi-Agent LLMs and Behavioral Specification Graphs", 2026 | https://arxiv.org/abs/2605.17535 |
 | H. Lin et al., "CoSTAR: Data Synthesis-Driven Constraint-Aware COBOL Section Summarization for Legacy System Modernization", 2026 | https://arxiv.org/abs/2609.11332 |
 | T. Hatano, T. Ishio, J. Okada, Y. Sakata, K. Inoue, "Extraction of Conditional Statements for Understanding Business Rules", IWESEP 2014 | |
+| K. Pei, D. Bieber, K. Shi, C. Sutton, P. Yin, "Can Large Language Models Reason about Program Invariants?", ICML 2023 | https://proceedings.mlr.press/v202/pei23a.html |
 
 ### C verification and rigorous development
 
