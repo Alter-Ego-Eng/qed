@@ -179,6 +179,9 @@ Every scalable approach avoids feeding the whole repository. They use determinis
 
 ## PAYWALLED / MUST OBTAIN
 
+*Status, 2026-12-10: many items below are now held locally; [`../wanted.md`](../wanted.md) lists what is still missing and [`../../library.md`](../../library.md) what is held.*
+
+
 - **COBRAIN: LLM Vs Rule-Based, An Empirical Study on Extracting Business Rules from COBOL**. ACM, 2025. [DOI 10.1145/3756681.3756982](https://dl.acm.org/doi/10.1145/3756681.3756982). Fetch returned 403, and open-access status is unknown (a ResearchGate copy may exist). It matters because it is the only found head-to-head comparison of LLM and rule-based extraction from legacy code with precision figures: the baseline design for `qed reverse`.
 - **LLM-Assisted Retro-Documentation for Legacy COBOL Applications in Banking** (BNP Paribas). ACM. [DOI 10.1145/3786170.3788390](https://doi.org/10.1145/3786170.3788390). Not opened. It is an industrial fidelity comparison of single-LLM and multi-LLM setups, and it reports missed implicit rules.
 - **Kalohia, Leveraging Generative AI for Extracting Business Requirements from Legacy COBOL and PL/I Code**. SSRN / OpenReview. [SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6055934). SSRN is usually free with registration; not opened. It reports a 93% agreement claim on 3.2 MLOC, which needs scrutiny.

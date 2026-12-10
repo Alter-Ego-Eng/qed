@@ -151,6 +151,9 @@ Tool summary (all [OPENED] unless marked):
 - L# Rust prototype — mentioned in the TACAS 2022 abstract — [Springer](https://link.springer.com/chapter/10.1007/978-3-030-99524-9_12) [SEARCH-VERIFIED]; repository URL not located.
 
 ### PAYWALLED / MUST OBTAIN
+
+*Status, 2026-12-10: many items below are now held locally; [`../wanted.md`](../wanted.md) lists what is still missing and [`../../library.md`](../../library.md) what is held.*
+
 Books:
 - **M. Broy, B. Jonsson, J.-P. Katoen, M. Leucker, A. Pretschner (eds.), *Model-Based Testing of Reactive Systems: Advanced Lectures*, LNCS 3472, Springer, 2005.** [NOT OPENED] Why: the standard reference for FSM conformance testing (W/Wp/UIO/distinguishing sequences), ioco, and a chapter on automata learning; underpins qed's equivalence-oracle and conformance-test design.
 - **C. de la Higuera, *Grammatical Inference: Learning Automata and Grammars*, Cambridge University Press, 2010.** [NOT OPENED] Why: definitive textbook on passive (RPNI, EDSM, state merging) and active learning; needed to choose and justify qed's passive mining algorithms.

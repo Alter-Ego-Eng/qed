@@ -158,6 +158,9 @@ Abstract interpretation (Frama-C Eva) gives **sound** over-approximated value ra
 
 ## PAYWALLED / MUST OBTAIN
 
+*Status, 2026-12-10: many items below are now held locally; [`../wanted.md`](../wanted.md) lists what is still missing and [`../../library.md`](../../library.md) what is held.*
+
+
 | # | Item | Why it matters for qed |
 |---|------|------------------------|
 | 1 | Somé & Lethbridge, "Enhancing Program Comprehension with Recovered State Models", IWPC 2002, IEEE, DOI 10.1109/WPC.2002.1021325 | Naming-convention state detection and state-variable definition graphs; a cheap heuristic for C/C++ |

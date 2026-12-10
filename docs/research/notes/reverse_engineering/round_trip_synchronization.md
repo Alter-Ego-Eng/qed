@@ -144,6 +144,9 @@ Textual models diff and merge with ordinary VCS (Umple's argument); for review, 
 ---
 
 ## PAYWALLED / MUST OBTAIN
+
+*Status, 2026-12-10: many items below are now held locally; [`../wanted.md`](../wanted.md) lists what is still missing and [`../../library.md`](../../library.md) what is held.*
+
 - **Hettel, Lawley, Raymond, ICMT 2008 (Springer, LNCS 5063)** — QUT ePrints may have an OA copy; obtain the final version for the formal RTE definitions for partial, non-injective transformations (core of qed's liftability definition). https://link.springer.com/chapter/10.1007/978-3-540-69927-9_3
 - **Giese and Wagner, SoSyM 8(1), 2009** — incremental TGG synchronization algorithms and correspondence model design. https://doi.org/10.1007/s10270-008-0089-9
 - **Schürr, WG '94, LNCS 903** — original TGG definition. https://doi.org/10.1007/3-540-59071-4_45

@@ -1,7 +1,7 @@
 # Reference library
 
 Standards, books and papers that maintainers keep locally (in the git-ignored
-`downloads/` folder, sorted into `standards/`, `books/`, `papers/`, `slides/` and `web/`).
+`downloads/` folder, sorted into `standards/`, `manuals/`, `books/`, `papers/`, `slides/` and `web/`).
 **The files are never committed**; this page lists the references so that
 anyone can obtain them. What qed takes from them is in the [topic notes](README.md).
 
@@ -18,6 +18,14 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | OMG, *SysML* v2.0, Part 2: SysML v1 to SysML v2 Transformation, formal/26-03-03, March 2026 | https://www.omg.org/spec/SysML/ |
 | IEC 60812:2018, *Failure modes and effects analysis (FMEA and FMECA)*, as UNE-EN IEC 60812:2018 (English text) | Not free (IEC/national bodies) |
 | American Bureau of Shipping, *Guidance Notes on Failure Mode and Effects Analysis (FMEA) for Classification*, 2015 (updated 2018) | Free from ABS |
+| P. Baudin et al., *ACSL: ANSI/ISO C Specification Language*, version 1.24, CEA-List and Inria (CC BY 4.0) | https://frama-c.com/html/acsl.html |
+
+## Tool manuals
+
+| Reference | Link |
+| --- | --- |
+| L. Correnson et al., *Frama-C User Manual*, Frama-C 33.0 (Arsenic), CEA-List, 2026 (CC BY-SA 4.0) | https://frama-c.com/html/documentation.html |
+| J. Signoles et al., *Frama-C Plug-in Development Guide*, Frama-C 33.0 (Arsenic), CEA-List, 2026 (CC BY-SA 4.0) | https://frama-c.com/html/documentation.html |
 
 ## Books
 
@@ -37,6 +45,13 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | H. Balzert, *Lehrbuch der Softwaretechnik: Basiskonzepte und Requirements Engineering*, 3rd ed., Spektrum, 2009 (German) | Requirements engineering textbook |
 | C. de la Higuera, *Grammatical Inference: Learning Automata and Grammars*, Cambridge University Press, 2010 | Passive learning (RPNI, EDSM, k-tails): step 18b |
 | J. Vlissides, J. Coplien, N. Kerth (eds.), *Pattern Languages of Program Design 2*, Addison-Wesley, 1996 | Pattern catalogue (not *Pattern Hatching*) |
+| A. Bennaceur, R. Hähnle, K. Meinke (eds.), *Machine Learning for Dynamic Software Analysis: Potentials and Limits*, LNCS 11026, Springer, 2018 | Holds Howar and Steffen, "Active Automata Learning in Practice", and Neider et al.'s learning benchmarks: step 18c |
+| N. Kosmatov, V. Prevosto, J. Signoles (eds.), *Guide to Software Verification with Frama-C*, Springer, 2024 | Deductive verification, value analysis and runtime checks of C: contracts for the C cartridge |
+| J. B. Almeida, M. J. Frade, J. S. Pinto, S. Melo de Sousa, *Rigorous Software Development: An Introduction to Program Verification*, 2nd ed., Springer UTiCS (first edition 2011, also held) | Hoare logic, ACSL and Frama-C, SPARK |
+| J.-L. Hainaut, *Introduction to Database Reverse Engineering*, University of Namur, 2002 | Free from the author; implicit constraints recovered from programs |
+| A. Bove, L. S. Barbosa, A. Pardo, J. S. Pinto (eds.), *Language Engineering and Rigorous Software Development*, LerNet ALFA Summer School 2008, LNCS 5520, Springer, 2009 | Tutorial lectures |
+| D. Fisman, G. Roşu (eds.), *TACAS 2022*, Part I, LNCS 13243, Springer, 2022 | Holds the published L# paper (Vaandrager et al.) |
+| T. Higashino (ed.), *OPODIS 2004*, LNCS 3544, Springer, 2005 | Holds Lee, Liu, Yannakakis, "Protocol System Integration, Interface and Interoperability" (interface-preserving minimisation) |
 
 ## Papers
 
@@ -175,6 +190,108 @@ anyone can obtain them. What qed takes from them is in the [topic notes](README.
 | L. Fritsche, J. Kosiol, A. Schürr et al., "Avoiding unnecessary information loss: correct and efficient model synchronization based on triple graph grammars", STTT, 2020 | https://doi.org/10.1007/s10009-020-00588-7 |
 | G. C. Necula, "Translation Validation for an Optimizing Compiler", PLDI 2000 | |
 | E. Clarke, D. Kroening, *ANSI-C Bounded Model Checker User Manual*, CMU, 2006 | |
+| J. Tretmans, "Model Based Testing with Labelled Transition Systems", in *Formal Methods and Testing*, LNCS 4949, 2008 | https://doi.org/10.1007/978-3-540-78917-8_1 (Radboud repository copy held) |
+| D. Lee, M. Yannakakis, "Testing finite-state machines: state identification and verification", IEEE Trans. Computers 43(3), 1994 | |
+| M. Yannakakis, D. Lee, "Testing Finite State Machines: Fault Detection", JCSS 50, 1995 (scan; text by OCR) | |
+| D. Lee, M. Yannakakis, "Principles and methods of testing finite state machines: a survey", Proc. IEEE 84(8), 1996 | |
+| M. Yannakakis, D. Lee, "An Efficient Algorithm for Minimizing Real-Time Transition Systems", FMSD 11, 1997 | |
+| D. Lee, M. Yannakakis, "Closed partition lattice and machine decomposition", IEEE Trans. Computers 51(2), 2002 | |
+| D. Peled, M. Y. Vardi, M. Yannakakis, "Black Box Checking", FORTE/PSTV 1999 | |
+| F. Aarts, B. Jonsson, J. Uijen, F. Vaandrager, "Generating models of infinite-state communication protocols using regular inference with abstraction" (Tomte), FMSD 46, 2015 | https://doi.org/10.1007/s10703-014-0216-x |
+| F. Vaandrager, B. Garhewal, J. Rot, T. Wißmann, "A New Approach for Active Automata Learning Based on Apartness" (L#), TACAS 2022 | https://arxiv.org/abs/2107.05419 |
+| S. Ali, H. Sun, Y. Zhao, "Model Learning: A Survey on Foundation, Tools and Applications", 2019 | https://arxiv.org/abs/1901.01910 |
+| D. Neider, R. Smetsers, F. Vaandrager, H. Kuppens, "Benchmarks for Automata Learning and Conformance Testing", LNCS 11026, 2018 | Radboud author copy |
+| W. Smeenk, J. Moerman, F. Vaandrager, D. N. Jansen, "Applying Automata Learning to Embedded Control Software", ICFEM 2015, LNCS 9407 | Radboud author copy |
+| P. Fiterău-Broştean, R. Janssen, F. Vaandrager, "Combining Model Learning and Model Checking to Analyze TCP Implementations", CAV 2016 | Radboud author copy |
+| P. Fiterău-Broştean, T. Lenaerts, E. Poll, J. de Ruiter, F. Vaandrager, P. Verleg, "Model Learning and Model Checking of SSH Implementations", SPIN 2017 | Radboud author copy |
+| F. Aarts, J. de Ruiter, E. Poll, "Formal models of bank cards for free", SECTEST 2013 | |
+| J. de Ruiter, E. Poll, "Protocol State Fuzzing of TLS Implementations", USENIX Security 2015 | https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/de-ruiter |
+| Y. Zardari, *Learning Fresh-Register Automata*, MSc dissertation, Trinity College Dublin, 2020 | |
+| B. Hooimeijer, M. Geilen, J. F. Groote, D. Hendriks, R. Schiffelers, "Constructive Model Inference: Model Learning for Component-based Software Architectures", ICSOFT 2022 | SciTePress |
+| K. Aslam, L. Cleophas, R. Schiffelers, M. van den Brand, "Interface protocol inference to aid understanding legacy software components", SoSyM 19, 2020 | https://doi.org/10.1007/s10270-020-00809-2 |
+| M. Schuts, J. Hooman, M. Alonso, "Combining Static and Dynamic Techniques for Refactoring Industrial FSMs in C++", BENEVOL 2024 | CEUR |
+| D. Lorenzoli, L. Mariani, M. Pezzè, "Automatic Generation of Software Behavioral Models" (GK-tail), ICSE 2008 | |
+| N. Walkinshaw, K. Bogdanov, "Inferring Finite-State Models with Temporal Constraints", ASE 2008 | |
+| N. Walkinshaw, K. Bogdanov, M. Holcombe, S. Salahuddin, "Improving dynamic software analysis by applying grammar inference principles", JSME 20, 2008 | |
+| N. Walkinshaw, R. Taylor, J. Derrick, "Inferring Extended Finite State Machine Models from Software Executions" (MINT), EMSE 21, 2016 | White Rose author copy |
+| N. Walkinshaw, G. Fraser, "Uncertainty-Driven Black-Box Test Data Generation", ICST 2017 | White Rose author copy |
+| C. Lemieux, D. Park, I. Beschastnikh, "General LTL Specification Mining" (Texada), ASE 2015 | |
+| M. D. Ernst et al., "The Daikon system for dynamic detection of likely invariants", SCP 69, 2007 | |
+| D. C. DuVarney, S. P. Iyer, "C Wolf – A Toolset for Extracting Models from C Programs", FORTE 2002, LNCS 2529 | |
+| S. S. Somé, T. C. Lethbridge, "State Oriented Program Comprehension in legacy distributed telecommunication systems", University of Ottawa, 1999 (the report behind IWPC 2002) | https://www.site.uottawa.ca/~tcl/papers/somestates99/SomeStates99.pdf |
+| J. Henrard, D. Roland, V. Englebert, J.-M. Hick, J.-L. Hainaut, "Outils d'analyse de programmes pour la rétro-conception de bases de données", INFORSID 1998 (French) | UNamur research portal |
+| H. Bruneliere, F. Madiot, "How to Deal With Your IT Legacy? Reverse Engineering with MoDisco", EclipseCon 2010 | HAL |
+| T. Hettel, M. Lawley, K. Raymond, "Model Synchronisation: Definitions for Round-Trip Engineering", ICMT 2008, LNCS 5063 | QUT ePrints |
+| M. Antkiewicz, K. Czarnecki, "Framework-Specific Modeling Languages with Round-Trip Engineering", MoDELS 2006 | |
+| T. C. Lethbridge et al., "Merging Modeling and Programming using Umple", ISoLA 2016 | Author preprint |
+| T. Greifenberg et al., "A Comparison of Mechanisms for Integrating Handwritten and Generated Code for Object-Oriented Programming Languages", MODELSWARD 2015 | https://arxiv.org/abs/1509.04498 |
+| R. Jongeling et al., "Identifying manual changes to generated code: Experiences from the industrial automation domain", MODELS 2021 (year to confirm) | |
+| V. Guana, E. Stroulia, "How Do Developers Solve Software-engineering Tasks on Model-based Code Generators? An Empirical Study Design", HuFaMo 2015 | |
+| S. Almutairi, A. Zolotas, D. Kolovos, "Towards Round-Trip Engineering of Code Fragments Embedded in Models", MODELS-C 2022 | White Rose author copy |
+| W. Zhang, M. Herb et al., "Keeping Models and Code in Sync: Roundtrip Engineering for Tactical Domain-Driven Design", 2026 | https://arxiv.org/abs/2608.05612 |
+| J. N. Foster, M. B. Greenwald, J. T. Moore, B. C. Pierce, A. Schmitt, "Combinators for Bidirectional Tree Transformations", TOPLAS 29(3), 2007 | |
+| J. Cheney, J. Gibbons, J. McKinna, P. Stevens, "On principles of Least Change and Least Surprise for bidirectional transformations", JOT 16(1), 2017 (year to confirm) | JOT (CC BY-ND) |
+| Z. Hu, H.-S. Ko, "Principles and Practice of Bidirectional Programming in BiGUL", BX summer school 2016 lecture notes | https://zhenjiang888.github.io/pub/bxschool16.pdf |
+| A. Anjorin et al., "Benchmarking Bidirectional Transformations: Theory, Implementation, Application, and Assessment" (Benchmarx), SoSyM 19, 2020 | Author manuscript |
+| T. Buchmann, "The Families to Persons Case Revisited: A BXtendDSL Solution with Concurrent Model Synchronization", TTC at STAF 2026 | CEUR |
+| J. Zhao, Y. Zhao et al., "KBX: Verified Model Synchronization via Formal Bidirectional Transformation", 2024 | https://arxiv.org/abs/2404.18771 |
+| S. Mimram, C. Di Giusto, "A Categorical Theory of Patches", 2013 | https://arxiv.org/abs/1311.3903 |
+| D. Lee, C. Liu, M. Yannakakis, "Protocol System Integration, Interface and Interoperability", OPODIS 2004 (in the proceedings above) | |
+| J. Geist, T. Meade, S. Zhang, Y. Jin, "Improving FSM State Enumeration Performance for Hardware Security with RECUT and REFSM-SAT", 2023 | https://arxiv.org/abs/2311.10273 |
+| Q. Shi, X. Xu, X. Zhang, "Extracting Protocol Format as State Machine via Controlled Static Loop Analysis", 2023 | https://arxiv.org/abs/2305.13483 |
+
+### LLMs, specifications and verification (steps 18 and 19)
+
+| Reference | Open version |
+| --- | --- |
+| H. Wei et al., "Unleashing the Power of LLM to Infer State Machine from the Protocol Implementation", 2024 | https://arxiv.org/abs/2405.00393 |
+| M. Zhang et al., "Automated Extraction of Protocol State Machines from 3GPP Specifications with Domain-Informed Prompts and LLM Ensembles", 2025 | https://arxiv.org/abs/2510.14348 |
+| K. Liu, D. Chakraborty, A. Liggesmeyer, A. Zeller, "Synthesizing Precise Protocol Specs from Natural Language for Effective Test Generation", 2025 | https://arxiv.org/abs/2511.17977 |
+| R. Meng, M. Mirchev, M. Böhme, A. Roychoudhury, "Large Language Model guided Protocol Fuzzing", NDSS 2024 | NDSS |
+| M. Endres, S. Fakhoury, S. Chakraborty, S. K. Lahiri, "Can Large Language Models Transform Natural Language Intent into Formal Method Postconditions?", FSE 2024 | https://arxiv.org/abs/2310.01831 |
+| S. K. Lahiri, "Evaluating LLM-driven User-Intent Formalization for Verification-Aware Languages", FMCAD 2024 | https://arxiv.org/abs/2406.09757 |
+| H. Wu, C. Barrett, N. Narodytska, "Lemur: Integrating Large Language Models in Automated Program Verification", ICLR 2024 | https://arxiv.org/abs/2310.04870 |
+| C. Sun, Y. Sheng, O. Padon, C. Barrett, "Clover: Closed-Loop Verifiable Code Generation", 2023 | https://arxiv.org/abs/2310.17807 |
+| L. Ma et al., "SpecGen: Automated Generation of Formal Program Specifications via Large Language Models", 2024 | https://arxiv.org/abs/2401.08807 |
+| C. Wen et al., "Enchanting Program Specification Synthesis by Large Language Models using Static Analysis and Program Verification" (AutoSpec), CAV 2024 | https://arxiv.org/abs/2404.00762 |
+| C. Sun et al., "ClassInvGen: Class Invariant Synthesis using Large Language Models", 2025 | https://arxiv.org/abs/2502.18917 |
+| M. R. Akhond, S. Chakraborty, G. Uddin, "LLM For Loop Invariant Generation and Fixing: How Far Are We?", 2025 | https://arxiv.org/abs/2511.06552 |
+| C. Yang et al., "AutoVerus: Automated Proof Generation for Rust Code", 2024 | https://arxiv.org/abs/2409.13082 |
+| A. Agarwal et al., "Verus-SpecGym: An Agentic Environment for Evaluating Specification Autoformalization", 2026 | https://arxiv.org/abs/2605.26457 |
+| D. Wang et al., "VerusEval: Evaluating LLM-Generated Verus Specifications Beyond Verifier Acceptance", 2026 | https://arxiv.org/abs/2610.26464 |
+| J. Tafese, M. Hooshyar, S. Bayless, N. Feng, A. Gurfinkel, "Verifiable Checks for Business Rule Consistency", FMCAD 2026 | https://arxiv.org/abs/2608.00396 |
+| J. Qiu et al., "Tenspiler: A Verified-Lifting-Based Compiler for Tensor Operations", ECOOP 2024 | https://arxiv.org/abs/2404.18249 |
+| S. Bhatia, J. Qiu, N. Hasabnis, S. A. Seshia, A. Cheung, "Verified Code Transpilation with LLMs", 2024 | https://arxiv.org/abs/2406.03003 |
+| M. Shiraishi, Y. Cao, T. Shinagawa, "SmartC2Rust: Iterative, Feedback-Driven C-to-Rust Translation via Large Language Models for Safety and Equivalence", 2024 | https://arxiv.org/abs/2409.10506 |
+| R. Bairi et al., "CodePlan: Repository-level Coding using LLMs and Planning", 2023 | https://arxiv.org/abs/2309.12499 |
+| M. Allamanis, S. Panthaplackel, P. Yin, "Unsupervised Evaluation of Code LLMs with Round-Trip Correctness", ICML 2024 | https://arxiv.org/abs/2402.08699 |
+| F. Liu et al., "Beyond Functional Correctness: Exploring Hallucinations in LLM-Generated Code", 2024 | https://arxiv.org/abs/2404.00971 |
+| K. Maharaj et al., "ETF: An Entity Tracing Framework for Hallucination Detection in Code Summaries", 2024 | https://arxiv.org/abs/2410.14748 |
+| A. Hatahet, C. Knieke, A. Rausch, "Generating Software Architecture Description from Source Code using Reverse Engineering and Large Language Model", 2025 | https://arxiv.org/abs/2511.05165 |
+| R. Pan, B. Mao, T. Ma, Z. Ling, "ArchAgent: Scalable Legacy Software Architecture Recovery with LLMs", 2026 | https://arxiv.org/abs/2601.13007 |
+| Y. Zhang, C. Liu, Y. Sun, "Semantic-Enhanced Automatic Refinement of Architecture Recovery Results Using LLMs", 2026 | https://arxiv.org/abs/2607.23774 |
+| O. Baryshnikov, A. M. Alekseev, "Query2Diagram: Answering Developer Queries with UML Diagrams", 2026 | https://arxiv.org/abs/2604.23816 |
+| M. Rahmanian, A. Sami, Y. Yu, "Large Language Models for Software Engineering Diagrams: A Systematic Review of UML and ER modelling", 2026 | https://arxiv.org/abs/2607.26100 |
+| A. Mancas, M. Ammam, H. Ali, "Towards Automated Domain Model Extraction from Source Code using Heuristics and Open-Source LLMs", 2026 | https://arxiv.org/abs/2608.12228 |
+| J. Liang, P. Liang, C. Wang, "UML Class Diagram Evaluation and Repair Strategies based on LLMs", 2026 | https://arxiv.org/abs/2608.28800 |
+| A. Korn, J. Bartel, M. Unterbusch, A. Vogelsang, "On the Viability of Requirements Generation From Code: An Experience Report", 2026 | https://arxiv.org/abs/2606.25550 |
+| G. Agrawal et al., "From Code to Requirements: Agentic Reverse Engineering of Business Rules at Enterprise Scale", 2026 | https://arxiv.org/abs/2609.22719 |
+| S. N. Ahmed, M. Galib, "AgentModernize: Preserving Business Logic in Legacy Modernization with Multi-Agent LLMs and Behavioral Specification Graphs", 2026 | https://arxiv.org/abs/2605.17535 |
+| H. Lin et al., "CoSTAR: Data Synthesis-Driven Constraint-Aware COBOL Section Summarization for Legacy System Modernization", 2026 | https://arxiv.org/abs/2609.11332 |
+| T. Hatano, T. Ishio, J. Okada, Y. Sakata, K. Inoue, "Extraction of Conditional Statements for Understanding Business Rules", IWESEP 2014 | |
+
+### C verification and rigorous development
+
+| Reference | Open version |
+| --- | --- |
+| F. Kirchner, N. Kosmatov, V. Prevosto, J. Signoles, B. Yakobowski, "Frama-C: A software analysis perspective", Formal Aspects of Computing 27, 2015 | https://doi.org/10.1007/s00165-014-0326-7 (preprint also held) |
+| P. Baudin et al., "The dogged pursuit of bug-free C programs: the Frama-C software analysis platform", CACM 64(8), 2021 | https://doi.org/10.1145/3470569 |
+| R. A. Busquim e Silva et al., "Formal Verification With Frama-C: A Case Study in the Space Software Domain", IEEE Trans. Reliability, 2016 (year to confirm) | |
+| O. Nguena Timo, G. Langelier, "Test Data Generation for Cyclic Executives with CBMC and Frama-C: A Case Study", ENTCS 320, 2016 | |
+| N. K. Singh, M. Lawford, T. S. E. Maibaum, A. Wassyng, "A formal approach to rigorous development of critical systems", JSEP 33, 2021 | https://doi.org/10.1002/smr.2334 |
+| P. Arcaini et al., "Rigorous development process of a safety-critical system: from ASM models to Java code", STTT 19, 2017 | https://doi.org/10.1007/s10009-015-0394-x |
+| A. Zündorf, "From Use Cases to Code: Rigorous Software Development with UML", tutorial abstract, ESEC/FSE 2001 (2 pages) | |
+| I. D. Cottam, "The Rigorous Development of a System Version Control Program", IEEE TSE 10(2), 1984 | |
 
 ### Benchmarks and spec-driven tools (step 16)
 
