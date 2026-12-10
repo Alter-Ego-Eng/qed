@@ -20,6 +20,7 @@ members = [
     "crates/bench",
     "crates/lift",
     "crates/roundtrip",
+    "crates/sim",
 ]
 
 [workspace.package]
@@ -49,4 +50,5 @@ qed-review = { path = "crates/review" }
 qed-mda = { path = "crates/mda" }
 qed-lift = { path = "crates/lift" }
 qed-roundtrip = { path = "crates/roundtrip" }
+qed-sim = { path = "crates/sim" }
 qed-adapters = { path = "crates/adapters", default-features = false }

@@ -1,0 +1,14 @@
+[package]
+name = "qed-sim"
+description = "An interpreter of model state machines and conformance tests derived from it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+qed-cartridge-api.workspace = true
+
+[dev-dependencies]
+qed-cartridge-c-embedded.workspace = true

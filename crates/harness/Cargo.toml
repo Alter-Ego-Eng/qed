@@ -17,6 +17,7 @@ qed-review.workspace = true
 qed-mda.workspace = true
 qed-lift.workspace = true
 qed-roundtrip.workspace = true
+qed-sim.workspace = true
 qed-adapters = { workspace = true, default-features = false }
 
 [features]

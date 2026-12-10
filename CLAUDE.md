@@ -63,6 +63,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - **Canonical IR:** `target/debug/qed ir fmt FILE`, `target/debug/qed ir check-fmt FILES...`.
 - **Cartridges:** `target/debug/qed cartridges`; `target/debug/qed gen local --model model/domain/shop.tuml [--check]`.
 - **Embedded C:** `target/debug/qed gen embedded --model model/domain/pump.tuml [--check]`; `scripts/check-embedded.sh` (gcc strict warnings, C behaviour test, cppcheck MISRA; no_std Rust tests, clippy pedantic, Cortex-M build).
+- **Conformance:** `target/debug/qed conform DIR --model MODEL` runs tests derived from the model on embedded C (gcc).
 - **Frama-C:** `scripts/check-frama-c.sh` proves the ACSL contracts of the generated C (WP, Alt-Ergo; Docker image `framac/frama-c:33.0` when `frama-c` is not installed). Tools for all checks: `scripts/install-tools.sh`.
 - **Hardware:** `target/debug/qed gen hardware --model model/domain/pump.tuml [--check]`; `scripts/check-hardware.sh` (Verilator lint and simulation, Yosys synthesis); `scripts/check-formal.sh` (proofs: Yosys, yosys-smtbmc, z3; base case, k-induction, covers, a mutation self-test).
 - **WebAssembly:** `target/debug/qed gen wasm --model model/domain/pump.tuml [--check]`; `scripts/check-wasm.sh` (heavy: wasmtime host; CI or `aec`).

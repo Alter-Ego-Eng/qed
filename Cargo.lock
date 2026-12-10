@@ -526,6 +526,7 @@ dependencies = [
  "qed-model",
  "qed-review",
  "qed-roundtrip",
+ "qed-sim",
  "serde",
  "serde_json",
  "toml",
@@ -591,6 +592,15 @@ dependencies = [
  "qed-cartridge-api",
  "qed-codegen",
  "qed-mda",
+ "qed-model",
+]
+
+[[package]]
+name = "qed-sim"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-cartridge-c-embedded",
  "qed-model",
 ]
 

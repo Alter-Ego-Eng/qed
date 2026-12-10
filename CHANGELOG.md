@@ -6,6 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed conform DIR --model MODEL` (step 18d, first rungs of the conformance
+  ladder). An interpreter of the model's state machines (`crates/sim`)
+  derives tests: boundary values of parameters and of the model's
+  constants, a breadth-first search, a branch-distance search toward every
+  transition not yet fired, and seeded random walks. Integrator's functions
+  are test inputs. The tests run back to back on the model and on the
+  embedded C, and the command prints the shortest test where they differ.
+  Pump, sampler and probe conform and fire every transition. Condition
+  mutants are killed: all of them on the pump and the sampler, and all but
+  two equivalent ones on the probe.
 - The embedded C carries ACSL contracts, proved by Frama-C WP and Alt-Ergo
   (`scripts/check-frama-c.sh`, in CI through the official Frama-C image).
   There is a predicate per class (ranges and arithmetic rules). The rule

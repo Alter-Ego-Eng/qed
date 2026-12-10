@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 mod agents;
 mod change;
+mod conform;
 mod gatefix;
 mod impact;
 mod lift;
@@ -123,6 +124,10 @@ usage:
                             lift edits of code generated into DIR back into
                             a patch of MODEL, checked by regeneration and the
                             gate; or refuse each edit, with its model element
+  qed conform DIR --model MODEL
+                            run tests derived from MODEL on the embedded C in
+                            DIR (generated or edited) and on the model; the
+                            first step where they differ (needs gcc)
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -175,6 +180,7 @@ fn main() -> ExitCode {
         ["diff", old, rest @ ..] => diff_command(old, rest),
         ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
         ["lift", dir, rest @ ..] if rest.contains(&"--model") => roundtrip::run(dir, rest),
+        ["conform", dir, rest @ ..] => conform::run(dir, rest),
         ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target),

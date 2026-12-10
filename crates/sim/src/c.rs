@@ -1,0 +1,230 @@
+//! Back-to-back runs on generated embedded C: a driver program that reads
+//! events on standard input, calls the C functions, and prints after each
+//! the line [`Sim::show`] prints; the integrator's functions return the
+//! results the test chooses. Needs gcc.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use qed_cartridge_api::rust::snake;
+
+use crate::{Limits, Sim, script, suite};
+
+/// A C program that reads events from stdin and prints, after each, the
+/// line [`Sim::show`] prints.
+pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, String> {
+    let status = format!("{}_", prefix.to_ascii_uppercase());
+    let mut s = format!(
+        "#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include \"{prefix}.h\"\n\n\
+         static long queue[16];\nstatic int queued, taken;\n#define REFUSE (-2147483647L - 2L)\n\n\
+         static void show({prefix}_status_t st, const {prefix}_t *o) {{\n    const char *w = \"?\";\n    switch (st) {{\n"
+    );
+    for (c, w) in [
+        ("OK", "ok"),
+        ("INVALID_ARGUMENT", "invalid_argument"),
+        ("OUT_OF_RANGE", "out_of_range"),
+        ("NOT_ALLOWED", "not_allowed"),
+        ("REFUSED", "refused"),
+        ("RULE_BROKEN", "rule_broken"),
+    ] {
+        let _ = writeln!(s, "    case {status}{c}: w = \"{w}\"; break;");
+    }
+    let _ = writeln!(
+        s,
+        "    }}\n    printf(\"%s %d\", w, (int)o->{});",
+        snake(sim.machine_name())
+    );
+    for (name, list) in sim.values() {
+        let f = snake(&name);
+        if list {
+            let _ = writeln!(
+                s,
+                "    printf(\" [%u\", (unsigned)o->{f}_count);\n    for (unsigned i = 0; i < (unsigned)o->{f}_count; i++) printf(\" %ld\", (long)o->{f}[i]);\n    printf(\"]\");"
+            );
+        } else {
+            let _ = writeln!(s, "    printf(\" %ld\", (long)o->{f});");
+        }
+    }
+    s.push_str("    printf(\"\\n\");\n}\n\n");
+    // The integrator's functions return the test's results, in order.
+    for op in sim.externals() {
+        let name = format!("{prefix}_{}(", snake(&op));
+        let decl = header
+            .lines()
+            .find(|l| l.contains(&name) && l.trim_end().ends_with(");"))
+            .ok_or_else(|| format!("{prefix}.h declares no {name}...)"))?;
+        let decl = decl.trim_end().trim_end_matches(';');
+        let _ = writeln!(s, "{decl} {{");
+        let params = &decl[decl.find('(').map_or(0, |i| i + 1)..decl.len() - 1];
+        for p in params.split(',') {
+            let p = p.trim();
+            if let Some(id) = p
+                .rsplit(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .find(|w| !w.is_empty())
+            {
+                let _ = writeln!(s, "    (void){id};");
+            }
+        }
+        s.push_str("    long v = taken < queued ? queue[taken++] : 0;\n");
+        if decl.contains("*result") {
+            s.push_str(
+                "    if (v == REFUSE) return false;\n    *result = v;\n    return true;\n}\n\n",
+            );
+        } else {
+            s.push_str("    return v;\n}\n\n");
+        }
+    }
+    s.push_str("int main(void) {\n");
+    let _ = writeln!(
+        s,
+        "    {prefix}_t o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        queued = 0; taken = 0;\n        int results = 0;\n        while ((t = strtok(NULL, \" \\n\"))) {{\n            if (strcmp(t, \"|\") == 0) results = 1;\n            else if (results && queued < 16) queue[queued++] = strcmp(t, \"refuse\") == 0 ? REFUSE : strtol(t, NULL, 10);\n            else if (n < 8) a[n++] = strtol(t, NULL, 10);\n        }}\n        (void)a;\n        if (strcmp(w, \"init\") == 0) show({prefix}_init(&o), &o);"
+    );
+    for (name, params) in sim.events() {
+        let f = snake(&name);
+        let args: String = (0..params.len())
+            .map(|i| format!(", (int32_t)a[{i}]"))
+            .collect();
+        let _ = writeln!(
+            s,
+            "        else if (strcmp(w, \"{f}\") == 0) show({prefix}_{f}(&o{args}), &o);"
+        );
+    }
+    s.push_str("    }\n    return 0;\n}\n");
+    Ok(s)
+}
+
+/// Where the code and the model first differ.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Difference {
+    /// The events of the test, up to and including the one that differs.
+    pub events: Vec<String>,
+    pub model: String,
+    pub code: String,
+}
+
+/// The result of a back-to-back run.
+#[derive(Debug, Clone)]
+pub struct Report {
+    pub tests: usize,
+    pub steps: usize,
+    pub fired: usize,
+    pub transitions: usize,
+    pub difference: Option<Difference>,
+}
+
+/// The tests derived from the model, as driver input and expected lines.
+pub struct Tests {
+    pub cases: Vec<(String, Vec<String>)>,
+    pub fired: usize,
+    pub transitions: usize,
+}
+
+pub fn tests(sim: &Sim<'_>, limits: Limits) -> Tests {
+    let names: Vec<String> = sim.events().into_iter().map(|(n, _)| snake(&n)).collect();
+    let s = suite(sim, limits);
+    Tests {
+        cases: s.tests.iter().map(|t| script(sim, &names, t)).collect(),
+        fired: s.fired.len(),
+        transitions: sim.transitions().len(),
+    }
+}
+
+/// Compile `c` (the code of `PREFIX.c`) with the headers of `include` and
+/// a driver, in `work`.
+pub fn compile(
+    work: &Path,
+    include: &Path,
+    prefix: &str,
+    c: &str,
+    driver: &str,
+) -> Result<PathBuf, String> {
+    let src = work.join(format!("{prefix}.c"));
+    std::fs::write(&src, c).map_err(|e| e.to_string())?;
+    std::fs::write(work.join("driver.c"), driver).map_err(|e| e.to_string())?;
+    let exe = work.join(format!("{prefix}-driver"));
+    let out = Command::new("gcc")
+        .args(["-std=c11", "-O1", "-w", "-I"])
+        .arg(include)
+        .arg(&src)
+        .arg(work.join("driver.c"))
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .map_err(|e| format!("cannot run gcc: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "the C does not compile:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(exe)
+}
+
+/// Run every test in one process; the first step where the code differs.
+pub fn first_difference(
+    exe: &Path,
+    cases: &[(String, Vec<String>)],
+) -> Result<Option<Difference>, String> {
+    let mut input = String::new();
+    let mut expected = Vec::new();
+    for (k, (i, e)) in cases.iter().enumerate() {
+        input.push_str(i);
+        let lines: Vec<&str> = i.lines().collect();
+        expected.extend(
+            e.iter()
+                .enumerate()
+                .map(|(j, x)| (k, lines[..=j].to_vec(), x.clone())),
+        );
+    }
+    let mut child = Command::new(exe)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    // Written from a thread: the driver's output must be read meanwhile.
+    let mut stdin = child.stdin.take().ok_or("no standard input")?;
+    let writer = std::thread::spawn(move || {
+        use std::io::Write as _;
+        let _ = stdin.write_all(input.as_bytes());
+    });
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let _ = writer.join();
+    let got = String::from_utf8_lossy(&out.stdout);
+    let got: Vec<&str> = got.lines().collect();
+    for (n, (_, events, e)) in expected.iter().enumerate() {
+        if got.get(n) != Some(&e.as_str()) {
+            return Ok(Some(Difference {
+                events: events.iter().map(|s| (*s).to_string()).collect(),
+                model: e.clone(),
+                code: got
+                    .get(n)
+                    .map_or("(nothing: the program stopped)".into(), |s| {
+                        (*s).to_string()
+                    }),
+            }));
+        }
+    }
+    Ok(None)
+}
+
+/// Run the tests derived from the model on the C in `dir` (`PREFIX.h` and
+/// `PREFIX.c`, as generated or edited).
+pub fn conform(sim: &Sim<'_>, dir: &Path, prefix: &str, limits: Limits) -> Result<Report, String> {
+    let read = |f: String| std::fs::read_to_string(dir.join(&f)).map_err(|e| format!("{f}: {e}"));
+    let header = read(format!("{prefix}.h"))?;
+    let c = read(format!("{prefix}.c"))?;
+    let t = tests(sim, limits);
+    let work = std::env::temp_dir().join(format!("qed-conform-{}-{prefix}", std::process::id()));
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let result = compile(&work, dir, prefix, &c, &driver(sim, prefix, &header)?)
+        .and_then(|exe| first_difference(&exe, &t.cases));
+    let _ = std::fs::remove_dir_all(&work);
+    Ok(Report {
+        tests: t.cases.len(),
+        steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
+        fired: t.fired,
+        transitions: t.transitions,
+        difference: result?,
+    })
+}

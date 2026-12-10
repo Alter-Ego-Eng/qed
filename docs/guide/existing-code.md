@@ -279,7 +279,75 @@ domain model and every profile that generates from it, the tests
 The agent tools expose the lift too, as the `lift` tool of `qed mcp`. The
 guard hook points to it when an agent tries to edit a generated file.
 
+## Does the code still behave as the model?
+
+A lift reads the text of an edit. `qed conform` runs the code instead. It
+asks whether the embedded C in a directory, as generated or as edited,
+behaves as the model:
+
+```sh
+qed conform generated/embedded/pump --model model/domain/pump.tuml
+```
+
+qed runs the model with an interpreter of its state machines and derives
+tests from it. Each test is a sequence of events. The tests run on the
+interpreter and on the C, compiled with gcc and a small driver, and every
+step must agree: the outcome (`ok`, `refused`, `rule_broken`, …), the
+state and every value. This is back-to-back testing, with the model as the
+reference. The tests come from the model alone, in four ways:
+
+- **Boundary values.** A parameter takes the ends of its range, one past
+  each end and the middle, and every number the model's conditions, rules
+  and operations compare with, plus one either side.
+- **A breadth-first search** over the objects the events reach, keeping a
+  test each time a new combination of state, event, outcome and
+  transition appears.
+- **A search toward each transition not yet fired.** Objects are ranked by
+  how far they are from making its condition hold (the *branch distance*
+  of search-based testing). For the pump, that takes 28 events: nine
+  alarms before the tenth puts it out of service.
+- **Random walks**, seeded, so the tests are the same on every run.
+
+An integrator's function (one the model names but does not define, such as
+the probe's `median`) is an input of the test. The driver's version of it
+returns the results the test chooses: values across its range, one outside
+it (a broken contract), and a refusal when it may refuse.
+
+When the code differs, the command prints the shortest test it found, up
+to the step that differs, and both lines. Each line gives the outcome, the
+index of the state, then every value in the order of the class. Loosen the
+pump's alarm limit from `< 9` to `<= 9` in `pump.c`, and the command
+reports this:
+
+```text
+Pump: the C differs from the model after:
+  init
+  program 1 101
+  start
+  occlusion
+  ...
+  occlusion
+  model: ok 6 1 101 0 1 9
+  C:     rule_broken 2 1 101 0 0 9
+```
+
+The tests are checked against mutants, in `crates/sim/tests/back_to_back.rs`.
+Every comparison in a condition of the generated C is weakened in turn, and
+the tests must tell most mutants apart. On the pump and the sampler they
+tell every one apart. On the probe, two survive. They are equivalent: at a
+raw value of 50 or 4000, the two cases of `fault margin` they swap give the
+same 0.
+
+`qed conform` is the first part of the conformance ladder: tests derived
+from the model, run back to back, and checked against mutants. Learning a
+model from code that qed did not generate, with automata learning and the
+model as the mapper, comes next.
+
 ## Limits
+
+- **`qed conform` runs embedded C.** Each class with a state machine is
+  run through the functions the c-embedded cartridge generates. Other
+  targets come next. Real, decimal and text values are not run.
 
 - **Python, Rust, C, C++, Go, Java, TypeScript and JavaScript.** Kotlin,
   C# and SystemVerilog follow. Rust macros are not expanded, and C macros
