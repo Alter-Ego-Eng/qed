@@ -10,6 +10,7 @@ mod lift;
 mod lsp;
 mod mcp;
 mod report;
+mod roundtrip;
 mod trace;
 
 use qed_model::{
@@ -118,6 +119,10 @@ usage:
                             the concepts and tests that depend on those lines
   qed lift DIR --rank TEXTFILE [--top N]
                             the files a text (an issue) is about, ranked
+  qed lift DIR --model MODEL --profile PROFILE [--out PATCH]
+                            lift edits of code generated into DIR back into
+                            a patch of MODEL, checked by regeneration and the
+                            gate; or refuse each edit, with its model element
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -169,6 +174,7 @@ fn main() -> ExitCode {
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
         ["diff", old, rest @ ..] => diff_command(old, rest),
         ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
+        ["lift", dir, rest @ ..] if rest.contains(&"--model") => roundtrip::run(dir, rest),
         ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target),

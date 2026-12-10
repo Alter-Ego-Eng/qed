@@ -82,6 +82,15 @@ fn tools() -> Value {
             }}
         },
         {
+            "name": "lift",
+            "description": "Lift edits someone made to generated code (DIR, such as generated/embedded/pump) back into a patch of the model, checked by regeneration and the gate; edits with no counterpart in the model are refused with their model element. Apply the patch with the apply tool.",
+            "inputSchema": {"type": "object", "required": ["dir", "model", "profile"], "properties": {
+                "dir": path("the generated directory, as generated/PROFILE/NAME"),
+                "model": path("the .tuml model it was generated from"),
+                "profile": {"type": "string", "description": "the profile it was generated with"}
+            }}
+        },
+        {
             "name": "complete",
             "description": "What the grammar allows at a position of a model or patch text (1-based line and column): words, symbols, and kinds of names.",
             "inputSchema": {"type": "object", "required": ["text", "line", "column"], "properties": {
@@ -260,6 +269,19 @@ fn call(name: &str, args: &Value) -> std::result::Result<(String, bool), String>
             }
             let a: Vec<&str> = a.iter().map(String::as_str).collect();
             qed(&a)
+        }
+        "lift" => {
+            let profile = args["profile"]
+                .as_str()
+                .ok_or("the argument \"profile\" is required")?;
+            if !profile
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                return Err(format!("{profile:?} is not a profile name"));
+            }
+            let (dir, model) = (inside(args, "dir")?, inside(args, "model")?);
+            qed(&["lift", &dir, "--model", &model, "--profile", profile])
         }
         "complete" => {
             let text = args["text"]

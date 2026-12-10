@@ -525,6 +525,7 @@ dependencies = [
  "qed-mda",
  "qed-model",
  "qed-review",
+ "qed-roundtrip",
  "serde",
  "serde_json",
  "toml",
@@ -581,6 +582,16 @@ dependencies = [
  "qed-mda",
  "qed-model",
  "serde_json",
+]
+
+[[package]]
+name = "qed-roundtrip"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-codegen",
+ "qed-mda",
+ "qed-model",
 ]
 
 [[package]]

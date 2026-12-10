@@ -36,6 +36,11 @@ deterministic generators after a Lean gate has verified the model.
    summary or pull request.
 6. **Regenerate** with the `generate` tool (or `qed gen PROFILE --model
    MODEL`) and commit the model, the patch and the generated files together.
+7. **Lift edits someone made to generated code** instead of overwriting
+   them: `qed lift generated/PROFILE/NAME --model MODEL --profile PROFILE
+   --out edit.tpatch` turns them into a patch (checked by regeneration and
+   the gate), then apply it. An edit with no counterpart in the model is
+   refused with the model element it is in: change the model instead.
 
 ## Writing patches
 

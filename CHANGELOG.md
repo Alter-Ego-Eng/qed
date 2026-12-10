@@ -6,6 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `qed lift DIR --model MODEL --profile PROFILE`: edits of generated code
+  lifted back into a model patch (roadmap step 18c), by the generators
+  themselves. Candidate model changes are proposed for each edited region
+  (numbers, one off for strict comparisons, names in the model's spelling,
+  comparisons, description phrases), and each candidate is regenerated. A
+  candidate is accepted only when regeneration reproduces every edit and a
+  `Replace:` patch reaches it, then the gate runs. Other places that follow
+  from the same elements are reported. Edits with no counterpart are refused
+  with their model element. New crate `qed-roundtrip`; the `lift` tool of
+  `qed mcp`; the guard hook points to it.
+  - The lens laws are tested on every domain model and profile: GetPut, and
+    PutGet for 204 single-number and single-name edits, complete or in one
+    place.
 - `qed lift` reads Go (packages from `go.mod`, receivers, embedded types,
   `TestX` functions), Java (packages, nested types, overloads, `@Test`
   methods) and TypeScript and JavaScript (ES imports and re-exports,

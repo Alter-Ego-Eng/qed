@@ -92,7 +92,8 @@ fn an_agent_session() {
     assert_eq!(
         names,
         [
-            "context", "grammar", "check", "apply", "review", "render", "generate", "complete"
+            "context", "grammar", "check", "apply", "review", "render", "generate", "lift",
+            "complete"
         ]
     );
 

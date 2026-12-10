@@ -217,6 +217,68 @@ Together, these let qed sit between an agent and a large codebase. The agent
 gets the files a task is about, their outline, and the impact of a change
 with the tests to run, without reading whole files.
 
+## Edits of generated code, lifted back
+
+Code that qed generated is sometimes edited directly: a limit is tightened
+in the C firmware during a test campaign, a name changed in a review. The
+model must stay the source, so such an edit becomes a model patch, or is
+refused:
+
+```sh
+qed lift generated/embedded/pump --model model/domain/pump.tuml --profile embedded --out edit.tpatch
+qed apply model/domain/pump.tuml edit.tpatch
+qed gen embedded --model model/domain/pump.tuml
+```
+
+The lift has no inverse of each generator to maintain. It uses the
+generators themselves:
+
+1. It compares the code in the directory with the code generated from the
+   model, file by file and line by line, and finds the edited regions.
+2. For each region it proposes small changes of the model that could
+   explain it. A changed number may be the same number in the model, or one
+   off (`less than 10` is printed `<= 9`). A changed name may be the model's
+   name in words (`alarm count` for `alarm_count`) or in one word
+   (`AirInLine` for `PUMP_ALARM_AIR_IN_LINE`). A changed comparison may be
+   its words (`at most` for `<=`), and a changed comment may be the same
+   phrase in a description.
+3. It regenerates from each proposal and keeps the one that brings the code
+   closest to the edited code, then repeats.
+4. It accepts a model only when regenerating reproduces every edited region
+   exactly, and only one that a patch reaches: `Replace:` of whole
+   declarations, as the patch shows.
+5. It runs the gate on that model.
+
+So there are three outcomes:
+
+- **A patch**, printed or written with `--out`. The command also lists
+  other places that regenerating changes because they come from the same
+  model element. Tighten one guard in `pump.c`, and the same guard changes
+  in the Rust code, since both come from one transition.
+- **A patch the gate rejects.** The edit is lifted, but the model it makes
+  is unsafe, for example a guard loosened so far that a volume can leave its
+  range. The command prints the patch and the gate's diagnostics, with the
+  fix the gate suggests.
+- **A refusal.** No change of the model reproduces the edit, for example a
+  call added to a branch. Each such edit is listed with the model element it
+  sits in, traced from the generated comments, and its line in the model.
+  Change the model instead, or move the code to a hand-written file behind a
+  port.
+
+A lift is deterministic and fast: about a quarter of a second for the pump
+firmware, gate included. In the language of bidirectional transformations,
+the lift is a lens whose laws are checked rather than assumed. For every
+domain model and every profile that generates from it, the tests
+(`crates/roundtrip/tests/laws.rs`) check three things:
+
+- unedited code lifts to no patch;
+- code edited as if one number or one name of the model had changed lifts
+  to a patch that regenerates it exactly;
+- an edit in one place lifts to a patch that reproduces it and propagates it.
+
+The agent tools expose the lift too, as the `lift` tool of `qed mcp`. The
+guard hook points to it when an agent tries to edit a generated file.
+
 ## Limits
 
 - **Python, Rust, C, C++, Go, Java, TypeScript and JavaScript.** Kotlin,
@@ -226,6 +288,11 @@ with the tests to run, without reading whole files.
   receiver or a class name, since the scan infers no types. JavaScript
   regular expression literals are read as text and may hide what follows
   on their line.
+- **Edits lifted back are small changes of the model.** These are
+  numbers, names, comparisons and description phrases. A new branch, a new
+  field or a restructured function is refused: write it in the model. A
+  lifted patch replaces whole declarations, even when one transition
+  changed, so review it with `qed diff`, which shows the one change.
 - **Ports are next.** The models do not yet state the contracts at which
   generated and hand-written code meet. Patches cannot yet change a model's
   `uses` clause either: the lift rewrites it.

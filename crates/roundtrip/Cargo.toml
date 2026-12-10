@@ -1,0 +1,15 @@
+[package]
+name = "qed-roundtrip"
+description = "Lift edits of generated code back into model patches, checked by regeneration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+
+[dev-dependencies]
+qed-codegen.workspace = true
+qed-cartridge-api.workspace = true
+qed-mda.workspace = true

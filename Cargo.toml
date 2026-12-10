@@ -19,6 +19,7 @@ members = [
     "crates/review",
     "crates/bench",
     "crates/lift",
+    "crates/roundtrip",
 ]
 
 [workspace.package]
@@ -47,4 +48,5 @@ qed-cartridge-wasm-component = { path = "crates/cartridges/wasm-component" }
 qed-review = { path = "crates/review" }
 qed-mda = { path = "crates/mda" }
 qed-lift = { path = "crates/lift" }
+qed-roundtrip = { path = "crates/roundtrip" }
 qed-adapters = { path = "crates/adapters", default-features = false }
