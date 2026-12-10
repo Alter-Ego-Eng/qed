@@ -142,18 +142,3 @@ Textual models diff and merge with ordinary VCS (Umple's argument); for review, 
 - Did not find primary sources on model-aware merge tools (EMF Compare, etc.) within budget.
 
 ---
-
-## PAYWALLED / MUST OBTAIN
-
-*Status, 2026-12-10: many items below are now held locally; [`../wanted.md`](../wanted.md) lists what is still missing and [`../../library.md`](../../library.md) what is held.*
-
-- **Hettel, Lawley, Raymond, ICMT 2008 (Springer, LNCS 5063)** — QUT ePrints may have an OA copy; obtain the final version for the formal RTE definitions for partial, non-injective transformations (core of qed's liftability definition). https://link.springer.com/chapter/10.1007/978-3-540-69927-9_3
-- **Giese and Wagner, SoSyM 8(1), 2009** — incremental TGG synchronization algorithms and correspondence model design. https://doi.org/10.1007/s10270-008-0089-9
-- **Schürr, WG '94, LNCS 903** — original TGG definition. https://doi.org/10.1007/3-540-59071-4_45
-- **Murphy, Notkin, Sullivan, IEEE TSE 27(4), 2001** — journal version of reflexion models (FSE 95 version is OA). https://doi.org/10.1109/32.917525
-- **Ko, Zan, Hu, PEPM 2016 (ACM)** — BiGUL putback core language; template for a verified lifter. https://doi.org/10.1145/2847538.2847544
-- **Hofmann, Pierce, Wagner, "Edit Lenses", POPL 2012 (ACM)** — formal model for diff-to-patch lifting. https://doi.org/10.1145/2103656.2103715
-- **Stevens, SoSyM (QVT semantic issues)** — hippocraticness and correctness postulates. https://doi.org/10.1007/s10270-008-0109-9
-- **Vlissides, *Pattern Hatching* (1998), Generation Gap chapter** — primary description of the pattern.
-- **"Towards Round-Trip Engineering of Code Fragments Embedded in Models", MODELS-C 2022 (ACM)** — White Rose eprint looks OA; obtain to confirm authors and sync-region design. https://dl.acm.org/doi/10.1145/3550356.3561578
-- **Kehrer, Kelter, Taentzer, ASE 2011 (SiLift)** and **Xiong et al., ASE 2007** — not opened; semantic lifting of diffs and deriving synchronizers from transformations.

@@ -24,13 +24,10 @@ are committed** (copyright and repository size): keep local copies under any
     [LLM code-to-model](notes/reverse_engineering/llm_code_to_model.md),
     [automata learning and conformance](notes/reverse_engineering/automata_learning_conformance.md),
     [round-trip synchronisation](notes/reverse_engineering/round_trip_synchronization.md)
-  - [wanted: paywalled sources to obtain](notes/wanted.md)
 - [Lift code into models, then prove it](reverse-engineering.md): reverse
   engineering a model from existing projects and lifting direct code edits
   back into patches; annotated bibliography, a design for qed, open research
-  gaps and the sources to obtain (2026-12-08).
-- [Reference library](library.md): standards, books and papers kept locally
-  (not committed), with links.
+  gaps (2026-12-08).
 
 ## Standards and languages
 

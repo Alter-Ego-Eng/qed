@@ -5,9 +5,7 @@ template-based program repair, hybrid "fix first, then LLM" pipelines and their 
 correction of identifiers, and de-duplicating cascading errors. Iterative LLM–verifier loops
 themselves are in `verifier_feedback_loops.md`.
 
-Provenance: **[full text]**, **[abs]**, **[page]** and **[NOT OPENED]** as in the other notes;
-**[full text, local copy]** means read from the user's git-ignored copy under `downloads/` (see
-`../library.md`), on 2026-12-08. Items 24 onward were added from the local copies.
+Provenance: **[full text]**, **[abs]**, **[page]** and **[NOT OPENED]** as in the other notes.
 Read on 2026-12-08.
 
 ## A. Fix-its in production toolchains (design rules)
@@ -46,7 +44,7 @@ Read on 2026-12-08.
 ## B. Syntax repair and error-correcting parsing
 
 6. **A Minimum Distance Error-Correcting Parser for Context-Free Languages.** Aho, Peterson. SIAM
-   J. Comput. 1(4), 1972, doi:10.1137/0201022. [full text, local copy]
+   J. Comput. 1(4), 1972, doi:10.1137/0201022. [full text]
    - Three error kinds: replacing, inserting or deleting one symbol. The algorithm (an
      Earley-style parser over a grammar extended with error productions) parses **any** input to
      completion with the **fewest possible errors**, in O(n³) time on a random-access machine.
@@ -57,7 +55,7 @@ Read on 2026-12-08.
      Rajasekaran and Nicolae (https://arxiv.org/abs/1406.3405 [abs]).
 
 24. **A Practical Method for LR and LL Syntactic Error Diagnosis and Recovery.** Burke, Fisher
-    (IBM Watson). ACM TOPLAS 9(2), 1987. [full text, local copy]
+    (IBM Watson). ACM TOPLAS 9(2), 1987. [full text]
     - Three phases. **Simple recovery**: try every single-token repair (insert, delete, substitute,
       merge two tokens, or a misspelling of a keyword) at the error token and at the few tokens
       before it, which are kept by **parse action deferral** so a late-detected error can still be
@@ -102,7 +100,7 @@ Read on 2026-12-08.
 ## C. Template- and rule-based program repair
 
 11. **Automatic Patch Generation Learned from Human-Written Patches (PAR).** Kim, Nam, Song, Kim.
-    ICSE 2013. https://www.cse.ust.hk/~hunkim/papers/kim-icse2013.pdf [full text, local copy]
+    ICSE 2013. https://www.cse.ust.hk/~hunkim/papers/kim-icse2013.pdf [full text]
     - The authors inspected more than 60,000 human-written patches (Eclipse JDT) and wrote **10
       fix templates** (for example Null Pointer Checker, Parameter Replacer, Method Replacer,
       Expression Replacer, Expression Adder, Range Checker, Collection Size Checker, Class Cast
@@ -183,7 +181,7 @@ Read on 2026-12-08.
 
 22. **Compiler Error Messages Considered Unhelpful: The Landscape of Text-Based Programming
     Error Message Research.** Becker et al. ITiCSE Working Group Reports 2019,
-    doi:10.1145/3344429.3372508. [full text, local copy]
+    doi:10.1145/3344429.3372508. [full text]
     - A survey of more than 300 references (bibliography published). It consolidates the
       design guidelines from 1976 to 2018 into ten: increase readability, reduce cognitive load,
       provide context, use a positive tone, show examples, show solutions or hints, allow dynamic
@@ -198,7 +196,7 @@ Read on 2026-12-08.
     answer: suppress follow-on errors by assuming the obvious fix.
 
 25. **Fix the First, Ignore the Rest: Dealing with Multiple Compiler Error Messages.** Becker,
-    Murray, Tao, Song, McCartney, Sanders. SIGCSE 2018. [full text, local copy]
+    Murray, Tao, Song, McCartney, Sanders. SIGCSE 2018. [full text]
     - Over **21,511,098 javac error messages** (Blackbox, BlueJ users): only **28.5% were first
       messages**; the average failed compile produced **3.50 messages, 2.50 of them subsequent**.
       The ranking of the most frequent errors differs markedly when only first messages are
@@ -221,7 +219,7 @@ Read on 2026-12-08.
       problems.
 
 27. **Programmers' Build Errors: A Case Study (at Google).** Seo, Sadowski, Elbaum, Aftandilian,
-    Bowdidge. ICSE 2014. [full text, local copy]
+    Bowdidge. ICSE 2014. [full text]
     - 26.6 million builds over nine months. Median build failure ratio per developer: **38.4% for
       C++, 28.5% for Java**. For Java the top five error kinds are about 80% of errors, and
       `cant.resolve` (unknown symbol) alone is **43.25%**; most error kinds are dependency
@@ -231,7 +229,7 @@ Read on 2026-12-08.
 
 28. **Debugging Without Error Messages: How LLM Prompting Strategy Affects Programming Error
     Explanation Effectiveness.** Salmon, Hammer, Santos, Becker. arXiv 2501.05706, 2025.
-    [full text, local copy]
+    [full text]
     - GPT-3.5 given only the faulty source, without the compiler message: 70.8% of explanations
       useful and 45.0% explained and fixed the error perfectly at baseline; one-shot and
       fine-tuning did not change effectiveness significantly (p = 0.53) but fine-tuning removed

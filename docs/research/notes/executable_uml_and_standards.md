@@ -1,7 +1,7 @@
 # Executable UML, Alf/fUML and the standards behind qed
 
-Notes from the local reference library (standards, books and papers listed in
-[the library](../library.md)). Section numbers refer to the cited documents.
+Notes on the standards, books and papers cited below. Section numbers refer to the cited
+documents.
 Nothing here is copied beyond short quotations.
 
 ## Where qed sits in the Alf/fUML landscape

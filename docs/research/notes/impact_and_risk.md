@@ -5,14 +5,12 @@ diff risk scores), explaining changes to reviewers (generated PR descriptions, r
 and visual risk idioms (traffic lights, risk matrices) with evidence on whether they help.
 
 Provenance: **[full text]** means the body was read; **[abs]** means the abstract only;
-**[NOT OPENED]** means seen in search results only; **[full text, local copy]** means read from
-the user's git-ignored copy under `downloads/` (see `../library.md`). Read on 2026-12-08; items 17
-onward were added from the local copies.
+**[NOT OPENED]** means seen in search results only. Read on 2026-12-08.
 
 ## A. Impact analysis on models
 
 1. **Automated impact analysis of UML models.** Briand, Labiche, O'Sullivan, Sówka. JSS 79,
-   339–352, 2006. [full text, local copy]
+   339–352, 2006. [full text]
    - Pipeline: (1) check model consistency first (impact analysis on an inconsistent model is
      meaningless); (2) classify the differences between versions with a **change taxonomy of 97
      change categories** over class, sequence and statechart diagrams; (3) apply **one impact rule
@@ -36,7 +34,7 @@ onward were added from the local copies.
 3. **Rule-based Impact Analysis for Heterogeneous Software Artifacts.** Lehnert, Farooq, Riebisch.
    CSMR 2013.
    https://www.inf.uni-hamburg.de/en/inst/ab/swk/research/publications/pdf/2013-lehnert_impact-analysis_csmr2013.pdf
-   [full text, local copy]
+   [full text]
    - Propagates impact across UML, Java and JUnit through one meta-model: 130 rules extract
      dependencies (precision 0.84, recall 0.85), and 180 impact rules propagate a change
      according to **the change type and the dependency type**.
@@ -45,8 +43,8 @@ onward were added from the local copies.
      within k hops) had precision under 20%; 44 of 48 sets had over 40% false positives, and sets
      were up to 2,100% too large.
    - The change taxonomy behind it is Lehnert, "A Taxonomy for Software Change Impact Analysis",
-     IWPSE-EVOL 2011 (local copy read), and the survey of 150 approaches is Lehnert, "A Review
-     of Software Change Impact Analysis", TU Ilmenau report 2011 (local copy read). (An earlier
+     IWPSE-EVOL 2011, and the survey of 150 approaches is Lehnert, "A Review
+     of Software Change Impact Analysis", TU Ilmenau report 2011. (An earlier
      version of this note wrongly cited "ECBS 2012".)
 
 ## B. Risk scoring of changes
@@ -152,12 +150,12 @@ onward were added from the local copies.
 16. **The Impact of Color-Coded Uncertainty on Understanding and Decision-Making.** Gulacsik.
     MSc thesis, University of Washington, 2019.
     https://digital.lib.washington.edu/researchworks/items/ef94fe0d-47a0-490b-9bf1-8ab0e319a810
-    [NOT OPENED; search snippet; still missing, see `wanted.md`]
+    [NOT OPENED; search snippet]
     - In a weather-forecast decision task, numeric probabilities gave better decisions,
       understanding and trust than colour coding. Not peer reviewed.
 
 17. **What's Wrong with Risk Matrices?** Cox. Risk Analysis 28(2), 2008,
-    doi:10.1111/j.1539-6924.2008.01030.x. [full text, local copy]
+    doi:10.1111/j.1539-6924.2008.01030.x. [full text]
     - Typical matrices compare **under 10% of randomly chosen hazard pairs unambiguously**; range
       compression puts very different risks in one cell; a matrix can rate a smaller risk higher,
       and with negatively correlated frequency and severity it is "worse than useless" (worse
@@ -167,7 +165,7 @@ onward were added from the local copies.
       colouring), which need at least 3 colours and constrain where the boundaries can be.
 
 18. **Predicting Risk of Software Changes.** Mockus, Weiss. Bell Labs Technical Journal 5(2),
-    2000. [full text, local copy]
+    2000. [full text]
     - Predicts the probability that a change causes a field failure from the change's own
       properties: size (lines added, deleted, unchanged), **diffusion** (subsystems, modules,
       files touched), interval, developer experience (overall, recent, in the subsystem) and
@@ -175,8 +173,7 @@ onward were added from the local copies.
       predictors. Deployed as a web tool that developers consulted before release.
     - The origin of the just-in-time features in item 4.
 
-19. **FMEA: From Theory to Execution**, 2nd ed. Stamatis. ASQ Quality Press, 2003. [full text,
-    local copy; RPN chapters]
+19. **FMEA: From Theory to Execution**, 2nd ed. Stamatis. ASQ Quality Press, 2003. [full text; RPN chapters]
     - Risk priority number RPN = severity × occurrence × detection (maximum 1000 on 1–10 scales).
       Stamatis: "By themselves the RPNs have no value or meaning. They are used only to rank."
       Ties go to severity first, then detection; some automotive practice ranks by severity and
@@ -187,13 +184,13 @@ onward were added from the local copies.
 
 20. **A Rule-Based Change Impact Analysis Approach in Software Architecture for Requirements
     Changes.** Goknil, Kurtev, van den Berg. Preprint 2016 (PDF dated August 2016).
-    [full text, local copy]
+    [full text]
     - Uses formal semantics of requirements relations (refines, requires, contains, ...) and of
       change types to propagate requirement changes to AADL architecture elements; the semantics
       **eliminate some false-positive impacts** that plain trace links produce. Industrial example,
       no precision numbers.
 
-21. Further rule-based impact analysis papers read (local copies), all small: Tajmoradi et al.
+21. Further rule-based impact analysis papers read, all small: Tajmoradi et al.
     2021 (evaluating CIA tools on a real case study), Kama and Basri, J. Software 9(8) 2014
     (partially developed artifacts), Wang, Zhang, Fu, ICCIA 2017 (rule-based CIA), Déhoulé,
     Badri, Badri 2017 (aspect-oriented programs). None changes the conclusion of items 1 and 3.

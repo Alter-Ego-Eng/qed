@@ -5,9 +5,7 @@ Scope: SWE-bench and its variants and their cost metrics, spec-driven developmen
 model or DSL generation, fault-injection and mutation benchmarks, and how to report iterations,
 tokens and cost fairly. Complements `docs/benchmarks/plan.md`.
 
-Provenance: **[full text]**, **[abs]**, **[page]** and **[NOT OPENED]** as in the other notes;
-**[full text, local copy]** means read from the user's git-ignored copy under `downloads/` (see
-`../library.md`), on 2026-12-08. Items 24 onward were added from the local copies.
+Provenance: **[full text]**, **[abs]**, **[page]** and **[NOT OPENED]** as in the other notes.
 Read on 2026-12-08.
 
 ## A. SWE-bench family and its problems
@@ -85,7 +83,7 @@ Read on 2026-12-08.
 
 13. **Understanding Spec-Driven Development: Kiro, spec-kit, and Tessl.** Böckeler (Thoughtworks),
     martinfowler.com, 2025-10-15. https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html
-    [page; full text, local copy]
+    [page; full text]
     - Three levels: *spec-first*, *spec-anchored* and *spec-as-source*. All three tools are
       spec-first. Only Tessl aims at spec-anchored or spec-as-source ("GENERATED FROM SPEC - DO NOT
       EDIT", one spec per file).
@@ -108,7 +106,7 @@ Read on 2026-12-08.
 
 15. **Specification Artifacts in Open-Source Pull Request Workflows Do Not Reduce Defects.** Hill.
     ESEM 2026 (LIPIcs). https://drops.dagstuhl.de/storage/00lipics/lipics-vol394-esem2026/LIPIcs.ESEM.2026.84/LIPIcs.ESEM.2026.84.pdf
-    [full text, local copy]
+    [full text]
     - 88,052 PRs in 119 repositories, with SZZ defect tracing, propensity matching,
       within-author comparison and twelve robustness checks. **None of the five vendor-derived
       hypotheses held.** Defect introduction was −0.6 pp (p = 0.133). Rework showed no
@@ -173,8 +171,7 @@ Read on 2026-12-08.
 
 23. **Are Mutants a Valid Substitute for Real Faults in Software Testing?** Just, Jalali,
     Inozemtseva, Ernst, Holmes, Fraser. FSE 2014.
-    https://homes.cs.washington.edu/~rjust/publ/mutants_real_faults_fse_2014.pdf [full text;
-    local copy also held]
+    https://homes.cs.washington.edu/~rjust/publ/mutants_real_faults_fse_2014.pdf [full text]
     - 357 real faults (Defects4J), 230,000 mutants. Mutant detection correlates significantly with
       real-fault detection independently of coverage. **73% of real faults are coupled to common
       mutants, and 27% are not**. 17% are coupled to no mutant at all, mostly algorithmic changes
@@ -182,11 +179,10 @@ Read on 2026-12-08.
       couple best.
 
 24. **Tessl: what it actually is (late 2025 to 2026).** Tessl documentation, `llms.txt` and
-    `llms-full.txt` snapshot (2026, changelog to April 2026) [full text, local copy]; Davenport,
+    `llms-full.txt` snapshot (2026, changelog to April 2026) [full text]; Davenport,
     "Tessl Review (2026): The Spec-as-Source Bet", CodeMySpec blog, 2026-06-03 [full text, local
-    copy; a competitor's blog]; Sethi, "Spec Kit vs Kiro vs Tessl", Enact blog, 2026 [full text,
-    local copy; a competitor's blog]; Maple, "Navigating AI Native Development", Tessl slides,
-    2025 [full text, local copy; no data].
+    copy; a competitor's blog]; Sethi, "Spec Kit vs Kiro vs Tessl", Enact blog, 2026 [full text; a competitor's blog]; Maple, "Navigating AI Native Development", Tessl slides,
+    2025 [full text; no data].
     - **Two products.** The *Spec Registry* (open beta 2025-09-16: versioned "spec" packages
       describing how to use external libraries, "10,000+" per Tessl) became, on 2026-01-29, a
       **registry of agent skills** ("Skills are the new code"): versioned, security-scanned

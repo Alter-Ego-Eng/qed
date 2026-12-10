@@ -7,9 +7,7 @@ diagrams). This complements `llm_mde_and_cnl.md`, which does not cover differenc
 
 Provenance: **[full text]** means the PDF or HTML body was read; **[abs]** means only the abstract
 (arXiv API or landing page) was read; **[page]** means a documentation page; **[NOT OPENED]**
-means seen only in search results; **[full text, local copy]** means read from the user's
-git-ignored copy under `downloads/` (see `../library.md`). Searched and read on 2026-12-08;
-local copies read the same day. Items 20 onward were added from the local copies.
+means seen only in search results. Searched and read on 2026-12-08.
 
 ## A. Computing differences
 
@@ -88,10 +86,10 @@ local copies read the same day. Items 20 onward were added from the local copies
      accepted before and rejected after." This is a concrete, reviewer-meaningful semantic diff.
 
 20. **Change Distilling: Tree Differencing for Fine-Grained Source Code Change Extraction.**
-    Fluri, Würsch, Pinzger, Gall. IEEE TSE 33(11), 2007. [full text, local copy]
+    Fluri, Würsch, Pinzger, Gall. IEEE TSE 33(11), 2007. [full text]
     - Classifies AST edit operations into **35 change types, each with a significance level**
       (low, medium, high, crucial) taken from the authors' earlier taxonomy (Fluri & Gall, ICPC
-      2006, still missing, see `wanted.md`). Significance encodes how far a change may affect
+      2006). Significance encodes how far a change may affect
       other code: a changed method signature ranks above a changed comment.
     - On 1,064 manually classified changes, its edit scripts were 45% shorter than Chawathe et
       al.'s, with a mean absolute percentage error of 34% against 79%.
@@ -99,7 +97,7 @@ local copies read the same day. Items 20 onward were added from the local copies
       rank a model diff; qed can define one per patch verb and element kind.
 
 21. **An Introduction to Model Versioning.** Brosch, Kappel, Langer, Seidl, Wieland, Wimmer.
-    SFM 2012, LNCS 7320, pp. 336–398. [full text, local copy]
+    SFM 2012, LNCS 7320, pp. 336–398. [full text]
     - Operation-based versioning (recording the edit operations) is more precise than
       state-based differencing: it keeps composite operations and refactorings, and the order of
       changes. State-based differencing must reconstruct them heuristically.
@@ -160,7 +158,7 @@ local copies read the same day. Items 20 onward were added from the local copies
 
 14. **Associating Working Memory Capacity and Code Change Ordering with Code Review Performance.**
     Baum, Schneider, Bacchelli. EMSE 24(4), 2019. Author copy:
-    https://tobiasbaum.github.io/rp/memoryCodeOrderAndReview.pdf [full text, local copy]
+    https://tobiasbaum.github.io/rp/memoryCodeOrderAndReview.pdf [full text]
     - 50 participants (46 professionals), median session 84 minutes. Working-memory capacity
       correlated with finding **delocalised** defects (Kendall τ = 0.24, p = 0.0186) but hardly
       with all defects (τ = 0.05). Small changes were reviewed significantly more effectively
@@ -182,7 +180,7 @@ local copies read the same day. Items 20 onward were added from the local copies
       This is the canonical statement of progressive disclosure for review UIs.
 
 22. **Differences between Versions of UML Diagrams.** Ohst, Welle, Kelter. ESEC/FSE 2003,
-    Helsinki. [full text, local copy]
+    Helsinki. [full text]
     - The earliest design of a **merged coloured diagram** for UML: one unified document, like
       two overlaid transparencies. A 2-way comparison needs 3 colours (common, only-before,
       only-after). A 3-way comparison needs 5, which the authors judged "too colourful", so
@@ -204,7 +202,7 @@ local copies read the same day. Items 20 onward were added from the local copies
       expected; the choice of presentation mattered more.
 
 24. **Layout Adjustment and the Mental Map.** Misue, Eades, Lai, Sugiyama. Journal of Visual
-    Languages and Computing 6, 183–210, 1995. [full text, local copy, OCR of a scan; first six
+    Languages and Computing 6, 183–210, 1995. [full text, OCR of a scan; first six
     pages read]
     - Defines the mental map by three models: **orthogonal ordering** (if u was left of or above
       v before, it stays so), **proximity** (the nearest-neighbour graph is unchanged) and
