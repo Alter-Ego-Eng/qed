@@ -41,6 +41,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   to procedures is written a third time, in Lean, and the procedures qed
   makes from every model must equal its result (rule `P.Refines`,
   `qed-check --procedures`, `qed view --procedures --transformed`).
+- Traces as one model (step 21e, `model/self/trace.tuml`): `qed trace
+  MODEL --dir DIR` gives the spans of lines of every generated file and the
+  model element each comes from; `qed trace` and `qed lift` read spans. The
+  Lean trace gate checks it (rules `X.Model`, `X.Element`, `X.Lines`,
+  `X.Order`; `qed-check --trace`), on every generated directory in CI.
 - The bounded-view gate (step 21e): every view qed gives a fixed-size
   target equals the one computed in Lean from the model (rule `B.Faithful`,
   `qed-check --view`, `Qed.ViewGate.sound`).

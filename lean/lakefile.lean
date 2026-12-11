@@ -12,7 +12,7 @@ lean_lib QedJson where
 /-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"
-  roots := #[`QedSelf.IR, `QedSelf.Psm, `QedSelf.Target, `QedSelf.Bounded, `QedSelf.Language, `QedSelf.Procedure, `QedSelf.Transformation]
+  roots := #[`QedSelf.IR, `QedSelf.Psm, `QedSelf.Target, `QedSelf.Bounded, `QedSelf.Language, `QedSelf.Procedure, `QedSelf.Transformation, `QedSelf.Trace]
 
 /-- Specs, checkers and soundness proofs of the verification gate. -/
 @[default_target]

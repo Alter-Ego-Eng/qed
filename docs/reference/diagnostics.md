@@ -297,6 +297,19 @@ and on wrong views, which it must refuse.
 | --- | --- | --- |
 | `B.Faithful` | class, event | the view is exactly `Qed.ViewGate.viewOf` of the model: the classes in order, their values (kind, range, capacity), machine and events (each name once, in the order it first appears, with all its transitions in the machine's order and their shared parameters), and the operations |
 
+## Trace gate
+
+`qed-check --trace TRACE.json IR.json` checks the trace of a generated
+directory (`qed trace MODEL --dir DIR`, `model/self/trace.tuml`) against its
+model (`lean/Qed/TraceGate.lean`, `Qed.TraceGate.trace_gate_sound`).
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `X.Model` | trace | the trace is of this model |
+| `X.Element` | span | the element it names is an element of the model (or the model, an operation, a query, a declared code element) |
+| `X.Lines` | span | it runs from its first line, at least 1, to its last |
+| `X.Order` | span | it starts after the previous span of its file ends: each line has one element at most |
+
 ## Procedure gate
 
 `qed-check --procedures VIEW.json IR.json PROCEDURES.json` compares the

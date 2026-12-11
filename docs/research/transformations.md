@@ -157,4 +157,9 @@ steps.
   keeps the meaning of every expression (`evalV_lower`). Left out: the
   target's rewrites (checked by `qed-sim`, not proved) and decimals. The
   bounded-view gate closes the chain on the other side: the view qed gives
-  is the one Lean computes from the model (rule `B.Faithful`).
+  is the one Lean computes from the model (rule `B.Faithful`). Traces: one
+  model (`trace.tuml`), from spans of generated lines to model ids. Because
+  every transformation keeps the model's qualified ids, the view and the
+  procedures need no trace links of their own: the trace from output to
+  model is the composition. The trace gate checks that every id exists and
+  that each line has one element at most. Done 2026-12-11.

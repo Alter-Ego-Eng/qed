@@ -3,8 +3,9 @@
 # (domain, platform and target) produce exactly the diagnostics recorded next
 # to them, every target model passes the target gate,
 # every domain model lowers to a platform model that passes the platform gate,
-# and the bounded views and procedures qed makes from every model are those the
-# Lean view and procedure gates make (step 21e), which refuse wrong ones.
+# the bounded views and procedures qed makes from every model are those the
+# Lean view and procedure gates make (step 21e), which refuse wrong ones, and
+# the trace of every generated directory passes the trace gate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 qed=target/debug/qed
@@ -181,6 +182,52 @@ PY
     echo "view gate refuses wrong $mutation: $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["message"])' "$work/d.json")"
   else
     echo "FAIL: a wrong view ($mutation) refused without B.Faithful"; status=1
+  fi
+done
+
+# The trace gate: the trace of every directory generated from a domain model
+# names only elements of that model, with spans in order (step 21e).
+traces=0
+for f in model/domain/*.tuml; do
+  stem=$(basename "$f" .tuml)
+  "$qed" parse "$f" >"$work/m.json"
+  for d in generated/*/"$stem"; do
+    [ -d "$d" ] || continue
+    "$qed" trace "$f" --dir "$d" >"$work/t.json"
+    if "$gate" --trace "$work/t.json" "$work/m.json" >"$work/d.json"; then
+      traces=$((traces + 1))
+    else
+      echo "FAIL (trace): $d"; head -c 600 "$work/d.json"; echo; status=1
+    fi
+  done
+done
+if [ "$traces" -ge 9 ]; then echo "traces that pass the trace gate: $traces generated directories"
+else echo "FAIL: only $traces generated directories traced"; status=1; fi
+# Self-test: each kind of wrong trace is refused with its rule.
+"$qed" parse model/domain/pump.tuml >"$work/m.json"
+"$qed" trace model/domain/pump.tuml --dir generated/embedded/pump >"$work/t.json"
+for mutation in X.Model X.Element X.Lines X.Order; do
+  python3 - "$work/t.json" "$mutation" >"$work/wrong.json" <<'PY'
+import json, sys
+t = json.load(open(sys.argv[1]))
+spans = next(f["spans"] for f in t["files"] if len(f["spans"]) > 2)
+m = sys.argv[2]
+if m == "X.Model":
+    t["model"] = "Other"
+elif m == "X.Element":
+    spans[1]["element"] = "Pump.nothingOfThatName"
+elif m == "X.Lines":
+    spans[1]["last"] = spans[1]["first"] - 1
+elif m == "X.Order":
+    spans[1]["first"] = spans[0]["last"]
+print(json.dumps(t))
+PY
+  if "$gate" --trace "$work/wrong.json" "$work/m.json" >"$work/d.json"; then
+    echo "FAIL: a wrong trace ($mutation) passes the trace gate"; status=1
+  elif grep -q "\"$mutation\"" "$work/d.json"; then
+    echo "trace gate refuses $mutation: $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["message"])' "$work/d.json")"
+  else
+    echo "FAIL: a wrong trace ($mutation) refused without $mutation"; status=1
   fi
 done
 exit $status

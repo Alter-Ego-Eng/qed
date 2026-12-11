@@ -26,6 +26,11 @@ def decodeProcedures (text : String) : Except String Qed.Procedure.Procedures :=
   let json ← Json.parse text
   fromJson? json
 
+/-- Decode a trace from canonical JSON (`qed trace MODEL --dir DIR`). -/
+def decodeTrace (text : String) : Except String Qed.Trace.Trace := do
+  let json ← Json.parse text
+  fromJson? json
+
 /-- Decode the words of the language from canonical JSON (`qed language`). -/
 def decodeLanguage (text : String) : Except String Qed.Language.Language := do
   let json ← Json.parse text
@@ -47,6 +52,7 @@ def usage : String :=
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
   "       qed-check --view-roundtrip VIEW.json\n" ++
   "       qed-check --view VIEW.json IR.json\n" ++
+  "       qed-check --trace TRACE.json IR.json\n" ++
   "       qed-check --procedures VIEW.json IR.json PROCEDURES.json\n" ++
   "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json\n" ++
   "       qed-check --assembly MODELS.json"
@@ -94,6 +100,14 @@ def main (args : List String) : IO UInt32 := do
     | .ok v =>
       IO.println (toJson v).compress
       return 0
+  | ["--trace", trace, model] =>
+    match decodeTrace (← IO.FS.readFile trace), decodeModel (← IO.FS.readFile model) with
+    | .ok t, .ok m =>
+      -- `Qed.TraceGate.trace_gate_sound`: no diagnostics means `Spec t m`.
+      emit (Qed.TraceGate.gate t m)
+    | .error err, _ | _, .error err =>
+      IO.eprintln s!"qed-check: cannot decode the trace or its model: {err}"
+      return 2
   | ["--view", view, model] =>
     match decodeView (← IO.FS.readFile view), decodeModel (← IO.FS.readFile model) with
     | .ok v, .ok m =>

@@ -17,3 +17,4 @@ import Qed
 #print axioms Qed.Refinement.refines
 #print axioms Qed.Refinement.ofView_refines
 #print axioms Qed.ViewGate.sound
+#print axioms Qed.TraceGate.trace_gate_sound

@@ -1,0 +1,27 @@
+Model Trace, version 1.
+
+A Trace has:
+> Where each part of the generated files of one model comes from (step
+> 21e): every span of lines, traced to the model element it is generated
+> from. qed's transformations keep the model's qualified ids, through the
+> bounded view and procedures to the printed code, so one trace from the
+> output to the model serves every step between. `qed trace MODEL --dir DIR`
+> computes it; `qed trace` with places and `qed lift` read it, and the
+> Lean gate checks it.
+  - model: text
+  - files: list of TracedFile
+
+A TracedFile has:
+> One generated file, by its path below the directory traced.
+  - path: text
+  - spans: list of Span
+
+A Span has:
+> Lines of a generated file that come from one model element, from the
+> first to the last, counted from 1. Spans of a file are in order and do
+> not overlap; lines before the first element named are traced to nothing.
+  - first: integer
+  - last: integer
+  - element: identifier
+  - line: integer
+    > The line of the element in the model.

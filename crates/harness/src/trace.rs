@@ -8,29 +8,95 @@
 //! requirement (DO-178C, ISO 26262 part 6).
 
 use std::io::BufRead;
+use std::path::Path;
 
+use qed_model::trace::{Span, Trace, TracedFile};
 use qed_model::tuml::{self, SourceMap};
 
 /// The model element a line of a generated text comes from: the most
 /// specific element id written in a comment on that line or above it.
 pub fn element_at(text: &str, line: usize, map: &SourceMap) -> Option<String> {
-    let lines: Vec<&str> = text.lines().collect();
-    let last = line.checked_sub(1)?.min(lines.len().checked_sub(1)?);
-    for l in lines[..=last].iter().rev() {
-        let Some(comment) = comment(l) else {
-            continue;
-        };
-        if let Some(id) = mentioned(comment, map) {
-            // A list of transitions in a function's documentation: the
-            // line is in the function, not in the last one listed.
-            let item = comment.trim_start().starts_with("- ");
-            return Some(match id.split_once('[') {
-                Some((machine, _)) if item => machine.to_string(),
-                _ => id,
-            });
+    let line = i64::try_from(line).ok()?;
+    spans(text, map)
+        .into_iter()
+        .find(|s| s.first <= line && line <= s.last)
+        .map(|s| s.element)
+}
+
+/// The element a line names in a comment, if any.
+fn named(l: &str, map: &SourceMap) -> Option<String> {
+    let comment = comment(l)?;
+    let id = mentioned(comment, map)?;
+    // A list of transitions in a function's documentation: the lines after
+    // it are in the function, not in the last transition listed.
+    let item = comment.trim_start().starts_with("- ");
+    Some(match id.split_once('[') {
+        Some((machine, _)) if item => machine.to_string(),
+        _ => id,
+    })
+}
+
+/// The spans of a generated text: each line belongs to the last element
+/// named in a comment on it or above it; consecutive lines of one element
+/// make one span.
+pub fn spans(text: &str, map: &SourceMap) -> Vec<Span> {
+    let mut spans: Vec<Span> = Vec::new();
+    let mut current: Option<String> = None;
+    for (i, l) in text.lines().enumerate() {
+        let n = i64::try_from(i + 1).unwrap_or(i64::MAX);
+        if let Some(id) = named(l, map) {
+            current = Some(id);
+        }
+        let Some(id) = &current else { continue };
+        match spans.last_mut() {
+            Some(s) if &s.element == id && s.last + 1 == n => s.last = n,
+            _ => spans.push(Span {
+                first: n,
+                last: n,
+                element: id.clone(),
+                line: map.get(id).map_or(0, |p| i64::from(p.line)),
+            }),
         }
     }
-    None
+    spans
+}
+
+/// The trace of every generated file below `dir`, by path (sorted, with
+/// `/` separators); files that are not text are left out.
+pub fn of_dir(model: &str, dir: &Path, map: &SourceMap) -> Result<Trace, String> {
+    let mut paths = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for entry in std::fs::read_dir(&d).map_err(|e| format!("{}: {e}", d.display()))? {
+            let p = entry.map_err(|e| e.to_string())?.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                paths.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    for p in paths {
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        let rel = p.strip_prefix(dir).unwrap_or(&p);
+        let path = rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        files.push(TracedFile {
+            path,
+            spans: spans(&text, map),
+        });
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(Trace {
+        model: model.to_string(),
+        files,
+    })
 }
 
 /// The comment part of a line, in the languages qed generates.
@@ -90,6 +156,14 @@ fn place(finding: &str) -> Option<(String, usize)> {
 /// class (an attribute, a rule, a state machine, a transition).
 pub fn coverage(text: &str, map: &SourceMap) -> (usize, usize, usize) {
     let (mut code, mut traced, mut fine) = (0, 0, 0);
+    let spans = spans(text, map);
+    let at = |line: usize| {
+        let line = i64::try_from(line).unwrap_or(i64::MAX);
+        spans
+            .iter()
+            .find(|s| s.first <= line && line <= s.last)
+            .map(|s| s.element.clone())
+    };
     for (i, l) in text.lines().enumerate() {
         let t = l.trim();
         let only_comment = ["//", "/*", "*", "#", "--"]
@@ -99,7 +173,7 @@ pub fn coverage(text: &str, map: &SourceMap) -> (usize, usize, usize) {
             continue;
         }
         code += 1;
-        if let Some(id) = element_at(text, i + 1, map) {
+        if let Some(id) = at(i + 1) {
             traced += 1;
             if id.contains('.') || id.contains('[') {
                 fine += 1;
@@ -113,12 +187,20 @@ pub fn coverage(text: &str, map: &SourceMap) -> (usize, usize, usize) {
 /// standard input followed by the model line it comes from.
 pub fn run(model: &str, places: &[&str]) -> Result<(), String> {
     let text = std::fs::read_to_string(model).map_err(|e| format!("{model}: {e}"))?;
-    let (_, map) = tuml::parse_all(&text).map_err(|e| {
+    let (parsed, map) = tuml::parse_all(&text).map_err(|e| {
         format!(
             "{model}: the model does not read: {}",
             e.first().map_or(String::new(), |e| e.message.clone())
         )
     })?;
+    if let ["--dir", dir] = places {
+        let trace = of_dir(&parsed.name, Path::new(dir), &map)?;
+        print!(
+            "{}",
+            qed_model::canonical::to_string(&trace).map_err(|e| e.to_string())?
+        );
+        return Ok(());
+    }
     let lines: Vec<&str> = text.lines().collect();
     let describe = |file: &str, line: usize| -> Option<String> {
         let generated = std::fs::read_to_string(file).ok()?;
@@ -210,6 +292,34 @@ mod tests {
         let (_, map) = tuml::parse_all(PUMP).unwrap();
         let at = line_of(RS, "pub fn occlusion(") + 1;
         assert_eq!(element_at(RS, at, &map).as_deref(), Some("Pump.Therapy"));
+    }
+
+    /// The element of a line found by searching upwards from it, as
+    /// `element_at` did before traces were spans.
+    fn searched(text: &str, line: usize, map: &SourceMap) -> Option<String> {
+        let lines: Vec<&str> = text.lines().collect();
+        lines[..line].iter().rev().find_map(|l| named(l, map))
+    }
+
+    #[test]
+    fn spans_cover_each_line_with_the_element_above_it() {
+        let (_, map) = tuml::parse_all(PUMP).unwrap();
+        for text in [C, RS] {
+            let spans = spans(text, &map);
+            for w in spans.windows(2) {
+                assert!(w[0].last < w[1].first, "spans in order: {w:?}");
+            }
+            for line in 1..=text.lines().count() {
+                assert_eq!(
+                    element_at(text, line, &map),
+                    searched(text, line, &map),
+                    "line {line}"
+                );
+            }
+            for s in &spans {
+                assert!(s.first <= s.last && s.line > 0, "{s:?}");
+            }
+        }
     }
 
     #[test]

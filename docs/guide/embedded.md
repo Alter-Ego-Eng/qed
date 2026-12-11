@@ -330,6 +330,18 @@ it; a line inside a function whose documentation lists its transitions is
 traced to the state machine. Safety standards ask for this traceability
 from code to requirement (DO-178C, ISO 26262 part 6).
 
+The whole trace of a generated directory is a model too
+([`model/self/trace.tuml`](../../model/self/trace.tuml)): `qed trace MODEL
+--dir DIR` prints, for each file, its spans of lines and the element each
+comes from, with the element's line in the model. qed's transformations keep
+the model's ids through the bounded view and procedures, so this one trace
+covers every step from the model to the code. The Lean trace gate
+(`qed-check --trace TRACE.json IR.json`, `Qed.TraceGate.trace_gate_sound`)
+checks that it can be relied on: every element named is an element of the
+model, and each line has at most one (rules `X.Model`, `X.Element`,
+`X.Lines`, `X.Order`). `scripts/check-gate.sh` runs it on every generated
+directory.
+
 `qed trace MODEL --coverage FILES` measures it. The share of code lines that
 trace to an element within a class (a transition, an attribute, a rule, a
 state machine), not only to the class:

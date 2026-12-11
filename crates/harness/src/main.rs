@@ -111,6 +111,9 @@ usage:
                             from, and its line in MODEL; without places,
                             each finding read from standard input (gcc,
                             clippy, cppcheck, Verilator) followed by it
+  qed trace MODEL --dir DIR the trace of every file generated in DIR (JSON,
+                            model/self/trace.tuml): spans of lines and the
+                            model element each comes from
   qed lift DIR [--lang L,..] the structure of a codebase (Python, Rust, C, C++)
                             as a concept graph (canonical JSON; deterministic)
   qed lift DIR --tuml OUT   one structure-level model per module; check them

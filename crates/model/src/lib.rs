@@ -31,6 +31,10 @@ pub mod language;
 /// by `qed_cartridge_api::procedure`.
 #[path = "../../../generated/self/rust/procedure.rs"]
 pub mod procedure;
+/// Where each part of the generated files of a model comes from, generated
+/// from `model/self/trace.tuml`; computed by `qed trace MODEL --dir DIR`.
+#[path = "../../../generated/self/rust/trace.rs"]
+pub mod trace;
 /// Model transformations in controlled natural language, generated from
 /// `model/self/transformation.tuml`; parsed and run by `qed_transform`.
 #[path = "../../../generated/self/rust/transformation.rs"]
