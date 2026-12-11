@@ -285,6 +285,19 @@ Golden diagnostics: `model/fixtures/platform/`.
 
 Golden diagnostics: `model/fixtures/targets/`.
 
+## Procedure gate
+
+`qed-check --procedures VIEW.json IR.json PROCEDURES.json` compares the
+procedures qed makes from a model (`qed view MODEL --target T --procedures
+--transformed`) with those the transformation written in Lean makes
+(`lean/Qed/Procedures.lean`, `Qed.Procedures.sound`).
+`scripts/check-gate.sh` runs it on every model a fixed-size target accepts,
+and on wrong procedures, which it must refuse.
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `P.Refines` | procedure | the procedures made from a model (before the target's rewrites) are exactly those `Qed.Procedures.ofView` makes from its bounded view: arguments, branches in order and their content, refused states, whether a call refuses |
+
 ## Language gate
 
 `qed language --check` checks the words of the language

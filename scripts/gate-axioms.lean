@@ -13,3 +13,4 @@ import Qed
 #print axioms Qed.Coherence.progress_sound
 #print axioms Qed.AssemblyGate.assembly_gate_sound
 #print axioms Qed.AssemblyGate.advice_sound
+#print axioms Qed.Procedures.sound

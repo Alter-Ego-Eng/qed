@@ -1,0 +1,205 @@
+/-
+The procedure gate (step 21e): the procedures qed makes from a model
+(`model/transformations/procedures.tuml`, run by `qed-transform`) are
+exactly the procedures this file makes from the same bounded view and
+model.
+
+`ofView` is the transformation written a third time, independently of the
+one in qed and of the Rust oracle, in the language the gate's proofs are
+written in: what each event of a bounded class does, as branches tried in
+order, the states where it is refused, and its arguments. `check` compares,
+and reports the first difference of each procedure with the element at
+fault; `sound` states that no diagnostic means equality.
+
+The procedures compared are those before the target's rewrites (step 21d):
+rewrites are validated by `qed-sim`, back to back with the model.
+-/
+import QedSelf.Procedure
+import QedSelf.Bounded
+import Qed.Report
+import Qed.Model
+
+namespace Qed.Procedures
+open Qed Qed.IR
+open Qed.Procedure (Value Branch Procedure Machine Procedures Argument Bounds Write Update
+  Invocation Operator)
+
+/-! ## Values: one constructor per kind of expression -/
+
+def unary : UnaryOp → Operator
+  | .Not => .Not
+  | .Neg => .Neg
+
+def binary : BinaryOp → Operator
+  | .Add => .Add
+  | .Sub => .Sub
+  | .Mul => .Mul
+  | .Eq => .Eq
+  | .Ne => .Ne
+  | .Lt => .Lt
+  | .Le => .Le
+  | .Gt => .Gt
+  | .Ge => .Ge
+  | .And => .And
+  | .Or => .Or
+
+/-- An expression of the model as a value of procedures. -/
+def lower : Expr → Value
+  | .BoolLit b => .Truth b
+  | .IntLit n => .Constant n
+  | .DecimalLit d => .Fraction d
+  | .StringLit s => .Text s
+  | .EnumLit l => .Literal l
+  | .AttrRef a => .Field a
+  | .ParamRef p => .Name p
+  | .Unary op x => .Unary (unary op) (lower x)
+  | .Binary op l r => .Binary (binary op) (lower l) (lower r)
+  | .Count l => .Count l
+  | .Sum l => .Total l
+  | .Length t => .Length (lower t)
+  | .Contains t p => .Contains (lower t) (lower p)
+  | .Exists v l b => .Exists v l (lower b)
+  | .ForAll v l b => .ForAll v l (lower b)
+  | .Before a => .Earlier a
+
+/-- Whether an expression names the parameter. -/
+def names (p : String) : Expr → Bool
+  | .ParamRef q => q == p
+  | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x => names p x
+  | .Binary _ l r | .Contains l r => names p l || names p r
+  | _ => false
+
+/-! ## Branches, procedures, machines -/
+
+def branch (t : Transition) : Branch where
+  transition := t.id
+  source := t.source
+  target := t.target
+  guarded := t.guard.isSome
+  condition := t.guard.map lower
+  writes := t.effect.map fun a => { «attribute» := a.target, value := lower a.value }
+  updates := t.updates.map fun u => { list := u.target, value := u.value.map lower }
+  calls := t.calls.map fun c =>
+    { «attribute» := c.target, operation := c.operation, arguments := c.args.map lower,
+      refuse := c.refuse }
+  afterwards := t.afterwards.map lower
+  stores := #[]
+
+/-- Every expression a transition holds. -/
+def exprs (t : Transition) : List Expr :=
+  t.guard.toList ++ (t.effect.toList.map (·.value)) ++ (t.updates.toList.filterMap (·.value))
+    ++ (t.calls.toList.flatMap (·.args.toList)) ++ t.afterwards.toList
+
+/-- The transitions of the model with these ids, in this order. -/
+def moves (m : Model) (ids : Array Id) : List Transition :=
+  let all := m.classes.toList.flatMap fun c =>
+    (c.statemachine.map (·.transitions.toList)).getD []
+  ids.toList.filterMap fun id => all.find? (·.id == id)
+
+/-- The parameter is read when it has a range, which is checked, or when a
+condition or an effect of one of the transitions names it. -/
+def argument (ts : List Transition) (p : Parameter) : Argument where
+  name := p.name
+  read := p.range.isSome || ts.any fun t => (exprs t).any (names p.name)
+  range := p.range.map fun r => { min := r.min, max := r.max }
+
+/-- Sources of guarded transitions with no unguarded rival from the same
+state: there, when no condition holds, the event is refused. Each once, in
+the order of the transitions. -/
+def refused (ts : List Transition) : List Id :=
+  (ts.filter fun t => t.guard.isSome &&
+      !(ts.any fun o => o.source == t.source && o.guard.isNone)).map (·.source)
+    |>.eraseDups
+
+def procedure (m : Model) (e : Qed.Bounded.Event) : Procedure :=
+  let ts := moves m e.transitions
+  { event := e.name
+    arguments := ((ts.head?.map (·.event.params.toList)).getD []).map (argument ts) |>.toArray
+    branches := (ts.map branch).toArray
+    refused := (refused ts).toArray
+    callsRefuse := ts.any fun t => t.calls.any (·.refuse) }
+
+def machine (m : Model) (c : Qed.Bounded.BoundedClass) (id : Id) : Machine where
+  «class» := c.«class»
+  machine := id
+  procedures := c.events.map (procedure m)
+
+/-- The transformation: the procedures of a model for a target, from its
+bounded view. -/
+def ofView (v : Qed.Bounded.View) (m : Model) : Procedures where
+  model := v.model
+  target := v.target
+  machines := (v.classes.toList.filterMap fun c => c.machine.map (machine m c)).toArray
+
+/-! ## The gate -/
+
+def Spec (v : Qed.Bounded.View) (m : Model) (p : Procedures) : Prop :=
+  (p == ofView v m) = true
+
+/-- The first difference between a procedure and the one the model gives. -/
+def differs (got want : Procedure) : Option (String × String) :=
+  if got.event != want.event then some ("the event", s!"{got.event} instead of {want.event}")
+  else if got.arguments != want.arguments then some ("the arguments", "")
+  else if got.refused != want.refused then
+    some ("the refused states", s!"{got.refused.toList} instead of {want.refused.toList}")
+  else if got.callsRefuse != want.callsRefuse then some ("whether a call refuses", "")
+  else if got.branches.size != want.branches.size then
+    some ("the branches", s!"{got.branches.size} instead of {want.branches.size}")
+  else match (got.branches.toList.zip want.branches.toList).find? (fun (g, w) => g != w) with
+    | some (g, w) => some (s!"the branch of {w.transition}",
+        if g.transition != w.transition then s!"{g.transition} instead" else "its content")
+    | none => none
+
+def machineDiagnostics (got want : Machine) : List Diagnostic :=
+  if got.«class» != want.«class» || got.machine != want.machine then
+    [err got.«class» "P.Refines" s!"the procedures of {got.«class»} are not those of {want.«class»}"
+      "regenerate the procedures from the model"]
+  else if got.procedures.size != want.procedures.size then
+    [err want.machine "P.Refines"
+      s!"{got.procedures.size} procedures instead of {want.procedures.size}, one per event"
+      "regenerate the procedures from the model"]
+  else (got.procedures.toList.zip want.procedures.toList).filterMap fun (g, w) =>
+    (differs g w).map fun (what, detail) =>
+      err s!"{want.machine}.{w.event}" "P.Refines"
+        s!"the procedure of {w.event} disagrees with the model on {what}{if detail.isEmpty then "" else s!": {detail}"}"
+        "the transformation from the bounded view to procedures disagrees with the model"
+
+/-- The differences found, or one diagnostic for the whole when only the
+header differs: never nothing. -/
+def orWhole (model : String) (found : List Diagnostic) : List Diagnostic :=
+  if found.isEmpty then
+    [err model "P.Refines" "the procedures differ from the model's"
+      "regenerate the procedures from the model"]
+  else found
+
+theorem orWhole_ne_nil (model : String) (found : List Diagnostic) : orWhole model found ≠ [] := by
+  unfold orWhole
+  split
+  · exact List.cons_ne_nil _ _
+  · rename_i hne
+    intro h
+    rw [h] at hne
+    exact hne rfl
+
+/-- Every difference between the procedures and those the model gives. -/
+def differences (v : Qed.Bounded.View) (p want : Procedures) : List Diagnostic :=
+  if p.machines.size != want.machines.size then
+    [err v.model "P.Refines"
+      s!"{p.machines.size} machines instead of {want.machines.size}"
+      "regenerate the procedures from the model"]
+  else (p.machines.toList.zip want.machines.toList).flatMap fun (g, w) =>
+    machineDiagnostics g w
+
+def check (v : Qed.Bounded.View) (m : Model) (p : Procedures) : List Diagnostic :=
+  if p == ofView v m then [] else orWhole v.model (differences v p (ofView v m))
+
+theorem sound (v : Qed.Bounded.View) (m : Model) (p : Procedures) (h : check v m p = []) :
+    Spec v m p := by
+  unfold check at h
+  unfold Spec
+  by_cases he : (p == ofView v m) = true
+  · exact he
+  · simp only [he, Bool.false_eq_true, ↓reduceIte] at h
+    exact absurd h (orWhole_ne_nil _ _)
+
+end Qed.Procedures

@@ -2,7 +2,9 @@
 # The Lean gates: proofs use no `sorry`, valid models pass, broken fixtures
 # (domain, platform and target) produce exactly the diagnostics recorded next
 # to them, every target model passes the target gate,
-# and every domain model lowers to a platform model that passes the platform gate.
+# every domain model lowers to a platform model that passes the platform gate,
+# and the procedures qed makes from every model are those the Lean procedure
+# gate makes (step 21e), which refuses wrong ones.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 qed=target/debug/qed
@@ -74,6 +76,62 @@ for p in model/patches/*.tpatch; do
     echo "patch applies and passes the gate: $p"
   else
     echo "FAIL (patch): $p"; status=1
+  fi
+done
+
+# The procedure gate: on every model a fixed-size target accepts, the
+# procedures of the transformation written in qed (before the target's
+# rewrites) are exactly those of `Qed.Procedures.ofView`.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+agree=0
+for f in model/domain/*.tuml model/fixtures/*.tuml model/fixtures/transform/*.tuml $(find model/sessions -name '*.tuml' | sort); do
+  head -c 6 "$f" | grep -q '^Model' || continue
+  "$qed" parse "$f" >"$work/m.json" 2>/dev/null || continue
+  for t in c rust systemverilog; do
+    "$qed" view "$f" --target "$t" >"$work/v.json" 2>/dev/null || continue
+    "$qed" view "$f" --target "$t" --procedures --transformed >"$work/p.json"
+    if "$gate" --procedures "$work/v.json" "$work/m.json" "$work/p.json" >"$work/d.json"; then
+      agree=$((agree + 1))
+    else
+      echo "FAIL (procedures differ from the model's): $f ($t)"; head -c 600 "$work/d.json"; echo; status=1
+    fi
+  done
+done
+if [ "$agree" -ge 20 ]; then echo "procedures as the Lean gate makes them: $agree models and targets"
+else echo "FAIL: only $agree models and targets checked by the procedure gate"; status=1; fi
+# Self-test: each kind of wrong procedure is refused (P.Refines).
+"$qed" parse model/domain/sampler.tuml >"$work/m.json"
+"$qed" view model/domain/sampler.tuml --target c >"$work/v.json"
+"$qed" view model/domain/sampler.tuml --target c --procedures --transformed >"$work/p.json"
+for mutation in refused order guarded write range; do
+  python3 - "$work/p.json" "$mutation" >"$work/wrong.json" <<'PY'
+import json, sys
+p = json.load(open(sys.argv[1]))
+ps = p["machines"][0]["procedures"]
+m = sys.argv[2]
+if m == "refused":
+    for q in ps: q["refused"] = []
+elif m == "order":
+    for q in ps: q["branches"].reverse()
+elif m == "guarded":
+    for q in ps:
+        for b in q["branches"]: b["guarded"] = not b["guarded"]
+elif m == "write":
+    for q in ps:
+        for b in q["branches"]:
+            for w in b["writes"]: w["value"] = {"Constant": {"value": 0}}
+elif m == "range":
+    for q in ps:
+        for a in q["arguments"]: a["range"] = None
+print(json.dumps(p))
+PY
+  if "$gate" --procedures "$work/v.json" "$work/m.json" "$work/wrong.json" >"$work/d.json"; then
+    echo "FAIL: wrong procedures ($mutation) pass the procedure gate"; status=1
+  elif grep -q '"P.Refines"' "$work/d.json"; then
+    echo "procedure gate refuses wrong $mutation: $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["message"])' "$work/d.json")"
+  else
+    echo "FAIL: wrong procedures ($mutation) refused without P.Refines"; status=1
   fi
 done
 exit $status

@@ -100,11 +100,12 @@ usage:
                             hazards first; --impact: the generated files each
                             profile changes (or those of --profile); --because:
                             the requester's rationale, labelled
-  qed view MODEL --target c|rust|systemverilog|wit [--procedures]
+  qed view MODEL --target c|rust|systemverilog|wit [--procedures [--transformed]]
                             print the bounded view of a model for a
                             fixed-size target (JSON): what its cartridge
                             generates from, or why the target refuses it;
-                            --procedures: what each event does (step 21)
+                            --procedures: what each event does (step 21),
+                            after the target's rewrites; --transformed: before
   qed trace MODEL [FILE:LINE...]
                             the model element a place in generated code comes
                             from, and its line in MODEL; without places,
@@ -199,8 +200,16 @@ fn main() -> ExitCode {
         ["import", "--ocl", ocl, "--model", model, rest @ ..] => import_ocl(ocl, model, rest),
         ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
-        ["view", file, "--target", target] => view(file, target, false),
-        ["view", file, "--target", target, "--procedures"] => view(file, target, true),
+        ["view", file, "--target", target] => view(file, target, false, false),
+        ["view", file, "--target", target, "--procedures"] => view(file, target, true, false),
+        [
+            "view",
+            file,
+            "--target",
+            target,
+            "--procedures",
+            "--transformed",
+        ] => view(file, target, true, true),
         ["context", file] => context(file, "full"),
         ["context", file, "--detail", level] => context(file, level),
         ["check", file, flags @ ..] => match parse_flags(flags) {
@@ -1159,14 +1168,18 @@ fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
 
 /// The bounded view of a model for a fixed-size target, as JSON: what a
 /// cartridge for that target generates from (`model/self/bounded.tuml`).
-fn view(file: &str, target: &str, procedures: bool) -> Result<()> {
+fn view(file: &str, target: &str, procedures: bool, transformed: bool) -> Result<()> {
     let t = qed_cartridge_api::targets::by_name(target).ok_or_else(|| {
         format!("unknown target {target:?}: use c, rust, systemverilog, wit or lean")
     })?;
     let model = load_model(file)?;
     if procedures {
-        let p = qed_cartridge_api::procedure::procedures(&model, t)
-            .map_err(|e| format!("{file}: {e}"))?;
+        let p = if transformed {
+            qed_cartridge_api::procedure::transformed(&model, t)
+        } else {
+            qed_cartridge_api::procedure::procedures(&model, t)
+        }
+        .map_err(|e| format!("{file}: {e}"))?;
         print!("{}", canonical::to_string(&p)?);
         return Ok(());
     }

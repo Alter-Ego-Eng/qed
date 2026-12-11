@@ -21,6 +21,11 @@ def decodeView (text : String) : Except String Qed.Bounded.View := do
   let json ← Json.parse text
   fromJson? json
 
+/-- Decode procedures from canonical JSON (`qed view --procedures`). -/
+def decodeProcedures (text : String) : Except String Qed.Procedure.Procedures := do
+  let json ← Json.parse text
+  fromJson? json
+
 /-- Decode the words of the language from canonical JSON (`qed language`). -/
 def decodeLanguage (text : String) : Except String Qed.Language.Language := do
   let json ← Json.parse text
@@ -41,6 +46,7 @@ def usage : String :=
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
   "       qed-check --view-roundtrip VIEW.json\n" ++
+  "       qed-check --procedures VIEW.json IR.json PROCEDURES.json\n" ++
   "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json\n" ++
   "       qed-check --assembly MODELS.json"
 
@@ -87,6 +93,16 @@ def main (args : List String) : IO UInt32 := do
     | .ok v =>
       IO.println (toJson v).compress
       return 0
+  | ["--procedures", view, model, procedures] =>
+    match decodeView (← IO.FS.readFile view), decodeModel (← IO.FS.readFile model),
+        decodeProcedures (← IO.FS.readFile procedures) with
+    | .ok v, .ok m, .ok p =>
+      -- `Qed.Procedures.sound`: no diagnostics means the procedures are
+      -- exactly those the model gives.
+      emit (Qed.Procedures.check v m p)
+    | .error err, _, _ | _, .error err, _ | _, _, .error err =>
+      IO.eprintln s!"qed-check: cannot decode the procedures, their view or their model: {err}"
+      return 2
   | ["--target", path] =>
     match decodeTarget (← IO.FS.readFile path) with
     | .error err =>

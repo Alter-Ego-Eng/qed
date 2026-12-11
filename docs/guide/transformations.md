@@ -114,7 +114,7 @@ the same transformation inside qed.
 
 ## How a transformation is trusted
 
-Three checks keep the procedure transformation honest:
+Four checks keep the procedure transformation honest:
 
 - **A hand-written Rust oracle**
   (`qed_cartridge_api::procedure::oracle`). It must give the same procedures
@@ -124,6 +124,15 @@ Three checks keep the procedure transformation honest:
   model.
 - **An interpreter of procedures** (`qed-sim`). It agrees with the
   interpreter of models at every step of the tests derived from every model.
+- **A Lean gate** (`lean/Qed/Procedures.lean`, rule `P.Refines`). The
+  transformation is written a third time, in Lean (`ofView`), and the
+  procedures qed makes, before the target's rewrites, must equal its
+  result on every model and target the fixed-size targets accept
+  (`scripts/check-gate.sh`; `qed view MODEL --target T --procedures
+  --transformed` prints them, `qed-check --procedures VIEW IR PROCEDURES`
+  compares). `Qed.Procedures.sound` proves that no diagnostic means
+  equality; wrong refused states, branch order, guards, writes and ranges
+  are each refused.
 - **A fixture** (`model/fixtures/transform/switch.tuml`). It holds the cases
   the domain models lack: parameters without a range, read or not.
 
