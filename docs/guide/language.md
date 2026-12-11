@@ -1,8 +1,9 @@
 # The model language
 
 `.tuml` is a controlled natural language inspired by NRL (Natural Rule Language).
-Its semantics are kept within OMG fUML, the semantics behind Alf. Three rules
-shape it:
+Its semantics are kept within OMG fUML, the semantics behind Alf, and its
+conditions and values within a two-valued subset of OCL
+([qed and OCL](ocl.md)). Three rules shape it:
 
 - **One spelling per meaning.** There are no synonyms and no optional words.
   `qed fmt` prints the canonical form.

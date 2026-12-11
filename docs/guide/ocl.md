@@ -1,0 +1,92 @@
+# qed and OCL
+
+People and LLMs write one language: qed's controlled natural language. OMG
+OCL 2.4 is its **semantic reference** and its **exchange format**.
+
+- **A strict subset of OCL's semantics.** Every qed condition, value and
+  transformation term below means exactly what its OCL counterpart means. qed
+  adds no meaning of its own.
+- **Two-valued.** OCL has four truth states: `true`, `false`, `null` and
+  `invalid`. qed keeps only `true` and `false`. No qed expression can reach
+  `null` or `invalid`. Where OCL would give one, qed either does not allow the
+  expression, or the gate proves it cannot happen, or a transformation run
+  stops with an error.
+- **Exchange, not authoring.** `qed export --ocl` writes rules, guards and
+  contracts as OCL. `qed import --ocl` reads that subset back. Anything else
+  is refused, with the reason.
+
+The table for Alf/fUML ([research notes](../research/notes/executable_uml_and_standards.md))
+says what qed's *actions* mean. This page says what its *expressions* mean.
+
+## Conditions and values
+
+| qed | OCL | Notes |
+| --- | --- | --- |
+| `the alarm count` (attribute) | `self.alarmCount` | names are the IR's camelCase names |
+| `the dose` (event parameter) | `dose` | |
+| `Occlusion` (enumeration value) | `Alarm::Occlusion` | |
+| `12`, `negative 3`, `2.50`, `"text"`, `true`, `false` | `12`, `-3`, `2.50`, `'text'`, `true`, `false` | decimals are exact in qed, `Real` in OCL |
+| `A plus B`, `A minus B`, `A times B`, `negative A` | `A + B`, `A - B`, `A * B`, `-A` | Integers are unbounded in OCL. In qed the gate proves every result stays within its range (`R.Overflow`), so both give the same value |
+| `A is equal to B`, `A is not equal to B` | `A = B`, `A <> B` | |
+| `A is less than B`, `is greater than`, `is at least`, `is at most` | `<`, `>`, `>=`, `<=` | |
+| `C and D`, `C or D`, `not (C)` | `C and D`, `C or D`, `not C` | qed never mixes `and` and `or` without parentheses. OCL's precedence never matters, because the export writes every group in parentheses |
+| `the number of the readings` | `self.readings->size()` | |
+| `the sum of the readings` | `self.readings->sum()` | 0 when empty, in both |
+| `the length of T` | `T.size()` | |
+| `T contains U` | `T.indexOf(U) > 0` | OCL 2.4 `String::indexOf` |
+| `there is a reading of the readings such that C` | `self.readings->exists(reading \| C)` | |
+| `for each reading of the readings, C` | `self.readings->forAll(reading \| C)` | |
+
+There is no division, and no operation that is partial in OCL. So every qed
+expression is total: OCL never gives `invalid` for it.
+
+## Model elements
+
+| qed | OCL |
+| --- | --- |
+| `Rule "never more than programmed" for a Pump: C.` | `context Pump inv neverMoreThanProgrammed: C` |
+| `- rate: integer from 0 to 1200, initially 0` | `context Pump inv rateRange: self.rate >= 0 and self.rate <= 1200` and `context Pump::rate : Integer init: 0` |
+| `- samples: list of at most 5 integer from 0 to 4095` | `samples : Sequence(Integer)`, with `inv samplesRange: self.samples->size() <= 5 and self.samples->forAll(x \| x >= 0 and x <= 4095)` |
+| an event's parameter range, `dose (integer from 1 to 100)` | `context Pump::tick(dose : Integer) pre doseRange: dose >= 1 and dose <= 100`. Generated code does more than the precondition asks: it refuses the event (`out of range`) |
+| a transition `on tick …, Running becomes Done if G, then set the delivered to E` | a postcondition of the event's operation: `post runningToDoneOnTick: (self@pre.oclIsInState(Running) and G@pre and not R@pre) implies (self.oclIsInState(Done) and self.delivered = E@pre)`. Here `@pre` applies to every attribute in `G` and `E` (effects read the values from before the event), and `R` is the condition of an earlier rival, which takes priority |
+| `Operation median with values (…) gives integer from 0 to 4095 or refuses.` | `context Filter::median(values : Sequence(Integer)) : Integer`, `pre:` for the parameters' ranges and `post: result >= 0 and result <= 4095`. `or refuses` has no counterpart in a two-valued subset: it is exported as a comment, and the postcondition constrains the result when there is one |
+| a library operation's cases, `- 0 if C1 - E2 if C2 - E3 otherwise` | `post: result = (if C1 then 0 else if C2 then E2 else E3 endif endif)` |
+| `afterwards …` on a transition (planned, [roadmap](../roadmap.md) step 23) | `post:`, with `@pre` for the values before the event |
+
+## Transformation terms
+
+Transformation terms ([Model transformations](transformations.md)) are OCL
+navigation and iteration. Their mappings correspond to QVT Operational
+`map` or ATL rules, because OCL itself makes no objects.
+
+| qed | OCL | Notes |
+| --- | --- | --- |
+| `the source of the move` | `move.source` | |
+| `the source of each move of …` (over a list) | `….source` | OCL's implicit `collect`, flattened |
+| `the distinct source of …` | `….source->asOrderedSet()` | keeps the first of equal values |
+| `the first of L` | `L->first()` | `invalid` in OCL when `L` is empty. In qed, the run stops with an error |
+| `each move of L such that C` | `L->select(move \| C)` | |
+| `the Transition identified by X` | `Transition.allInstances()->any(t \| t.id = X)` | OCL's `any` on no match is `invalid`. In qed, the run stops with an error |
+| `each Transition identified by L` | `L->collect(x \| Transition.allInstances()->any(t \| t.id = x))` | |
+| `the move has a guard`, `the move has no guard` | `move.guard->notEmpty()`, `move.guard->isEmpty()` | the only way to test an optional value; navigating from nothing stops the run |
+| `there is a Call within L such that C` | `L->closure(oclContents())->select(oclIsKindOf(Call))->exists(call \| C)` | `oclContents()` is Eclipse OCL's containment operation; OCL 2.4 has none |
+| `whether C` | `C` | |
+| `The moves of an Event are T.` | `context Event def: moves : Sequence(Transition) = T` | |
+| `a Bounds from the range of the parameter` | QVTo `self.range.map toBounds()` | nothing when the range is absent: the optional attribute is left empty, as with `->collect` on an empty value |
+
+## What qed leaves out of OCL
+
+The rest of OCL is outside the subset:
+- `null`, `invalid`, `oclIsUndefined()` and `oclIsInvalid()`;
+- `let`, `iterate` and general `closure`;
+- tuples, `Bag` and `Set` semantics (qed lists are sequences);
+- `/`, `div`, `mod` and `Real` arithmetic beyond exact decimals;
+- string operations other than `size` and `indexOf`;
+- `allInstances()` outside the lookup above;
+- message expressions (`^`, `^^`);
+- `oclIsInState` outside the exported postconditions of transitions.
+
+`qed import --ocl` refuses each of these, naming the construct and why. Some
+may be added later, each only when it keeps expressions two-valued and total:
+- `let`, as a named value;
+- `if … then … else … endif` in values, as library operations already have it.

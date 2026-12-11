@@ -413,7 +413,6 @@ impl<'a> Run<'a> {
                     None => Err(format!("a {class} has no \"{}\"", words(name))),
                 }
             }
-            V::Null => Ok(V::Null),
             other => Err(format!(
                 "\"the {} of\" needs an object, found {}",
                 words(name),
@@ -450,7 +449,12 @@ impl<'a> Run<'a> {
                 }
             }
             Term::First { list } => match self.eval(list, scope)? {
-                V::List(items) => items.into_iter().next().unwrap_or(V::Null),
+                // Never nothing: OCL's `first()` of an empty sequence is
+                // invalid, and qed has no invalid value.
+                V::List(items) => items
+                    .into_iter()
+                    .next()
+                    .ok_or("\"the first of\" an empty list")?,
                 other => {
                     return Err(format!(
                         "\"the first of\" needs a list, found {}",

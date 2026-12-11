@@ -23,6 +23,7 @@
 - [WebAssembly components](guide/wasm.md)
 - [Target models](guide/targets.md)
 - [Model transformations](guide/transformations.md)
+- [qed and OCL](guide/ocl.md)
 - [Existing code](guide/existing-code.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
