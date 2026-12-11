@@ -98,13 +98,21 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     // The gate: a refusal is a finding about the source.
     let gate = crate::check(&model_path, Format::Text, &[]);
     if gate.is_err() {
-        report.push_str("## Gate\n\nThe model does not pass the gate: each problem above is a finding about the C (for example, an effect that can leave the range of its C type wraps in the C, and the model cannot). Fix the C, or state the behaviour in the model, then translate again.\n");
+        let _ = write!(
+            report,
+            "## Gate\n\nThe model does not pass the gate: each problem above is a finding about the C. An effect that can leave the range of its C type (`R.EffectRange`) does what the C language model says ({}), and the model cannot. Fix the C, or state the behaviour in the model, then translate again.\n",
+            qed_translate::c_overflow()
+        );
         std::fs::write(out.join("report.md"), &report)?;
         return Err("the lifted model does not pass the gate: nothing is generated (see the problems above)".into());
     }
     report.push_str("## Gate\n\nThe model passes the Lean gate.\n\n## Assumptions\n\nWhat the C leaves open, proposed from evidence and checked by the gate and by conformance on the C:\n\n");
     for a in &lifted.binding.assumptions {
-        let _ = writeln!(report, "- `{}`: {} ({})", a.element, a.says, a.evidence);
+        let _ = writeln!(
+            report,
+            "- `{}`: {}; evidence: {}",
+            a.element, a.says, a.evidence
+        );
     }
     if lifted.binding.assumptions.is_empty() {
         report.push_str("- none\n");

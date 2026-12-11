@@ -3,6 +3,18 @@ Target Rust, version 1.
 > own code (`self`). Events return `Result<(), Refusal>`: the statuses are the
 > variants of `Refusal`.
 
+Language:
+  - typing is static
+  - absent values have optional types
+    > `Option<T>`; there is no null.
+  - unsigned overflow traps
+    > A panic with debug assertions; release builds wrap unless
+    > `overflow-checks` is set. The generated code checks ranges first.
+  - signed overflow traps
+    > As unsigned overflow.
+  - errors are result types
+    > `Result<T, E>`; events return `Result<(), Refusal>`.
+
 Integers are stored in the first type that holds their range:
   - "u8": unsigned 8 bits, from 0 to 255
   - "u16": unsigned 16 bits, from 0 to 65535

@@ -25,6 +25,14 @@ right, once for every model.
 Target Rust, version 1.
 > Rust 2024.
 
+Language:
+  - typing is static
+  - absent values have optional types
+  - unsigned overflow traps
+    > A panic with debug assertions; release builds wrap unless
+    > `overflow-checks` is set.
+  - errors are result types
+
 Integers are stored in the first type that holds their range:
   - "u8": unsigned 8 bits, from 0 to 255
   - "u16": unsigned 16 bits, from 0 to 65535
@@ -50,9 +58,27 @@ Refused:
     > has a range that does not fit 32-bit integers, in which calculations are made
 ```
 
+- **Language** facts (step 20b): what decides how code in the language is
+  lifted into a model and written from one. Each fact is one sentence, with
+  its evidence as a description:
+  - typing: `typing is static`, `typing is dynamic`;
+  - absent values: `no value is absent`, `pointers may be null`,
+    `absent values have optional types`, `any value may be null`;
+  - integer overflow, for unsigned and for signed integers:
+    `unsigned overflow wraps`, `… is undefined`, `… traps`, `… saturates`,
+    `… cannot happen`;
+  - errors: `errors are status codes`, `… result types`, `… exceptions`,
+    `… panics`.
+
+  The C lifter reads them (`qed translate`): its report says what C does
+  where a lifted effect can leave its type (`unsigned overflow wraps; signed
+  overflow is undefined`).
 - **Storage.** An integer is stored in the first listed type that holds its
   range. Hardware writes `Integers are stored in registers exactly as wide as
   their range.` instead, and Lean `Integers are stored as unbounded integers.`
+  A type may list its other spellings in code: `"int32_t": signed 32 bits,
+  from negative 2147483648 to 2147483647, also written "int", "signed",
+  "signed int"`. Generators write the first name; lifters read them all.
 - **Reserved words**, and how a name that is one is escaped: with a prefix
   (`r#type` in Rust, `%flags` in WIT), a suffix (`int_` in C), or both
   (`«class»` in Lean: written with the prefix "«" and the suffix "»").
@@ -111,6 +137,9 @@ grammar.
 | `T.Outcomes` | a target with statuses has exactly one for out of range, not allowed, refused and rule broken; the others at most one |
 | `T.Refuses` | a fixed-width target refuses integers without a range and ranges wider than 32 bits; no construct is refused twice |
 | `T.Emulation` | a rewrite is stated once, and what it needs holds: a target that unrolls lists refuses lists without a maximum and accepts lists with one |
+| `T.Fact` | each language fact states one thing, and nothing is stated twice |
+| `T.Overflow` | overflow `cannot happen` exactly when integers are stored as unbounded integers |
+| `T.Spelling` | another spelling of a type names that type only: type names and spellings are all distinct |
 
 Two theorems state what cartridges rely on. For a target that passes the gate:
 
@@ -121,6 +150,9 @@ Two theorems state what cartridges rely on. For a target that passes the gate:
   never meets a range without a type.
 
 The cartridges use the same first-match rule (`qed_cartridge_api::targets::choose`).
+For lifters, `lookup_sound`: the type a name in code stands for (its name
+or a spelling) is one of the target's types, and its range is what its bits
+hold; with `T.Spelling`, no name stands for two types.
 
 ## The bounded view
 

@@ -68,5 +68,33 @@
     "message": "\"lists unrolled\" is stated more than once, or what it needs does not hold (lists unrolled: lists with a maximum are not refused, lists without one are; quantifiers as loops: lists without a maximum are refused)",
     "rule": "T.Emulation",
     "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "write one fact per line under \"Language:\"",
+    "message": "a language fact states 2 things (typing, errors): each states one",
+    "rule": "T.Fact",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "keep one fact about it",
+    "message": "the unsigned overflow is stated more than once",
+    "rule": "T.Fact",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "say what the language does then: wraps, is undefined, traps or saturates",
+    "message": "integers have a fixed width, so a calculation can leave its type: overflow can happen",
+    "rule": "T.Overflow",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken.short",
+    "hint": "keep each name, and each other spelling, on one type",
+    "message": "short names more than one type, or one type twice",
+    "rule": "T.Spelling",
+    "severity": "Error"
   }
 ]

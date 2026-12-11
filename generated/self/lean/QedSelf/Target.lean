@@ -128,6 +128,96 @@ instance : FromJson Rewrite where
     | .str "QuantifiersAsLoops" => .ok .QuantifiersAsLoops
     | _ => .error "expected a Rewrite"
 
+/-- Whether the language checks the types of values before the program runs. -/
+inductive Typing where
+  | Static
+  | Dynamic
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Typing where
+  toJson
+    | .Static => .str "Static"
+    | .Dynamic => .str "Dynamic"
+
+instance : FromJson Typing where
+  fromJson?
+    | .str "Static" => .ok .Static
+    | .str "Dynamic" => .ok .Dynamic
+    | _ => .error "expected a Typing"
+
+/-- How the language says that a value is absent: never, by a null pointer,
+  by an optional type, or by a null that any value may be. -/
+inductive Absence where
+  | NoAbsence
+  | NullPointers
+  | OptionalTypes
+  | NullEverywhere
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Absence where
+  toJson
+    | .NoAbsence => .str "NoAbsence"
+    | .NullPointers => .str "NullPointers"
+    | .OptionalTypes => .str "OptionalTypes"
+    | .NullEverywhere => .str "NullEverywhere"
+
+instance : FromJson Absence where
+  fromJson?
+    | .str "NoAbsence" => .ok .NoAbsence
+    | .str "NullPointers" => .ok .NullPointers
+    | .str "OptionalTypes" => .ok .OptionalTypes
+    | .str "NullEverywhere" => .ok .NullEverywhere
+    | _ => .error "expected a Absence"
+
+/-- What happens when a calculation leaves the range of its integer type. -/
+inductive Overflow where
+  | Wraps
+  | Undefined
+  | Traps
+  | Saturates
+  | Impossible
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Overflow where
+  toJson
+    | .Wraps => .str "Wraps"
+    | .Undefined => .str "Undefined"
+    | .Traps => .str "Traps"
+    | .Saturates => .str "Saturates"
+    | .Impossible => .str "Impossible"
+
+instance : FromJson Overflow where
+  fromJson?
+    | .str "Wraps" => .ok .Wraps
+    | .str "Undefined" => .ok .Undefined
+    | .str "Traps" => .ok .Traps
+    | .str "Saturates" => .ok .Saturates
+    | .str "Impossible" => .ok .Impossible
+    | _ => .error "expected a Overflow"
+
+/-- How the language reports that an operation failed. -/
+inductive ErrorStyle where
+  | StatusCodes
+  | ResultTypes
+  | Exceptions
+  | Panics
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson ErrorStyle where
+  toJson
+    | .StatusCodes => .str "StatusCodes"
+    | .ResultTypes => .str "ResultTypes"
+    | .Exceptions => .str "Exceptions"
+    | .Panics => .str "Panics"
+
+instance : FromJson ErrorStyle where
+  fromJson?
+    | .str "StatusCodes" => .ok .StatusCodes
+    | .str "ResultTypes" => .ok .ResultTypes
+    | .str "Exceptions" => .ok .Exceptions
+    | .str "Panics" => .ok .Panics
+    | _ => .error "expected a ErrorStyle"
+
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where
   name : String
@@ -135,6 +225,9 @@ structure StorageType where
   bits : Int
   min : Int
   max : Int
+  /-- Other names of the same type in code (`"int"` for `"int32_t"`): the
+    lifters read them. The first name is the one generators write. -/
+  spellings : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson StorageType where
@@ -143,7 +236,8 @@ instance : ToJson StorageType where
     ("signed", toJson x.signed),
     ("bits", toJson x.bits),
     ("min", toJson x.min),
-    ("max", toJson x.max)]
+    ("max", toJson x.max),
+    ("spellings", (Json.ofArray toJson) x.spellings)]
 
 instance : FromJson StorageType where
   fromJson? j := do
@@ -152,7 +246,8 @@ instance : FromJson StorageType where
       signed := (← j.getWith fromJson? "signed"),
       bits := (← j.getWith fromJson? "bits"),
       min := (← j.getWith fromJson? "min"),
-      max := (← j.getWith fromJson? "max") }
+      max := (← j.getWith fromJson? "max"),
+      spellings := (← j.getWith (Json.toArray fromJson?) "spellings") }
 
 /-- One result of an event. -/
 structure Status where
@@ -209,6 +304,36 @@ instance : FromJson Emulation where
       rewrite := (← j.getWith fromJson? "rewrite"),
       reason := (← j.getWith fromJson? "reason") }
 
+/-- One fact of a language that decides how code in it is lifted into a model
+  and written from one (step 20b), with the evidence for it. -/
+structure LanguageFact where
+  typing : Option Typing
+  absence : Option Absence
+  unsignedOverflow : Option Overflow
+  signedOverflow : Option Overflow
+  errors : Option ErrorStyle
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson LanguageFact where
+  toJson x := .obj #[
+    ("typing", (Json.ofOption toJson) x.typing),
+    ("absence", (Json.ofOption toJson) x.absence),
+    ("unsignedOverflow", (Json.ofOption toJson) x.unsignedOverflow),
+    ("signedOverflow", (Json.ofOption toJson) x.signedOverflow),
+    ("errors", (Json.ofOption toJson) x.errors),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson LanguageFact where
+  fromJson? j := do
+    return {
+      typing := (← j.getWith (Json.toOption fromJson?) "typing"),
+      absence := (← j.getWith (Json.toOption fromJson?) "absence"),
+      unsignedOverflow := (← j.getWith (Json.toOption fromJson?) "unsignedOverflow"),
+      signedOverflow := (← j.getWith (Json.toOption fromJson?) "signedOverflow"),
+      errors := (← j.getWith (Json.toOption fromJson?) "errors"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 /-- The conventions of one target language. -/
 structure Target where
   name : String
@@ -233,6 +358,10 @@ structure Target where
   /-- The rewrites applied to every procedure, rule and query before
     printing, in order. -/
   emulations : Array Emulation
+  /-- The language's facts (`Language:`): typing, absent values, integer
+    overflow, errors. Each fact sets one of its attributes; each
+    attribute is set at most once. -/
+  facts : Array LanguageFact
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Target where
@@ -247,7 +376,8 @@ instance : ToJson Target where
     ("statuses", (Json.ofArray toJson) x.statuses),
     ("refuses", (Json.ofArray toJson) x.refuses),
     ("description", (Json.ofOption toJson) x.description),
-    ("emulations", (Json.ofArray toJson) x.emulations)]
+    ("emulations", (Json.ofArray toJson) x.emulations),
+    ("facts", (Json.ofArray toJson) x.facts)]
 
 instance : FromJson Target where
   fromJson? j := do
@@ -262,6 +392,7 @@ instance : FromJson Target where
       statuses := (← j.getWith (Json.toArray fromJson?) "statuses"),
       refuses := (← j.getWith (Json.toArray fromJson?) "refuses"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      emulations := (← j.getWith (Json.toArray fromJson?) "emulations") }
+      emulations := (← j.getWith (Json.toArray fromJson?) "emulations"),
+      facts := (← j.getWith (Json.toArray fromJson?) "facts") }
 
 end Qed.Target

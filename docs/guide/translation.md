@@ -29,7 +29,8 @@ It runs five steps:
    field of each attribute.
 2. **Gate.** The Lean gate checks the model. A refusal here is a finding
    about the C. For example, an effect that can leave the range of its C
-   type wraps in the C, and the model cannot.
+   type does what the C language model says (`unsigned overflow wraps;
+   signed overflow is undefined`), and the model cannot.
 3. **Conformance on the source.** The tests derived from the model run on
    the C itself, through the binding (`qed conform DIR --model MODEL
    --binding BINDING.json`). This checks the lift: a lifter that misread
@@ -78,9 +79,9 @@ Model Charger, version 1.
 
 A Charger has:
   - level: integer from 0 to 255, initially 0
-    > Assumed: the range of uint8_t, the C type of the field level.
+    > Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field level.
   - faults: integer from 0 to 255, initially 0
-    > Assumed: the range of uint8_t, the C type of the field faults.
+    > Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field faults.
   - cooling: boolean, initially false
 
 State machine Behaviour for a Charger:
@@ -105,7 +106,10 @@ a value from evidence and marks it as an **assumption**, in the model (a
 `>` line) and in the binding:
 
 - **Ranges.** The range of an integer field or parameter is that of its C
-  type (`uint8_t`: 0 to 255). Narrow it in the model if the code means less.
+  type (`uint8_t`: 0 to 255). C's types, and their other spellings
+  (`unsigned char`, `int`), come from the C language model
+  (`model/targets/c.tuml`), which the target gate checks; `int` is taken
+  as 32 bits there. Narrow the range in the model if the code means less.
 - **Initial values.** A field the starting function does not set starts at
   zero.
 

@@ -2,6 +2,17 @@ Target SystemVerilog, version 1.
 > SystemVerilog-2012, synthesisable subset (`verilog` cartridge). One event
 > per clock cycle; the status output gives its result.
 
+Language:
+  - typing is static
+  - no value is absent
+    > Every register holds a value after reset.
+  - unsigned overflow wraps
+    > IEEE 1800-2017 11.6: a result is truncated to the width of its target.
+  - signed overflow wraps
+    > Truncated as unsigned values are.
+  - errors are status codes
+    > The status output gives the result of each event.
+
 Integers are stored in registers exactly as wide as their range.
 
 Reserved words, written with the suffix "_":

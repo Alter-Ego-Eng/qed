@@ -4,9 +4,9 @@ Model Charger, version 1.
 
 A Charger has:
   - level: integer from 0 to 255, initially 0
-    > Assumed: the range of uint8_t, the C type of the field level.
+    > Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field level.
   - faults: integer from 0 to 255, initially 0
-    > Assumed: the range of uint8_t, the C type of the field faults.
+    > Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field faults.
   - cooling: boolean, initially false
 
 State machine Behaviour for a Charger:

@@ -3,6 +3,17 @@ Target Lean, version 1.
 > gates. The reserved words were found by compiling each candidate as a
 > structure field with the project's Lean toolchain.
 
+Language:
+  - typing is static
+  - absent values have optional types
+    > `Option α`.
+  - unsigned overflow cannot happen
+    > `Nat` is unbounded (its subtraction stops at 0).
+  - signed overflow cannot happen
+    > `Int` is unbounded.
+  - errors are result types
+    > `Except ε α`; the gates return lists of diagnostics.
+
 Integers are stored as unbounded integers.
 
 Reserved words, written with the prefix "«" and the suffix "»":

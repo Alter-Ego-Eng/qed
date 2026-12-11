@@ -53,6 +53,42 @@ pub enum Rewrite {
     QuantifiersAsLoops,
 }
 
+/// Whether the language checks the types of values before the program runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Typing {
+    Static,
+    Dynamic,
+}
+
+/// How the language says that a value is absent: never, by a null pointer,
+/// by an optional type, or by a null that any value may be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Absence {
+    NoAbsence,
+    NullPointers,
+    OptionalTypes,
+    NullEverywhere,
+}
+
+/// What happens when a calculation leaves the range of its integer type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Overflow {
+    Wraps,
+    Undefined,
+    Traps,
+    Saturates,
+    Impossible,
+}
+
+/// How the language reports that an operation failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ErrorStyle {
+    StatusCodes,
+    ResultTypes,
+    Exceptions,
+    Panics,
+}
+
 /// The conventions of one target language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -79,6 +115,10 @@ pub struct Target {
     /// The rewrites applied to every procedure, rule and query before
     /// printing, in order.
     pub emulations: Vec<Emulation>,
+    /// The language's facts (`Language:`): typing, absent values, integer
+    /// overflow, errors. Each fact sets one of its attributes; each
+    /// attribute is set at most once.
+    pub facts: Vec<LanguageFact>,
 }
 
 /// A fixed-width integer type, and the range it holds.
@@ -90,6 +130,9 @@ pub struct StorageType {
     pub bits: i64,
     pub min: i64,
     pub max: i64,
+    /// Other names of the same type in code (`"int"` for `"int32_t"`): the
+    /// lifters read them. The first name is the one generators write.
+    pub spellings: Vec<String>,
 }
 
 /// One result of an event.
@@ -116,4 +159,17 @@ pub struct Refusal {
 pub struct Emulation {
     pub rewrite: Rewrite,
     pub reason: String,
+}
+
+/// One fact of a language that decides how code in it is lifted into a model
+/// and written from one (step 20b), with the evidence for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LanguageFact {
+    pub typing: Option<Typing>,
+    pub absence: Option<Absence>,
+    pub unsigned_overflow: Option<Overflow>,
+    pub signed_overflow: Option<Overflow>,
+    pub errors: Option<ErrorStyle>,
+    pub description: Option<String>,
 }

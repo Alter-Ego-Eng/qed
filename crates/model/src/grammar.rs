@@ -266,6 +266,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 r("NUMBER"),
                 lit("."),
                 d(),
+                opt(r("language")),
                 r("storage"),
                 opt(r("reserved")),
                 opt(r("statuses")),
@@ -301,7 +302,27 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 r("bound"),
                 lit("to"),
                 r("bound"),
+                opt(seq(vec![
+                    phrase(", also written"),
+                    r("STRING"),
+                    star(seq(vec![lit(","), r("STRING")])),
+                ])),
             ]),
+        ),
+        (
+            "language",
+            seq(vec![
+                lit("Language"),
+                lit(":"),
+                plus(seq(vec![lit("-"), r("fact"), d()])),
+            ]),
+        ),
+        (
+            "fact",
+            alt(crate::tuml::target::facts()
+                .iter()
+                .map(|(_, w)| phrase(w))
+                .collect()),
         ),
         (
             "reserved",

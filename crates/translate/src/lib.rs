@@ -24,9 +24,11 @@ pub mod c;
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::LazyLock;
 
 use c::{Ex, Func, St, Unit};
 use qed_model::binding::{Assumption, Binding, EventBinding, FieldBinding, Results, StateBinding};
+use qed_model::target::{StorageType, Target};
 
 /// A refusal, at a line of a file of the C.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,27 +67,57 @@ enum Kind {
     Bool,
 }
 
-/// The range of a C integer type; `None` for other types.
-fn int_range(ty: &str) -> Option<(i64, i64)> {
-    Some(match ty {
-        "int8_t" | "signed char" => (-128, 127),
-        "uint8_t" | "unsigned char" => (0, 255),
-        "int16_t" | "short" | "short int" | "signed short" => (-32768, 32767),
-        "uint16_t" | "unsigned short" | "unsigned short int" => (0, 65535),
-        "int32_t" | "int" | "signed" | "signed int" => (-2_147_483_648, 2_147_483_647),
-        _ => return None,
-    })
+/// The C language model (`model/targets/c.tuml`, step 20b): C's integer
+/// types, their other spellings (`int` for `int32_t`) and what overflow does.
+/// The Lean target gate checks it; the C cartridge reads the same model.
+static C: LazyLock<Target> = LazyLock::new(|| {
+    qed_model::tuml::target::parse(include_str!("../../../model/targets/c.tuml"))
+        .unwrap_or_else(|e| panic!("model/targets/c.tuml: {e}"))
+});
+
+/// The C language model.
+pub fn c_language() -> &'static Target {
+    &C
 }
 
-const WIDE: [&str; 7] = [
-    "uint32_t",
-    "unsigned",
-    "unsigned int",
-    "long",
-    "unsigned long",
-    "int64_t",
-    "uint64_t",
-];
+/// The C integer type a name in code stands for: its name or another
+/// spelling (the Lean gate's `lookup`, proved sound by `lookup_sound`).
+fn c_type(ty: &str) -> Option<&'static StorageType> {
+    C.types
+        .iter()
+        .find(|t| t.name == ty || t.spellings.iter().any(|s| s == ty))
+}
+
+/// Whether a C type's range fits the 32 signed bits a model calculates in.
+fn fits(t: &StorageType) -> bool {
+    t.min >= i64::from(i32::MIN) && t.max <= i64::from(i32::MAX)
+}
+
+/// How the C language model describes a type: `uint8_t (unsigned 8 bits in
+/// the C language model)`.
+fn described(ty: &str, t: &StorageType) -> String {
+    let sign = if t.signed { "signed" } else { "unsigned" };
+    if ty == t.name {
+        format!("{ty} ({sign} {} bits in the C language model)", t.bits)
+    } else {
+        format!(
+            "{ty} (read as {}, {sign} {} bits, in the C language model)",
+            t.name, t.bits
+        )
+    }
+}
+
+/// What C does when a calculation leaves its type, from the language
+/// model's facts: `unsigned overflow wraps; signed overflow is undefined`.
+pub fn c_overflow() -> String {
+    let words: Vec<String> = C
+        .facts
+        .iter()
+        .filter(|f| f.unsigned_overflow.is_some() || f.signed_overflow.is_some())
+        .map(qed_model::tuml::target::fact_words)
+        .collect();
+    words.join("; ")
+}
 
 /// Words reserved by the language: a name made of one of them could not be
 /// referred to.
@@ -640,15 +672,16 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
         }
         let kind = if matches!(f.ty.as_str(), "bool" | "_Bool") {
             Kind::Bool
-        } else if let Some((a, b)) = int_range(&f.ty) {
-            Kind::Int(a, b)
-        } else if WIDE.contains(&f.ty.as_str()) {
+        } else if let Some(t) = c_type(&f.ty).filter(|t| fits(t)) {
+            Kind::Int(t.min, t.max)
+        } else if let Some(t) = c_type(&f.ty) {
             return Err(refuse_at(
                 sfile,
                 f.line,
                 format!(
                     "the field {} is a {}: a fixed-size model stores integers within 32 signed bits; give it a narrower type or a range",
-                    f.name, f.ty
+                    f.name,
+                    described(&f.ty, t)
                 ),
             ));
         } else if enum_of(&f.ty).is_some() {
@@ -789,7 +822,8 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     v,
                     Some(format!(
                         "the range of {}, the C type of the field {}",
-                        f.ty, f.name
+                        c_type(&f.ty).map_or_else(|| f.ty.clone(), |t| described(&f.ty, t)),
+                        f.name
                     )),
                 )
             }
@@ -863,8 +897,8 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 ));
             } else if matches!(p.ty.as_str(), "bool" | "_Bool") {
                 Kind::Bool
-            } else if let Some((a, b)) = int_range(&p.ty) {
-                Kind::Int(a, b)
+            } else if let Some(t) = c_type(&p.ty).filter(|t| fits(t)) {
+                Kind::Int(t.min, t.max)
             } else {
                 return Err(refuse_at(
                     file,
@@ -903,10 +937,18 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                         assumptions.push(Assumption {
                             element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
                             says: format!("from {a} to {b}"),
-                            evidence: format!(
-                                "the range of the C type of the parameter {pc} of {}",
-                                f.name
-                            ),
+                            evidence: {
+                                let ty = f
+                                    .params
+                                    .iter()
+                                    .find(|x| x.name == *pc)
+                                    .map_or_else(String::new, |x| x.ty.clone());
+                                format!(
+                                    "the range of {}, the C type of the parameter {pc} of {}",
+                                    c_type(&ty).map_or_else(|| ty.clone(), |t| described(&ty, t)),
+                                    f.name
+                                )
+                            },
                         });
                         format!(
                             "integer from {} to {b}",
@@ -1202,6 +1244,52 @@ mod tests {
             l.model
         );
         assert_eq!(l.binding.results, Results::Nothing);
+    }
+
+    #[test]
+    fn c_types_come_from_the_c_language_model() {
+        let with = |ty: &str| {
+            format!(
+                "typedef enum {{ S_A }} s_t;\ntypedef struct {{ s_t state; {ty} x; }} o_t;\n\
+                 void o_init(o_t *o) {{ o->state = S_A; o->x = 0; }}\n\
+                 void o_go(o_t *o) {{ switch (o->state) {{ case S_A: if (o->x < 9) {{ o->x = o->x + 1; }} break; }} }}\n"
+            )
+        };
+        let lifted = |ty: &str| {
+            lift(&[File {
+                name: "o.c",
+                text: &with(ty),
+            }])
+        };
+        // Another spelling of a type, as the C language model lists it.
+        let l = lifted("unsigned char").unwrap();
+        assert!(
+            l.model.contains("- x: integer from 0 to 255"),
+            "{}",
+            l.model
+        );
+        assert_eq!(
+            l.binding.assumptions[0].evidence,
+            "the range of unsigned char (read as uint8_t, unsigned 8 bits, in the C language model), the C type of the field x"
+        );
+        // A type wider than a model calculates in.
+        let e = lifted("unsigned int").unwrap_err();
+        assert!(
+            e.message.contains(
+                "unsigned int (read as uint32_t, unsigned 32 bits, in the C language model)"
+            ),
+            "{e}"
+        );
+        // A type the language model does not list.
+        assert!(lifted("long").is_err());
+    }
+
+    #[test]
+    fn overflow_facts_come_from_the_c_language_model() {
+        assert_eq!(
+            c_overflow(),
+            "unsigned overflow wraps; signed overflow is undefined"
+        );
     }
 
     #[test]

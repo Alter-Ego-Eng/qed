@@ -5,8 +5,13 @@
 //! Target C, version 1.
 //! > C11 for microcontrollers.
 //!
+//! Language:
+//!   - typing is static
+//!   - unsigned overflow wraps
+//!     > C11 6.2.5: unsigned arithmetic is modulo 2^N.
+//!
 //! Integers are stored in the first type that holds their range:
-//!   - "uint8_t": unsigned 8 bits, from 0 to 255
+//!   - "uint8_t": unsigned 8 bits, from 0 to 255, also written "unsigned char"
 //!   - "int8_t": signed 8 bits, from negative 128 to 127
 //!
 //! Reserved words, written with the suffix "_":
@@ -35,7 +40,8 @@
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
 use crate::target::{
-    Construct, Emulation, Outcome, Refusal, Rewrite, Status, Storage, StorageType, Target,
+    Absence, Construct, Emulation, ErrorStyle, LanguageFact, Outcome, Overflow, Refusal, Rewrite,
+    Status, Storage, StorageType, Target, Typing,
 };
 
 /// Parse a target model.
@@ -188,6 +194,28 @@ impl Parser {
         self.tok(Tok::Period, "\".\"")?;
         let description = self.description();
 
+        let mut facts: Vec<LanguageFact> = Vec::new();
+        if self.is_word("Language") {
+            self.next();
+            self.tok(Tok::Colon, "\":\"")?;
+            while *self.peek() == Tok::Dash {
+                self.next();
+                let pos = self.pos();
+                let mut fact = self.fact()?;
+                if facts.iter().any(|f| fact_key(f) == fact_key(&fact)) {
+                    return Err(Error::at(
+                        pos,
+                        format!("the {} is stated twice", fact_key(&fact)),
+                    ));
+                }
+                fact.description = self.description();
+                facts.push(fact);
+            }
+            if facts.is_empty() {
+                return self.fail("a fact (\"- typing is static\")");
+            }
+        }
+
         self.words("Integers are stored")?;
         let (storage, types) = if self.is_word("as") {
             self.words("as unbounded integers")?;
@@ -313,7 +341,34 @@ impl Parser {
             refuses,
             description,
             emulations,
+            facts,
         })
+    }
+
+    /// A language fact, as one of the sentences of `facts()`: `unsigned
+    /// overflow wraps`. No sentence is the start of another, so the fact ends
+    /// at the first word that completes one.
+    fn fact(&mut self) -> Result<LanguageFact, Error> {
+        let pos = self.pos();
+        let all = facts();
+        let mut words: Vec<String> = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            self.next();
+            words.push(w);
+            let text = words.join(" ");
+            if let Some((f, _)) = all.iter().find(|(_, s)| *s == text) {
+                return Ok(f.clone());
+            }
+        }
+        let text = words.join(" ");
+        let sentences: Vec<&str> = all.iter().map(|(_, w)| w.as_str()).collect();
+        Err(Error::at(
+            pos,
+            format!(
+                "expected a fact ({}), found \"{text}\"",
+                sentences.join("; ")
+            ),
+        ))
     }
 
     /// The meaning of a status, in words: `out of range`.
@@ -411,12 +466,23 @@ impl Parser {
         let min = self.int()?;
         self.word("to")?;
         let max = self.int()?;
+        let mut spellings = Vec::new();
+        if *self.peek() == Tok::Comma {
+            self.next();
+            self.words("also written")?;
+            spellings.push(self.quoted()?);
+            while *self.peek() == Tok::Comma {
+                self.next();
+                spellings.push(self.quoted()?);
+            }
+        }
         Ok(StorageType {
             name,
             signed,
             bits,
             min,
             max,
+            spellings,
         })
     }
 }
@@ -430,6 +496,126 @@ const OUTCOMES: [(Outcome, &str); 6] = [
     (Outcome::Refused, "refused"),
     (Outcome::RuleBroken, "rule broken"),
 ];
+
+const TYPINGS: [(Typing, &str); 2] = [(Typing::Static, "static"), (Typing::Dynamic, "dynamic")];
+
+const ABSENCES: [(Absence, &str); 4] = [
+    (Absence::NoAbsence, "no value is absent"),
+    (Absence::NullPointers, "pointers may be null"),
+    (Absence::OptionalTypes, "absent values have optional types"),
+    (Absence::NullEverywhere, "any value may be null"),
+];
+
+const OVERFLOWS: [(Overflow, &str); 5] = [
+    (Overflow::Wraps, "wraps"),
+    (Overflow::Undefined, "is undefined"),
+    (Overflow::Traps, "traps"),
+    (Overflow::Saturates, "saturates"),
+    (Overflow::Impossible, "cannot happen"),
+];
+
+const ERRORS: [(ErrorStyle, &str); 4] = [
+    (ErrorStyle::StatusCodes, "status codes"),
+    (ErrorStyle::ResultTypes, "result types"),
+    (ErrorStyle::Exceptions, "exceptions"),
+    (ErrorStyle::Panics, "panics"),
+];
+
+/// Every language fact, with its sentence, in canonical order.
+pub fn facts() -> Vec<(LanguageFact, String)> {
+    let none = LanguageFact {
+        typing: None,
+        absence: None,
+        unsigned_overflow: None,
+        signed_overflow: None,
+        errors: None,
+        description: None,
+    };
+    let mut all = Vec::new();
+    for (t, w) in TYPINGS {
+        all.push((
+            LanguageFact {
+                typing: Some(t),
+                ..none.clone()
+            },
+            format!("typing is {w}"),
+        ));
+    }
+    for (a, w) in ABSENCES {
+        all.push((
+            LanguageFact {
+                absence: Some(a),
+                ..none.clone()
+            },
+            w.to_string(),
+        ));
+    }
+    for (o, w) in OVERFLOWS {
+        all.push((
+            LanguageFact {
+                unsigned_overflow: Some(o.clone()),
+                ..none.clone()
+            },
+            format!("unsigned overflow {w}"),
+        ));
+    }
+    for (o, w) in OVERFLOWS {
+        all.push((
+            LanguageFact {
+                signed_overflow: Some(o),
+                ..none.clone()
+            },
+            format!("signed overflow {w}"),
+        ));
+    }
+    for (e, w) in ERRORS {
+        all.push((
+            LanguageFact {
+                errors: Some(e),
+                ..none.clone()
+            },
+            format!("errors are {w}"),
+        ));
+    }
+    all
+}
+
+/// What a fact is about (`typing`, `unsigned overflow`); `none` when it sets
+/// nothing.
+pub fn fact_key(f: &LanguageFact) -> &'static str {
+    match f {
+        LanguageFact {
+            typing: Some(_), ..
+        } => "typing",
+        LanguageFact {
+            absence: Some(_), ..
+        } => "absence",
+        LanguageFact {
+            unsigned_overflow: Some(_),
+            ..
+        } => "unsigned overflow",
+        LanguageFact {
+            signed_overflow: Some(_),
+            ..
+        } => "signed overflow",
+        LanguageFact {
+            errors: Some(_), ..
+        } => "errors",
+        _ => "none",
+    }
+}
+
+/// A fact's sentence, as target models write it.
+pub fn fact_words(f: &LanguageFact) -> String {
+    let bare = LanguageFact {
+        description: None,
+        ..f.clone()
+    };
+    facts()
+        .into_iter()
+        .find(|(x, _)| *x == bare)
+        .map_or_else(String::new, |(_, w)| w)
+}
 
 /// The constructs a target may refuse, in words.
 const CONSTRUCTS: [(Construct, &str); 13] = [
@@ -508,6 +694,16 @@ pub fn print(t: &Target) -> String {
         s.push_str(&description(d, ""));
     }
     s.push('\n');
+    if !t.facts.is_empty() {
+        s.push_str("Language:\n");
+        for f in &t.facts {
+            s.push_str(&format!("  - {}\n", fact_words(f)));
+            if let Some(d) = &f.description {
+                s.push_str(&description(d, "    "));
+            }
+        }
+        s.push('\n');
+    }
     match t.storage {
         Storage::Unbounded => {
             s.push_str("Integers are stored as unbounded integers.\n");
@@ -518,8 +714,14 @@ pub fn print(t: &Target) -> String {
         Storage::FirstType => {
             s.push_str("Integers are stored in the first type that holds their range:\n");
             for ty in &t.types {
+                let also = if ty.spellings.is_empty() {
+                    String::new()
+                } else {
+                    let names: Vec<String> = ty.spellings.iter().map(|w| quote(w)).collect();
+                    format!(", also written {}", names.join(", "))
+                };
                 s.push_str(&format!(
-                    "  - {}: {} {} bits, from {} to {}\n",
+                    "  - {}: {} {} bits, from {} to {}{also}\n",
                     quote(&ty.name),
                     if ty.signed { "signed" } else { "unsigned" },
                     ty.bits,
@@ -595,6 +797,25 @@ mod tests {
         assert_eq!(t.reserved, ["auto", "break"]);
         assert_eq!(print(&t), C);
         assert!(is_target(C));
+    }
+
+    #[test]
+    fn language_facts_and_spellings() {
+        let text = "Target C, version 1.\n\nLanguage:\n  - typing is static\n  - pointers may be null\n  - unsigned overflow wraps\n    > C11 6.2.5.\n  - signed overflow is undefined\n  - errors are status codes\n\nIntegers are stored in the first type that holds their range:\n  - \"int32_t\": signed 32 bits, from negative 2147483648 to 2147483647, also written \"int\", \"signed\"\n";
+        let t = parse(text).unwrap();
+        assert_eq!(t.facts.len(), 5);
+        assert_eq!(t.facts[2].unsigned_overflow, Some(Overflow::Wraps));
+        assert_eq!(t.facts[2].description.as_deref(), Some("C11 6.2.5."));
+        assert_eq!(t.types[0].spellings, ["int", "signed"]);
+        assert_eq!(print(&t), text);
+        let twice = text.replace("errors are status codes", "unsigned overflow traps");
+        let e = parse(&twice).unwrap_err();
+        assert!(
+            e.message.contains("the unsigned overflow is stated twice"),
+            "{e}"
+        );
+        let e = parse(&text.replace("typing is static", "typing is strong")).unwrap_err();
+        assert!(e.message.contains("expected a fact"), "{e}");
     }
 
     #[test]

@@ -1,5 +1,15 @@
 {
   "$defs": {
+    "Absence": {
+      "description": "How the language says that a value is absent: never, by a null pointer,\nby an optional type, or by a null that any value may be.",
+      "enum": [
+        "NoAbsence",
+        "NullPointers",
+        "OptionalTypes",
+        "NullEverywhere"
+      ],
+      "type": "string"
+    },
     "Construct": {
       "description": "A construct of a model that a fixed-size target may be unable to store.",
       "enum": [
@@ -36,6 +46,79 @@
       ],
       "type": "object"
     },
+    "ErrorStyle": {
+      "description": "How the language reports that an operation failed.",
+      "enum": [
+        "StatusCodes",
+        "ResultTypes",
+        "Exceptions",
+        "Panics"
+      ],
+      "type": "string"
+    },
+    "LanguageFact": {
+      "additionalProperties": false,
+      "description": "One fact of a language that decides how code in it is lifted into a model\nand written from one (step 20b), with the evidence for it.",
+      "properties": {
+        "absence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Absence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "errors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ErrorStyle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signedOverflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "typing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Typing"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unsignedOverflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overflow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Outcome": {
       "enum": [
         "Ok",
@@ -44,6 +127,17 @@
         "NotAllowed",
         "Refused",
         "RuleBroken"
+      ],
+      "type": "string"
+    },
+    "Overflow": {
+      "description": "What happens when a calculation leaves the range of its integer type.",
+      "enum": [
+        "Wraps",
+        "Undefined",
+        "Traps",
+        "Saturates",
+        "Impossible"
       ],
       "type": "string"
     },
@@ -122,6 +216,13 @@
         },
         "signed": {
           "type": "boolean"
+        },
+        "spellings": {
+          "description": "Other names of the same type in code (`\"int\"` for `\"int32_t\"`): the\nlifters read them. The first name is the one generators write.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -129,9 +230,18 @@
         "signed",
         "bits",
         "min",
-        "max"
+        "max",
+        "spellings"
       ],
       "type": "object"
+    },
+    "Typing": {
+      "description": "Whether the language checks the types of values before the program runs.",
+      "enum": [
+        "Static",
+        "Dynamic"
+      ],
+      "type": "string"
     }
   },
   "$id": "https://qed.dev/schema/target/v1.json",
@@ -165,6 +275,13 @@
         "string",
         "null"
       ]
+    },
+    "facts": {
+      "description": "The language's facts (`Language:`): typing, absent values, integer\noverflow, errors. Each fact sets one of its attributes; each\nattribute is set at most once.",
+      "items": {
+        "$ref": "#/$defs/LanguageFact"
+      },
+      "type": "array"
     },
     "name": {
       "type": "string"
@@ -213,7 +330,8 @@
     "reserved",
     "statuses",
     "refuses",
-    "emulations"
+    "emulations",
+    "facts"
   ],
   "title": "qed target model v1",
   "type": "object"

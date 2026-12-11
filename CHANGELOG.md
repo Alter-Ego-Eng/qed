@@ -37,6 +37,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Language models (step 20b): target models state language facts under
+  `Language:` (typing, absent values, unsigned and signed overflow, errors,
+  each with its evidence) and the other spellings of each type (`"int32_t":
+  …, also written "int", "signed"`). The target gate checks them (`T.Fact`,
+  `T.Overflow`, `T.Spelling`; `lookup_sound` for lifters). `qed translate`
+  reads C's types and overflow from the C language model; its assumptions
+  cite it.
 - Postconditions over changed lists (step 23b): after `add … to the L`,
   `the number of the L` is one more and `the sum of the L` grows by the
   value; after `clear the L`, both are 0. The gate proves them

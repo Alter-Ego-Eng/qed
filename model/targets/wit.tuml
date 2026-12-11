@@ -2,6 +2,14 @@ Target WIT, version 1.
 > The WebAssembly Interface Type language of the component model
 > (`wasm-component` cartridge). Events return `result<_, refusal>`.
 
+Language:
+  - typing is static
+  - absent values have optional types
+    > `option<T>`.
+  - errors are result types
+    > `result<T, E>`; events return `result<_, refusal>`. WIT declares
+    > interfaces only, with no arithmetic: overflow is the implementation's.
+
 Integers are stored in the first type that holds their range:
   - "u8": unsigned 8 bits, from 0 to 255
   - "u16": unsigned 16 bits, from 0 to 65535

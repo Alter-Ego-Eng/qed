@@ -143,6 +143,14 @@ translation is that chain run from code back to the model and forward again.
   run back to back with the source.
 - **20b.** Language models: the facts above in `model/targets/`, checked by
   the target gate, read by the lifters and the cartridges.
+  Done 2026-12-11 for the facts that decide a fixed-size lift: typing,
+  absent values, unsigned and signed overflow, errors (`Language:`), and
+  the other spellings of each type (`also written "int"`). The target gate
+  checks them (`T.Fact`, `T.Overflow`, `T.Spelling`; `lookup_sound`). The
+  C lifter reads C's types and overflow from the C language model instead
+  of its own table. Left for later: values (ownership, aliasing), equality
+  and text, which no lifter reads yet; and a cartridge that reads the
+  facts (the generators already read the types, words and statuses).
 - **20c.** Live-range splitting of reused fields; idiom and emulation
   catalogues.
 - **20d.** Python to Rust: duck typing to static typing, with types from

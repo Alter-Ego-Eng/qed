@@ -8,6 +8,32 @@
   ],
   "escapePrefix": null,
   "escapeSuffix": "_",
+  "facts": [
+    {
+      "absence": null,
+      "description": null,
+      "errors": "StatusCodes",
+      "signedOverflow": null,
+      "typing": "Static",
+      "unsignedOverflow": null
+    },
+    {
+      "absence": null,
+      "description": null,
+      "errors": null,
+      "signedOverflow": null,
+      "typing": null,
+      "unsignedOverflow": "Impossible"
+    },
+    {
+      "absence": null,
+      "description": null,
+      "errors": null,
+      "signedOverflow": null,
+      "typing": null,
+      "unsignedOverflow": "Wraps"
+    }
+  ],
   "name": "Broken",
   "refuses": [
     {
@@ -57,21 +83,26 @@
       "max": 256,
       "min": 0,
       "name": "byte",
-      "signed": false
+      "signed": false,
+      "spellings": [
+        "short"
+      ]
     },
     {
       "bits": 16,
       "max": 32767,
       "min": -32768,
       "name": "short",
-      "signed": true
+      "signed": true,
+      "spellings": []
     },
     {
       "bits": 8,
       "max": 255,
       "min": 0,
       "name": "byte",
-      "signed": false
+      "signed": false,
+      "spellings": []
     }
   ],
   "version": 1

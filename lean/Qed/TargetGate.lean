@@ -241,6 +241,98 @@ def emulationOk (t : Target) (r : Rewrite) : Option Diagnostic :=
         quantifiers as loops: lists without a maximum are refused)"
       "state the rewrite once under \"Emulated:\"; refuse \"a list without a maximum\" and not \"several values\"")
 
+/-! ## T.Fact: each language fact states one thing, once
+
+A fact (step 20b) sets exactly one of typing, absence, unsigned overflow,
+signed overflow and errors; no two facts are about the same thing. -/
+
+def facts (t : Target) : List LanguageFact := t.facts.toList
+
+/-- What a fact is about, for each attribute it sets. -/
+def keys (f : LanguageFact) : List String :=
+  (if f.typing.isSome then ["typing"] else [])
+  ++ (if f.absence.isSome then ["absence"] else [])
+  ++ (if f.unsignedOverflow.isSome then ["unsigned overflow"] else [])
+  ++ (if f.signedOverflow.isSome then ["signed overflow"] else [])
+  ++ (if f.errors.isSome then ["errors"] else [])
+
+def allKeys : List String := ["typing", "absence", "unsigned overflow", "signed overflow", "errors"]
+
+def factKeys (t : Target) : List String := (facts t).flatMap keys
+
+def FactOk (f : LanguageFact) : Prop := (keys f).length = 1
+
+instance (f : LanguageFact) : Decidable (FactOk f) := by unfold FactOk; infer_instance
+
+def factOk (t : Target) (f : LanguageFact) : Option Diagnostic :=
+  require (FactOk f)
+    (err t.name "T.Fact"
+      s!"a language fact states {(keys f).length} things ({", ".intercalate (keys f)}): each states one"
+      "write one fact per line under \"Language:\"")
+
+def OnceKey (t : Target) (k : String) : Prop := ((factKeys t).filter (· == k)).length ≤ 1
+
+instance (t : Target) (k : String) : Decidable (OnceKey t k) := by unfold OnceKey; infer_instance
+
+def onceKeyOk (t : Target) (k : String) : Option Diagnostic :=
+  require (OnceKey t k)
+    (err t.name "T.Fact" s!"the {k} is stated more than once"
+      "keep one fact about it")
+
+/-! ## T.Overflow: overflow cannot happen exactly when integers are unbounded
+
+An unbounded integer never leaves its type; a fixed-width one can, and the
+language says what happens then (wraps, is undefined, traps, saturates). -/
+
+def overflows (t : Target) : List Overflow :=
+  (facts t).flatMap fun f => f.unsignedOverflow.toList ++ f.signedOverflow.toList
+
+def OverflowOk (t : Target) (o : Overflow) : Prop := (o = .Impossible ↔ t.storage = .Unbounded)
+
+instance (t : Target) (o : Overflow) : Decidable (OverflowOk t o) := by
+  unfold OverflowOk; infer_instance
+
+def overflowOk (t : Target) (o : Overflow) : Option Diagnostic :=
+  require (OverflowOk t o)
+    (err t.name "T.Overflow"
+      (if t.storage = .Unbounded then
+        "integers are stored as unbounded integers, so overflow cannot happen"
+      else "integers have a fixed width, so a calculation can leave its type: overflow can happen")
+      (if t.storage = .Unbounded then "write \"overflow cannot happen\""
+      else "say what the language does then: wraps, is undefined, traps or saturates"))
+
+/-! ## T.Spelling: another name of a type names that type only
+
+Lifters read code through the spellings (`int` for `int32_t`): each must
+resolve to one type. -/
+
+def spellings (t : Target) : List String := (types t).flatMap (·.spellings.toList)
+
+def allNames (t : Target) : List String := typeNames t ++ spellings t
+
+def spellingOk (t : Target) (n : String) : Option Diagnostic :=
+  require (once (allNames t) n)
+    (err (at_ t n) "T.Spelling"
+      s!"{n} names more than one type, or one type twice"
+      "keep each name, and each other spelling, on one type")
+
+/-- The type a name in code stands for: its name or another spelling. -/
+def lookup (t : Target) (n : String) : Option StorageType :=
+  (types t).find? fun ty => ty.name == n || ty.spellings.contains n
+
+/-- What a lifter relies on: the type found is one of the target's, the
+name is its name or a spelling of it, and its range is what its bits hold. -/
+theorem lookup_sound (t : Target) (hs : (∀ ty ∈ types t, TypeOk ty)) {n : String}
+    {ty : StorageType} (h : lookup t n = some ty) :
+    ty ∈ types t ∧ (ty.name = n ∨ n ∈ ty.spellings.toList) ∧ TypeOk ty := by
+  have hmem : ty ∈ types t := List.mem_of_find?_eq_some h
+  have hp := List.find?_some h
+  simp only [Bool.or_eq_true, beq_iff_eq, Array.contains_iff_mem] at hp
+  refine ⟨hmem, ?_, hs ty hmem⟩
+  rcases hp with hp | hp
+  · exact Or.inl hp
+  · exact Or.inr (Array.mem_toList_iff.mpr hp)
+
 /-! ## The target gate -/
 
 def Spec (t : Target) : Prop :=
@@ -253,6 +345,10 @@ def Spec (t : Target) : Prop :=
   ∧ (∀ o ∈ allOutcomes, OutcomeOk t o)
   ∧ (∀ c ∈ allConstructs, RefusesOk t c)
   ∧ (∀ r ∈ allRewrites, EmulationOk t r)
+  ∧ (∀ f ∈ facts t, FactOk f)
+  ∧ (∀ k ∈ allKeys, OnceKey t k)
+  ∧ (∀ o ∈ overflows t, OverflowOk t o)
+  ∧ (∀ n ∈ spellings t, once (allNames t) n)
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -265,12 +361,17 @@ def gate (t : Target) : List Diagnostic :=
   ++ report allOutcomes (outcomeOk t)
   ++ report allConstructs (refusesOk t)
   ++ report allRewrites (emulationOk t)
+  ++ report (facts t) (factOk t)
+  ++ report allKeys (onceKeyOk t)
+  ++ report (overflows t) (overflowOk t)
+  ++ report (spellings t).eraseDups (spellingOk t)
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
+    hFact⟩, hKey⟩, hOver⟩, hSpell⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun ty hty => require_sound (report_sound hType ty hty)
   · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
@@ -280,6 +381,10 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   · exact fun o ho => require_sound (report_sound hOut o ho)
   · exact fun c hc => require_sound (report_sound hRef c hc)
   · exact fun r hr => require_sound (report_sound hEm r hr)
+  · exact fun f hf => require_sound (report_sound hFact f hf)
+  · exact fun k hk => require_sound (report_sound hKey k hk)
+  · exact fun o ho => require_sound (report_sound hOver o ho)
+  · exact fun n hn => require_sound (report_sound hSpell n (List.mem_eraseDups.mpr hn))
 
 /-! ## What cartridges rely on -/
 

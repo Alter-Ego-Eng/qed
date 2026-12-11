@@ -17,6 +17,19 @@ A Rewrite is one of: UnrolledLists, QuantifiersAsLoops.
 > A rewrite between procedures that emulates what the target language
 > lacks (step 21d).
 
+A Typing is one of: Static, Dynamic.
+> Whether the language checks the types of values before the program runs.
+
+An Absence is one of: NoAbsence, NullPointers, OptionalTypes, NullEverywhere.
+> How the language says that a value is absent: never, by a null pointer,
+> by an optional type, or by a null that any value may be.
+
+An Overflow is one of: Wraps, Undefined, Traps, Saturates, Impossible.
+> What happens when a calculation leaves the range of its integer type.
+
+An ErrorStyle is one of: StatusCodes, ResultTypes, Exceptions, Panics.
+> How the language reports that an operation failed.
+
 A Target has:
 > The conventions of one target language.
   - name: text
@@ -41,6 +54,10 @@ A Target has:
   - emulations: list of Emulation
     > The rewrites applied to every procedure, rule and query before
     > printing, in order.
+  - facts: list of LanguageFact
+    > The language's facts (`Language:`): typing, absent values, integer
+    > overflow, errors. Each fact sets one of its attributes; each
+    > attribute is set at most once.
 
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
@@ -49,6 +66,9 @@ A StorageType has:
   - bits: integer
   - min: integer
   - max: integer
+  - spellings: list of text
+    > Other names of the same type in code (`"int"` for `"int32_t"`): the
+    > lifters read them. The first name is the one generators write.
 
 A Status has:
 > One result of an event.
@@ -66,3 +86,13 @@ An Emulation has:
 > A rewrite the target needs, and why: printers translate its result.
   - rewrite: Rewrite
   - reason: text
+
+A LanguageFact has:
+> One fact of a language that decides how code in it is lifted into a model
+> and written from one (step 20b), with the evidence for it.
+  - typing: optional Typing
+  - absence: optional Absence
+  - unsigned overflow: optional Overflow
+  - signed overflow: optional Overflow
+  - errors: optional ErrorStyle
+  - description: optional text
