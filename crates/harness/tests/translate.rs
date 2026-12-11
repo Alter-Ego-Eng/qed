@@ -119,3 +119,64 @@ fn hand_written_c_is_translated_and_wrong_lifts_are_caught() {
     let _ = std::fs::remove_dir_all(&out);
     let _ = std::fs::remove_dir_all(&edited);
 }
+
+/// Step 20c: the door's C reuses the field `timer` (a countdown while
+/// opening, an error code after a jam). The lift splits it into one
+/// attribute per meaning; conformance compares each only in the states its
+/// field holds it, and a lift that reads the wrong meaning is caught.
+#[test]
+fn a_reused_field_is_split_and_a_wrong_split_is_caught() {
+    if Command::new("gcc").arg("--version").output().is_err()
+        || !Path::new(ROOT)
+            .join("lean/.lake/build/bin/qed-check")
+            .exists()
+    {
+        eprintln!("gcc or the Lean gate is missing: skipped");
+        return;
+    }
+    let fixture = Path::new(ROOT).join("model/fixtures/translate/door");
+    let out = temp("door");
+    let (ok, text) = qed(&[
+        "translate",
+        "model/fixtures/translate/door/door.c",
+        "--out",
+        &out.to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("6/6 transitions fired"), "{text}");
+    for f in ["door.tuml", "door.binding.json"] {
+        assert_eq!(
+            std::fs::read_to_string(out.join(f)).unwrap(),
+            std::fs::read_to_string(fixture.join("expected").join(f)).unwrap(),
+            "{f} differs from the committed lift"
+        );
+    }
+    let report = std::fs::read_to_string(out.join("report.md")).unwrap();
+    assert!(
+        report.contains("it is split into `openingTimer` (held in Opening, Open) and `faultTimer` (held in Fault)"),
+        "{report}"
+    );
+    // A wrong split: the reset reads the countdown instead of the code.
+    let model = std::fs::read_to_string(fixture.join("expected/door.tuml")).unwrap();
+    assert!(model.contains("if the fault timer is not equal to 7"));
+    let wrong = out.join("wrong.tuml");
+    std::fs::write(
+        &wrong,
+        model.replace(
+            "if the fault timer is not equal to 7",
+            "if the opening timer is not equal to 7",
+        ),
+    )
+    .unwrap();
+    let (ok, text) = qed(&[
+        "conform",
+        &fixture.to_string_lossy(),
+        "--model",
+        &wrong.to_string_lossy(),
+        "--binding",
+        &fixture.join("expected/door.binding.json").to_string_lossy(),
+    ]);
+    assert!(!ok, "{text}");
+    assert!(text.contains("differs from the model after"), "{text}");
+    let _ = std::fs::remove_dir_all(&out);
+}

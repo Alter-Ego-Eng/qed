@@ -117,7 +117,39 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     if lifted.binding.assumptions.is_empty() {
         report.push_str("- none\n");
     }
-    report.push_str("\n## Choices\n\n- In the model: none (no field was split).\n- In the profile: the embedded profile's targets and their rewrites (`model/targets/c.tuml`, `model/targets/rust.tuml`).\n\n## Outside the model\n\n- Nothing: every function of the object was lifted.\n\n## Conformance\n\n");
+    report.push_str("\n## Choices\n\n");
+    // Fields the C reuses, split into one attribute per meaning (step 20c).
+    let mut split = false;
+    for f in &lifted.binding.attributes {
+        if f.states.is_empty()
+            || lifted
+                .binding
+                .attributes
+                .iter()
+                .find(|g| g.field == f.field)
+                .is_some_and(|g| g.attribute != f.attribute)
+        {
+            continue;
+        }
+        split = true;
+        let parts: Vec<String> = lifted
+            .binding
+            .attributes
+            .iter()
+            .filter(|g| g.field == f.field)
+            .map(|g| format!("`{}` (held in {})", g.attribute, g.states.join(", ")))
+            .collect();
+        let _ = writeln!(
+            report,
+            "- In the model: the C reuses the field `{}` for unrelated values; it is split into {}. Review the names.",
+            f.field,
+            parts.join(" and ")
+        );
+    }
+    if !split {
+        report.push_str("- In the model: none (no field was split).\n");
+    }
+    report.push_str("- In the profile: the embedded profile's targets and their rewrites (`model/targets/c.tuml`, `model/targets/rust.tuml`).\n\n## Outside the model\n\n- Nothing: every function of the object was lifted.\n\n## Conformance\n\n");
     // The source, through its binding.
     let text = std::fs::read_to_string(&model_file)?;
     let model = tuml::parse(&text).map_err(|e| format!("{model_path}: {e}"))?;

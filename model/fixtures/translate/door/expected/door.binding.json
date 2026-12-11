@@ -1,0 +1,96 @@
+{
+  "assumptions": [
+    {
+      "element": "Door.jam.code",
+      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the parameter code of door_jam",
+      "says": "from 0 to 255"
+    },
+    {
+      "element": "Door.openingTimer",
+      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field timer",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Door.faultTimer",
+      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field timer",
+      "says": "integer from 0 to 255"
+    }
+  ],
+  "attributes": [
+    {
+      "attribute": "openingTimer",
+      "field": "timer",
+      "states": [
+        "Opening",
+        "Open"
+      ]
+    },
+    {
+      "attribute": "faultTimer",
+      "field": "timer",
+      "states": [
+        "Fault"
+      ]
+    },
+    {
+      "attribute": "opened",
+      "field": "opened",
+      "states": []
+    }
+  ],
+  "class": "Door",
+  "events": [
+    {
+      "event": "open",
+      "function": "door_open",
+      "parameters": []
+    },
+    {
+      "event": "tick",
+      "function": "door_tick",
+      "parameters": []
+    },
+    {
+      "event": "jam",
+      "function": "door_jam",
+      "parameters": [
+        "uint8_t"
+      ]
+    },
+    {
+      "event": "reset",
+      "function": "door_reset",
+      "parameters": []
+    },
+    {
+      "event": "close",
+      "function": "door_close",
+      "parameters": []
+    }
+  ],
+  "header": "door.h",
+  "init": "door_init",
+  "model": "Door",
+  "results": "Truth",
+  "source": "door.c",
+  "state": "state",
+  "states": [
+    {
+      "constant": "DOOR_CLOSED",
+      "state": "Closed"
+    },
+    {
+      "constant": "DOOR_OPENING",
+      "state": "Opening"
+    },
+    {
+      "constant": "DOOR_OPEN",
+      "state": "Open"
+    },
+    {
+      "constant": "DOOR_FAULT",
+      "state": "Fault"
+    }
+  ],
+  "structure": "door_t"
+}

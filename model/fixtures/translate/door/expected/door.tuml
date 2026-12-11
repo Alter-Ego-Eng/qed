@@ -1,0 +1,19 @@
+Model Door, version 1.
+> Lifted from door.c by `qed translate` (step 20a). Ranges and initial
+> values the C leaves open are assumptions, marked as such below.
+
+A Door has:
+  - opening timer: integer from 0 to 255, initially 0
+    > Split from the C field timer, which the C reuses: this is its value in Opening and Open. Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field timer.
+  - fault timer: integer from 0 to 255, initially 0
+    > Split from the C field timer, which the C reuses: this is its value in Fault. Assumed: the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field timer. Its initial value is never read: the C sets timer before reading it in Fault.
+  - opened: boolean, initially false
+
+State machine Behaviour for a Door:
+  - states: Closed (initial), Opening, Open, Fault
+  - on open, Closed becomes Opening, then set the opening timer to 5
+  - on tick, Opening becomes Opening if the opening timer is greater than 1, then set the opening timer to the opening timer minus 1
+  - on tick, Opening becomes Open if the opening timer is at most 1, then set the opened to true
+  - on jam with code (integer from 0 to 255), Opening becomes Fault, then set the fault timer to the code
+  - on reset, Fault becomes Closed if the fault timer is not equal to 7
+  - on close, Open becomes Closed

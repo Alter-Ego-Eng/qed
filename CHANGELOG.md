@@ -37,6 +37,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- `qed translate` splits a field the C reuses for unrelated values into
+  one attribute per meaning (step 20c): reaching definitions over the state
+  machine, joined where the values given share one (booleans are never
+  split), named after the state that holds them. The binding states where
+  the field holds each attribute (`FieldBinding.states`); conformance
+  compares it only there. New example: `model/fixtures/translate/door/`.
 - Language models (step 20b): target models state language facts under
   `Language:` (typing, absent values, unsigned and signed overflow, errors,
   each with its evidence) and the other spellings of each type (`"int32_t":

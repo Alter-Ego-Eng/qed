@@ -153,6 +153,14 @@ translation is that chain run from code back to the model and forward again.
   facts (the generators already read the types, words and statuses).
 - **20c.** Live-range splitting of reused fields; idiom and emulation
   catalogues.
+  Splitting done 2026-12-11 ([guide](../guide/translation.md#reused-fields)).
+  Live ranges alone over-split: on the charger, a flag set and cleared in
+  the Fault phase and again in the Locked phase made two ranges that never
+  meet, yet it is one meaning. Ranges are therefore told apart by evidence,
+  the values the C gives them: ranges that share a value are joined, and
+  booleans are never split. Joining is always sound (where every
+  assignment that reaches a state belongs to one attribute, it equals the
+  field), so the evidence only decides what the reviewer sees.
 - **20d.** Python to Rust: duck typing to static typing, with types from
   evidence.
 - **20e.** A benchmark on open-source state-machine code: the share lifted,

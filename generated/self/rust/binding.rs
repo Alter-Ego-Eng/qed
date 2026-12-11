@@ -71,6 +71,11 @@ pub struct EventBinding {
 pub struct FieldBinding {
     pub attribute: String,
     pub field: String,
+    /// The states in which the field holds the attribute; empty when it
+    /// always does. A field the C reuses for two meanings is split into
+    /// one attribute per meaning (step 20c): each is held by the field only
+    /// in the states its assignments reach.
+    pub states: Vec<String>,
 }
 
 /// Something the C leaves open that a model states, proposed by the lifter

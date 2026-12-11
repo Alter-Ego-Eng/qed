@@ -46,6 +46,11 @@ A FieldBinding has:
 > An attribute of the model and the field of the C structure for it.
   - attribute: text
   - field: text
+  - states: list of text
+    > The states in which the field holds the attribute; empty when it
+    > always does. A field the C reuses for two meanings is split into
+    > one attribute per meaning (step 20c): each is held by the field only
+    > in the states its assignments reach.
 
 An Assumption has:
 > Something the C leaves open that a model states, proposed by the lifter

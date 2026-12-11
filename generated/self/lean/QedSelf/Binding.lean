@@ -76,18 +76,25 @@ instance : FromJson EventBinding where
 structure FieldBinding where
   «attribute» : String
   field : String
+  /-- The states in which the field holds the attribute; empty when it
+    always does. A field the C reuses for two meanings is split into
+    one attribute per meaning (step 20c): each is held by the field only
+    in the states its assignments reach. -/
+  states : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson FieldBinding where
   toJson x := .obj #[
     ("attribute", toJson x.«attribute»),
-    ("field", toJson x.field)]
+    ("field", toJson x.field),
+    ("states", (Json.ofArray toJson) x.states)]
 
 instance : FromJson FieldBinding where
   fromJson? j := do
     return {
       «attribute» := (← j.getWith fromJson? "attribute"),
-      field := (← j.getWith fromJson? "field") }
+      field := (← j.getWith fromJson? "field"),
+      states := (← j.getWith (Json.toArray fromJson?) "states") }
 
 /-- Something the C leaves open that a model states, proposed by the lifter
   from evidence (a range from a C type, an initial value from the

@@ -124,6 +124,51 @@ a test passes one (`tick -1` for a `uint8_t`), the driver answers for the
 type system without calling: the event is refused and the object is
 unchanged, as in the model.
 
+## Reused fields
+
+C code often reuses a field for unrelated values: a door's `timer` counts
+down the ticks of travel while it opens, and keeps the error code after a
+jam (`model/fixtures/translate/door/`). One attribute for both would be
+correct, but it would hide that the reset reads a code, not a countdown.
+The lifter splits such a field into one attribute per meaning (step 20c):
+
+```text
+A Door has:
+  - opening timer: integer from 0 to 255, initially 0
+    > Split from the C field timer, which the C reuses: this is its value in Opening and Open. ...
+  - fault timer: integer from 0 to 255, initially 0
+    > Split from the C field timer, which the C reuses: this is its value in Fault. ...
+  ...
+  - on jam with code (integer from 0 to 255), Opening becomes Fault, then set the fault timer to the code
+  - on reset, Fault becomes Closed if the fault timer is not equal to 7
+```
+
+How a field is split:
+
+1. **Live ranges.** Each assignment of the field, and its starting value,
+   reaches the states it leads to, until the field is assigned again. The
+   assignments that reach one read are one range. This is the renaming
+   compilers do on the way to static single assignment, run over the state
+   machine. Ranges that are never read join the first one that is.
+2. **Evidence of meaning.** Ranges that never meet are not always two
+   meanings: a counter reset in two phases is one. Ranges whose assignments
+   share a value (the field itself read alike: `timer - 1` everywhere) are
+   one meaning. Booleans are never split: two values are no evidence of two
+   meanings. The door's ranges share nothing (`5` and `timer - 1` against
+   `code`), so the field is split.
+3. **Names.** Each meaning is named after the first state in which the
+   field holds it (`opening timer`, `fault timer`). The report lists the
+   split under "Choices". Review the names: the split is in the model and
+   is reviewed like any change.
+
+In the binding, a split attribute names the states in which the field holds
+it. Conformance on the source compares it only there. A lift that read the
+wrong meaning (the reset reading the countdown) is caught by the tests.
+
+Joining ranges is always sound. If every assignment that reaches a state
+belongs to one attribute, that attribute and the field hold the same value
+there.
+
 ## Refusals
 
 What the lifter does not read is refused, with its file and line:
@@ -147,5 +192,4 @@ Nothing is lifted by a guess.
   the C does not say why an event was refused.
 - The generated `no_std` Rust comes from the same model as the C, but it is
   not yet run back to back with the source.
-- The report lists no choices yet. Live-range splitting of reused fields,
-  and idiom and emulation catalogues, are step 20c.
+- Idiom and emulation catalogues are the rest of step 20c.

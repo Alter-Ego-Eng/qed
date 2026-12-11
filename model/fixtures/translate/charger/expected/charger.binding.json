@@ -1,16 +1,6 @@
 {
   "assumptions": [
     {
-      "element": "Charger.level",
-      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field level",
-      "says": "integer from 0 to 255"
-    },
-    {
-      "element": "Charger.faults",
-      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field faults",
-      "says": "integer from 0 to 255"
-    },
-    {
       "element": "Charger.tick.amount",
       "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the parameter amount of charger_tick",
       "says": "from 0 to 255"
@@ -19,20 +9,33 @@
       "element": "Charger.overheat.temperature",
       "evidence": "the range of int16_t (signed 16 bits in the C language model), the C type of the parameter temperature of charger_overheat",
       "says": "from -32768 to 32767"
+    },
+    {
+      "element": "Charger.level",
+      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field level",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Charger.faults",
+      "evidence": "the range of uint8_t (unsigned 8 bits in the C language model), the C type of the field faults",
+      "says": "integer from 0 to 255"
     }
   ],
   "attributes": [
     {
       "attribute": "level",
-      "field": "level"
+      "field": "level",
+      "states": []
     },
     {
       "attribute": "faults",
-      "field": "faults"
+      "field": "faults",
+      "states": []
     },
     {
       "attribute": "cooling",
-      "field": "cooling"
+      "field": "cooling",
+      "states": []
     }
   ],
   "class": "Charger",

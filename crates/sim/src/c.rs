@@ -206,8 +206,14 @@ pub fn first_difference(
     let _ = writer.join();
     let got = String::from_utf8_lossy(&out.stdout);
     let got: Vec<&str> = got.lines().collect();
+    // `*` in the code's line matches any value (a field that does not hold
+    // that attribute in the current state); generated drivers never print it.
+    let matches = |got: &str, e: &str| {
+        let (g, x): (Vec<&str>, Vec<&str>) = (got.split(' ').collect(), e.split(' ').collect());
+        g.len() == x.len() && g.iter().zip(&x).all(|(a, b)| a == b || *a == "*")
+    };
     for (n, (_, events, e)) in expected.iter().enumerate() {
-        if got.get(n) != Some(&e.as_str()) {
+        if !got.get(n).is_some_and(|g| matches(g, e)) {
             return Ok(Some(Difference {
                 events: events.iter().map(|s| (*s).to_string()).collect(),
                 model: e.clone(),
@@ -281,7 +287,27 @@ pub fn foreign_driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
             .iter()
             .find(|a| a.attribute == name)
             .ok_or_else(|| format!("the binding has no field for the attribute {name}"))?;
-        let _ = writeln!(s, "    printf(\" %ld\", (long)o->{});", f.field);
+        if f.states.is_empty() {
+            let _ = writeln!(s, "    printf(\" %ld\", (long)o->{});", f.field);
+        } else {
+            // A field the C reuses holds this attribute only in some states
+            // (step 20c); elsewhere `*` matches whatever the model has.
+            let mut held = Vec::new();
+            for st in &f.states {
+                let i = b
+                    .states
+                    .iter()
+                    .position(|x| x.state == *st)
+                    .ok_or_else(|| format!("the binding has no constant for the state {st}"))?;
+                held.push(format!("s == {i}"));
+            }
+            let _ = writeln!(
+                s,
+                "    if ({}) printf(\" %ld\", (long)o->{}); else printf(\" *\");",
+                held.join(" || "),
+                f.field
+            );
+        }
     }
     s.push_str("    printf(\"\\n\");\n}\n\nint main(void) {\n");
     let _ = writeln!(

@@ -258,6 +258,7 @@ fn article(word: &str) -> &'static str {
     }
 }
 
+#[derive(Clone)]
 struct Ctx {
     file: String,
     /// The fields of the object: C name, model words, kind.
@@ -779,7 +780,10 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             "the structure has no field besides the state: not lifted yet".into(),
         ));
     }
-    for (cname, w, kind) in &fields {
+    // What each field is: its type, initial value, and the evidence for
+    // them. Written after the split (below), once per meaning.
+    let mut facts: Vec<FieldFacts> = Vec::new();
+    for (cname, _, kind) in &fields {
         let f = st
             .fields
             .iter()
@@ -789,7 +793,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             .iter()
             .find(|(g, _)| g == cname)
             .map(|(_, e)| e.clone());
-        let (ty, init_text, says) = match kind {
+        let (ty, init_text, range) = match kind {
             Kind::Bool => {
                 let v = match &set {
                     Some(Ex::Bool(b)) => *b,
@@ -803,23 +807,9 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     Some(Ex::Num(n)) => *n,
                     _ => 0,
                 };
-                let range = format!(
-                    "integer from {} to {}",
-                    if *a < 0 {
-                        format!("negative {}", a.unsigned_abs())
-                    } else {
-                        a.to_string()
-                    },
-                    b
-                );
-                let v = if v < 0 {
-                    format!("negative {}", v.unsigned_abs())
-                } else {
-                    v.to_string()
-                };
                 (
-                    range,
-                    v,
+                    format!("integer from {} to {b}", number(*a)),
+                    number(v),
                     Some(format!(
                         "the range of {}, the C type of the field {}",
                         c_type(&f.ty).map_or_else(|| f.ty.clone(), |t| described(&f.ty, t)),
@@ -828,54 +818,29 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 )
             }
         };
-        let _ = std::fmt::Write::write_fmt(
-            &mut text,
-            format_args!("  - {}: {ty}, initially {init_text}\n", w.join(" ")),
-        );
-        let mut notes = Vec::new();
-        if let Some(s) = &says {
-            notes.push(format!("Assumed: {s}."));
-            assumptions.push(Assumption {
-                element: format!("{class}.{}", camel(w)),
-                says: ty.clone(),
-                evidence: s.clone(),
-            });
-        }
-        if set.is_none() {
-            notes.push(format!("Assumed: initially {init_text}, as {} does not set it and the object starts zeroed.", init.name));
-            assumptions.push(Assumption {
-                element: format!("{class}.{}", camel(w)),
-                says: format!("initially {init_text}"),
-                evidence: format!(
-                    "{} does not set {}; the object starts zeroed",
-                    init.name, f.name
-                ),
-            });
-        }
-        if !notes.is_empty() {
-            let _ =
-                std::fmt::Write::write_fmt(&mut text, format_args!("    > {}\n", notes.join(" ")));
-        }
+        facts.push(FieldFacts {
+            ty,
+            init_text,
+            range,
+            unset: set.is_none(),
+        });
     }
-    let _ = std::fmt::Write::write_fmt(
-        &mut text,
-        format_args!(
-            "\nState machine Behaviour for {} {class}:\n  - states: {}\n",
-            article(&class),
-            states
-                .iter()
-                .map(|(c, n)| if *c == initial_state {
-                    format!("{n} (initial)")
-                } else {
-                    n.clone()
-                })
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    );
+    let states_line = states
+        .iter()
+        .map(|(c, n)| {
+            if *c == initial_state {
+                format!("{n} (initial)")
+            } else {
+                n.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
     let mut results: Option<Results> = None;
     let mut events = Vec::new();
-    let mut transitions = 0;
+    // Per event: its context (parameters), words, and `with ...` text.
+    let mut evs: Vec<(Ctx, Vec<String>, String)> = Vec::new();
+    let mut moves: Vec<Move> = Vec::new();
     for (file, f) in &funcs {
         if f.name == init.name {
             continue;
@@ -950,14 +915,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                                 )
                             },
                         });
-                        format!(
-                            "integer from {} to {b}",
-                            if *a < 0 {
-                                format!("negative {}", a.unsigned_abs())
-                            } else {
-                                a.to_string()
-                            }
-                        )
+                        format!("integer from {} to {b}", number(*a))
                     }
                 };
                 ps.push(format!("{} ({ty})", w.join(" ")));
@@ -997,10 +955,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             .iter()
             .flat_map(|(ls, _)| ls.iter().flatten().map(String::as_str))
             .collect();
-        // Source, target, conditions (any of them), effects, and the
-        // conditions met by the first path (line, whether it held).
-        #[allow(clippy::type_complexity)]
-        let mut moves: Vec<(String, String, Vec<Cond>, Vec<String>, Vec<(u32, bool)>)> = Vec::new();
+        let ev = evs.len();
         for (gi, (labels, body)) in groups.iter().enumerate() {
             let mut sources = Vec::new();
             for l in labels {
@@ -1050,19 +1005,6 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 if r == Results::Nothing && !changes {
                     continue;
                 }
-                let mut cond = Vec::new();
-                for (e, pos, line) in &p.conds {
-                    cond.push(ctx.cond(e, *pos, *line)?);
-                }
-                let mut effects = Vec::new();
-                for (fname, e, line) in &p.effects {
-                    let w = &fields.iter().find(|x| &x.0 == fname).expect("checked").1;
-                    effects.push(format!(
-                        "set the {} to {}",
-                        w.join(" "),
-                        ctx.value(e, *line)?
-                    ));
-                }
                 for (sc, sn) in &sources {
                     let target = p.target.as_ref().unwrap_or(sc);
                     let tn = states
@@ -1075,40 +1017,226 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     // paths between the same states are one transition,
                     // taken when any of their conditions holds, if they do
                     // the same.
-                    match moves.iter_mut().find(|m| m.0 == *sn && m.1 == tn) {
-                        Some(m) if m.3 == effects => m.2.push(Cond::And(cond.clone())),
+                    let same = |a: &[(String, Ex, u32)], b: &[(String, Ex, u32)]| {
+                        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.0 == y.0 && x.1 == y.1)
+                    };
+                    match moves
+                        .iter_mut()
+                        .find(|m| m.event == ev && m.source == *sn && m.target == tn)
+                    {
+                        Some(m) if same(&m.effects, &p.effects) => m.guards.push(p.conds.clone()),
                         Some(m) => {
                             // Where the two paths part: the first condition
                             // one meets and the other does not.
-                            let parts =
-                                m.4.iter()
-                                    .zip(&p.conds)
-                                    .find(|(a, b)| a.0 != b.2 || a.1 != b.1)
-                                    .map_or(p.line, |(a, _)| a.0);
+                            let parts = m.guards[0]
+                                .iter()
+                                .zip(&p.conds)
+                                .find(|(a, b)| a.2 != b.2 || a.1 != b.1)
+                                .map_or(p.line, |(a, _)| a.2);
                             return ctx.refuse(parts, format!(
                                 "the paths from {sn} to {tn} that part here do different things: a transition's effects cannot depend on a condition in a model yet; give each path its own target state"
                             ));
                         }
-                        None => moves.push((
-                            sn.clone(),
-                            tn,
-                            vec![Cond::And(cond.clone())],
-                            effects.clone(),
-                            p.conds.iter().map(|c| (c.2, c.1)).collect(),
-                        )),
+                        None => moves.push(Move {
+                            event: ev,
+                            source: sn.clone(),
+                            target: tn,
+                            guards: vec![p.conds.clone()],
+                            effects: p.effects.clone(),
+                        }),
                     }
                 }
             }
         }
-        for (sn, tn, guards, effects, _) in &moves {
-            let guard = if guards
+        evs.push((ctx, ev_words.clone(), with));
+        events.push(EventBinding {
+            event: camel(&ev_words),
+            function: f.name.clone(),
+            parameters: f.params[1..].iter().map(|p| p.ty.clone()).collect(),
+        });
+    }
+    if moves.is_empty() {
+        return Err(Refusal {
+            file: source.clone(),
+            line: 1,
+            message: "no transition was found".into(),
+        });
+    }
+    // Fields the C reuses for unrelated meanings become one attribute per
+    // meaning (step 20c).
+    let state_names: Vec<String> = states.iter().map(|s| s.1.clone()).collect();
+    let initial_name = states
+        .iter()
+        .find(|s| s.0 == initial_state)
+        .expect("a state")
+        .1
+        .clone();
+    let field_names: Vec<String> = fields.iter().map(|f| f.0.clone()).collect();
+    // The starting values: set by the starting function, or zero.
+    let starts: Vec<Ex> = fields
+        .iter()
+        .map(|(c, _, k)| {
+            initial
                 .iter()
-                .any(|g| matches!(g, Cond::And(xs) if xs.is_empty()))
-            {
+                .find(|(g, _)| g == c)
+                .map(|(_, e)| e.clone())
+                .unwrap_or(match k {
+                    Kind::Bool => Ex::Bool(false),
+                    Kind::Int(..) => Ex::Num(0),
+                })
+        })
+        .collect();
+    let split = split_fields(&field_names, &starts, &state_names, &initial_name, &moves);
+    // Names: unsplit fields keep theirs; each meaning of a split field is
+    // named after the first state it is held in (`fault code`).
+    let mut names: Vec<Vec<Vec<String>>> = Vec::new();
+    for (i, (cname, w, _)) in fields.iter().enumerate() {
+        let webs = &split.webs[i];
+        if webs.len() == 1 {
+            names.push(vec![w.clone()]);
+            continue;
+        }
+        let mut ns = Vec::new();
+        for web in webs {
+            let Some(first) = web.held.first() else {
+                return Err(refuse_at(
+                    sfile,
+                    st.line,
+                    format!("the field {cname} has a meaning held in no state: not lifted yet"),
+                ));
+            };
+            let k = states.iter().position(|s| s.1 == *first).expect("a state");
+            let state = &states[k].0[prefix.len()..];
+            let mut n = name_words(state).map_err(|m| {
+                refuse_at(
+                    sfile,
+                    st.line,
+                    format!("the field {cname} is reused, and its meaning in {first} is named after the state: {m}"),
+                )
+            })?;
+            n.extend(w.iter().cloned());
+            ns.push(n);
+        }
+        names.push(ns);
+    }
+    {
+        let mut all: Vec<&Vec<String>> = names.iter().flatten().collect();
+        let n = all.len();
+        all.sort();
+        all.dedup();
+        if all.len() != n {
+            return Err(refuse_at(
+                sfile,
+                st.line,
+                "two meanings of reused fields get the same name: not lifted yet".into(),
+            ));
+        }
+    }
+    // Attributes.
+    let mut attributes = Vec::new();
+    for (i, (cname, _, _)) in fields.iter().enumerate() {
+        let ff = &facts[i];
+        let webs = &split.webs[i];
+        for (j, web) in webs.iter().enumerate() {
+            let w = &names[i][j];
+            let _ = std::fmt::Write::write_fmt(
+                &mut text,
+                format_args!(
+                    "  - {}: {}, initially {}\n",
+                    w.join(" "),
+                    ff.ty,
+                    ff.init_text
+                ),
+            );
+            let mut notes = Vec::new();
+            if webs.len() > 1 {
+                notes.push(format!(
+                    "Split from the C field {cname}, which the C reuses: this is its value in {}.",
+                    and_list(&web.held)
+                ));
+            }
+            if let Some(s) = &ff.range {
+                notes.push(format!("Assumed: {s}."));
+                assumptions.push(Assumption {
+                    element: format!("{class}.{}", camel(w)),
+                    says: ff.ty.clone(),
+                    evidence: s.clone(),
+                });
+            }
+            if web.initial && ff.unset {
+                notes.push(format!(
+                    "Assumed: initially {}, as {} does not set it and the object starts zeroed.",
+                    ff.init_text, init.name
+                ));
+                assumptions.push(Assumption {
+                    element: format!("{class}.{}", camel(w)),
+                    says: format!("initially {}", ff.init_text),
+                    evidence: format!(
+                        "{} does not set {}; the object starts zeroed",
+                        init.name, cname
+                    ),
+                });
+            } else if !web.initial {
+                notes.push(format!(
+                    "Its initial value is never read: the C sets {cname} before reading it in {}.",
+                    and_list(&web.held)
+                ));
+            }
+            if !notes.is_empty() {
+                let _ = std::fmt::Write::write_fmt(
+                    &mut text,
+                    format_args!("    > {}\n", notes.join(" ")),
+                );
+            }
+            attributes.push(FieldBinding {
+                attribute: camel(w),
+                field: cname.clone(),
+                states: if webs.len() > 1 {
+                    web.held.clone()
+                } else {
+                    Vec::new()
+                },
+            });
+        }
+    }
+    let _ = std::fmt::Write::write_fmt(
+        &mut text,
+        format_args!(
+            "\nState machine Behaviour for {} {class}:\n  - states: {states_line}\n",
+            article(&class)
+        ),
+    );
+    // Transitions, event by event: reads name the meaning that reaches the
+    // source state, assignments their own.
+    for (ev, (ctx, ev_words, with)) in evs.iter().enumerate() {
+        for (k, m) in moves.iter().enumerate().filter(|(_, m)| m.event == ev) {
+            let mut c = ctx.clone();
+            for (i, fld) in c.fields.iter_mut().enumerate() {
+                fld.1 = names[i][split.read[k][i]].clone();
+            }
+            let always = m.guards.iter().any(Vec::is_empty);
+            let guard = if always {
                 String::new()
             } else {
-                format!(" if {}", Cond::Or(guards.clone()).flatten().text())
+                let mut any = Vec::new();
+                for g in &m.guards {
+                    let mut all = Vec::new();
+                    for (e, pos, line) in g {
+                        all.push(c.cond(e, *pos, *line)?);
+                    }
+                    any.push(Cond::And(all));
+                }
+                format!(" if {}", Cond::Or(any).flatten().text())
             };
+            let mut effects = Vec::new();
+            for (fname, e, line) in &m.effects {
+                let i = fields.iter().position(|x| &x.0 == fname).expect("checked");
+                effects.push(format!(
+                    "set the {} to {}",
+                    names[i][split.write[k][i]].join(" "),
+                    c.value(e, *line)?
+                ));
+            }
             let then = if effects.is_empty() {
                 String::new()
             } else {
@@ -1117,24 +1245,13 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             let _ = std::fmt::Write::write_fmt(
                 &mut text,
                 format_args!(
-                    "  - on {}{with}, {sn} becomes {tn}{guard}{then}\n",
-                    ev_words.join(" ")
+                    "  - on {}{with}, {} becomes {}{guard}{then}\n",
+                    ev_words.join(" "),
+                    m.source,
+                    m.target
                 ),
             );
-            transitions += 1;
         }
-        events.push(EventBinding {
-            event: camel(&ev_words),
-            function: f.name.clone(),
-            parameters: f.params[1..].iter().map(|p| p.ty.clone()).collect(),
-        });
-    }
-    if transitions == 0 {
-        return Err(Refusal {
-            file: source.clone(),
-            line: 1,
-            message: "no transition was found".into(),
-        });
     }
     let model = qed_model::tuml::parse(&text).map_err(|e| Refusal {
         file: source.clone(),
@@ -1167,16 +1284,308 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 })
                 .collect(),
             events,
-            attributes: fields
-                .iter()
-                .map(|(c, w, _)| FieldBinding {
-                    attribute: camel(w),
-                    field: c.clone(),
-                })
-                .collect(),
+            attributes,
             assumptions,
         },
     })
+}
+
+/// A number as the model writes it.
+fn number(v: i64) -> String {
+    if v < 0 {
+        format!("negative {}", v.unsigned_abs())
+    } else {
+        v.to_string()
+    }
+}
+
+/// `A`, `A and B`, `A, B and C`.
+fn and_list(xs: &[String]) -> String {
+    match xs {
+        [] => String::new(),
+        [x] => x.clone(),
+        [init @ .., last] => format!("{} and {last}", init.join(", ")),
+    }
+}
+
+/// What the C says of a field: its model type and initial value, and the
+/// evidence for them.
+struct FieldFacts {
+    ty: String,
+    init_text: String,
+    range: Option<String>,
+    /// The starting function does not set the field.
+    unset: bool,
+}
+
+/// A transition, before it is written: its event (index), source and target
+/// states (model names), its conditions (any of these paths; each the
+/// conditions met), and its assignments with the values before the event.
+struct Move {
+    event: usize,
+    source: String,
+    target: String,
+    guards: Vec<Vec<(Ex, bool, u32)>>,
+    effects: Vec<(String, Ex, u32)>,
+}
+
+/// One meaning of a field: a set of assignments that reach the same reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Web {
+    /// The states the field holds this meaning in: every assignment that
+    /// reaches the state belongs to it.
+    held: Vec<String>,
+    /// It contains the starting function's value.
+    initial: bool,
+}
+
+/// The meanings of each field, and for each transition, which meaning each
+/// field's reads and assignments are of (indices into `webs[field]`).
+struct Split {
+    webs: Vec<Vec<Web>>,
+    read: Vec<Vec<usize>>,
+    write: Vec<Vec<usize>>,
+}
+
+/// The fields read by an expression.
+fn reads(e: &Ex, out: &mut BTreeSet<String>) {
+    match e {
+        Ex::Field(f) => {
+            out.insert(f.clone());
+        }
+        Ex::Un(_, x) => reads(x, out),
+        Ex::Bin(_, l, r) => {
+            reads(l, out);
+            reads(r, out);
+        }
+        _ => {}
+    }
+}
+
+/// An expression with the field itself marked, so that `x + 1` reads alike
+/// wherever it is written.
+fn own(e: &Ex, field: &str) -> Ex {
+    match e {
+        Ex::Field(f) if f == field => Ex::Name("@itself".into()),
+        Ex::Un(o, x) => Ex::Un(*o, Box::new(own(x, field))),
+        Ex::Bin(o, l, r) => Ex::Bin(o.clone(), Box::new(own(l, field)), Box::new(own(r, field))),
+        _ => e.clone(),
+    }
+}
+
+fn root(parent: &mut [usize], mut x: usize) -> usize {
+    while parent[x] != x {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+    }
+    x
+}
+
+/// Live-range splitting over the state machine (step 20c), as compilers
+/// rename variables on the way to static single assignment. Each assignment
+/// of a field (and the starting value) is a definition; definitions reach
+/// states along transitions until the field is assigned again; the
+/// definitions reaching a read are one meaning. Meanings never read join the
+/// first one that is.
+///
+/// Ranges that never meet are not always two meanings: a counter reset in
+/// two phases is one. Ranges are told apart by the evidence of the values
+/// the C gives them: those whose assignments share a value (the field itself
+/// read as such: `x - 1` alike everywhere) are one meaning; booleans, with
+/// two values, are never split. Joining ranges is always
+/// sound: where every assignment that reaches a state belongs to one
+/// attribute, the attribute and the field hold the same value there.
+fn split_fields(
+    fields: &[String],
+    starts: &[Ex],
+    states: &[String],
+    initial: &str,
+    moves: &[Move],
+) -> Split {
+    let nf = fields.len();
+    let ns = states.len();
+    let si = |s: &str| states.iter().position(|x| x == s).expect("a state");
+    // Definitions: 0..nf are the starting values; then each assignment.
+    let mut def_field: Vec<usize> = (0..nf).collect();
+    let mut def_at: Vec<Vec<Option<usize>>> = vec![vec![None; nf]; moves.len()];
+    for (k, m) in moves.iter().enumerate() {
+        for (f, _, _) in &m.effects {
+            let i = fields.iter().position(|x| x == f).expect("a field");
+            def_at[k][i] = Some(def_field.len());
+            def_field.push(i);
+        }
+    }
+    // Reaching definitions at each state, to a fixed point.
+    let mut reach: Vec<Vec<BTreeSet<usize>>> = vec![vec![BTreeSet::new(); nf]; ns];
+    for (i, r) in reach[si(initial)].iter_mut().enumerate() {
+        r.insert(i);
+    }
+    loop {
+        let mut changed = false;
+        for (k, m) in moves.iter().enumerate() {
+            let (s, t) = (si(&m.source), si(&m.target));
+            for i in 0..nf {
+                let out: BTreeSet<usize> = match def_at[k][i] {
+                    Some(d) => std::iter::once(d).collect(),
+                    None => reach[s][i].clone(),
+                };
+                for d in out {
+                    changed |= reach[t][i].insert(d);
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    // The definitions reaching a read are one meaning.
+    let nd = def_field.len();
+    let mut parent: Vec<usize> = (0..nd).collect();
+    let mut read_any = vec![false; nd];
+    for m in moves {
+        let mut rs = BTreeSet::new();
+        for g in &m.guards {
+            for (e, _, _) in g {
+                reads(e, &mut rs);
+            }
+        }
+        for (_, e, _) in &m.effects {
+            reads(e, &mut rs);
+        }
+        let s = si(&m.source);
+        for f in &rs {
+            let Some(i) = fields.iter().position(|x| x == f) else {
+                continue;
+            };
+            let ds: Vec<usize> = reach[s][i].iter().copied().collect();
+            for d in &ds {
+                read_any[*d] = true;
+            }
+            for w in ds.windows(2) {
+                let (a, b) = (root(&mut parent, w[0]), root(&mut parent, w[1]));
+                parent[b.max(a)] = a.min(b);
+            }
+        }
+    }
+    // Per field: its meanings, in order of their first definition; those
+    // never read join the first that is (or the starting value's).
+    let mut web_of = vec![0usize; nd];
+    let mut webs: Vec<Vec<Web>> = Vec::new();
+    for i in 0..nf {
+        let defs: Vec<usize> = (0..nd).filter(|d| def_field[*d] == i).collect();
+        let mut roots: Vec<usize> = Vec::new();
+        for d in &defs {
+            let r = root(&mut parent, *d);
+            if !roots.contains(&r) {
+                roots.push(r);
+            }
+        }
+        let read_roots: Vec<usize> = roots
+            .iter()
+            .copied()
+            .filter(|r| {
+                defs.iter()
+                    .any(|d| read_any[*d] && root(&mut parent.clone(), *d) == *r)
+            })
+            .collect();
+        let main = read_roots.first().copied().unwrap_or(roots[0]);
+        let mut kept: Vec<usize> = Vec::new();
+        for d in &defs {
+            let r = root(&mut parent, *d);
+            let r = if read_roots.contains(&r) { r } else { main };
+            let k = match kept.iter().position(|x| *x == r) {
+                Some(k) => k,
+                None => {
+                    kept.push(r);
+                    kept.len() - 1
+                }
+            };
+            web_of[*d] = k;
+        }
+        // Ranges given a common value are one meaning (and booleans, whose
+        // two values are no evidence of two meanings, are never split).
+        let value = |d: usize| -> String {
+            let e = if d < nf {
+                starts[d].clone()
+            } else {
+                let (k, _) = def_at
+                    .iter()
+                    .enumerate()
+                    .find(|(_, row)| row[i] == Some(d))
+                    .expect("a definition");
+                moves[k]
+                    .effects
+                    .iter()
+                    .find(|(f, _, _)| *f == fields[i])
+                    .expect("an assignment")
+                    .1
+                    .clone()
+            };
+            format!("{:?}", own(&e, &fields[i]))
+        };
+        let signatures: Vec<BTreeSet<String>> = (0..kept.len())
+            .map(|k| {
+                defs.iter()
+                    .filter(|d| web_of[**d] == k)
+                    .map(|d| value(*d))
+                    .collect()
+            })
+            .collect();
+        let boolean = matches!(starts[i], Ex::Bool(_));
+        let mut group: Vec<usize> = (0..kept.len()).collect();
+        for a in 0..kept.len() {
+            for b in 0..a {
+                if boolean || !signatures[a].is_disjoint(&signatures[b]) {
+                    let (ra, rb) = (root(&mut group, a), root(&mut group, b));
+                    group[ra.max(rb)] = ra.min(rb);
+                }
+            }
+        }
+        let same: Vec<usize> = (0..kept.len()).map(|k| root(&mut group, k)).collect();
+        let mut renumber: Vec<usize> = Vec::new();
+        for k in &same {
+            if !renumber.contains(k) {
+                renumber.push(*k);
+            }
+        }
+        let kept: Vec<usize> = renumber.clone();
+        for d in &defs {
+            web_of[*d] = renumber
+                .iter()
+                .position(|x| *x == same[web_of[*d]])
+                .expect("a group");
+        }
+        let mut ws = Vec::new();
+        for k in 0..kept.len() {
+            let held: Vec<String> = (0..ns)
+                .filter(|s| {
+                    !reach[*s][i].is_empty() && reach[*s][i].iter().all(|d| web_of[*d] == k)
+                })
+                .map(|s| states[s].clone())
+                .collect();
+            ws.push(Web {
+                held,
+                initial: web_of[i] == k,
+            });
+        }
+        webs.push(ws);
+    }
+    let mut read = Vec::new();
+    let mut write = Vec::new();
+    for (k, m) in moves.iter().enumerate() {
+        let s = si(&m.source);
+        read.push(
+            (0..nf)
+                .map(|i| reach[s][i].iter().next().map_or(web_of[i], |d| web_of[*d]))
+                .collect(),
+        );
+        write.push(
+            (0..nf)
+                .map(|i| def_at[k][i].map_or(0, |d| web_of[d]))
+                .collect(),
+        );
+    }
+    Split { webs, read, write }
 }
 
 #[cfg(test)]
@@ -1282,6 +1691,48 @@ mod tests {
         );
         // A type the language model does not list.
         assert!(lifted("long").is_err());
+    }
+
+    #[test]
+    fn reused_fields_are_split_by_the_values_they_are_given() {
+        // `x` counts down while running and holds a code once failed; `f`
+        // is a flag raised and cleared in both: one meaning.
+        let c = "typedef enum { S_RUNNING, S_FAILED, S_IDLE } s_t;\n\
+            typedef struct { s_t state; uint8_t x; bool f; } o_t;\n\
+            void o_init(o_t *o) { o->state = S_IDLE; o->x = 0; o->f = false; }\n\
+            bool o_start(o_t *o) { switch (o->state) { case S_IDLE: o->x = 3; o->f = true; o->state = S_RUNNING; return true; default: break; } return false; }\n\
+            bool o_step(o_t *o) { switch (o->state) { case S_RUNNING: if (o->x > 0) { o->x = o->x - 1; return true; } break; default: break; } return false; }\n\
+            bool o_fail(o_t *o, uint8_t code) { switch (o->state) { case S_RUNNING: if (o->f) { o->x = code; o->f = false; o->state = S_FAILED; return true; } break; default: break; } return false; }\n\
+            bool o_resume(o_t *o) { switch (o->state) { case S_FAILED: if (o->x != 9 && !o->f) { o->f = true; o->state = S_IDLE; return true; } break; default: break; } return false; }\n";
+        let l = lift(&[File {
+            name: "o.c",
+            text: c,
+        }])
+        .unwrap();
+        let m = &l.model;
+        assert!(m.contains("- running x: integer from 0 to 255"), "{m}");
+        assert!(m.contains("- failed x: integer from 0 to 255"), "{m}");
+        assert!(m.contains("- f: boolean"), "{m}");
+        assert!(
+            m.contains("then set the running x to the running x minus 1"),
+            "{m}"
+        );
+        assert!(m.contains("then set the failed x to the code"), "{m}");
+        assert!(m.contains("if the failed x is not equal to 9"), "{m}");
+        let held: Vec<(&str, Vec<String>)> = l
+            .binding
+            .attributes
+            .iter()
+            .map(|a| (a.attribute.as_str(), a.states.clone()))
+            .collect();
+        assert_eq!(
+            held,
+            [
+                ("runningX", vec!["Running".to_string()]),
+                ("failedX", vec!["Failed".to_string()]),
+                ("f", vec![]),
+            ]
+        );
     }
 
     #[test]
