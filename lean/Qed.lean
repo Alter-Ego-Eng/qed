@@ -7,6 +7,7 @@ import Qed.TargetGate
 import Qed.LanguageGate
 import Qed.AssemblyGate
 import Qed.Procedures
+import Qed.Refinement
 import QedSelf.Bounded
 import QedSelf.Language
 import QedSelf.Procedure

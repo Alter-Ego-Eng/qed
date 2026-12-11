@@ -147,4 +147,12 @@ steps.
   quantifiers as loops, moves C's helper functions out of the C printer:
   the rewrite decides what each loop takes, the printer only spells it.
 - **21e.** Traces as one model; gates for the bounded view and procedures;
-  a Lean refinement proof of the transformation.
+  a Lean refinement proof of the transformation. Started 2026-12-11: the
+  procedure gate writes the transformation a third time, in Lean, and
+  requires equality with the procedures qed makes (rule `P.Refines`); the
+  refinement proof (`Qed.Refinement.refines`) shows that these procedures
+  do what the transitions do, for every object, argument and outside
+  world. The proof is short because both semantics share how a branch is
+  taken (`take`): they differ only in how they read values, and lowering
+  keeps the meaning of every expression (`evalV_lower`). Left out: the
+  target's rewrites (checked by `qed-sim`, not proved) and decimals.

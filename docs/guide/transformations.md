@@ -114,7 +114,7 @@ the same transformation inside qed.
 
 ## How a transformation is trusted
 
-Four checks keep the procedure transformation honest:
+Five checks keep the procedure transformation honest:
 
 - **A hand-written Rust oracle**
   (`qed_cartridge_api::procedure::oracle`). It must give the same procedures
@@ -133,6 +133,19 @@ Four checks keep the procedure transformation honest:
   compares). `Qed.Procedures.sound` proves that no diagnostic means
   equality; wrong refused states, branch order, guards, writes and ranges
   are each refused.
+- **A refinement proof** (`lean/Qed/Refinement.lean`). Two semantics of an
+  event, on an object and its arguments: the model's (the first transition
+  from the object's state whose guard holds, in the machine's order;
+  otherwise refused when every transition from that state has a guard, not
+  allowed when none leaves it) and the procedure's (the first branch whose
+  condition holds; otherwise refused in its refused states).
+  `Qed.Refinement.refines` proves they agree for every object, every
+  argument and every outside world (the results of operations, the room in
+  lists, the rules checked on the result); `ofView_refines` applies it to
+  every procedure the Lean transformation makes, so procedures that pass
+  the gate above do what the model says. Values are integers, booleans,
+  enumeration values, texts and lists: decimals are left out of this
+  semantics, and so are the target's rewrites, which `qed-sim` checks.
 - **A fixture** (`model/fixtures/transform/switch.tuml`). It holds the cases
   the domain models lack: parameters without a range, read or not.
 

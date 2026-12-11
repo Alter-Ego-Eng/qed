@@ -37,6 +37,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- The procedure gate (step 21e): the transformation from the bounded view
+  to procedures is written a third time, in Lean, and the procedures qed
+  makes from every model must equal its result (rule `P.Refines`,
+  `qed-check --procedures`, `qed view --procedures --transformed`).
+- A Lean refinement proof (`lean/Qed/Refinement.lean`): the procedure of
+  an event does what the model's transitions on it do, for every object,
+  argument and outside world (`Qed.Refinement.refines`, `ofView_refines`).
 - Rewrites chosen by target models (step 21d): `Emulated:` in target models
   (`Rewrite`, `Emulation` in the target metamodel; Lean rule `T.Emulation`).
   The first, lists unrolled (`qed_cartridge_api::rewrite`), stores a list of

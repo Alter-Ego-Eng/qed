@@ -14,3 +14,5 @@ import Qed
 #print axioms Qed.AssemblyGate.assembly_gate_sound
 #print axioms Qed.AssemblyGate.advice_sound
 #print axioms Qed.Procedures.sound
+#print axioms Qed.Refinement.refines
+#print axioms Qed.Refinement.ofView_refines
