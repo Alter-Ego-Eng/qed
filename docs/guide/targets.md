@@ -142,6 +142,15 @@ $ qed view model/domain/shop.tuml --target c
 qed: model/domain/shop.tuml: Places: unsupported: the association Places needs storage for links between objects; not supported on C targets yet
 ```
 
+The view is checked in Lean (`lean/Qed/ViewGate.lean`, rule `B.Faithful`):
+`viewOf` computes it a second time from the model, independently of the
+Rust, and every view qed gives must equal it (`scripts/check-gate.sh` runs
+`qed-check --view VIEW.json IR.json` on every model and fixed-size
+target). `Qed.ViewGate.sound` proves that no diagnostic means equality.
+Together with the [procedure gate and the refinement
+proof](transformations.md), this links a model to what its events do on
+every fixed-size target, before the target's rewrites.
+
 The printers that lay out code stay hand-written Rust: they are where
 determinism and exact formatting live, and a template language would turn
 them into unverified code.

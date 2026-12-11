@@ -46,6 +46,7 @@ def usage : String :=
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
   "       qed-check --view-roundtrip VIEW.json\n" ++
+  "       qed-check --view VIEW.json IR.json\n" ++
   "       qed-check --procedures VIEW.json IR.json PROCEDURES.json\n" ++
   "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json\n" ++
   "       qed-check --assembly MODELS.json"
@@ -93,6 +94,14 @@ def main (args : List String) : IO UInt32 := do
     | .ok v =>
       IO.println (toJson v).compress
       return 0
+  | ["--view", view, model] =>
+    match decodeView (← IO.FS.readFile view), decodeModel (← IO.FS.readFile model) with
+    | .ok v, .ok m =>
+      -- `Qed.ViewGate.sound`: no diagnostics means the view is the model's.
+      emit (Qed.ViewGate.check v m)
+    | .error err, _ | _, .error err =>
+      IO.eprintln s!"qed-check: cannot decode the bounded view or its model: {err}"
+      return 2
   | ["--procedures", view, model, procedures] =>
     match decodeView (← IO.FS.readFile view), decodeModel (← IO.FS.readFile model),
         decodeProcedures (← IO.FS.readFile procedures) with

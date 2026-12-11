@@ -16,3 +16,4 @@ import Qed
 #print axioms Qed.Procedures.sound
 #print axioms Qed.Refinement.refines
 #print axioms Qed.Refinement.ofView_refines
+#print axioms Qed.ViewGate.sound

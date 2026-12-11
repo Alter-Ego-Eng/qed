@@ -285,6 +285,18 @@ Golden diagnostics: `model/fixtures/platform/`.
 
 Golden diagnostics: `model/fixtures/targets/`.
 
+## Bounded-view gate
+
+`qed-check --view VIEW.json IR.json` compares the bounded view qed gives a
+fixed-size target (`qed view MODEL --target T`) with the one computed in Lean
+from the model (`lean/Qed/ViewGate.lean`, `Qed.ViewGate.sound`).
+`scripts/check-gate.sh` runs it on every model a fixed-size target accepts,
+and on wrong views, which it must refuse.
+
+| Rule | Element | Specification |
+| --- | --- | --- |
+| `B.Faithful` | class, event | the view is exactly `Qed.ViewGate.viewOf` of the model: the classes in order, their values (kind, range, capacity), machine and events (each name once, in the order it first appears, with all its transitions in the machine's order and their shared parameters), and the operations |
+
 ## Procedure gate
 
 `qed-check --procedures VIEW.json IR.json PROCEDURES.json` compares the

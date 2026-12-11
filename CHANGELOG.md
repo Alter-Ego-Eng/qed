@@ -41,6 +41,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   to procedures is written a third time, in Lean, and the procedures qed
   makes from every model must equal its result (rule `P.Refines`,
   `qed-check --procedures`, `qed view --procedures --transformed`).
+- The bounded-view gate (step 21e): every view qed gives a fixed-size
+  target equals the one computed in Lean from the model (rule `B.Faithful`,
+  `qed-check --view`, `Qed.ViewGate.sound`).
 - A Lean refinement proof (`lean/Qed/Refinement.lean`): the procedure of
   an event does what the model's transitions on it do, for every object,
   argument and outside world (`Qed.Refinement.refines`, `ofView_refines`).

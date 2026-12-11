@@ -155,4 +155,6 @@ steps.
   world. The proof is short because both semantics share how a branch is
   taken (`take`): they differ only in how they read values, and lowering
   keeps the meaning of every expression (`evalV_lower`). Left out: the
-  target's rewrites (checked by `qed-sim`, not proved) and decimals.
+  target's rewrites (checked by `qed-sim`, not proved) and decimals. The
+  bounded-view gate closes the chain on the other side: the view qed gives
+  is the one Lean computes from the model (rule `B.Faithful`).

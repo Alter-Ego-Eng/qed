@@ -3,8 +3,8 @@
 # (domain, platform and target) produce exactly the diagnostics recorded next
 # to them, every target model passes the target gate,
 # every domain model lowers to a platform model that passes the platform gate,
-# and the procedures qed makes from every model are those the Lean procedure
-# gate makes (step 21e), which refuses wrong ones.
+# and the bounded views and procedures qed makes from every model are those the
+# Lean view and procedure gates make (step 21e), which refuse wrong ones.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 qed=target/debug/qed
@@ -132,6 +132,55 @@ PY
     echo "procedure gate refuses wrong $mutation: $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["message"])' "$work/d.json")"
   else
     echo "FAIL: wrong procedures ($mutation) refused without P.Refines"; status=1
+  fi
+done
+
+# The bounded-view gate: every view qed gives a fixed-size target is the one
+# `Qed.ViewGate.viewOf` computes from the model.
+views=0
+for f in model/domain/*.tuml model/fixtures/*.tuml model/fixtures/transform/*.tuml $(find model/sessions -name '*.tuml' | sort); do
+  head -c 6 "$f" | grep -q '^Model' || continue
+  "$qed" parse "$f" >"$work/m.json" 2>/dev/null || continue
+  for t in c rust systemverilog wit; do
+    "$qed" view "$f" --target "$t" >"$work/v.json" 2>/dev/null || continue
+    if "$gate" --view "$work/v.json" "$work/m.json" >"$work/d.json"; then
+      views=$((views + 1))
+    else
+      echo "FAIL (view differs from the model's): $f ($t)"; head -c 600 "$work/d.json"; echo; status=1
+    fi
+  done
+done
+if [ "$views" -ge 20 ]; then echo "bounded views as the Lean gate makes them: $views models and targets"
+else echo "FAIL: only $views models and targets checked by the view gate"; status=1; fi
+# Self-test: each kind of wrong view is refused (B.Faithful).
+"$qed" parse model/domain/pump.tuml >"$work/m.json"
+"$qed" view model/domain/pump.tuml --target c >"$work/v.json"
+for mutation in transition order range value machine; do
+  python3 - "$work/v.json" "$mutation" >"$work/wrong.json" <<'PY'
+import json, sys
+v = json.load(open(sys.argv[1]))
+c = v["classes"][0]
+m = sys.argv[2]
+if m == "transition":
+    e = next(e for e in c["events"] if len(e["transitions"]) > 1)
+    e["transitions"].pop()
+elif m == "order":
+    c["events"].reverse()
+elif m == "range":
+    k = next(x["kind"]["IntKind"] for x in c["values"] if "IntKind" in x["kind"])
+    k["range"]["max"] += 1
+elif m == "value":
+    c["values"].pop()
+elif m == "machine":
+    c["machine"] = None
+print(json.dumps(v))
+PY
+  if "$gate" --view "$work/wrong.json" "$work/m.json" >"$work/d.json"; then
+    echo "FAIL: a wrong view ($mutation) passes the view gate"; status=1
+  elif grep -q '"B.Faithful"' "$work/d.json"; then
+    echo "view gate refuses wrong $mutation: $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["message"])' "$work/d.json")"
+  else
+    echo "FAIL: a wrong view ($mutation) refused without B.Faithful"; status=1
   fi
 done
 exit $status
