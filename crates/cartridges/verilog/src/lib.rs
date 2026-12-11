@@ -23,6 +23,7 @@ use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
+use qed_cartridge_api::procedure::{self, Machine};
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
@@ -204,6 +205,8 @@ struct Gen<'a> {
     model: &'a Model,
     prefix: String,
     classes: Vec<ClassGen<'a>>,
+    /// What each event does (`model/transformations/procedures.tuml`).
+    machines: Vec<Machine>,
 }
 
 impl<'a> Gen<'a> {
@@ -212,6 +215,7 @@ impl<'a> Gen<'a> {
             model,
             prefix: snake(&model.name),
             classes: Vec::new(),
+            machines: procedure::procedures(model, targets::systemverilog())?.machines,
         };
         for b in bounded {
             let c = g.class(b);
@@ -943,7 +947,12 @@ impl<'a> Gen<'a> {
         let mut s = String::from("        case (ev)\n");
         let bits = c.transition_bits();
         let mut k = 0;
-        for e in &c.b.events {
+        let procedures = self
+            .machines
+            .iter()
+            .find(|m| m.class == c.b.class.id)
+            .map_or(&[][..], |m| &m.procedures[..]);
+        for (e, p) in c.b.events.iter().zip(procedures) {
             s.push_str(&format!("            {}: begin\n", self.qel(c, Some(e))));
             let mut first = true;
             let mut open = |s: &mut String, cond: &str| {
@@ -954,9 +963,9 @@ impl<'a> Gen<'a> {
                 first = false;
             };
             let mut range_checks = Vec::new();
-            for p in e.params {
-                let Some(r) = &p.range else { continue };
-                let port = c.param_port(e, p);
+            for (param, a) in e.params.iter().zip(&p.arguments) {
+                let Some(r) = &a.range else { continue };
+                let port = c.param_port(e, param);
                 if r.min > INT32_MIN {
                     range_checks.push(format!("({port} < {})", lit32(r.min).0));
                 }
@@ -971,25 +980,22 @@ impl<'a> Gen<'a> {
                     self.qs(Outcome::OutOfRange)
                 ));
             }
-            let mut handled = BTreeSet::new();
-            let mut guarded = Vec::new();
-            for t in &e.transitions {
-                let in_source = format!("({state} == {})", self.qsl(c, &t.source));
-                let cond = match &t.guard {
-                    Some(g) => {
+            for b in &p.branches {
+                let t = e
+                    .transitions
+                    .iter()
+                    .find(|t| t.id == b.transition)
+                    .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
+                let in_source = format!("({state} == {})", self.qsl(c, &b.source));
+                let cond = match (&t.guard, b.guarded) {
+                    (Some(g), true) => {
                         let (text, gt, _) = self.expr(c, Some(e), &t.id, g, "")?;
                         if gt != Ty::Bool {
                             return Err(unsupported(&t.id, "a condition is true or false"));
                         }
-                        if !guarded.contains(&t.source.as_str()) {
-                            guarded.push(t.source.as_str());
-                        }
                         format!("{in_source} && ({text})")
                     }
-                    None => {
-                        handled.insert(t.source.as_str());
-                        in_source
-                    }
+                    _ => in_source,
                 };
                 open(&mut s, &cond);
                 s.push_str(&format!("                    // {}\n", t.id));
@@ -1036,14 +1042,11 @@ impl<'a> Gen<'a> {
                 k += 1;
                 s.push_str(&format!(
                     "                    {state}_d = {};\n                    status_d = {};\n                    accepted = 1'b1;\n`ifdef FORMAL\n                    f_transition = {bits}'d{k};\n`endif\n",
-                    self.qsl(c, &t.target),
+                    self.qsl(c, &b.target),
                     self.qs(Outcome::Ok)
                 ));
             }
-            for source in guarded {
-                if handled.contains(source) {
-                    continue;
-                }
+            for source in &p.refused {
                 open(&mut s, &format!("{state} == {}", self.qsl(c, source)));
                 s.push_str(&format!(
                     "                    // {} in {}: no condition holds\n                    status_d = {};\n",

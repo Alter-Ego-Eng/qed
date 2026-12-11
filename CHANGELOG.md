@@ -6,7 +6,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
-- The embedded C and `no_std` Rust cartridges print each event from its
+- The embedded C, `no_std` Rust and SystemVerilog cartridges print each event from its
   procedure (step 21b): the arguments checked, the branches in order, the
   refused states, and which parameters are read. These decisions are no
   longer made in each cartridge. They come from the transformation written
