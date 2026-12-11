@@ -37,6 +37,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- WebAssembly components export the queries of a class's lists as methods
+  of its resource (`high-readings: func(floor: s32) -> result<list<u16>,
+  refusal>`); the wasmtime host checks the sampler's.
 - `qed translate SOURCE.c` (step 20a): hand-written embedded C in the
   switch-on-state idiom is lifted into a model and a binding
   (`model/self/binding.tuml`, crate `qed-translate`), checked by the gate,

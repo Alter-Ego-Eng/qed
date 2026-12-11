@@ -66,6 +66,11 @@ interface model {
         /// - `Sampler.Sampling[Full->Collecting on reset]`
         /// - `Sampler.Sampling[Alarmed->Collecting on reset]`
         reset: func() -> result<_, refusal>;
+        /// The readings of the window above the floor, oldest first.
+        ///
+        /// Model element `query.highReadings`.
+        /// `out-of-range` unless the floor is from 0 to 1000.
+        high-readings: func(floor: s32) -> result<list<u16>, refusal>;
     }
 }
 

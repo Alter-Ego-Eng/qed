@@ -35,8 +35,8 @@ for model in model/domain/pump.tuml model/domain/sampler.tuml; do
   else
     echo "wasm-tools not found: interface check skipped (it runs in CI)"
   fi
-  # The host runs the pump's scenario.
-  if [ "$name" = pump ] && [ "${QED_SKIP_WASM_HOST:-0}" != 1 ]; then
+  # The host runs the scenario of each model (the sampler's uses its query).
+  if [ "${QED_SKIP_WASM_HOST:-0}" != 1 ]; then
     (cd crates/cartridges/wasm-component/tests/host && cargo run -q --release -- "$wasm")
   fi
 done

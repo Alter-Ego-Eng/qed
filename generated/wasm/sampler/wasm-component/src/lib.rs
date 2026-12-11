@@ -117,4 +117,10 @@ impl GuestSampler for SamplerResource {
         self.0.set(value);
         result.map_err(refusal)
     }
+
+    fn high_readings(&self, floor: i32) -> Result<Vec<u16>, Refusal> {
+        let object = self.0.get();
+        let found = object.high_readings(floor).map_err(refusal)?;
+        Ok(found.filter_map(|v| u16::try_from(v).ok()).collect())
+    }
 }

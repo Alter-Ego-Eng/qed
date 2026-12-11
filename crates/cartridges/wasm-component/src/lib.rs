@@ -4,7 +4,9 @@
 //! - `wit/<model>.wit`: the interface, generated from the model. One `enum`
 //!   per enumeration and state machine, `refusal`, and one `resource` per
 //!   class: a `create` function, one getter per value and per state machine,
-//!   and one method per event returning `result<_, refusal>`.
+//!   one method per event returning `result<_, refusal>`, and one method per
+//!   query of its lists, giving the matching values (`result<list<…>,
+//!   refusal>` when a parameter has a range).
 //! - `src/lib.rs`: a thin `wit-bindgen` wrapper that converts the types and
 //!   calls the core. The core keeps all the logic, proved by the gate.
 //!
@@ -16,7 +18,7 @@ use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
-    BoundedClass, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
+    BoundedClass, BoundedQuery, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status};
@@ -64,6 +66,7 @@ impl Cartridge for WasmComponent {
         let g = Gen {
             model: input.model,
             core: &core,
+            queries: qed_cartridge_api::bounded::queries(input.model, targets::wit())?,
         };
         g.check_names()?;
         let model = kebab(&input.model.name);
@@ -113,6 +116,8 @@ fn core_path(model: &Model) -> String {
 struct Gen<'a> {
     model: &'a Model,
     core: &'a Core<'a>,
+    /// The queries of the model (step 24), each a method of its class.
+    queries: Vec<BoundedQuery<'a>>,
 }
 
 impl Gen<'_> {
@@ -154,6 +159,9 @@ impl Gen<'_> {
             }
             for e in &c.events {
                 add(&mut funcs, kebab(&e.name), &e.transitions[0].id)?;
+            }
+            for q in self.queries.iter().filter(|q| q.class == c.class.id) {
+                add(&mut funcs, kebab(&q.query.name), &q.query.id)?;
             }
         }
         Ok(())
@@ -373,7 +381,78 @@ impl Gen<'_> {
                 params.join(", ")
             ));
         }
+        for bq in self.queries.iter().filter(|q| q.class == c.class.id) {
+            s.push_str(&self.query_wit(c, bq)?);
+        }
         s.push_str("    }\n");
+        Ok(s)
+    }
+
+    /// The list a query reads, and whether a parameter has a range (then
+    /// the query is refused outside it, as an event is).
+    fn query_list<'b>(
+        &self,
+        c: &'b BoundedClass<'b>,
+        bq: &BoundedQuery<'_>,
+    ) -> Result<(&'b qed_cartridge_api::bounded::Value<'b>, bool), CartridgeError> {
+        let list = c
+            .values
+            .iter()
+            .find(|v| v.attr.id == bq.list)
+            .ok_or_else(|| {
+                unsupported(&bq.query.id, "the query's list is not a value of its class")
+            })?;
+        let ranged = bq.kinds.iter().any(|k| matches!(k, Kind::IntKind { .. }));
+        Ok((list, ranged))
+    }
+
+    /// A query in WIT: a method giving the matching values of the list.
+    fn query_wit(
+        &self,
+        c: &BoundedClass<'_>,
+        bq: &BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let (list, ranged) = self.query_list(c, bq)?;
+        let mut text = q
+            .description
+            .clone()
+            .unwrap_or_else(|| format!("The query `{}`.", words(&q.name)));
+        text.push_str(&format!("\n\nModel element `{}`.", q.id));
+        for (p, k) in q.params.iter().zip(&bq.kinds) {
+            if let Kind::IntKind { range: r } = k {
+                text.push_str(&format!(
+                    "\n`out-of-range` unless the {} is from {} to {}.",
+                    words(&p.name),
+                    words_num(r.min),
+                    words_num(r.max)
+                ));
+            }
+        }
+        let params: Vec<String> = q
+            .params
+            .iter()
+            .zip(&bq.kinds)
+            .map(|(p, k)| {
+                Ok(format!(
+                    "{}: {}",
+                    wit_ident(&p.name),
+                    self.param_wit_type(k)?
+                ))
+            })
+            .collect::<Result<_, CartridgeError>>()?;
+        let items = format!("list<{}>", self.wit_type(&list.kind)?);
+        let result = if ranged {
+            format!("result<{items}, refusal>")
+        } else {
+            items
+        };
+        let mut s = doc::rust(&text, "        ");
+        s.push_str(&format!(
+            "        {}: func({}) -> {result};\n",
+            wit_ident(&q.name),
+            params.join(", ")
+        ));
         Ok(s)
     }
 
@@ -695,6 +774,64 @@ impl Gen<'_> {
             );
             s.push_str(&format!(
                 "\n{sig}\n        let mut {local} = self.0.get();\n{call}\n        self.0.set({local});\n        result.map_err(refusal)\n    }}\n"
+            ));
+        }
+        for bq in self.queries.iter().filter(|q| q.class == c.class.id) {
+            let Ok((list, ranged)) = self.query_list(c, bq) else {
+                continue; // refused when the interface was written
+            };
+            let q = bq.query;
+            let mut params = vec!["&self".to_string()];
+            let mut args = Vec::new();
+            for (p, k) in q.params.iter().zip(&bq.kinds) {
+                let name = bindgen_fn(&p.name);
+                let ty = match k {
+                    Kind::IntKind { .. } => "i32".to_string(),
+                    Kind::BoolKind => "bool".to_string(),
+                    Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, k)),
+                };
+                args.push(match enum_fn(k) {
+                    Some(conv) => format!("{conv}_in({name})"),
+                    None => name.clone(),
+                });
+                params.push(format!("{name}: {ty}"));
+            }
+            // The core gives integers as `i32`; each is within the list's
+            // range, so it fits the list's type.
+            let (item, convert) = match &list.kind {
+                Kind::IntKind { .. } => {
+                    let t = rust_type(self.model, &list.kind);
+                    (t.clone(), format!(".filter_map(|v| {t}::try_from(v).ok())"))
+                }
+                Kind::EnumKind { .. } => (
+                    bindgen_type(&rust_type(self.model, &list.kind)),
+                    format!(".map({}_out)", enum_fn(&list.kind).unwrap_or_default()),
+                ),
+                Kind::BoolKind => ("bool".to_string(), String::new()),
+            };
+            let names: Vec<String> = q.params.iter().map(|p| bindgen_fn(&p.name)).collect();
+            let local = ["object", "value", "current"]
+                .into_iter()
+                .find(|n| !names.iter().any(|p| p == n))
+                .unwrap_or("this_object");
+            let call = format!("{local}.{}({})", ident(&snake(&q.name)), args.join(", "));
+            let (ret, body) = if ranged {
+                (
+                    format!("Result<Vec<{item}>, Refusal>"),
+                    format!(
+                        "        let found = {call}.map_err(refusal)?;\n        Ok(found{convert}.collect())\n"
+                    ),
+                )
+            } else {
+                (
+                    format!("Vec<{item}>"),
+                    format!("        {call}{convert}.collect()\n"),
+                )
+            };
+            s.push_str(&format!(
+                "\n    fn {}({}) -> {ret} {{\n        let {local} = self.0.get();\n{body}    }}\n",
+                bindgen_fn(&q.name),
+                params.join(", ")
             ));
         }
         s.push_str("}\n");

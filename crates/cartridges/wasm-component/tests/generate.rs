@@ -77,3 +77,31 @@ fn the_core_cartridge_is_required() {
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
+
+#[test]
+fn queries_are_methods_of_their_resource() {
+    let text = std::fs::read_to_string(root().join("model/domain/sampler.tuml")).unwrap();
+    let out = generate(&text);
+    let wit = &out.files()["wit/sampler.wit"];
+    assert!(
+        wit.contains("high-readings: func(floor: s32) -> result<list<u16>, refusal>;"),
+        "{wit}"
+    );
+    let rs = &out.files()["src/lib.rs"];
+    assert!(
+        rs.contains("fn high_readings(&self, floor: i32) -> Result<Vec<u16>, Refusal> {"),
+        "{rs}"
+    );
+    // Without a ranged parameter, the list itself.
+    let unranged = text.replace(
+        "Query high readings for a Sampler with floor (integer from 0 to 1000):\n  each reading of the readings such that the reading is greater than the floor.",
+        "Query high readings for a Sampler:\n  each reading of the readings such that the reading is greater than 500.",
+    );
+    assert_ne!(unranged, text);
+    let out = generate(&unranged);
+    assert!(
+        out.files()["wit/sampler.wit"].contains("high-readings: func() -> list<u16>;"),
+        "{}",
+        out.files()["wit/sampler.wit"]
+    );
+}

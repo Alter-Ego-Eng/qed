@@ -33,6 +33,23 @@ resource pump {
 }
 ```
 
+A query of a class's list ([queries](language.md#queries)) is a method of
+its resource. It gives the matching values, oldest first, and is refused
+outside the ranges of its parameters, as an event is. It changes nothing.
+The sampler's:
+
+```wit
+/// The readings of the window above the floor, oldest first.
+///
+/// Model element `query.highReadings`.
+/// `out-of-range` unless the floor is from 0 to 1000.
+high-readings: func(floor: s32) -> result<list<u16>, refusal>;
+```
+
+A query without a ranged parameter gives the list itself (`list<u16>`).
+Finders, which select stored objects, are refused: a component holds no
+store.
+
 The descriptions of the model become the interface's documentation, so a
 team that uses the component from another language reads the same words as
 the model's reviewers.
@@ -61,4 +78,5 @@ only converts the types and calls the core. It is `no_std` too:
   compares the two without documentation);
 - a wasmtime host (`crates/cartridges/wasm-component/tests/host`) instantiates
   it with an empty linker, which proves it imports nothing, and runs the pump
-  scenarios through the generated WIT interface.
+  and sampler scenarios through the generated WIT interface, the sampler's
+  query included.

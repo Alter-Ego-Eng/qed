@@ -402,6 +402,7 @@ Each target answers queries its own way:
 | --- | --- | --- |
 | Services (`rust-axum`, `sql-postgres`) | SQL: the condition becomes the `WHERE` clause, ordered by id (by value with `distinct`); `GET /api/orders/queries/large-orders?minimum=100` | a method of the class over its list; `GET /api/samplers/{id}/queries/high-readings?floor=500` |
 | `no_std` Rust | refused: no stored objects | a method giving an iterator, `Err(Refusal::OutOfRange)` outside the parameters' ranges |
+| WebAssembly component | refused: no stored objects | a method of the resource, `high-readings: func(floor: s32) -> result<list<u16>, refusal>` ([components](wasm.md)) |
 | Embedded C | refused | a function writing the matching values to the caller's array, with an ACSL contract |
 | SystemVerilog | refused: no stored objects | a mask output, one bit per position of the list, computed in the same cycle from the registers; its parameters are inputs ([hardware](hardware.md#lists)) |
 

@@ -1,6 +1,8 @@
-//! Runs the generated pump component (model/domain/pump.tuml) in wasmtime,
-//! with no WASI and no imports at all, and checks its behaviour through the
-//! generated WIT interface. Usage: qed-wasm-host PUMP_COMPONENT.wasm
+//! Runs a generated component in wasmtime, with no WASI and no imports at
+//! all, and checks its behaviour through the generated WIT interface: the
+//! pump (model/domain/pump.tuml), or the sampler (model/domain/sampler.tuml)
+//! with its query. Usage: qed-wasm-host PUMP_COMPONENT.wasm |
+//! SAMPLER_COMPONENT.wasm (chosen by the file name).
 
 use wasmtime::component::{Component, Linker, ResourceAny};
 use wasmtime::{Engine, Result, Store};
@@ -46,8 +48,55 @@ impl Pump<'_> {
     }
 }
 
+/// The sampler's interface, with its query (step 24).
+mod sampler {
+    wasmtime::component::bindgen!({
+        path: "../../../../../generated/wasm/sampler/wasm-component/wit",
+        world: "sampler-component",
+    });
+}
+
+fn sampler(path: &str) -> Result<()> {
+    use sampler::exports::qed::sampler::model::{Refusal, SamplerSampling as S};
+    let engine = Engine::default();
+    let component = Component::from_file(&engine, path)?;
+    let linker = Linker::new(&engine);
+    let mut store = Store::new(&engine, ());
+    let world = sampler::SamplerComponent::instantiate(&mut store, &component, &linker)?;
+    let api = world.qed_sampler_model().sampler();
+    let p = api.call_create(&mut store)?.expect("create");
+    assert_eq!(api.call_high_readings(&mut store, p, 0)?, Ok(vec![]));
+    for v in [500, 100, 900] {
+        assert_eq!(api.call_sample(&mut store, p, v)?, Ok(()), "sample({v})");
+    }
+    assert_eq!(api.call_sample(&mut store, p, 1001)?, Err(Refusal::OutOfRange));
+    assert_eq!(api.call_readings(&mut store, p)?, vec![500, 100, 900]);
+    // The query: the readings above the floor, oldest first.
+    assert_eq!(api.call_high_readings(&mut store, p, 400)?, Ok(vec![500, 900]));
+    assert_eq!(api.call_high_readings(&mut store, p, 0)?, Ok(vec![500, 100, 900]));
+    assert_eq!(api.call_high_readings(&mut store, p, 900)?, Ok(vec![]));
+    for floor in [-1, 1001, i32::MIN, i32::MAX] {
+        assert_eq!(
+            api.call_high_readings(&mut store, p, floor)?,
+            Err(Refusal::OutOfRange),
+            "high-readings({floor})"
+        );
+    }
+    // A query changes nothing.
+    assert_eq!(api.call_readings(&mut store, p)?, vec![500, 100, 900]);
+    assert_eq!(api.call_sampling(&mut store, p)?, S::Collecting);
+    p.resource_drop(&mut store)?;
+    println!("sampler component: all checks pass");
+    Ok(())
+}
+
 fn main() -> Result<()> {
-    let path = std::env::args().nth(1).expect("usage: qed-wasm-host PUMP_COMPONENT.wasm");
+    let path = std::env::args()
+        .nth(1)
+        .expect("usage: qed-wasm-host PUMP_COMPONENT.wasm | SAMPLER_COMPONENT.wasm");
+    if path.contains("sampler") {
+        return sampler(&path);
+    }
     let engine = Engine::default();
     let component = Component::from_file(&engine, &path)?;
     // An empty linker: the component must import nothing.
