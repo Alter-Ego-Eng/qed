@@ -23,6 +23,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 
 use qed_cartridge_api::bounded::{self, BoundedClass, Kind};
+use qed_cartridge_api::procedure::{self, Procedure};
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Operation, PrimType, TypeRef, UnaryOp};
 
@@ -390,6 +391,73 @@ impl<'a> Sim<'a> {
             Outcome::NotAllowed
         };
         (o, obj.clone(), None)
+    }
+
+    /// Run one event as its procedure says (`qed_cartridge_api::procedure`),
+    /// not as the machine does: the arguments' ranges, the branches in order,
+    /// the refused states. Back to back with [`Sim::fire`], this validates the
+    /// transformation from the bounded view to procedures.
+    pub fn perform(
+        &self,
+        p: &Procedure,
+        obj: &Object,
+        step: &Step,
+    ) -> (Outcome, Object, Option<String>) {
+        let e = &self.class.events[step.event];
+        for (a, v) in p.arguments.iter().zip(&step.args) {
+            if let Some(r) = &a.range
+                && (*v < r.min || *v > r.max)
+            {
+                return (Outcome::OutOfRange, obj.clone(), None);
+            }
+        }
+        let scope: Scope = e
+            .params
+            .iter()
+            .zip(e.kinds.iter().zip(&step.args))
+            .map(|(p, (k, a))| (p.name.clone(), arg(k, *a)))
+            .collect();
+        for b in &p.branches {
+            if self.state_index(&b.source) != obj.state {
+                continue;
+            }
+            let Some(t) = e.transitions.iter().find(|t| t.id == b.transition) else {
+                return (Outcome::RuleBroken, obj.clone(), None);
+            };
+            if b.guarded {
+                let g = t.guard.as_ref();
+                if g.and_then(|g| self.eval(obj, &scope, g)) != Some(Val::Bool(true)) {
+                    continue;
+                }
+            }
+            // The effects as the machine states them; the state the
+            // procedure's branch names.
+            let (outcome, mut next) = self.run(obj, &scope, t, &mut step.results.iter());
+            next.state = self.state_index(&b.target);
+            if outcome == Outcome::Ok && !self.rules_hold(&next) {
+                return (Outcome::RuleBroken, obj.clone(), Some(t.id.clone()));
+            }
+            let after = if outcome == Outcome::Ok {
+                next
+            } else {
+                obj.clone()
+            };
+            return (outcome, after, Some(b.transition.clone()));
+        }
+        let state = &self.machine().states[obj.state].id;
+        let o = if p.refused.contains(state) {
+            Outcome::Refused
+        } else {
+            Outcome::NotAllowed
+        };
+        (o, obj.clone(), None)
+    }
+
+    /// The procedures of this class's events.
+    pub fn procedures(&self) -> Vec<Procedure> {
+        procedure::machine(&self.class)
+            .map(|m| m.procedures)
+            .unwrap_or_default()
     }
 
     /// The effects of a transition on a copy of the object.

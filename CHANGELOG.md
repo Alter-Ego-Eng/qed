@@ -15,6 +15,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Procedures (step 21a, `model/self/procedure.tuml`): what each event of a
+  bounded class does, independent of the language: arguments checked
+  first, branches tried in order, the states where the event is refused.
+  `qed view MODEL --target c --procedures` prints them. An interpreter of
+  procedures (`qed-sim`) agrees with the model's interpreter at every step
+  of the derived tests, on every model of the repository, and wrong
+  procedures (refused states, conditions, ranges, targets) are caught.
 - VerilogEval census (step 19d, deterministic, `scripts/verilog-eval-census.py`,
   `docs/benchmarks/verilog-eval.md`). Yosys elaborates each reference and
   sorts it by the constructs a qed model would need. 12 of 156 problems are

@@ -8,3 +8,4 @@ import Qed.LanguageGate
 import Qed.AssemblyGate
 import QedSelf.Bounded
 import QedSelf.Language
+import QedSelf.Procedure

@@ -26,6 +26,11 @@ pub mod bounded;
 /// `qed_model::grammar::language`.
 #[path = "../../../generated/self/rust/language.rs"]
 pub mod language;
+/// What each event of a bounded class does, independent of the language,
+/// generated from `model/self/procedure.tuml`; computed from the bounded view
+/// by `qed_cartridge_api::procedure`.
+#[path = "../../../generated/self/rust/procedure.rs"]
+pub mod procedure;
 
 pub mod canonical;
 pub mod expr;

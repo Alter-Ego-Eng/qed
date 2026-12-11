@@ -1,6 +1,6 @@
 # Self-hosting profile: generates qed's own metamodels (the IR, and the
 # platform-specific model) from model/self/*.tuml.
 name = "self"
-models = ["model/self/qed.tuml", "model/self/psm.tuml", "model/self/target.tuml", "model/self/bounded.tuml", "model/self/language.tuml"]
+models = ["model/self/qed.tuml", "model/self/psm.tuml", "model/self/target.tuml", "model/self/bounded.tuml", "model/self/language.tuml", "model/self/procedure.tuml"]
 cartridges = ["self"]
 output = "generated/self"

@@ -1,0 +1,63 @@
+Model Procedure, version 1.
+> What each event of a bounded class does, independent of the language that
+> writes it (step 21): the arguments checked first, then the branches tried
+> in order, then what the event answers when none applies. Every branch
+> reads the object as it was before the event, so the order of its effects
+> is free; its result is kept only if the rules hold.
+>
+> The C, `no_std` Rust and SystemVerilog cartridges print procedures; the
+> transformation from the bounded view is written once
+> (`qed_cartridge_api::procedure`), and an interpreter of procedures is
+> checked back to back with the model's interpreter (`qed-sim`) on every
+> model. `qed view MODEL --target NAME --procedures` prints them. Elements of
+> the model are named by their qualified ids.
+
+A Procedures has:
+> The procedures of one model for one target.
+  - model: text
+  - target: text
+  - machines: list of Machine
+
+A Machine has:
+> The procedures of one class with a state machine, one per event.
+  - class: identifier
+  - machine: identifier
+  - procedures: list of Procedure
+
+A Procedure has:
+> One event: arguments, branches, and the states where it is refused.
+  - event: text
+  - arguments: list of Argument
+  - branches: list of Branch
+    > Tried in order: the first whose source is the object's state and whose
+    > condition holds is taken. When none is, the event is refused in the
+    > refused states and not allowed in every other.
+  - refused: list of identifier
+    > The states where the event has transitions and every one of them has a
+    > condition: when no condition holds, the event is refused.
+  - calls refuse: boolean
+    > Whether a branch calls an operation that may refuse, which refuses the
+    > event.
+
+An Argument has:
+> A parameter of the event.
+  - name: text
+  - read: boolean
+    > Whether a condition or an effect reads it, or its range is checked.
+  - range: optional Bounds
+    > The range the model states for it: checked before anything else, and
+    > the event refused as out of range outside it.
+
+A Bounds has:
+> Inclusive bounds of an integer.
+  - min: integer
+  - max: integer
+
+A Branch has:
+> One transition of the event.
+  - transition: identifier
+  - source: identifier
+  - target: identifier
+  - guarded: boolean
+    > Whether the transition has a condition; an unguarded branch is taken in
+    > its source state whatever comes after it.

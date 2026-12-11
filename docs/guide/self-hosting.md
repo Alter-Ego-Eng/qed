@@ -11,7 +11,10 @@ Schemas) from both into `generated/self/`: `rust/ir.rs` and
 [`model/self/target.tuml`](../../model/self/target.tuml), generated into
 `rust/target.rs` and `lean/QedSelf/Target.lean`, and the bounded view of
 fixed-size cartridges has its own, [`model/self/bounded.tuml`](../../model/self/bounded.tuml),
-and so do the words of the language,
+the procedures of each event (what it does, independent of the language;
+[`model/self/procedure.tuml`](../../model/self/procedure.tuml), checked back
+to back with the model's interpreter on every model of the repository) have
+one too, and so do the words of the language,
 [`model/self/language.tuml`](../../model/self/language.tuml): `qed language`
 computes them from the grammar, the Lean language gate checks them
 (`qed language --check`), and the editor support is generated from them
