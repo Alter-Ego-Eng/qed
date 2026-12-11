@@ -49,6 +49,7 @@ Make a Branch from a Transition:
 | `each move of the moves of the event such that ...` | the elements of a list that meet a condition |
 | `the Transition identified by ...`, `each Transition identified by ...` | the objects of that class with these ids, from any input |
 | `a Branch from each move of ..., and the event` | the mapping that makes a `Branch` from these sources, once per element of the first; nothing gives nothing |
+| `a Value from the guard of the transition` | when `Value` is abstract, the mapping that makes one of its kinds from an object of this kind (below) |
 | `whether ...` | a condition as a truth value |
 | `12`, `negative 3`, `"text"`, `true`, `false` | literals |
 
@@ -58,6 +59,27 @@ transformation:
 ```text
 The moves of an Event are each Transition identified by the transitions of the event.
 ```
+
+## Kinds
+
+A mapping may make an abstract class. `a Value from the guard of the
+transition` then picks, among the mappings that make a kind of `Value`, the
+one whose source is closest to the object's own class, as ATL's rules do.
+The procedure transformation turns each kind of expression into a value
+this way:
+
+```text
+Make a Constant from an IntLit:
+  - value: the value of the int lit
+
+Make a Binary from a Binary:
+  - operator: the op of the binary
+  - left: a Value from the lhs of the binary
+  - right: a Value from the rhs of the binary
+```
+
+Two mappings equally close to an object are an error, and so is an object
+of a kind no mapping makes.
 
 ## Conditions
 
@@ -110,5 +132,6 @@ Three checks keep the procedure transformation honest:
   from objects.
 - Mappings cannot call themselves through a chain of derived attributes in a
   loop that never ends: the interpreter has no fuel limit yet.
-- Printers are still Rust: printing procedures as C, Rust and SystemVerilog
-  is step 21b.
+- Printers are Rust: they translate procedures, values included, to C,
+  Rust and SystemVerilog (steps 21b and 21c), and decide nothing about what
+  an event does.

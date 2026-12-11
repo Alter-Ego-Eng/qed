@@ -10,6 +10,24 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The operators of values: the model's own, by the same names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Operator {
+    Not,
+    Neg,
+    Add,
+    Sub,
+    Mul,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    And,
+    Or,
+}
+
 /// The procedures of one model for one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -66,7 +84,10 @@ pub struct Bounds {
     pub max: i64,
 }
 
-/// One transition of the event.
+/// One transition of the event, with all it does: the condition that
+/// selects it, then the writes, the list updates and the calls, which all
+/// read the object as it was before the event, then the postcondition the
+/// result must meet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Branch {
@@ -76,4 +97,118 @@ pub struct Branch {
     /// Whether the transition has a condition; an unguarded branch is taken in
     /// its source state whatever comes after it.
     pub guarded: bool,
+    /// Absent when the branch is unguarded.
+    pub condition: Option<Value>,
+    pub writes: Vec<Write>,
+    pub updates: Vec<Update>,
+    pub calls: Vec<Invocation>,
+    /// The postcondition, which the gate proved; printers may check it.
+    pub afterwards: Option<Value>,
+}
+
+/// An attribute given a new value. The value reads the object as it was
+/// before the event, whatever the order of the writes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Write {
+    pub attribute: Id,
+    pub value: Value,
+}
+
+/// A list changed: the value added at its end, or, with no value, the list
+/// emptied. Like a write, the value reads the object before the event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Update {
+    pub list: Id,
+    pub value: Option<Value>,
+}
+
+/// An operation called, its result written to an attribute. The arguments
+/// read the object before the event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Invocation {
+    pub attribute: Id,
+    pub operation: Id,
+    pub arguments: Vec<Value>,
+    /// If the operation refuses, so does the event.
+    pub refuse: bool,
+}
+
+/// What a condition, a write or a postcondition computes, independent of
+/// the language that prints it. Printers translate values; they decide
+/// nothing about them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all_fields = "camelCase", deny_unknown_fields)]
+pub enum Value {
+    Truth {
+        value: bool,
+    },
+    Constant {
+        value: i64,
+    },
+    Fraction {
+        value: Decimal,
+    },
+    Text {
+        value: String,
+    },
+    /// A value of an enumeration, by its id.
+    Literal {
+        literal: Id,
+    },
+    /// An attribute of the object, by its id: as it was before the event, except
+    /// in a postcondition, where it is as the event leaves it.
+    Field {
+        attribute: Id,
+    },
+    /// In a postcondition, an attribute as it was before the event (OCL's
+    /// `@pre`).
+    Earlier {
+        attribute: Id,
+    },
+    /// An argument of the event, or the element an Exists or a ForAll names.
+    Name {
+        name: String,
+    },
+    Unary {
+        operator: Operator,
+        operand: Box<Value>,
+    },
+    Binary {
+        operator: Operator,
+        left: Box<Value>,
+        right: Box<Value>,
+    },
+    /// How many elements a list attribute holds.
+    Count {
+        list: Id,
+    },
+    /// The sum of a list attribute of integers, 0 when it is empty.
+    Total {
+        list: Id,
+    },
+    /// How many characters a text has.
+    Length {
+        text: Box<Value>,
+    },
+    /// Whether a part occurs in a text.
+    Contains {
+        text: Box<Value>,
+        part: Box<Value>,
+    },
+    /// Whether an element of a list attribute meets a condition; the condition
+    /// names it by the variable.
+    Exists {
+        variable: String,
+        list: Id,
+        condition: Box<Value>,
+    },
+    /// Whether every element of a list attribute meets a condition.
+    ForAll {
+        variable: String,
+        list: Id,
+        condition: Box<Value>,
+    },
 }

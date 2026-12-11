@@ -13,6 +13,56 @@ abbrev Id := String
 /-- Exact decimal literal, kept as text. -/
 abbrev Decimal := String
 
+/-- The operators of values: the model's own, by the same names. -/
+inductive Operator where
+  | Not
+  | Neg
+  | Add
+  | Sub
+  | Mul
+  | Eq
+  | Ne
+  | Lt
+  | Le
+  | Gt
+  | Ge
+  | And
+  | Or
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Operator where
+  toJson
+    | .Not => .str "Not"
+    | .Neg => .str "Neg"
+    | .Add => .str "Add"
+    | .Sub => .str "Sub"
+    | .Mul => .str "Mul"
+    | .Eq => .str "Eq"
+    | .Ne => .str "Ne"
+    | .Lt => .str "Lt"
+    | .Le => .str "Le"
+    | .Gt => .str "Gt"
+    | .Ge => .str "Ge"
+    | .And => .str "And"
+    | .Or => .str "Or"
+
+instance : FromJson Operator where
+  fromJson?
+    | .str "Not" => .ok .Not
+    | .str "Neg" => .ok .Neg
+    | .str "Add" => .ok .Add
+    | .str "Sub" => .ok .Sub
+    | .str "Mul" => .ok .Mul
+    | .str "Eq" => .ok .Eq
+    | .str "Ne" => .ok .Ne
+    | .str "Lt" => .ok .Lt
+    | .str "Le" => .ok .Le
+    | .str "Gt" => .ok .Gt
+    | .str "Ge" => .ok .Ge
+    | .str "And" => .ok .And
+    | .str "Or" => .ok .Or
+    | _ => .error "expected a Operator"
+
 /-- Inclusive bounds of an integer. -/
 structure Bounds where
   min : Int
@@ -53,7 +103,149 @@ instance : FromJson Argument where
       read := (← j.getWith fromJson? "read"),
       range := (← j.getWith (Json.toOption fromJson?) "range") }
 
-/-- One transition of the event. -/
+/-- What a condition, a write or a postcondition computes, independent of
+  the language that prints it. Printers translate values; they decide
+  nothing about them. -/
+inductive Value where
+  | Truth (value : Bool)
+  | Constant (value : Int)
+  | Fraction (value : Decimal)
+  | Text (value : String)
+  /-- A value of an enumeration, by its id. -/
+  | Literal (literal : Id)
+  /-- An attribute of the object, by its id: as it was before the event, except
+    in a postcondition, where it is as the event leaves it. -/
+  | Field («attribute» : Id)
+  /-- In a postcondition, an attribute as it was before the event (OCL's
+    `@pre`). -/
+  | Earlier («attribute» : Id)
+  /-- An argument of the event, or the element an Exists or a ForAll names. -/
+  | Name (name : String)
+  | Unary (operator : Operator) (operand : Value)
+  | Binary (operator : Operator) (left : Value) (right : Value)
+  /-- How many elements a list attribute holds. -/
+  | Count (list : Id)
+  /-- The sum of a list attribute of integers, 0 when it is empty. -/
+  | Total (list : Id)
+  /-- How many characters a text has. -/
+  | Length (text : Value)
+  /-- Whether a part occurs in a text. -/
+  | Contains (text : Value) (part : Value)
+  /-- Whether an element of a list attribute meets a condition; the condition
+    names it by the variable. -/
+  | Exists («variable» : String) (list : Id) (condition : Value)
+  /-- Whether every element of a list attribute meets a condition. -/
+  | ForAll («variable» : String) (list : Id) (condition : Value)
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+partial def Value.toJsonImpl : Value → Json
+  | .Truth value => .obj #[("Truth", .obj #[("value", toJson value)])]
+  | .Constant value => .obj #[("Constant", .obj #[("value", toJson value)])]
+  | .Fraction value => .obj #[("Fraction", .obj #[("value", toJson value)])]
+  | .Text value => .obj #[("Text", .obj #[("value", toJson value)])]
+  | .Literal literal => .obj #[("Literal", .obj #[("literal", toJson literal)])]
+  | .Field «attribute» => .obj #[("Field", .obj #[("attribute", toJson «attribute»)])]
+  | .Earlier «attribute» => .obj #[("Earlier", .obj #[("attribute", toJson «attribute»)])]
+  | .Name name => .obj #[("Name", .obj #[("name", toJson name)])]
+  | .Unary operator operand => .obj #[("Unary", .obj #[("operator", toJson operator), ("operand", Value.toJsonImpl operand)])]
+  | .Binary operator left right => .obj #[("Binary", .obj #[("operator", toJson operator), ("left", Value.toJsonImpl left), ("right", Value.toJsonImpl right)])]
+  | .Count list => .obj #[("Count", .obj #[("list", toJson list)])]
+  | .Total list => .obj #[("Total", .obj #[("list", toJson list)])]
+  | .Length text => .obj #[("Length", .obj #[("text", Value.toJsonImpl text)])]
+  | .Contains text part => .obj #[("Contains", .obj #[("text", Value.toJsonImpl text), ("part", Value.toJsonImpl part)])]
+  | .Exists «variable» list condition => .obj #[("Exists", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
+  | .ForAll «variable» list condition => .obj #[("ForAll", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
+
+instance : ToJson Value := ⟨Value.toJsonImpl⟩
+
+partial def Value.fromJsonImpl (j : Json) : Except String Value := do
+  let (tag, body) ← j.variant
+  match tag with
+  | "Truth" => return .Truth (← body.getWith fromJson? "value")
+  | "Constant" => return .Constant (← body.getWith fromJson? "value")
+  | "Fraction" => return .Fraction (← body.getWith fromJson? "value")
+  | "Text" => return .Text (← body.getWith fromJson? "value")
+  | "Literal" => return .Literal (← body.getWith fromJson? "literal")
+  | "Field" => return .Field (← body.getWith fromJson? "attribute")
+  | "Earlier" => return .Earlier (← body.getWith fromJson? "attribute")
+  | "Name" => return .Name (← body.getWith fromJson? "name")
+  | "Unary" => return .Unary (← body.getWith fromJson? "operator") (← body.getWith Value.fromJsonImpl "operand")
+  | "Binary" => return .Binary (← body.getWith fromJson? "operator") (← body.getWith Value.fromJsonImpl "left") (← body.getWith Value.fromJsonImpl "right")
+  | "Count" => return .Count (← body.getWith fromJson? "list")
+  | "Total" => return .Total (← body.getWith fromJson? "list")
+  | "Length" => return .Length (← body.getWith Value.fromJsonImpl "text")
+  | "Contains" => return .Contains (← body.getWith Value.fromJsonImpl "text") (← body.getWith Value.fromJsonImpl "part")
+  | "Exists" => return .Exists (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
+  | "ForAll" => return .ForAll (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
+  | t => throw s!"unknown Value variant {t}"
+
+instance : FromJson Value := ⟨Value.fromJsonImpl⟩
+
+/-- An attribute given a new value. The value reads the object as it was
+  before the event, whatever the order of the writes. -/
+structure Write where
+  «attribute» : Id
+  value : Value
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Write where
+  toJson x := .obj #[
+    ("attribute", toJson x.«attribute»),
+    ("value", toJson x.value)]
+
+instance : FromJson Write where
+  fromJson? j := do
+    return {
+      «attribute» := (← j.getWith fromJson? "attribute"),
+      value := (← j.getWith fromJson? "value") }
+
+/-- A list changed: the value added at its end, or, with no value, the list
+  emptied. Like a write, the value reads the object before the event. -/
+structure Update where
+  list : Id
+  value : Option Value
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Update where
+  toJson x := .obj #[
+    ("list", toJson x.list),
+    ("value", (Json.ofOption toJson) x.value)]
+
+instance : FromJson Update where
+  fromJson? j := do
+    return {
+      list := (← j.getWith fromJson? "list"),
+      value := (← j.getWith (Json.toOption fromJson?) "value") }
+
+/-- An operation called, its result written to an attribute. The arguments
+  read the object before the event. -/
+structure Invocation where
+  «attribute» : Id
+  operation : Id
+  arguments : Array Value
+  /-- If the operation refuses, so does the event. -/
+  refuse : Bool
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Invocation where
+  toJson x := .obj #[
+    ("attribute", toJson x.«attribute»),
+    ("operation", toJson x.operation),
+    ("arguments", (Json.ofArray toJson) x.arguments),
+    ("refuse", toJson x.refuse)]
+
+instance : FromJson Invocation where
+  fromJson? j := do
+    return {
+      «attribute» := (← j.getWith fromJson? "attribute"),
+      operation := (← j.getWith fromJson? "operation"),
+      arguments := (← j.getWith (Json.toArray fromJson?) "arguments"),
+      refuse := (← j.getWith fromJson? "refuse") }
+
+/-- One transition of the event, with all it does: the condition that
+  selects it, then the writes, the list updates and the calls, which all
+  read the object as it was before the event, then the postcondition the
+  result must meet. -/
 structure Branch where
   transition : Id
   source : Id
@@ -61,6 +253,13 @@ structure Branch where
   /-- Whether the transition has a condition; an unguarded branch is taken in
     its source state whatever comes after it. -/
   guarded : Bool
+  /-- Absent when the branch is unguarded. -/
+  condition : Option Value
+  writes : Array Write
+  updates : Array Update
+  calls : Array Invocation
+  /-- The postcondition, which the gate proved; printers may check it. -/
+  afterwards : Option Value
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Branch where
@@ -68,7 +267,12 @@ instance : ToJson Branch where
     ("transition", toJson x.transition),
     ("source", toJson x.source),
     ("target", toJson x.target),
-    ("guarded", toJson x.guarded)]
+    ("guarded", toJson x.guarded),
+    ("condition", (Json.ofOption toJson) x.condition),
+    ("writes", (Json.ofArray toJson) x.writes),
+    ("updates", (Json.ofArray toJson) x.updates),
+    ("calls", (Json.ofArray toJson) x.calls),
+    ("afterwards", (Json.ofOption toJson) x.afterwards)]
 
 instance : FromJson Branch where
   fromJson? j := do
@@ -76,7 +280,12 @@ instance : FromJson Branch where
       transition := (← j.getWith fromJson? "transition"),
       source := (← j.getWith fromJson? "source"),
       target := (← j.getWith fromJson? "target"),
-      guarded := (← j.getWith fromJson? "guarded") }
+      guarded := (← j.getWith fromJson? "guarded"),
+      condition := (← j.getWith (Json.toOption fromJson?) "condition"),
+      writes := (← j.getWith (Json.toArray fromJson?) "writes"),
+      updates := (← j.getWith (Json.toArray fromJson?) "updates"),
+      calls := (← j.getWith (Json.toArray fromJson?) "calls"),
+      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards") }
 
 /-- One event: arguments, branches, and the states where it is refused. -/
 structure Procedure where

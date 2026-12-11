@@ -109,6 +109,11 @@ fn wrong_transformations_are_caught() {
             "the source of the transition",
             "the target of the transition",
         ),
+        ("left: a Value from the lhs", "left: a Value from the rhs"),
+        (
+            "condition: a Value from the guard",
+            "condition: a Value from the afterwards",
+        ),
     ] {
         assert!(text.contains(from), "{from}");
         let (_, wrong) = agreement(&text.replace(from, to));

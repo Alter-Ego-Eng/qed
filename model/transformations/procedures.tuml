@@ -41,3 +41,81 @@ Make a Branch from a Transition:
   - source: the source of the transition
   - target: the target of the transition
   - guarded: whether the transition has a guard
+  - condition: a Value from the guard of the transition
+  - writes: a Write from the effect of the transition
+  - updates: an Update from the updates of the transition
+  - calls: an Invocation from the calls of the transition
+  - afterwards: a Value from the afterwards of the transition
+
+Make a Write from an Assignment:
+  - attribute: the target of the assignment
+  - value: a Value from the value of the assignment
+
+Make an Update from a ListUpdate:
+> Emptying a list has no value.
+  - list: the target of the list update
+  - value: a Value from the value of the list update
+
+Make an Invocation from a Call:
+  - attribute: the target of the call
+  - operation: the operation of the call
+  - arguments: a Value from the args of the call
+  - refuse: the refuse of the call
+
+Make a Truth from a BoolLit:
+  - value: the value of the bool lit
+
+Make a Constant from an IntLit:
+  - value: the value of the int lit
+
+Make a Fraction from a DecimalLit:
+  - value: the value of the decimal lit
+
+Make a Text from a StringLit:
+  - value: the value of the string lit
+
+Make a Literal from an EnumLit:
+  - literal: the literal of the enum lit
+
+Make a Field from an AttrRef:
+  - attribute: the attr of the attr ref
+
+Make an Earlier from a Before:
+  - attribute: the attr of the before
+
+Make a Name from a ParamRef:
+> An argument of the event or the element of an Exists or a ForAll: both
+> are names in scope where the value is read.
+  - name: the name of the param ref
+
+Make an Unary from an Unary:
+  - operator: the op of the unary
+  - operand: a Value from the operand of the unary
+
+Make a Binary from a Binary:
+  - operator: the op of the binary
+  - left: a Value from the lhs of the binary
+  - right: a Value from the rhs of the binary
+
+Make a Count from a Count:
+  - list: the list of the count
+
+Make a Total from a Sum:
+  - list: the list of the sum
+
+Make a Length from a Length:
+  - text: a Value from the text of the length
+
+Make a Contains from a Contains:
+  - text: a Value from the text of the contains
+  - part: a Value from the part of the contains
+
+Make an Exists from an Exists:
+  - variable: the var of the exists
+  - list: the list of the exists
+  - condition: a Value from the body of the exists
+
+Make a ForAll from a ForAll:
+  - variable: the var of the for all
+  - list: the list of the for all
+  - condition: a Value from the body of the for all

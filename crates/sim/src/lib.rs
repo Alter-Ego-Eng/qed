@@ -23,7 +23,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 
 use qed_cartridge_api::bounded::{self, BoundedClass, Kind};
-use qed_cartridge_api::procedure::{self, Procedure};
+use qed_cartridge_api::procedure::{self, Branch, Operator, Procedure, Value};
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Operation, PrimType, TypeRef, UnaryOp};
 
@@ -423,23 +423,22 @@ impl<'a> Sim<'a> {
             if self.state_index(&b.source) != obj.state {
                 continue;
             }
-            let Some(t) = e.transitions.iter().find(|t| t.id == b.transition) else {
-                return (Outcome::RuleBroken, obj.clone(), None);
-            };
-            if b.guarded {
-                let g = t.guard.as_ref();
-                if g.and_then(|g| self.eval(obj, &scope, g)) != Some(Val::Bool(true)) {
-                    continue;
-                }
-            }
-            // The effects as the machine states them; the state the
-            // procedure's branch names.
-            let (outcome, mut next) = self.run(obj, &scope, t, &mut step.results.iter());
-            next.state = self.state_index(&b.target);
-            if outcome == Outcome::Ok
-                && (!self.rules_hold(&next) || !self.post_holds(obj, &next, &scope, t))
+            if b.guarded
+                && b.condition
+                    .as_ref()
+                    .and_then(|g| self.value(obj, None, &scope, g))
+                    != Some(Val::Bool(true))
             {
-                return (Outcome::RuleBroken, obj.clone(), Some(t.id.clone()));
+                continue;
+            }
+            // What the branch does, as the procedure states it: nothing is
+            // read from the model's transition.
+            let (outcome, next) = self.execute(obj, &scope, b, &mut step.results.iter());
+            let post = b.afterwards.as_ref().is_none_or(|post| {
+                self.value(&next, Some(obj), &scope, post) == Some(Val::Bool(true))
+            });
+            if outcome == Outcome::Ok && (!self.rules_hold(&next) || !post) {
+                return (Outcome::RuleBroken, obj.clone(), Some(b.transition.clone()));
             }
             let after = if outcome == Outcome::Ok {
                 next
@@ -490,6 +489,174 @@ impl<'a> Sim<'a> {
     }
 
     /// The effects of a transition on a copy of the object.
+    /// What a branch of a procedure does: its writes, list updates and
+    /// calls, each reading the object as it was before the event.
+    fn execute(
+        &self,
+        obj: &Object,
+        scope: &Scope,
+        b: &Branch,
+        results: &mut std::slice::Iter<'_, Option<i64>>,
+    ) -> (Outcome, Object) {
+        let mut next = obj.clone();
+        let mut outcome = Outcome::Ok;
+        for w in &b.writes {
+            match (
+                self.index(&w.attribute),
+                self.value(obj, None, scope, &w.value),
+            ) {
+                (Some(i), Some(v)) => next.values[i] = v,
+                _ => outcome = Outcome::RuleBroken,
+            }
+        }
+        next.state = self.state_index(&b.target);
+        for u in &b.updates {
+            let Some(i) = self.index(&u.list) else {
+                outcome = Outcome::RuleBroken;
+                continue;
+            };
+            let cap = self.class.values[i].capacity.unwrap_or(0) as usize;
+            if let Val::List(items) = &mut next.values[i] {
+                match &u.value {
+                    None => items.clear(),
+                    Some(x) => match self.value(obj, None, scope, x) {
+                        Some(v) if items.len() < cap => items.push(v),
+                        _ => outcome = Outcome::RuleBroken,
+                    },
+                }
+            }
+        }
+        for c in &b.calls {
+            let (Some(op), Some(i)) = (self.operation(&c.operation), self.index(&c.attribute))
+            else {
+                outcome = Outcome::RuleBroken;
+                continue;
+            };
+            let args: Option<Scope> = op
+                .params
+                .iter()
+                .zip(&c.arguments)
+                .map(|(p, a)| self.value(obj, None, scope, a).map(|v| (p.name.clone(), v)))
+                .collect();
+            let result = if op.cases.is_empty() {
+                match results.next().copied().flatten() {
+                    None if op.refuses => Some(None),
+                    None => None,
+                    Some(v) => {
+                        let in_range = op
+                            .result
+                            .range
+                            .as_ref()
+                            .is_none_or(|r| r.min <= v && v <= r.max);
+                        in_range.then(|| Some(self.result_val(op, v)))
+                    }
+                }
+            } else {
+                args.and_then(|args| self.cases(op, &args))
+            };
+            match result {
+                Some(Some(v)) => next.values[i] = v,
+                Some(None) => {
+                    if outcome == Outcome::Ok {
+                        outcome = Outcome::Refused;
+                    }
+                }
+                None => outcome = Outcome::RuleBroken,
+            }
+        }
+        (outcome, next)
+    }
+
+    /// Evaluate a value of a procedure on an object; `before`, in a
+    /// postcondition, is the object before the event. `None` when it reads
+    /// something the interpreter does not have.
+    fn value(
+        &self,
+        obj: &Object,
+        before: Option<&Object>,
+        scope: &Scope,
+        v: &Value,
+    ) -> Option<Val> {
+        let int = |v: Val| match v {
+            Val::Int(n) => Some(n),
+            _ => None,
+        };
+        let list = |id: &str| match self.index(id).and_then(|i| obj.values.get(i)) {
+            Some(Val::List(items)) => Some(items.clone()),
+            _ => None,
+        };
+        let go = |x: &Value| self.value(obj, before, scope, x);
+        Some(match v {
+            Value::Truth { value } => Val::Bool(*value),
+            Value::Constant { value } => Val::Int(*value),
+            Value::Literal { literal } => Val::Enum(self.literal(literal)?),
+            Value::Field { attribute } => obj.values.get(self.index(attribute)?)?.clone(),
+            Value::Earlier { attribute } => before?.values.get(self.index(attribute)?)?.clone(),
+            Value::Name { name } => scope.iter().rev().find(|(n, _)| n == name)?.1.clone(),
+            Value::Unary { operator, operand } => match (operator, go(operand)?) {
+                (Operator::Not, Val::Bool(b)) => Val::Bool(!b),
+                (Operator::Neg, Val::Int(n)) => Val::Int(-n),
+                _ => return None,
+            },
+            Value::Binary {
+                operator,
+                left,
+                right,
+            } => {
+                let l = go(left)?;
+                match (operator, &l) {
+                    (Operator::And, Val::Bool(false)) => return Some(Val::Bool(false)),
+                    (Operator::Or, Val::Bool(true)) => return Some(Val::Bool(true)),
+                    _ => {}
+                }
+                let r = go(right)?;
+                match operator {
+                    Operator::Add => Val::Int(int(l)? + int(r)?),
+                    Operator::Sub => Val::Int(int(l)? - int(r)?),
+                    Operator::Mul => Val::Int(int(l)? * int(r)?),
+                    Operator::Eq => Val::Bool(l == r),
+                    Operator::Ne => Val::Bool(l != r),
+                    Operator::Lt => Val::Bool(int(l)? < int(r)?),
+                    Operator::Le => Val::Bool(int(l)? <= int(r)?),
+                    Operator::Gt => Val::Bool(int(l)? > int(r)?),
+                    Operator::Ge => Val::Bool(int(l)? >= int(r)?),
+                    Operator::And | Operator::Or => r,
+                    Operator::Not | Operator::Neg => return None,
+                }
+            }
+            Value::Count { list: l } => Val::Int(list(l)?.len() as i64),
+            Value::Total { list: l } => {
+                Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?)
+            }
+            Value::Exists {
+                variable,
+                list: l,
+                condition,
+            }
+            | Value::ForAll {
+                variable,
+                list: l,
+                condition,
+            } => {
+                let exists = matches!(v, Value::Exists { .. });
+                let mut inner = scope.clone();
+                for item in list(l)? {
+                    inner.push((variable.clone(), item));
+                    let b = self.value(obj, before, &inner, condition)? == Val::Bool(true);
+                    inner.pop();
+                    if b == exists {
+                        return Some(Val::Bool(exists));
+                    }
+                }
+                Val::Bool(!exists)
+            }
+            Value::Fraction { .. }
+            | Value::Text { .. }
+            | Value::Length { .. }
+            | Value::Contains { .. } => return None,
+        })
+    }
+
     fn run(
         &self,
         obj: &Object,

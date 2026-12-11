@@ -644,22 +644,66 @@ impl<'a> Run<'a> {
 
     /// The mapping that makes `made` from these values: its first source
     /// is the class of the first value or one it is a kind of.
+    /// The mapping that makes a `made` from these sources. When `made` is
+    /// abstract, the mappings that make one of its kinds compete: the one
+    /// whose first source is closest to the first object's class wins, and
+    /// two at the same distance are an error.
     fn mapping(&self, made: &str, args: &[V<'a>]) -> Result<&'a Mapping, String> {
+        let target = self.models.len() - 1;
         let first = &args[0];
-        self.t
-            .mappings
-            .iter()
-            .find(|m| {
-                m.made == made
-                    && m.sources.len() == args.len()
-                    && matches!(first, V::Obj(k, c, _)
-                        if self.source_class_in(&m.sources[0].class, m.sources[0].model.as_deref())
-                            .is_ok_and(|(sk, sc)| sk == *k && self.is_a(*k, c, sc)))
-            })
-            .ok_or_else(|| match first {
-                V::Obj(_, c, _) => format!("no mapping makes a {made} from a {c}"),
-                other => format!("a {made} is made from an object, not {}", shape(other)),
-            })
+        let mut best: Option<(usize, &'a Mapping)> = None;
+        let mut tie = false;
+        for m in &self.t.mappings {
+            if !self.is_a(target, &m.made, made) || m.sources.len() != args.len() {
+                continue;
+            }
+            let V::Obj(k, c, _) = first else { continue };
+            let Ok((sk, sc)) =
+                self.source_class_in(&m.sources[0].class, m.sources[0].model.as_deref())
+            else {
+                continue;
+            };
+            let Some(d) = (sk == *k).then(|| self.distance(*k, c, sc)).flatten() else {
+                continue;
+            };
+            match best {
+                Some((b, _)) if b < d => {}
+                Some((b, _)) if b == d => tie = true,
+                _ => {
+                    best = Some((d, m));
+                    tie = false;
+                }
+            }
+        }
+        match (best, first) {
+            (Some((_, m)), V::Obj(_, c, _)) if tie => Err(format!(
+                "two mappings make a {made} from a {c}: {} and another",
+                m.made
+            )),
+            (Some((_, m)), _) => Ok(m),
+            (None, V::Obj(_, c, _)) => Err(format!("no mapping makes a {made} from a {c}")),
+            (None, other) => Err(format!(
+                "a {made} is made from an object, not {}",
+                shape(other)
+            )),
+        }
+    }
+
+    /// How many steps up from `class` reach `of`, if it is one.
+    fn distance(&self, model: usize, class: &str, of: &str) -> Option<usize> {
+        let mut c = self.class(model, class);
+        let mut n = 0;
+        while let Some(x) = c {
+            if x.name == of {
+                return Some(n);
+            }
+            n += 1;
+            c = x
+                .superclass
+                .as_ref()
+                .and_then(|s| self.models[model].classes.iter().find(|y| &y.id == s));
+        }
+        None
     }
 
     fn make(&self, m: &'a Mapping, args: &[V<'a>]) -> Result<V<'a>, String> {

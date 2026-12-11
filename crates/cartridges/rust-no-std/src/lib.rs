@@ -24,11 +24,13 @@ use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, words, words_num};
-use qed_cartridge_api::procedure::{self, Machine, Procedure};
+use qed_cartridge_api::procedure::{
+    self, Branch, Invocation, Machine, Operator, Procedure, Value, lower,
+};
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Call, Case, Expr, ListOp, Model, Parameter, UnaryOp};
+use qed_model::ir::{Expr, Model, Parameter};
 
 pub struct RustNoStd;
 
@@ -167,6 +169,14 @@ impl<'a> Core<'a> {
 
     pub fn classes(&self) -> &[BoundedClass<'a>] {
         &self.classes
+    }
+
+    /// Every branch of the procedures of a class's events.
+    fn branches(&self, c: &BoundedClass<'_>) -> impl Iterator<Item = &Branch> {
+        self.machines
+            .iter()
+            .filter(move |m| m.class == c.class.id)
+            .flat_map(|m| m.procedures.iter().flat_map(|p| p.branches.iter()))
     }
 
     fn check_unique(&self) -> Result<(), CartridgeError> {
@@ -395,29 +405,27 @@ impl<'a> Core<'a> {
     /// Whether any effect converts a calculation back to a stored type.
     fn uses_fit(&self) -> Result<bool, CartridgeError> {
         for c in &self.classes {
-            for e in &c.events {
-                for t in &e.transitions {
-                    let values = t.effect.iter().map(|a| (&a.target, &a.value)).chain(
-                        t.updates
-                            .iter()
-                            .filter_map(|u| u.value.as_ref().map(|v| (&u.target, v))),
-                    );
-                    for (target, value) in values {
-                        let v = c.values.iter().find(|v| v.attr.id == *target);
-                        if v.is_some_and(|v| matches!(v.kind, Kind::IntKind { .. }))
-                            && !matches!(value, Expr::IntLit { .. })
-                        {
-                            return Ok(true);
-                        }
-                    }
-                    // An integer result is stored with `fit`.
-                    if t.calls.iter().any(|call| {
-                        c.values.iter().any(|v| {
-                            v.attr.id == call.target && matches!(v.kind, Kind::IntKind { .. })
-                        })
-                    }) {
+            for b in self.branches(c) {
+                let values = b.writes.iter().map(|w| (&w.attribute, &w.value)).chain(
+                    b.updates
+                        .iter()
+                        .filter_map(|u| u.value.as_ref().map(|v| (&u.list, v))),
+                );
+                for (target, value) in values {
+                    let v = c.values.iter().find(|v| v.attr.id == *target);
+                    if v.is_some_and(|v| matches!(v.kind, Kind::IntKind { .. }))
+                        && !matches!(value, Value::Constant { .. })
+                    {
                         return Ok(true);
                     }
+                }
+                // An integer result is stored with `fit`.
+                if b.calls.iter().any(|call| {
+                    c.values.iter().any(|v| {
+                        v.attr.id == call.attribute && matches!(v.kind, Kind::IntKind { .. })
+                    })
+                }) {
+                    return Ok(true);
                 }
             }
         }
@@ -449,47 +457,46 @@ impl<'a> Core<'a> {
         }
         let uses = RefCell::new(BTreeSet::new());
         for c in &self.classes {
-            let mut exprs: Vec<&Expr> = c.class.invariants.iter().map(|i| &i.expr).collect();
-            for e in &c.events {
-                for t in &e.transitions {
-                    exprs.extend(t.guard.iter());
-                    exprs.extend(t.effect.iter().map(|a| &a.value));
-                    exprs.extend(t.updates.iter().filter_map(|u| u.value.as_ref()));
-                    for u in &t.updates {
-                        uses.borrow_mut().insert(match u.op {
-                            ListOp::Append => "push",
-                            ListOp::Clear => "clear",
-                        });
-                    }
-                    exprs.extend(t.calls.iter().flat_map(|call| call.args.iter()));
-                    // A list passed to an operation: its values.
-                    for call in &t.calls {
-                        let b = self.bridges.iter().find(|b| b.op.id == call.operation);
-                        for (p, a) in b.iter().flat_map(|b| b.op.params.iter().zip(&call.args)) {
-                            if let (Some(_), Expr::AttrRef { attr }) = (p.capacity, a) {
-                                let int = c.values.iter().any(|v| {
-                                    v.attr.id == *attr && matches!(v.kind, Kind::IntKind { .. })
-                                });
-                                uses.borrow_mut().insert(if int { "ints" } else { "items" });
-                            }
+            let rules: Vec<Value> = c.class.invariants.iter().map(|i| lower(&i.expr)).collect();
+            let mut values: Vec<&Value> = rules.iter().collect();
+            for b in self.branches(c) {
+                values.extend(procedure::reads(b));
+                for u in &b.updates {
+                    uses.borrow_mut().insert(match u.value {
+                        Some(_) => "push",
+                        None => "clear",
+                    });
+                }
+                // A list passed to an operation: its values.
+                for call in &b.calls {
+                    let o = self.bridges.iter().find(|o| o.op.id == call.operation);
+                    for (p, a) in o
+                        .iter()
+                        .flat_map(|o| o.op.params.iter().zip(&call.arguments))
+                    {
+                        if let (Some(_), Value::Field { attribute: attr }) = (p.capacity, a) {
+                            let int = c.values.iter().any(|v| {
+                                v.attr.id == *attr && matches!(v.kind, Kind::IntKind { .. })
+                            });
+                            uses.borrow_mut().insert(if int { "ints" } else { "items" });
                         }
                     }
                 }
             }
-            for x in exprs {
-                qed_model::expr::any(x, &|y| {
+            for x in values {
+                procedure::any(x, &|y| {
                     match y {
-                        Expr::Count { .. } => {
+                        Value::Count { .. } => {
                             uses.borrow_mut().insert("count");
                         }
-                        Expr::Sum { .. } => {
+                        Value::Total { .. } => {
                             uses.borrow_mut().insert("sum");
                         }
-                        Expr::Exists { list, .. } | Expr::ForAll { list, .. } => {
+                        Value::Exists { list, .. } | Value::ForAll { list, .. } => {
                             let int = c.values.iter().any(|v| {
                                 v.attr.id == *list && matches!(v.kind, Kind::IntKind { .. })
                             });
-                            let exists = matches!(y, Expr::Exists { .. });
+                            let exists = matches!(y, Value::Exists { .. });
                             uses.borrow_mut().insert(match (exists, int) {
                                 (true, true) => "any_int",
                                 (false, true) => "all_int",
@@ -859,7 +866,7 @@ impl<'a> Core<'a> {
     }
 
     /// `let rate = i32::from(self.rate);` for each integer attribute read.
-    fn bindings(&self, c: &BoundedClass<'_>, exprs: &[&Expr], obj: &str) -> String {
+    fn bindings(&self, c: &BoundedClass<'_>, exprs: &[&Value], obj: &str) -> String {
         let mut s = String::new();
         for v in &c.values {
             let Kind::IntKind { range: r } = &v.kind else {
@@ -916,7 +923,7 @@ impl<'a> Core<'a> {
             ));
         }
         for inv in &c.class.invariants {
-            let (text, t, _) = self.expr(c, None, &inv.id, &inv.expr, "self")?;
+            let (text, t, _) = self.expr(c, None, &inv.id, &lower(&inv.expr), "self")?;
             if t != Ty::Bool {
                 return Err(unsupported(&inv.id, "a rule is a true/false condition"));
             }
@@ -927,19 +934,19 @@ impl<'a> Core<'a> {
             return Ok(s);
         }
         // Integer values read by the checks.
-        let mut exprs: Vec<Expr> = Vec::new();
+        let mut exprs: Vec<Value> = Vec::new();
         for v in &c.values {
             if let (Kind::IntKind { range: r }, None) = (&v.kind, v.capacity) {
                 let (lo, hi) = (storage(r).min, storage(r).max);
                 if r.min > lo || r.max < hi {
-                    exprs.push(Expr::AttrRef {
-                        attr: v.attr.id.clone(),
+                    exprs.push(Value::Field {
+                        attribute: v.attr.id.clone(),
                     });
                 }
             }
         }
-        exprs.extend(c.class.invariants.iter().map(|i| i.expr.clone()));
-        let refs: Vec<&Expr> = exprs.iter().collect();
+        exprs.extend(c.class.invariants.iter().map(|i| lower(&i.expr)));
+        let refs: Vec<&Value> = exprs.iter().collect();
         s.push_str(&self.bindings(c, &refs, "self"));
         s.push_str("        let mut holds = true;\n");
         for (check, note) in checks {
@@ -1032,9 +1039,9 @@ impl<'a> Core<'a> {
                 .iter()
                 .any(|b| b.op.id == op && b.op.cases.is_empty())
         };
-        if e.transitions
+        if p.branches
             .iter()
-            .any(|t| t.calls.iter().any(|call| bridge(&call.operation)))
+            .any(|b| b.calls.iter().any(|call| bridge(&call.operation)))
         {
             params.push("library: &impl Library".to_string());
         }
@@ -1054,28 +1061,18 @@ impl<'a> Core<'a> {
                 refusal_name(Outcome::OutOfRange)
             ));
         }
-        let mut exprs: Vec<&Expr> = Vec::new();
-        for t in &e.transitions {
-            exprs.extend(t.guard.iter());
-            exprs.extend(t.effect.iter().map(|a| &a.value));
-            exprs.extend(t.updates.iter().filter_map(|u| u.value.as_ref()));
-            exprs.extend(t.calls.iter().flat_map(|call| call.args.iter()));
-        }
+        let exprs: Vec<&Value> = p.branches.iter().flat_map(procedure::reads).collect();
         s.push_str(&self.bindings(c, &exprs, "self"));
         s.push_str("        let mut next = *self;\n");
         let mut first = true;
         for b in &p.branches {
-            let t = e
-                .transitions
-                .iter()
-                .find(|t| t.id == b.transition)
-                .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
+            let id = &b.transition;
             let in_source = format!("{state} == {}", self.state_literal(c, &b.source));
-            let cond = match (&t.guard, b.guarded) {
+            let cond = match (&b.condition, b.guarded) {
                 (Some(g), true) => {
-                    let (text, gt, prec) = self.expr(c, Some(e), &t.id, g, "self")?;
+                    let (text, gt, prec) = self.expr(c, Some(e), id, g, "self")?;
                     if gt != Ty::Bool {
-                        return Err(unsupported(&t.id, "a condition is true or false"));
+                        return Err(unsupported(id, "a condition is true or false"));
                     }
                     let g = if prec >= AND {
                         text
@@ -1088,7 +1085,7 @@ impl<'a> Core<'a> {
             };
             s.push_str(&branch(first, &cond));
             first = false;
-            s.push_str(&format!("            // {}\n", t.id));
+            s.push_str(&format!("            // {id}\n"));
             // The state first: the effects after it are then the same in
             // transitions that differ only in their target, and the
             // compiler shares them (effects read `self`, never the state
@@ -1098,20 +1095,20 @@ impl<'a> Core<'a> {
                 ident(&snake(&m.name)),
                 self.state_literal(c, &b.target)
             ));
-            for a in &t.effect {
+            for a in &b.writes {
                 let v = c
                     .values
                     .iter()
-                    .find(|v| v.attr.id == a.target)
-                    .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
+                    .find(|v| v.attr.id == a.attribute)
+                    .ok_or_else(|| unsupported(id, format!("{} is not stored", a.attribute)))?;
                 let field = ident(&snake(&v.attr.name));
                 let value = match (&a.value, &v.kind) {
-                    (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
+                    (Value::Constant { value }, Kind::IntKind { .. }) => value.to_string(),
                     _ => {
-                        let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "self")?;
+                        let (text, vt, _) = self.expr(c, Some(e), id, &a.value, "self")?;
                         if vt != ty(&v.kind) {
                             return Err(unsupported(
-                                &t.id,
+                                id,
                                 "the value does not have the attribute's type",
                             ));
                         }
@@ -1124,28 +1121,26 @@ impl<'a> Core<'a> {
                 };
                 s.push_str(&statement(12, &format!("next.{field} = "), &value, ";"));
             }
-            for call in &t.calls {
-                s.push_str(&self.call(c, e, &t.id, call)?);
+            for call in &b.calls {
+                s.push_str(&self.call(c, e, id, call)?);
             }
-            for u in &t.updates {
+            for u in &b.updates {
                 let v = c
                     .values
                     .iter()
-                    .find(|v| v.attr.id == u.target && v.capacity.is_some())
-                    .ok_or_else(|| unsupported(&t.id, format!("{} is not a list", u.target)))?;
+                    .find(|v| v.attr.id == u.list && v.capacity.is_some())
+                    .ok_or_else(|| unsupported(id, format!("{} is not a list", u.list)))?;
                 let field = ident(&snake(&v.attr.name));
-                match (&u.op, &u.value) {
-                    (ListOp::Clear, _) => {
-                        s.push_str(&format!("            next.{field}.clear();\n"))
-                    }
-                    (ListOp::Append, Some(x)) => {
+                match &u.value {
+                    None => s.push_str(&format!("            next.{field}.clear();\n")),
+                    Some(x) => {
                         let value = match (x, &v.kind) {
-                            (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
+                            (Value::Constant { value }, Kind::IntKind { .. }) => value.to_string(),
                             _ => {
-                                let (text, vt, _) = self.expr(c, Some(e), &t.id, x, "self")?;
+                                let (text, vt, _) = self.expr(c, Some(e), id, x, "self")?;
                                 if vt != ty(&v.kind) {
                                     return Err(unsupported(
-                                        &t.id,
+                                        id,
                                         "the value does not have the type of the list's elements",
                                     ));
                                 }
@@ -1162,9 +1157,6 @@ impl<'a> Core<'a> {
                             &value,
                             ")?;",
                         ));
-                    }
-                    (ListOp::Append, None) => {
-                        return Err(unsupported(&t.id, "nothing is added to the list"));
                     }
                 }
             }
@@ -1198,7 +1190,7 @@ impl<'a> Core<'a> {
         c: &BoundedClass<'_>,
         e: &Event<'_>,
         element: &str,
-        call: &Call,
+        call: &Invocation,
     ) -> Result<String, CartridgeError> {
         let b = self
             .bridges
@@ -1208,12 +1200,12 @@ impl<'a> Core<'a> {
         let target = c
             .values
             .iter()
-            .find(|v| v.attr.id == call.target && v.capacity.is_none())
-            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.target)))?;
+            .find(|v| v.attr.id == call.attribute && v.capacity.is_none())
+            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.attribute)))?;
         let mut args = Vec::new();
-        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.args) {
+        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.arguments) {
             if p.capacity.is_some() {
-                let Expr::AttrRef { attr } = a else {
+                let Value::Field { attribute: attr } = a else {
                     return Err(unsupported(element, "a list is passed as `the L`"));
                 };
                 let list = self.list(c, element, attr)?;
@@ -1338,37 +1330,51 @@ impl<'a> Core<'a> {
         let body = (|| -> Result<String, CartridgeError> {
             let mut s = String::new();
             // As clippy asks: `if !c { a } else { b }` is `if c { b } else { a }`.
-            let mut cases: Vec<Case> = b.op.cases.clone();
+            // Each case as (condition, result).
+            let mut cases: Vec<(Option<Value>, Option<Value>)> =
+                b.op.cases
+                    .iter()
+                    .map(|k| {
+                        (
+                            k.condition.as_ref().map(lower),
+                            k.result.as_ref().map(lower),
+                        )
+                    })
+                    .collect();
             if let [first, last] = cases.as_mut_slice()
-                && last.condition.is_none()
-                && let Some(g) = &first.condition
+                && last.0.is_none()
+                && let Some(g) = &first.0
             {
                 let positive = match g {
-                    Expr::Unary {
-                        op: UnaryOp::Not,
+                    Value::Unary {
+                        operator: Operator::Not,
                         operand,
                     } => Some(operand.as_ref().clone()),
-                    Expr::Binary {
-                        op: BinaryOp::Ne,
-                        lhs,
-                        rhs,
-                    } => Some(Expr::Binary {
-                        op: BinaryOp::Eq,
-                        lhs: lhs.clone(),
-                        rhs: rhs.clone(),
+                    Value::Binary {
+                        operator: Operator::Ne,
+                        left,
+                        right,
+                    } => Some(Value::Binary {
+                        operator: Operator::Eq,
+                        left: left.clone(),
+                        right: right.clone(),
                     }),
-                    Expr::Binary { op, lhs, rhs } => match range_test(op, lhs, rhs) {
-                        Some((false, x, lo, hi)) => Some(Expr::Binary {
-                            op: BinaryOp::And,
-                            lhs: Box::new(Expr::Binary {
-                                op: BinaryOp::Ge,
-                                lhs: Box::new(x.clone()),
-                                rhs: Box::new(Expr::IntLit { value: lo }),
+                    Value::Binary {
+                        operator,
+                        left,
+                        right,
+                    } => match range_test(operator, left, right) {
+                        Some((false, x, lo, hi)) => Some(Value::Binary {
+                            operator: Operator::And,
+                            left: Box::new(Value::Binary {
+                                operator: Operator::Ge,
+                                left: Box::new(x.clone()),
+                                right: Box::new(Value::Constant { value: lo }),
                             }),
-                            rhs: Box::new(Expr::Binary {
-                                op: BinaryOp::Le,
-                                lhs: Box::new(x.clone()),
-                                rhs: Box::new(Expr::IntLit { value: hi }),
+                            right: Box::new(Value::Binary {
+                                operator: Operator::Le,
+                                left: Box::new(x.clone()),
+                                right: Box::new(Value::Constant { value: hi }),
                             }),
                         }),
                         _ => None,
@@ -1376,13 +1382,13 @@ impl<'a> Core<'a> {
                     _ => None,
                 };
                 if let Some(p) = positive {
-                    std::mem::swap(&mut first.result, &mut last.result);
-                    first.condition = Some(p);
+                    std::mem::swap(&mut first.1, &mut last.1);
+                    first.0 = Some(p);
                 }
             }
             let last = cases.len() - 1;
             for (i, case) in cases.iter().enumerate() {
-                let value = match &case.result {
+                let value = match &case.1 {
                     None => "None".to_string(),
                     Some(v) => {
                         let (t, vt, _) = self.expr(&scope, None, element, v, "")?;
@@ -1399,7 +1405,7 @@ impl<'a> Core<'a> {
                         }
                     }
                 };
-                match &case.condition {
+                match &case.0 {
                     Some(g) => {
                         let (gt, _, _) = self.expr(&scope, None, element, g, "")?;
                         let open = if i == 0 { "if" } else { "} else if" };
@@ -1408,7 +1414,7 @@ impl<'a> Core<'a> {
                     None if i == 0 => s.push_str(&format!("    {value}\n")),
                     None => s.push_str(&format!("    }} else {{\n        {value}\n    }}\n")),
                 }
-                if i == last && case.condition.is_some() {
+                if i == last && case.0.is_some() {
                     s.push_str("    }\n");
                 }
             }
@@ -1431,7 +1437,7 @@ impl<'a> Core<'a> {
         c: &BoundedClass<'_>,
         e: Option<&Event<'_>>,
         element: &str,
-        x: &Expr,
+        x: &Value,
         obj: &str,
     ) -> Result<(String, Ty, u8), CartridgeError> {
         let wrap = |r: &(String, Ty, u8), min: u8| {
@@ -1442,17 +1448,17 @@ impl<'a> Core<'a> {
             }
         };
         Ok(match x {
-            Expr::IntLit { value } if *value < 0 => (value.to_string(), Ty::Int, UNARY),
-            Expr::IntLit { value } => (value.to_string(), Ty::Int, ATOM),
-            Expr::BoolLit { value } => (value.to_string(), Ty::Bool, ATOM),
-            Expr::EnumLit { literal } => {
+            Value::Constant { value } if *value < 0 => (value.to_string(), Ty::Int, UNARY),
+            Value::Constant { value } => (value.to_string(), Ty::Int, ATOM),
+            Value::Truth { value } => (value.to_string(), Ty::Bool, ATOM),
+            Value::Literal { literal } => {
                 let l = self
                     .enum_literal(literal)
                     .ok_or_else(|| unsupported(element, format!("unknown value {literal}")))?;
                 let owner = literal.rsplit_once('.').map_or("", |p| p.0).to_string();
                 (l, Ty::Enum(owner), ATOM)
             }
-            Expr::AttrRef { attr } => {
+            Value::Field { attribute: attr } => {
                 let v = c
                     .values
                     .iter()
@@ -1467,18 +1473,18 @@ impl<'a> Core<'a> {
                     ),
                 }
             }
-            Expr::Before { .. } => {
+            Value::Earlier { .. } => {
                 return Err(unsupported(
                     element,
                     "a value before the event is read only in a postcondition",
                 ));
             }
-            Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _)| v == name) => {
+            Value::Name { name } if self.scope.borrow().iter().any(|(v, _)| v == name) => {
                 let scope = self.scope.borrow();
                 let (_, t) = scope.iter().rev().find(|(v, _)| v == name).unwrap();
                 (local(name), t.clone(), ATOM)
             }
-            Expr::ParamRef { name } => {
+            Value::Name { name } => {
                 let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
                 let i = e
                     .params
@@ -1487,14 +1493,22 @@ impl<'a> Core<'a> {
                     .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
                 (local(name), ty(&e.kinds[i]), ATOM)
             }
-            Expr::Unary { op, operand } => {
+            Value::Unary {
+                operator: op,
+                operand,
+            } => {
                 let r = self.expr(c, e, element, operand, obj)?;
                 match op {
-                    UnaryOp::Not => (format!("!{}", wrap(&r, UNARY)), Ty::Bool, UNARY),
-                    UnaryOp::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
+                    Operator::Not => (format!("!{}", wrap(&r, UNARY)), Ty::Bool, UNARY),
+                    Operator::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
+                    _ => return Err(unsupported(element, format!("{op:?} on one value"))),
                 }
             }
-            Expr::Binary { op, lhs, rhs } if range_test(op, lhs, rhs).is_some() => {
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } if range_test(op, lhs, rhs).is_some() => {
                 // As clippy asks: `x < 50 || x > 4000` is `!(50..=4000).contains(&x)`.
                 let (inside, v, lo, hi) = range_test(op, lhs, rhs).expect("a range test");
                 let x = self.expr(c, e, element, v, obj)?;
@@ -1505,21 +1519,28 @@ impl<'a> Core<'a> {
                     (format!("!{test}"), Ty::Bool, UNARY)
                 }
             }
-            Expr::Binary { op, lhs, rhs } => {
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } => {
                 let l = self.expr(c, e, element, lhs, obj)?;
                 let r = self.expr(c, e, element, rhs, obj)?;
                 let (sym, t, p) = match op {
-                    BinaryOp::Add => ("+", Ty::Int, ADD),
-                    BinaryOp::Sub => ("-", Ty::Int, ADD),
-                    BinaryOp::Mul => ("*", Ty::Int, MUL),
-                    BinaryOp::Eq => ("==", Ty::Bool, CMP),
-                    BinaryOp::Ne => ("!=", Ty::Bool, CMP),
-                    BinaryOp::Lt => ("<", Ty::Bool, CMP),
-                    BinaryOp::Le => ("<=", Ty::Bool, CMP),
-                    BinaryOp::Gt => (">", Ty::Bool, CMP),
-                    BinaryOp::Ge => (">=", Ty::Bool, CMP),
-                    BinaryOp::And => ("&&", Ty::Bool, AND),
-                    BinaryOp::Or => ("||", Ty::Bool, OR),
+                    Operator::Add => ("+", Ty::Int, ADD),
+                    Operator::Sub => ("-", Ty::Int, ADD),
+                    Operator::Mul => ("*", Ty::Int, MUL),
+                    Operator::Eq => ("==", Ty::Bool, CMP),
+                    Operator::Ne => ("!=", Ty::Bool, CMP),
+                    Operator::Lt => ("<", Ty::Bool, CMP),
+                    Operator::Le => ("<=", Ty::Bool, CMP),
+                    Operator::Gt => (">", Ty::Bool, CMP),
+                    Operator::Ge => (">=", Ty::Bool, CMP),
+                    Operator::And => ("&&", Ty::Bool, AND),
+                    Operator::Or => ("||", Ty::Bool, OR),
+                    Operator::Not | Operator::Neg => {
+                        return Err(unsupported(element, format!("{op:?} on two values")));
+                    }
                 };
                 // Comparisons do not chain; the right operand of `-` binds tighter.
                 let lmin = if p == CMP { p + 1 } else { p };
@@ -1529,9 +1550,9 @@ impl<'a> Core<'a> {
                     p,
                 )
             }
-            Expr::Count { list } | Expr::Sum { list } => {
+            Value::Count { list } | Value::Total { list } => {
                 let v = self.list(c, element, list)?;
-                let op = if matches!(x, Expr::Count { .. }) {
+                let op = if matches!(x, Value::Count { .. }) {
                     "count"
                 } else {
                     "sum"
@@ -1542,7 +1563,16 @@ impl<'a> Core<'a> {
                     ATOM,
                 )
             }
-            Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+            Value::Exists {
+                variable: var,
+                list,
+                condition: body,
+            }
+            | Value::ForAll {
+                variable: var,
+                list,
+                condition: body,
+            } => {
                 let v = self.list(c, element, list)?;
                 let elements = if matches!(v.kind, Kind::IntKind { .. }) {
                     "ints"
@@ -1553,7 +1583,7 @@ impl<'a> Core<'a> {
                 let b = self.expr(c, e, element, body, obj);
                 self.scope.borrow_mut().pop();
                 let b = b?;
-                let quantifier = if matches!(x, Expr::Exists { .. }) {
+                let quantifier = if matches!(x, Value::Exists { .. }) {
                     "any"
                 } else {
                     "all"
@@ -1572,13 +1602,13 @@ impl<'a> Core<'a> {
                     ATOM,
                 )
             }
-            Expr::Length { .. } | Expr::Contains { .. } => {
+            Value::Length { .. } | Value::Contains { .. } => {
                 return Err(unsupported(
                     element,
                     "text is not supported on no_std targets",
                 ));
             }
-            Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
+            Value::Fraction { .. } | Value::Text { .. } => {
                 return Err(unsupported(
                     element,
                     "decimals and text are not supported on no_std targets",
@@ -1589,10 +1619,12 @@ impl<'a> Core<'a> {
 }
 
 /// Whether an expression reads an attribute.
-fn reads(e: &Expr, attr: &str) -> bool {
-    qed_model::expr::any(e, &|x| match x {
-        Expr::AttrRef { attr: a } | Expr::Count { list: a } | Expr::Sum { list: a } => a == attr,
-        Expr::Exists { list, .. } | Expr::ForAll { list, .. } => list == attr,
+fn reads(e: &Value, attr: &str) -> bool {
+    procedure::any(e, &|x| match x {
+        Value::Field { attribute: a } | Value::Count { list: a } | Value::Total { list: a } => {
+            a == attr
+        }
+        Value::Exists { list, .. } | Value::ForAll { list, .. } => list == attr,
         _ => false,
     })
 }
@@ -1641,18 +1673,25 @@ fn branch(first: bool, cond: &str) -> String {
 /// when the line is too long.
 /// A comparison of a value with a number, as an inclusive bound: `(true,
 /// k)` for a lower bound (`x >= k`), `(false, k)` for an upper one.
-fn bound_of(e: &Expr) -> Option<(&Expr, bool, i64)> {
-    let Expr::Binary { op, lhs, rhs } = e else {
+fn bound_of(e: &Value) -> Option<(&Value, bool, i64)> {
+    let Value::Binary {
+        operator: op,
+        left: lhs,
+        right: rhs,
+    } = e
+    else {
         return None;
     };
     let (x, op, k) = match (lhs.as_ref(), rhs.as_ref()) {
-        (x, Expr::IntLit { value }) if !matches!(x, Expr::IntLit { .. }) => (x, op.clone(), *value),
-        (Expr::IntLit { value }, x) => {
+        (x, Value::Constant { value }) if !matches!(x, Value::Constant { .. }) => {
+            (x, op.clone(), *value)
+        }
+        (Value::Constant { value }, x) => {
             let flipped = match op {
-                BinaryOp::Lt => BinaryOp::Gt,
-                BinaryOp::Le => BinaryOp::Ge,
-                BinaryOp::Gt => BinaryOp::Lt,
-                BinaryOp::Ge => BinaryOp::Le,
+                Operator::Lt => Operator::Gt,
+                Operator::Le => Operator::Ge,
+                Operator::Gt => Operator::Lt,
+                Operator::Ge => Operator::Le,
                 other => other.clone(),
             };
             (x, flipped, *value)
@@ -1660,10 +1699,10 @@ fn bound_of(e: &Expr) -> Option<(&Expr, bool, i64)> {
         _ => return None,
     };
     match op {
-        BinaryOp::Ge => Some((x, true, k)),
-        BinaryOp::Gt => Some((x, true, k.checked_add(1)?)),
-        BinaryOp::Le => Some((x, false, k)),
-        BinaryOp::Lt => Some((x, false, k.checked_sub(1)?)),
+        Operator::Ge => Some((x, true, k)),
+        Operator::Gt => Some((x, true, k.checked_add(1)?)),
+        Operator::Le => Some((x, false, k)),
+        Operator::Lt => Some((x, false, k.checked_sub(1)?)),
         _ => None,
     }
 }
@@ -1671,7 +1710,11 @@ fn bound_of(e: &Expr) -> Option<(&Expr, bool, i64)> {
 /// `x >= a && x <= b` (inside) or `x < a || x > b` (outside), in any order:
 /// the value and the inclusive range, which clippy asks to write with
 /// `contains`.
-fn range_test<'e>(op: &BinaryOp, l: &'e Expr, r: &'e Expr) -> Option<(bool, &'e Expr, i64, i64)> {
+fn range_test<'e>(
+    op: &Operator,
+    l: &'e Value,
+    r: &'e Value,
+) -> Option<(bool, &'e Value, i64, i64)> {
     let (x, xl, a) = bound_of(l)?;
     let (y, yl, b) = bound_of(r)?;
     if x != y || xl == yl {
@@ -1680,10 +1723,10 @@ fn range_test<'e>(op: &BinaryOp, l: &'e Expr, r: &'e Expr) -> Option<(bool, &'e 
     let (lo, hi) = if xl { (a, b) } else { (b, a) };
     match op {
         // Both bounds hold.
-        BinaryOp::And => Some((true, x, lo, hi)),
+        Operator::And => Some((true, x, lo, hi)),
         // Below one bound or above the other: outside `lo + 1 ..= hi - 1`
         // read from the negated bounds.
-        BinaryOp::Or => {
+        Operator::Or => {
             // `x < a || x > b`: `x <= a - 1` is an upper bound `a - 1`, so
             // the excluded range is `a ..= b`.
             let (below, above) = if xl { (b, a) } else { (a, b) };

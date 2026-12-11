@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use qed_cartridge_api::procedure::Procedure;
+use qed_cartridge_api::procedure::{Operator, Procedure, Value};
 use qed_model::tuml;
 use qed_sim::{Limits, Sim, suite};
 
@@ -90,7 +90,7 @@ fn procedures_agree_with_the_machine_on_every_model() {
 #[test]
 fn wrong_procedures_are_caught() {
     type Mutation = fn(&mut Procedure);
-    let mutations: [(&str, Mutation); 4] = [
+    let mutations: [(&str, Mutation); 10] = [
         ("refused states", |p| p.refused.clear()),
         ("conditions", |p| {
             p.branches.iter_mut().for_each(|b| b.guarded = false);
@@ -103,8 +103,48 @@ fn wrong_procedures_are_caught() {
                 .iter_mut()
                 .for_each(|b| b.target = b.source.clone());
         }),
+        ("conditions' content", |p| {
+            p.branches.iter_mut().for_each(|b| {
+                if let Some(c) = &mut b.condition {
+                    *c = Value::Unary {
+                        operator: Operator::Not,
+                        operand: Box::new(c.clone()),
+                    };
+                }
+            });
+        }),
+        ("writes", |p| {
+            p.branches.iter_mut().for_each(|b| b.writes.clear());
+        }),
+        ("written values", |p| {
+            p.branches.iter_mut().for_each(|b| {
+                b.writes.iter_mut().for_each(|w| {
+                    w.value = Value::Binary {
+                        operator: Operator::Add,
+                        left: Box::new(w.value.clone()),
+                        right: Box::new(Value::Constant { value: 1 }),
+                    }
+                })
+            });
+        }),
+        ("list updates", |p| {
+            p.branches.iter_mut().for_each(|b| b.updates.clear());
+        }),
+        ("calls", |p| {
+            p.branches.iter_mut().for_each(|b| b.calls.clear());
+        }),
+        ("postconditions", |p| {
+            p.branches.iter_mut().for_each(|b| {
+                if let Some(c) = &mut b.afterwards {
+                    *c = Value::Unary {
+                        operator: Operator::Not,
+                        operand: Box::new(c.clone()),
+                    };
+                }
+            });
+        }),
     ];
-    let mut caught = [false; 4];
+    let mut caught = [false; 10];
     for f in all() {
         let text = std::fs::read_to_string(&f).unwrap();
         let Ok(model) = tuml::parse(&text) else {

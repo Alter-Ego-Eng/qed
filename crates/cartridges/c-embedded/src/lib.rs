@@ -43,14 +43,13 @@ use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
 };
-use qed_cartridge_api::procedure::{self, Machine, Procedure};
+use qed_cartridge_api::procedure::{
+    self, Invocation, Machine, Operator, Procedure, Value, lower, uses_name,
+};
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{
-    Attribute, BinaryOp, Call, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef,
-    UnaryOp,
-};
+use qed_model::ir::{Attribute, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef};
 
 pub struct CEmbedded;
 
@@ -747,7 +746,7 @@ impl<'a> Gen<'a> {
         if e.params.iter().any(|p| p.range.is_some()) {
             results.push((Outcome::OutOfRange, "a parameter is outside its range"));
         }
-        let sources: BTreeSet<&str> = e.transitions.iter().map(|t| t.source.as_str()).collect();
+        let sources: BTreeSet<&str> = p.branches.iter().map(|b| b.source.as_str()).collect();
         if m.states.len() > sources.len() {
             results.push((
                 Outcome::NotAllowed,
@@ -821,15 +820,18 @@ impl<'a> Gen<'a> {
             let mut body = self.rules_hold(c)?;
             // An integrator's function is trusted by no proof: its result is
             // checked at run time, so that check may fail.
-            let external = c.events.iter().any(|e| {
-                e.transitions.iter().any(|t| {
-                    t.calls.iter().any(|call| {
+            let external = self
+                .machines
+                .iter()
+                .filter(|m| m.class == c.class.id)
+                .flat_map(|m| m.procedures.iter().flat_map(|p| p.branches.iter()))
+                .any(|b| {
+                    b.calls.iter().any(|call| {
                         self.bridges
                             .iter()
-                            .any(|b| b.op.id == call.operation && b.op.cases.is_empty())
+                            .any(|o| o.op.id == call.operation && o.op.cases.is_empty())
                     })
-                })
-            });
+                });
             if external {
                 self.complete.set(false);
             }
@@ -925,7 +927,7 @@ impl<'a> Gen<'a> {
             }
         }
         for inv in &c.class.invariants {
-            let (text, ty, _) = self.expr(c, &[], &inv.id, &inv.expr, "self->")?;
+            let (text, ty, _) = self.expr(c, &[], &inv.id, &lower(&inv.expr), "self->")?;
             if ty != CTy::Bool {
                 return Err(unsupported(&inv.id, "a rule is a true/false condition"));
             }
@@ -1067,25 +1069,21 @@ impl<'a> Gen<'a> {
         let mut out = String::new();
         let old = |x: &str| format!("\\old({x})");
         for (k, b) in p.branches.iter().enumerate() {
-            let Some(t) = e.transitions.iter().find(|t| t.id == b.transition) else {
-                continue;
-            };
-            let Some(post) = &t.afterwards else { continue };
-            let reads_lists = |x: &Expr| !qed_model::expr::lists(x).is_empty();
-            let earlier: Vec<&qed_model::ir::Transition> = p.branches[..k]
+            let Some(post) = &b.afterwards else { continue };
+            let id = &b.transition;
+            let reads_lists = |x: &Value| procedure::reads_lists(x);
+            let earlier: Vec<&procedure::Branch> = p.branches[..k]
                 .iter()
                 .filter(|o| o.source == b.source)
-                .filter_map(|o| e.transitions.iter().find(|t| t.id == o.transition).copied())
                 .collect();
             if reads_lists(post)
-                || t.guard.as_ref().is_some_and(reads_lists)
+                || b.condition.as_ref().is_some_and(reads_lists)
                 || earlier
                     .iter()
-                    .any(|o| o.guard.as_ref().is_some_and(reads_lists))
+                    .any(|o| o.condition.as_ref().is_some_and(reads_lists))
             {
                 out.push_str(&format!(
-                    "\n    // {}: its postcondition reads a list; the derived tests check it.",
-                    t.id
+                    "\n    // {id}: its postcondition reads a list; the derived tests check it."
                 ));
                 continue;
             }
@@ -1095,24 +1093,24 @@ impl<'a> Gen<'a> {
                 old(&format!(
                     "self->{} == {}",
                     c.state_field,
-                    c.state_literal(&t.source)
+                    c.state_literal(&b.source)
                 )),
             ];
-            if let Some(g) = &t.guard {
-                cond.push(old(&self.expr(c, e.params, &t.id, g, "self->")?.0));
+            if let Some(g) = &b.condition {
+                cond.push(old(&self.expr(c, e.params, id, g, "self->")?.0));
             }
             for o in earlier {
-                if let Some(g) = &o.guard {
+                if let Some(g) = &o.condition {
                     cond.push(format!(
                         "!{}",
-                        old(&self.expr(c, e.params, &t.id, g, "self->")?.0)
+                        old(&self.expr(c, e.params, id, g, "self->")?.0)
                     ));
                 }
             }
             out.push_str(&format!(
                 "\n    ensures ({}) ==> ({});",
                 cond.join(" && "),
-                self.expr(c, e.params, &t.id, post, "self->")?.0
+                self.expr(c, e.params, id, post, "self->")?.0
             ));
         }
         Ok(out)
@@ -1185,21 +1183,17 @@ impl<'a> Gen<'a> {
         s.push_str(&format!("    }} else {{\n        {copy}\n"));
         let mut first = true;
         for b in &p.branches {
-            let t = e
-                .transitions
-                .iter()
-                .find(|t| t.id == b.transition)
-                .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
+            let id = &b.transition;
             let in_source = format!(
                 "(self->{} == {})",
                 c.state_field,
                 c.state_literal(&b.source)
             );
-            let cond = match (&t.guard, b.guarded) {
+            let cond = match (&b.condition, b.guarded) {
                 (Some(g), true) => {
-                    let (text, ty, _) = self.expr(c, e.params, &t.id, g, "self->")?;
+                    let (text, ty, _) = self.expr(c, e.params, id, g, "self->")?;
                     if ty != CTy::Bool {
-                        return Err(unsupported(&t.id, "a condition is true or false"));
+                        return Err(unsupported(id, "a condition is true or false"));
                     }
                     format!("{in_source} && ({text})")
                 }
@@ -1214,21 +1208,21 @@ impl<'a> Gen<'a> {
                 s.push_str(&format!("{open}{state}\n            && {guard}) {{\n"));
             }
             first = false;
-            s.push_str(&format!("            /* {} */\n", t.id));
-            for a in &t.effect {
+            s.push_str(&format!("            /* {id} */\n"));
+            for a in &b.writes {
                 let f = c
                     .fields
                     .iter()
-                    .find(|f| f.attr.id == a.target)
-                    .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
-                let (text, ty, atomic) = self.expr(c, e.params, &t.id, &a.value, "self->")?;
+                    .find(|f| f.attr.id == a.attribute)
+                    .ok_or_else(|| unsupported(id, format!("{} is not stored", a.attribute)))?;
+                let (text, ty, atomic) = self.expr(c, e.params, id, &a.value, "self->")?;
                 if ty != f.ty {
                     return Err(unsupported(
-                        &t.id,
+                        id,
                         "the value does not have the attribute's type",
                     ));
                 }
-                let value = if let Expr::IntLit { value } = a.value {
+                let value = if let Value::Constant { value } = a.value {
                     literal(f, value)
                 } else if ty == CTy::Int && !atomic {
                     // MISRA C:2012 rule 10.8: a calculation is not cast to
@@ -1250,12 +1244,12 @@ impl<'a> Gen<'a> {
                 c.state_literal(&b.target),
                 self.status(Outcome::Ok)
             ));
-            for u in &t.updates {
+            for u in &b.updates {
                 let f = c
                     .fields
                     .iter()
-                    .find(|f| f.attr.id == u.target && f.capacity.is_some())
-                    .ok_or_else(|| unsupported(&t.id, format!("{} is not a list", u.target)))?;
+                    .find(|f| f.attr.id == u.list && f.capacity.is_some())
+                    .ok_or_else(|| unsupported(id, format!("{} is not a list", u.list)))?;
                 let (n, _) = f.capacity.unwrap();
                 let Some(x) = &u.value else {
                     s.push_str(&format!("            next.{} = 0U;\n", f.count()));
@@ -1264,14 +1258,14 @@ impl<'a> Gen<'a> {
                 // The gate proved there is room (rule R.ListFull); the check
                 // keeps every write inside the array regardless.
                 s.push_str(&format!("            if (next.{} < {n}U) {{\n", f.count()));
-                let (text, ty, atomic) = self.expr(c, e.params, &t.id, x, "self->")?;
+                let (text, ty, atomic) = self.expr(c, e.params, id, x, "self->")?;
                 if ty != f.ty {
                     return Err(unsupported(
-                        &t.id,
+                        id,
                         "the value does not have the type of the list's elements",
                     ));
                 }
-                let value = if let Expr::IntLit { value } = x {
+                let value = if let Value::Constant { value } = x {
                     literal(f, *value)
                 } else if ty == CTy::Int && !atomic {
                     let local = format!("{}_value", f.ident);
@@ -1292,8 +1286,8 @@ impl<'a> Gen<'a> {
                     self.status(Outcome::RuleBroken)
                 ));
             }
-            for call in &t.calls {
-                s.push_str(&self.call(c, e, &t.id, call)?);
+            for call in &b.calls {
+                s.push_str(&self.call(c, e, id, call)?);
             }
         }
         for source in &p.refused {
@@ -1396,7 +1390,7 @@ impl<'a> Gen<'a> {
             let stmt = match &case.result {
                 None => "gives = false;".to_string(),
                 Some(v) => {
-                    let (t, ty, _) = self.expr(&scope, params, element, v, "")?;
+                    let (t, ty, _) = self.expr(&scope, params, element, &lower(v), "")?;
                     if ty != cty(&b.result) {
                         return Err(unsupported(element, "a case gives a value of another type"));
                     }
@@ -1405,7 +1399,7 @@ impl<'a> Gen<'a> {
             };
             match &case.condition {
                 Some(g) => {
-                    let (gt, _, _) = self.expr(&scope, params, element, g, "")?;
+                    let (gt, _, _) = self.expr(&scope, params, element, &lower(g), "")?;
                     let open = if i == 0 { "if" } else { "} else if" };
                     s.push_str(&format!("    {open} ({gt}) {{\n        {stmt}\n"));
                 }
@@ -1429,7 +1423,7 @@ impl<'a> Gen<'a> {
         c: &ClassGen<'_>,
         e: &EventView<'_>,
         element: &str,
-        call: &Call,
+        call: &Invocation,
     ) -> Result<String, CartridgeError> {
         let b = self
             .bridges
@@ -1439,15 +1433,15 @@ impl<'a> Gen<'a> {
         let target = c
             .fields
             .iter()
-            .find(|f| f.attr.id == call.target && f.capacity.is_none())
-            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.target)))?;
+            .find(|f| f.attr.id == call.attribute && f.capacity.is_none())
+            .ok_or_else(|| unsupported(element, format!("{} is not stored", call.attribute)))?;
         let op = c_ident(&snake(&b.op.name));
         let mut s = String::new();
         let mut args = Vec::new();
-        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.args) {
+        for ((p, k), a) in b.op.params.iter().zip(&b.kinds).zip(&call.arguments) {
             let name = c_ident(&snake(&p.name));
             if let Some(n) = p.capacity {
-                let Expr::AttrRef { attr } = a else {
+                let Value::Field { attribute: attr } = a else {
                     return Err(unsupported(element, "a list is passed as `the L`"));
                 };
                 let f = list_field(c, element, attr)?;
@@ -1607,26 +1601,26 @@ impl<'a> Gen<'a> {
         c: &ClassGen<'_>,
         params: &[Parameter],
         element: &str,
-        e: &Expr,
+        e: &Value,
         obj: &str,
     ) -> Result<(String, CTy, bool), CartridgeError> {
         let operand = |x: (String, CTy, bool)| {
             if x.2 { x.0 } else { format!("({})", x.0) }
         };
         Ok(match e {
-            Expr::IntLit { value } => {
+            Value::Constant { value } => {
                 let (t, atomic) = int_lit(*value);
                 (t, CTy::Int, atomic)
             }
-            Expr::BoolLit { value } => (value.to_string(), CTy::Bool, true),
-            Expr::EnumLit { literal } => {
+            Value::Truth { value } => (value.to_string(), CTy::Bool, true),
+            Value::Literal { literal } => {
                 let l = self
                     .enum_literal(literal)
                     .ok_or_else(|| unsupported(element, format!("unknown value {literal}")))?;
                 let owner = literal.rsplit_once('.').map_or("", |x| x.0).to_string();
                 (l, CTy::Enum(owner), true)
             }
-            Expr::AttrRef { attr } => {
+            Value::Field { attribute: attr } => {
                 let f = c
                     .fields
                     .iter()
@@ -1638,22 +1632,24 @@ impl<'a> Gen<'a> {
                 }
             }
             // Only in postconditions, which appear in ACSL contracts only.
-            Expr::Before { attr } => {
+            Value::Earlier { attribute } => {
                 let (now, ty, _) = self.expr(
                     c,
                     params,
                     element,
-                    &Expr::AttrRef { attr: attr.clone() },
+                    &Value::Field {
+                        attribute: attribute.clone(),
+                    },
                     obj,
                 )?;
                 (format!("\\old({now})"), ty, true)
             }
-            Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _, _)| v == name) => {
+            Value::Name { name } if self.scope.borrow().iter().any(|(v, _, _)| v == name) => {
                 let scope = self.scope.borrow();
                 let (_, local, ty) = scope.iter().rev().find(|(v, _, _)| v == name).unwrap();
                 (local.clone(), ty.clone(), true)
             }
-            Expr::ParamRef { name } => {
+            Value::Name { name } => {
                 let p = params
                     .iter()
                     .find(|p| p.name == *name)
@@ -1670,37 +1666,48 @@ impl<'a> Gen<'a> {
                 };
                 (self.param_ident(p), ty, true)
             }
-            Expr::Unary { op, operand: x } => {
+            Value::Unary {
+                operator: op,
+                operand: x,
+            } => {
                 let inner = self.expr(c, params, element, x, obj)?;
                 let ty = inner.1.clone();
                 match op {
-                    UnaryOp::Not => (format!("!{}", operand(inner)), CTy::Bool, false),
-                    UnaryOp::Neg => (format!("-{}", operand(inner)), ty, false),
+                    Operator::Not => (format!("!{}", operand(inner)), CTy::Bool, false),
+                    Operator::Neg => (format!("-{}", operand(inner)), ty, false),
+                    _ => return Err(unsupported(element, format!("{op:?} on one value"))),
                 }
             }
-            Expr::Binary { op, lhs, rhs } => {
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } => {
                 let l = self.expr(c, params, element, lhs, obj)?;
                 let r = self.expr(c, params, element, rhs, obj)?;
                 let (sym, ty) = match op {
-                    BinaryOp::Add => ("+", CTy::Int),
-                    BinaryOp::Sub => ("-", CTy::Int),
-                    BinaryOp::Mul => ("*", CTy::Int),
-                    BinaryOp::Eq => ("==", CTy::Bool),
-                    BinaryOp::Ne => ("!=", CTy::Bool),
-                    BinaryOp::Lt => ("<", CTy::Bool),
-                    BinaryOp::Le => ("<=", CTy::Bool),
-                    BinaryOp::Gt => (">", CTy::Bool),
-                    BinaryOp::Ge => (">=", CTy::Bool),
-                    BinaryOp::And => ("&&", CTy::Bool),
-                    BinaryOp::Or => ("||", CTy::Bool),
+                    Operator::Add => ("+", CTy::Int),
+                    Operator::Sub => ("-", CTy::Int),
+                    Operator::Mul => ("*", CTy::Int),
+                    Operator::Eq => ("==", CTy::Bool),
+                    Operator::Ne => ("!=", CTy::Bool),
+                    Operator::Lt => ("<", CTy::Bool),
+                    Operator::Le => ("<=", CTy::Bool),
+                    Operator::Gt => (">", CTy::Bool),
+                    Operator::Ge => (">=", CTy::Bool),
+                    Operator::And => ("&&", CTy::Bool),
+                    Operator::Or => ("||", CTy::Bool),
+                    Operator::Not | Operator::Neg => {
+                        return Err(unsupported(element, format!("{op:?} on two values")));
+                    }
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), ty, false)
             }
-            Expr::Count { list } => {
+            Value::Count { list } => {
                 let f = list_field(c, element, list)?;
                 (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
             }
-            Expr::Sum { list } => {
+            Value::Total { list } => {
                 let f = list_field(c, element, list)?;
                 let (n, count_type) = f.capacity.unwrap();
                 let name = format!("{}_{}_sum", c.prefix, f.ident);
@@ -1728,8 +1735,17 @@ impl<'a> Gen<'a> {
                 );
                 (format!("{name}({})", pointer(obj)), CTy::Int, true)
             }
-            Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
-                let exists = matches!(e, Expr::Exists { .. });
+            Value::Exists {
+                variable: var,
+                list,
+                condition: body,
+            }
+            | Value::ForAll {
+                variable: var,
+                list,
+                condition: body,
+            } => {
+                let exists = matches!(e, Value::Exists { .. });
                 let f = list_field(c, element, list)?;
                 let (n, count_type) = f.capacity.unwrap();
                 let name = format!(
@@ -1749,13 +1765,13 @@ impl<'a> Gen<'a> {
                 let mut decls = vec![format!("const {}_t *self", c.prefix)];
                 for p in params {
                     let shadowed = self.scope.borrow().iter().any(|(v, _, _)| *v == p.name);
-                    if !shadowed && p.name != *var && uses_param(body, &p.name) {
+                    if !shadowed && p.name != *var && uses_name(body, &p.name) {
                         args.push(self.param_ident(p));
                         decls.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
                     }
                 }
                 for (v, local, ty) in self.scope.borrow().iter() {
-                    if v != var && uses_param(body, v) {
+                    if v != var && uses_name(body, v) {
                         args.push(local.clone());
                         decls.push(format!("{} {local}", self.scalar_c_type(ty)));
                     }
@@ -1808,19 +1824,19 @@ impl<'a> Gen<'a> {
                 call.extend(args);
                 (format!("{name}({})", call.join(", ")), CTy::Bool, true)
             }
-            Expr::Length { .. } | Expr::Contains { .. } => {
+            Value::Length { .. } | Value::Contains { .. } => {
                 return Err(unsupported(
                     element,
                     "text is not supported on embedded targets",
                 ));
             }
-            Expr::DecimalLit { .. } => {
+            Value::Fraction { .. } => {
                 return Err(unsupported(
                     element,
                     "decimals are not supported on embedded targets",
                 ));
             }
-            Expr::StringLit { .. } => {
+            Value::Text { .. } => {
                 return Err(unsupported(
                     element,
                     "text is not supported on embedded targets",

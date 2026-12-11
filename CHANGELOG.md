@@ -6,6 +6,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- Each branch of a procedure carries what it does as language-independent
+  values (step 21c): its condition, writes, list updates, calls and
+  postcondition (`Value`, `Write`, `Update`, `Invocation` in
+  `model/self/procedure.tuml`), made by the transformation written in qed.
+  The C, `no_std` Rust and SystemVerilog cartridges, and the shared Rust
+  translator, print values; their output is unchanged byte for byte.
+  `qed-sim` runs the branch content on its own evaluator, back to back with
+  the machine.
+- The transformation engine makes an abstract class by the mapping for the
+  source object's kind (`a Value from the guard of the transition`); two
+  mappings equally close are an error.
 - The embedded C, `no_std` Rust and SystemVerilog cartridges print each event from its
   procedure (step 21b): the arguments checked, the branches in order, the
   refused states, and which parameters are read. These decisions are no

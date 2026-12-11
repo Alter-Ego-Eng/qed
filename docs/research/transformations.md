@@ -131,10 +131,13 @@ steps.
 - **21a.** The procedure metamodel. The transformation from the bounded view,
   and an interpreter of procedures, checked back to back with `qed-sim` on
   every model of the repository.
-- **21b.** The `no_std` Rust cartridge prints procedures. Its generated code is
-  unchanged, byte for byte: the refactoring's regression check.
-- **21c.** The C cartridge prints them too (ACSL from the checks), then
-  SystemVerilog.
+- **21b.** The `no_std` Rust, C and SystemVerilog cartridges print
+  procedures. Their generated code is unchanged, byte for byte: the
+  refactoring's regression check. (Done.)
+- **21c.** The content of each branch as procedure values: its condition,
+  writes, list updates, calls and postcondition, so that printers only
+  translate values. Their output is again unchanged byte for byte, and
+  `qed-sim` runs the content on its own evaluator. (Done, 2026-12-11.)
 - **21d.** Emulations and idioms as rewrites, chosen by language models
   (also 20b and 20c).
 - **21e.** Traces as one model; gates for the bounded view and procedures;

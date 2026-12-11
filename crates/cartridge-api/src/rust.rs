@@ -5,9 +5,10 @@
 //! Generated Rust must be rustfmt-clean and deterministic, so expressions are
 //! printed with the fewest parentheses Rust's precedence needs.
 
-use qed_model::ir::{BinaryOp, Expr, UnaryOp};
+use qed_model::ir::Expr;
 
 use crate::CartridgeError;
+use crate::procedure::{self, Operator, Value};
 
 pub use qed_mda::{plural, snake};
 
@@ -120,7 +121,12 @@ const ATOM: u8 = 7;
 /// decimals `rust_decimal::Decimal` (an integer meeting a decimal is
 /// converted, as the gate's typing allows).
 pub fn expr(element: &str, e: &Expr, scope: &dyn Scope) -> Result<(String, Ty), CartridgeError> {
-    let c = translate(element, e, scope)?;
+    value(element, &procedure::lower(e), scope)
+}
+
+/// Translate a value of a procedure to Rust, as [`expr`] does.
+pub fn value(element: &str, v: &Value, scope: &dyn Scope) -> Result<(String, Ty), CartridgeError> {
+    let c = translate(element, v, scope)?;
     Ok((c.text, c.ty))
 }
 
@@ -182,29 +188,29 @@ fn decimal_literal(element: &str, value: &str) -> Result<String, CartridgeError>
     ))
 }
 
-fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, CartridgeError> {
+fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, CartridgeError> {
     let atom = |text: String, ty: Ty| Code {
         text,
         ty,
         prec: ATOM,
     };
     Ok(match e {
-        Expr::BoolLit { value } => atom(value.to_string(), Ty::Bool),
-        Expr::IntLit { value } if *value < 0 => Code {
+        Value::Truth { value } => atom(value.to_string(), Ty::Bool),
+        Value::Constant { value } if *value < 0 => Code {
             text: value.to_string(),
             ty: Ty::Int,
             prec: UNARY,
         },
-        Expr::IntLit { value } => atom(value.to_string(), Ty::Int),
-        Expr::DecimalLit { value } => atom(decimal_literal(element, value)?, Ty::Decimal),
-        Expr::StringLit { value } => atom(string(value), Ty::Text),
-        Expr::EnumLit { literal } => {
+        Value::Constant { value } => atom(value.to_string(), Ty::Int),
+        Value::Fraction { value } => atom(decimal_literal(element, value)?, Ty::Decimal),
+        Value::Text { value } => atom(string(value), Ty::Text),
+        Value::Literal { literal } => {
             let (path, en) = scope
                 .literal(literal)
                 .ok_or_else(|| unsupported(element, format!("unknown literal {literal}")))?;
             atom(path, Ty::Enum(en))
         }
-        Expr::AttrRef { attr } => {
+        Value::Field { attribute: attr } => {
             let (text, ty) = scope.attr(attr).ok_or_else(|| {
                 unsupported(
                     element,
@@ -213,7 +219,7 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
             })?;
             atom(text, ty)
         }
-        Expr::Before { attr } => {
+        Value::Earlier { attribute: attr } => {
             let (text, ty) = scope.before(attr).ok_or_else(|| {
                 unsupported(
                     element,
@@ -222,17 +228,17 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
             })?;
             atom(text, ty)
         }
-        Expr::ParamRef { name } => {
+        Value::Name { name } => {
             let (text, ty) = scope
                 .param(name)
                 .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
             atom(text, ty)
         }
-        Expr::Count { list } | Expr::Sum { list } => {
+        Value::Count { list } | Value::Total { list } => {
             let (text, ty) = scope
                 .list(list)
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
-            if matches!(e, Expr::Count { .. }) {
+            if matches!(e, Value::Count { .. }) {
                 // Lists hold at most a few values (`list of at most N`).
                 atom(format!("({text}.len() as i64)"), Ty::Int)
             } else {
@@ -243,14 +249,14 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 atom(format!("{text}.iter().sum::<{sum}>()"), ty)
             }
         }
-        Expr::Length { text } => {
+        Value::Length { text } => {
             let c = translate(element, text, scope)?;
             atom(
                 format!("({}.chars().count() as i64)", wrap(&c, ATOM)),
                 Ty::Int,
             )
         }
-        Expr::Contains { text, part } => {
+        Value::Contains { text, part } => {
             let t = translate(element, text, scope)?;
             let p = translate(element, part, scope)?;
             atom(
@@ -258,7 +264,16 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 Ty::Bool,
             )
         }
-        Expr::Exists { var, list, body } | Expr::ForAll { var, list, body } => {
+        Value::Exists {
+            variable: var,
+            list,
+            condition: body,
+        }
+        | Value::ForAll {
+            variable: var,
+            list,
+            condition: body,
+        } => {
             let (text, ty) = scope
                 .list(list)
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
@@ -276,7 +291,7 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
             } else {
                 format!("&{local}")
             };
-            let quantifier = if matches!(e, Expr::Exists { .. }) {
+            let quantifier = if matches!(e, Value::Exists { .. }) {
                 "any"
             } else {
                 "all"
@@ -286,11 +301,15 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 Ty::Bool,
             )
         }
-        Expr::Unary { op, operand } => {
+        Value::Unary {
+            operator: op,
+            operand,
+        } => {
             let c = translate(element, operand, scope)?;
             let sym = match op {
-                UnaryOp::Not => "!",
-                UnaryOp::Neg => "-",
+                Operator::Not => "!",
+                Operator::Neg => "-",
+                _ => return Err(unsupported(element, format!("{op:?} on one value"))),
             };
             Code {
                 text: format!("{sym}{}", wrap(&c, UNARY)),
@@ -298,7 +317,11 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 prec: UNARY,
             }
         }
-        Expr::Binary { op, lhs, rhs } => {
+        Value::Binary {
+            operator: op,
+            left: lhs,
+            right: rhs,
+        } => {
             let mut l = translate(element, lhs, scope)?;
             let mut r = translate(element, rhs, scope)?;
             let numeric = |t: &Ty| matches!(t, Ty::Int | Ty::Decimal);
@@ -307,17 +330,20 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 r = as_decimal(r);
             }
             let (sym, prec, ty) = match op {
-                BinaryOp::Or => ("||", OR, Ty::Bool),
-                BinaryOp::And => ("&&", AND, Ty::Bool),
-                BinaryOp::Eq => ("==", CMP, Ty::Bool),
-                BinaryOp::Ne => ("!=", CMP, Ty::Bool),
-                BinaryOp::Lt => ("<", CMP, Ty::Bool),
-                BinaryOp::Le => ("<=", CMP, Ty::Bool),
-                BinaryOp::Gt => (">", CMP, Ty::Bool),
-                BinaryOp::Ge => (">=", CMP, Ty::Bool),
-                BinaryOp::Add => ("+", ADD, l.ty.clone()),
-                BinaryOp::Sub => ("-", ADD, l.ty.clone()),
-                BinaryOp::Mul => ("*", MUL, l.ty.clone()),
+                Operator::Or => ("||", OR, Ty::Bool),
+                Operator::And => ("&&", AND, Ty::Bool),
+                Operator::Eq => ("==", CMP, Ty::Bool),
+                Operator::Ne => ("!=", CMP, Ty::Bool),
+                Operator::Lt => ("<", CMP, Ty::Bool),
+                Operator::Le => ("<=", CMP, Ty::Bool),
+                Operator::Gt => (">", CMP, Ty::Bool),
+                Operator::Ge => (">=", CMP, Ty::Bool),
+                Operator::Add => ("+", ADD, l.ty.clone()),
+                Operator::Sub => ("-", ADD, l.ty.clone()),
+                Operator::Mul => ("*", MUL, l.ty.clone()),
+                Operator::Not | Operator::Neg => {
+                    return Err(unsupported(element, format!("{op:?} on two values")));
+                }
             };
             // Left-associative operators; comparisons do not chain in Rust.
             let left_min = if prec == CMP { CMP + 1 } else { prec };
@@ -333,6 +359,7 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
 #[cfg(test)]
 mod tests {
     use super::*;
+    use qed_model::ir::{BinaryOp, UnaryOp};
 
     struct S;
     impl Scope for S {

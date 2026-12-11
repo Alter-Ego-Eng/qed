@@ -12,6 +12,9 @@ Model Procedure, version 1.
 > model. `qed view MODEL --target NAME --procedures` prints them. Elements of
 > the model are named by their qualified ids.
 
+An Operator is one of: Not, Neg, Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
+> The operators of values: the model's own, by the same names.
+
 A Procedures has:
 > The procedures of one model for one target.
   - model: text
@@ -54,10 +57,115 @@ A Bounds has:
   - max: integer
 
 A Branch has:
-> One transition of the event.
+> One transition of the event, with all it does: the condition that
+> selects it, then the writes, the list updates and the calls, which all
+> read the object as it was before the event, then the postcondition the
+> result must meet.
   - transition: identifier
   - source: identifier
   - target: identifier
   - guarded: boolean
     > Whether the transition has a condition; an unguarded branch is taken in
     > its source state whatever comes after it.
+  - condition: optional Value
+    > Absent when the branch is unguarded.
+  - writes: list of Write
+  - updates: list of Update
+  - calls: list of Invocation
+  - afterwards: optional Value
+    > The postcondition, which the gate proved; printers may check it.
+
+A Write has:
+> An attribute given a new value. The value reads the object as it was
+> before the event, whatever the order of the writes.
+  - attribute: identifier
+  - value: Value
+
+An Update has:
+> A list changed: the value added at its end, or, with no value, the list
+> emptied. Like a write, the value reads the object before the event.
+  - list: identifier
+  - value: optional Value
+
+An Invocation has:
+> An operation called, its result written to an attribute. The arguments
+> read the object before the event.
+  - attribute: identifier
+  - operation: identifier
+  - arguments: list of Value
+  - refuse: boolean
+    > If the operation refuses, so does the event.
+
+A Value is abstract.
+> What a condition, a write or a postcondition computes, independent of
+> the language that prints it. Printers translate values; they decide
+> nothing about them.
+
+A Truth is a kind of Value and has:
+  - value: boolean
+
+A Constant is a kind of Value and has:
+  - value: integer
+
+A Fraction is a kind of Value and has:
+  - value: decimal
+
+A Text is a kind of Value and has:
+  - value: text
+
+A Literal is a kind of Value and has:
+> A value of an enumeration, by its id.
+  - literal: identifier
+
+A Field is a kind of Value and has:
+> An attribute of the object, by its id: as it was before the event, except
+> in a postcondition, where it is as the event leaves it.
+  - attribute: identifier
+
+An Earlier is a kind of Value and has:
+> In a postcondition, an attribute as it was before the event (OCL's
+> `@pre`).
+  - attribute: identifier
+
+A Name is a kind of Value and has:
+> An argument of the event, or the element an Exists or a ForAll names.
+  - name: text
+
+A Unary is a kind of Value and has:
+  - operator: Operator
+  - operand: Value
+
+A Binary is a kind of Value and has:
+  - operator: Operator
+  - left: Value
+  - right: Value
+
+A Count is a kind of Value and has:
+> How many elements a list attribute holds.
+  - list: identifier
+
+A Total is a kind of Value and has:
+> The sum of a list attribute of integers, 0 when it is empty.
+  - list: identifier
+
+A Length is a kind of Value and has:
+> How many characters a text has.
+  - text: Value
+
+A Contains is a kind of Value and has:
+> Whether a part occurs in a text.
+  - text: Value
+  - part: Value
+
+An Exists is a kind of Value and has:
+> Whether an element of a list attribute meets a condition; the condition
+> names it by the variable.
+  - variable: text
+  - list: identifier
+  - condition: Value
+
+A ForAll is a kind of Value and has:
+> Whether every element of a list attribute meets a condition.
+  - variable: text
+  - list: identifier
+  - condition: Value

@@ -12,6 +12,11 @@
 //! 4. a branch reads the object as it was before the event, and its result
 //!    is kept only if the ranges and the rules hold (rule broken otherwise).
 //!
+//! Each branch carries what it does as [`Value`]s, independent of the
+//! language (step 21c): its condition, its writes, list updates and calls,
+//! and its postcondition. Printers translate values; they never read the
+//! model's transitions to decide what an event does.
+//!
 //! The C, `no_std` Rust and SystemVerilog cartridges print procedures;
 //! `qed-sim` interprets them back to back with the model, on every model.
 //! [`oracle`] is the same transformation written by hand in Rust, kept only
@@ -19,12 +24,15 @@
 
 use std::sync::LazyLock;
 
-use qed_model::ir::Model;
+use qed_model::ir::{BinaryOp, Expr, Model, UnaryOp};
 use qed_model::target::Target;
 use qed_model::transformation::Transformation;
 use qed_model::tuml;
 
-pub use qed_model::procedure::{Argument, Bounds, Branch, Machine, Procedure, Procedures};
+pub use qed_model::procedure::{
+    Argument, Bounds, Branch, Invocation, Machine, Operator, Procedure, Procedures, Update, Value,
+    Write,
+};
 
 use crate::CartridgeError;
 use crate::bounded::{self, BoundedClass};
@@ -98,14 +106,131 @@ pub fn argument<'p>(p: &'p Procedure, name: &str) -> Option<&'p Argument> {
     p.arguments.iter().find(|a| a.name == name)
 }
 
+/// An expression of the model as a value of procedures: what the
+/// transformation's mappings from expressions do, for the printers of
+/// models that have no procedures (services).
+pub fn lower(e: &Expr) -> Value {
+    let b = |e: &Expr| Box::new(lower(e));
+    match e {
+        Expr::BoolLit { value } => Value::Truth { value: *value },
+        Expr::IntLit { value } => Value::Constant { value: *value },
+        Expr::DecimalLit { value } => Value::Fraction {
+            value: value.clone(),
+        },
+        Expr::StringLit { value } => Value::Text {
+            value: value.clone(),
+        },
+        Expr::EnumLit { literal } => Value::Literal {
+            literal: literal.clone(),
+        },
+        Expr::AttrRef { attr } => Value::Field {
+            attribute: attr.clone(),
+        },
+        Expr::Before { attr } => Value::Earlier {
+            attribute: attr.clone(),
+        },
+        Expr::ParamRef { name } => Value::Name { name: name.clone() },
+        Expr::Unary { op, operand } => Value::Unary {
+            operator: match op {
+                UnaryOp::Not => Operator::Not,
+                UnaryOp::Neg => Operator::Neg,
+            },
+            operand: b(operand),
+        },
+        Expr::Binary { op, lhs, rhs } => Value::Binary {
+            operator: operator(op),
+            left: b(lhs),
+            right: b(rhs),
+        },
+        Expr::Count { list } => Value::Count { list: list.clone() },
+        Expr::Sum { list } => Value::Total { list: list.clone() },
+        Expr::Length { text } => Value::Length { text: b(text) },
+        Expr::Contains { text, part } => Value::Contains {
+            text: b(text),
+            part: b(part),
+        },
+        Expr::Exists { var, list, body } => Value::Exists {
+            variable: var.clone(),
+            list: list.clone(),
+            condition: b(body),
+        },
+        Expr::ForAll { var, list, body } => Value::ForAll {
+            variable: var.clone(),
+            list: list.clone(),
+            condition: b(body),
+        },
+    }
+}
+
+fn operator(op: &BinaryOp) -> Operator {
+    match op {
+        BinaryOp::Add => Operator::Add,
+        BinaryOp::Sub => Operator::Sub,
+        BinaryOp::Mul => Operator::Mul,
+        BinaryOp::Eq => Operator::Eq,
+        BinaryOp::Ne => Operator::Ne,
+        BinaryOp::Lt => Operator::Lt,
+        BinaryOp::Le => Operator::Le,
+        BinaryOp::Gt => Operator::Gt,
+        BinaryOp::Ge => Operator::Ge,
+        BinaryOp::And => Operator::And,
+        BinaryOp::Or => Operator::Or,
+    }
+}
+
+/// The values a value is made of, in order.
+pub fn children(v: &Value) -> Vec<&Value> {
+    match v {
+        Value::Unary { operand, .. } => vec![operand],
+        Value::Binary { left, right, .. } => vec![left, right],
+        Value::Length { text } => vec![text],
+        Value::Contains { text, part } => vec![text, part],
+        Value::Exists { condition, .. } | Value::ForAll { condition, .. } => vec![condition],
+        _ => Vec::new(),
+    }
+}
+
+/// Whether a value, or one it is made of, meets `p`.
+pub fn any(v: &Value, p: &impl Fn(&Value) -> bool) -> bool {
+    p(v) || children(v).into_iter().any(|c| any(c, p))
+}
+
+/// Whether a value reads a name (an argument or a quantifier's element).
+pub fn uses_name(v: &Value, name: &str) -> bool {
+    any(v, &|x| matches!(x, Value::Name { name: n } if n == name))
+}
+
+/// Whether a value reads a list attribute (aggregates and quantifiers).
+pub fn reads_lists(v: &Value) -> bool {
+    any(v, &|x| {
+        matches!(
+            x,
+            Value::Count { .. } | Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. }
+        )
+    })
+}
+
+/// Every value a branch reads before the event: its condition, then the
+/// values it writes, adds and passes, in order (not the postcondition).
+pub fn reads(b: &Branch) -> Vec<&Value> {
+    let mut out: Vec<&Value> = b.condition.iter().collect();
+    out.extend(b.writes.iter().map(|w| &w.value));
+    out.extend(b.updates.iter().filter_map(|u| u.value.as_ref()));
+    out.extend(b.calls.iter().flat_map(|c| c.arguments.iter()));
+    out
+}
+
 /// The same transformation written by hand in Rust: the oracle that the one
 /// written in qed is tested against, on every model of the repository.
 pub mod oracle {
     use std::collections::BTreeSet;
 
-    use super::{Argument, Bounds, Branch, Machine, Procedure, Procedures};
+    use super::{
+        Argument, Bounds, Branch, Invocation, Machine, Procedure, Procedures, Update, Write,
+        lower as value,
+    };
 
-    use qed_model::ir::Model;
+    use qed_model::ir::{Model, Transition};
     use qed_model::target::Target;
 
     use crate::CartridgeError;
@@ -125,16 +250,7 @@ pub mod oracle {
                 }),
             })
             .collect();
-        let branches = e
-            .transitions
-            .iter()
-            .map(|t| Branch {
-                transition: t.id.clone(),
-                source: t.source.clone(),
-                target: t.target.clone(),
-                guarded: t.guard.is_some(),
-            })
-            .collect::<Vec<_>>();
+        let branches = e.transitions.iter().map(|t| branch(t)).collect::<Vec<_>>();
         // States with a guarded branch and no unguarded one, in the order of
         // their first branch.
         let unguarded: BTreeSet<&str> = branches
@@ -157,6 +273,44 @@ pub mod oracle {
                 .transitions
                 .iter()
                 .any(|t| t.calls.iter().any(|c| c.refuse)),
+        }
+    }
+
+    /// The branch of one transition, with all it does.
+    pub fn branch(t: &Transition) -> Branch {
+        Branch {
+            transition: t.id.clone(),
+            source: t.source.clone(),
+            target: t.target.clone(),
+            guarded: t.guard.is_some(),
+            condition: t.guard.as_ref().map(value),
+            writes: t
+                .effect
+                .iter()
+                .map(|a| Write {
+                    attribute: a.target.clone(),
+                    value: value(&a.value),
+                })
+                .collect(),
+            updates: t
+                .updates
+                .iter()
+                .map(|u| Update {
+                    list: u.target.clone(),
+                    value: u.value.as_ref().map(value),
+                })
+                .collect(),
+            calls: t
+                .calls
+                .iter()
+                .map(|c| Invocation {
+                    attribute: c.target.clone(),
+                    operation: c.operation.clone(),
+                    arguments: c.args.iter().map(value).collect(),
+                    refuse: c.refuse,
+                })
+                .collect(),
+            afterwards: t.afterwards.as_ref().map(value),
         }
     }
 

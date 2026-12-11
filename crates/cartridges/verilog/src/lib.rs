@@ -23,11 +23,11 @@ use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
-use qed_cartridge_api::procedure::{self, Machine};
+use qed_cartridge_api::procedure::{self, Machine, Operator, Value, lower};
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{BinaryOp, Expr, Model, Parameter, UnaryOp};
+use qed_model::ir::{Expr, Model, Parameter};
 
 pub struct Verilog;
 
@@ -480,23 +480,23 @@ impl<'a> Gen<'a> {
         c: &ClassGen<'_>,
         e: Option<&Event<'_>>,
         element: &str,
-        x: &Expr,
+        x: &Value,
         suffix: &str,
     ) -> Result<(String, Ty, bool), CartridgeError> {
         let operand = |r: (String, Ty, bool)| {
             if r.2 { r.0 } else { format!("({})", r.0) }
         };
         Ok(match x {
-            Expr::IntLit { value } => {
+            Value::Constant { value } => {
                 let (t, atomic) = lit32(*value);
                 (t, Ty::Int, atomic)
             }
-            Expr::BoolLit { value } => (
+            Value::Truth { value } => (
                 if *value { "1'b1" } else { "1'b0" }.to_string(),
                 Ty::Bool,
                 true,
             ),
-            Expr::EnumLit { literal } => {
+            Value::Literal { literal } => {
                 let l = self
                     .enum_literal(literal)
                     .map(|l| self.q(l))
@@ -504,7 +504,7 @@ impl<'a> Gen<'a> {
                 let owner = literal.rsplit_once('.').map_or("", |p| p.0).to_string();
                 (l, Ty::Enum(owner), true)
             }
-            Expr::AttrRef { attr } => {
+            Value::Field { attribute: attr } => {
                 let r = c
                     .regs
                     .iter()
@@ -519,10 +519,16 @@ impl<'a> Gen<'a> {
             }
             // In a postcondition, printed on the next values (`_d`): the
             // value before the event is the register.
-            Expr::Before { attr } => {
-                self.expr(c, e, element, &Expr::AttrRef { attr: attr.clone() }, "")?
-            }
-            Expr::ParamRef { name } => {
+            Value::Earlier { attribute } => self.expr(
+                c,
+                e,
+                element,
+                &Value::Field {
+                    attribute: attribute.clone(),
+                },
+                "",
+            )?,
+            Value::Name { name } => {
                 let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
                 let (i, p) = e
                     .params
@@ -532,44 +538,55 @@ impl<'a> Gen<'a> {
                     .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
                 (c.param_port(e, p), ty(&e.kinds[i]), true)
             }
-            Expr::Unary { op, operand: inner } => {
+            Value::Unary {
+                operator: op,
+                operand: inner,
+            } => {
                 let r = self.expr(c, e, element, inner, suffix)?;
                 let t = r.1.clone();
                 match op {
-                    UnaryOp::Not => (format!("!{}", operand(r)), Ty::Bool, false),
-                    UnaryOp::Neg => (format!("-{}", operand(r)), t, false),
+                    Operator::Not => (format!("!{}", operand(r)), Ty::Bool, false),
+                    Operator::Neg => (format!("-{}", operand(r)), t, false),
+                    _ => return Err(unsupported(element, format!("{op:?} on one value"))),
                 }
             }
-            Expr::Binary { op, lhs, rhs } => {
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } => {
                 let l = self.expr(c, e, element, lhs, suffix)?;
                 let r = self.expr(c, e, element, rhs, suffix)?;
                 let (sym, t) = match op {
-                    BinaryOp::Add => ("+", Ty::Int),
-                    BinaryOp::Sub => ("-", Ty::Int),
-                    BinaryOp::Mul => ("*", Ty::Int),
-                    BinaryOp::Eq => ("==", Ty::Bool),
-                    BinaryOp::Ne => ("!=", Ty::Bool),
-                    BinaryOp::Lt => ("<", Ty::Bool),
-                    BinaryOp::Le => ("<=", Ty::Bool),
-                    BinaryOp::Gt => (">", Ty::Bool),
-                    BinaryOp::Ge => (">=", Ty::Bool),
-                    BinaryOp::And => ("&&", Ty::Bool),
-                    BinaryOp::Or => ("||", Ty::Bool),
+                    Operator::Add => ("+", Ty::Int),
+                    Operator::Sub => ("-", Ty::Int),
+                    Operator::Mul => ("*", Ty::Int),
+                    Operator::Eq => ("==", Ty::Bool),
+                    Operator::Ne => ("!=", Ty::Bool),
+                    Operator::Lt => ("<", Ty::Bool),
+                    Operator::Le => ("<=", Ty::Bool),
+                    Operator::Gt => (">", Ty::Bool),
+                    Operator::Ge => (">=", Ty::Bool),
+                    Operator::And => ("&&", Ty::Bool),
+                    Operator::Or => ("||", Ty::Bool),
+                    Operator::Not | Operator::Neg => {
+                        return Err(unsupported(element, format!("{op:?} on two values")));
+                    }
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
-            Expr::Count { .. }
-            | Expr::Sum { .. }
-            | Expr::Length { .. }
-            | Expr::Contains { .. }
-            | Expr::Exists { .. }
-            | Expr::ForAll { .. } => {
+            Value::Count { .. }
+            | Value::Total { .. }
+            | Value::Length { .. }
+            | Value::Contains { .. }
+            | Value::Exists { .. }
+            | Value::ForAll { .. } => {
                 return Err(unsupported(
                     element,
                     "lists and text are not supported on hardware targets yet",
                 ));
             }
-            Expr::DecimalLit { .. } | Expr::StringLit { .. } => {
+            Value::Fraction { .. } | Value::Text { .. } => {
                 return Err(unsupported(
                     element,
                     "decimals and text are not supported on hardware targets",
@@ -622,7 +639,7 @@ impl<'a> Gen<'a> {
     ) -> Result<Vec<(String, String)>, CartridgeError> {
         let mut out = Vec::new();
         for inv in &c.b.class.invariants {
-            let (text, t, _) = self.expr(c, None, &inv.id, &inv.expr, suffix)?;
+            let (text, t, _) = self.expr(c, None, &inv.id, &lower(&inv.expr), suffix)?;
             if t != Ty::Bool {
                 return Err(unsupported(&inv.id, "a rule is a true/false condition"));
             }
@@ -913,14 +930,19 @@ impl<'a> Gen<'a> {
             // its `afterwards …`. The gate proved it of the model.
             let mut posts = Vec::new();
             let mut k = 0;
-            for e in &c.b.events {
-                for t in &e.transitions {
+            let procedures = self
+                .machines
+                .iter()
+                .find(|m| m.class == c.b.class.id)
+                .map_or(&[][..], |m| &m.procedures[..]);
+            for (e, p) in c.b.events.iter().zip(procedures) {
+                for b in &p.branches {
                     k += 1;
-                    if let Some(post) = &t.afterwards {
-                        let (text, _, _) = self.expr(c, Some(e), &t.id, post, "_d")?;
+                    if let Some(post) = &b.afterwards {
+                        let (text, _, _) = self.expr(c, Some(e), &b.transition, post, "_d")?;
                         posts.push(format!(
                             "            if (f_transition == {bits}'d{k}) assert ({text}); // {}: afterwards\n",
-                            t.id
+                            b.transition
                         ));
                     }
                 }
@@ -1010,40 +1032,42 @@ impl<'a> Gen<'a> {
                 ));
             }
             for b in &p.branches {
-                let t = e
-                    .transitions
-                    .iter()
-                    .find(|t| t.id == b.transition)
-                    .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
+                let id = &b.transition;
+                if !b.updates.is_empty() || !b.calls.is_empty() {
+                    return Err(unsupported(
+                        id,
+                        "lists and operations are not supported on hardware targets yet",
+                    ));
+                }
                 let in_source = format!("({state} == {})", self.qsl(c, &b.source));
-                let cond = match (&t.guard, b.guarded) {
+                let cond = match (&b.condition, b.guarded) {
                     (Some(g), true) => {
-                        let (text, gt, _) = self.expr(c, Some(e), &t.id, g, "")?;
+                        let (text, gt, _) = self.expr(c, Some(e), id, g, "")?;
                         if gt != Ty::Bool {
-                            return Err(unsupported(&t.id, "a condition is true or false"));
+                            return Err(unsupported(id, "a condition is true or false"));
                         }
                         format!("{in_source} && ({text})")
                     }
                     _ => in_source,
                 };
                 open(&mut s, &cond);
-                s.push_str(&format!("                    // {}\n", t.id));
+                s.push_str(&format!("                    // {id}\n"));
                 let mut lossless: Vec<String> = Vec::new();
-                for a in &t.effect {
+                for a in &b.writes {
                     let r = c
                         .regs
                         .iter()
-                        .find(|r| r.value.attr.id == a.target)
-                        .ok_or_else(|| unsupported(&t.id, format!("{} is not stored", a.target)))?;
-                    let value = if let (Expr::IntLit { value }, Kind::IntKind { .. }) =
+                        .find(|r| r.value.attr.id == a.attribute)
+                        .ok_or_else(|| unsupported(id, format!("{} is not stored", a.attribute)))?;
+                    let value = if let (Value::Constant { value }, Kind::IntKind { .. }) =
                         (&a.value, &r.value.kind)
                     {
                         lit_w(*value, r.width, r.signed)
                     } else {
-                        let (text, vt, _) = self.expr(c, Some(e), &t.id, &a.value, "")?;
+                        let (text, vt, _) = self.expr(c, Some(e), id, &a.value, "")?;
                         if vt != ty(&r.value.kind) {
                             return Err(unsupported(
-                                &t.id,
+                                id,
                                 "the value does not have the attribute's type",
                             ));
                         }
