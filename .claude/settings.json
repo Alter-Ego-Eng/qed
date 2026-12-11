@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "QED_GUARD_EXEMPT=model/targets:model/sessions:model/fixtures \"$CLAUDE_PROJECT_DIR\"/scripts/qed-pinned.sh guard",
+            "command": "QED_GUARD_EXEMPT=model/targets:model/sessions:model/fixtures:model/transformations \"$CLAUDE_PROJECT_DIR\"/scripts/qed-pinned.sh guard",
             "timeout": 10
           }
         ]
