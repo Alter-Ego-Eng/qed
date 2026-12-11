@@ -158,18 +158,24 @@
           },
           {
             "afterwards": {
-              "Binary": {
-                "lhs": {
-                  "Count": {
-                    "list": "Meter.readings"
+              "ForAll": {
+                "body": {
+                  "Binary": {
+                    "lhs": {
+                      "ParamRef": {
+                        "name": "reading"
+                      }
+                    },
+                    "op": "Ge",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 0
+                      }
+                    }
                   }
                 },
-                "op": "Le",
-                "rhs": {
-                  "IntLit": {
-                    "value": 4
-                  }
-                }
+                "list": "Meter.readings",
+                "var": "reading"
               }
             },
             "calls": [],

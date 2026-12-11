@@ -392,6 +392,15 @@ module sampler (
             cover (f_transition == 3'd6); // Sampler.Sampling[Alarmed->Collecting on reset]
         end
     end
+    // Postconditions of transitions, on the values they leave.
+    always_comb begin
+        if (!rst && accepted && rules_ok) begin
+            if (f_transition == 3'd1) assert ($signed(32'(readings_count_d)) <= 32'sd7); // Sampler.Sampling[Collecting->Collecting on sample]: afterwards
+            if (f_transition == 3'd2) assert ($signed(32'(readings_count_d)) == 32'sd8); // Sampler.Sampling[Collecting->Full on sample]: afterwards
+            if (f_transition == 3'd5) assert ($signed(32'(readings_count_d)) == 32'sd0); // Sampler.Sampling[Full->Collecting on reset]: afterwards
+            if (f_transition == 3'd6) assert ($signed(32'(readings_count_d)) == 32'sd0); // Sampler.Sampling[Alarmed->Collecting on reset]: afterwards
+        end
+    end
 `else
 `ifndef SYNTHESIS
     // The ranges and rules hold in every cycle after reset (the gate proves

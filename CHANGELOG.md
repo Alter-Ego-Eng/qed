@@ -37,6 +37,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Postconditions over changed lists (step 23b): after `add … to the L`,
+  `the number of the L` is one more and `the sum of the L` grows by the
+  value; after `clear the L`, both are 0. The gate proves them
+  (`Qed.Post.wp_sound`, now an implication from after to before). The
+  sampler states the size of its window after each event.
 - WebAssembly components export the queries of a class's lists as methods
   of its resource (`high-readings: func(floor: s32) -> result<list<u16>,
   refusal>`); the wasmtime host checks the sampler's.

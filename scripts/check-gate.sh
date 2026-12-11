@@ -71,9 +71,12 @@ for f in model/domain/*.tuml; do
     fi
   done
 done
+# Each patch applies to the domain model its header names
+# (`Patch for Sampler, …` → model/domain/sampler.tuml).
 for p in model/patches/*.tpatch; do
   expected=model/fixtures/$(basename "${p%.tpatch}").tuml
-  if QED_CHECK=$gate "$qed" apply model/domain/shop.tuml "$p" --dry-run | diff - "$expected" >/dev/null; then
+  name=$(sed -n '1s/^Patch for \(.*\), version .*/\1/p' "$p" | tr 'A-Z ' 'a-z-')
+  if QED_CHECK=$gate "$qed" apply "model/domain/$name.tuml" "$p" --dry-run | diff - "$expected" >/dev/null; then
     echo "patch applies and passes the gate: $p"
   else
     echo "FAIL (patch): $p"; status=1

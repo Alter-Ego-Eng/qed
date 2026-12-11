@@ -9,7 +9,7 @@
   {
     "element": "Meter.Counting[Counting->Counting on record]",
     "hint": "state the postcondition on the other attributes, or remove it",
-    "message": "the postcondition reads a list that the transition changes, an attribute that an operation's result sets, or a list through \"there is\" or \"for each\": the gate cannot prove it",
+    "message": "the postcondition reads an attribute that an operation's result sets, a list the transition changes more than once, or a list through \"there is\" or \"for each\": the gate cannot prove it",
     "rule": "P.Unsupported",
     "severity": "Error"
   },

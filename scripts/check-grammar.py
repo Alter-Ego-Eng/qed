@@ -65,8 +65,12 @@ for label, text in blocks("tpatch"):
 expect(patch, "an unknown operation (invalid)", "Patch for Shop, version 1.\nDelete Order.\n", False)
 
 shop = grammar("patch", "--vocabulary", "model/domain/shop.tuml")
+# Each patch with the vocabulary of the domain model its header names.
 for path in patches:
-    expect(shop, f"{path} with the shop vocabulary", open(path).read(), True)
+    text = open(path).read()
+    name = re.match(r"Patch for (.*), version", text).group(1).lower().replace(" ", "-")
+    vocabulary = shop if name == "shop" else grammar("patch", "--vocabulary", f"model/domain/{name}.tuml")
+    expect(vocabulary, f"{path} with the {name} vocabulary", text, True)
 expect(shop, "removing an attribute that does not exist (vocabulary)",
        "Patch for Shop, version 1.\nRemove from an Order:\n  - discount\n", False)
 expect(shop, "a patch for another version (vocabulary)",

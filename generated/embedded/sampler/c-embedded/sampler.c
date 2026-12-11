@@ -135,7 +135,9 @@ sampler_status_t sampler_init(sampler_t *self)
         && self->limit == \old(self->limit)
         && self->level == \old(self->level)
         && self->total == \old(self->total)
-        && self->sampling == \old(self->sampling)); */
+        && self->sampling == \old(self->sampling));
+    // Sampler.Sampling[Collecting->Collecting on sample]: its postcondition reads a list; the derived tests check it.
+    // Sampler.Sampling[Collecting->Full on sample]: its postcondition reads a list; the derived tests check it. */
 sampler_status_t sampler_sample(sampler_t *self, int32_t value)
 {
     sampler_status_t status = SAMPLER_NOT_ALLOWED;
@@ -250,7 +252,9 @@ sampler_status_t sampler_check(sampler_t *self)
         && self->limit == \old(self->limit)
         && self->level == \old(self->level)
         && self->total == \old(self->total)
-        && self->sampling == \old(self->sampling)); */
+        && self->sampling == \old(self->sampling));
+    // Sampler.Sampling[Full->Collecting on reset]: its postcondition reads a list; the derived tests check it.
+    // Sampler.Sampling[Alarmed->Collecting on reset]: its postcondition reads a list; the derived tests check it. */
 sampler_status_t sampler_reset(sampler_t *self)
 {
     sampler_status_t status = SAMPLER_NOT_ALLOWED;

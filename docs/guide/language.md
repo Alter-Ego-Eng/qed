@@ -309,9 +309,18 @@ The gate proves each postcondition from the transition's condition, its
 effects and the ranges, and refuses the model when it cannot (`P.Unproved`).
 It proves sums and differences, which cancel (`the delivered plus the dose
 plus the remaining minus the dose`), comparisons within the ranges that the
-condition narrows, and the condition's own parts. A postcondition may not
-yet read a list the transition changes, or an attribute set by an
-operation's result (`P.Unsupported`).
+condition narrows, and the condition's own parts. A postcondition may read
+the number and the sum of a list the transition changes. After `add the
+value to the readings`, the number of the readings is one more and their sum
+grows by the value; after `clear the readings`, both are 0:
+
+```text
+on reset, Full becomes Collecting, then set the total to 0 and clear the readings, afterwards the number of the readings is equal to 0
+```
+
+A postcondition may not yet read an attribute set by an operation's result,
+a list the transition changes more than once, or a list through `there is`
+or `for each` (`P.Unsupported`).
 
 The generators carry postconditions into what they write: ACSL `ensures`
 clauses in the embedded C, which Frama-C proves of the code; assertions on

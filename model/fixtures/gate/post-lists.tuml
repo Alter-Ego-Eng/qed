@@ -1,0 +1,12 @@
+Model Window, version 1.
+> Postconditions over lists the transition changes (step 23b): the number
+> and the sum of a list after a value is added, or after it is emptied.
+
+A Window has:
+  - samples: list of at most 4 integer from 0 to 100
+  - peak: integer from 0 to 100, initially 0
+
+State machine Filling for a Window:
+  - states: Open (initial), Closed (final)
+  - on add with value (integer from 0 to 100), Open becomes Open if the number of the samples is less than 4, then add the value to the samples, afterwards the number of the samples is at most 4 and the sum of the samples is at least the value
+  - on reset, Open becomes Closed, then clear the samples, afterwards the number of the samples is equal to 0 and the sum of the samples is equal to 0
