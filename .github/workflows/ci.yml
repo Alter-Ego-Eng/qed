@@ -38,6 +38,8 @@ jobs:
       - name: Lean build (specs, checkers, proofs)
         working-directory: lean
         run: lake build
+      - name: Rust tests that need the Lean gate (skipped above when it was not cached)
+        run: cargo test -p qed-cli --test translate --test lift_edits
       - name: Rust and Lean agree on the IR
         run: cargo build -p qed-cli && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical

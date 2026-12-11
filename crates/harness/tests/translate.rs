@@ -2,7 +2,7 @@
 //! committed model and binding byte for byte, and the translation is
 //! accepted (the source, the model and the generated C agree). A wrong lift
 //! and an edit of the C after the lift are each caught by `qed conform
-//! --binding`. Needs gcc; skipped without it.
+//! --binding`. Needs gcc and the Lean gate; skipped without them.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,6 +32,14 @@ fn temp(name: &str) -> PathBuf {
 fn hand_written_c_is_translated_and_wrong_lifts_are_caught() {
     if Command::new("gcc").arg("--version").output().is_err() {
         eprintln!("gcc not found: skipped");
+        return;
+    }
+    // The translation runs the gate; CI reruns this test after the Lean build.
+    if !Path::new(ROOT)
+        .join("lean/.lake/build/bin/qed-check")
+        .exists()
+    {
+        eprintln!("the Lean gate is not built: skipped");
         return;
     }
     let fixture = Path::new(ROOT).join("model/fixtures/translate/charger");
