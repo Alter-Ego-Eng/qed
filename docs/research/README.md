@@ -28,6 +28,10 @@ are committed** (copyright and repository size): keep local copies under any
   engineering a model from existing projects and lifting direct code edits
   back into patches; annotated bibliography, a design for qed, open research
   gaps (2026-12-08).
+- [Trusted translation between languages](translation.md): code lifted into a
+  model, gated, generated in another language, with conformance on both
+  sides; language models, assumptions, and where translation choices
+  (splits, idioms, emulations) are recorded (2026-12-11).
 
 ## Standards and languages
 

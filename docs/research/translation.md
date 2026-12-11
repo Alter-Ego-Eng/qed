@@ -1,0 +1,137 @@
+# Trusted translation between languages (step 20, design)
+
+qed translates code from one language into another through the model. Code is
+lifted into a model, the Lean gate checks the model, and a cartridge writes the
+target. Nothing on that path is trusted by itself: the translation is accepted
+because the same tests, derived from the model, give the same results on the
+source, on the model and on the target.
+
+```
+source code ──lift──▶ model ──gate──▶ model ──generate──▶ target code
+     ▲                  │                                    ▲
+     └──── conform ─────┴────────────── conform ─────────────┘
+```
+
+The design stays generic. What differs between languages is data — a
+**language model** per language — not code paths in the translator.
+
+## What a language model says
+
+`model/targets/` already describes each target language: its storage types,
+reserved words, statuses and refused constructs. Step 20 extends these into
+language models that the lifter reads as well as the generators. The facts
+that decide a translation:
+
+| Fact | Examples |
+| --- | --- |
+| Typing | static or dynamic; nominal, structural or duck; type hints checked or advisory |
+| Absence | null allowed everywhere, optional types, or no null |
+| Integers | fixed width or unbounded; overflow wraps, traps, saturates or is undefined |
+| Errors | status codes, exceptions, panics, result types; partial or all-or-nothing |
+| Values | owned, shared or copied; aliasing; evaluation order |
+| Equality and text | identity or value equality; the text encoding |
+| Idioms | constructs and library calls with a known meaning in model terms (below) |
+| Emulations | how a model construct is written when the language lacks it (below) |
+
+## Lifting makes the implicit explicit
+
+A model says what a language may leave unsaid: every integer has a range,
+every value an initial value, every event its outcome. Where the source leaves
+one of these open, the lifter does not guess. It proposes a value from the
+evidence it has — declared types, type hints, comparisons and clamps in the
+code, call sites, tests, recorded runs — and marks it as an **assumption**.
+The assumption is then checked: by conformance on the source, and by the gate
+on the model.
+
+This makes translation asymmetric, and the language models say which way it
+goes:
+
+- **Strong to weak typing** is easy. The model's types become checks the
+  generator writes (the C cartridge already returns `OUT_OF_RANGE`).
+- **Weak to strong typing** needs evidence for each type. What the evidence
+  cannot decide is refused, pointing at the code element, the way cartridges
+  refuse constructs their target cannot hold.
+
+The gate's refusals become findings about the source. When a C counter has no
+guard, the lifted model is refused (`R.EffectRange`): the C wraps there, and
+the model cannot. That is either a defect in the source, or a behaviour that
+has to be stated in the model (wrap-around is not yet a construct of the
+language). Either way it is a
+**choice** a person makes, and qed keeps the record of it.
+
+## Translation means choices
+
+Going from one language into another often means choosing. The choices fall
+into three kinds, and each has its place in qed.
+
+**1. Splitting what the source reused.** A variable reused for two meanings
+(a countdown in one state, an error code in another) cannot be given one type.
+The lifter splits it by live range: each assignment starts a range, and
+ranges that meet at a read are joined. Ranges that never meet become separate
+attributes. This is the renaming compilers do to reach static single
+assignment, applied to the fields of an object and the states of its machine.
+Where ranges meet but the types differ, the split is refused with both sites.
+The split is a domain fact, so it goes **into the model**, as two named
+attributes, and is reviewed like any patch.
+
+**2. Using what the target does better (idioms).** One native construct or
+library call can say what took several lines: a loop that sums becomes
+`iter().sum()`, a compare-and-clamp becomes `saturating_add`, a hand-written
+bit set becomes a flags type. The model holds the meaning, not the spelling.
+So these choices belong **to the generator**, driven by an idiom catalogue in
+the target's language model. Each entry pairs a model pattern with a native
+form and states that they mean the same, within the ranges the model gives.
+The choice is deterministic: the same model and profile always give the same
+code. A profile can turn an idiom off.
+
+The same catalogue, read the other way, is the lifter's: a recognised idiom
+or library call in the source becomes its model meaning. An unrecognised call
+stays an operation defined in code (a port), not a guess.
+
+**3. Emulating what the target lacks.** When the target has no native form
+for a model construct, the generator writes an emulation, listed in the
+language model: an optional value in C becomes a status and an out
+parameter; a list in SystemVerilog becomes a fixed array with a count; an
+exception in Rust becomes a `Result`. Where no emulation is listed, the
+construct is refused, as now. The reverse case also occurs: the source
+emulates what the model says directly, such as a C state enum with a
+`switch`, or a Python dictionary of handlers. These emulations are the
+lifter's idioms.
+
+So choices land at one of two levels:
+
+- **The model** gets domain facts: split attributes, ranges, and stated
+  wrap-around. Review sees them.
+- **The profile and the language models** get platform facts: idioms and
+  emulations. They stay out of the model, the way the PIM stays apart from the
+  PSM.
+
+## Trust
+
+A translation report lists:
+
+- the assumptions made, and how each was checked;
+- the choices made, and at which level;
+- the code left outside the model (ports), which is listed and not translated;
+- the conformance results: the derived tests, the transitions fired, and the
+  mutation score on the source and on the target.
+
+qed translates the part of a program that fits a model: state, rules, data and
+protocols. It does not translate arbitrary algorithms. The rest stays behind
+ports, and the report lists it.
+
+## Steps
+
+- **20a.** Behaviour lift of hand-written embedded C: the `switch`-on-state
+  idiom, attributes from struct fields, ranges from C types as assumptions.
+  Then `qed conform` on foreign C through a mapping (events to functions,
+  attributes to fields, states to enum constants), and translation to `no_std`
+  Rust.
+- **20b.** Language models: the facts above in `model/targets/`, checked by
+  the target gate, read by the lifters and the cartridges.
+- **20c.** Live-range splitting of reused fields; idiom and emulation
+  catalogues.
+- **20d.** Python to Rust: duck typing to static typing, with types from
+  evidence.
+- **20e.** A benchmark on open-source state-machine code: the share lifted,
+  the assumptions, and conformance of source and target.
