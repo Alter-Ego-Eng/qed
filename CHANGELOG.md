@@ -37,6 +37,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Python to Rust (step 20d): `qed translate SOURCE.py` lifts a Python class
+  in the state idiom into a model and a binding, with types and ranges
+  proposed from evidence (annotations, the values given and compared,
+  `assert`) and listed as assumptions; the tests derived from the model run
+  on the Python through the binding (`qed conform --binding`, needs
+  `python3`), and on the generated C and `no_std` Rust. `qed conform DIR`
+  on a generated Rust crate runs the tests on it (needs `rustc`). A
+  Python language model (`model/targets/python.tuml`); the binding
+  metamodel describes Python bindings.
 - Idiom catalogues (step 20c): target models list their idioms under
   `Idioms:` with their meaning; the target gate checks them (`T.Idiom`).
   The C lifter reads compound assignments and `#define` constants

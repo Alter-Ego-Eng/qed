@@ -171,5 +171,24 @@ translation is that chain run from code back to the model and forward again.
   emulation to fall back on yet), and idioms written by C generators.
 - **20d.** Python to Rust: duck typing to static typing, with types from
   evidence.
+  Done 2026-12-11 ([guide](../guide/translation.md#python)). The C lifter
+  was split into a front end per language and a shared back end (paths,
+  merging, splitting, the model); the Python front end reads the state
+  idiom and lowers each event to the dispatch the C lifter reads from a
+  `switch`, by deciding its tests of the state for each state in turn
+  (partial evaluation), so `if`/`elif` chains, guard clauses, `in` tuples
+  and `match` need no rule of their own. Types come from annotations,
+  initial values and use; ranges from the values the code gives and
+  compares, which is often all a Python program says about them. Found
+  while doing it: a parameter bounded on one side (`if n > 0`) gives no
+  range a fixed-size model can use, so it is refused with the hint to
+  assert both limits; a range that the code does not keep is refused by
+  the gate (`R.EffectRange`); an `assert` that gives a parameter its
+  range is redundant in the guards and is dropped there (sound because
+  the gate keeps every value in its range). Words the model language
+  reserves (`on`, `add`) are frequent in method names and still refused.
+  The generated `no_std` Rust is now run back to back as well (a driver
+  compiled with rustc alone, events and refusals by their names), for C
+  sources too.
 - **20e.** A benchmark on open-source state-machine code: the share lifted,
   the assumptions, and conformance of source and target.

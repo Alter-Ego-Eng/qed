@@ -1,11 +1,11 @@
-//! `qed translate SOURCE.c --out DIR` (step 20a): translation through the
-//! model. The hand-written C is lifted into a model and its binding
-//! (`qed_translate`), the Lean gate checks the model, the tests derived
-//! from the model run on the C through the binding, the embedded profile
-//! generates C and `no_std` Rust from the model, and the same tests run on
-//! the generated C. Nothing on the way is trusted by itself: the
-//! translation is accepted when the tests agree on the source, the model
-//! and the target. `DIR/report.md` lists the assumptions, the choices, what
+//! `qed translate SOURCE.c|SOURCE.py --out DIR` (steps 20a, 20d):
+//! translation through the model. The hand-written C or Python is lifted
+//! into a model and its binding (`qed_translate`), the Lean gate checks the
+//! model, the tests derived from the model run on the source through the
+//! binding, the embedded profile generates C and `no_std` Rust from the
+//! model, and the same tests run on both. Nothing on the way is trusted by
+//! itself: the translation is accepted when the tests agree on the source,
+//! the model and the targets. `DIR/report.md` lists the assumptions, the choices, what
 //! stayed outside the model, and the conformance results.
 
 use std::fmt::Write as _;
@@ -69,16 +69,31 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     let out = match args {
         ["--out", dir] => PathBuf::from(dir),
         [] => PathBuf::from("translated"),
-        _ => return Err("qed translate SOURCE.c [--out DIR]".into()),
+        _ => return Err("qed translate SOURCE.c|SOURCE.py [--out DIR]".into()),
     };
     let src = Path::new(source);
-    let files = files_of(src)?;
-    let lifted = qed_translate::lift(
-        &files
-            .iter()
-            .map(|(n, t)| File { name: n, text: t })
-            .collect::<Vec<_>>(),
-    )?;
+    let python = src.extension().is_some_and(|e| e == "py");
+    let lang = if python { "Python" } else { "C" };
+    let files = if python {
+        let name = src
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        vec![(
+            name,
+            std::fs::read_to_string(src).map_err(|e| format!("{source}: {e}"))?,
+        )]
+    } else {
+        files_of(src)?
+    };
+    let files: Vec<File<'_>> = files
+        .iter()
+        .map(|(n, t)| File { name: n, text: t })
+        .collect();
+    let lifted = if python {
+        qed_translate::lift_python(&files)?
+    } else {
+        qed_translate::lift(&files)?
+    };
     std::fs::create_dir_all(&out)?;
     let name = snake(&lifted.binding.class);
     let model_file = out.join(format!("{name}.tuml"));
@@ -93,20 +108,34 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     );
     let model_path = model_file.to_string_lossy().into_owned();
     let mut report = format!(
-        "# Translation of {source}\n\nThe C was lifted into [`{name}.tuml`]({name}.tuml); [`{name}.binding.json`]({name}.binding.json) maps the model onto the C.\n\n"
+        "# Translation of {source}\n\nThe {lang} was lifted into [`{name}.tuml`]({name}.tuml); [`{name}.binding.json`]({name}.binding.json) maps the model onto the {lang}.\n\n"
     );
     // The gate: a refusal is a finding about the source.
     let gate = crate::check(&model_path, Format::Text, &[]);
     if gate.is_err() {
-        let _ = write!(
-            report,
-            "## Gate\n\nThe model does not pass the gate: each problem above is a finding about the C. An effect that can leave the range of its C type (`R.EffectRange`) does what the C language model says ({}), and the model cannot. Fix the C, or state the behaviour in the model, then translate again.\n",
-            qed_translate::c_overflow()
-        );
+        if python {
+            report.push_str("## Gate\n\nThe model does not pass the gate: each problem above is a finding about the Python. Python integers have no bound, so each range was proposed from the values the code gives and compares (the assumptions below); an effect that can leave it (`R.EffectRange`) needs a comparison or an `assert` in the code that bounds it. Fix the Python, then translate again.\n\n## Assumptions\n\n");
+            for a in &lifted.binding.assumptions {
+                let _ = writeln!(
+                    report,
+                    "- `{}`: {}; evidence: {}",
+                    a.element, a.says, a.evidence
+                );
+            }
+        } else {
+            let _ = write!(
+                report,
+                "## Gate\n\nThe model does not pass the gate: each problem above is a finding about the C. An effect that can leave the range of its C type (`R.EffectRange`) does what the C language model says ({}), and the model cannot. Fix the C, or state the behaviour in the model, then translate again.\n",
+                qed_translate::c_overflow()
+            );
+        }
         std::fs::write(out.join("report.md"), &report)?;
         return Err("the lifted model does not pass the gate: nothing is generated (see the problems above)".into());
     }
-    report.push_str("## Gate\n\nThe model passes the Lean gate.\n\n## Assumptions\n\nWhat the C leaves open, proposed from evidence and checked by the gate and by conformance on the C:\n\n");
+    let _ = write!(
+        report,
+        "## Gate\n\nThe model passes the Lean gate.\n\n## Assumptions\n\nWhat the {lang} leaves open, proposed from evidence and checked by the gate and by conformance on the {lang}:\n\n"
+    );
     for a in &lifted.binding.assumptions {
         let _ = writeln!(
             report,
@@ -141,15 +170,26 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
             .collect();
         let _ = writeln!(
             report,
-            "- In the model: the C reuses the field `{}` for unrelated values; it is split into {}. Review the names.",
+            "- In the model: the {lang} reuses the field `{}` for unrelated values; it is split into {}. Review the names.",
             f.field,
             parts.join(" and ")
         );
     }
+    for c in &lifted.choices {
+        split = true;
+        let _ = writeln!(report, "- In the model: {c}.");
+    }
     if !split {
         report.push_str("- In the model: none (no field was split).\n");
     }
-    report.push_str("- In the profile: the embedded profile's targets and their rewrites (`model/targets/c.tuml`, `model/targets/rust.tuml`).\n\n## Outside the model\n\n- Nothing: every function of the object was lifted.\n\n## Conformance\n\n");
+    report.push_str("- In the profile: the embedded profile's targets and their rewrites (`model/targets/c.tuml`, `model/targets/rust.tuml`).\n\n## Outside the model\n\n");
+    if lifted.outside.is_empty() {
+        report.push_str("- Nothing: every function of the object was lifted.\n");
+    }
+    for o in &lifted.outside {
+        let _ = writeln!(report, "- {o}: not translated.");
+    }
+    report.push_str("\n## Conformance\n\n");
     // The source, through its binding.
     let text = std::fs::read_to_string(&model_file)?;
     let model = tuml::parse(&text).map_err(|e| format!("{model_path}: {e}"))?;
@@ -163,10 +203,14 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     } else {
         dir
     };
-    let on_source = qed_sim::c::conform_foreign(sim, dir, &lifted.binding, Limits::default());
+    let on_source = if python {
+        qed_sim::python::conform(sim, dir, &lifted.binding, Limits::default())
+    } else {
+        qed_sim::c::conform_foreign(sim, dir, &lifted.binding, Limits::default())
+    };
     let line = conformance(&on_source);
-    println!("source C: {line}");
-    let _ = writeln!(report, "- The source C: {line}.");
+    println!("source {lang}: {line}");
+    let _ = writeln!(report, "- The source {lang}: {line}.");
     // The target, generated from the model.
     let generated = out.join("generated");
     crate::generate(
@@ -185,11 +229,14 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     let line = conformance(&on_target);
     println!("generated C: {line}");
     let _ = writeln!(report, "- The generated C: {line}.");
-    report.push_str("- The generated `no_std` Rust comes from the same model by the same procedures as the C; it is checked by its own tests (`scripts/check-embedded.sh`), not yet back to back.\n");
+    let on_rust = qed_sim::rust::conform(sim, &generated.join("rust-no-std"), Limits::default());
+    let line = conformance(&on_rust);
+    println!("generated Rust: {line}");
+    let _ = writeln!(report, "- The generated `no_std` Rust: {line}.");
     std::fs::write(out.join("report.md"), &report)?;
     println!("report: {}", out.join("report.md").display());
     let differs = |r: &std::result::Result<qed_sim::c::Report, String>| !matches!(r, Ok(r) if r.difference.is_none());
-    if differs(&on_source) || differs(&on_target) {
+    if differs(&on_source) || differs(&on_target) || differs(&on_rust) {
         return Err("the translation is not accepted: the tests do not agree on the source, the model and the target".into());
     }
     println!("the translation is accepted: the source, the model and the target agree");

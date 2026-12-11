@@ -142,18 +142,19 @@ usage:
                             read OCL constraints back into a patch of MODEL
                             (applied by qed apply); refuses OCL outside
                             qed's two-valued subset, with the reason
-  qed translate SOURCE.c [--out DIR]
-                            translate hand-written embedded C through the
-                            model: lift it (switch-on-state idiom) into a
+  qed translate SOURCE.c|SOURCE.py [--out DIR]
+                            translate hand-written embedded C or Python
+                            through the model: lift it (state idiom) into a
                             model and a binding, gate the model, run the
-                            tests derived from it on the C, generate C and
-                            no_std Rust, run the tests on the generated C;
+                            tests derived from it on the source, generate C
+                            and no_std Rust, run the tests on both;
                             DIR/report.md lists assumptions and results
   qed conform DIR --model MODEL [--binding BINDING.json]
                             run tests derived from MODEL on the embedded C in
-                            DIR (generated or edited) and on the model; the
-                            first step where they differ (needs gcc); with
-                            --binding, hand-written C (`qed translate`)
+                            DIR (generated or edited), or the no_std Rust
+                            crate DIR, and on the model; the first step where
+                            they differ (needs gcc or rustc); with --binding,
+                            hand-written C or Python (`qed translate`)
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full

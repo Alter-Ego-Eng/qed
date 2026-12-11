@@ -1,0 +1,112 @@
+{
+  "assumptions": [
+    {
+      "element": "CoffeeMachine.heat.degrees",
+      "evidence": "annotated int; Python integers have no bound, so the range is that of the values the code gives or compares it with (1, 10)",
+      "says": "from 1 to 10"
+    },
+    {
+      "element": "CoffeeMachine.brew.newStrong",
+      "evidence": "annotated bool",
+      "says": "boolean"
+    },
+    {
+      "element": "CoffeeMachine.temperature",
+      "evidence": "given 20 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (20, 92)",
+      "says": "integer from 20 to 92"
+    },
+    {
+      "element": "CoffeeMachine.cups",
+      "evidence": "given 0 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (0, 8)",
+      "says": "integer from 0 to 8"
+    },
+    {
+      "element": "CoffeeMachine.strong",
+      "evidence": "given False in __init__",
+      "says": "boolean"
+    }
+  ],
+  "attributes": [
+    {
+      "attribute": "temperature",
+      "field": "temperature",
+      "states": []
+    },
+    {
+      "attribute": "cups",
+      "field": "cups",
+      "states": []
+    },
+    {
+      "attribute": "strong",
+      "field": "strong",
+      "states": []
+    }
+  ],
+  "class": "CoffeeMachine",
+  "events": [
+    {
+      "event": "powerUp",
+      "function": "power_up",
+      "parameters": []
+    },
+    {
+      "event": "heat",
+      "function": "heat",
+      "parameters": [
+        "int"
+      ]
+    },
+    {
+      "event": "brew",
+      "function": "brew",
+      "parameters": [
+        "bool"
+      ]
+    },
+    {
+      "event": "done",
+      "function": "done",
+      "parameters": []
+    },
+    {
+      "event": "emptyTray",
+      "function": "empty_tray",
+      "parameters": []
+    },
+    {
+      "event": "shutDown",
+      "function": "shut_down",
+      "parameters": []
+    }
+  ],
+  "header": "coffee.py",
+  "init": "__init__",
+  "model": "CoffeeMachine",
+  "results": "Nothing",
+  "source": "coffee.py",
+  "state": "phase",
+  "states": [
+    {
+      "constant": "Phase.OFF",
+      "state": "Off"
+    },
+    {
+      "constant": "Phase.HEATING",
+      "state": "Heating"
+    },
+    {
+      "constant": "Phase.READY",
+      "state": "Ready"
+    },
+    {
+      "constant": "Phase.BREWING",
+      "state": "Brewing"
+    },
+    {
+      "constant": "Phase.TRAY_FULL",
+      "state": "TrayFull"
+    }
+  ],
+  "structure": "CoffeeMachine"
+}

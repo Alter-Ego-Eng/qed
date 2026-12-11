@@ -1,0 +1,34 @@
+Target Python, version 1.
+> Python 3: a source language of `qed translate` (step 20d), which lifts
+> classes in the state idiom into models. No cartridge writes Python yet.
+> The reserved words are the keywords of Python 3.12 (`keyword.kwlist`).
+
+Language:
+  - typing is dynamic
+    > Names have no types: the lifter takes each type from evidence (an
+    > annotation, the values given, the comparisons made) and states it as
+    > an assumption.
+  - any value may be null
+    > `None`.
+  - unsigned overflow cannot happen
+  - signed overflow cannot happen
+    > `int` is unbounded: a range is never given by a type, only by the
+    > values the code gives and compares.
+  - errors are exceptions
+    > `raise`, and an `assert` that fails: the event is not taken.
+
+Integers are stored as unbounded integers.
+
+Reserved words, written with the suffix "_":
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break",
+  "class", "continue", "def", "del", "elif", "else", "except", "finally", "for",
+  "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not",
+  "or", "pass", "raise", "return", "try", "while", "with", "yield".
+
+Idioms:
+  - compound assignments
+    > `self.x += k` and `self.x -= k` set x to x plus or minus k (the Python
+    > lifter reads them so).
+  - named constants
+    > `NAME = 12` at the top of a module or of a class makes NAME stand for
+    > the number, which the model writes (the Python lifter reads them so).

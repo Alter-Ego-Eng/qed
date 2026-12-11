@@ -1,6 +1,7 @@
 //! `qed conform DIR --model MODEL` on the committed pump firmware, as
 //! generated (it conforms) and with a condition loosened (the shortest
-//! test that tells it apart is printed). Needs gcc; skipped without it.
+//! test that tells it apart is printed); the same for the generated
+//! `no_std` Rust. Needs gcc (and rustc for Rust); skipped without them.
 
 use std::path::Path;
 use std::process::Command;
@@ -46,6 +47,45 @@ fn generated_c_conforms_and_an_edit_is_caught() {
     assert!(out.contains("differs from the model after"), "{out}");
     assert!(
         out.contains("  model: ok 6") && out.contains("  C:     rule_broken"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn generated_rust_conforms_and_an_edit_is_caught() {
+    if Command::new("rustc").arg("--version").output().is_err() {
+        eprintln!("rustc not found: skipped");
+        return;
+    }
+    let generated = Path::new(ROOT).join("generated/embedded/pump/rust-no-std");
+    let (ok, out) = conform(&generated);
+    assert!(ok, "{out}");
+    assert!(out.contains("14/14 transitions fired"), "{out}");
+    assert!(
+        out.contains("the Rust behaves as the model on every step"),
+        "{out}"
+    );
+
+    let dir = std::env::temp_dir().join(format!("qed-conform-rust-test-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::copy(generated.join("Cargo.toml"), dir.join("Cargo.toml")).unwrap();
+    let rs = std::fs::read_to_string(generated.join("src/lib.rs")).unwrap();
+    let edited = rs.replacen(
+        "PumpTherapy::Running && alarm_count < 9 {",
+        "PumpTherapy::Running && alarm_count <= 9 {",
+        1,
+    );
+    assert_ne!(rs, edited);
+    std::fs::write(dir.join("src/lib.rs"), edited).unwrap();
+    let (ok, out) = conform(&dir);
+    assert!(!ok, "{out}");
+    assert!(
+        out.contains("the Rust differs from the model after"),
+        "{out}"
+    );
+    assert!(
+        out.contains("  model: ok 6") && out.contains("  Rust:  rule_broken"),
         "{out}"
     );
     let _ = std::fs::remove_dir_all(&dir);

@@ -174,6 +174,9 @@ pub enum St {
     If(Ex, Vec<St>, Option<Vec<St>>, u32),
     Return(Option<Ex>, u32),
     Break(u32),
+    /// The event is refused by an exception (Python's `raise`, and a failed
+    /// `assert`): the caller sees it was not taken.
+    Raise(u32),
     /// `switch (e) { case …: … }`: each group of labels and its statements
     /// (`None` is `default`).
     Switch(Ex, Vec<(Vec<Option<String>>, Vec<St>)>, u32),
@@ -267,7 +270,7 @@ pub fn substitute(body: &mut [St], constants: &[Define], params: &[Param]) {
                     substitute(g, constants, params);
                 }
             }
-            St::Return(None, _) | St::Break(_) => {}
+            St::Return(None, _) | St::Break(_) | St::Raise(_) => {}
         }
     }
 }

@@ -10,29 +10,35 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
-/// What an event function of the C returns: true when the event is taken
-/// and false otherwise, or nothing (`void`), when only the object shows
-/// what happened.
+/// What an event function of the source returns: true when the event is
+/// taken and false otherwise, or nothing (`void` in C, no value in
+/// Python), when only the object shows what happened. An exception
+/// (Python) means the event was not taken.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Results {
     Truth,
     Nothing,
 }
 
-/// How a model lifted from hand-written C (step 20a) maps onto that C: the
-/// structure that holds an object, the function that starts it, the field
-/// and constants of its state, the function of each event and the field of
-/// each attribute. `qed conform` drives the C through it, back to back with
-/// the model; the assumptions say what the lifter proposed where the C
-/// leaves something open, each with its evidence.
+/// How a model lifted from hand-written code maps onto that code: C
+/// (step 20a) or Python (step 20d). It names the type that holds an
+/// object (a C structure, a Python class), the function that starts it
+/// (`..._init`, `__init__`), the field and constants of its state (C
+/// enumeration constants, Python `Enum` members as `Phase.OFF`), the
+/// function or method of each event and the field of each attribute.
+/// `qed conform` drives the code through it, back to back with the model;
+/// the assumptions say what the lifter proposed where the code leaves
+/// something open, each with its evidence.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Binding {
     pub model: String,
     pub class: String,
+    /// The C header that declares the structure, or the source itself.
     pub header: String,
+    /// The file of the code (`.c` or `.py`, which tells the language).
     pub source: String,
-    /// The C type of an object.
+    /// The C type or Python class of an object.
     pub structure: String,
     /// The function that sets an object to its initial values.
     pub init: String,
@@ -53,10 +59,11 @@ pub struct StateBinding {
     pub constant: String,
 }
 
-/// An event of the model, the function of the C for it, and the C types of
-/// its parameters after the object: a value a type cannot hold cannot reach
-/// the function, so conformance answers for it as the model does, without
-/// a call.
+/// An event of the model, the function or method of the code for it, and
+/// the types of its parameters after the object: in C, a value a type
+/// cannot hold cannot reach the function, so conformance answers for it
+/// as the model does, without a call; in Python, the annotations (empty
+/// when there is none).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EventBinding {
@@ -78,10 +85,11 @@ pub struct FieldBinding {
     pub states: Vec<String>,
 }
 
-/// Something the C leaves open that a model states, proposed by the lifter
-/// from evidence (a range from a C type, an initial value from the
-/// function that starts an object), then checked by the gate on the model
-/// and by conformance on the C.
+/// Something the code leaves open that a model states, proposed by the
+/// lifter from evidence (a range from a C type, or from the values Python
+/// code gives and compares; a type from a Python annotation or use; an
+/// initial value from the function that starts an object), then checked
+/// by the gate on the model and by conformance on the code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Assumption {

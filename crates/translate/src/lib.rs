@@ -21,6 +21,7 @@
 //! Everything else is refused with its line: nothing is lifted by a guess.
 
 pub mod c;
+pub mod python;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -59,6 +60,11 @@ pub struct File<'a> {
 pub struct Lifted {
     pub model: String,
     pub binding: Binding,
+    /// What stays outside the model: functions, methods and classes of the
+    /// source that are not part of the object's state machine.
+    pub outside: Vec<String>,
+    /// Choices of the lifter a reviewer should see (names it gave).
+    pub choices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,7 +231,7 @@ fn name_words(ident: &str) -> std::result::Result<Vec<String>, String> {
     }
     if let Some(r) = w.iter().find(|x| RESERVED.contains(&x.as_str())) {
         return Err(format!(
-            "{ident}: the word \"{r}\" is reserved in models; rename it in the C"
+            "{ident}: the word \"{r}\" is reserved in models; rename it in the source"
         ));
     }
     Ok(w)
@@ -344,6 +350,42 @@ impl Ctx {
         }
     }
 
+    /// The range of a field or parameter read alone.
+    fn range(&self, e: &Ex) -> Option<(i64, i64)> {
+        match e {
+            Ex::Field(_) | Ex::Name(_) => match self.kind_of(e) {
+                Some(Kind::Int(a, b)) => Some((a, b)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The value of `l op r` when the range of one side decides it.
+    fn decided(&self, op: &str, l: &Ex, r: &Ex) -> Option<bool> {
+        let (var, k, flip) = match (l, r) {
+            (_, Ex::Num(k)) => (self.range(l)?, *k, false),
+            (Ex::Num(k), _) => (self.range(r)?, *k, true),
+            _ => return None,
+        };
+        let holds = |v: i64| {
+            let (a, b) = if flip { (k, v) } else { (v, k) };
+            match op {
+                "==" => a == b,
+                "!=" => a != b,
+                "<" => a < b,
+                "<=" => a <= b,
+                ">" => a > b,
+                _ => a >= b,
+            }
+        };
+        // Order comparisons are monotone, so the ends decide them; an
+        // equality only when the range is one value.
+        let (lo, hi) = var;
+        let monotone = !matches!(op, "==" | "!=") || lo == hi;
+        (monotone && holds(lo) == holds(hi)).then(|| holds(lo))
+    }
+
     /// A condition, or its negation.
     fn cond(&self, e: &Ex, positive: bool, line: u32) -> Result<Cond> {
         Ok(match e {
@@ -369,6 +411,12 @@ impl Ctx {
                 | (Some(Kind::Int(..)), Some(Kind::Bool)) = (self.kind_of(l), self.kind_of(r))
                 {
                     return self.refuse(line, "a boolean compared with an integer");
+                }
+                // Decided by the range of a field or parameter (as an
+                // `assert` that bounds a parameter is): the gate keeps
+                // every value in its range.
+                if let Some(b) = self.decided(op, l, r) {
+                    return Ok(Cond::Const(b == positive));
                 }
                 Cond::Atom(format!(
                     "{} is {rel} {}",
@@ -398,12 +446,51 @@ impl Ctx {
 /// parentheses.
 #[derive(Debug, Clone)]
 enum Cond {
+    /// Decided by the ranges: dropped from the guard.
+    Const(bool),
     Atom(String),
     And(Vec<Cond>),
     Or(Vec<Cond>),
 }
 
 impl Cond {
+    /// Without its decided parts: `Const` only if the whole is decided.
+    fn simplify(self) -> Cond {
+        match self {
+            Cond::And(xs) => {
+                let mut out = Vec::new();
+                for x in xs.into_iter().map(Cond::simplify) {
+                    match x {
+                        Cond::Const(true) => {}
+                        Cond::Const(false) => return Cond::Const(false),
+                        x => out.push(x),
+                    }
+                }
+                if out.is_empty() {
+                    Cond::Const(true)
+                } else {
+                    Cond::And(out)
+                }
+            }
+            Cond::Or(xs) => {
+                let mut out = Vec::new();
+                for x in xs.into_iter().map(Cond::simplify) {
+                    match x {
+                        Cond::Const(false) => {}
+                        Cond::Const(true) => return Cond::Const(true),
+                        x => out.push(x),
+                    }
+                }
+                if out.is_empty() {
+                    Cond::Const(false)
+                } else {
+                    Cond::Or(out)
+                }
+            }
+            a => a,
+        }
+    }
+
     fn flatten(self) -> Cond {
         match self {
             Cond::And(xs) => Cond::And(
@@ -431,6 +518,7 @@ impl Cond {
     fn text(&self) -> String {
         match self {
             Cond::Atom(s) => s.clone(),
+            Cond::Const(b) => b.to_string(),
             Cond::And(xs) if xs.len() == 1 => xs[0].text(),
             Cond::Or(xs) if xs.len() == 1 => xs[0].text(),
             Cond::And(xs) => xs
@@ -472,6 +560,7 @@ enum End {
     Return(Option<Ex>),
     Break,
     FellOff,
+    Raise,
 }
 
 /// One path through a `case`: the conditions met, the assignments made (in
@@ -559,6 +648,12 @@ fn run(ctx: &Ctx, k: &[&[St]], mut path: Path, out: &mut Vec<Path>) -> Result<()
             out.push(path);
             Ok(())
         }
+        St::Raise(line) => {
+            path.line = *line;
+            path.end = Some(End::Raise);
+            out.push(path);
+            Ok(())
+        }
         St::Break(_) => {
             path.end = Some(End::Break);
             out.push(path);
@@ -643,6 +738,319 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
         .rev()
         .find(|f| f.name.ends_with(".h"))
         .map_or_else(|| source.clone(), |f| f.name.to_string());
+    let is_enum = |t: &str| {
+        units
+            .iter()
+            .any(|(_, u)| u.enums.iter().any(|e| e.names.iter().any(|n| n == t)))
+    };
+    let refuse_at = |file: &str, line: u32, m: String| Refusal {
+        file: file.into(),
+        line,
+        message: m,
+    };
+    // Ranges come from the C types, as the C language model gives them.
+    let field = |sfile: &str, f: &c::Field| -> Result<(Kind, Option<String>)> {
+        if matches!(f.ty.as_str(), "bool" | "_Bool") {
+            Ok((Kind::Bool, None))
+        } else if let Some(t) = c_type(&f.ty).filter(|t| fits(t)) {
+            Ok((
+                Kind::Int(t.min, t.max),
+                Some(format!(
+                    "the range of {}, the C type of the field {}",
+                    described(&f.ty, t),
+                    f.name
+                )),
+            ))
+        } else if let Some(t) = c_type(&f.ty) {
+            Err(refuse_at(
+                sfile,
+                f.line,
+                format!(
+                    "the field {} is a {}: a fixed-size model stores integers within 32 signed bits; give it a narrower type or a range",
+                    f.name,
+                    described(&f.ty, t)
+                ),
+            ))
+        } else if is_enum(&f.ty) {
+            Err(refuse_at(
+                sfile,
+                f.line,
+                format!(
+                    "the field {} is a second enumeration: only the state is lifted from an enumeration yet",
+                    f.name
+                ),
+            ))
+        } else {
+            Err(refuse_at(
+                sfile,
+                f.line,
+                format!(
+                    "the field {} has the type {}, which is not lifted",
+                    f.name, f.ty
+                ),
+            ))
+        }
+    };
+    let param = |file: &str, f: &Func, p: &c::Param| -> Result<(Kind, Option<String>)> {
+        if p.pointer {
+            Err(refuse_at(
+                file,
+                f.line,
+                format!("the parameter {} is a pointer: not lifted yet", p.name),
+            ))
+        } else if matches!(p.ty.as_str(), "bool" | "_Bool") {
+            Ok((Kind::Bool, None))
+        } else if let Some(t) = c_type(&p.ty).filter(|t| fits(t)) {
+            Ok((
+                Kind::Int(t.min, t.max),
+                Some(format!(
+                    "the range of {}, the C type of the parameter {} of {}",
+                    described(&p.ty, t),
+                    p.name,
+                    f.name
+                )),
+            ))
+        } else {
+            Err(refuse_at(
+                file,
+                f.line,
+                format!(
+                    "the parameter {} has the type {}, which is not lifted",
+                    p.name, p.ty
+                ),
+            ))
+        }
+    };
+    lift_units(
+        &units,
+        source,
+        header,
+        &Typing {
+            language: "C",
+            step: "20a",
+            field: &field,
+            param: &param,
+        },
+    )
+}
+
+/// The Python language model (`model/targets/python.tuml`, step 20d):
+/// typing is dynamic and integers are unbounded, so types and ranges come
+/// from evidence; its idiom catalogue says what the lifter reads.
+static PYTHON: LazyLock<Target> = LazyLock::new(|| {
+    qed_model::tuml::target::parse(include_str!("../../../model/targets/python.tuml"))
+        .unwrap_or_else(|e| panic!("model/targets/python.tuml: {e}"))
+});
+
+/// The Python language model.
+pub fn python_language() -> &'static Target {
+    &PYTHON
+}
+
+/// Lift a Python module (step 20d): the class in the state idiom becomes a
+/// model and a binding. Python names have no types and its integers no
+/// bounds, so each type and range is proposed from evidence (annotations,
+/// the values the code gives, the comparisons it makes) and stated as an
+/// assumption, which the gate and conformance on the Python then check.
+pub fn lift_python(files: &[File<'_>]) -> Result<Lifted> {
+    let f = files.last().ok_or_else(|| Refusal {
+        file: String::new(),
+        line: 1,
+        message: "no Python file".into(),
+    })?;
+    let refuse = |line: u32, message: String| Refusal {
+        file: f.name.into(),
+        line,
+        message,
+    };
+    let listed = |i: Idiom| PYTHON.idioms.iter().any(|u| u.idiom == i);
+    if !listed(Idiom::CompoundAssignments)
+        && let Some(line) = python::compound_at(f.text)
+    {
+        return Err(refuse(line, "a compound assignment, which the Python language model does not list as an idiom: write the assignment in full".into()));
+    }
+    let module = python::parse(f.text).map_err(|e| refuse(e.line, e.message))?;
+    let low = python::lower(&module, listed(Idiom::NamedConstants))
+        .map_err(|e| refuse(e.line, e.message))?;
+    let ev = python::evidence(&low);
+    let initial = |field: &str| {
+        low.init.body.iter().rev().find_map(|s| match s {
+            St::Assign(g, e, _) if g == field => Some(e.clone()),
+            _ => None,
+        })
+    };
+    let resolve = |key: &str,
+                   ann: &str,
+                   start: Option<Ex>,
+                   field: bool,
+                   line: u32,
+                   what: &str|
+     -> Result<(Kind, Option<String>)> {
+        let none = python::Evidence::default();
+        let e = ev.get(key).unwrap_or(&none);
+        let linked = |k: &str| ev.get(k).unwrap_or(&none);
+        let ann = ann.trim();
+        let int_why = e.integer.first().cloned().or(match &start {
+            Some(Ex::Num(n)) => Some(format!("initially {n}")),
+            _ => None,
+        });
+        let bool_why = e.boolean.first().cloned().or(match &start {
+            Some(Ex::Bool(b)) => Some(format!("initially {}", if *b { "True" } else { "False" })),
+            _ => None,
+        });
+        let (kind_int, why) = match ann {
+            "int" => (true, "annotated int".to_string()),
+            "bool" => (false, "annotated bool".to_string()),
+            "" => match (int_why, bool_why) {
+                (Some(i), Some(b)) => {
+                    return Err(refuse(
+                        line,
+                        format!("{what} is used both as an integer ({i}) and as a boolean ({b})"),
+                    ));
+                }
+                (Some(i), None) => (true, i),
+                (None, Some(b)) => (false, b),
+                (None, None) => {
+                    // The kind of what it is stored in, or stores.
+                    let from = e.links.iter().find_map(|k| {
+                        let l = linked(k);
+                        if !l.integer.is_empty() {
+                            Some((true, format!("stored with {k}, an integer")))
+                        } else if !l.boolean.is_empty() {
+                            Some((false, format!("stored with {k}, a boolean")))
+                        } else {
+                            None
+                        }
+                    });
+                    from.ok_or_else(|| {
+                        refuse(
+                            line,
+                            format!("nothing in the code shows the type of {what}: annotate it (int or bool)"),
+                        )
+                    })?
+                }
+            },
+            other => {
+                return Err(refuse(
+                    line,
+                    format!("{what} is annotated {other}: only int and bool are lifted yet"),
+                ));
+            }
+        };
+        if !kind_int {
+            return Ok((Kind::Bool, Some(why)));
+        }
+        let mut values = e.values.clone();
+        if let Some(Ex::Num(n)) = start {
+            values.insert(n);
+        }
+        // A field takes the values of the parameters stored in it; a
+        // parameter compared with fewer than two values, those of the
+        // field it is stored in.
+        if field || values.len() < 2 {
+            for k in &e.links {
+                values.extend(linked(k).values.iter().copied());
+            }
+        }
+        if !field && values.len() < 2 {
+            let seen = if values.is_empty() {
+                "with no number".to_string()
+            } else {
+                format!(
+                    "only with {}",
+                    and_list(&values.iter().map(i64::to_string).collect::<Vec<_>>())
+                )
+            };
+            return Err(refuse(
+                line,
+                format!(
+                    "{what} is compared {seen}: Python integers have no bound, so state both limits (as `assert 0 <= x <= 10`)"
+                ),
+            ));
+        }
+        let (Some(&lo), Some(&hi)) = (values.first(), values.last()) else {
+            return Err(refuse(
+                line,
+                format!("no value in the code bounds {what}: Python integers have no bound"),
+            ));
+        };
+        if lo < i64::from(i32::MIN) || hi > i64::from(i32::MAX) {
+            return Err(refuse(
+                line,
+                format!(
+                    "{what} takes values from {lo} to {hi}: a fixed-size model stores integers within 32 signed bits"
+                ),
+            ));
+        }
+        let list: Vec<String> = values.iter().map(i64::to_string).collect();
+        Ok((
+            Kind::Int(lo, hi),
+            Some(format!(
+                "{why}; Python integers have no bound, so the range is that of the values the code gives or compares it with ({})",
+                list.join(", ")
+            )),
+        ))
+    };
+    let field = |_: &str, x: &c::Field| {
+        resolve(
+            &x.name,
+            &x.ty,
+            initial(&x.name),
+            true,
+            x.line,
+            &format!("the field {}", x.name),
+        )
+    };
+    let param = |_: &str, func: &Func, p: &c::Param| {
+        resolve(
+            &format!("{}.{}", func.name, p.name),
+            &p.ty,
+            None,
+            false,
+            func.line,
+            &format!("the parameter {} of {}", p.name, func.name),
+        )
+    };
+    let mut lifted = lift_units(
+        &[(f.name.to_string(), low.unit.clone())],
+        f.name.to_string(),
+        f.name.to_string(),
+        &Typing {
+            language: "Python",
+            step: "20d",
+            field: &field,
+            param: &param,
+        },
+    )?;
+    for st in &mut lifted.binding.states {
+        st.constant = format!("{}.{}", low.state_enum, st.constant);
+    }
+    lifted.outside = low.outside.clone();
+    Ok(lifted)
+}
+
+/// A kind, and the evidence for it (and for its range) when it is an
+/// assumption.
+type Typed = (Kind, Option<String>);
+
+/// What a front end knows of its language: its name, and the kind of each
+/// field and parameter with the evidence for its range.
+struct Typing<'a> {
+    language: &'static str,
+    step: &'static str,
+    field: &'a dyn Fn(&str, &c::Field) -> Result<Typed>,
+    param: &'a dyn Fn(&str, &Func, &c::Param) -> Result<Typed>,
+}
+
+/// The back end shared by the front ends: the object, its state machine,
+/// the paths of each event, the split of reused fields, and the model.
+fn lift_units(
+    units: &[(String, Unit)],
+    source: String,
+    header: String,
+    ty: &Typing<'_>,
+) -> Result<Lifted> {
+    let lang = ty.language;
     let enums: Vec<(&str, &c::Enum)> = units
         .iter()
         .flat_map(|(f, u)| u.enums.iter().map(move |e| (f.as_str(), e)))
@@ -691,45 +1099,15 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
         message: m,
     };
     let mut fields = Vec::new();
+    let mut evidence: Vec<Option<String>> = Vec::new();
     for f in &st.fields {
         if f.name == state_field.name {
             continue;
         }
-        let kind = if matches!(f.ty.as_str(), "bool" | "_Bool") {
-            Kind::Bool
-        } else if let Some(t) = c_type(&f.ty).filter(|t| fits(t)) {
-            Kind::Int(t.min, t.max)
-        } else if let Some(t) = c_type(&f.ty) {
-            return Err(refuse_at(
-                sfile,
-                f.line,
-                format!(
-                    "the field {} is a {}: a fixed-size model stores integers within 32 signed bits; give it a narrower type or a range",
-                    f.name,
-                    described(&f.ty, t)
-                ),
-            ));
-        } else if enum_of(&f.ty).is_some() {
-            return Err(refuse_at(
-                sfile,
-                f.line,
-                format!(
-                    "the field {} is a second enumeration: only the state is lifted from an enumeration yet",
-                    f.name
-                ),
-            ));
-        } else {
-            return Err(refuse_at(
-                sfile,
-                f.line,
-                format!(
-                    "the field {} has the type {}, which is not lifted",
-                    f.name, f.ty
-                ),
-            ));
-        };
+        let (kind, why) = (ty.field)(sfile, f)?;
         let w = name_words(&f.name).map_err(|m| refuse_at(sfile, f.line, m))?;
         fields.push((f.name.clone(), w, kind));
+        evidence.push(why);
     }
     let constants: Vec<&str> = state_enum.constants.iter().map(String::as_str).collect();
     let prefix = common_prefix(&constants);
@@ -756,7 +1134,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
     let fprefix = common_prefix(&names);
     let (ifile, init) = funcs
         .iter()
-        .find(|(_, f)| f.name.ends_with("init"))
+        .find(|(_, f)| f.name.ends_with("init") || f.name == "__init__")
         .copied()
         .ok_or_else(|| Refusal {
             file: source.clone(),
@@ -781,7 +1159,11 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             St::Assign(_, _, line) => {
                 return Err(refuse_at(ifile, *line, "the starting function sets a field to something other than a constant".into()));
             }
-            St::If(.., line) | St::Return(_, line) | St::Break(line) | St::Switch(.., line) => {
+            St::If(.., line)
+            | St::Return(_, line)
+            | St::Break(line)
+            | St::Raise(line)
+            | St::Switch(.., line) => {
                 return Err(refuse_at(ifile, *line, "the starting function does more than set fields to constants".into()));
             }
         }
@@ -795,7 +1177,8 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
     })?;
     let mut assumptions = Vec::new();
     let mut text = format!(
-        "Model {class}, version 1.\n> Lifted from {source} by `qed translate` (step 20a). Ranges and initial\n> values the C leaves open are assumptions, marked as such below.\n\nA {class} has:\n"
+        "Model {class}, version 1.\n> Lifted from {source} by `qed translate` (step {}). Ranges and initial\n> values the {lang} leaves open are assumptions, marked as such below.\n\nA {class} has:\n",
+        ty.step
     );
     if fields.is_empty() {
         return Err(refuse_at(
@@ -807,12 +1190,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
     // What each field is: its type, initial value, and the evidence for
     // them. Written after the split (below), once per meaning.
     let mut facts: Vec<FieldFacts> = Vec::new();
-    for (cname, _, kind) in &fields {
-        let f = st
-            .fields
-            .iter()
-            .find(|x| &x.name == cname)
-            .expect("a field");
+    for (i, (cname, _, kind)) in fields.iter().enumerate() {
         let set = initial
             .iter()
             .find(|(g, _)| g == cname)
@@ -824,7 +1202,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     Some(Ex::Num(n)) => *n != 0,
                     _ => false,
                 };
-                ("boolean".to_string(), v.to_string(), None)
+                ("boolean".to_string(), v.to_string(), evidence[i].clone())
             }
             Kind::Int(a, b) => {
                 let v = match &set {
@@ -834,11 +1212,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 (
                     format!("integer from {} to {b}", number(*a)),
                     number(v),
-                    Some(format!(
-                        "the range of {}, the C type of the field {}",
-                        c_type(&f.ty).map_or_else(|| f.ty.clone(), |t| described(&f.ty, t)),
-                        f.name
-                    )),
+                    evidence[i].clone(),
                 )
             }
         };
@@ -865,6 +1239,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
     // Per event: its context (parameters), words, and `with ...` text.
     let mut evs: Vec<(Ctx, Vec<String>, String)> = Vec::new();
     let mut moves: Vec<Move> = Vec::new();
+    let mut choices: Vec<String> = Vec::new();
     for (file, f) in &funcs {
         if f.name == init.name {
             continue;
@@ -877,34 +1252,30 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
         let ev_words =
             name_words(&f.name[fprefix.len()..]).map_err(|m| refuse_at(file, f.line, m))?;
         let mut params = Vec::new();
+        let mut whys = Vec::new();
         for p in &f.params[1..] {
-            let kind = if p.pointer {
-                return Err(refuse_at(
-                    file,
-                    f.line,
-                    format!("the parameter {} is a pointer: not lifted yet", p.name),
-                ));
-            } else if matches!(p.ty.as_str(), "bool" | "_Bool") {
-                Kind::Bool
-            } else if let Some(t) = c_type(&p.ty).filter(|t| fits(t)) {
-                Kind::Int(t.min, t.max)
-            } else {
-                return Err(refuse_at(
-                    file,
-                    f.line,
-                    format!(
-                        "the parameter {} has the type {}, which is not lifted",
-                        p.name, p.ty
-                    ),
-                ));
-            };
-            let w = name_words(&p.name).map_err(|m| refuse_at(file, f.line, m))?;
+            let (kind, why) = (ty.param)(file, f, p)?;
+            whys.push(why);
+            let mut w = name_words(&p.name).map_err(|m| refuse_at(file, f.line, m))?;
             if fields.iter().any(|x| x.1 == w) {
-                return Err(refuse_at(
-                    file,
-                    f.line,
-                    format!("the parameter {} has the name of a field", p.name),
+                // `self.level = level`: the model names the parameter
+                // `new level`, and the report says so.
+                let mut n = vec!["new".to_string()];
+                n.extend(w.iter().cloned());
+                if fields.iter().any(|x| x.1 == n) {
+                    return Err(refuse_at(
+                        file,
+                        f.line,
+                        format!("the parameter {} has the name of a field", p.name),
+                    ));
+                }
+                choices.push(format!(
+                    "the parameter `{}` of `{}` is named `{}` in the model: a field has its name",
+                    p.name,
+                    f.name,
+                    n.join(" ")
                 ));
+                w = n;
             }
             params.push((p.name.clone(), w, kind));
         }
@@ -919,26 +1290,26 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             String::new()
         } else {
             let mut ps = Vec::new();
-            for (pc, w, k) in &params {
+            for ((_, w, k), why) in params.iter().zip(&whys) {
                 let ty = match k {
-                    Kind::Bool => "boolean".to_string(),
+                    Kind::Bool => {
+                        if let Some(why) = why {
+                            assumptions.push(Assumption {
+                                element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
+                                says: "boolean".into(),
+                                evidence: why.clone(),
+                            });
+                        }
+                        "boolean".to_string()
+                    }
                     Kind::Int(a, b) => {
-                        assumptions.push(Assumption {
-                            element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
-                            says: format!("from {a} to {b}"),
-                            evidence: {
-                                let ty = f
-                                    .params
-                                    .iter()
-                                    .find(|x| x.name == *pc)
-                                    .map_or_else(String::new, |x| x.ty.clone());
-                                format!(
-                                    "the range of {}, the C type of the parameter {pc} of {}",
-                                    c_type(&ty).map_or_else(|| ty.clone(), |t| described(&ty, t)),
-                                    f.name
-                                )
-                            },
-                        });
+                        if let Some(why) = why {
+                            assumptions.push(Assumption {
+                                element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
+                                says: format!("from {a} to {b}"),
+                                evidence: why.clone(),
+                            });
+                        }
                         format!("integer from {} to {b}", number(*a))
                     }
                 };
@@ -970,6 +1341,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     | St::If(.., l)
                     | St::Return(_, l)
                     | St::Break(l)
+                    | St::Raise(l)
                     | St::Switch(.., l) => *l,
                 };
                 return ctx.refuse(line, "statements after the switch other than one return");
@@ -1007,7 +1379,9 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 &mut paths,
             )?;
             for p in paths {
+                let raised = matches!(p.end, Some(End::Raise));
                 let end = match p.end.clone().expect("ended") {
+                    End::Raise => None,
                     End::Return(e) => e,
                     End::Break => after.clone(),
                     End::FellOff if gi + 1 == groups.len() => after.clone(),
@@ -1018,9 +1392,12 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                         );
                     }
                 };
-                let took = taken(&ctx, &end, &r, p.line)?;
+                let took = !raised && taken(&ctx, &end, &r, p.line)?;
                 let changes = !p.effects.is_empty() || p.target.is_some();
                 if !took {
+                    if changes && raised {
+                        return ctx.refuse(p.line, "a path changes the object, then raises: the model keeps an event's changes exactly when it is taken");
+                    }
                     if changes {
                         return ctx.refuse(p.line, "a path changes the object and returns false: the model keeps an event's changes exactly when it is taken");
                     }
@@ -1175,7 +1552,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             let mut notes = Vec::new();
             if webs.len() > 1 {
                 notes.push(format!(
-                    "Split from the C field {cname}, which the C reuses: this is its value in {}.",
+                    "Split from the {lang} field {cname}, which the {lang} reuses: this is its value in {}.",
                     and_list(&web.held)
                 ));
             }
@@ -1202,7 +1579,7 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                 });
             } else if !web.initial {
                 notes.push(format!(
-                    "Its initial value is never read: the C sets {cname} before reading it in {}.",
+                    "Its initial value is never read: the {lang} sets {cname} before reading it in {}.",
                     and_list(&web.held)
                 ));
             }
@@ -1250,7 +1627,12 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
                     }
                     any.push(Cond::And(all));
                 }
-                format!(" if {}", Cond::Or(any).flatten().text())
+                match Cond::Or(any).simplify() {
+                    Cond::Const(true) => String::new(),
+                    // Never taken within the ranges.
+                    Cond::Const(false) => continue,
+                    g => format!(" if {}", g.flatten().text()),
+                }
             };
             let mut effects = Vec::new();
             for (fname, e, line) in &m.effects {
@@ -1311,6 +1693,8 @@ pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
             attributes,
             assumptions,
         },
+        outside: Vec::new(),
+        choices,
     })
 }
 

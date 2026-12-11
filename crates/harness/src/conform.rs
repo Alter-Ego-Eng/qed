@@ -4,8 +4,9 @@
 //! toward every transition, random walks) run on the model's interpreter
 //! and on the C, compiled with a driver; every step must agree: outcome,
 //! state and every value (roadmap step 18d, back-to-back testing).
-//! `--binding FILE`: hand-written C, through the binding `qed translate`
-//! wrote (step 20a): its own functions, fields and constants.
+//! `--binding FILE`: hand-written C or Python, through the binding
+//! `qed translate` wrote (steps 20a, 20d): its own functions, fields and
+//! constants. DIR holding a `Cargo.toml`: the generated `no_std` Rust.
 
 use std::path::Path;
 
@@ -48,9 +49,21 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     };
     let prefix = qed_cartridge_api::rust::snake(&model.name);
     let mut differ = false;
+    // What runs: the source through its binding, the generated `no_std`
+    // Rust (DIR holds its Cargo.toml), or the generated C.
+    let lang = match &binding {
+        Some(b) if b.source.ends_with(".py") => "Python",
+        Some(_) => "C",
+        None if base.join("Cargo.toml").is_file() => "Rust",
+        None => "C",
+    };
     for sim in &sims {
         let r = match &binding {
+            Some(b) if lang == "Python" => {
+                qed_sim::python::conform(sim, base, b, Limits::default())?
+            }
             Some(b) => qed_sim::c::conform_foreign(sim, base, b, Limits::default())?,
+            None if lang == "Rust" => qed_sim::rust::conform(sim, base, Limits::default())?,
             None => qed_sim::c::conform(sim, &dir, &prefix, Limits::default())?,
         };
         println!(
@@ -62,14 +75,27 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
             r.transitions
         );
         match r.difference {
-            None => println!("{}: the C behaves as the model on every step", sim.name()),
+            None => println!(
+                "{}: the {lang} behaves as the model on every step",
+                sim.name()
+            ),
             Some(d) => {
                 differ = true;
-                println!("{}: the C differs from the model after:", sim.name());
+                println!("{}: the {lang} differs from the model after:", sim.name());
                 for e in &d.events {
                     println!("  {e}");
                 }
-                println!("  model: {}\n  C:     {}", d.model, d.code);
+                // The labels line up: `model: `, `C:     `, `Python:`.
+                println!(
+                    "  model: {}\n  {:<7}{}",
+                    d.model,
+                    format!("{lang}:"),
+                    if lang == "Python" {
+                        format!(" {}", d.code)
+                    } else {
+                        d.code.clone()
+                    }
+                );
                 println!(
                     "  (each line: outcome, state index, then every value in the order of the class)"
                 );
@@ -77,7 +103,7 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
         }
     }
     if differ {
-        return Err("the C does not conform to the model".into());
+        return Err(format!("the {lang} does not conform to the model").into());
     }
     Ok(())
 }

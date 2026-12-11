@@ -1,10 +1,11 @@
-# Translating hand-written C
+# Translating hand-written C and Python
 
-`qed translate` turns hand-written embedded C into a model, then generates
-code for other targets from that model. Nothing on the way is trusted by
-itself. The translation is accepted only when the tests derived from the
-model give the same results on the source C, on the model and on the
-generated C ([design](../research/translation.md), step 20a).
+`qed translate` turns hand-written embedded C (step 20a) or Python (step
+20d, [below](#python)) into a model, then generates C and `no_std` Rust from
+that model. Nothing on the way is trusted by itself. The translation is
+accepted only when the tests derived from the model give the same results
+on the source, on the model and on both generated targets
+([design](../research/translation.md)).
 
 ```sh
 qed translate model/fixtures/translate/charger/charger.c --out translated
@@ -16,6 +17,7 @@ qed: the model passes the gate
 source C: 507 tests, 37371 steps, 11/11 transitions fired: agrees with the model on every step
 generated C and no_std Rust into translated/generated
 generated C: 507 tests, 37371 steps, 11/11 transitions fired: agrees with the model on every step
+generated Rust: 507 tests, 37371 steps, 11/11 transitions fired: agrees with the model on every step
 report: translated/report.md
 the translation is accepted: the source, the model and the target agree
 ```
@@ -37,7 +39,10 @@ It runs five steps:
    the C would be caught here.
 4. **Generation.** The embedded profile writes C and `no_std` Rust from the
    model.
-5. **Conformance on the target.** The same tests run on the generated C.
+5. **Conformance on the targets.** The same tests run on the generated C
+   (compiled with gcc) and on the generated `no_std` Rust (compiled with
+   rustc and a driver; `qed conform DIR --model MODEL` on the crate's
+   directory does the same alone).
 
 `report.md` lists the assumptions, the choices, what stayed outside the
 model, and the conformance results.
@@ -191,11 +196,111 @@ What the lifter does not read is refused, with its file and line:
 
 Nothing is lifted by a guess.
 
+## Python
+
+```sh
+qed translate model/fixtures/translate/coffee/coffee.py --out translated
+```
+
+```text
+source Python: 385 tests, 37294 steps, 13/13 transitions fired: agrees with the model on every step
+generated C: 385 tests, 37294 steps, 13/13 transitions fired: agrees with the model on every step
+generated Rust: 385 tests, 37294 steps, 13/13 transitions fired: agrees with the model on every step
+the translation is accepted: the source, the model and the target agree
+```
+
+The Python must keep its state in the **state idiom**:
+
+- **The states** are an `Enum` (`IntEnum` and `StrEnum` too), whatever the
+  values of its members (`auto()`, numbers, text).
+- **The object** is the first class whose `__init__` sets a field to a
+  member of that enumeration: that field is the state. `__init__` takes no
+  parameter besides `self` and sets every other field to a constant
+  (`self.cups = 0`, `self.temperature: int = COLD`); a field it does not
+  set cannot be set elsewhere.
+- **Each event** is a public method. It returns `True` or `False` (whether
+  the event was taken) or nothing. It is refused by an exception: `raise`,
+  or an `assert` that fails. Its body is made of `if`, `elif`, `else`,
+  `match`, assignments to fields of `self` (also `+=` and `-=`), `return`,
+  `raise`, `assert` and `pass`.
+- **Tests of the state** may stand anywhere a condition does: an
+  `if`/`elif` chain on the state, a guard clause (`if self.state is not
+  Phase.OFF: raise ...`), `self.phase in (Phase.READY, Phase.TRAY_FULL)`,
+  or `match self.phase:` with `case Phase.BREWING:`. The lifter decides
+  them for each state in turn, so all of them become the same dispatch.
+- **Constants** at the top of the module or of the class (`READY_TEMPERATURE
+  = 92`, also `Class.NAME` and `self.NAME`) stand for their numbers; they
+  are an idiom of the Python language model (`model/targets/python.tuml`).
+
+Methods whose names start with `_`, decorated methods, functions, other
+classes and `if __name__ == "__main__":` stay outside the model; the report
+lists them.
+
+**Types and ranges from evidence.** Python names have no types and its
+integers no bounds (the Python language model says so), but a fixed-size
+model needs both. The lifter proposes each from what the code shows, and
+states it as an assumption with that evidence:
+
+- the type of a field or parameter: its annotation (`int`, `bool`), else
+  its initial value, else how it is used (compared with a number, used in
+  a sum, tested as a condition), else the field it is stored in;
+- the range of an integer: from the least to the greatest of the values the
+  code gives it or compares it with (`assert 1 <= degrees <= 10` gives a
+  parameter its range; `self.temperature + degrees >= READY_TEMPERATURE`
+  bounds the field). A parameter must be compared with two values: one
+  bounded on one side only is refused, with the hint to assert both
+  limits.
+
+A comparison that the range decides (the `assert` above, inside the range
+it gives) is left out of the guards. The gate then checks the ranges: an
+effect that can leave its range (a counter nothing bounds) is refused, and
+the report says why. Conformance on the Python checks the rest, with
+values at and beyond each bound.
+
+A parameter named after the field it sets (`self.strong = strong`) is
+named `new strong` in the model, and the report lists the choice.
+
+The coffee machine of `model/fixtures/translate/coffee/` lifts into:
+
+```tuml
+Model CoffeeMachine, version 1.
+> Lifted from coffee.py by `qed translate` (step 20d). Ranges and initial
+> values the Python leaves open are assumptions, marked as such below.
+
+A CoffeeMachine has:
+  - temperature: integer from 20 to 92, initially 20
+    > Assumed: given 20 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (20, 92).
+  - cups: integer from 0 to 8, initially 0
+    > Assumed: given 0 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (0, 8).
+  - strong: boolean, initially false
+    > Assumed: given False in __init__.
+
+State machine Behaviour for a CoffeeMachine:
+  - states: Off (initial), Heating, Ready, Brewing, TrayFull
+  - on power up, Off becomes Heating
+  - on heat with degrees (integer from 1 to 10), Heating becomes Ready if the temperature plus the degrees is at least 92, then set the temperature to 92
+  - on heat with degrees (integer from 1 to 10), Heating becomes Heating if the temperature plus the degrees is less than 92, then set the temperature to the temperature plus the degrees
+  - on brew with new strong (boolean), Ready becomes Brewing if the cups is less than 8, then set the cups to the cups plus 1 and set the strong to the new strong
+  - on done, Brewing becomes TrayFull if the cups is at least 8
+  - on done, Brewing becomes Ready if the cups is less than 8
+  - on empty tray, Ready becomes Ready, then set the cups to 0
+  - on empty tray, TrayFull becomes Ready, then set the cups to 0
+  - on shut down, Off becomes Off, then set the temperature to 20
+  - on shut down, Heating becomes Off, then set the temperature to 20
+  - on shut down, Ready becomes Off, then set the temperature to 20
+  - on shut down, Brewing becomes Off, then set the temperature to 20
+  - on shut down, TrayFull becomes Off, then set the temperature to 20
+```
+
 ## Limits
 
 - One object type per source, with a state machine.
-- Outcomes are compared as taken or not (`bool`) or not at all (`void`):
-  the C does not say why an event was refused.
-- The generated `no_std` Rust comes from the same model as the C, but it is
-  not yet run back to back with the source.
+- Outcomes are compared as taken or not (`bool`, or an exception) or not at
+  all (`void`): the source does not say why an event was refused.
 - A named constant's name is not kept: the model writes its number.
+- Names made of words the model language reserves (`on`, `add`, `set`,
+  `clear`, ...) are refused: `power_on` must be renamed.
+- Python: no loops, calls, local variables, text, floats, `None` or
+  collections in events; no parameters for `__init__`; the generated Rust
+  is driven back to back without lists, queries or operations of the
+  integrator.

@@ -1,0 +1,27 @@
+Model CoffeeMachine, version 1.
+> Lifted from coffee.py by `qed translate` (step 20d). Ranges and initial
+> values the Python leaves open are assumptions, marked as such below.
+
+A CoffeeMachine has:
+  - temperature: integer from 20 to 92, initially 20
+    > Assumed: given 20 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (20, 92).
+  - cups: integer from 0 to 8, initially 0
+    > Assumed: given 0 in __init__; Python integers have no bound, so the range is that of the values the code gives or compares it with (0, 8).
+  - strong: boolean, initially false
+    > Assumed: given False in __init__.
+
+State machine Behaviour for a CoffeeMachine:
+  - states: Off (initial), Heating, Ready, Brewing, TrayFull
+  - on power up, Off becomes Heating
+  - on heat with degrees (integer from 1 to 10), Heating becomes Ready if the temperature plus the degrees is at least 92, then set the temperature to 92
+  - on heat with degrees (integer from 1 to 10), Heating becomes Heating if the temperature plus the degrees is less than 92, then set the temperature to the temperature plus the degrees
+  - on brew with new strong (boolean), Ready becomes Brewing if the cups is less than 8, then set the cups to the cups plus 1 and set the strong to the new strong
+  - on done, Brewing becomes TrayFull if the cups is at least 8
+  - on done, Brewing becomes Ready if the cups is less than 8
+  - on empty tray, Ready becomes Ready, then set the cups to 0
+  - on empty tray, TrayFull becomes Ready, then set the cups to 0
+  - on shut down, Off becomes Off, then set the temperature to 20
+  - on shut down, Heating becomes Off, then set the temperature to 20
+  - on shut down, Ready becomes Off, then set the temperature to 20
+  - on shut down, Brewing becomes Off, then set the temperature to 20
+  - on shut down, TrayFull becomes Off, then set the temperature to 20

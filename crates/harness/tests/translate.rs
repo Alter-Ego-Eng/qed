@@ -1,4 +1,4 @@
-//! `qed translate` on hand-written C (step 20a): the lift gives the
+//! `qed translate` on hand-written C (step 20a) and Python (step 20d): the lift gives the
 //! committed model and binding byte for byte, and the translation is
 //! accepted (the source, the model and the generated C agree). A wrong lift
 //! and an edit of the C after the lift are each caught by `qed conform
@@ -179,4 +179,114 @@ fn a_reused_field_is_split_and_a_wrong_split_is_caught() {
     assert!(!ok, "{text}");
     assert!(text.contains("differs from the model after"), "{text}");
     let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn hand_written_python_is_translated_to_rust_and_defects_are_caught() {
+    for tool in ["gcc", "python3", "rustc"] {
+        if Command::new(tool).arg("--version").output().is_err() {
+            eprintln!("{tool} not found: skipped");
+            return;
+        }
+    }
+    if !Path::new(ROOT)
+        .join("lean/.lake/build/bin/qed-check")
+        .exists()
+    {
+        eprintln!("the Lean gate is not built: skipped");
+        return;
+    }
+    let fixture = Path::new(ROOT).join("model/fixtures/translate/coffee");
+    let out = temp("coffee");
+    let (ok, text) = qed(&[
+        "translate",
+        "model/fixtures/translate/coffee/coffee.py",
+        "--out",
+        &out.to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("the translation is accepted"), "{text}");
+    for side in ["source Python", "generated C", "generated Rust"] {
+        assert!(
+            text.contains(&format!("{side}: 385 tests"))
+                && text.contains("13/13 transitions fired: agrees"),
+            "{side}: {text}"
+        );
+    }
+    for f in ["coffee_machine.tuml", "coffee_machine.binding.json"] {
+        assert_eq!(
+            std::fs::read_to_string(out.join(f)).unwrap(),
+            std::fs::read_to_string(fixture.join("expected").join(f)).unwrap(),
+            "{f} differs from the committed lift"
+        );
+    }
+    let report = std::fs::read_to_string(out.join("report.md")).unwrap();
+    for part in [
+        "`CoffeeMachine.heat.degrees`: from 1 to 10; evidence: annotated int",
+        "is named `new strong` in the model",
+        "- the class InvalidCommand: not translated.",
+        "- the method _log: not translated.",
+        "- The generated `no_std` Rust: 385 tests",
+    ] {
+        assert!(report.contains(part), "{part}:\n{report}");
+    }
+    // An edit of the Python after the lift: the tray now takes a ninth cup.
+    let edited = temp("coffee-edited");
+    let src = std::fs::read_to_string(fixture.join("coffee.py")).unwrap();
+    let wrong = src.replace(
+        "self.cups < MAX_CUPS_IN_TRAY:",
+        "self.cups <= MAX_CUPS_IN_TRAY:",
+    );
+    assert_ne!(src, wrong);
+    std::fs::write(edited.join("coffee.py"), wrong).unwrap();
+    let model = out.join("coffee_machine.tuml");
+    let binding = out.join("coffee_machine.binding.json");
+    let (ok, text) = qed(&[
+        "conform",
+        &edited.to_string_lossy(),
+        "--model",
+        &model.to_string_lossy(),
+        "--binding",
+        &binding.to_string_lossy(),
+    ]);
+    assert!(!ok, "{text}");
+    assert!(
+        text.contains("the Python differs from the model after:"),
+        "{text}"
+    );
+    // A counter nothing bounds: Python integers have none, so the gate
+    // refuses the range proposed from the values given.
+    let counter = temp("counter");
+    std::fs::write(
+        counter.join("counter.py"),
+        "from enum import Enum\n\nclass S(Enum):\n    IDLE = 1\n\nclass Counter:\n    def __init__(self):\n        self.state = S.IDLE\n        self.count = 0\n\n    def tick(self):\n        self.count += 1\n",
+    )
+    .unwrap();
+    let (ok, text) = qed(&[
+        "translate",
+        &counter.join("counter.py").to_string_lossy(),
+        "--out",
+        &counter.join("out").to_string_lossy(),
+    ]);
+    assert!(!ok, "{text}");
+    assert!(text.contains("R.EffectRange"), "{text}");
+    let report = std::fs::read_to_string(counter.join("out/report.md")).unwrap();
+    assert!(report.contains("Python integers have no bound"), "{report}");
+    // A parameter bounded on one side only is refused at its method.
+    std::fs::write(
+        counter.join("counter.py"),
+        "from enum import Enum\n\nclass S(Enum):\n    IDLE = 1\n\nclass Counter:\n    def __init__(self):\n        self.state = S.IDLE\n        self.count = 0\n\n    def top_up(self, n: int):\n        if n > 0 and self.count + n <= 100:\n            self.count += n\n",
+    )
+    .unwrap();
+    let (ok, text) = qed(&[
+        "translate",
+        &counter.join("counter.py").to_string_lossy(),
+        "--out",
+        &counter.join("out").to_string_lossy(),
+    ]);
+    assert!(!ok, "{text}");
+    assert!(
+        text.contains("counter.py:11: the parameter n of top_up is compared only with 0"),
+        "{text}"
+    );
 }

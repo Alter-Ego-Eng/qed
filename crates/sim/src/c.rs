@@ -180,6 +180,15 @@ pub fn first_difference(
     exe: &Path,
     cases: &[(String, Vec<String>)],
 ) -> Result<Option<Difference>, String> {
+    first_difference_of(Command::new(exe), cases)
+}
+
+/// Run every test in one process of `cmd` (a program with its arguments);
+/// the first step where the code differs.
+pub fn first_difference_of(
+    mut cmd: Command,
+    cases: &[(String, Vec<String>)],
+) -> Result<Option<Difference>, String> {
     let mut input = String::new();
     let mut expected = Vec::new();
     for (k, (i, e)) in cases.iter().enumerate() {
@@ -191,7 +200,7 @@ pub fn first_difference(
                 .map(|(j, x)| (k, lines[..=j].to_vec(), x.clone())),
         );
     }
-    let mut child = Command::new(exe)
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -252,7 +261,7 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, prefix: &str, limits: Limits) -> Resul
 /// The outcome as hand-written C can show it: `ok` or `no` when its event
 /// functions return whether the event was taken, `-` when they return
 /// nothing. The line of `init` is always `ok` when outcomes are shown.
-fn coarse(line: &str, results: &Results) -> String {
+pub(crate) fn coarse(line: &str, results: &Results) -> String {
     let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
     let word = match results {
         Results::Truth if word == "ok" => "ok",
