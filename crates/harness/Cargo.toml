@@ -20,6 +20,7 @@ qed-roundtrip.workspace = true
 qed-sim.workspace = true
 qed-transform.workspace = true
 qed-ocl.workspace = true
+qed-translate.workspace = true
 qed-adapters = { workspace = true, default-features = false }
 
 [features]

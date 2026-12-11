@@ -1,0 +1,104 @@
+{
+  "assumptions": [
+    {
+      "element": "Charger.level",
+      "evidence": "the range of uint8_t, the C type of the field level",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Charger.faults",
+      "evidence": "the range of uint8_t, the C type of the field faults",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Charger.tick.amount",
+      "evidence": "the range of the C type of the parameter amount of charger_tick",
+      "says": "from 0 to 255"
+    },
+    {
+      "element": "Charger.overheat.temperature",
+      "evidence": "the range of the C type of the parameter temperature of charger_overheat",
+      "says": "from -32768 to 32767"
+    }
+  ],
+  "attributes": [
+    {
+      "attribute": "level",
+      "field": "level"
+    },
+    {
+      "attribute": "faults",
+      "field": "faults"
+    },
+    {
+      "attribute": "cooling",
+      "field": "cooling"
+    }
+  ],
+  "class": "Charger",
+  "events": [
+    {
+      "event": "plug",
+      "function": "charger_plug",
+      "parameters": []
+    },
+    {
+      "event": "tick",
+      "function": "charger_tick",
+      "parameters": [
+        "uint8_t"
+      ]
+    },
+    {
+      "event": "unplug",
+      "function": "charger_unplug",
+      "parameters": []
+    },
+    {
+      "event": "overheat",
+      "function": "charger_overheat",
+      "parameters": [
+        "int16_t"
+      ]
+    },
+    {
+      "event": "cooled",
+      "function": "charger_cooled",
+      "parameters": []
+    },
+    {
+      "event": "serviced",
+      "function": "charger_serviced",
+      "parameters": []
+    }
+  ],
+  "header": "charger.h",
+  "init": "charger_init",
+  "model": "Charger",
+  "results": "Truth",
+  "source": "charger.c",
+  "state": "state",
+  "states": [
+    {
+      "constant": "CHARGER_IDLE",
+      "state": "Idle"
+    },
+    {
+      "constant": "CHARGER_CHARGING",
+      "state": "Charging"
+    },
+    {
+      "constant": "CHARGER_FULL",
+      "state": "Full"
+    },
+    {
+      "constant": "CHARGER_FAULT",
+      "state": "Fault"
+    },
+    {
+      "constant": "CHARGER_LOCKED",
+      "state": "Locked"
+    }
+  ],
+  "structure": "charger_t"
+}

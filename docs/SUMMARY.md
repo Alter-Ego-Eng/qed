@@ -25,6 +25,7 @@
 - [Model transformations](guide/transformations.md)
 - [qed and OCL](guide/ocl.md)
 - [Existing code](guide/existing-code.md)
+- [Translating hand-written C](guide/translation.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)

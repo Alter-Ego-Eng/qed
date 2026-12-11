@@ -132,6 +132,15 @@ translation is that chain run from code back to the model and forward again.
   Then `qed conform` on foreign C through a mapping (events to functions,
   attributes to fields, states to enum constants), and translation to `no_std`
   Rust.
+  Done 2026-12-11 (`qed translate`, [guide](../guide/translation.md)).
+  Found while doing it: a model identifies a transition by its source,
+  target and event, so two C paths between the same states must do the
+  same to merge (their conditions joined by `or`); where they differ, the
+  model needs conditional effects, and the lift is refused at the `if`
+  where they part. A value its C parameter type cannot hold cannot reach
+  the function, so the conformance driver answers for the type system.
+  The `no_std` Rust target is generated from the same model but not yet
+  run back to back with the source.
 - **20b.** Language models: the facts above in `model/targets/`, checked by
   the target gate, read by the lifters and the cartridges.
 - **20c.** Live-range splitting of reused fields; idiom and emulation

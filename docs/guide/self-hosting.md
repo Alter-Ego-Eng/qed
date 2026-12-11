@@ -14,8 +14,10 @@ fixed-size cartridges has its own, [`model/self/bounded.tuml`](../../model/self/
 the procedures of each event (what it does, independent of the language;
 [`model/self/procedure.tuml`](../../model/self/procedure.tuml), checked back
 to back with the model's interpreter on every model of the repository) have
-one too, as does the trace from generated files to the model
-([`model/self/trace.tuml`](../../model/self/trace.tuml)), and so do the words of the language,
+one too, as do the trace from generated files to the model
+([`model/self/trace.tuml`](../../model/self/trace.tuml)) and the binding of
+a model lifted from hand-written C to that C
+([`model/self/binding.tuml`](../../model/self/binding.tuml)), and so do the words of the language,
 [`model/self/language.tuml`](../../model/self/language.tuml): `qed language`
 computes them from the grammar, the Lean language gate checks them
 (`qed language --check`), and the editor support is generated from them

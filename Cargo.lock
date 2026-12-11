@@ -531,6 +531,7 @@ dependencies = [
  "qed-roundtrip",
  "qed-sim",
  "qed-transform",
+ "qed-translate",
  "serde",
  "serde_json",
  "toml",
@@ -622,6 +623,13 @@ dependencies = [
  "qed-cartridge-api",
  "qed-model",
  "serde_json",
+]
+
+[[package]]
+name = "qed-translate"
+version = "0.0.1"
+dependencies = [
+ "qed-model",
 ]
 
 [[package]]

@@ -1,0 +1,10 @@
+[package]
+name = "qed-translate"
+description = "Behaviour lift of hand-written embedded C into a qed model and its binding (step 20a)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true

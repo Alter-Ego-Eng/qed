@@ -1,0 +1,24 @@
+Model Charger, version 1.
+> Lifted from charger.c by `qed translate` (step 20a). Ranges and initial
+> values the C leaves open are assumptions, marked as such below.
+
+A Charger has:
+  - level: integer from 0 to 255, initially 0
+    > Assumed: the range of uint8_t, the C type of the field level.
+  - faults: integer from 0 to 255, initially 0
+    > Assumed: the range of uint8_t, the C type of the field faults.
+  - cooling: boolean, initially false
+
+State machine Behaviour for a Charger:
+  - states: Idle (initial), Charging, Full, Fault, Locked
+  - on plug, Idle becomes Charging if the level is less than 100
+  - on tick with amount (integer from 0 to 255), Charging becomes Full if the level plus the amount is at least 100, then set the level to 100
+  - on tick with amount (integer from 0 to 255), Charging becomes Charging if the level plus the amount is less than 100, then set the level to the level plus the amount
+  - on unplug, Charging becomes Idle
+  - on unplug, Full becomes Idle
+  - on overheat with temperature (integer from negative 32768 to 32767), Charging becomes Fault if the temperature is greater than 60 and the faults is less than 2, then set the cooling to true and set the faults to the faults plus 1
+  - on overheat with temperature (integer from negative 32768 to 32767), Charging becomes Locked if the temperature is greater than 60 and the faults is at least 2, then set the cooling to true and set the faults to 3
+  - on cooled, Fault becomes Fault, then set the cooling to false
+  - on cooled, Locked becomes Locked, then set the cooling to false
+  - on serviced, Locked becomes Idle if the cooling is equal to false, then set the faults to 0
+  - on serviced, Fault becomes Idle if the cooling is equal to false

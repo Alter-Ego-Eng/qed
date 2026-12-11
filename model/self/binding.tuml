@@ -1,0 +1,57 @@
+Model Binding, version 1.
+
+A Results is one of: Truth, Nothing.
+> What an event function of the C returns: true when the event is taken
+> and false otherwise, or nothing (`void`), when only the object shows
+> what happened.
+
+A Binding has:
+> How a model lifted from hand-written C (step 20a) maps onto that C: the
+> structure that holds an object, the function that starts it, the field
+> and constants of its state, the function of each event and the field of
+> each attribute. `qed conform` drives the C through it, back to back with
+> the model; the assumptions say what the lifter proposed where the C
+> leaves something open, each with its evidence.
+  - model: text
+  - class: text
+  - header: text
+  - source: text
+  - structure: text
+    > The C type of an object.
+  - init: text
+    > The function that sets an object to its initial values.
+  - state: text
+    > The field that holds the state.
+  - results: Results
+  - states: list of StateBinding
+  - events: list of EventBinding
+  - attributes: list of FieldBinding
+  - assumptions: list of Assumption
+
+A StateBinding has:
+> A state of the model and the enumeration constant of the C for it.
+  - state: text
+  - constant: text
+
+An EventBinding has:
+> An event of the model, the function of the C for it, and the C types of
+> its parameters after the object: a value a type cannot hold cannot reach
+> the function, so conformance answers for it as the model does, without
+> a call.
+  - event: text
+  - function: text
+  - parameters: list of text
+
+A FieldBinding has:
+> An attribute of the model and the field of the C structure for it.
+  - attribute: text
+  - field: text
+
+An Assumption has:
+> Something the C leaves open that a model states, proposed by the lifter
+> from evidence (a range from a C type, an initial value from the
+> function that starts an object), then checked by the gate on the model
+> and by conformance on the C.
+  - element: text
+  - says: text
+  - evidence: text

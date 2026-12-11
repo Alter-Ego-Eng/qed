@@ -17,6 +17,11 @@ pub mod psm;
 #[path = "../../../generated/self/rust/target.rs"]
 pub mod target;
 
+/// How a model lifted from hand-written C maps onto that C, generated from
+/// `model/self/binding.tuml`; written by `qed translate`, read by
+/// `qed conform --binding`.
+#[path = "../../../generated/self/rust/binding.rs"]
+pub mod binding;
 /// The bounded view of a model for a fixed-size target, generated from
 /// `model/self/bounded.tuml`; computed by `qed_cartridge_api::bounded`.
 #[path = "../../../generated/self/rust/bounded.rs"]

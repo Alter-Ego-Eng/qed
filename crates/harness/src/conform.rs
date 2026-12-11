@@ -4,6 +4,8 @@
 //! toward every transition, random walks) run on the model's interpreter
 //! and on the C, compiled with a driver; every step must agree: outcome,
 //! state and every value (roadmap step 18d, back-to-back testing).
+//! `--binding FILE`: hand-written C, through the binding `qed translate`
+//! wrote (step 20a): its own functions, fields and constants.
 
 use std::path::Path;
 
@@ -14,10 +16,12 @@ use crate::Result;
 
 pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     let mut model_file = None;
+    let mut binding_file = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match *a {
             "--model" => model_file = Some(*it.next().ok_or("--model needs a file")?),
+            "--binding" => binding_file = Some(*it.next().ok_or("--binding needs a file")?),
             other => return Err(format!("qed conform: unexpected argument {other:?}").into()),
         }
     }
@@ -29,6 +33,13 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
         return Err(format!("{model_file}: no class has a state machine").into());
     }
     // The C of the c-embedded cartridge: DIR itself, or DIR/c-embedded.
+    // Hand-written C, through the binding `qed translate` wrote.
+    let binding: Option<qed_model::binding::Binding> = match binding_file {
+        Some(f) => Some(qed_model::canonical::from_str(&std::fs::read_to_string(
+            f,
+        )?)?),
+        None => None,
+    };
     let base = Path::new(dir);
     let dir = if base.join("c-embedded").is_dir() {
         base.join("c-embedded")
@@ -38,7 +49,10 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     let prefix = qed_cartridge_api::rust::snake(&model.name);
     let mut differ = false;
     for sim in &sims {
-        let r = qed_sim::c::conform(sim, &dir, &prefix, Limits::default())?;
+        let r = match &binding {
+            Some(b) => qed_sim::c::conform_foreign(sim, base, b, Limits::default())?,
+            None => qed_sim::c::conform(sim, &dir, &prefix, Limits::default())?,
+        };
         println!(
             "{}: {} tests, {} steps, {}/{} transitions fired",
             sim.name(),

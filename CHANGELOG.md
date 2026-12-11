@@ -37,6 +37,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- `qed translate SOURCE.c` (step 20a): hand-written embedded C in the
+  switch-on-state idiom is lifted into a model and a binding
+  (`model/self/binding.tuml`, crate `qed-translate`), checked by the gate,
+  run back to back with the model on the source (`qed conform --binding`)
+  and on the C generated from the model; `report.md` lists assumptions and
+  results. Guide: `docs/guide/translation.md`.
 - The procedure gate (step 21e): the transformation from the bounded view
   to procedures is written a third time, in Lean, and the procedures qed
   makes from every model must equal its result (rule `P.Refines`,

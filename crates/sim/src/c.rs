@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use qed_cartridge_api::rust::snake;
+use qed_model::binding::{Binding, Results};
 
 use crate::{Limits, Sim, script, suite};
 
@@ -232,6 +233,153 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, prefix: &str, limits: Limits) -> Resul
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let result = compile(&work, dir, prefix, &c, &driver(sim, prefix, &header)?)
         .and_then(|exe| first_difference(&exe, &t.cases));
+    let _ = std::fs::remove_dir_all(&work);
+    Ok(Report {
+        tests: t.cases.len(),
+        steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
+        fired: t.fired,
+        transitions: t.transitions,
+        difference: result?,
+    })
+}
+
+/// The outcome as hand-written C can show it: `ok` or `no` when its event
+/// functions return whether the event was taken, `-` when they return
+/// nothing. The line of `init` is always `ok` when outcomes are shown.
+fn coarse(line: &str, results: &Results) -> String {
+    let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+    let word = match results {
+        Results::Truth if word == "ok" => "ok",
+        Results::Truth => "no",
+        Results::Nothing => "-",
+    };
+    format!("{word} {rest}")
+}
+
+/// A driver for hand-written C, through its binding: it calls the C's own
+/// functions and prints the state as its index in the model and every
+/// value in the order of the class.
+pub fn foreign_driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
+    let ty = &b.structure;
+    let mut s = format!(
+        "#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include <stdbool.h>\n#include <stdint.h>\n#include \"{}\"\n\n\
+         static void show(const char *w, const {ty} *o) {{\n    int s = -1;\n",
+        b.header
+    );
+    for (i, st) in b.states.iter().enumerate() {
+        let _ = writeln!(s, "    if (o->{} == {}) s = {i};", b.state, st.constant);
+    }
+    s.push_str("    printf(\"%s %d\", w, s);\n");
+    for (name, list) in sim.values() {
+        if list {
+            return Err(format!(
+                "the attribute {name} is a list: lists of hand-written C are not bound yet"
+            ));
+        }
+        let f = b
+            .attributes
+            .iter()
+            .find(|a| a.attribute == name)
+            .ok_or_else(|| format!("the binding has no field for the attribute {name}"))?;
+        let _ = writeln!(s, "    printf(\" %ld\", (long)o->{});", f.field);
+    }
+    s.push_str("    printf(\"\\n\");\n}\n\nint main(void) {\n");
+    let _ = writeln!(
+        s,
+        "    {ty} o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        while ((t = strtok(NULL, \" \\n\")) && n < 8) a[n++] = strtol(t, NULL, 10);\n        (void)a;\n        if (strcmp(w, \"init\") == 0) {{ {}(&o); show(\"{}\", &o); }}",
+        b.init,
+        if b.results == Results::Truth {
+            "ok"
+        } else {
+            "-"
+        }
+    );
+    let refused = match b.results {
+        Results::Truth => "no",
+        Results::Nothing => "-",
+    };
+    for (name, params) in sim.events() {
+        let e = b
+            .events
+            .iter()
+            .find(|e| e.event == name)
+            .ok_or_else(|| format!("the binding has no function for the event {name}"))?;
+        let f = &e.function;
+        let args: String = (0..params.len()).map(|i| format!(", a[{i}]")).collect();
+        let call = format!("{f}(&o{args})");
+        // A value the parameter's C type cannot hold never reaches the
+        // function: the event is refused and the object unchanged.
+        let fits: Vec<String> = e
+            .parameters
+            .iter()
+            .enumerate()
+            .map(|(i, t)| format!("(long)({t})a[{i}] == a[{i}]"))
+            .collect();
+        let fits = if fits.is_empty() {
+            "1".to_string()
+        } else {
+            fits.join(" && ")
+        };
+        let shown = match b.results {
+            Results::Truth => format!(
+                "if ({fits}) show({call} ? \"ok\" : \"no\", &o); else show(\"{refused}\", &o);"
+            ),
+            Results::Nothing => format!("if ({fits}) {call}; show(\"-\", &o);"),
+        };
+        let _ = writeln!(
+            s,
+            "        else if (strcmp(w, \"{}\") == 0) {{ {shown} }}",
+            snake(&name)
+        );
+    }
+    s.push_str("    }\n    return 0;\n}\n");
+    Ok(s)
+}
+
+/// Run the tests derived from the model on hand-written C in `dir`,
+/// through its binding.
+pub fn conform_foreign(
+    sim: &Sim<'_>,
+    dir: &Path,
+    b: &Binding,
+    limits: Limits,
+) -> Result<Report, String> {
+    if !sim.externals().is_empty() {
+        return Err("operations of hand-written C are not bound yet".into());
+    }
+    let mut t = tests(sim, limits);
+    for (_, expected) in &mut t.cases {
+        for e in expected.iter_mut() {
+            *e = coarse(e, &b.results);
+        }
+    }
+    let work = std::env::temp_dir().join(format!(
+        "qed-conform-foreign-{}-{}",
+        std::process::id(),
+        snake(&b.class)
+    ));
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    let result = (|| {
+        std::fs::write(work.join("driver.c"), foreign_driver(sim, b)?)
+            .map_err(|e| e.to_string())?;
+        let exe = work.join("driver");
+        let out = Command::new("gcc")
+            .args(["-std=c11", "-O1", "-w", "-I"])
+            .arg(dir)
+            .arg(dir.join(&b.source))
+            .arg(work.join("driver.c"))
+            .arg("-o")
+            .arg(&exe)
+            .output()
+            .map_err(|e| format!("cannot run gcc: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "the C does not compile:\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        first_difference(&exe, &t.cases)
+    })();
     let _ = std::fs::remove_dir_all(&work);
     Ok(Report {
         tests: t.cases.len(),

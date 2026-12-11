@@ -14,6 +14,7 @@ mod report;
 mod roundtrip;
 mod trace;
 mod transform;
+mod translate;
 
 use qed_model::{
     canonical,
@@ -141,10 +142,18 @@ usage:
                             read OCL constraints back into a patch of MODEL
                             (applied by qed apply); refuses OCL outside
                             qed's two-valued subset, with the reason
-  qed conform DIR --model MODEL
+  qed translate SOURCE.c [--out DIR]
+                            translate hand-written embedded C through the
+                            model: lift it (switch-on-state idiom) into a
+                            model and a binding, gate the model, run the
+                            tests derived from it on the C, generate C and
+                            no_std Rust, run the tests on the generated C;
+                            DIR/report.md lists assumptions and results
+  qed conform DIR --model MODEL [--binding BINDING.json]
                             run tests derived from MODEL on the embedded C in
                             DIR (generated or edited) and on the model; the
-                            first step where they differ (needs gcc)
+                            first step where they differ (needs gcc); with
+                            --binding, hand-written C (`qed translate`)
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
@@ -198,6 +207,7 @@ fn main() -> ExitCode {
         ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
         ["lift", dir, rest @ ..] if rest.contains(&"--model") => roundtrip::run(dir, rest),
         ["conform", dir, rest @ ..] => conform::run(dir, rest),
+        ["translate", source, rest @ ..] => translate::run(source, rest),
         ["transform", file, rest @ ..] => transform::run(file, rest),
         ["export", "--ocl", file] => export_ocl(file),
         ["import", "--ocl", ocl, "--model", model, rest @ ..] => import_ocl(ocl, model, rest),
