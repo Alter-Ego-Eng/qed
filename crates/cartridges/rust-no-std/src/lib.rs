@@ -24,6 +24,7 @@ use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, words, words_num};
+use qed_cartridge_api::procedure::{self, Machine, Procedure};
 use qed_cartridge_api::rust::{ident, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
@@ -144,17 +145,21 @@ pub struct Core<'a> {
     bridges: Vec<bounded::Bridge<'a>>,
     /// The elements of the quantifiers being written, innermost last.
     scope: RefCell<Vec<(String, Ty)>>,
+    /// What each event does (`model/transformations/procedures.tuml`).
+    machines: Vec<Machine>,
 }
 
 impl<'a> Core<'a> {
     pub fn new(model: &'a Model) -> Result<Core<'a>, CartridgeError> {
         let classes = bounded::classes(model, targets::rust())?;
         let bridges = bounded::bridges(model, targets::rust())?;
+        let machines = procedure::procedures(model, targets::rust())?.machines;
         let core = Core {
             model,
             classes,
             bridges,
             scope: RefCell::new(Vec::new()),
+            machines,
         };
         core.check_unique()?;
         Ok(core)
@@ -800,8 +805,13 @@ impl<'a> Core<'a> {
         }
 
         s.push_str(&self.rules_hold(c)?);
-        for e in &c.events {
-            s.push_str(&self.event(c, e)?);
+        let procedures = self
+            .machines
+            .iter()
+            .find(|m| m.class == c.class.id)
+            .map_or(&[][..], |m| &m.procedures[..]);
+        for (e, p) in c.events.iter().zip(procedures) {
+            s.push_str(&self.event(c, e, p)?);
         }
         if !c.events.is_empty() {
             s.push_str(&format!(
@@ -947,7 +957,12 @@ impl<'a> Core<'a> {
         }
     }
 
-    fn event(&self, c: &BoundedClass<'_>, e: &Event<'_>) -> Result<String, CartridgeError> {
+    fn event(
+        &self,
+        c: &BoundedClass<'_>,
+        e: &Event<'_>,
+        p: &Procedure,
+    ) -> Result<String, CartridgeError> {
         let m = c.machine.unwrap();
         let state = format!("self.{}", ident(&snake(&m.name)));
         let mut text = format!("The event `{}`.", words(&e.name));
@@ -960,14 +975,14 @@ impl<'a> Core<'a> {
                 }
             }
         }
-        let ranged: Vec<String> = e
-            .params
+        let ranged: Vec<String> = p
+            .arguments
             .iter()
-            .filter_map(|p| {
-                p.range.as_ref().map(|r| {
+            .filter_map(|a| {
+                a.range.as_ref().map(|r| {
                     format!(
                         "the {} is from {} to {}",
-                        words(&p.name),
+                        words(&a.name),
                         words_num(r.min),
                         words_num(r.max)
                     )
@@ -986,18 +1001,7 @@ impl<'a> Core<'a> {
             "\n- `Refusal::{}` in a state without a transition on it;",
             refusal_name(Outcome::NotAllowed)
         ));
-        let calls_refuse = e
-            .transitions
-            .iter()
-            .any(|t| t.calls.iter().any(|call| call.refuse));
-        let guards_refuse = e.transitions.iter().any(|t| {
-            t.guard.is_some()
-                && !e
-                    .transitions
-                    .iter()
-                    .any(|u| u.source == t.source && u.guard.is_none())
-        });
-        let why = match (guards_refuse, calls_refuse) {
+        let why = match (!p.refused.is_empty(), p.calls_refuse) {
             (true, true) => {
                 Some("when none of its conditions holds, or an operation it calls refuses")
             }
@@ -1018,9 +1022,9 @@ impl<'a> Core<'a> {
         let mut s = String::from("\n");
         s.push_str(&doc::rust(&text, "    "));
         let mut params = vec!["&mut self".to_string()];
-        for (p, k) in e.params.iter().zip(&e.kinds) {
-            let name = local(&p.name);
-            let name = if e.uses(p) { name } else { format!("_{name}") };
+        for (a, k) in p.arguments.iter().zip(&e.kinds) {
+            let name = local(&a.name);
+            let name = if a.read { name } else { format!("_{name}") };
             params.push(format!("{name}: {}", self.param_type(k)));
         }
         let bridge = |op: &str| {
@@ -1040,13 +1044,13 @@ impl<'a> Core<'a> {
             &params,
             " -> Result<(), Refusal>",
         ));
-        for p in e.params {
-            let Some(r) = &p.range else { continue };
+        for a in &p.arguments {
+            let Some(r) = &a.range else { continue };
             s.push_str(&format!(
                 "        if !({}..={}).contains(&{}) {{\n            return Err(Refusal::{});\n        }}\n",
                 r.min,
                 r.max,
-                local(&p.name),
+                local(&a.name),
                 refusal_name(Outcome::OutOfRange)
             ));
         }
@@ -1060,18 +1064,18 @@ impl<'a> Core<'a> {
         s.push_str(&self.bindings(c, &exprs, "self"));
         s.push_str("        let mut next = *self;\n");
         let mut first = true;
-        let mut handled = BTreeSet::new();
-        let mut guarded: Vec<&str> = Vec::new();
-        for t in &e.transitions {
-            let in_source = format!("{state} == {}", self.state_literal(c, &t.source));
-            let cond = match &t.guard {
-                Some(g) => {
+        for b in &p.branches {
+            let t = e
+                .transitions
+                .iter()
+                .find(|t| t.id == b.transition)
+                .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
+            let in_source = format!("{state} == {}", self.state_literal(c, &b.source));
+            let cond = match (&t.guard, b.guarded) {
+                (Some(g), true) => {
                     let (text, gt, prec) = self.expr(c, Some(e), &t.id, g, "self")?;
                     if gt != Ty::Bool {
                         return Err(unsupported(&t.id, "a condition is true or false"));
-                    }
-                    if !guarded.contains(&t.source.as_str()) {
-                        guarded.push(t.source.as_str());
                     }
                     let g = if prec >= AND {
                         text
@@ -1080,10 +1084,7 @@ impl<'a> Core<'a> {
                     };
                     format!("{in_source} && {g}")
                 }
-                None => {
-                    handled.insert(t.source.as_str());
-                    in_source
-                }
+                _ => in_source,
             };
             s.push_str(&branch(first, &cond));
             first = false;
@@ -1095,7 +1096,7 @@ impl<'a> Core<'a> {
             s.push_str(&format!(
                 "            next.{} = {};\n",
                 ident(&snake(&m.name)),
-                self.state_literal(c, &t.target)
+                self.state_literal(c, &b.target)
             ));
             for a in &t.effect {
                 let v = c
@@ -1168,10 +1169,7 @@ impl<'a> Core<'a> {
                 }
             }
         }
-        for source in guarded {
-            if handled.contains(source) {
-                continue;
-            }
+        for source in &p.refused {
             s.push_str(&branch(
                 false,
                 &format!("{state} == {}", self.state_literal(c, source)),

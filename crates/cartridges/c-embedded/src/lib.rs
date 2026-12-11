@@ -43,6 +43,7 @@ use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
 };
+use qed_cartridge_api::procedure::{self, Machine, Procedure};
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
@@ -243,6 +244,8 @@ struct Gen<'a> {
     /// Whether the ACSL predicate of the class being written states every
     /// rule, so that its events can be proved never to fail their check.
     complete: std::cell::Cell<bool>,
+    /// What each event does (`model/transformations/procedures.tuml`).
+    machines: Vec<Machine>,
 }
 
 impl<'a> Gen<'a> {
@@ -256,6 +259,7 @@ impl<'a> Gen<'a> {
             helpers: RefCell::new(Vec::new()),
             scope: RefCell::new(Vec::new()),
             complete: std::cell::Cell::new(true),
+            machines: procedure::procedures(model, targets::c())?.machines,
         };
         for b in bounded {
             let cg = g.class(b)?;
@@ -263,6 +267,15 @@ impl<'a> Gen<'a> {
         }
         g.check_unique()?;
         Ok(g)
+    }
+
+    /// The procedure of an event of a class.
+    fn procedure(&self, c: &ClassGen<'_>, e: &EventView<'_>) -> Result<&Procedure, CartridgeError> {
+        self.machines
+            .iter()
+            .find(|m| m.class == c.class.id)
+            .and_then(|m| m.procedures.iter().find(|p| p.event == e.name))
+            .ok_or_else(|| unsupported(&c.class.id, format!("no procedure for {}", e.name)))
     }
 
     fn enum_type(&self, id: &str) -> String {
@@ -452,7 +465,7 @@ impl<'a> Gen<'a> {
             s.push_str(&self.bridge_header(b));
         }
         for c in &self.classes {
-            s.push_str(&self.class_header(c));
+            s.push_str(&self.class_header(c)?);
         }
         s.push_str(&format!("\n#endif /* {guard} */\n"));
         Ok(s)
@@ -587,7 +600,7 @@ impl<'a> Gen<'a> {
         )
     }
 
-    fn class_header(&self, c: &ClassGen<'_>) -> String {
+    fn class_header(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
         let mut s = String::new();
         if let Some(m) = c.machine {
             s.push('\n');
@@ -695,13 +708,13 @@ impl<'a> Gen<'a> {
         ));
         for e in &c.events {
             s.push('\n');
-            s.push_str(&self.event_doc(c.machine.unwrap(), e));
+            s.push_str(&self.event_doc(c.machine.unwrap(), e, self.procedure(c, e)?));
             s.push_str(&format!("{};\n", self.event_signature(c, e)));
         }
-        s
+        Ok(s)
     }
 
-    fn event_doc(&self, m: &StateMachine, e: &EventView<'_>) -> String {
+    fn event_doc(&self, m: &StateMachine, e: &EventView<'_>, p: &Procedure) -> String {
         let mut text = format!("The event `{}`.", tuml_words(&e.name));
         for t in &e.transitions {
             text.push_str(&format!("\n\n- `{}`", t.id));
@@ -741,7 +754,7 @@ impl<'a> Gen<'a> {
                 "the current state has no transition on this event",
             ));
         }
-        if e.refusable() {
+        if procedure::refusable(p) {
             results.push((Outcome::Refused, "no condition holds"));
         }
         results.push((
@@ -822,7 +835,7 @@ impl<'a> Gen<'a> {
             }
             body.push_str(&self.init(c)?);
             for e in &c.events {
-                body.push_str(&self.event(c, e)?);
+                body.push_str(&self.event(c, e, self.procedure(c, e)?)?);
             }
             // Static functions first: C needs them declared before use.
             for (_, helper) in self.helpers.borrow_mut().drain(..) {
@@ -1038,7 +1051,12 @@ impl<'a> Gen<'a> {
         Ok(s)
     }
 
-    fn event(&self, c: &ClassGen<'_>, e: &EventView<'_>) -> Result<String, CartridgeError> {
+    fn event(
+        &self,
+        c: &ClassGen<'_>,
+        e: &EventView<'_>,
+        p: &Procedure,
+    ) -> Result<String, CartridgeError> {
         let never_broken = if self.complete.get() {
             format!(
                 "\n    ensures \\result != {};",
@@ -1061,20 +1079,9 @@ impl<'a> Gen<'a> {
             self.status(Outcome::NotAllowed)
         ));
         // Parameters that no condition or effect reads.
-        for p in e.params {
-            let used = p.range.is_some()
-                || e.transitions.iter().any(|t| {
-                    t.guard.as_ref().is_some_and(|g| uses_param(g, &p.name))
-                        || t.effect.iter().any(|a| uses_param(&a.value, &p.name))
-                        || t.updates
-                            .iter()
-                            .any(|u| u.value.as_ref().is_some_and(|v| uses_param(v, &p.name)))
-                        || t.calls
-                            .iter()
-                            .any(|call| call.args.iter().any(|a| uses_param(a, &p.name)))
-                });
-            if !used {
-                s.push_str(&format!("    (void){};\n", self.param_ident(p)));
+        for (param, a) in e.params.iter().zip(&p.arguments) {
+            if !a.read {
+                s.push_str(&format!("    (void){};\n", self.param_ident(param)));
             }
         }
         s.push_str(&format!(
@@ -1082,9 +1089,9 @@ impl<'a> Gen<'a> {
             self.status(Outcome::InvalidArgument)
         ));
         let mut range_checks = Vec::new();
-        for p in e.params {
-            let Some(r) = &p.range else { continue };
-            let name = self.param_ident(p);
+        for (param, a) in e.params.iter().zip(&p.arguments) {
+            let Some(r) = &a.range else { continue };
+            let name = self.param_ident(param);
             if r.min > INT32_MIN {
                 range_checks.push(format!("({name} < {})", int_lit(r.min).0));
             }
@@ -1109,29 +1116,26 @@ impl<'a> Gen<'a> {
         };
         s.push_str(&format!("    }} else {{\n        {copy}\n"));
         let mut first = true;
-        let mut handled = BTreeSet::new();
-        let mut guarded_only: Vec<&str> = Vec::new();
-        for t in &e.transitions {
+        for b in &p.branches {
+            let t = e
+                .transitions
+                .iter()
+                .find(|t| t.id == b.transition)
+                .ok_or_else(|| unsupported(&b.transition, "a branch without its transition"))?;
             let in_source = format!(
                 "(self->{} == {})",
                 c.state_field,
-                c.state_literal(&t.source)
+                c.state_literal(&b.source)
             );
-            let cond = match &t.guard {
-                Some(g) => {
+            let cond = match (&t.guard, b.guarded) {
+                (Some(g), true) => {
                     let (text, ty, _) = self.expr(c, e.params, &t.id, g, "self->")?;
                     if ty != CTy::Bool {
                         return Err(unsupported(&t.id, "a condition is true or false"));
                     }
-                    if !guarded_only.contains(&t.source.as_str()) {
-                        guarded_only.push(&t.source);
-                    }
                     format!("{in_source} && ({text})")
                 }
-                None => {
-                    handled.insert(t.source.as_str());
-                    in_source
-                }
+                _ => in_source,
             };
             let open = format!("        {}if (", if first { "" } else { "} else " });
             if open.len() + cond.len() + 3 <= WIDTH {
@@ -1175,7 +1179,7 @@ impl<'a> Gen<'a> {
             s.push_str(&format!(
                 "            next.{} = {};\n            status = {};\n",
                 c.state_field,
-                c.state_literal(&t.target),
+                c.state_literal(&b.target),
                 self.status(Outcome::Ok)
             ));
             for u in &t.updates {
@@ -1224,10 +1228,7 @@ impl<'a> Gen<'a> {
                 s.push_str(&self.call(c, e, &t.id, call)?);
             }
         }
-        for source in guarded_only {
-            if handled.contains(source) {
-                continue;
-            }
+        for source in &p.refused {
             s.push_str(&format!(
                 "        }} else if (self->{} == {}) {{\n            /* {} in {}: no condition holds */\n            status = {};\n",
                 c.state_field,

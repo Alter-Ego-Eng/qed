@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- The embedded C and `no_std` Rust cartridges print each event from its
+  procedure (step 21b): the arguments checked, the branches in order, the
+  refused states, and which parameters are read. These decisions are no
+  longer made in each cartridge. They come from the transformation written
+  in qed. Generated code is unchanged, byte for byte.
 - File ranking (`qed lift --rank`, localisation benchmarks). A capitalised
   word of the text that is a file's stem (`<Rating />`, `[Link]`) adds to
   that file's score by its rarity. Files under examples, docs, demos,
