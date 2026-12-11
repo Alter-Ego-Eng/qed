@@ -30,8 +30,8 @@ use qed_model::transformation::Transformation;
 use qed_model::tuml;
 
 pub use qed_model::procedure::{
-    Argument, Bounds, Branch, Invocation, Machine, Operator, Procedure, Procedures, Update, Value,
-    Write,
+    Argument, Bounds, Branch, Fold, Invocation, Machine, Operator, Procedure, Procedures, Update,
+    Value, Write,
 };
 
 use crate::CartridgeError;
@@ -192,6 +192,9 @@ pub fn children(v: &Value) -> Vec<&Value> {
         Value::Length { text } => vec![text],
         Value::Contains { text, part } => vec![text, part],
         Value::Exists { condition, .. } | Value::ForAll { condition, .. } => vec![condition],
+        Value::Loop {
+            condition: Some(c), ..
+        } => vec![c],
         Value::Choice {
             condition,
             chosen,
@@ -221,6 +224,7 @@ pub fn reads_lists(v: &Value) -> bool {
                 | Value::Exists { .. }
                 | Value::ForAll { .. }
                 | Value::Element { .. }
+                | Value::Loop { .. }
         )
     })
 }

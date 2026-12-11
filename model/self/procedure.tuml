@@ -15,6 +15,10 @@ Model Procedure, version 1.
 An Operator is one of: Not, Neg, Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
 > The operators of values: the model's own, by the same names.
 
+A Fold is one of: Any, Every, Sum.
+> What a loop over a list computes: whether some element meets the
+> condition, whether every one does, or the sum of the elements.
+
 A Procedures has:
 > The procedures of one model for one target.
   - model: text
@@ -195,3 +199,17 @@ A Store has:
   - when: optional Value
     > The store happens only when it holds.
   - value: Value
+
+A Loop is a kind of Value and has:
+> After a rewrite for a language without quantifiers over lists (C): a
+> function with a bounded loop over a list attribute, called with the
+> object and the names its condition reads besides the element.
+  - fold: Fold
+  - variable: optional text
+    > The element's name in the condition; none for a sum.
+  - list: identifier
+  - condition: optional Value
+    > None for a sum.
+  - captured: list of text
+    > The arguments of the event, then the elements of enclosing loops,
+    > that the condition reads: the function's parameters, in order.

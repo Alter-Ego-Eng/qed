@@ -185,7 +185,9 @@ within the elements' range.
 - In C, the structure holds `uint16_t readings[4]` and `uint8_t
   readings_count`. Sums and quantifiers (`there is a ... such that`, `for each
   ...`) become static functions with one bounded loop each; identical ones
-  are written once. Adding checks the room before writing (the gate proved it
+  are written once. The C target model asks for this rewrite
+  (`Emulated: quantifiers as loops`, [targets](targets.md)), which also
+  states the parameters each function takes. Adding checks the room before writing (the gate proved it
   is there), so no write can leave the array.
 - In `no_std` Rust, the field is a `List<u16, 4>`: an array and a length,
   generated into the crate with only the operations the model uses;

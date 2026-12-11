@@ -23,7 +23,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 
 use qed_cartridge_api::bounded::{self, BoundedClass, Kind};
-use qed_cartridge_api::procedure::{self, Branch, Operator, Procedure, Value};
+use qed_cartridge_api::procedure::{self, Branch, Fold, Operator, Procedure, Value};
 use qed_cartridge_api::rewrite;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Operation, PrimType, TypeRef, UnaryOp};
@@ -749,6 +749,33 @@ impl<'a> Sim<'a> {
                 Val::Bool(false) => go(other)?,
                 _ => return None,
             },
+            // Quantifiers and sums as loops (step 21d): the captured names
+            // are in scope by name already.
+            Value::Loop {
+                fold: Fold::Sum,
+                list: l,
+                ..
+            } => Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?),
+            Value::Loop {
+                fold,
+                variable,
+                list: l,
+                condition,
+                ..
+            } => {
+                let (variable, condition) = (variable.as_ref()?, condition.as_ref()?);
+                let any = *fold == Fold::Any;
+                let mut inner = scope.clone();
+                for item in list(l)? {
+                    inner.push((variable.clone(), item));
+                    let b = self.value(obj, before, &inner, condition)? == Val::Bool(true);
+                    inner.pop();
+                    if b == any {
+                        return Some(Val::Bool(any));
+                    }
+                }
+                Val::Bool(!any)
+            }
             Value::Fraction { .. }
             | Value::Text { .. }
             | Value::Length { .. }

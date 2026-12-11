@@ -1759,10 +1759,10 @@ impl<'a> Core<'a> {
                     "text is not supported on no_std targets",
                 ));
             }
-            Value::Element { .. } | Value::Choice { .. } => {
+            Value::Element { .. } | Value::Choice { .. } | Value::Loop { .. } => {
                 return Err(unsupported(
                     element,
-                    "lists are not unrolled on no_std targets",
+                    "no_std targets read lists with iterators: they are not unrolled or written as loops",
                 ));
             }
             Value::Fraction { .. } | Value::Text { .. } => {

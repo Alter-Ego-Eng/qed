@@ -13,7 +13,7 @@ A Construct is one of: UnrangedInteger, WideRange, MissingInitialValue, Decimal,
 
 An Outcome is one of: Ok, InvalidArgument, OutOfRange, NotAllowed, Refused, RuleBroken.
 
-A Rewrite is one of: UnrolledLists.
+A Rewrite is one of: UnrolledLists, QuantifiersAsLoops.
 > A rewrite between procedures that emulates what the target language
 > lacks (step 21d).
 

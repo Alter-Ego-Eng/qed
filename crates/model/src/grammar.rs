@@ -350,7 +350,10 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 lit(":"),
                 plus(seq(vec![
                     lit("-"),
-                    phrase("lists unrolled"),
+                    alt(vec![
+                        phrase("lists unrolled"),
+                        phrase("quantifiers as loops"),
+                    ]),
                     r("description"),
                 ])),
             ]),

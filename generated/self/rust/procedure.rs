@@ -28,6 +28,15 @@ pub enum Operator {
     Or,
 }
 
+/// What a loop over a list computes: whether some element meets the
+/// condition, whether every one does, or the sum of the elements.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Fold {
+    Any,
+    Every,
+    Sum,
+}
+
 /// The procedures of one model for one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -225,6 +234,16 @@ pub enum Value {
         condition: Box<Value>,
         chosen: Box<Value>,
         other: Box<Value>,
+    },
+    /// After a rewrite for a language without quantifiers over lists (C): a
+    /// function with a bounded loop over a list attribute, called with the
+    /// object and the names its condition reads besides the element.
+    Loop {
+        fold: Fold,
+        variable: Option<String>,
+        list: Id,
+        condition: Option<Box<Value>>,
+        captured: Vec<String>,
     },
 }
 

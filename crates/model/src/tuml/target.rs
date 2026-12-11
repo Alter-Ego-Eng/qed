@@ -452,7 +452,10 @@ const CONSTRUCTS: [(Construct, &str); 13] = [
 ];
 
 /// The rewrites a target may need, in words.
-const REWRITES: [(Rewrite, &str); 1] = [(Rewrite::UnrolledLists, "lists unrolled")];
+const REWRITES: [(Rewrite, &str); 2] = [
+    (Rewrite::UnrolledLists, "lists unrolled"),
+    (Rewrite::QuantifiersAsLoops, "quantifiers as loops"),
+];
 
 /// A rewrite in words, as target models write it.
 pub fn rewrite_words(r: &Rewrite) -> &'static str {

@@ -65,7 +65,7 @@
   {
     "element": "Broken",
     "hint": "state the rewrite once under \"Emulated:\"; refuse \"a list without a maximum\" and not \"several values\"",
-    "message": "\"lists unrolled\" is stated more than once, or what it needs does not hold (lists unrolled: lists with a maximum are not refused, lists without one are)",
+    "message": "\"lists unrolled\" is stated more than once, or what it needs does not hold (lists unrolled: lists with a maximum are not refused, lists without one are; quantifiers as loops: lists without a maximum are refused)",
     "rule": "T.Emulation",
     "severity": "Error"
   }

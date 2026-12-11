@@ -85,6 +85,13 @@ Refused:
   `qed-sim` checks it back to back with the model on every model with
   lists, and four kinds of wrong unrolling are caught.
 
+  The C target writes `quantifiers as loops`: each `there is …`,
+  `for each …` and `the sum of …` becomes a loop value that names the
+  event's arguments and enclosing elements its condition reads, and the C
+  printer writes it as a static function with one bounded loop. Rust
+  targets list no rewrite for quantifiers: their iterators are the
+  language's own.
+
 Code names are quoted and taken literally. `qed fmt` prints the canonical
 form, `qed check` runs the target gate, `qed parse` prints the JSON
 (`docs/reference/target.v1.schema.json`), and `qed grammar target` exports the

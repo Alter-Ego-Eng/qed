@@ -264,10 +264,11 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 Ty::Bool,
             )
         }
-        Value::Element { .. } | Value::Choice { .. } => {
+        Value::Element { .. } | Value::Choice { .. } | Value::Loop { .. } => {
             return Err(unsupported(
                 element,
-                "lists are not unrolled on Rust targets".to_string(),
+                "Rust targets read lists with iterators: they are not unrolled or written as loops"
+                    .to_string(),
             ));
         }
         Value::Exists {

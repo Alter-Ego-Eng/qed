@@ -210,13 +210,15 @@ A target that unrolls lists (step 21d) stores a list of at most N as N
 values and a count: it must accept lists with a maximum (not refuse
 "several values") and refuse lists without one, which have no N. -/
 
-def allRewrites : List Rewrite := [.UnrolledLists]
+def allRewrites : List Rewrite := [.UnrolledLists, .QuantifiersAsLoops]
 
 def emulated (t : Target) : List Rewrite := t.emulations.toList.map (·.rewrite)
 
 def Needs (t : Target) : Rewrite → Prop
   | .UnrolledLists =>
     (∀ r ∈ refused t, r ≠ .SeveralValues) ∧ ∃ r ∈ refused t, r = .UnboundedList
+  -- A loop runs to the list's maximum: lists without one are refused.
+  | .QuantifiersAsLoops => ∃ r ∈ refused t, r = .UnboundedList
 
 instance (t : Target) (r : Rewrite) : Decidable (Needs t r) := by
   cases r <;> unfold Needs <;> infer_instance
@@ -229,12 +231,14 @@ instance (t : Target) (r : Rewrite) : Decidable (EmulationOk t r) := by
 
 def rewriteWords : Rewrite → String
   | .UnrolledLists => "lists unrolled"
+  | .QuantifiersAsLoops => "quantifiers as loops"
 
 def emulationOk (t : Target) (r : Rewrite) : Option Diagnostic :=
   require (EmulationOk t r)
     (err t.name "T.Emulation"
       s!"\"{rewriteWords r}\" is stated more than once, or what it needs does not hold \
-        (lists unrolled: lists with a maximum are not refused, lists without one are)"
+        (lists unrolled: lists with a maximum are not refused, lists without one are; \
+        quantifiers as loops: lists without a maximum are refused)"
       "state the rewrite once under \"Emulated:\"; refuse \"a list without a maximum\" and not \"several values\"")
 
 /-! ## The target gate -/

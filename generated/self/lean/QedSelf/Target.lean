@@ -114,15 +114,18 @@ instance : FromJson Outcome where
   lacks (step 21d). -/
 inductive Rewrite where
   | UnrolledLists
+  | QuantifiersAsLoops
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Rewrite where
   toJson
     | .UnrolledLists => .str "UnrolledLists"
+    | .QuantifiersAsLoops => .str "QuantifiersAsLoops"
 
 instance : FromJson Rewrite where
   fromJson?
     | .str "UnrolledLists" => .ok .UnrolledLists
+    | .str "QuantifiersAsLoops" => .ok .QuantifiersAsLoops
     | _ => .error "expected a Rewrite"
 
 /-- A fixed-width integer type, and the range it holds. -/

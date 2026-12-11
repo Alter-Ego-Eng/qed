@@ -63,6 +63,27 @@ instance : FromJson Operator where
     | .str "Or" => .ok .Or
     | _ => .error "expected a Operator"
 
+/-- What a loop over a list computes: whether some element meets the
+  condition, whether every one does, or the sum of the elements. -/
+inductive Fold where
+  | Any
+  | Every
+  | Sum
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Fold where
+  toJson
+    | .Any => .str "Any"
+    | .Every => .str "Every"
+    | .Sum => .str "Sum"
+
+instance : FromJson Fold where
+  fromJson?
+    | .str "Any" => .ok .Any
+    | .str "Every" => .ok .Every
+    | .str "Sum" => .ok .Sum
+    | _ => .error "expected a Fold"
+
 /-- Inclusive bounds of an integer. -/
 structure Bounds where
   min : Int
@@ -142,7 +163,11 @@ inductive Value where
   | Element (list : Id) (position : Int)
   /-- The chosen value when the condition holds, else the other. -/
   | Choice (condition : Value) (chosen : Value) (other : Value)
-  deriving Repr, BEq, DecidableEq, Inhabited
+  /-- After a rewrite for a language without quantifiers over lists (C): a
+    function with a bounded loop over a list attribute, called with the
+    object and the names its condition reads besides the element. -/
+  | Loop (fold : Fold) («variable» : Option String) (list : Id) (condition : Option Value) (captured : Array String)
+  deriving Repr, BEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
   | .Truth value => .obj #[("Truth", .obj #[("value", toJson value)])]
@@ -163,6 +188,7 @@ partial def Value.toJsonImpl : Value → Json
   | .ForAll «variable» list condition => .obj #[("ForAll", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
   | .Element list position => .obj #[("Element", .obj #[("list", toJson list), ("position", toJson position)])]
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Value.toJsonImpl condition), ("chosen", Value.toJsonImpl chosen), ("other", Value.toJsonImpl other)])]
+  | .Loop fold «variable» list condition captured => .obj #[("Loop", .obj #[("fold", toJson fold), ("variable", (Json.ofOption toJson) «variable»), ("list", toJson list), ("condition", (Json.ofOption Value.toJsonImpl) condition), ("captured", (Json.ofArray toJson) captured)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -187,6 +213,7 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "ForAll" => return .ForAll (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
   | "Element" => return .Element (← body.getWith fromJson? "list") (← body.getWith fromJson? "position")
   | "Choice" => return .Choice (← body.getWith Value.fromJsonImpl "condition") (← body.getWith Value.fromJsonImpl "chosen") (← body.getWith Value.fromJsonImpl "other")
+  | "Loop" => return .Loop (← body.getWith fromJson? "fold") (← body.getWith (Json.toOption fromJson?) "variable") (← body.getWith fromJson? "list") (← body.getWith (Json.toOption Value.fromJsonImpl) "condition") (← body.getWith (Json.toArray fromJson?) "captured")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩
@@ -196,7 +223,7 @@ instance : FromJson Value := ⟨Value.fromJsonImpl⟩
 structure Write where
   «attribute» : Id
   value : Value
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Write where
   toJson x := .obj #[
@@ -214,7 +241,7 @@ instance : FromJson Write where
 structure Update where
   list : Id
   value : Option Value
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Update where
   toJson x := .obj #[
@@ -235,7 +262,7 @@ structure Invocation where
   arguments : Array Value
   /-- If the operation refuses, so does the event. -/
   refuse : Bool
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Invocation where
   toJson x := .obj #[
@@ -262,7 +289,7 @@ structure Store where
   /-- The store happens only when it holds. -/
   when : Option Value
   value : Value
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Store where
   toJson x := .obj #[
@@ -299,7 +326,7 @@ structure Branch where
   afterwards : Option Value
   /-- Made by rewrites from the updates, which they replace. -/
   stores : Array Store
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Branch where
   toJson x := .obj #[
@@ -342,7 +369,7 @@ structure Procedure where
   /-- Whether a branch calls an operation that may refuse, which refuses the
     event. -/
   callsRefuse : Bool
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Procedure where
   toJson x := .obj #[
@@ -366,7 +393,7 @@ structure Machine where
   «class» : Id
   machine : Id
   procedures : Array Procedure
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Machine where
   toJson x := .obj #[
@@ -386,7 +413,7 @@ structure Procedures where
   model : String
   target : String
   machines : Array Machine
-  deriving Repr, BEq, DecidableEq, Inhabited
+  deriving Repr, BEq, Inhabited
 
 instance : ToJson Procedures where
   toJson x := .obj #[

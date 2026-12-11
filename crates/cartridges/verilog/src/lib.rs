@@ -722,7 +722,10 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
-            Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. } => {
+            Value::Total { .. }
+            | Value::Exists { .. }
+            | Value::ForAll { .. }
+            | Value::Loop { .. } => {
                 return Err(unsupported(
                     element,
                     "a list read without being unrolled (`model/targets/systemverilog.tuml` unrolls lists)",

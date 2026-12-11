@@ -17,11 +17,18 @@
 //! A position at or beyond the count is never read unguarded, so what it
 //! holds does not matter. `qed-sim` checks the rewrite back to back with the
 //! model on every model of the repository.
+//!
+//! **Quantifiers as loops** (`Rewrite::QuantifiersAsLoops`): `there is …`,
+//! `for each …` and `the sum of …` become [`Value::Loop`]s, functions with a
+//! bounded loop over the list, each stating the names its condition reads
+//! besides the element (`captured`): the event's arguments first, in their
+//! order, then the elements of enclosing loops, outermost first. The C
+//! printer writes each as a static function and calls it with those names.
 
 use std::collections::BTreeMap;
 
 use qed_model::ir::Model;
-use qed_model::procedure::{Branch, Operator, Procedures, Store, Value};
+use qed_model::procedure::{Branch, Fold, Operator, Procedures, Store, Value};
 use qed_model::target::{Rewrite, Target};
 
 use crate::CartridgeError;
@@ -61,6 +68,32 @@ pub fn procedures(
     for e in &target.emulations {
         match e.rewrite {
             Rewrite::UnrolledLists => p = unrolled(model, p)?,
+            Rewrite::QuantifiersAsLoops => {
+                for m in &mut p.machines {
+                    for procedure in &mut m.procedures {
+                        let names: Vec<String> =
+                            procedure.arguments.iter().map(|a| a.name.clone()).collect();
+                        let l = |v: &Value| loops(v, &names, &[]);
+                        for b in &mut procedure.branches {
+                            b.condition = b.condition.as_ref().map(l);
+                            b.afterwards = b.afterwards.as_ref().map(l);
+                            for w in &mut b.writes {
+                                w.value = l(&w.value);
+                            }
+                            for u in &mut b.updates {
+                                u.value = u.value.as_ref().map(l);
+                            }
+                            for c in &mut b.calls {
+                                c.arguments = c.arguments.iter().map(l).collect();
+                            }
+                            for st in &mut b.stores {
+                                st.when = st.when.as_ref().map(l);
+                                st.value = l(&st.value);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     Ok(p)
@@ -79,15 +112,105 @@ pub fn unrolled(model: &Model, mut p: Procedures) -> Result<Procedures, Cartridg
     Ok(p)
 }
 
-/// The target's rewrites applied to one value (a rule, a range check).
+/// The target's rewrites applied to one value with no names in scope (a
+/// rule).
 pub fn value(model: &Model, target: &Target, v: &Value) -> Value {
+    value_in(model, target, v, &[], &[])
+}
+
+/// The target's rewrites applied to one value read where `arguments` (an
+/// operation's or a query's parameters, in order) and `scope` (elements of
+/// enclosing loops, outermost first) are names.
+pub fn value_in(
+    model: &Model,
+    target: &Target,
+    v: &Value,
+    arguments: &[String],
+    scope: &[String],
+) -> Value {
     let mut v = v.clone();
     for e in &target.emulations {
         match e.rewrite {
             Rewrite::UnrolledLists => v = unroll(&capacities(model), &v),
+            Rewrite::QuantifiersAsLoops => v = loops(&v, arguments, scope),
         }
     }
     v
+}
+
+/// A value with its quantifiers and sums as loops. `arguments` are the
+/// names of the event's arguments, in order; `scope` the elements of the
+/// enclosing loops, outermost first.
+pub fn loops(v: &Value, arguments: &[String], scope: &[String]) -> Value {
+    let go = |x: &Value| Box::new(loops(x, arguments, scope));
+    match v {
+        Value::Total { list } => Value::Loop {
+            fold: Fold::Sum,
+            variable: None,
+            list: list.clone(),
+            condition: None,
+            captured: Vec::new(),
+        },
+        Value::Exists {
+            variable,
+            list,
+            condition,
+        }
+        | Value::ForAll {
+            variable,
+            list,
+            condition,
+        } => {
+            let reads = |n: &String| n != variable && crate::procedure::uses_name(condition, n);
+            let mut captured: Vec<String> = arguments
+                .iter()
+                .filter(|a| !scope.contains(a) && reads(a))
+                .cloned()
+                .collect();
+            captured.extend(scope.iter().filter(|n| reads(n)).cloned());
+            let mut inner = scope.to_vec();
+            inner.push(variable.clone());
+            Value::Loop {
+                fold: if matches!(v, Value::Exists { .. }) {
+                    Fold::Any
+                } else {
+                    Fold::Every
+                },
+                variable: Some(variable.clone()),
+                list: list.clone(),
+                condition: Some(Box::new(loops(condition, arguments, &inner))),
+                captured,
+            }
+        }
+        Value::Unary { operator, operand } => Value::Unary {
+            operator: operator.clone(),
+            operand: go(operand),
+        },
+        Value::Binary {
+            operator,
+            left,
+            right,
+        } => Value::Binary {
+            operator: operator.clone(),
+            left: go(left),
+            right: go(right),
+        },
+        Value::Length { text } => Value::Length { text: go(text) },
+        Value::Contains { text, part } => Value::Contains {
+            text: go(text),
+            part: go(part),
+        },
+        Value::Choice {
+            condition,
+            chosen,
+            other,
+        } => Value::Choice {
+            condition: go(condition),
+            chosen: go(chosen),
+            other: go(other),
+        },
+        other => other.clone(),
+    }
 }
 
 fn int(value: i64) -> Value {
@@ -335,4 +458,78 @@ fn branch(caps: &Capacities, b: &Branch) -> Result<Branch, CartridgeError> {
     }
     out.updates.clear();
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn name(n: &str) -> Box<Value> {
+        Box::new(Value::Name {
+            name: n.to_string(),
+        })
+    }
+
+    /// `there is an a of the as such that (for each b of the bs, b is at
+    /// most a plus limit)`: the inner loop reads the argument `limit`,
+    /// then the outer element `a`; the outer loop reads only `limit`.
+    #[test]
+    fn loops_capture_arguments_then_enclosing_elements() {
+        let inner = Value::ForAll {
+            variable: "b".into(),
+            list: "M.bs".into(),
+            condition: Box::new(Value::Binary {
+                operator: Operator::Le,
+                left: name("b"),
+                right: Box::new(Value::Binary {
+                    operator: Operator::Add,
+                    left: name("a"),
+                    right: name("limit"),
+                }),
+            }),
+        };
+        let outer = Value::Exists {
+            variable: "a".into(),
+            list: "M.as".into(),
+            condition: Box::new(inner),
+        };
+        let args = ["unused".to_string(), "limit".to_string()];
+        let Value::Loop {
+            fold,
+            captured,
+            condition: Some(c),
+            ..
+        } = loops(&outer, &args, &[])
+        else {
+            panic!("a loop")
+        };
+        assert_eq!(fold, Fold::Any);
+        assert_eq!(captured, ["limit"]);
+        let Value::Loop { fold, captured, .. } = *c else {
+            panic!("an inner loop")
+        };
+        assert_eq!(fold, Fold::Every);
+        assert_eq!(captured, ["limit", "a"]);
+        // An element that shadows an argument is captured as the element.
+        let shadow = Value::Exists {
+            variable: "x".into(),
+            list: "M.xs".into(),
+            condition: name("limit"),
+        };
+        let Value::Loop { captured, .. } = loops(&shadow, &args, &["limit".to_string()]) else {
+            panic!("a loop")
+        };
+        assert_eq!(captured, ["limit"]);
+        // A sum captures nothing.
+        let sum = loops(
+            &Value::Total {
+                list: "M.xs".into(),
+            },
+            &args,
+            &[],
+        );
+        assert!(
+            matches!(sum, Value::Loop { fold: Fold::Sum, ref captured, .. } if captured.is_empty())
+        );
+    }
 }

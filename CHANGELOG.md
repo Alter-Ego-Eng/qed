@@ -51,6 +51,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   proofs in CI.
 - Procedure metamodel: `Element`, `Choice` values and `Store`s (made by
   rewrites); transformation language: `nothing`.
+- A second rewrite, quantifiers as loops, chosen by the C target: sums and
+  quantifiers become `Loop` values stating the names each function takes;
+  the C printer only writes them (output unchanged byte for byte).
 - Queries (step 24): `Query NAME [for a CLASS] [with PARAMS]:` followed by
   `each Order such that …` (a finder of stored objects), `the [distinct] X
   of each Order` (a projection), or `each reading of the readings such that

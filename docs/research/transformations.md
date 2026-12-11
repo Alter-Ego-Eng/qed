@@ -143,6 +143,8 @@ steps.
   they need under `Emulated:`; the first, lists unrolled, lets the
   SystemVerilog target store bounded lists as registers and a count. It is
   written in Rust, because the transformation language has no positions or
-  arithmetic yet, and checked back to back by `qed-sim`.
+  arithmetic yet, and checked back to back by `qed-sim`. The second,
+  quantifiers as loops, moves C's helper functions out of the C printer:
+  the rewrite decides what each loop takes, the printer only spells it.
 - **21e.** Traces as one model; gates for the bounded view and procedures;
   a Lean refinement proof of the transformation.

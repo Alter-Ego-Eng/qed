@@ -54,3 +54,7 @@ Refused:
     > needs storage for links between objects; not supported on C targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on C targets yet
+
+Emulated:
+  - quantifiers as loops
+    > C has no quantifiers or sums over arrays: each becomes a static function with one bounded loop over the list, called with the object and the names its condition reads, and identical ones are written once

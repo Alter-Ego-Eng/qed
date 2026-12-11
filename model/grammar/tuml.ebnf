@@ -212,7 +212,8 @@ construct    = "an" "integer" "without" "a" "range" | "a" "range" "wider" "than"
              | "several" "values" | "a" "list" "without" "a" "maximum" | "an" "association"
              | "a" "class" "hierarchy" | "a" "call" "to" "an" "operation" ;
 emulated     = "Emulated" ":" emulation { emulation } ;
-emulation    = "-" "lists" "unrolled" description ;   (* step 21d: a rewrite the target needs *)
+emulation    = "-" ( "lists" "unrolled" | "quantifiers" "as" "loops" ) description ;
+                                                    (* step 21d: a rewrite the target needs *)
 status       = "-" outcome ":" STRING description ;
 outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed"
              | "refused" | "rule" "broken" ;

@@ -67,7 +67,8 @@
     "Rewrite": {
       "description": "A rewrite between procedures that emulates what the target language\nlacks (step 21d).",
       "enum": [
-        "UnrolledLists"
+        "UnrolledLists",
+        "QuantifiersAsLoops"
       ],
       "type": "string"
     },

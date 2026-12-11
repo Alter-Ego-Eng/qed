@@ -50,6 +50,7 @@ pub enum Outcome {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Rewrite {
     UnrolledLists,
+    QuantifiersAsLoops,
 }
 
 /// The conventions of one target language.

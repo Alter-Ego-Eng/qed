@@ -44,8 +44,9 @@ use qed_cartridge_api::bounded::{
     self, INT32_MAX, INT32_MIN, Kind, unsupported, uses_param, words as tuml_words, words_num,
 };
 use qed_cartridge_api::procedure::{
-    self, Invocation, Machine, Operator, Procedure, Value, lower, uses_name,
+    self, Fold, Invocation, Machine, Operator, Procedure, Value, lower,
 };
+use qed_cartridge_api::rewrite;
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
@@ -816,7 +817,10 @@ impl<'a> Gen<'a> {
                 self.scalar_c_type(other),
             ),
         };
-        let condition = q.condition.as_ref().map(lower);
+        let condition = q
+            .condition
+            .as_ref()
+            .map(|e| self.rewritten(&q.params, std::slice::from_ref(&var), &lower(e)));
         let test = match &condition {
             Some(v) => {
                 self.scope
@@ -1113,7 +1117,8 @@ impl<'a> Gen<'a> {
             }
         }
         for inv in &c.class.invariants {
-            let (text, ty, _) = self.expr(c, &[], &inv.id, &lower(&inv.expr), "self->")?;
+            let v = rewrite::value(self.model, targets::c(), &lower(&inv.expr));
+            let (text, ty, _) = self.expr(c, &[], &inv.id, &v, "self->")?;
             if ty != CTy::Bool {
                 return Err(unsupported(&inv.id, "a rule is a true/false condition"));
             }
@@ -1576,7 +1581,8 @@ impl<'a> Gen<'a> {
             let stmt = match &case.result {
                 None => "gives = false;".to_string(),
                 Some(v) => {
-                    let (t, ty, _) = self.expr(&scope, params, element, &lower(v), "")?;
+                    let v = self.rewritten(params, &[], &lower(v));
+                    let (t, ty, _) = self.expr(&scope, params, element, &v, "")?;
                     if ty != cty(&b.result) {
                         return Err(unsupported(element, "a case gives a value of another type"));
                     }
@@ -1585,7 +1591,8 @@ impl<'a> Gen<'a> {
             };
             match &case.condition {
                 Some(g) => {
-                    let (gt, _, _) = self.expr(&scope, params, element, &lower(g), "")?;
+                    let g = self.rewritten(params, &[], &lower(g));
+                    let (gt, _, _) = self.expr(&scope, params, element, &g, "")?;
                     let open = if i == 0 { "if" } else { "} else if" };
                     s.push_str(&format!("    {open} ({gt}) {{\n        {stmt}\n"));
                 }
@@ -1759,6 +1766,13 @@ impl<'a> Gen<'a> {
     /// Add a static function, once: `text` writes its name as `{NAME}`. A
     /// function identical to one already written is not written again; the
     /// name to call is returned.
+    /// A value of the model with the C target's rewrites applied
+    /// (`model/targets/c.tuml`), read where `params` and `scope` are names.
+    fn rewritten(&self, params: &[Parameter], scope: &[String], v: &Value) -> Value {
+        let names: Vec<String> = params.iter().map(|p| p.name.clone()).collect();
+        rewrite::value_in(self.model, targets::c(), v, &names, scope)
+    }
+
     fn helper(&self, name: &str, text: String) -> String {
         let mut helpers = self.helpers.borrow_mut();
         if let Some((n, _)) = helpers
@@ -1893,7 +1907,17 @@ impl<'a> Gen<'a> {
                 let f = list_field(c, element, list)?;
                 (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
             }
-            Value::Total { list } => {
+            Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. } => {
+                return Err(unsupported(
+                    element,
+                    "a list read without a loop (`model/targets/c.tuml` writes quantifiers as loops)",
+                ));
+            }
+            Value::Loop {
+                fold: Fold::Sum,
+                list,
+                ..
+            } => {
                 let f = list_field(c, element, list)?;
                 let (n, count_type) = f.capacity.unwrap();
                 let name = format!("{}_{}_sum", c.prefix, f.ident);
@@ -1924,17 +1948,17 @@ impl<'a> Gen<'a> {
             Value::Element { .. } | Value::Choice { .. } => {
                 return Err(unsupported(element, "lists are not unrolled on C targets"));
             }
-            Value::Exists {
-                variable: var,
+            Value::Loop {
+                fold,
+                variable,
                 list,
-                condition: body,
-            }
-            | Value::ForAll {
-                variable: var,
-                list,
-                condition: body,
+                condition,
+                captured,
             } => {
-                let exists = matches!(e, Value::Exists { .. });
+                let (Some(var), Some(body)) = (variable, condition) else {
+                    return Err(unsupported(element, "a loop without its condition"));
+                };
+                let exists = *fold == Fold::Any;
                 let f = list_field(c, element, list)?;
                 let (n, count_type) = f.capacity.unwrap();
                 let name = format!(
@@ -1948,21 +1972,22 @@ impl<'a> Gen<'a> {
                         .count()
                         + 1
                 );
-                // What the condition reads besides the object: event
-                // parameters and the elements of enclosing quantifiers.
+                // What the condition reads besides the object, as the
+                // rewrite states it: event parameters, then the elements of
+                // enclosing loops.
                 let mut args = Vec::new();
                 let mut decls = vec![format!("const {}_t *self", c.prefix)];
-                for p in params {
-                    let shadowed = self.scope.borrow().iter().any(|(v, _, _)| *v == p.name);
-                    if !shadowed && p.name != *var && uses_name(body, &p.name) {
-                        args.push(self.param_ident(p));
-                        decls.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
-                    }
-                }
-                for (v, local, ty) in self.scope.borrow().iter() {
-                    if v != var && uses_name(body, v) {
+                for n in captured {
+                    let scope = self.scope.borrow();
+                    if let Some((_, local, ty)) = scope.iter().rev().find(|(v, _, _)| v == n) {
                         args.push(local.clone());
                         decls.push(format!("{} {local}", self.scalar_c_type(ty)));
+                    } else {
+                        let p = params.iter().find(|p| p.name == *n).ok_or_else(|| {
+                            unsupported(element, format!("unknown parameter {n}"))
+                        })?;
+                        args.push(self.param_ident(p));
+                        decls.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
                     }
                 }
                 let mut local = c_ident(&snake(var));
