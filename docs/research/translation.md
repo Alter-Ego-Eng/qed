@@ -122,6 +122,11 @@ ports, and the report lists it.
 
 ## Steps
 
+The transformation layer comes first ([step 21](transformations.md)): lifting,
+rewrites and generation are transformations between validated metamodels, so
+translation is that chain run from code back to the model and forward again.
+
+
 - **20a.** Behaviour lift of hand-written embedded C: the `switch`-on-state
   idiom, attributes from struct fields, ranges from C types as assumptions.
   Then `qed conform` on foreign C through a mapping (events to functions,

@@ -32,6 +32,10 @@ are committed** (copyright and repository size): keep local copies under any
   model, gated, generated in another language, with conformance on both
   sides; language models, assumptions, and where translation choices
   (splits, idioms, emulations) are recorded (2026-12-11).
+- [Model transformations and validation](transformations.md): every step
+  between metamodels a validated transformation, a procedure metamodel
+  shared by the fixed-size cartridges, rewrites for idioms and emulations,
+  printers that only print (2026-12-11).
 
 ## Standards and languages
 
