@@ -50,3 +50,4 @@ HELP_NEEDED.md
 .qed-pinned/
 .claude/settings.local.json
 /.swe/
+__pycache__/

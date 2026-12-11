@@ -107,7 +107,7 @@ pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     };
     let _ = write!(
         s,
-        "    print(\" \".join(out))\n\n\no = None\nfor line in sys.stdin:\n    ws = line.split()\n    if not ws:\n        continue\n    w = ws[0]\n    a = [int(x) for x in ws[1:] if x != \"|\"]\n    if w == \"init\":\n        o = m.{}()\n        show({}, o)\n",
+        "    print(\" \".join(out))\n\n\n# Parameters of __init__ only set fields outside the model: None.\ndef make(cls):\n    import inspect\n    ps = inspect.signature(cls.__init__).parameters.values()\n    need = [p for p in list(ps)[1:] if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]\n    return cls(*[None] * len(need))\n\n\no = None\nfor line in sys.stdin:\n    ws = line.split()\n    if not ws:\n        continue\n    w = ws[0]\n    a = [int(x) for x in ws[1:] if x != \"|\"]\n    if w == \"init\":\n        o = make(m.{})\n        show({}, o)\n",
         ident(&b.structure)?,
         if b.results == Results::Truth {
             "\"ok\""
@@ -156,7 +156,10 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result
         let python = std::env::var("QED_PYTHON").unwrap_or_else(|_| "python3".into());
         // One process for every test: the script reads them all.
         let mut cmd = Command::new(python);
-        cmd.arg("-I").arg(&script).arg(dir.join(&b.source));
+        cmd.arg("-I")
+            .arg("-B")
+            .arg(&script)
+            .arg(dir.join(&b.source));
         first_difference_of(cmd, &t.cases)
     })();
     let _ = std::fs::remove_dir_all(&work);

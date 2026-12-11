@@ -192,3 +192,17 @@ translation is that chain run from code back to the model and forward again.
   sources too.
 - **20e.** A benchmark on open-source state-machine code: the share lifted,
   the assumptions, and conformance of source and target.
+  First round 2026-12-11 ([results](../benchmarks/translate.md)). Found
+  while tuning on the development split: the first lifter refused every
+  file. The reasons were rarely the state machine. They were the code
+  around it: other classes and structures, decorated classes, `async`
+  methods, string literals, pointer fields, `__init__` parameters, helper
+  methods. Making those stay outside the model, listed with their reason,
+  is the main change. Setting aside an event function the lifter cannot
+  read is a choice: the model then describes the object under its other
+  events, which conformance checks, and the report says what is left out.
+  The gate keeps this honest: when the event that moves the object along
+  is set aside, the states it alone reaches are unreachable, and
+  `SM.Reachable` refuses the model. A third of the corpus were copies of
+  the same files in forks (one Python file 128 times), so the corpus keeps
+  one copy per content.

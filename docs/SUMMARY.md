@@ -47,6 +47,7 @@
   - [Speed](benchmarks/speed.md)
   - [Resources of the generated code](benchmarks/resources.md)
   - [SWE-bench and Multi-SWE-bench: the deterministic ceiling](benchmarks/swe-ceiling.md)
+  - [Translation of open-source state-machine code](benchmarks/translate.md)
   - [VerilogEval census](benchmarks/verilog-eval.md)
 - [Review study: protocol](study/protocol.md)
 - [Research and references](research/README.md)

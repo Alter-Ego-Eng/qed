@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- `qed conform` on embedded C names the object after its class, not the
+  model (a model whose class has another name did not compile).
+- `qed translate` on a C file without a header no longer links the source
+  twice; conformance on Python writes no bytecode next to the source.
 - When several fixes repair a line of a model, the one after which the
   line's names also resolve is applied (`set the level to oNrmal`: `Normal`,
   not `insert "the"`); a lowercase word after `each` is offered the class it
@@ -37,6 +41,24 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- A translation benchmark on open-source code (step 20e,
+  `docs/benchmarks/translate.md`): a corpus of C and Python files in the
+  state idiom chosen by GitHub code search and a syntactic filter, pinned
+  to commits, one copy per content, split by hash into development and
+  held-out parts (`bench/translate/corpus.json`, `scripts/translate-corpus.py`;
+  the code is never committed), and a runner that sorts the outcomes and
+  the reasons for refusal (`scripts/translate-bench.py`).
+- `qed translate --lift-only` stops after the gate and runs nothing from
+  the source.
+- `A Light has no attributes.`: a class known by its states alone.
+- `qed translate` keeps what it cannot read outside the model and lists it
+  in the report, instead of refusing the file: other structures and
+  classes, fields that are not plain values or of a type not lifted,
+  Python fields set from `__init__`'s parameters or calls, class attributes
+  that are not constants, and event functions it cannot read (set aside;
+  the model describes the object under its other events). A C object
+  without a starting function starts zeroed, in the state of value 0 (an
+  assumption). Event results follow most event functions.
 - Python to Rust (step 20d): `qed translate SOURCE.py` lifts a Python class
   in the state idiom into a model and a binding, with types and ranges
   proposed from evidence (annotations, the values given and compared,

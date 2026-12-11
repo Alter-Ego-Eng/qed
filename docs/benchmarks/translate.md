@@ -1,0 +1,109 @@
+# Translation of open-source state-machine code
+
+First round 2026-12-11 (roadmap step 20e). The question: how much
+hand-written code that keeps a state machine can `qed translate` lift into
+a model that passes the gate? Raw results: `results/translate-dev.json`
+and `results/translate-test.json`. To rerun:
+`scripts/translate-bench.py --split dev|test OUT.json --lift-only`.
+
+## Protocol
+
+- **Corpus** (`bench/translate/corpus.json`, made by
+  `scripts/translate-corpus.py`): GitHub code search with three Python and
+  two C queries, first three pages each. A syntactic filter that knows
+  nothing of the lifter then keeps a file only if it has the idiom:
+  - Python: an `Enum` class and `self.X = ThatEnum.MEMBER`;
+  - C: an `enum` and a `switch` on a field reached through a pointer.
+
+  Files over 64 KiB and test files are left out, and each repository gives
+  one file. Files are pinned to the commit the search names, with their
+  SHA-256. The code itself is never committed: the runner fetches it into
+  the git-ignored `downloads/`.
+- **Copies:** 238 of the 595 files found were copies of other files, in
+  forks and vendored libraries (one Python file 128 times), so the corpus
+  keeps one copy per content: 357 files.
+- **Splits:** a file goes to the development split when the SHA-256 of
+  `repository/path` ends in 0, 1 or 2, and to the held-out split otherwise.
+  The lifter was tuned on the development split only. The held-out split
+  was measured once, with the rules frozen.
+- **Mode:** `--lift-only`. The runner lifts each file and runs the gate. It
+  does not run the derived tests, because that would execute the
+  downloaded code (import the Python; compile and run the C). That needs a
+  disposable sandbox, such as an ephemeral CI runner, and has not been run
+  yet.
+- **Outcomes:** *refused* (the lifter gives a reason, sorted into
+  categories by the runner), *gate* (lifted, then refused by the gate),
+  *gated* (lifted and passes the gate).
+
+## Results
+
+| Split | Files | Passes the gate | Lifted, refused by the gate | Refused by the lifter |
+| --- | --- | --- | --- | --- |
+| Development, C | 32 | 0 | 0 | 32 |
+| Development, Python | 60 | 0 | 1 | 59 |
+| Held-out, C | 111 | 0 | 0 | 111 |
+| Held-out, Python | 154 | 1 (0.6%) | 5 | 148 |
+
+Before tuning, the lifter refused all 126 development files of the first
+corpus (before duplicates were removed).
+
+Reasons for refusal on the held-out split:
+
+| Reason | C | Python |
+| --- | --- | --- |
+| No object in the idiom (no enumeration-typed field; no event function; no class setting an `Enum` member in `__init__`) | 52 | 32 |
+| A call in an event | 3 | 30 |
+| Local variable | – | 15 |
+| Collections, indexing, attributes of values | – | 12 |
+| Parameter forms (defaults, `*args`) | – | 11 |
+| Loop, `try` or another statement | – | 9 |
+| Reserved word of the model language in a name | 1 | 8 |
+| Field set outside `__init__` | – | 6 |
+| Syntax not read (e.g. `1e`, `0f`, `0b0101`) | 15 | 5 |
+| Other | 38 | 14 |
+| Text, `None`, floating point, unnamed state | 2 | 6 |
+
+The six Python files that lift:
+
+| Repository | States | Transitions | Events | Attributes | Gate |
+| --- | --- | --- | --- | --- | --- |
+| datawhalechina/hello-robot | 3 | 4 | 4 | 0 | passes |
+| Chrislai502/the_amazing_connections | 5 | 5 | 1 | 3 | `SM.Reachable` |
+| ITSC-Group/autosca-tool | 6 | 6 | 1 | 2 | `SM.Reachable`, `R.EffectRange` |
+| MasWag/FalCAuN | 4 | 4 | 3 | 0 | `SM.Reachable` |
+| fativilla/Mascota | 4 | 4 | 1 | 5 | `SM.Reachable` |
+| rullerzhou-afk/memoria-chat | 6 | 6 | 1 | 0 | `SM.Reachable` |
+
+## Findings
+
+- **The code around the state machine, not the machine itself, was the
+  first obstacle.** The first lifter refused every development file. The
+  reasons were other classes and structures, decorated classes, `async`
+  methods, string literals, pointer fields, `__init__` parameters and
+  helper methods. Now they stay outside the model and the report lists
+  them.
+- **Setting events aside meets the gate.** When an event function cannot
+  be read, the model describes the object under its other events. In five
+  of the six lifted files, the event that moves the object along is the one
+  set aside, so most states are unreachable and the gate refuses the model
+  (`SM.Reachable`). The gate turns an incomplete lift into a refusal, not a
+  wrong model.
+- **The idiom is narrower than the search.** In 49 held-out C files the
+  lifter sees no structure with a field of an enumeration type. In a
+  sample of five, the state field was an `int`, or the structure was
+  declared in a header outside the file's folder, which the runner does
+  not fetch. Other files switch on the state of an object passed second,
+  or inside a loop. Python state machines often
+  dispatch through dictionaries, call helpers or log in every event.
+- **Reserved words** of the model language (`to`, `is`, `for`, `on`) turn
+  up in 9 held-out names. Renaming in the lift, with the choice recorded,
+  would remove this category.
+
+## Next
+
+- Run the derived tests (conformance of the source and of the generated C
+  and Rust) on the files that pass the gate, in a disposable sandbox.
+- Grow the idiom along the largest categories, tuned on the development
+  split only: calls with no effect on the object (logging), local
+  variables, state fields typed `int` with named constants, reserved words
+  renamed.

@@ -1163,6 +1163,18 @@ impl<'t> Parser<'t> {
             return self.defined_in_code(CodeDeclKind::Type, name.text, false, name.pos);
         }
         if self.eat_word("has") {
+            // `A Light has no attributes.`: a thing known by its state alone.
+            if self.eat_word("no") {
+                self.word("attributes")?;
+                self.punct(Tok::Period)?;
+                return Ok(Decl::Class {
+                    name,
+                    is_abstract: false,
+                    superclass: None,
+                    attrs: Vec::new(),
+                    description: self.description(),
+                });
+            }
             self.punct(Tok::Colon)?;
             let description = self.description();
             let attrs = self.attributes()?;

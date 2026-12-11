@@ -180,9 +180,46 @@ Joining ranges is always sound. If every assignment that reaches a state
 belongs to one attribute, that attribute and the field hold the same value
 there.
 
+## Outside the model
+
+Real files hold more than a state machine. What the lifter does not read
+stays outside the model, and the report lists each item with its line and
+the reason, under *Outside the model*:
+
+- other structures, classes and functions, and fields of the object that
+  are not plain values (pointers, arrays, nested types) or whose type is
+  not lifted (`size_t`, `float`);
+- in Python, what `__init__` sets to something other than a constant (a
+  parameter of `__init__`, a call), what it sets under a condition, other
+  statements of `__init__`, class attributes that are not constants, and
+  methods whose names start with `_` or that are decorated;
+- **event functions the lifter cannot read** (a loop, a `try`, a call in
+  the body): they are set aside, and the model describes the object under
+  its other events. Conformance drives those events only. A set-aside event
+  may still change the state in the code, so the model is a view of the
+  object, not all of it; the report says which events it leaves out. When
+  most event functions return `bool` and some return nothing (or the other
+  way round), the minority is set aside, as one binding shows every outcome
+  alike.
+
+An event that reads or sets a field outside the model is set aside, with
+that field's reason. The parameters of `__init__` are passed `None` when
+conformance runs the Python. A C object without a starting function starts
+zeroed, as static storage does: in the state whose constant is 0. This is
+an assumption in the report.
+
+If nothing is left, the file is refused: when no event remains, the reason
+the first one was set aside is the refusal. An object known by its states
+alone, with no other field lifted, gives a class that `has no attributes`.
+
+`qed translate --lift-only` stops after the gate. It runs nothing from the
+source, which suits code you have not read (the [translation
+benchmark](../benchmarks/translate.md) uses it outside a sandbox).
+
 ## Refusals
 
-What the lifter does not read is refused, with its file and line:
+What the lifter does not read in the object's own code is refused, with its
+file and line:
 
 - loops, `goto`, calls, local variables;
 - division and bit operators;
@@ -301,6 +338,6 @@ State machine Behaviour for a CoffeeMachine:
 - Names made of words the model language reserves (`on`, `add`, `set`,
   `clear`, ...) are refused: `power_on` must be renamed.
 - Python: no loops, calls, local variables, text, floats, `None` or
-  collections in events; no parameters for `__init__`; the generated Rust
+  collections in events (such events are set aside); the generated Rust
   is driven back to back without lists, queries or operations of the
   integrator.

@@ -600,6 +600,13 @@ fn common_rules() -> Vec<(&'static str, G)> {
             alt(vec![
                 seq(vec![lit("has"), lit(":"), d(), r("attributes")]),
                 seq(vec![
+                    lit("has"),
+                    lit("no"),
+                    lit("attributes"),
+                    lit("."),
+                    d(),
+                ]),
+                seq(vec![
                     lit("is"),
                     r("kind"),
                     alt(vec![

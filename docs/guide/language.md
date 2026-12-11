@@ -280,6 +280,21 @@ State machine Lifecycle for an Order:
   - on cancel, Draft becomes Cancelled
 ```
 
+A thing known by its states alone has no attributes, and says so:
+
+```tuml
+Model Crossing, version 1.
+
+A Light has no attributes.
+> Its colour is its state.
+
+State machine Behaviour for a Light:
+  - states: Red (initial), Green, Amber
+  - on next, Red becomes Green
+  - on next, Green becomes Amber
+  - on next, Amber becomes Red
+```
+
 A transition is: `on <event> [with <parameter> (<type> [from MIN to MAX]) and …],
 <Source> becomes <Target> [if <condition>] [, then set the <attribute> to <value>
 and …]`. Exactly one state is `(initial)`. Lists also take `add <value> to the

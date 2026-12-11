@@ -1,0 +1,2736 @@
+{
+  "corpus_selected": "2026-12-11",
+  "files": [
+    {
+      "category": "other",
+      "commit": "ab913272089e707c36f2e9e0e9554c7508438250",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/linux_dev/drivers/nvme/host/multipath.c",
+      "reason": "nvme_mpath_unfreeze: an assignment to struct: only fields of the object (subsys->\u2026) are lifted",
+      "repository": "ASTERISC-Release/HitchHiker",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "086cfc988ad83635e3082a01f5e3c3f14bb35ff0",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Process.c",
+      "reason": "no function starts an object (one taking a ProcessList * whose name ends in init), and no state constant is 0 for an object that starts zeroed",
+      "repository": "AndyA/htop-osx",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "989e2da47c60b97d5a28c59bde7bbb37c6cf5d1f",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-5.15.125/drivers/comedi/drivers/amplc_pci224.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "BugJLU/NVLog",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "5b829bf73b02b517ecc93309763161d1d3750969",
+      "language": "c",
+      "outcome": "refused",
+      "path": "core/usb/msd.c",
+      "reason": "no event function: no function other than the starting one takes a usb_timer_info_t * first and switches on its mode",
+      "repository": "CE-Programming/CEmu",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "31f1a2667786e386edcbdeb3c665f4109e34dd3a",
+      "language": "c",
+      "outcome": "refused",
+      "path": "FlightControl/components/btstack/src/btstack_crypto.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "CherryWookie/ESP32-Drone",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "7f37a7fbf4ad59907034715e3d967b9177de1cd4",
+      "language": "c",
+      "outcome": "refused",
+      "path": "lichee/linux-4.9/drivers/media/platform/sti/bdisp/bdisp-v4l2.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "CrealityTech/sonic_pad_os",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "154a7889edde327faa182a0bab483ccf96b5da98",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd/sd.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "Distrotech/qemu",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "6f62c10a66697e02449e80aeedd2ee6f8b65dc91",
+      "language": "c",
+      "outcome": "refused",
+      "path": "HEAPO_ARM_3.15/linux-xlnx/drivers/input/touchscreen/da9034-ts.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "ESOS-Lab/HEAPO",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "6d1342e3a80a0077ba8bdefb04879984cea26cd6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-6.18.40/drivers/net/phy/phy.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "Fireblossom/wd-mch-kernel",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "436481b044b6ae080494e33022e041e9dba9ebb3",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/backends/meta-monitor-config-migration.c",
+      "reason": "no event function: no function other than the starting one takes a ConfigParser * first and switches on its state",
+      "repository": "FuriLabs/mutter",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "d6087ae5e0c1de2555f64d792c144d49bd816920",
+      "language": "c",
+      "outcome": "refused",
+      "path": "socket/http.c",
+      "reason": "no event function: no function other than the starting one takes a HttpPriv * first and switches on its state",
+      "repository": "GanymedeNil/libnice",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "a4a70fd38015c014738e35e65e6aaaaf612a90e6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd/sd.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "GlacierW/MBA",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "c6784c7048e9df9176e1b52212fc01ef8467a302",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Kernel_SOC/net/ipv6/netfilter/ip6t_SYNPROXY.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "HashSource/bitmaintech",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "8640f570088a138506d0f9ab196016a9584ec881",
+      "language": "c",
+      "outcome": "refused",
+      "path": "kernel/linux-5.17.8/drivers/i2c/busses/i2c-synquacer.c",
+      "reason": "synquacer_i2c_hw_init: an assignment to unsigned: only fields of the object (i2c->\u2026) are lifted",
+      "repository": "JonghyeokPark/ZNS",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "5cc5d8335660448d4f8f83fde771fbe2e85194f3",
+      "language": "c",
+      "outcome": "refused",
+      "path": "liteos_to_baiducloud/liteos_baiducloud_\u667a\u6167\u6d88\u9632\u793a\u8303\u5e94\u7528/lwip/core/src/netif/ppp/ppp.c",
+      "reason": "pppFreeCurrentInputPacket: an assignment to pbuf_free: only fields of the object (pcrx->\u2026) are lifted",
+      "repository": "LiteOS/LiteOS_Connect_to_3rd_Cloud",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "a8986591557b6e680550d3c23970284d3b38ff8f",
+      "language": "c",
+      "outcome": "refused",
+      "path": "AI2.C",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "Lobotomy-Software/SlaveDriver-Engine",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "b1b5504c1d25fa563121459a893692002229b930",
+      "language": "c",
+      "outcome": "refused",
+      "path": "net/sched/sch_netem.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "MarekBykowski/tdx-linux",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "fe2610ab5cdb6793939fd1408e807c2736cad49c",
+      "language": "c",
+      "outcome": "refused",
+      "path": "avtp/crf.c",
+      "reason": "expected `;`",
+      "repository": "NXP/GenAVB_TSN",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "f50002a9a10b8f895bd02f5d5c09179a09a2efaf",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/ictree.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "NikitaIvanovV/ictree",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "9c636390042d96cffeaace34334a681e74cf2d67",
+      "language": "c",
+      "outcome": "refused",
+      "path": "release/src-qca-ipq806x/uboot_v2016.01/drivers/mtd/nand/pxa3xx_nand.c",
+      "reason": "pxa_ecc_init: an assignment to ecc: only fields of the object (info->\u2026) are lifted",
+      "repository": "SWRT-dev/rtax89x",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "1ab8ae28947169a25fa934824af56c23c7a3e920",
+      "language": "c",
+      "outcome": "refused",
+      "path": "btree/trx.c",
+      "reason": "no event function: no function other than the starting one takes a struct trxstructure * first and switches on its state",
+      "repository": "SanDisk-Open-Source/zetascale",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "5828a9c73815ad7e043428e7e56dc0715aaa60a1",
+      "language": "c",
+      "outcome": "refused",
+      "path": "xen-4.6.0/stubdom/lwip-x86_32/src/core/tcp.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "StanPlatinum/VMI-as-a-Service",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "e4e40509b0b800ca9b9246b6b604f73b40a3b12f",
+      "language": "c",
+      "outcome": "refused",
+      "path": "components/net/at/at_socket/at_socket.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "Suqier/RT-Hypervisor",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "1c9b441da90fe179451abab9aa8a4b926912d518",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd.c",
+      "reason": "no function starts an object (one taking a VMStateField * whose name ends in init), and no state constant is 0 for an object that starts zeroed",
+      "repository": "TritonDataCenter/illumos-kvm-cmd",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "84ebebd481a82989e15e17a9e27509112252a335",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Myers/cdf.c",
+      "reason": "the number 1e is not read",
+      "repository": "VGP/vgp-tools",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "d4f1a29ebcb397f4a17078b7d9b90c37e6c5c756",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-4.4.15/drivers/input/touchscreen/da9034-ts.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "Van4tone/linux_kernel4.4.15",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "be60999a105cf03d7e45504f4d576fbb3c2e5d1e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/alock.c",
+      "reason": "no event function: no function other than the starting one takes a struct alock * first and switches on its state",
+      "repository": "WithSecureOpenSource/async",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "ebb50f6707804acfe823110aeecfab8cfb0c5907",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/jsonop.c",
+      "reason": "no event function: no function other than the starting one takes a struct jsonop * first and switches on its state",
+      "repository": "WithSecureOpenSource/asynchttp",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "cef18c16dd95f5b4090393ec366cca2b141ab2a0",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/charstr_recompose.c",
+      "reason": "recomposer_feed: a call to charstr_unicode_canonical_combining_class: calls are left outside the model (ports) and not lifted yet",
+      "repository": "WithSecureOpenSource/fsdyn",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2310939e2002117cd2b223c6d4f997e537142b78",
+      "language": "c",
+      "outcome": "refused",
+      "path": "sar.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "a5a5aa555oo/rtw89",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "27363b849ed24961200ca0e61dd313b738f32976",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Projects/B-WL5M-SUBG1/Applications/LoRaWAN/LoRaWAN_End_Node/LoRaWAN/App/lora_app.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "actility/nucleo-stm32wl55-fuotav2",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "e80acaa5c324889416a5727ad9929d5b2f8bccb6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/cparser.c",
+      "reason": "no event function: no function other than the starting one takes a ParserObj * first and switches on its state",
+      "repository": "alan-turing-institute/CleverCSV",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "030e1c3eaa00a9432a3437634cf16d0f3bf070ec",
+      "language": "c",
+      "outcome": "refused",
+      "path": "lenovo_tab_3_x50f_osc_201509/kernel/drivers/net/plip/plip.c",
+      "reason": "no event function: no function other than the starting one takes a struct plip_local * first and switches on its state",
+      "repository": "alexzeitgeist/YT2",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "d300854b1ccd036e0d7c58d789f4ab8d372263e6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/tc58128.c",
+      "reason": "no function starts an object (one taking a VMStateField * whose name ends in init), and no state constant is 0 for an object that starts zeroed",
+      "repository": "aliguori/qemu",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "9ff52ee5d7764984e21fe40a381b41ecd2d63548",
+      "language": "c",
+      "outcome": "refused",
+      "path": "seq.c",
+      "reason": "seq_init: an assignment to memset: only fields of the object (seq->\u2026) are lifted",
+      "repository": "amouiche/atest",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "3ff6a4c7e53a4c74ff06d46bfc3f1543008d9dc6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd/sd.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "asias/qemu",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "1f66bb8d4aeff4600342fc258e0b0bb5a42260a8",
+      "language": "c",
+      "outcome": "refused",
+      "path": "pri.c",
+      "reason": "pri_old_message: an assignment to char: only fields of the object (ctrl->\u2026) are lifted",
+      "repository": "asterisk/libpri",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "568377e40a7f257763c3e8fcc49bf46e2a3b237a",
+      "language": "c",
+      "outcome": "refused",
+      "path": "LinuxSDK-v2.5/LinuxSDK/kernel/linux-4.9/arch/s390/kernel/perf_cpum_cf.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "banxianer12/SDK",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "e4f817779de7bd3f464f9c01e132365653116710",
+      "language": "c",
+      "outcome": "refused",
+      "path": "applications/nrf_desktop/src/modules/ble_latency.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "bioman-3d/nrf5340_sample",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "c8209f928e85ac8d289696e03b220142b059b19b",
+      "language": "c",
+      "outcome": "refused",
+      "path": "bgp.c",
+      "reason": "expected `;`",
+      "repository": "bodea/l2tpns",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "1c53dd7daadee220b24151e332530c3a8c178b87",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-xlnx-xilinx-v2022.1/drivers/char/ipmi/ipmi_kcs_sm.c",
+      "reason": "read_status: expected `;`",
+      "repository": "bxinquan/zynqmp_cam_isp_demo_linux",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "8a1537e34fb50179206767bd570446532ff2c683",
+      "language": "c",
+      "outcome": "refused",
+      "path": "vty.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "chentschel/opencli",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "7c0df572eae6768aabfe712559bb4f499eaa9db0",
+      "language": "c",
+      "outcome": "refused",
+      "path": "vt.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "clainstone/cbirds",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "94a77564810ca31968c077ec41832fc71d8a23d4",
+      "language": "c",
+      "outcome": "refused",
+      "path": "kernel/linux-4.14.36/fs/userfaultfd.c",
+      "reason": "userfaultfd_ctx_get: a call to atomic_inc_not_zero: calls are left outside the model (ports) and not lifted yet",
+      "repository": "claudioscordino/rpi3-xenomai",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "c37f167e037fe1c65a27aaacf50a2165f127e5ff",
+      "language": "c",
+      "outcome": "refused",
+      "path": "db.c",
+      "reason": "no event function: no function other than the starting one takes a client_t * first and switches on its state",
+      "repository": "creationix/bench-suite",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "d1e746d2cd1181e5270aea928e4b38cdc34e0231",
+      "language": "c",
+      "outcome": "refused",
+      "path": "lb.c",
+      "reason": "the number 18446744069414584320ULL is not read",
+      "repository": "dorkamotorka/xdp-nat-lc-lb",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "25660a7c93bdcb855c97f7131077fbaf39f6967e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "port/edf.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "echoline/9emmc",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "06b57ea90c19a7fd0a29575f69d4a3e2c5a96cc4",
+      "language": "c",
+      "outcome": "refused",
+      "path": "sar.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "emtee40/rtw89-android",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "5f9e832c137075045d15cd6899ab0505cfb2ca4b",
+      "language": "c",
+      "outcome": "refused",
+      "path": "drivers/media/platform/marvell-ccic/mcam-core.c",
+      "reason": "mcam_cam_init: an assignment to int: only fields of the object (cam->\u2026) are lifted",
+      "repository": "erofs/atc19-erofs",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "e5cc02275155ddfa8a3d087a8094a865b5d07b17",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hid_host.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "esp32beans/ESP32_USB_Host_HID",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "e8332995e9786eb50a329ec665bcaefaa369f90b",
+      "language": "c",
+      "outcome": "refused",
+      "path": "lkl/drivers/mmc/host/jz4740_mmc.c",
+      "reason": "jz4740_mmc_write_irq_mask: a call to writel: calls are left outside the model (ports) and not lifted yet",
+      "repository": "file-citas/via",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "38aea177d93556aada7c4c7aa530f0050715e293",
+      "language": "c",
+      "outcome": "refused",
+      "path": "ui/console.c",
+      "reason": "no event function: no function other than the starting one takes a struct QemuConsole * first and switches on its console_type",
+      "repository": "flexiant/qemu",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "367c797b2950ee0ba6ceca6c2a3b219ce580f7d9",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd/sd.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "frederic/qemu-exynos-bootrom",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "4aa10dc4c217b3f060d35c88fb68f73c54a028a0",
+      "language": "c",
+      "outcome": "refused",
+      "path": "main.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "freebsd/virtual_oss",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "4ed89bd64713246c85131c7ddd526a4bba4eeaa7",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux/linux-4.9.319/drivers/media/platform/marvell-ccic/mcam-core.c",
+      "reason": "mcam_reg_write: an assignment to iowrite32: only fields of the object (cam->\u2026) are lifted",
+      "repository": "fuscoyu/learning_os",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "6a515a0c878d8d71b7833a761a1b21b2dd604b99",
+      "language": "c",
+      "outcome": "refused",
+      "path": "svc.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "grgbr/einit",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "90bd449d00dbf8e86c0f0f61dab5c5040e9d4a13",
+      "language": "c",
+      "outcome": "refused",
+      "path": "vmm.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "hooklift/xhyve",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "5050245f2e41f5ffd8997973a58a44ab6f80d8de",
+      "language": "c",
+      "outcome": "refused",
+      "path": "tpp/linux-6.3/drivers/isdn/hardware/mISDN/hfcpci.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "host-architecture/colloid",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "4c55c8bd18b7e7b73722e9ca5c5e33d57d1d9470",
+      "language": "c",
+      "outcome": "refused",
+      "path": "sim.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "hthh/tis100sim",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "c3efe0c854b98626b5418c2b8d037a0c64723679",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/linux/universal/linux-3.12/drivers/usb/host/fhci-sched.c",
+      "reason": "no event function: no function other than the starting one takes a struct ed * first and switches on its mode",
+      "repository": "jameshilliard/DD-WRT",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "c098e95e23e1cfa2f03d31791bb5640b4156e1ef",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Android_Unity/unityLibrary/src/main/Il2CppOutputProject/IL2CPP/external/mono/mono/eglib/gmarkup.c",
+      "reason": "no event function: no function other than the starting one takes a struct _GMarkupParseContext * first and switches on its state",
+      "repository": "jamiezzhou/Unity_Memwaves",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "afced286d0df5b50cc5875d1deeccf3b52811880",
+      "language": "c",
+      "outcome": "refused",
+      "path": "reference-ril/mokoid-ril.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "jollen/telephony-ril-stub",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "e349a627cdfacf4a7fce8255bcb37e57a3d528fd",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-7.2.9/sound/soc/qcom/qdsp6/q6apm-dai.c",
+      "reason": "notify_on_drain: the word \"on\" is reserved in models; rename it in the source",
+      "repository": "jtcriswell/csc256-mp2",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "5f52015ec712864de5a1aef512d15c72478e65e1",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Robot Code Archive/M5Robots/bala/Basic/src/M5Stack/utility/pngle.c",
+      "reason": "no event function: no function other than the starting one takes a struct _pngle_t * first and switches on its state",
+      "repository": "kd8bxp/arduino-archived",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "566e46060198884f2ec69573cdd2fc6f1f8cf12e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "firmware/Drivers/Button/button.c",
+      "reason": "no event function: no function other than the starting one takes a Button_t * first and switches on its state",
+      "repository": "kennySzhucheng/EnvMonitor",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "b1c68193f1d3f8642b3e0e095d457a828038e6fb",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/pngle.c",
+      "reason": "no event function: no function other than the starting one takes a struct _pngle_t * first and switches on its state",
+      "repository": "kikuchan/pngle",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "12310f323df7e28c8d93895d4eeb9d8ea8e18cec",
+      "language": "c",
+      "outcome": "refused",
+      "path": "fw.c",
+      "reason": "expected `;`",
+      "repository": "kimocoder/rtw88-usb",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "db1265ba7e9529c6b1f942f66d89d24d6fdbd0a6",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/m25p80.c",
+      "reason": "no event function: no function other than the starting one takes a SSISlaveClass * first and switches on its cs_polarity",
+      "repository": "korrino/tprobe-qemu-1.3.91",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "f5be44dae8da7e4672505abbc1336a8a2249296d",
+      "language": "c",
+      "outcome": "refused",
+      "path": "ui.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "kradhub/pspdc",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "861285d301449b3d5ef89641ad3477c85ef437f8",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/imageui.c",
+      "reason": "no event function: no function other than the starting one takes a struct _Imageui * first and switches on its state",
+      "repository": "libvips/vipsdisp",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "22b3fc26c241e2492a3516ea4f5005243ed195e5",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/php/ext/standard/filters.c",
+      "reason": "no event function: no function other than the starting one takes a php_chunked_filter_data * first and switches on its state",
+      "repository": "mchung/nginx-on-heroku",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "2ca042c96a84919ef1b7a02b5c9f3aa2f72ee650",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/ui.c",
+      "reason": "the number 0f is not read",
+      "repository": "meeq/flappybird-n64",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "4020eeb4a6c2265ae8bd058cb21f46b953a9e26e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/telnet.c",
+      "reason": "expected `;`",
+      "repository": "minoca/swiss",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "a182b5f70e89ced8bf16d858567ce1d6f4d71893",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-4.12/drivers/gpu/drm/via/via_dmablit.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "mit2400/Network-QoS-module-for-Docker-containers",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "c3e619fd44b50ac193d2989db48ebe3bce3788ea",
+      "language": "c",
+      "outcome": "refused",
+      "path": "gc.c",
+      "reason": "the number 1e is not read",
+      "repository": "miura1729/mruby-meta-circular",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "43a612af68b33baa9bba688759d961cf5dff7f36",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/lexer.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "mkirchner/stutter",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "7ebc8f908cec589adf70a0b13a5a3b533bd1a0c7",
+      "language": "c",
+      "outcome": "refused",
+      "path": "drivers/video/msm/mdss/mdss_mdp_wb.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "mostafa-z/GABRIEL_STOCK_LG_G3_KERNEL",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "a41359d887b74477043ecc86981f77ef56aa4785",
+      "language": "c",
+      "outcome": "refused",
+      "path": "foe.c",
+      "reason": "the number 4f is not read",
+      "repository": "mpersano/protozoa",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "93dba5c4ea63f85eba66b62348b4d786e6ef257e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "nsd/cache.c",
+      "reason": "no event function: no function other than the starting one takes a DrvWriter * first and switches on its doStream",
+      "repository": "naviserver-project/naviserver",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "a61e1354e73abc580a8971166fc0046b4f3ad51e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/sd.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "ntddk/temu",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "f0665a1d8ae648d535f30686e357c748a97b76d1",
+      "language": "c",
+      "outcome": "refused",
+      "path": "hw/m25p80.c",
+      "reason": "no event function: no function other than the starting one takes a SSISlaveClass * first and switches on its cs_polarity",
+      "repository": "nvgreensocs/qemu-sc",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "c44578fc1c29c64ec793bf1fe75a476a96607348",
+      "language": "c",
+      "outcome": "refused",
+      "path": "open_source/u-boot/u-boot2407/drivers/mtd/nand/raw/pxa3xx_nand.c",
+      "reason": "pxa_ecc_init: an assignment to int: only fields of the object (info->\u2026) are lifted",
+      "repository": "openeuler-mirror/hi-mpu",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "76e55bf8dbce3046c6895fe2045f3cccde55c95e",
+      "language": "c",
+      "outcome": "refused",
+      "path": "dhcp6c_ia.c",
+      "reason": "expected `;`",
+      "repository": "opnsense/dhcp6c",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "c7e4619398a5ac8b90346cc1f5c09c683b74f2c9",
+      "language": "c",
+      "outcome": "refused",
+      "path": "mods/html/tok.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "osakka/hibr",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "8fc0738c33eaa9a202e3b586135820e160d83826",
+      "language": "c",
+      "outcome": "refused",
+      "path": "sc7731_kernel/drivers/media/platform/soc_camera/omap1_camera.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "pcduino/sprd_project",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2dcbab7fded72a53f4e481d5cedd3ae6ee6e52b2",
+      "language": "c",
+      "outcome": "refused",
+      "path": "dns.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "pekeler/mtr-yvs2014",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "11b697edafecc23f20ead850490bebf30241d5ce",
+      "language": "c",
+      "outcome": "refused",
+      "path": "kernel_platform/msm-kernel/net/ipv6/ip6_fib.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "physwizz/A366b-V-u1",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "22652c2be636de4dbd5b99a86abd33fba17cf25c",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Kernel/android-2.6.35/tools/perf/builtin-lock.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "pocketbook/A10_3G",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "aeb33d20837291f33b97faca51454c61b1c3329c",
+      "language": "c",
+      "outcome": "refused",
+      "path": "libtelnet.c",
+      "reason": "no event function: no function other than the starting one takes a struct telnet_t * first and switches on its state",
+      "repository": "ralphlange/procServ",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "49daf7d7256e3d774a1357f6800bfaae672b694d",
+      "language": "c",
+      "outcome": "refused",
+      "path": "fw.c",
+      "reason": "expected `;`",
+      "repository": "rtlwifi-linux/rtw88_8723de",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "794502f85611accf8b1842f9d3aeb44503a8c1dd",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Lab16 Hub Enumeration/boards/peripherals/dwc/transfer.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "sean-lawless/computersystems",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "9130217df8f9ec7664a51fc3e77009661a089e59",
+      "language": "c",
+      "outcome": "refused",
+      "path": "qemu5/hw/block/tc58128.c",
+      "reason": "init_dev: an assignment to int: only fields of the object (dev->\u2026) are lifted",
+      "repository": "sefcom/ghqemu5",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "42468ce9bd95cf621c93ea9f74a86e66ca223ef1",
+      "language": "c",
+      "outcome": "refused",
+      "path": "Linux_Kernel/linux-master/drivers/net/ethernet/mellanox/mlx5/core/en_ethtool.c",
+      "reason": "expected `;`",
+      "repository": "shmily1012/linux-zns",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "deeaef12e6954b7a1f9e293c7f8e16d91944bebc",
+      "language": "c",
+      "outcome": "refused",
+      "path": "dns.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "simonswine/mtr",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "21fc4c3c440b8ae517a63ee7537e5d4f30662b8d",
+      "language": "c",
+      "outcome": "refused",
+      "path": "lib/table.h",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "sonic-net/sonic-frr",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "d2c6424dca0dc4d4e802a5999a46dd1ae49427c2",
+      "language": "c",
+      "outcome": "refused",
+      "path": "camera/QCamera2/stack/mm-camera-interface/src/mm_camera_thread.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "sony-msm8996/android_device_sony_tone-common",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "658a6d1665a1c9f5c84380348c6c013ab8e6628b",
+      "language": "c",
+      "outcome": "refused",
+      "path": ".buildozer/android/platform/build-arm64-v8a_armeabi-v7a/build/other_builds/python3/armeabi-v7a__ndk_target_21/python3/Modules/_csv.c",
+      "reason": "no event function: no function other than the starting one takes a StyleDesc * first and switches on its style",
+      "repository": "soumeyahaloui/kidsapp",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "581ececcd1a886fb17b5d80600af602e7007f352",
+      "language": "c",
+      "outcome": "refused",
+      "path": "riscv-linux/include/scsi/scsi_transport_srp.h",
+      "reason": "srp_chkready: the operator `<<` has no counterpart in models yet",
+      "repository": "sslab-gatech/SNAP",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "8a58602e79b8edf10cc032557732c63995889ecf",
+      "language": "c",
+      "outcome": "refused",
+      "path": "linux-3.4.6/drivers/usb/gadget/f_fs.c",
+      "reason": "__ffs_ep0_queue_wait: an assignment to struct: only fields of the object (ffs->\u2026) are lifted",
+      "repository": "stanxii/wr1004sjl",
+      "split": "test"
+    },
+    {
+      "category": "name a model cannot use",
+      "commit": "449406f1147fbe37b1b2f109d4b9e63f9ea84101",
+      "language": "c",
+      "outcome": "refused",
+      "path": "tools/swo.c",
+      "reason": "the constant SWV_1X1 gives no state name",
+      "repository": "swetland/mdebug",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "dbfeb658b8c5beb82bab95439eab683dcedb2f96",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/deparse.c",
+      "reason": "no event function: no function other than the starting one takes a foreign_loc_cxt * first and switches on its state",
+      "repository": "tds-fdw/tds_fdw",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "cd7fd479365731756f015fef77ad703113a5238a",
+      "language": "c",
+      "outcome": "refused",
+      "path": "kernel/linux-4.4.x/drivers/infiniband/hw/usnic/usnic_ib_qp_grp.c",
+      "reason": "no event function: no function other than the starting one takes a struct usnic_vnic_res * first and switches on its type",
+      "repository": "teasiu/linux-4.4.x",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2f6b0c134ad2f6e7084b392c04c23d82a8b70675",
+      "language": "c",
+      "outcome": "refused",
+      "path": "rsa.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "terrantsh/RSA-PSS",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "53aabcc9f8f4c26adb626465a4ae67b737200170",
+      "language": "c",
+      "outcome": "refused",
+      "path": "task_group.c",
+      "reason": "no event function: no function other than the starting one takes a task_entry_t * first and switches on its state",
+      "repository": "true-async/php-async",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "1642afca30d6de26692aaf9d94dc446d699cf2c0",
+      "language": "c",
+      "outcome": "refused",
+      "path": "src/rtty.c",
+      "reason": "the number 0f is not read",
+      "repository": "ua1arn/hftrx",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "e99963da978fee935ae493bc8f02f26589df1910",
+      "language": "c",
+      "outcome": "refused",
+      "path": "platforms/arduino-pico/sdk/pico-sdk/lib/btstack/src/classic/pbap_client.c",
+      "reason": "obex_auth_parser_init: an assignment to memset: only fields of the object (auth_parser->\u2026) are lifted",
+      "repository": "woottinan/kbproide-backup",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "fee60be4eecb5e8a988f40119ebbae5f1d2cd058",
+      "language": "c",
+      "outcome": "refused",
+      "path": "arduino-rp2350/sdk/pico-sdk/lib/btstack/src/btstack_crypto.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "woottinan/platform",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "ec624d46f186957f039da66d585d211bdd507c63",
+      "language": "c",
+      "outcome": "refused",
+      "path": "arch/powerpc/cpu/mpc8260/ether_fcc.c",
+      "reason": "expected `;`",
+      "repository": "xiluo67/uboot",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "6ef3b4396970d5332f93e29f8605ffb49b0f9e56",
+      "language": "c",
+      "outcome": "refused",
+      "path": "rt_thread_project/\u7b2c\u4e8c\u7ae0/rt_\u4e8b\u4ef6\u96c6\u64cd\u4f5c/rt-thread/components/net/lwip/lwip-2.1.2/src/core/dns.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "xixiin/study",
+      "split": "test"
+    },
+    {
+      "category": "text",
+      "commit": "dee8c0dc7f793034221227b012885140d1cac352",
+      "language": "c",
+      "outcome": "refused",
+      "path": "sql.c",
+      "reason": "sql_parser_init: a string or character literal: text is not lifted yet",
+      "repository": "xqyphp/httpserver",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2d95fea16de8476dd5a131ec45e50065a6aae8ee",
+      "language": "c",
+      "outcome": "refused",
+      "path": "bsp/k210_maix_dock.kpu3/rt-thread/components/net/at/at_socket/at_socket.c",
+      "reason": "no structure has a field of an enumeration type: the switch-on-state idiom needs one, the state",
+      "repository": "ytg1123/k210_rt-thread",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "a46ee8ac33be0bafd41ea9c9d5cd4ebc0d91c0e4",
+      "language": "python",
+      "outcome": "refused",
+      "path": "trader/trading/strategy.py",
+      "reason": "install: a call to context.params.update: not lifted yet",
+      "repository": "9600dev/mmr",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "cdd656962a371d0f0fc03fa511a405688b03e816",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/network/secure_channel.py",
+      "reason": "set_send_callback: self.send_packet_callback is outside the model (line 74: set to a value that is not a constant): an event that uses it is not lifted yet",
+      "repository": "ARS4EVER/QSP",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "fbd8aef3c1775803e8b2e48009a7ee31b4096581",
+      "language": "python",
+      "outcome": "refused",
+      "path": "main.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "AgrevEtse/Productor-Consumidor",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "ea90cad18bcb1410e3b67b2871e8f58b1a72f790",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Python/Print in Order.py",
+      "reason": "first: `with` in a method: not lifted yet",
+      "repository": "AndriiSonsiadlo/LeetCode-Solutions",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "54e2fbb95e94c23935acdebff3e3bbafa581932f",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Section9_Localization_with_known_Map/bumperbot_ws/src/bumperbot_utils/bumperbot_utils/safety_stop.py",
+      "reason": "is_first_msg: the word \"is\" is reserved in models; rename it in the source",
+      "repository": "AntoBrandi/Self-Driving-and-ROS-2-Learn-by-Doing-Map-Localization",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "489ca7396fd5c9d4c9791c079a65e134dc38d79e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "anyasfriend/components/vad/silero.py",
+      "reason": "update: an attribute of a value: not lifted yet",
+      "repository": "AnyaCoder/AnyasFriend",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "d082585b8335d067264580cb694fca523696f790",
+      "language": "python",
+      "outcome": "refused",
+      "path": "adam/batch_run_manager.py",
+      "reason": "get_batch_runs: self.batch_runs is outside the model (line 45: set from the parameter batch_runs of __init__): an event that uses it is not lifted yet",
+      "repository": "B612-Asteroid-Institute/adam_home",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "37057e5899bccaa6cd5701057b7e6ea5e232ef8b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/header_guard.py",
+      "reason": "process_line: a call to self.__match_ifndef: not lifted yet",
+      "repository": "CAPDGroup/CAPD",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "a00e8aebef7201e7ddf75f2ad8c4a6b40eb465f2",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ttsreal.py",
+      "reason": "pause_talk: an attribute of a value: not lifted yet",
+      "repository": "Caxson/mere-fusion",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "9d938d98607955aceb5947be0112746cfb875a9d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/behavior.py",
+      "reason": "_destroy_arrived_event: the word \"event\" is reserved in models; rename it in the source",
+      "repository": "ChanglinY/naiwa",
+      "split": "test"
+    },
+    {
+      "assumptions": 3,
+      "attributes": 3,
+      "commit": "142a0fb5efdc95c94eaf952d33cfa2a35f468030",
+      "conformance": {},
+      "events": 1,
+      "language": "python",
+      "outcome": "gate",
+      "path": "src/rsallms/stateflow.py",
+      "repository": "Chrislai502/the_amazing_connections",
+      "rules": [
+        "SM.Reachable"
+      ],
+      "split": "test",
+      "states": 5,
+      "transitions": 5
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "599bd6de74fc3794694bf1e3baca741d2b517e0e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "tracker.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "CnybTseng/JDE",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "bff6a33f1bc9bfc4f17c1655e7435ab83a98a3f4",
+      "language": "python",
+      "outcome": "refused",
+      "path": "quill/core/speech/conversation.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Community-Access/quill",
+      "split": "test"
+    },
+    {
+      "category": "floating point",
+      "commit": "79063e45f6bb9585791a1c6567fd7ae4ef583f3d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/ardrone-simulation-ros2-jazzy/ardrone_gazebo/scripts/virtual_battery.py",
+      "reason": "odom_callback: self.drone_x is outside the model (line 30: a floating-point number: not lifted yet): an event that uses it is not lifted yet",
+      "repository": "Cornel0706/ros2-summer-practice",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "b427ec0b1037a81f7cf998e5ddf0b2426b7a6ff6",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Python/BranchTargetBuffer.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "D3r3k23/BranchTargetBuffer",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "44956ded7391be85ed346f28c208e8f1e4e3cc46",
+      "language": "python",
+      "outcome": "refused",
+      "path": "odoo/addons/bus/websocket.py",
+      "reason": "get_messages: `while` in a method: not lifted yet",
+      "repository": "Dream209/tmp-lmerp-supply-chain-open-del",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "1ca066f2b9963e70b407e387f889e421c754d35e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "core/circuit_breaker.py",
+      "reason": "is_call_permitted: an `async` method: not lifted yet",
+      "repository": "E-Conners-Lab/MCP-DEMO-LAB",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "e04afca70f20a5ccfa1959f5de2f4b6fe452add9",
+      "language": "python",
+      "outcome": "refused",
+      "path": "bophono/tibskritconv.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Esukhia/bophono",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "f713bc5b101552371915a591b821436009018af9",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/client/connection.py",
+      "reason": "on_socket_state_change: the local variable states: not lifted yet (set a field of self instead)",
+      "repository": "FAForever/client",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "f19ad6ce9084dc5bbebc4d1e6b3fd4f3b865eea3",
+      "language": "python",
+      "outcome": "refused",
+      "path": "game.py",
+      "reason": "new_round: a call to Round: not lifted yet",
+      "repository": "FontouraAbreu/multiplayer-card-game",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "bc98fd5c575ecd4d843c6ed1c0d4210fe6ee68a8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "tiny_space/game.py",
+      "reason": "reset: the local variable horizontal_split: not lifted yet (set a field of self instead)",
+      "repository": "Hato1/Tiny-Space",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "e0f7c571c9b7fff90609119cabac5502597d6c7d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "examples/apps/snake/game.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "HelgeSverre/akai-fire-looper",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "564e65f49e9ce897e4d90a7b8acb0f7592f7292f",
+      "language": "python",
+      "outcome": "refused",
+      "path": "tools/vad_py.py",
+      "reason": "reset: self.silence_run is outside the model (line 136: an attribute of a value: not lifted yet): an event that uses it is not lifted yet",
+      "repository": "Hussaincodes01/SmolVoiceV1",
+      "split": "test"
+    },
+    {
+      "assumptions": 2,
+      "attributes": 2,
+      "commit": "a550c71bfec2344a5ec6870214e0421c8fbeca35",
+      "conformance": {},
+      "events": 1,
+      "language": "python",
+      "outcome": "gate",
+      "path": "feature_extraction/state_machine.py",
+      "repository": "ITSC-Group/autosca-tool",
+      "rules": [
+        "R.EffectRange",
+        "SM.Reachable"
+      ],
+      "split": "test",
+      "states": 6,
+      "transitions": 6
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "13320c0517b1cfe253f3c8671b07c9301d05bfd5",
+      "language": "python",
+      "outcome": "refused",
+      "path": "main.py",
+      "reason": "run: `while` in a method: not lifted yet",
+      "repository": "IphixLi/NLP_proj2_gr8",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "d37f7484334e8f02afd28821bbb6ff83dc65df32",
+      "language": "python",
+      "outcome": "refused",
+      "path": "dungeon.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "JnyJny/DungeonGenerator2",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "2b05a025480f7cbf0422b42ac39f0da39c6bbdf0",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/game_state_stage.py",
+      "reason": "check_stage_clear: the word \"clear\" is reserved in models; rename it in the source",
+      "repository": "John-Luis/pyxel_oop_final_project",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "b207b7cd06d2becdbe2faccf38ce8101cd12670c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "gui.py",
+      "reason": "create_gui: a call to tk.Frame: not lifted yet",
+      "repository": "JonneSaloranta/valvomo",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "26c657045a89d9a392e5a6054805be4a2690040f",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/core/state_machine.py",
+      "reason": "the parameter data of handle_event has a default value: not lifted yet",
+      "repository": "KOSASIH/QuantumVerse-Nexus",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "674eb48184ce927d66d30f81c76d3ea8ade337eb",
+      "language": "python",
+      "outcome": "refused",
+      "path": "tracker/deep_sort/track.py",
+      "reason": "to_tlwh: the local variable ret: not lifted yet (set a field of self instead)",
+      "repository": "KevinQian97/ELECTRICITY-MTMC",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "8ef3aedf29bd0b0f7dc3444953d179f6d5891908",
+      "language": "python",
+      "outcome": "refused",
+      "path": "wappen/.vendor/transformers/generation/continuous_batching/requests.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Loggableim/tiroltourismus",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "cd4f7102c6d2f0d1d9316a4441a33c32376cfae3",
+      "language": "python",
+      "outcome": "refused",
+      "path": "model/lcp_model.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "MarkZwolinski/tensor_accelerator",
+      "split": "test"
+    },
+    {
+      "assumptions": 0,
+      "attributes": 0,
+      "commit": "b0387175f84087cbb36935efe2e35a65458d5541",
+      "conformance": {},
+      "events": 3,
+      "language": "python",
+      "outcome": "gate",
+      "path": "example/clojure/mealy_python.py",
+      "repository": "MasWag/FalCAuN",
+      "rules": [
+        "SM.Reachable"
+      ],
+      "split": "test",
+      "states": 4,
+      "transitions": 4
+    },
+    {
+      "category": "local variable",
+      "commit": "2ab2fc82dbeafe6bf29f2d4310baab201c5ebb5a",
+      "language": "python",
+      "outcome": "refused",
+      "path": "state_machine.py",
+      "reason": "update: the local variable prev_state: not lifted yet (set a field of self instead)",
+      "repository": "MoraeusVision/tracking_robot",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "49cfc657c954deb0915e8da3d0f15556b6e8ef21",
+      "language": "python",
+      "outcome": "refused",
+      "path": "server/mtproto_transport/handshake.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "NebeZallow/KuoteX",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "0624906ac127358ff81d5781ec339d263a59f386",
+      "language": "python",
+      "outcome": "refused",
+      "path": "handlers/hijack_handler.py",
+      "reason": "connect_signals: an attribute of a value: not lifted yet",
+      "repository": "NoelscherConsulting/CANBadger-v2-Server",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "1b6bb9200ee7dca899e61c18bd982c3fb1c72fd1",
+      "language": "python",
+      "outcome": "refused",
+      "path": "openradioss_gui/job_holder.py",
+      "reason": "is_showing_queue: the word \"is\" is reserved in models; rename it in the source",
+      "repository": "OpenCourant/Tools",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2b9ce1513981239b26c09bbe69152cb16f1228fe",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/diagng/system/adb/adb_client.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "P1sec/DiagNG",
+      "split": "test"
+    },
+    {
+      "category": "None (absent values)",
+      "commit": "b33d2a4a0c6570979fd7b9023228ed2c7f765f44",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Pedido_Pgto/API_PDV/venv/Lib/site-packages/werkzeug/sansio/multipart.py",
+      "reason": "receive_data: a comparison with None: absent values are not lifted yet",
+      "repository": "Parmasoft/AppDiversos",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "10b88775670fdfa369621887efb98f8c116c0656",
+      "language": "python",
+      "outcome": "refused",
+      "path": "software/controller/main.py",
+      "reason": "the local variable do_run: not lifted yet (set a field of self instead)",
+      "repository": "PatrickJohnDavies/ShroomBot",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "2bdcb801232dab5362610fa8297119dc5e9876f2",
+      "language": "python",
+      "outcome": "refused",
+      "path": "karl/fsrs_models.py",
+      "reason": "get_retrievability: the local variable elapsed_days: not lifted yet (set a field of self instead)",
+      "repository": "Pinafore/fact-repetition",
+      "split": "test"
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "46178a93ed7e634b4d39fbb30bf83cdcb2c7d0c9",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ble_companion_client.py",
+      "reason": "self.handle_not_implemented is read but never set in __init__",
+      "repository": "QuestEscape/research",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "b3b899147d69b9ba65cb1b22246b92a2eb1d5f95",
+      "language": "python",
+      "outcome": "refused",
+      "path": "entries/engines/gonglei007-gamedevmind/src/code/gamedevmind/3.\u7814\u53d1\u80fd\u529b/3.1.4.\u5ba2\u6237\u7aef\u7f51\u7edc\u7cfb\u7edf/client_network/client_network.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "RDW-Labz/game-backends",
+      "split": "test"
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "9801634b2a896b707b09e67dfba01bb49429ca41",
+      "language": "python",
+      "outcome": "refused",
+      "path": "jarvis/gui/advanced_hud.py",
+      "reason": "self.home_x is read but never set in __init__",
+      "repository": "Raghava00001/Jarvis",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "7123739ae66368f4a087aa915e7d07fd9d17135b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "rare/shared/workers/worker.py",
+      "reason": "no transition was found",
+      "repository": "RareDevs/Rare",
+      "split": "test"
+    },
+    {
+      "category": "text",
+      "commit": "76a662b9512a286ef33270528818d71ed5576a21",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scanners/__init__.py",
+      "reason": "absolute_conf_path: text: not lifted yet",
+      "repository": "RedHatProductSecurity/rapidast",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "e3df119a01b28fed1d5d4738b4dfbb67c57d9484",
+      "language": "python",
+      "outcome": "refused",
+      "path": "full_system/unused/inverse_jacobian.py",
+      "reason": "A: the word \"a\" is reserved in models; rename it in the source",
+      "repository": "RussellPerez/FPGArm-Fall-2025-Project",
+      "split": "test"
+    },
+    {
+      "category": "None (absent values)",
+      "commit": "f060a4a07522d0cc69dc052e120c25cece44b430",
+      "language": "python",
+      "outcome": "refused",
+      "path": "api/.venv/Lib/site-packages/werkzeug/sansio/multipart.py",
+      "reason": "receive_data: a comparison with None: absent values are not lifted yet",
+      "repository": "ShahdRabea-2005/diabetes-prediction-app",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "df428887ebd69bd0a3e9388953b933a7e0354e68",
+      "language": "python",
+      "outcome": "refused",
+      "path": "algorithm/SWalkAlgorithm.py",
+      "reason": "update: a call to super: not lifted yet",
+      "repository": "StatueFungus/VacuumCleanerSim",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "ff47e10904945fe10db1ce70bcc19c4047897337",
+      "language": "python",
+      "outcome": "refused",
+      "path": "elements/pl-big-operator-input/vendor/pl_big_operator_python/timeout_utils.py",
+      "reason": "cancel: a call to self.suppress_interrupt: not lifted yet",
+      "repository": "SybelBlue/pl-big-operator-input",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "af21e46ae7ab8c6fdf7fad2b1a8af5d430b4d37b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "OpenCast/domain/model/video.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Tastyep/Pi-OpenCast",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "05d65c6905a5d10658ba3b07192f75e81c186007",
+      "language": "python",
+      "outcome": "refused",
+      "path": "canano/canano.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Tbruno25/canano",
+      "split": "test"
+    },
+    {
+      "category": "text",
+      "commit": "eec54c43be2d2f53cf2767e9859185b4dbaf9b3a",
+      "language": "python",
+      "outcome": "refused",
+      "path": "hwdb/acpi-update.py",
+      "reason": "handle_starttag: text: not lifted yet",
+      "repository": "TheApacheCats/systemd",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "d1d778b8cd316ac4cf1097893dc5657fcfa45e43",
+      "language": "python",
+      "outcome": "refused",
+      "path": "decoder.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "Theophile-Wemaere/TPM-sniffing",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "72cc20bd7f61e8c08b14e49dfc9b92e8744de61a",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/sulguk/render/canvas.py",
+      "reason": "add_space: a call to self._add_text_raw: not lifted yet",
+      "repository": "Tishka17/sulguk",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "4ea473dd0db2e20485a12f2458b3801cd84ff5fb",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/exercise.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "TonyCrane/pythonlings",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "ca77e1b55bf12d9c36f82327e7fe39dfbababffc",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/commands/cli_tui.py",
+      "reason": "a call to self._render_main: not lifted yet",
+      "repository": "VOBC/oh-my-coder",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "ded9ec061f0b431387ddb3418273f3c4f261e53e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "smart-wheelchair/ros2_ws/src/wia_wheelchair_navigation/nodes/goal_manager.py",
+      "reason": "odom_callback: a call to self._update_progress: not lifted yet",
+      "repository": "WIA-Official/wia-standards-public",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "a3eda4da3d59a0f83057e264f01bda768428cded",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pilot.py",
+      "reason": "run: a call to self._setup_hotkeys: not lifted yet",
+      "repository": "Wakype/osu-pilot",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "5674a0ee979eb069032a17c645c4da29d9a53412",
+      "language": "python",
+      "outcome": "refused",
+      "path": "people_counter.py",
+      "reason": "update_state_get_count: a call to _get_placement: not lifted yet",
+      "repository": "Walabot-Projects/Walabot-PeopleCounter",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "1ff69691daaff8b8a0c8d696cbac48629710e09b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "005.2.py",
+      "reason": "load_core: self.core is outside the model (line 16: an expression that is not read): an event that uses it is not lifted yet",
+      "repository": "a-red-christmas/aoc2019-kg",
+      "split": "test"
+    },
+    {
+      "category": "None (absent values)",
+      "commit": "89ae54b21bf558f00514d8e29c27ff1ab5158f01",
+      "language": "python",
+      "outcome": "refused",
+      "path": "rexy/recorder.py",
+      "reason": "set_track_id: a comparison with None: absent values are not lifted yet",
+      "repository": "a1exus/TelemetryIQ",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "dc56849fa95244b7ec65348e2dcd80fa17e03032",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/core/pipeline.py",
+      "reason": "start_listening: a call to io.BytesIO: not lifted yet",
+      "repository": "abiusch/penny_assistant",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "191f01d0a76cdd729e674619b08c30999b1940ac",
+      "language": "python",
+      "outcome": "refused",
+      "path": "proc/process.py",
+      "reason": "the parameter working_set of emit_trc has a default value: not lifted yet",
+      "repository": "adityarajIITj/adios",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "16f564e666044a457f0b72a0d1c6dc3ec99e2012",
+      "language": "python",
+      "outcome": "refused",
+      "path": "main.py",
+      "reason": "run: the local variable current_frame: not lifted yet (set a field of self instead)",
+      "repository": "alen20000/anti-detection-test",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "60747c9067a92357e5745b04f6b52378b0e31155",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/cocotbext_i3c/i3c_target.py",
+      "reason": "assert_phy_sel_od_pp: the local variable enable: not lifted yet (set a field of self instead)",
+      "repository": "antmicro/cocotbext-i3c",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "1e6878c5d9543326cbb1236d42e5ced7182f625d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "server.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "ascpial/MinecraftDiscordBot",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "be82a665082b5aa11819561c2a61d5f582a681cf",
+      "language": "python",
+      "outcome": "refused",
+      "path": "turtlebot3_mapper/turtlebot3_explorer/turtlebot3_explorer.py",
+      "reason": "parameter_callback: `for` in a method: not lifted yet",
+      "repository": "autonomous-robots/turtlebot3_mapper",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "6be47aa0000542326c219f3c1ab3b5a7056e61c9",
+      "language": "python",
+      "outcome": "refused",
+      "path": "cloudhunter.py",
+      "reason": "process_status: the local variable content_type: not lifted yet (set a field of self instead)",
+      "repository": "belane/CloudHunter",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "9a5c246ac75e27075c7e17160c107474ff7fcfcb",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ftl_sim/state_machine.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "brianbell-x/ssd-ransomware-guard",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "afb39b4ea6a73ee8205205e04b33e1b2175ab4e7",
+      "language": "python",
+      "outcome": "refused",
+      "path": "programmer/brain.py",
+      "reason": "request_restart: a call to print: not lifted yet",
+      "repository": "cuneytozseker/TinyProgrammer",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "620db59eaeb2614982324796e1e1f9bf46e91ee7",
+      "language": "python",
+      "outcome": "refused",
+      "path": "gym_pomdp/envs/tiger.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "d3sm0/gym_pomdp",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "0e75b1eaba1d1f7adbc2434ad58101e48fd775f3",
+      "language": "python",
+      "outcome": "refused",
+      "path": "sensor-sim/main.py",
+      "reason": "can_execute: a call to time.time: not lifted yet",
+      "repository": "danyy02/Progetto_SRS-AquaSafe-Sentinel-",
+      "split": "test"
+    },
+    {
+      "assumptions": 0,
+      "attributes": 0,
+      "commit": "119f6537e9ecdeff549729d6b43f39d15a9a9e1b",
+      "conformance": {},
+      "events": 4,
+      "language": "python",
+      "outcome": "gated",
+      "path": "code/code_chapter15/hil.py",
+      "repository": "datawhalechina/hello-robot",
+      "split": "test",
+      "states": 3,
+      "transitions": 4
+    },
+    {
+      "category": "parameter forms",
+      "commit": "c9e3b0d6077583ff511b87df7e37b34d42fc746b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Python Code/states.py",
+      "reason": "the parameter takeOff of startSim has a default value: not lifted yet",
+      "repository": "devArghya-0155/Quadcopter-Autonomous-Landing",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "344c494141131df4ce166f96dda941c14a4799e0",
+      "language": "python",
+      "outcome": "refused",
+      "path": "h2/stream.py",
+      "reason": "process_input: a call to isinstance: not lifted yet",
+      "repository": "duo-labs/apple-t2-xpc",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "21165f8abf9448e0ce1cbb64d3523c0db93f0807",
+      "language": "python",
+      "outcome": "refused",
+      "path": "echo_hybrid/training_gate.py",
+      "reason": "the parameter signals of step has a default value: not lifted yet",
+      "repository": "echo313unfolding/helix-substrate",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "b4e969018fb25252e48e6a3b0e85ed35deef6a2c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "doc/openapi/python/matrix.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "edgexfoundry/device-onvif-camera",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "391e0da4520c677b5d2e9c586e83fc5599811402",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/job_holder.py",
+      "reason": "is_showing_queue: the word \"is\" is reserved in models; rename it in the source",
+      "repository": "edstevo/metals-fem",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "b9af5690d62d3879720de832ff6f20e6049c4180",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Control_And_Interface_Software/SimOpConsole/sims/xplane_itf.py",
+      "reason": "service: a call to self.handle_initialized: not lifted yet",
+      "repository": "electromaster0395/Flight-Motion-Platform-Control-Software",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "27cec28d5d202eb004683fb4c1a1033eec8deea0",
+      "language": "python",
+      "outcome": "refused",
+      "path": "flight.py",
+      "reason": "get_desired_quat: the local variable half: not lifted yet (set a field of self instead)",
+      "repository": "erojasoficial-byte/fly-brain",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "8ae3655016b7425c855f08f2bf89d6e92dbb4c20",
+      "language": "python",
+      "outcome": "refused",
+      "path": "nicos_ess/gui/utils.py",
+      "reason": "DEFAULT in an enumeration is not a member",
+      "repository": "ess-dmsc/nicos",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "d8390a76dce08c0ee3022e95573ca230e357b4d8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "calls/jingle/session.py",
+      "reason": "apply takes variable or marked parameters: not lifted yet",
+      "repository": "fastfinge/hermes-xmpp-plugin",
+      "split": "test"
+    },
+    {
+      "assumptions": 5,
+      "attributes": 5,
+      "commit": "de6537c8b9239c83a78386e1fe6f8e682e7f3c7b",
+      "conformance": {},
+      "events": 1,
+      "language": "python",
+      "outcome": "gate",
+      "path": "mascota.py",
+      "repository": "fativilla/Mascota",
+      "rules": [
+        "SM.Reachable"
+      ],
+      "split": "test",
+      "states": 4,
+      "transitions": 4
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "a466c315cf9de2fcefa213430a081b13a7ea8221",
+      "language": "python",
+      "outcome": "refused",
+      "path": "addons/bus/websocket.py",
+      "reason": "get_messages: `while` in a method: not lifted yet",
+      "repository": "flectra-hq/flectra",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "9dbd98db155e4c2f4116f7cd2898e82314b610c5",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/vui/serving/stream/vad.py",
+      "reason": "process: a call to np.concatenate: not lifted yet",
+      "repository": "fluxions-ai/vui",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "c3fd28ba774776d37d130c85be34dec201ce6a2a",
+      "language": "python",
+      "outcome": "refused",
+      "path": "portal/transcription/worker.py",
+      "reason": "start: a call to logger.info: not lifted yet",
+      "repository": "fossasia/voxbento",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "2ca58fe94e4e9994dd96e0c55bf31df8d8c0b35c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "model/controllers/search_based/DynamicAStar.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "ggldnl/Path-Planning-Visualizer",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "e0e3e6d1338e9eea349cc04272c5a90bdd44352d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "coreplugins/update.py",
+      "reason": "expected \",\" or \")\" in the bases of a class",
+      "repository": "gobo7793/Geckarbot",
+      "split": "test"
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "c89765d67f4864491643f5882461bfb8eabcd768",
+      "language": "python",
+      "outcome": "refused",
+      "path": "orbit/core/engine.py",
+      "reason": "self.open_with is read but never set in __init__",
+      "repository": "harsha20599/orbit",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "04534a35901341c4aaa9084bff3d46851795357d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "lib/fsm.py",
+      "reason": "run: an attribute of a value: not lifted yet",
+      "repository": "ifurusato/ros",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "17743b5f638904830aa05ea2e236ec16c7ad3112",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/state_machine.py",
+      "reason": "get_valid_ids: the local variable s: not lifted yet (set a field of self instead)",
+      "repository": "ilyassbeltrch/Call-me-maybe",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "7e87e57f4a71bd422618aef3d40996375d9f5c3d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "robot.py",
+      "reason": "length: the word \"length\" is reserved in models; rename it in the source",
+      "repository": "irs1318dev/match_simulator",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "940fcd23937deec27fedc3523a8e5988dcd4ec0b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Server/octobox.py",
+      "reason": "setTimeout: a call to datetime.now: not lifted yet",
+      "repository": "jay1han/Octobox",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "70a1298cf7357f9a30b05943e0f72c8c1e4d6b98",
+      "language": "python",
+      "outcome": "refused",
+      "path": "main.py",
+      "reason": "begin: a call to backlight.rgb: not lifted yet",
+      "repository": "jeffbr13/op-pi",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "019336822e4d57bb861a5f23e48ef850a7e086fc",
+      "language": "python",
+      "outcome": "refused",
+      "path": "transformers/src/transformers/generation/continuous_batching/requests.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "jialuw0830/sys",
+      "split": "test"
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "bae66c46c0cd74b29a0e66c5af58422ad050977b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "lib/trace.py",
+      "reason": "self.frame is read but never set in __init__",
+      "repository": "jiunbae/MOT",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "9c972116e30eaefdd7832a27d631c1457ccac489",
+      "language": "python",
+      "outcome": "refused",
+      "path": "solution/solution/robot_controller.py",
+      "reason": "item_callback: `for` in a method: not lifted yet",
+      "repository": "jjzsilva9/auro-assessment",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "e0f51ae5b9e460ba8fc37a008bbf5c0b6ead7ecd",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ttsreal.py",
+      "reason": "pause_talk: an attribute of a value: not lifted yet",
+      "repository": "jmanhype/metahuman-streams",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "c831ea3d5f6c56c3861522f71ec47e1a22f9ff2c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Code/revolution-abms/abm-rev-active-tyrant/model.py",
+      "reason": "SUSCEPTIBLE in an enumeration is not a member",
+      "repository": "jokroese/math-of-revolution",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "f617f7cbbacbdc022b8c1a84d44978ad041c5d15",
+      "language": "python",
+      "outcome": "refused",
+      "path": "kernel/net/tcp.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "jordanhubbard/pythonos",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "65b0fdae3f179d4273fa23fbd9d840fac3848834",
+      "language": "python",
+      "outcome": "refused",
+      "path": "venv/Lib/site-packages/werkzeug/sansio/multipart.py",
+      "reason": "last_newline: `try` in a method: not lifted yet",
+      "repository": "judeapana/ckt_ia",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "fead27758073093619873e8b8e9c27d7268b424c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "HW4/problem5_10_b.py",
+      "reason": "shutdownOverride: a call to self.setVel: not lifted yet",
+      "repository": "k-macmillan/RoboticsHW",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "18ce6e058b56225d42ad9362437377bc12675928",
+      "language": "python",
+      "outcome": "refused",
+      "path": "calc/simulation_numba.py",
+      "reason": "a decorated class (a dataclass?): not lifted yet",
+      "repository": "kausaltech/reina-model",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "f198e243017b3ec31846335dbf5baaa4c4fce281",
+      "language": "python",
+      "outcome": "refused",
+      "path": "inference/oai_server.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "kongjiellx/octupus-tool-call",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "9c09b30bc110229e701e8445b2a3b22b040ed457",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/asynkit/monitor.py",
+      "reason": "aawait: an `async` method: not lifted yet",
+      "repository": "kristjanvalur/py-asynkit",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "67255fbefe825493e3fa971db3b00f1a170d3eca",
+      "language": "python",
+      "outcome": "refused",
+      "path": "dictate.py",
+      "reason": "the parameter icon of notify has a default value: not lifted yet",
+      "repository": "ksred/soupawhisper",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "db728c7cf3ac202d9fc2099a7ff10464f7b27ff8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ttsreal.py",
+      "reason": "the character '\u5e8f' is not read",
+      "repository": "l11223/digital-human-livestream",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "488776e50fc284609e8a0df8d4b8f9a900489678",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/api_parser.py",
+      "reason": "handle_starttag: an expression that is not read",
+      "repository": "lanseg/tgbot",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "8fa727ceea2609e8e1fd8e5c60fe3c341fe1a169",
+      "language": "python",
+      "outcome": "refused",
+      "path": "Python/fsm.py",
+      "reason": "measure: the local variable value: not lifted yet (set a field of self instead)",
+      "repository": "makezurich/makezurich-hardware-intro",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "2a84dd1207410256d4681e3d434dce8cc3e36474",
+      "language": "python",
+      "outcome": "refused",
+      "path": "py-sim/src/monaco.py",
+      "reason": "register: a call to len: not lifted yet",
+      "repository": "marktoda/monaco",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "28bf0bd955cb4c2c4d588104dca4fc77100cde8e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "sample/old/pattern/actor.py",
+      "reason": "update: a call to pyxel.btnp: not lifted yet",
+      "repository": "masahiro-endo/test",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "6c6062c6d1e9902178500abcd10be6ac0bcf043d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pyctrl/block/logic.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "mcdeoliveira/pyctrl",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "fc3767667b3bd7681482dde9bbbcbb17f5910f0b",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/program.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "mferri17/ros-angry-turtlesim",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "12819138a30b6526db7eb3d30f6bead0569cefc7",
+      "language": "python",
+      "outcome": "refused",
+      "path": "solution/solution/unused/RobotVision.py",
+      "reason": "timer_loop: a call to self.get_logger: not lifted yet",
+      "repository": "mgdevelopment00/Auro",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "e738aba2e5273f34bf99ec8a938db30516aedca7",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/experiments/hologram_reader.py",
+      "reason": "run: the local variable t0: not lifted yet (set a field of self instead)",
+      "repository": "michaelwhitford/verbum",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "32a352b7407557916d6753d200f678f21c4f241e",
+      "language": "python",
+      "outcome": "refused",
+      "path": ".venv/Lib/site-packages/aioquic/tls.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "motogambler/aichive",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "28c4df25628f6241ce925af15637a443ea2b3bb5",
+      "language": "python",
+      "outcome": "refused",
+      "path": "panel.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "msm8916-mainline/linux-mdss-dsi-panel-driver-generator",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "f24d3e1f7c65f7011e49b55c0e9736f3c13434b7",
+      "language": "python",
+      "outcome": "refused",
+      "path": "nabd/nabd.py",
+      "reason": "reload_config: an `async` method: not lifted yet",
+      "repository": "nabaztag2018/pynab",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "36ce8f5ea3f3c45f3207403954628645eba9a728",
+      "language": "python",
+      "outcome": "refused",
+      "path": "rl/envs/tictactoe.py",
+      "reason": "the parameter seed of reset has a default value: not lifted yet",
+      "repository": "napnel/rl-mini-app",
+      "split": "test"
+    },
+    {
+      "category": "syntax not read",
+      "commit": "8f9d741a4652c4b7bb34033cfefa6ce562b856d8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "tatsu/barz/row.py",
+      "reason": "the character '\u03bc' is not read",
+      "repository": "neogeny/TatSu",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "b1b41acb8b1428a0a3b296c104073790f7f094f3",
+      "language": "python",
+      "outcome": "refused",
+      "path": "mrpg/core/game.py",
+      "reason": "set_state: a call to Menu: not lifted yet",
+      "repository": "olehermanse/mrpg",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "4251ba0d5d6271354e14f81fb120d6c9a74e8d35",
+      "language": "python",
+      "outcome": "refused",
+      "path": "SiberneticReplay.py",
+      "reason": "the parameter step of play has a default value: not lifted yet",
+      "repository": "openworm/sibernetic",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "a5215bf58571bfc4d8efb1bb46c14bca539da841",
+      "language": "python",
+      "outcome": "refused",
+      "path": "monitoring.py",
+      "reason": "start: an attribute of a value: not lifted yet",
+      "repository": "otherguy/docker-dropbox",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "86db4b0e26b8533e569c3585f7657895f257ed10",
+      "language": "python",
+      "outcome": "refused",
+      "path": "halo_auv/halo_auv/dock.py",
+      "reason": "timer_callback: a call to self.get_logger: not lifted yet",
+      "repository": "oubrejames/halo_auv",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "3995b25f105827ae631e6120f380748d7d284c9f",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pailab/job_runner/job_runner.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "pailabteam/pailab",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "77d8c8ccdd7ddd167cdba01e22292590aac155d0",
+      "language": "python",
+      "outcome": "refused",
+      "path": "rally_detection.py",
+      "reason": "step: a call to logger.info: not lifted yet",
+      "repository": "pavantejam/badminton_analysis",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "d2af9f87e1ea5cff4e59d041399fbb73546a0c95",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pose_analyzer.py",
+      "reason": "do: an attribute of a value: not lifted yet",
+      "repository": "piday4fun/simple-posenet",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "0535b5536e953c198deaaec8e9b41d3ccdfcf059",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pisek/jobs/jobs.py",
+      "reason": "cancel: an attribute of a value: not lifted yet",
+      "repository": "piskoviste/pisek",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "83e138c92ce3d3cff3c7b19d76f5c7c76bbf817e",
+      "language": "python",
+      "outcome": "refused",
+      "path": "powerfulseal/node/node.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "powerfulseal/powerfulseal",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "a837277995ed2a1b0f58ae52114762509a29cac8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/h2/stream.py",
+      "reason": "process_input: a call to isinstance: not lifted yet",
+      "repository": "python-hyper/h2",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "23584f230de57e6cafe6f4b87ca773e45b0e8ddf",
+      "language": "python",
+      "outcome": "refused",
+      "path": "burf/deleter_screen.py",
+      "reason": "start_delete: the local variable total: not lifted yet (set a field of self instead)",
+      "repository": "razeghi71/burf",
+      "split": "test"
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "d35769bc5c404b86d9efdf6f3bb4505d596544f0",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/hw6code/hw6code/racket.py",
+      "reason": "self.q0 is read but never set in __init__",
+      "repository": "riti-agarwal/Me-133a-projects",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "d4eae7afc9c84ccec36216f1b90d75d736d67130",
+      "language": "python",
+      "outcome": "refused",
+      "path": "commlib/node.py",
+      "reason": "the parameter uri of create_stop_service has a default value: not lifted yet",
+      "repository": "robotics-4-all/commlib-py",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "1ce0bc025a77cf72cbe4ee95a6e392d5581f8aeb",
+      "language": "python",
+      "outcome": "refused",
+      "path": "exercises/05_circuit_breaker/solution.py",
+      "reason": "no event: CircuitBreaker has no public method besides __init__ (methods whose names start with _ and decorated ones stay outside)",
+      "repository": "rohitlavate97/django-mastery",
+      "split": "test"
+    },
+    {
+      "assumptions": 0,
+      "attributes": 0,
+      "commit": "92c06a1a9114daa31b56c47f4a69385f44cba2af",
+      "conformance": {},
+      "events": 1,
+      "language": "python",
+      "outcome": "gate",
+      "path": "voice/state_machine.py",
+      "repository": "rullerzhou-afk/memoria-chat",
+      "rules": [
+        "SM.Reachable"
+      ],
+      "split": "test",
+      "states": 6,
+      "transitions": 6
+    },
+    {
+      "category": "field set outside __init__",
+      "commit": "5cca8e9dfefc0037934dd2bbec9057ce5540838c",
+      "language": "python",
+      "outcome": "refused",
+      "path": "simulation/src/robot/firmware_goal.py",
+      "reason": "self._top_turn is read but never set in __init__",
+      "repository": "runeharlyk/SpotMicroESP32-Leika",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "e24875677bb54301001f56b08f20558ec6727554",
+      "language": "python",
+      "outcome": "refused",
+      "path": "polypyus/control.py",
+      "reason": "no_sort: `class` in a method: not lifted yet",
+      "repository": "seemoo-lab/polypyus",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "8cb18f538432df453fbd6d7441eb5052b030e914",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/ttsreal.py",
+      "reason": "flush_talk: an attribute of a value: not lifted yet",
+      "repository": "shibing624/AIAvatar",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "601adffedc745ae7ecc32824e119789a51eaf237",
+      "language": "python",
+      "outcome": "refused",
+      "path": "orchard/minesweeper/__init__.py",
+      "reason": "the parameter cheat of create_image has a default value: not lifted yet",
+      "repository": "sk89q/plumeria",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "d722e275456528ba7882c097ac3881809bbe3ff2",
+      "language": "python",
+      "outcome": "refused",
+      "path": "kattelmod/session.py",
+      "reason": "capture_init: an `async` method: not lifted yet",
+      "repository": "ska-sa/kattelmod",
+      "split": "test"
+    },
+    {
+      "category": "parameter forms",
+      "commit": "1e673a22c3d6a7416f07a3f4c4986e4e4b8ae001",
+      "language": "python",
+      "outcome": "refused",
+      "path": "pudu_ui/controller.py",
+      "reason": "load takes variable or marked parameters: not lifted yet",
+      "repository": "sombra-studio/pudu-ui",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "66f4700fa9a0300fe310436b7d69b71514fe4552",
+      "language": "python",
+      "outcome": "refused",
+      "path": "astar/classes/node.py",
+      "reason": "getPoint: self.point is outside the model (line 13: set from the parameter point of __init__): an event that uses it is not lifted yet",
+      "repository": "sweetchild222/vanilla-algorithm",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "997c463393527a64681de96f68edb3027e700d4d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "uci.py",
+      "reason": "parse: an expression whose value is not used: not lifted yet",
+      "repository": "thomasahle/fastchess",
+      "split": "test"
+    },
+    {
+      "category": "loop or other statement",
+      "commit": "a19d1106206e65f9565fa68ad91887e722d30eff",
+      "language": "python",
+      "outcome": "refused",
+      "path": "strategy/scripts/expired_task.py",
+      "reason": "init: `for` in a method: not lifted yet",
+      "repository": "tku-iarc/wrs2020",
+      "split": "test"
+    },
+    {
+      "category": "other",
+      "commit": "dea9cafea35736b5b6a52fc1947b08fe2db08a40",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/bump_version.py",
+      "reason": "major in an enumeration is not a member",
+      "repository": "unioslo/harborapi",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "3723a05a56f48bf2395cebbedd7e653c6d8b9321",
+      "language": "python",
+      "outcome": "refused",
+      "path": "scripts/bump_version.py",
+      "reason": "forward: a call to State: not lifted yet",
+      "repository": "unioslo/zabbix-cli",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "0ae8f1dfb9b95160ff3f5d5495739e9acf913d13",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/widgets/phone_mirror_controller.py",
+      "reason": "configure: an attribute of a value: not lifted yet",
+      "repository": "vaayroon/qtile",
+      "split": "test"
+    },
+    {
+      "category": "local variable",
+      "commit": "d57a923b3972d0a0bfdfc0016c32de53c26b9f9f",
+      "language": "python",
+      "outcome": "refused",
+      "path": "sensor_fusion/MOT3D/tracklet.py",
+      "reason": "update_status: the local variable vx: not lifted yet (set a field of self instead)",
+      "repository": "w111liang222/lidar-slam-detection",
+      "split": "test"
+    },
+    {
+      "category": "reserved word in a name",
+      "commit": "594046af7a96c2d339db03a5e0f8ec4ccea33406",
+      "language": "python",
+      "outcome": "refused",
+      "path": "opendoro/src/ui/widgets/screenshot_tool.py",
+      "reason": "is_drawing: the word \"is\" is reserved in models; rename it in the source",
+      "repository": "waterfeet/DoroPet_V3",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "fcc5f28b33afc81ed390c4d0e101b5a639876b3d",
+      "language": "python",
+      "outcome": "refused",
+      "path": "src/agents.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "y8ahmed/eecs4461-project",
+      "split": "test"
+    },
+    {
+      "category": "call",
+      "commit": "89b25902ab5e35cf1e77244819ee68b0ef356a09",
+      "language": "python",
+      "outcome": "refused",
+      "path": "ticTacBoard.py",
+      "reason": "a call to self.__draw_background: not lifted yet",
+      "repository": "yigitpirildak/TicTacToe-Minimax",
+      "split": "test"
+    },
+    {
+      "category": "no object in the idiom",
+      "commit": "7172fadf458a8323da7b7ed4af693fc2e5bfe6e8",
+      "language": "python",
+      "outcome": "refused",
+      "path": "disprcnn/engine/psm_trainer.py",
+      "reason": "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
+      "repository": "zju3dv/disprcnn",
+      "split": "test"
+    },
+    {
+      "category": "collections, indexing, attributes",
+      "commit": "ea1f255d7c60e5e720400cd81260de44ef794527",
+      "language": "python",
+      "outcome": "refused",
+      "path": "main.py",
+      "reason": "start_recording: an attribute of a value: not lifted yet",
+      "repository": "zviryatko/AI-home-control-research",
+      "split": "test"
+    }
+  ],
+  "split": "test",
+  "summary": {
+    "c": {
+      "files": 111,
+      "outcomes": {
+        "refused": 111
+      },
+      "refusals": {
+        "call": 3,
+        "name a model cannot use": 1,
+        "no object in the idiom": 52,
+        "other": 38,
+        "reserved word in a name": 1,
+        "syntax not read": 15,
+        "text": 1
+      }
+    },
+    "python": {
+      "files": 154,
+      "outcomes": {
+        "gate": 5,
+        "gated": 1,
+        "refused": 148
+      },
+      "refusals": {
+        "None (absent values)": 3,
+        "call": 30,
+        "collections, indexing, attributes": 12,
+        "field set outside __init__": 6,
+        "floating point": 1,
+        "local variable": 15,
+        "loop or other statement": 9,
+        "no object in the idiom": 32,
+        "other": 14,
+        "parameter forms": 11,
+        "reserved word in a name": 8,
+        "syntax not read": 5,
+        "text": 2
+      }
+    }
+  }
+}

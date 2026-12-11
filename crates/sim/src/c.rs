@@ -16,10 +16,13 @@ use crate::{Limits, Sim, script, suite};
 /// line [`Sim::show`] prints.
 pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, String> {
     let status = format!("{}_", prefix.to_ascii_uppercase());
+    // The status type is the model's; the object and its functions are
+    // its class's.
+    let obj = snake(sim.name());
     let mut s = format!(
         "#include <stdio.h>\n#include <string.h>\n#include <stdlib.h>\n#include \"{prefix}.h\"\n\n\
          static long queue[16];\nstatic int queued, taken;\n#define REFUSE (-2147483647L - 2L)\n\n\
-         static void show({prefix}_status_t st, const {prefix}_t *o) {{\n    const char *w = \"?\";\n    switch (st) {{\n"
+         static void show({prefix}_status_t st, const {obj}_t *o) {{\n    const char *w = \"?\";\n    switch (st) {{\n"
     );
     for (c, w) in [
         ("OK", "ok"),
@@ -56,7 +59,7 @@ pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, Strin
             let args: String = args.iter().map(|a| format!(", (int32_t){a}")).collect();
             let _ = writeln!(
                 s,
-                "    {{\n        __typeof__((__typeof__(o->{l}[0]))0) found[sizeof o->{l} / sizeof o->{l}[0]];\n        __typeof__((__typeof__(o->{l}_count))0) n = 0;\n        {prefix}_status_t q = {prefix}_{f}(o{args}, found, &n);\n        if (q == {status}OK) {{\n            printf(\" q[%u\", (unsigned)n);\n            for (unsigned i = 0; i < (unsigned)n; i++) printf(\" %ld\", (long)found[i]);\n            printf(\"]\");\n        }} else if (q == {status}OUT_OF_RANGE) {{\n            printf(\" qout_of_range\");\n        }} else {{\n            printf(\" q?\");\n        }}\n    }}"
+                "    {{\n        __typeof__((__typeof__(o->{l}[0]))0) found[sizeof o->{l} / sizeof o->{l}[0]];\n        __typeof__((__typeof__(o->{l}_count))0) n = 0;\n        {prefix}_status_t q = {obj}_{f}(o{args}, found, &n);\n        if (q == {status}OK) {{\n            printf(\" q[%u\", (unsigned)n);\n            for (unsigned i = 0; i < (unsigned)n; i++) printf(\" %ld\", (long)found[i]);\n            printf(\"]\");\n        }} else if (q == {status}OUT_OF_RANGE) {{\n            printf(\" qout_of_range\");\n        }} else {{\n            printf(\" q?\");\n        }}\n    }}"
             );
         }
     }
@@ -92,7 +95,7 @@ pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, Strin
     s.push_str("int main(void) {\n");
     let _ = writeln!(
         s,
-        "    {prefix}_t o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        queued = 0; taken = 0;\n        int results = 0;\n        while ((t = strtok(NULL, \" \\n\"))) {{\n            if (strcmp(t, \"|\") == 0) results = 1;\n            else if (results && queued < 16) queue[queued++] = strcmp(t, \"refuse\") == 0 ? REFUSE : strtol(t, NULL, 10);\n            else if (n < 8) a[n++] = strtol(t, NULL, 10);\n        }}\n        (void)a;\n        if (strcmp(w, \"init\") == 0) show({prefix}_init(&o), &o);"
+        "    {obj}_t o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        queued = 0; taken = 0;\n        int results = 0;\n        while ((t = strtok(NULL, \" \\n\"))) {{\n            if (strcmp(t, \"|\") == 0) results = 1;\n            else if (results && queued < 16) queue[queued++] = strcmp(t, \"refuse\") == 0 ? REFUSE : strtol(t, NULL, 10);\n            else if (n < 8) a[n++] = strtol(t, NULL, 10);\n        }}\n        (void)a;\n        if (strcmp(w, \"init\") == 0) show({obj}_init(&o), &o);"
     );
     for (name, params) in sim.events() {
         let f = snake(&name);
@@ -101,7 +104,7 @@ pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, Strin
             .collect();
         let _ = writeln!(
             s,
-            "        else if (strcmp(w, \"{f}\") == 0) show({prefix}_{f}(&o{args}), &o);"
+            "        else if (strcmp(w, \"{f}\") == 0) show({obj}_{f}(&o{args}), &o);"
         );
     }
     s.push_str("    }\n    return 0;\n}\n");
@@ -321,8 +324,12 @@ pub fn foreign_driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     s.push_str("    printf(\"\\n\");\n}\n\nint main(void) {\n");
     let _ = writeln!(
         s,
-        "    {ty} o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        while ((t = strtok(NULL, \" \\n\")) && n < 8) a[n++] = strtol(t, NULL, 10);\n        (void)a;\n        if (strcmp(w, \"init\") == 0) {{ {}(&o); show(\"{}\", &o); }}",
-        b.init,
+        "    {ty} o;\n    char line[512];\n    memset(&o, 0, sizeof o);\n    while (fgets(line, sizeof line, stdin)) {{\n        char *w = strtok(line, \" \\n\");\n        long a[8] = {{0}};\n        int n = 0;\n        char *t;\n        if (!w) continue;\n        while ((t = strtok(NULL, \" \\n\")) && n < 8) a[n++] = strtol(t, NULL, 10);\n        (void)a;\n        if (strcmp(w, \"init\") == 0) {{ memset(&o, 0, sizeof o); {}show(\"{}\", &o); }}",
+        if b.init.is_empty() {
+            String::new()
+        } else {
+            format!("{}(&o); ", b.init)
+        },
         if b.results == Results::Truth {
             "ok"
         } else {
@@ -398,10 +405,13 @@ pub fn conform_foreign(
         std::fs::write(work.join("driver.c"), foreign_driver(sim, b)?)
             .map_err(|e| e.to_string())?;
         let exe = work.join("driver");
-        let out = Command::new("gcc")
-            .args(["-std=c11", "-O1", "-w", "-I"])
-            .arg(dir)
-            .arg(dir.join(&b.source))
+        let mut gcc = Command::new("gcc");
+        gcc.args(["-std=c11", "-O1", "-w", "-I"]).arg(dir);
+        // Without a header the driver includes the source itself.
+        if b.header != b.source {
+            gcc.arg(dir.join(&b.source));
+        }
+        let out = gcc
             .arg(work.join("driver.c"))
             .arg("-o")
             .arg(&exe)

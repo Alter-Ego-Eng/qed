@@ -290,13 +290,11 @@ fn class_head(c: &Class) -> Result<String> {
     let mut s = format!("{} {} ", article(&c.name, true), c.name);
     match (&c.superclass, c.r#abstract) {
         (None, false) => {
-            if c.attrs.is_empty() {
-                return err(
-                    &c.id,
-                    "a class that is neither abstract nor a kind of another class needs attributes",
-                );
-            }
-            s.push_str("has:");
+            s.push_str(if c.attrs.is_empty() {
+                "has no attributes."
+            } else {
+                "has:"
+            });
         }
         (None, true) => s.push_str("is abstract"),
         (Some(sup), false) => s.push_str(&format!("is {} kind of {sup}", article("kind", false))),

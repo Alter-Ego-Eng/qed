@@ -253,6 +253,13 @@ pub struct Method {
     /// Why its body is not read, if it is not: it matters only if the
     /// method is an event.
     pub error: Option<Error>,
+    /// `__init__` only: fields set to what cannot be read (a call, text,
+    /// a parameter's value), with why and where; they stay outside the
+    /// model.
+    pub opaque: Vec<(String, String, u32)>,
+    /// `__init__` only: statements set aside (calls, local variables,
+    /// loops), with why and where.
+    pub aside: Vec<(String, u32)>,
 }
 
 /// A class, as written: an enumeration (its members) or a class of objects.
@@ -264,6 +271,14 @@ pub struct Class {
     pub constants: Vec<Define>,
     pub methods: Vec<Method>,
     pub line: u32,
+    /// Decorated (`@dataclass`, ...): its fields are not those `__init__`
+    /// sets as written.
+    pub decorated: bool,
+    /// Why its body is not read, if it is not: it matters only if the
+    /// class is the object.
+    pub error: Option<Error>,
+    /// Class attributes that are not constants: name, why, line.
+    pub attributes: Vec<(String, String, u32)>,
 }
 
 impl Class {
@@ -290,6 +305,12 @@ pub struct Module {
 struct P {
     t: Vec<Tk>,
     i: usize,
+    /// Reading `__init__`: what cannot be read is set aside, not refused.
+    lenient: bool,
+    /// Fields `__init__` sets to what cannot be read, with why.
+    opaque: Vec<(String, String, u32)>,
+    /// Statements of `__init__` set aside, with why.
+    aside: Vec<(String, u32)>,
 }
 
 impl P {
@@ -432,6 +453,31 @@ impl P {
         }
     }
 
+    /// Skip a statement: a compound one (a `:` then a block) or a simple
+    /// one.
+    fn skip_compound_or_simple(&mut self) {
+        let mut depth = 0i32;
+        let mut k = self.i;
+        while let Some(t) = self.t.get(k) {
+            match &t.t {
+                T::Op(o) if matches!(o.as_str(), "(" | "[" | "{") => depth += 1,
+                T::Op(o) if matches!(o.as_str(), ")" | "]" | "}") => depth -= 1,
+                T::Op(o)
+                    if o == ":"
+                        && depth == 0
+                        && matches!(self.t.get(k + 1).map(|t| &t.t), Some(T::Newline)) =>
+                {
+                    self.skip_compound();
+                    return;
+                }
+                T::Newline | T::Dedent if depth <= 0 => break,
+                _ => {}
+            }
+            k += 1;
+        }
+        self.skip_simple();
+    }
+
     /// An annotation, as its text: `int`, `bool`, `Optional[int]`.
     fn annotation(&mut self) -> String {
         let mut s = String::new();
@@ -460,6 +506,9 @@ pub fn parse(src: &str) -> R<Module> {
     let mut p = P {
         t: tokens(src)?,
         i: 0,
+        lenient: false,
+        opaque: Vec::new(),
+        aside: Vec::new(),
     };
     let mut m = Module::default();
     let mut decorated = false;
@@ -474,10 +523,9 @@ pub fn parse(src: &str) -> R<Module> {
             T::Newline => p.i += 1,
             T::Indent | T::Dedent => return err(line, "an indented block where none belongs"),
             T::Name(n) if n == "class" => {
-                if decorated {
-                    return err(line, "a decorated class (a dataclass?): not lifted yet");
-                }
-                m.classes.push(class(&mut p)?);
+                let mut c = class(&mut p)?;
+                c.decorated = decorated;
+                m.classes.push(c);
             }
             T::Name(n) if n == "def" || n == "async" => {
                 p.i += 1;
@@ -577,6 +625,9 @@ fn class(p: &mut P) -> R<Class> {
         constants: Vec::new(),
         methods: Vec::new(),
         line,
+        decorated: false,
+        error: None,
+        attributes: Vec::new(),
     };
     if *p.peek() != T::Newline {
         p.skip_simple();
@@ -603,6 +654,30 @@ fn class(p: &mut P) -> R<Class> {
                 p.skip_simple();
                 decorated = true;
             }
+            T::Name(n) if n == "async" => {
+                p.i += 1;
+                let at = p.i;
+                p.eat_name("def");
+                let name = p.name().unwrap_or_default();
+                p.i = at;
+                p.skip_compound();
+                c.methods.push(Method {
+                    name,
+                    params: Vec::new(),
+                    ret: None,
+                    body: Vec::new(),
+                    annotations: Vec::new(),
+                    decorated,
+                    line,
+                    error: Some(Error {
+                        line,
+                        message: "an `async` method: not lifted yet".into(),
+                    }),
+                    opaque: Vec::new(),
+                    aside: Vec::new(),
+                });
+                decorated = false;
+            }
             T::Name(n) if n == "def" => {
                 let at = p.i;
                 let mut m = match method(p) {
@@ -621,6 +696,8 @@ fn class(p: &mut P) -> R<Class> {
                             decorated: false,
                             line,
                             error: Some(e),
+                            opaque: Vec::new(),
+                            aside: Vec::new(),
                         }
                     }
                 };
@@ -639,22 +716,26 @@ fn class(p: &mut P) -> R<Class> {
             T::Name(n) => {
                 if let Some(d) = constant(p, &n, line) {
                     c.constants.push(d);
-                } else if matches!(p.peek_at(1), T::Op(o) if o == ":") {
-                    return err(
-                        line,
-                        format!(
-                            "the class attribute {n} is declared at class level (a dataclass?): only fields set in __init__ are lifted"
-                        ),
-                    );
                 } else {
-                    return err(
-                        line,
-                        format!("the class attribute {n} is not a constant: not lifted yet"),
-                    );
+                    // Outside the model: an event that reads it is not
+                    // lifted.
+                    let why = if matches!(p.peek_at(1), T::Op(o) if o == ":") {
+                        "declared at class level"
+                    } else {
+                        "a class attribute that is not a constant"
+                    };
+                    c.attributes.push((n.clone(), why.to_string(), line));
+                    p.skip_compound_or_simple();
                 }
             }
             T::Indent => return err(line, "an indented block where none belongs"),
-            _ => return err(line, "a statement in the body of a class: not lifted yet"),
+            _ => {
+                c.error.get_or_insert(Error {
+                    line,
+                    message: "a statement in the body of a class: not lifted yet".into(),
+                });
+                p.skip_compound_or_simple();
+            }
         }
     }
     Ok(c)
@@ -667,12 +748,28 @@ fn method(p: &mut P) -> R<Method> {
     p.op("(")?;
     let mut params = Vec::new();
     let mut first = true;
+    let init = name == "__init__";
     while !p.eat_op(")") {
         if p.is_op("*") || p.is_op("**") || p.is_op("/") {
-            return err(
-                line,
-                format!("{name} takes variable or marked parameters: not lifted yet"),
-            );
+            if !init {
+                return err(
+                    line,
+                    format!("{name} takes variable or marked parameters: not lifted yet"),
+                );
+            }
+            // `*args`, `**kwargs`, `*`, `/`: they only set fields that
+            // stay outside the model.
+            p.i += 1;
+            if let T::Name(_) = p.peek() {
+                p.i += 1;
+            }
+            if p.eat_op(":") {
+                let _ = p.annotation();
+            }
+            if !p.eat_op(",") && !p.is_op(")") {
+                return err(p.line(), "expected \",\" or \")\" in the parameters");
+            }
+            continue;
         }
         let n = p.name()?;
         let ann = if p.eat_op(":") {
@@ -681,10 +778,29 @@ fn method(p: &mut P) -> R<Method> {
             None
         };
         if p.is_op("=") {
-            return err(
-                line,
-                format!("the parameter {n} of {name} has a default value: not lifted yet"),
-            );
+            if !init {
+                return err(
+                    line,
+                    format!("the parameter {n} of {name} has a default value: not lifted yet"),
+                );
+            }
+            // A default of `__init__`: its value is the code's business.
+            p.i += 1;
+            let mut depth = 0i32;
+            while !p.done() {
+                match p.peek() {
+                    T::Op(o) if matches!(o.as_str(), "(" | "[" | "{") => depth += 1,
+                    T::Op(o) if matches!(o.as_str(), ")" | "]" | "}") => {
+                        if depth == 0 {
+                            break;
+                        }
+                        depth -= 1;
+                    }
+                    T::Op(o) if o == "," && depth == 0 => break,
+                    _ => {}
+                }
+                p.i += 1;
+            }
         }
         if first {
             if n != "self" {
@@ -708,7 +824,10 @@ fn method(p: &mut P) -> R<Method> {
     };
     p.op(":")?;
     let mut annotations = Vec::new();
-    let body = block(p, &mut annotations)?;
+    p.lenient = init;
+    let body = block(p, &mut annotations);
+    p.lenient = false;
+    let body = body?;
     Ok(Method {
         name,
         params,
@@ -718,6 +837,8 @@ fn method(p: &mut P) -> R<Method> {
         decorated: false,
         line,
         error: None,
+        opaque: std::mem::take(&mut p.opaque),
+        aside: std::mem::take(&mut p.aside),
     })
 }
 
@@ -752,7 +873,36 @@ fn block(p: &mut P, ann: &mut Vec<(String, String)>) -> R<Vec<St>> {
             }
             T::Newline => p.i += 1,
             _ if p.done() => break,
-            _ => statement(p, &mut out, ann)?,
+            _ => {
+                let at = p.i;
+                match statement(p, &mut out, ann) {
+                    Ok(()) => {}
+                    Err(e) if p.lenient => {
+                        // `self.x = <what cannot be read>` leaves x outside
+                        // the model; another statement is set aside.
+                        let field = match (
+                            &p.t[at].t,
+                            p.t.get(at + 1).map(|t| &t.t),
+                            p.t.get(at + 2).map(|t| &t.t),
+                            p.t.get(at + 3).map(|t| &t.t),
+                        ) {
+                            (T::Name(s), Some(T::Op(d)), Some(T::Name(f)), Some(T::Op(o)))
+                                if s == "self" && d == "." && matches!(o.as_str(), "=" | ":") =>
+                            {
+                                Some(f.clone())
+                            }
+                            _ => None,
+                        };
+                        p.i = at;
+                        p.skip_compound_or_simple();
+                        match field {
+                            Some(f) => p.opaque.push((f, e.message, e.line)),
+                            None => p.aside.push((e.message, e.line)),
+                        }
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
         }
     }
     Ok(out)
@@ -1345,9 +1495,6 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             outside.push(format!("the class {}", c.name));
             continue;
         };
-        if let Some(e) = &init.error {
-            return Err(e.clone());
-        }
         let hit = init.body.iter().find_map(|s| match s {
             St::Assign(f, Ex::Name(n), _) => n.split_once('.').and_then(|(e, mbr)| {
                 enums
@@ -1366,11 +1513,30 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
         outside.push(format!("the class {}", c.name));
     }
     let Some((c, init, state_field, en)) = found else {
+        // An object whose __init__ is not read cannot be found: say so.
+        if let Some(e) = m
+            .classes
+            .iter()
+            .filter(|c| !c.is_enum())
+            .flat_map(|c| c.methods.iter().filter(|x| x.name == "__init__"))
+            .find_map(|x| x.error.clone())
+        {
+            return Err(e);
+        }
         return err(
             1,
             "no class sets a field to a member of an Enum in __init__: the state idiom needs one, the state",
         );
     };
+    if let Some(e) = &init.error {
+        return Err(e.clone());
+    }
+    if let Some(e) = &c.error {
+        return Err(e.clone());
+    }
+    if c.decorated {
+        return err(c.line, "a decorated class (a dataclass?): not lifted yet");
+    }
     for x in m
         .classes
         .iter()
@@ -1378,18 +1544,13 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
     {
         outside.push(format!("the enumeration {}", x.name));
     }
-    if !init.params.is_empty() {
-        return err(
-            init.line,
-            "__init__ takes parameters: an object that starts from constants only is lifted yet",
-        );
-    }
     let mut defines: Vec<Define> = Vec::new();
     if constants {
         defines.extend(m.constants.iter().cloned());
         defines.extend(c.constants.iter().cloned());
     }
-    // Fields: what __init__ sets, in order.
+    // Fields: what __init__ sets, in order (narrowed below to those it
+    // sets to constants).
     let mut fields: Vec<Field> = Vec::new();
     for s in &init.body {
         if let St::Assign(f, _, line) = s
@@ -1411,14 +1572,33 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             });
         }
     }
-    let field_names: BTreeSet<String> = fields.iter().map(|f| f.name.clone()).collect();
+    let all_fields: BTreeSet<String> = fields.iter().map(|f| f.name.clone()).collect();
+    // Fields outside the model: set to what cannot be read, or from a
+    // parameter of __init__, or only under a condition.
+    let mut opaque: Vec<(String, String, u32)> = init.opaque.clone();
+    opaque.extend(
+        c.attributes
+            .iter()
+            .filter(|(n, _, _)| !all_fields.contains(n))
+            .cloned(),
+    );
     let member = |n: &str| {
         n.strip_prefix(&format!("{}.", en.name))
             .filter(|m| en.members.iter().any(|x| x == m))
             .map(str::to_string)
     };
     let class_name = c.name.clone();
-    let prepare = |body: &[St], params: &[(String, Option<String>)]| -> R<Vec<St>> {
+    let prepare = |body: &[St],
+                   params: &[(String, Option<String>)],
+                   field_names: &BTreeSet<String>,
+                   opaque: &[(String, String, u32)]|
+     -> R<Vec<St>> {
+        let outside_why = |f: &str| {
+            opaque
+                .iter()
+                .find(|(g, _, _)| g == f)
+                .map(|(_, why, line)| format!("self.{f} is outside the model (line {line}: {why}): an event that uses it is not lifted yet"))
+        };
         let mut b = body.to_vec();
         let mut bad: Option<(u32, String)> = None;
         let mut fix = |e: &mut Ex| {
@@ -1452,22 +1632,28 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             });
         };
         map_ex(&mut b, &mut fix);
-        // Assignments to fields __init__ does not set.
-        fn check(b: &[St], fields: &BTreeSet<String>) -> R<()> {
+        // Assignments to fields __init__ does not set to a constant.
+        fn check(
+            b: &[St],
+            fields: &BTreeSet<String>,
+            why: &dyn Fn(&str) -> Option<String>,
+        ) -> R<()> {
             for s in b {
                 match s {
                     St::Assign(f, _, line) if !fields.contains(f.as_str()) => {
                         return err(
                             *line,
-                            format!(
-                                "self.{f} is set outside __init__: every field must start there"
-                            ),
+                            why(f).unwrap_or_else(|| {
+                                format!(
+                                    "self.{f} is set outside __init__: every field must start there"
+                                )
+                            }),
                         );
                     }
                     St::If(_, a, x, _) => {
-                        check(a, fields)?;
+                        check(a, fields, why)?;
                         if let Some(x) = x {
-                            check(x, fields)?;
+                            check(x, fields, why)?;
                         }
                     }
                     _ => {}
@@ -1475,15 +1661,100 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             }
             Ok(())
         }
-        check(&b, &field_names)?;
+        check(&b, field_names, &outside_why)?;
         if let Some((_, f)) = bad {
             return err(
                 body.first().map_or(1, line_of),
-                format!("self.{f} is read but never set in __init__"),
+                outside_why(&f)
+                    .unwrap_or_else(|| format!("self.{f} is read but never set in __init__")),
             );
         }
         Ok(b)
     };
+    // __init__, read: an assignment of a constant starts a field; anything
+    // else leaves the field outside the model, and so does a condition.
+    let read = prepare(&init.body, &init.params, &all_fields, &[])?;
+    let mut kept: Vec<St> = Vec::new();
+    let mut aside: Vec<(String, u32)> = init.aside.clone();
+    fn assigned(b: &[St], out: &mut Vec<(String, u32)>) {
+        for s in b {
+            match s {
+                St::Assign(f, _, l) => out.push((f.clone(), *l)),
+                St::If(_, a, x, _) => {
+                    assigned(a, out);
+                    if let Some(x) = x {
+                        assigned(x, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    for st in &read {
+        match st {
+            St::Assign(f, e, line) => {
+                let constant = match e {
+                    Ex::Num(_) | Ex::Bool(_) => true,
+                    Ex::Un('-', x) => matches!(**x, Ex::Num(_)),
+                    Ex::Name(n) => *f == state_field && en.members.contains(n),
+                    _ => false,
+                };
+                if constant {
+                    kept.push(st.clone());
+                } else {
+                    let why = match e {
+                        Ex::Name(n) if init.params.iter().any(|(p, _)| p == n) => {
+                            format!("set from the parameter {n} of __init__")
+                        }
+                        _ => "set to a value that is not a constant".to_string(),
+                    };
+                    opaque.push((f.clone(), why, *line));
+                }
+            }
+            St::If(_, _, _, line) => {
+                let mut fs = Vec::new();
+                assigned(std::slice::from_ref(st), &mut fs);
+                for (f, l) in fs {
+                    opaque.push((f, "set under a condition in __init__".into(), l));
+                }
+                aside.push(("a condition in __init__".into(), *line));
+            }
+            other => aside.push((
+                "a statement of __init__ other than an assignment".into(),
+                line_of(other),
+            )),
+        }
+    }
+    let field_names: BTreeSet<String> = all_fields
+        .iter()
+        .filter(|f| !opaque.iter().any(|(g, _, _)| g == *f))
+        .cloned()
+        .collect();
+    if !field_names.contains(&state_field) {
+        let (_, why, line) = opaque
+            .iter()
+            .find(|(g, _, _)| *g == state_field)
+            .cloned()
+            .unwrap_or_default();
+        return err(
+            line,
+            format!("the state self.{state_field} is {why}: it must start at one member"),
+        );
+    }
+    fields.retain(|f| field_names.contains(&f.name));
+    kept.retain(|s| matches!(s, St::Assign(f, _, _) if field_names.contains(f)));
+    for (f, why, line) in &opaque {
+        if !opaque
+            .iter()
+            .take_while(|(g, _, l)| !(g == f && l == line))
+            .any(|(g, _, _)| g == f)
+        {
+            outside.push(format!("the field {f} (line {line}: {why})"));
+        }
+    }
+    for (why, line) in &aside {
+        outside.push(format!("line {line} of __init__ ({why})"));
+    }
     let self_param = Param {
         ty: c.name.clone(),
         name: "self".into(),
@@ -1493,8 +1764,9 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
         ret: "void".into(),
         name: "__init__".into(),
         params: vec![self_param.clone()],
-        body: prepare(&init.body, &[])?,
+        body: kept,
         line: init.line,
+        error: None,
     }];
     let mut methods = Vec::new();
     for x in &c.methods {
@@ -1505,10 +1777,35 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             outside.push(format!("the method {}", x.name));
             continue;
         }
-        if let Some(e) = &x.error {
-            return Err(e.clone());
-        }
-        let body = prepare(&x.body, &x.params)?;
+        // A method the lift cannot read is kept with why: the shared lift
+        // sets it aside.
+        let read = x.error.clone().map_or_else(
+            || {
+                let body = prepare(&x.body, &x.params, &field_names, &opaque)?;
+                for s in &en.members {
+                    specialise(&body, &state_field, s, &mut false, &mut Vec::new())?;
+                }
+                Ok(body)
+            },
+            Err,
+        );
+        let body = match read {
+            Ok(b) => b,
+            Err(e) => {
+                funcs.push(Func {
+                    ret: "void".into(),
+                    name: x.name.clone(),
+                    params: vec![self_param.clone()],
+                    body: Vec::new(),
+                    line: x.line,
+                    error: Some(crate::c::Error {
+                        line: e.line,
+                        message: e.message,
+                    }),
+                });
+                continue;
+            }
+        };
         let truth = returns_bool(&body) || x.ret.as_deref() == Some("bool");
         // Falling off the end returns None: not taken, or nothing.
         let end = if truth {
@@ -1546,6 +1843,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             params,
             body: vec![St::Switch(Ex::Field(state_field.clone()), groups, x.line)],
             line: x.line,
+            error: None,
         });
         methods.push(Method { body, ..x.clone() });
     }
@@ -1558,11 +1856,13 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             enums: vec![Enum {
                 names: vec![en.name.clone()],
                 constants: en.members.clone(),
+                values: (0..).take(en.members.len()).map(Some).collect(),
                 line: en.line,
             }],
             structs: vec![Struct {
                 names: vec![c.name.clone()],
                 fields,
+                skipped: Vec::new(),
                 line: c.line,
             }],
             funcs,
@@ -1895,8 +2195,12 @@ class Kettle:
             assert_eq!(m.classes[0].methods[1].name, "g");
             assert!(m.classes[0].methods[1].error.is_none());
         }
-        let e = parse("@dataclass\nclass A:\n    x: int = 0\n").unwrap_err();
-        assert!(e.message.contains("decorated class"), "{}", e.message);
+        // Classes outside the object only record why they are not read.
+        let m = parse("@dataclass\nclass A:\n    x: int = 0\n    y = f(1)\n\nclass B:\n    pass\n")
+            .unwrap();
+        assert!(m.classes[0].decorated);
+        assert_eq!(m.classes[0].attributes[0].0, "y");
+        assert_eq!(m.classes[1].name, "B");
     }
 
     #[test]

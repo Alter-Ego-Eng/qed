@@ -40,9 +40,11 @@ literals      = UPPER { "," UPPER } "." [ description ]
               | [ description ] "-" UPPER [ description ] { "-" UPPER [ description ] } ;
 
 (* A class:  An Order has: - total: decimal ...
+             A Light has no attributes.   (known by its states alone)
              An Expr is abstract.
              A Binary is a kind of Expr and has: - op: BinaryOp ... *)
 class         = article UPPER ( "has" ":" [ description ] attributes
+                              | "has" "no" "attributes" "." [ description ]
                               | "is" kind ( "and" "has" ":" [ description ] attributes
                                           | "." [ description ] ) ) ;
 kind          = "abstract" | ( "a" | "an" ) [ "abstract" ] "kind" "of" UPPER ;

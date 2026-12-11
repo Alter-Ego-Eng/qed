@@ -66,10 +66,18 @@ fn conformance(r: &std::result::Result<qed_sim::c::Report, String>) -> String {
 }
 
 pub fn run(source: &str, args: &[&str]) -> Result<()> {
-    let out = match args {
+    // `--lift-only`: lift and gate, and stop before anything runs the
+    // source (conformance executes it: untrusted code needs a sandbox).
+    let lift_only = args.contains(&"--lift-only");
+    let args: Vec<&str> = args
+        .iter()
+        .copied()
+        .filter(|a| *a != "--lift-only")
+        .collect();
+    let out = match args.as_slice() {
         ["--out", dir] => PathBuf::from(dir),
         [] => PathBuf::from("translated"),
-        _ => return Err("qed translate SOURCE.c|SOURCE.py [--out DIR]".into()),
+        _ => return Err("qed translate SOURCE.c|SOURCE.py [--out DIR] [--lift-only]".into()),
     };
     let src = Path::new(source);
     let python = src.extension().is_some_and(|e| e == "py");
@@ -190,6 +198,12 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
         let _ = writeln!(report, "- {o}: not translated.");
     }
     report.push_str("\n## Conformance\n\n");
+    if lift_only {
+        report.push_str("- Not run (`--lift-only`): the source was not executed.\n");
+        std::fs::write(out.join("report.md"), &report)?;
+        println!("lifted and gated; conformance not run (--lift-only)");
+        return Ok(());
+    }
     // The source, through its binding.
     let text = std::fs::read_to_string(&model_file)?;
     let model = tuml::parse(&text).map_err(|e| format!("{model_path}: {e}"))?;

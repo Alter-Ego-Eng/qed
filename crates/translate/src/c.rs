@@ -11,6 +11,9 @@ pub enum Tok {
     Id(String),
     Num(i64),
     Op(String),
+    /// A string or character literal: read, so that the code around it
+    /// is, and refused where a lifted function uses it.
+    Str,
 }
 
 #[derive(Debug, Clone)]
@@ -93,10 +96,26 @@ pub fn tokens(src: &str) -> Result<Vec<Tk>> {
             continue;
         }
         if ch == '"' || ch == '\'' {
-            return err(
-                line,
-                "a string or character literal: text is not lifted yet",
-            );
+            let at = line;
+            i += 1;
+            while i < c.len() && c[i] != ch {
+                if c[i] == '\\' {
+                    i += 1;
+                }
+                if c.get(i) == Some(&'\n') {
+                    line += 1;
+                }
+                i += 1;
+            }
+            if i >= c.len() {
+                return err(at, "a string or character literal that does not end");
+            }
+            i += 1;
+            out.push(Tk {
+                t: Tok::Str,
+                line: at,
+            });
+            continue;
         }
         if ch.is_ascii_alphabetic() || ch == '_' {
             let s = i;
@@ -289,6 +308,9 @@ pub struct Func {
     pub params: Vec<Param>,
     pub body: Vec<St>,
     pub line: u32,
+    /// Why the function is not read, if it is not: it matters only if the
+    /// function is one of the object's.
+    pub error: Option<Error>,
 }
 
 #[derive(Debug, Clone)]
@@ -296,6 +318,8 @@ pub struct Enum {
     /// The names it is known by: its typedef name and `enum TAG`.
     pub names: Vec<String>,
     pub constants: Vec<String>,
+    /// Their values, where the C gives numbers (counting on from the last).
+    pub values: Vec<Option<i64>>,
     pub line: u32,
 }
 
@@ -306,10 +330,19 @@ pub struct Field {
     pub line: u32,
 }
 
+/// A field the reader skipped: an array, a pointer, a bit field or a
+/// nested structure. It stays outside the model.
+#[derive(Debug, Clone)]
+pub struct Skipped {
+    pub name: String,
+    pub line: u32,
+}
+
 #[derive(Debug, Clone)]
 pub struct Struct {
     pub names: Vec<String>,
     pub fields: Vec<Field>,
+    pub skipped: Vec<Skipped>,
     pub line: u32,
 }
 
@@ -429,14 +462,28 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
             }
             p.expect_op("{")?;
             let mut constants = Vec::new();
+            let mut values: Vec<Option<i64>> = Vec::new();
             while !p.eat_op("}") {
                 constants.push(p.id()?);
+                let mut value = match values.last() {
+                    None => Some(0),
+                    Some(v) => v.and_then(|v| v.checked_add(1)),
+                };
                 if p.eat_op("=") {
-                    // The value is C's business; the model names constants.
+                    // A number is read; another value is C's business (the
+                    // model names constants).
+                    let neg = p.eat_op("-");
+                    value = match (p.peek().cloned(), p.peek_at(1)) {
+                        (Some(Tok::Num(n)), Some(Tok::Op(o))) if o == "," || o == "}" => {
+                            Some(if neg { -n } else { n })
+                        }
+                        _ => None,
+                    };
                     while !p.is_op(",") && !p.is_op("}") && p.peek().is_some() {
                         p.i += 1;
                     }
                 }
+                values.push(value);
                 p.eat_op(",");
             }
             if typedef {
@@ -446,6 +493,7 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
             u.enums.push(Enum {
                 names,
                 constants,
+                values,
                 line,
             });
             continue;
@@ -462,24 +510,53 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
             }
             p.expect_op("{")?;
             let mut fields = Vec::new();
+            let mut skipped = Vec::new();
             while !p.eat_op("}") {
+                if p.peek().is_none() {
+                    return err(line, "a structure that does not end");
+                }
                 let fl = p.line();
                 let mut words = Vec::new();
-                while !p.is_op(";") {
+                let mut plain = true;
+                // The name of a field that is not plain: the last name
+                // before its size, width or value (`char *name`, `a[4]`).
+                let mut named = None;
+                let mut sized = false;
+                while !p.is_op(";") && p.peek().is_some() {
                     match p.peek() {
                         Some(Tok::Id(w)) => {
-                            words.push(w.clone());
+                            if plain {
+                                words.push(w.clone());
+                            }
+                            if !sized {
+                                named = Some(w.clone());
+                            }
+                            p.i += 1;
+                        }
+                        Some(Tok::Op(o)) if o == "(" || o == "{" || o == "[" => {
+                            plain = false;
+                            sized |= o == "[";
+                            p.skip_group();
+                        }
+                        Some(Tok::Op(o)) => {
+                            plain = false;
+                            sized |= o == ":" || o == "=";
                             p.i += 1;
                         }
                         _ => {
-                            return err(
-                                fl,
-                                "a field that is not a plain value (an array, a pointer or a bit field)",
-                            );
+                            plain = false;
+                            p.i += 1;
                         }
                     }
                 }
                 p.i += 1;
+                if !plain {
+                    skipped.push(Skipped {
+                        name: named.unwrap_or_default(),
+                        line: fl,
+                    });
+                    continue;
+                }
                 let name = words.pop().ok_or(Error {
                     line: fl,
                     message: "a field without a name".into(),
@@ -498,6 +575,7 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
             u.structs.push(Struct {
                 names,
                 fields,
+                skipped,
                 line,
             });
             continue;
@@ -520,8 +598,10 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
                 .filter(|w| !QUALIFIERS.contains(&w.as_str()))
                 .collect::<Vec<_>>()
                 .join(" ");
+            let open = p.i;
             p.i += 1;
             let mut params = Vec::new();
+            let mut error = None;
             while !p.eat_op(")") {
                 let mut words = Vec::new();
                 let mut pointer = false;
@@ -535,8 +615,19 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
                             pointer = true;
                             p.i += 1;
                         }
-                        _ => return err(p.line(), "a parameter that is not a plain value"),
+                        _ => {
+                            error = Some(Error {
+                                line: p.line(),
+                                message: "a parameter that is not a plain value".into(),
+                            });
+                            break;
+                        }
                     }
+                }
+                if error.is_some() {
+                    p.i = open;
+                    p.skip_group();
+                    break;
                 }
                 p.eat_op(",");
                 if words == ["void"] {
@@ -553,19 +644,40 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
             if p.eat_op(";") {
                 continue; // a prototype
             }
+            if !p.is_op("{") {
+                // Attributes, old-style parameters, a macro: not a body.
+                p.skip_declaration();
+                continue;
+            }
             p.this = params
                 .first()
                 .filter(|q| q.pointer)
                 .map(|q| q.name.clone())
                 .unwrap_or_default();
-            p.expect_op("{")?;
-            let body = block(&mut p)?;
+            let at = p.i;
+            let body = if error.is_some() {
+                p.skip_group();
+                Vec::new()
+            } else {
+                p.i += 1;
+                match block(&mut p) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        // Kept with its error; read on after its body.
+                        error = Some(e);
+                        p.i = at;
+                        p.skip_group();
+                        Vec::new()
+                    }
+                }
+            };
             u.funcs.push(Func {
                 ret,
                 name,
                 params,
                 body,
                 line,
+                error,
             });
             continue;
         }
@@ -803,6 +915,10 @@ fn unary(p: &mut P<'_>) -> Result<Ex> {
             p.i += 1;
             Ok(Ex::Num(n))
         }
+        Some(Tok::Str) => err(
+            line,
+            "a string or character literal: text is not lifted yet",
+        ),
         Some(Tok::Id(name)) => {
             p.i += 1;
             match name.as_str() {
@@ -909,8 +1025,22 @@ mod tests {
 
     #[test]
     fn refuses_what_it_does_not_read() {
-        let src = "void f(t *o) { for (;;) {} }";
-        let e = parse(&tokens(src).unwrap()).unwrap_err();
+        // The function is kept with why it is not read; what follows it,
+        // and a string anywhere, are still read.
+        let src = "void f(t *o) { for (;;) {} }\nstatic const char *name = \"x;\";\nbool g(t *o) { o->n = 1; return true; }";
+        let u = parse(&tokens(src).unwrap()).unwrap();
+        let e = u.funcs[0].error.as_ref().expect("refused");
         assert!(e.message.contains("loops"), "{e}");
+        assert_eq!(u.funcs[1].name, "g");
+        assert!(u.funcs[1].error.is_none());
+        let u = parse(&tokens("bool h(t *o) { o->s = \"a\"; return true; }").unwrap()).unwrap();
+        assert!(
+            u.funcs[0]
+                .error
+                .as_ref()
+                .unwrap()
+                .message
+                .contains("string")
+        );
     }
 }

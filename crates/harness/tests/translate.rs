@@ -290,3 +290,126 @@ fn hand_written_python_is_translated_to_rust_and_defects_are_caught() {
         "{text}"
     );
 }
+
+/// Real code holds more than the state machine: what the lift cannot read
+/// stays outside the model and is listed, and the rest is still checked
+/// against the source.
+#[test]
+fn what_python_keeps_outside_the_model_is_listed() {
+    let dir = temp("outside");
+    std::fs::write(
+        dir.join("light.py"),
+        "import logging
+from enum import Enum
+
+
+class Colour(Enum):
+    RED = 1
+    GREEN = 2
+    AMBER = 3
+
+
+class Light:
+    log = logging.getLogger(__name__)
+
+    def __init__(self, name, period=5, *args):
+        self.name = name.upper() if name else 'light'
+        self.period = period
+        self.colour = Colour.RED
+
+    def next(self):
+        if self.colour == Colour.RED:
+            self.colour = Colour.GREEN
+        elif self.colour == Colour.GREEN:
+            self.colour = Colour.AMBER
+        else:
+            self.colour = Colour.RED
+
+    def reset(self):
+        try:
+            self.colour = Colour.RED
+        except ValueError:
+            pass
+",
+    )
+    .unwrap();
+    let (ok, text) = qed(&[
+        "translate",
+        &dir.join("light.py").to_string_lossy(),
+        "--out",
+        &dir.join("out").to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("the translation is accepted"), "{text}");
+    let model = std::fs::read_to_string(dir.join("out/light.tuml")).unwrap();
+    assert!(model.contains("A Light has no attributes."), "{model}");
+    let report = std::fs::read_to_string(dir.join("out/report.md")).unwrap();
+    for what in [
+        "the field name (line 15: a call to name.upper: not lifted yet)",
+        "the field period (line 16: set from the parameter period of __init__)",
+        "the field log (line 12: a class attribute that is not a constant)",
+        "the event function reset, not read (light.py:28: `try` in a method",
+    ] {
+        assert!(report.contains(what), "{what}\n{report}");
+    }
+}
+
+/// A C object without a starting function starts zeroed, a source without
+/// a header is included by the driver, and an event with a loop is set
+/// aside: the rest is translated and checked.
+#[test]
+fn c_without_a_starting_function_or_a_header_is_translated() {
+    let dir = temp("zeroed");
+    std::fs::write(dir.join("toggle.c"), TOGGLE).unwrap();
+    let (ok, text) = qed(&[
+        "translate",
+        &dir.join("toggle.c").to_string_lossy(),
+        "--out",
+        &dir.join("out").to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("source C: 303 tests"), "{text}");
+    assert!(text.contains("the translation is accepted"), "{text}");
+    let report = std::fs::read_to_string(dir.join("out/report.md")).unwrap();
+    for what in [
+        "`Toggle`: starts in Off; evidence: no function of the C starts the object",
+        "the event function toggle_describe, not read (toggle.c:31: `for`",
+    ] {
+        assert!(report.contains(what), "{what}\n{report}");
+    }
+}
+
+const TOGGLE: &str = r#"#include <stdbool.h>
+#include <stdint.h>
+
+typedef enum { OFF, ON } toggle_state_t;
+
+typedef struct {
+    toggle_state_t state;
+    uint8_t presses;
+    const char *label;
+} toggle_t;
+
+static const char *names[] = { "off", "on" };
+
+bool toggle_press(toggle_t *t) {
+    switch (t->state) {
+    case OFF:
+        if (t->presses < 200) {
+            t->presses = t->presses + 1;
+            t->state = ON;
+            return true;
+        }
+        return false;
+    case ON:
+        t->state = OFF;
+        return true;
+    }
+    return false;
+}
+
+bool toggle_describe(toggle_t *t) {
+    for (int i = 0; i < 2; i++) { (void)names[i]; }
+    return true;
+}
+"#;

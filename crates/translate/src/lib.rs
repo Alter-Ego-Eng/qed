@@ -274,9 +274,19 @@ struct Ctx {
     states: Vec<(String, String)>,
     /// The event's parameters: C name, model words, kind.
     params: Vec<(String, Vec<String>, Kind)>,
+    /// Fields outside the model, and why.
+    unlifted: Vec<(String, String)>,
 }
 
 impl Ctx {
+    /// Why a field is not one of the model's.
+    fn no_field(&self, f: &str) -> String {
+        match self.unlifted.iter().find(|(g, _)| g == f) {
+            Some((_, why)) => format!("an event uses a field outside the model: {why}"),
+            None => format!("the object has no field {f}"),
+        }
+    }
+
     fn refuse<T>(&self, line: u32, message: impl Into<String>) -> Result<T> {
         Err(Refusal {
             file: self.file.clone(),
@@ -310,7 +320,7 @@ impl Ctx {
             }
             Ex::Field(f) => match self.fields.iter().find(|x| &x.0 == f) {
                 Some((_, w, _)) => format!("the {}", w.join(" ")),
-                None => return self.refuse(line, format!("the object has no field {f}")),
+                None => return self.refuse(line, self.no_field(f)),
             },
             Ex::Name(n) => match self.params.iter().find(|x| &x.0 == n) {
                 Some((_, w, _)) => format!("the {}", w.join(" ")),
@@ -606,7 +616,7 @@ fn run(ctx: &Ctx, k: &[&[St]], mut path: Path, out: &mut Vec<Path>) -> Result<()
                 }
             } else {
                 if !ctx.fields.iter().any(|x| &x.0 == f) {
-                    return ctx.refuse(*line, format!("the object has no field {f}"));
+                    return ctx.refuse(*line, ctx.no_field(f));
                 }
                 let env: Vec<(String, Ex)> = path
                     .effects
@@ -1025,7 +1035,11 @@ pub fn lift_python(files: &[File<'_>]) -> Result<Lifted> {
     for st in &mut lifted.binding.states {
         st.constant = format!("{}.{}", low.state_enum, st.constant);
     }
-    lifted.outside = low.outside.clone();
+    // The lowering knows which methods and classes it left out; the back
+    // end saw only the object.
+    let mut outside = low.outside.clone();
+    outside.append(&mut lifted.outside);
+    lifted.outside = outside;
     Ok(lifted)
 }
 
@@ -1056,16 +1070,33 @@ fn lift_units(
         .flat_map(|(f, u)| u.enums.iter().map(move |e| (f.as_str(), e)))
         .collect();
     let enum_of = |ty: &str| enums.iter().find(|(_, e)| e.names.iter().any(|n| n == ty));
-    // The object: the first structure with a field of an enumeration type.
-    let (sfile, st, state_field) = units
+    // The object: a structure with a field of an enumeration type, the
+    // state; first one that a function switches on, else the first.
+    let candidates: Vec<(&str, &c::Struct, c::Field)> = units
         .iter()
         .flat_map(|(f, u)| u.structs.iter().map(move |s| (f.as_str(), s)))
-        .find_map(|(f, s)| {
+        .flat_map(|(f, s)| {
             s.fields
                 .iter()
-                .find(|x| enum_of(&x.ty).is_some())
-                .map(|x| (f, s, x.clone()))
+                .filter(|x| enum_of(&x.ty).is_some())
+                .map(move |x| (f, s, x.clone()))
         })
+        .collect();
+    let switched = |s: &c::Struct, field: &str| {
+        units.iter().flat_map(|(_, u)| &u.funcs).any(|f| {
+            f.params
+                .first()
+                .is_some_and(|p| p.pointer && s.names.contains(&p.ty))
+                && f.body
+                    .iter()
+                    .any(|st| matches!(st, St::Switch(Ex::Field(x), ..) if x == field))
+        })
+    };
+    let (sfile, st, state_field) = candidates
+        .iter()
+        .find(|(_, s, x)| switched(s, &x.name))
+        .or(candidates.first())
+        .cloned()
         .ok_or_else(|| Refusal {
             file: source.clone(),
             line: 1,
@@ -1100,11 +1131,20 @@ fn lift_units(
     };
     let mut fields = Vec::new();
     let mut evidence: Vec<Option<String>> = Vec::new();
+    let mut unlifted: Vec<(String, String)> = Vec::new();
     for f in &st.fields {
         if f.name == state_field.name {
             continue;
         }
-        let (kind, why) = (ty.field)(sfile, f)?;
+        // A field whose type is not lifted stays outside the model; an
+        // event that uses it is refused with the reason.
+        let (kind, why) = match (ty.field)(sfile, f) {
+            Ok(x) => x,
+            Err(e) => {
+                unlifted.push((f.name.clone(), e.message));
+                continue;
+            }
+        };
         let w = name_words(&f.name).map_err(|m| refuse_at(sfile, f.line, m))?;
         fields.push((f.name.clone(), w, kind));
         evidence.push(why);
@@ -1130,19 +1170,99 @@ fn lift_units(
         .flat_map(|(f, u)| u.funcs.iter().map(move |x| (f.as_str(), x)))
         .filter(|(_, f)| f.params.first().is_some_and(pointer_to))
         .collect();
+    // A function of the object that is not read refuses the lift; the
+    // others, and the fields that are not plain values, stay outside.
+    // The starting function must be read: the model starts where it does.
+    if let Some((file, f)) = funcs
+        .iter()
+        .find(|(_, f)| f.error.is_some() && (f.name.ends_with("init") || f.name == "__init__"))
+    {
+        let e = f.error.as_ref().expect("found");
+        return Err(refuse_at(
+            file,
+            e.line,
+            format!("{}: {}", f.name, e.message),
+        ));
+    }
+    let unread: Vec<(String, Refusal)> = funcs
+        .iter()
+        .filter_map(|(file, f)| {
+            f.error
+                .as_ref()
+                .map(|e| (f.name.clone(), refuse_at(file, e.line, e.message.clone())))
+        })
+        .collect();
+    let funcs: Vec<(&str, &Func)> = funcs
+        .into_iter()
+        .filter(|(_, f)| f.error.is_none())
+        .collect();
+    let mut outside: Vec<String> = st
+        .skipped
+        .iter()
+        .map(|x| {
+            format!(
+                "the field {} of {} (not a plain value: an array, a pointer, a bit field or a nested type)",
+                x.name, structure
+            )
+        })
+        .collect();
+    for (name, why) in &unlifted {
+        outside.push(format!("the field {name} ({why})"));
+    }
+    for (_, u) in units {
+        for f in &u.funcs {
+            if !f.params.first().is_some_and(pointer_to) {
+                outside.push(format!("the function {}", f.name));
+            }
+        }
+    }
     let names: Vec<&str> = funcs.iter().map(|(_, f)| f.name.as_str()).collect();
     let fprefix = common_prefix(&names);
-    let (ifile, init) = funcs
+    // The starting function; without one the object starts zeroed, as
+    // static storage does, in the state whose constant is 0.
+    let zero = Func {
+        ret: "void".into(),
+        name: String::new(),
+        params: Vec::new(),
+        body: state_enum
+            .constants
+            .iter()
+            .zip(&state_enum.values)
+            .find(|(_, v)| **v == Some(0))
+            .map(|(k, _)| {
+                vec![St::Assign(
+                    state_field.name.clone(),
+                    Ex::Name(k.clone()),
+                    st.line,
+                )]
+            })
+            .unwrap_or_default(),
+        line: st.line,
+        error: None,
+    };
+    let (ifile, init) = match funcs
         .iter()
         .find(|(_, f)| f.name.ends_with("init") || f.name == "__init__")
         .copied()
-        .ok_or_else(|| Refusal {
-            file: source.clone(),
-            line: 1,
-            message: format!(
-                "no function starts an object: one taking a {structure} * whose name ends in init"
-            ),
-        })?;
+    {
+        Some(x) => x,
+        None if !zero.body.is_empty() => (sfile, &zero),
+        None => {
+            return Err(Refusal {
+                file: source.clone(),
+                line: 1,
+                message: format!(
+                    "no function starts an object (one taking a {structure} * whose name ends in init), and no state constant is 0 for an object that starts zeroed"
+                ),
+            });
+        }
+    };
+    let zeroed = init.name.is_empty();
+    let started_by = if zeroed {
+        "no function of the C starts the object".to_string()
+    } else {
+        format!("{} does not set it", init.name)
+    };
     // Initial values.
     let mut initial_state = None;
     let mut initial: Vec<(String, Ex)> = Vec::new();
@@ -1152,6 +1272,8 @@ fn lift_units(
                 Ex::Name(c) if states.iter().any(|x| &x.0 == c) => initial_state = Some(c.clone()),
                 _ => return Err(refuse_at(ifile, *line, "the starting function sets the state to something other than one of its constants".into())),
             },
+            // Fields outside the model start as the code says.
+            St::Assign(f, _, _) if !fields.iter().any(|x| &x.0 == f) => {}
             St::Assign(f, e @ (Ex::Num(_) | Ex::Bool(_)), _) => {
                 initial.retain(|(g, _)| g != f);
                 initial.push((f.clone(), e.clone()));
@@ -1176,17 +1298,29 @@ fn lift_units(
         )
     })?;
     let mut assumptions = Vec::new();
-    let mut text = format!(
-        "Model {class}, version 1.\n> Lifted from {source} by `qed translate` (step {}). Ranges and initial\n> values the {lang} leaves open are assumptions, marked as such below.\n\nA {class} has:\n",
-        ty.step
-    );
-    if fields.is_empty() {
-        return Err(refuse_at(
-            sfile,
-            st.line,
-            "the structure has no field besides the state: not lifted yet".into(),
-        ));
+    if zeroed {
+        let k = states
+            .iter()
+            .find(|s| s.0 == initial_state)
+            .map_or("", |s| s.1.as_str());
+        assumptions.push(Assumption {
+            element: class.clone(),
+            says: format!("starts in {k}"),
+            evidence: format!(
+                "no function of the C starts the object: it starts zeroed (as static storage does), and {initial_state} is the state constant of value 0"
+            ),
+        });
     }
+    let mut text = format!(
+        "Model {class}, version 1.\n> Lifted from {source} by `qed translate` (step {}). Ranges and initial\n> values the {lang} leaves open are assumptions, marked as such below.\n\nA {class} has{}\n",
+        ty.step,
+        // Known by its states alone when no other field is lifted.
+        if fields.is_empty() {
+            " no attributes."
+        } else {
+            ":"
+        }
+    );
     // What each field is: its type, initial value, and the evidence for
     // them. Written after the split (below), once per meaning.
     let mut facts: Vec<FieldFacts> = Vec::new();
@@ -1234,233 +1368,316 @@ fn lift_units(
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let mut results: Option<Results> = None;
+    // What event functions return, as most of them do (bool on a tie):
+    // the others are set aside, as one binding shows every outcome alike.
+    let mut results: Option<Results> = {
+        let (mut truth, mut nothing) = (0, 0);
+        for (file, f) in &funcs {
+            match results_of(f, file) {
+                Ok(Results::Truth) if f.name != init.name => truth += 1,
+                Ok(Results::Nothing) if f.name != init.name => nothing += 1,
+                _ => {}
+            }
+        }
+        match (truth, nothing) {
+            (0, 0) => None,
+            (t, n) if t >= n => Some(Results::Truth),
+            _ => Some(Results::Nothing),
+        }
+    };
     let mut events = Vec::new();
     // Per event: its context (parameters), words, and `with ...` text.
     let mut evs: Vec<(Ctx, Vec<String>, String)> = Vec::new();
     let mut moves: Vec<Move> = Vec::new();
     let mut choices: Vec<String> = Vec::new();
+    // Event functions set aside, with why.
+    let mut set_aside: Vec<(String, Refusal)> = unread;
     for (file, f) in &funcs {
         if f.name == init.name {
             continue;
         }
-        let r = results_of(f, file)?;
-        if results.as_ref().is_some_and(|x| *x != r) {
-            return Err(refuse_at(file, f.line, "some event functions return bool and others void: the outcome of an event must be shown alike".into()));
-        }
-        results = Some(r.clone());
-        let ev_words =
-            name_words(&f.name[fprefix.len()..]).map_err(|m| refuse_at(file, f.line, m))?;
-        let mut params = Vec::new();
-        let mut whys = Vec::new();
-        for p in &f.params[1..] {
-            let (kind, why) = (ty.param)(file, f, p)?;
-            whys.push(why);
-            let mut w = name_words(&p.name).map_err(|m| refuse_at(file, f.line, m))?;
-            if fields.iter().any(|x| x.1 == w) {
-                // `self.level = level`: the model names the parameter
-                // `new level`, and the report says so.
-                let mut n = vec!["new".to_string()];
-                n.extend(w.iter().cloned());
-                if fields.iter().any(|x| x.1 == n) {
-                    return Err(refuse_at(
-                        file,
-                        f.line,
-                        format!("the parameter {} has the name of a field", p.name),
-                    ));
-                }
-                choices.push(format!(
-                    "the parameter `{}` of `{}` is named `{}` in the model: a field has its name",
-                    p.name,
-                    f.name,
-                    n.join(" ")
-                ));
-                w = n;
-            }
-            params.push((p.name.clone(), w, kind));
-        }
-        let ctx = Ctx {
-            file: (*file).to_string(),
-            fields: fields.clone(),
-            state_field: state_field.name.clone(),
-            states: states.clone(),
-            params: params.clone(),
-        };
-        let with = if params.is_empty() {
-            String::new()
-        } else {
-            let mut ps = Vec::new();
-            for ((_, w, k), why) in params.iter().zip(&whys) {
-                let ty = match k {
-                    Kind::Bool => {
-                        if let Some(why) = why {
-                            assumptions.push(Assumption {
-                                element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
-                                says: "boolean".into(),
-                                evidence: why.clone(),
-                            });
-                        }
-                        "boolean".to_string()
-                    }
-                    Kind::Int(a, b) => {
-                        if let Some(why) = why {
-                            assumptions.push(Assumption {
-                                element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
-                                says: format!("from {a} to {b}"),
-                                evidence: why.clone(),
-                            });
-                        }
-                        format!("integer from {} to {b}", number(*a))
-                    }
-                };
-                ps.push(format!("{} ({ty})", w.join(" ")));
-            }
-            format!(" with {}", ps.join(" and "))
-        };
-        // The body: a switch on the state, then what a `break` returns.
-        let (groups, tail) = match f.body.split_first() {
-            Some((St::Switch(Ex::Field(s), groups, _), tail)) if *s == state_field.name => {
-                (groups, tail)
-            }
-            _ => {
-                return ctx.refuse(
+        // An event the lift cannot read stays outside the model, with
+        // why; what it began to add is taken back.
+        let marks = (
+            results.clone(),
+            events.len(),
+            evs.len(),
+            moves.len(),
+            choices.len(),
+            assumptions.len(),
+        );
+        let attempt = (|| -> Result<()> {
+            let r = results_of(f, file)?;
+            if results.as_ref().is_some_and(|x| *x != r) {
+                return Err(refuse_at(
+                    file,
                     f.line,
                     format!(
-                        "{} is not a switch on the state: only that idiom is lifted yet",
-                        f.name
-                    ),
-                );
-            }
-        };
-        let after = match tail {
-            [] => None,
-            [St::Return(e, _)] => e.clone(),
-            [s, ..] => {
-                let line = match s {
-                    St::Assign(_, _, l)
-                    | St::If(.., l)
-                    | St::Return(_, l)
-                    | St::Break(l)
-                    | St::Raise(l)
-                    | St::Switch(.., l) => *l,
-                };
-                return ctx.refuse(line, "statements after the switch other than one return");
-            }
-        };
-        let listed: BTreeSet<&str> = groups
-            .iter()
-            .flat_map(|(ls, _)| ls.iter().flatten().map(String::as_str))
-            .collect();
-        let ev = evs.len();
-        for (gi, (labels, body)) in groups.iter().enumerate() {
-            let mut sources = Vec::new();
-            for l in labels {
-                match l {
-                    Some(c) => match states.iter().find(|s| &s.0 == c) {
-                        Some(s) => sources.push(s.clone()),
-                        None => return ctx.refuse(f.line, format!("case {c} is not a state")),
-                    },
-                    None => sources.extend(
-                        states
-                            .iter()
-                            .filter(|s| !listed.contains(s.0.as_str()))
-                            .cloned(),
-                    ),
-                }
-            }
-            let mut paths = Vec::new();
-            run(
-                &ctx,
-                &[body.as_slice()],
-                Path {
-                    line: f.line,
-                    ..Path::default()
-                },
-                &mut paths,
-            )?;
-            for p in paths {
-                let raised = matches!(p.end, Some(End::Raise));
-                let end = match p.end.clone().expect("ended") {
-                    End::Raise => None,
-                    End::Return(e) => e,
-                    End::Break => after.clone(),
-                    End::FellOff if gi + 1 == groups.len() => after.clone(),
-                    End::FellOff => {
-                        return ctx.refuse(
-                            p.line,
-                            "a case falls through to the next one: not lifted yet",
-                        );
-                    }
-                };
-                let took = !raised && taken(&ctx, &end, &r, p.line)?;
-                let changes = !p.effects.is_empty() || p.target.is_some();
-                if !took {
-                    if changes && raised {
-                        return ctx.refuse(p.line, "a path changes the object, then raises: the model keeps an event's changes exactly when it is taken");
-                    }
-                    if changes {
-                        return ctx.refuse(p.line, "a path changes the object and returns false: the model keeps an event's changes exactly when it is taken");
-                    }
-                    continue;
-                }
-                if r == Results::Nothing && !changes {
-                    continue;
-                }
-                for (sc, sn) in &sources {
-                    let target = p.target.as_ref().unwrap_or(sc);
-                    let tn = states
-                        .iter()
-                        .find(|s| &s.0 == target)
-                        .expect("a state")
-                        .1
-                        .clone();
-                    // A transition is known by its source, target and event:
-                    // paths between the same states are one transition,
-                    // taken when any of their conditions holds, if they do
-                    // the same.
-                    let same = |a: &[(String, Ex, u32)], b: &[(String, Ex, u32)]| {
-                        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.0 == y.0 && x.1 == y.1)
-                    };
-                    match moves
-                        .iter_mut()
-                        .find(|m| m.event == ev && m.source == *sn && m.target == tn)
-                    {
-                        Some(m) if same(&m.effects, &p.effects) => m.guards.push(p.conds.clone()),
-                        Some(m) => {
-                            // Where the two paths part: the first condition
-                            // one meets and the other does not.
-                            let parts = m.guards[0]
-                                .iter()
-                                .zip(&p.conds)
-                                .find(|(a, b)| a.2 != b.2 || a.1 != b.1)
-                                .map_or(p.line, |(a, _)| a.2);
-                            return ctx.refuse(parts, format!(
-                                "the paths from {sn} to {tn} that part here do different things: a transition's effects cannot depend on a condition in a model yet; give each path its own target state"
-                            ));
+                        "it returns {}, and most event functions {}: one binding shows the outcome of every event alike",
+                        if r == Results::Truth {
+                            "bool"
+                        } else {
+                            "nothing"
+                        },
+                        if r == Results::Truth {
+                            "return nothing"
+                        } else {
+                            "return bool"
                         }
-                        None => moves.push(Move {
-                            event: ev,
-                            source: sn.clone(),
-                            target: tn,
-                            guards: vec![p.conds.clone()],
-                            effects: p.effects.clone(),
-                        }),
+                    ),
+                ));
+            }
+            results = Some(r.clone());
+            let ev_words =
+                name_words(&f.name[fprefix.len()..]).map_err(|m| refuse_at(file, f.line, m))?;
+            let mut params = Vec::new();
+            let mut whys = Vec::new();
+            for p in &f.params[1..] {
+                let (kind, why) = (ty.param)(file, f, p)?;
+                whys.push(why);
+                let mut w = name_words(&p.name).map_err(|m| refuse_at(file, f.line, m))?;
+                if fields.iter().any(|x| x.1 == w) {
+                    // `self.level = level`: the model names the parameter
+                    // `new level`, and the report says so.
+                    let mut n = vec!["new".to_string()];
+                    n.extend(w.iter().cloned());
+                    if fields.iter().any(|x| x.1 == n) {
+                        return Err(refuse_at(
+                            file,
+                            f.line,
+                            format!("the parameter {} has the name of a field", p.name),
+                        ));
+                    }
+                    choices.push(format!(
+                        "the parameter `{}` of `{}` is named `{}` in the model: a field has its name",
+                        p.name,
+                        f.name,
+                        n.join(" ")
+                    ));
+                    w = n;
+                }
+                params.push((p.name.clone(), w, kind));
+            }
+            let ctx = Ctx {
+                file: (*file).to_string(),
+                fields: fields.clone(),
+                state_field: state_field.name.clone(),
+                states: states.clone(),
+                params: params.clone(),
+                unlifted: unlifted.clone(),
+            };
+            let with = if params.is_empty() {
+                String::new()
+            } else {
+                let mut ps = Vec::new();
+                for ((_, w, k), why) in params.iter().zip(&whys) {
+                    let ty = match k {
+                        Kind::Bool => {
+                            if let Some(why) = why {
+                                assumptions.push(Assumption {
+                                    element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
+                                    says: "boolean".into(),
+                                    evidence: why.clone(),
+                                });
+                            }
+                            "boolean".to_string()
+                        }
+                        Kind::Int(a, b) => {
+                            if let Some(why) = why {
+                                assumptions.push(Assumption {
+                                    element: format!("{class}.{}.{}", camel(&ev_words), camel(w)),
+                                    says: format!("from {a} to {b}"),
+                                    evidence: why.clone(),
+                                });
+                            }
+                            format!("integer from {} to {b}", number(*a))
+                        }
+                    };
+                    ps.push(format!("{} ({ty})", w.join(" ")));
+                }
+                format!(" with {}", ps.join(" and "))
+            };
+            // The body: a switch on the state, then what a `break` returns.
+            let (groups, tail) = match f.body.split_first() {
+                Some((St::Switch(Ex::Field(s), groups, _), tail)) if *s == state_field.name => {
+                    (groups, tail)
+                }
+                _ => {
+                    return ctx.refuse(
+                        f.line,
+                        format!(
+                            "{} is not a switch on the state: only that idiom is lifted yet",
+                            f.name
+                        ),
+                    );
+                }
+            };
+            let after = match tail {
+                [] => None,
+                [St::Return(e, _)] => e.clone(),
+                [s, ..] => {
+                    let line = match s {
+                        St::Assign(_, _, l)
+                        | St::If(.., l)
+                        | St::Return(_, l)
+                        | St::Break(l)
+                        | St::Raise(l)
+                        | St::Switch(.., l) => *l,
+                    };
+                    return ctx.refuse(line, "statements after the switch other than one return");
+                }
+            };
+            let listed: BTreeSet<&str> = groups
+                .iter()
+                .flat_map(|(ls, _)| ls.iter().flatten().map(String::as_str))
+                .collect();
+            let ev = evs.len();
+            for (gi, (labels, body)) in groups.iter().enumerate() {
+                let mut sources = Vec::new();
+                for l in labels {
+                    match l {
+                        Some(c) => match states.iter().find(|s| &s.0 == c) {
+                            Some(s) => sources.push(s.clone()),
+                            None => return ctx.refuse(f.line, format!("case {c} is not a state")),
+                        },
+                        None => sources.extend(
+                            states
+                                .iter()
+                                .filter(|s| !listed.contains(s.0.as_str()))
+                                .cloned(),
+                        ),
+                    }
+                }
+                let mut paths = Vec::new();
+                run(
+                    &ctx,
+                    &[body.as_slice()],
+                    Path {
+                        line: f.line,
+                        ..Path::default()
+                    },
+                    &mut paths,
+                )?;
+                for p in paths {
+                    let raised = matches!(p.end, Some(End::Raise));
+                    let end = match p.end.clone().expect("ended") {
+                        End::Raise => None,
+                        End::Return(e) => e,
+                        End::Break => after.clone(),
+                        End::FellOff if gi + 1 == groups.len() => after.clone(),
+                        End::FellOff => {
+                            return ctx.refuse(
+                                p.line,
+                                "a case falls through to the next one: not lifted yet",
+                            );
+                        }
+                    };
+                    let took = !raised && taken(&ctx, &end, &r, p.line)?;
+                    let changes = !p.effects.is_empty() || p.target.is_some();
+                    if !took {
+                        if changes && raised {
+                            return ctx.refuse(p.line, "a path changes the object, then raises: the model keeps an event's changes exactly when it is taken");
+                        }
+                        if changes {
+                            return ctx.refuse(p.line, "a path changes the object and returns false: the model keeps an event's changes exactly when it is taken");
+                        }
+                        continue;
+                    }
+                    if r == Results::Nothing && !changes {
+                        continue;
+                    }
+                    for (sc, sn) in &sources {
+                        let target = p.target.as_ref().unwrap_or(sc);
+                        let tn = states
+                            .iter()
+                            .find(|s| &s.0 == target)
+                            .expect("a state")
+                            .1
+                            .clone();
+                        // A transition is known by its source, target and event:
+                        // paths between the same states are one transition,
+                        // taken when any of their conditions holds, if they do
+                        // the same.
+                        let same = |a: &[(String, Ex, u32)], b: &[(String, Ex, u32)]| {
+                            a.len() == b.len()
+                                && a.iter().zip(b).all(|(x, y)| x.0 == y.0 && x.1 == y.1)
+                        };
+                        match moves
+                            .iter_mut()
+                            .find(|m| m.event == ev && m.source == *sn && m.target == tn)
+                        {
+                            Some(m) if same(&m.effects, &p.effects) => {
+                                m.guards.push(p.conds.clone())
+                            }
+                            Some(m) => {
+                                // Where the two paths part: the first condition
+                                // one meets and the other does not.
+                                let parts = m.guards[0]
+                                    .iter()
+                                    .zip(&p.conds)
+                                    .find(|(a, b)| a.2 != b.2 || a.1 != b.1)
+                                    .map_or(p.line, |(a, _)| a.2);
+                                return ctx.refuse(parts, format!(
+                                    "the paths from {sn} to {tn} that part here do different things: a transition's effects cannot depend on a condition in a model yet; give each path its own target state"
+                                ));
+                            }
+                            None => moves.push(Move {
+                                event: ev,
+                                source: sn.clone(),
+                                target: tn,
+                                guards: vec![p.conds.clone()],
+                                effects: p.effects.clone(),
+                            }),
+                        }
                     }
                 }
             }
+            evs.push((ctx, ev_words.clone(), with));
+            events.push(EventBinding {
+                event: camel(&ev_words),
+                function: f.name.clone(),
+                parameters: f.params[1..].iter().map(|p| p.ty.clone()).collect(),
+            });
+            Ok(())
+        })();
+        if let Err(e) = attempt {
+            results = marks.0;
+            events.truncate(marks.1);
+            evs.truncate(marks.2);
+            moves.truncate(marks.3);
+            choices.truncate(marks.4);
+            assumptions.truncate(marks.5);
+            set_aside.push((f.name.clone(), e));
         }
-        evs.push((ctx, ev_words.clone(), with));
-        events.push(EventBinding {
-            event: camel(&ev_words),
-            function: f.name.clone(),
-            parameters: f.params[1..].iter().map(|p| p.ty.clone()).collect(),
-        });
     }
     if moves.is_empty() {
-        return Err(Refusal {
-            file: source.clone(),
-            line: 1,
-            message: "no transition was found".into(),
+        // Without transitions, why the first event was set aside is the
+        // refusal.
+        return Err(match set_aside.into_iter().next() {
+            Some((name, e)) if e.message.contains(&name) => e,
+            Some((name, e)) => Refusal {
+                message: format!("{name}: {}", e.message),
+                ..e
+            },
+            None if evs.is_empty() => Refusal {
+                file: source.clone(),
+                line: 1,
+                message: if ty.language == "Python" {
+                    format!(
+                        "no event: {structure} has no public method besides __init__ (methods whose names start with _ and decorated ones stay outside)"
+                    )
+                } else {
+                    format!(
+                        "no event function: no function other than the starting one takes a {structure} * first and switches on its {}",
+                        state_field.name
+                    )
+                },
+            },
+            None => Refusal {
+                file: source.clone(),
+                line: 1,
+                message: "no transition was found".into(),
+            },
         });
     }
     // Fields the C reuses for unrelated meanings become one attribute per
@@ -1566,16 +1783,20 @@ fn lift_units(
             }
             if web.initial && ff.unset {
                 notes.push(format!(
-                    "Assumed: initially {}, as {} does not set it and the object starts zeroed.",
-                    ff.init_text, init.name
+                    "Assumed: initially {}, as {started_by} and the object starts zeroed.",
+                    ff.init_text
                 ));
                 assumptions.push(Assumption {
                     element: format!("{class}.{}", camel(w)),
                     says: format!("initially {}", ff.init_text),
-                    evidence: format!(
-                        "{} does not set {}; the object starts zeroed",
-                        init.name, cname
-                    ),
+                    evidence: if zeroed {
+                        format!("no function of the C starts the object, so {cname} starts zeroed")
+                    } else {
+                        format!(
+                            "{} does not set {}; the object starts zeroed",
+                            init.name, cname
+                        )
+                    },
                 });
             } else if !web.initial {
                 notes.push(format!(
@@ -1693,7 +1914,15 @@ fn lift_units(
             attributes,
             assumptions,
         },
-        outside: Vec::new(),
+        outside: {
+            outside.extend(set_aside.into_iter().map(|(name, e)| {
+                format!(
+                    "the event function {name}, not read ({}:{}: {})",
+                    e.file, e.line, e.message
+                )
+            }));
+            outside
+        },
         choices,
     })
 }
@@ -2061,6 +2290,55 @@ mod tests {
             l.model
         );
         assert_eq!(l.binding.results, Results::Nothing);
+    }
+
+    #[test]
+    fn what_is_not_read_stays_outside_the_model() {
+        // No starting function (the object starts zeroed, in the state of
+        // value 0), a field of a type not lifted, a string, an event that
+        // is not a switch on the state, and one that is.
+        let src = "typedef enum { OFF, ON } s_t;\n\
+                   typedef struct { s_t state; char *name; size_t n; } o_t;\n\
+                   static const char *label = \"o\";\n\
+                   void o_log(o_t *o) { for (;;) {} }\n\
+                   void o_rename(o_t *o) { o->n = 2; }\n\
+                   void o_toggle(o_t *o) { switch (o->state) { case OFF: o->state = ON; break; case ON: o->state = OFF; break; } }\n";
+        let l = lift(&[File {
+            name: "o.c",
+            text: src,
+        }])
+        .unwrap();
+        assert!(l.model.contains("An O has no attributes."), "{}", l.model);
+        assert!(
+            l.model.contains("- states: Off (initial), On"),
+            "{}",
+            l.model
+        );
+        assert!(l.model.contains("on toggle, Off becomes On"), "{}", l.model);
+        let outside = l.outside.join("\n");
+        for what in [
+            "the field name of o_t (not a plain value",
+            "the field n (",
+            "the event function o_log, not read (o.c:4: `for`",
+            "the event function o_rename, not read (o.c:5: o_rename is not a switch on the state",
+        ] {
+            assert!(outside.contains(what), "{what}\n{outside}");
+        }
+        assert!(
+            l.binding
+                .assumptions
+                .iter()
+                .any(|a| a.says == "starts in Off" && a.evidence.contains("starts zeroed")),
+            "{:?}",
+            l.binding.assumptions
+        );
+        // Without events left, the first one's reason is the refusal.
+        let e = lift(&[File {
+            name: "o.c",
+            text: "typedef enum { OFF, ON } s_t;\ntypedef struct { s_t state; } o_t;\nvoid o_log(o_t *o) { for (;;) {} }\n",
+        }])
+        .unwrap_err();
+        assert!(e.message.starts_with("o_log: `for`"), "{e}");
     }
 
     #[test]
