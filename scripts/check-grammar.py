@@ -35,12 +35,20 @@ def expect(parser, label, text, ok):
 
 model = grammar("model")
 target = grammar("target")
+transformation = grammar("transformation")
 targets = sorted(glob.glob("model/targets/*.tuml"))
+transformations = sorted(glob.glob("model/transformations/*.tuml"))
 for path in sorted(glob.glob("model/**/*.tuml", recursive=True)):
-    if path not in targets:
+    if path not in targets and path not in transformations:
         expect(model, path, open(path).read(), True)
+for path in transformations:
+    expect(transformation, path, open(path).read(), True)
+expect(transformation, "a mapping without items (invalid)",
+       "Transformation T, version 1, from A to B.\n\nMake a C from a D:\n", False)
 for label, text in blocks("tuml"):
-    expect(target if text.startswith("Target ") else model, label, text, True)
+    parser = target if text.startswith("Target ") else \
+        transformation if text.startswith("Transformation ") else model
+    expect(parser, label, text, True)
 expect(model, "a model without a version (invalid)", "Model Shop.\n", False)
 
 for path in targets:

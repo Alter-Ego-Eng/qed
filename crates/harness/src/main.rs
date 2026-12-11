@@ -137,7 +137,7 @@ usage:
   qed context MODEL [--detail structure|summary|full]
                             print the model as an LLM should see it: without
                             descriptions, with their first sentence, or in full
-  qed grammar model|patch|target [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
+  qed grammar model|patch|target|transformation [--format ebnf|gbnf|lark] [--vocabulary MODEL.tuml]
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
   qed schema [--platform|--target|--view]
@@ -1155,10 +1155,12 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
         "model" => Start::Model,
         "patch" => Start::Patch,
         "target" => Start::Target,
+        "transformation" => Start::Transformation,
         other => {
-            return Err(
-                format!("unknown start symbol {other:?}: use model, patch or target").into(),
-            );
+            return Err(format!(
+                "unknown start symbol {other:?}: use model, patch, target or transformation"
+            )
+            .into());
         }
     };
     let (mut format, mut vocabulary) = ("ebnf", None);

@@ -71,6 +71,8 @@ pub enum Start {
     Patch,
     /// A target model (`model/targets/*.tuml`).
     Target,
+    /// A model transformation (`model/transformations/*.tuml`).
+    Transformation,
 }
 
 /// The grammar rules, in order; the first rule is the start symbol.
@@ -79,6 +81,11 @@ pub fn rules(start: Start, vocabulary: Option<&Model>) -> Vec<(&'static str, G)>
     match start {
         Start::Model => rules.push(("model", model_rule())),
         Start::Patch => rules.push(("patch", patch_rule(vocabulary))),
+        Start::Transformation => {
+            rules.extend(transformation_rules());
+            rules.push(("description", plus(r("DESCLINE"))));
+            return rules;
+        }
         Start::Target => {
             rules.extend(target_rules());
             rules.push(("description", plus(r("DESCLINE"))));
@@ -91,6 +98,158 @@ pub fn rules(start: Start, vocabulary: Option<&Model>) -> Vec<(&'static str, G)>
         rules.extend(patch_rules(vocabulary));
     }
     rules
+}
+
+/// Model transformations (`tuml::transformation`).
+fn transformation_rules() -> Vec<(&'static str, G)> {
+    let article = || alt(vec![lit("a"), lit("an")]);
+    vec![
+        (
+            "transformation",
+            seq(vec![
+                lit("Transformation"),
+                r("UPPER"),
+                lit(","),
+                lit("version"),
+                r("NUMBER"),
+                lit(","),
+                lit("from"),
+                r("UPPER"),
+                star(seq(vec![lit("and"), r("UPPER")])),
+                lit("to"),
+                r("UPPER"),
+                lit("."),
+                d(),
+                star(alt(vec![r("derived"), r("mapping")])),
+            ]),
+        ),
+        (
+            "derived",
+            seq(vec![
+                lit("The"),
+                r("name"),
+                lit("of"),
+                article(),
+                r("UPPER"),
+                alt(vec![lit("is"), lit("are")]),
+                r("term"),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "mapping",
+            seq(vec![
+                lit("Make"),
+                article(),
+                r("UPPER"),
+                lit("from"),
+                r("source"),
+                star(seq(vec![lit("and"), r("source")])),
+                lit(":"),
+                d(),
+                plus(r("item")),
+            ]),
+        ),
+        (
+            "source",
+            seq(vec![
+                article(),
+                r("UPPER"),
+                opt(seq(vec![lit("of"), r("UPPER")])),
+            ]),
+        ),
+        (
+            "item",
+            seq(vec![lit("-"), r("name"), lit(":"), r("term"), d()]),
+        ),
+        (
+            "term",
+            alt(vec![
+                r("NUMBER"),
+                seq(vec![lit("negative"), r("NUMBER")]),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                seq(vec![lit("whether"), r("tcondition")]),
+                seq(vec![
+                    article(),
+                    r("UPPER"),
+                    lit("from"),
+                    r("term"),
+                    star(seq(vec![lit(","), lit("and"), r("term")])),
+                ]),
+                seq(vec![
+                    lit("each"),
+                    alt(vec![
+                        seq(vec![r("UPPER"), phrase("identified by"), r("term")]),
+                        seq(vec![
+                            r("name"),
+                            lit("of"),
+                            r("term"),
+                            opt(seq(vec![phrase("such that"), r("tcondition")])),
+                        ]),
+                    ]),
+                ]),
+                seq(vec![
+                    lit("the"),
+                    alt(vec![
+                        seq(vec![lit("first"), lit("of"), r("term")]),
+                        seq(vec![r("UPPER"), phrase("identified by"), r("term")]),
+                        seq(vec![opt(lit("distinct")), r("name"), lit("of"), r("term")]),
+                        r("name"),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "tcondition",
+            seq(vec![
+                r("tclause"),
+                alt(vec![
+                    star(seq(vec![lit("and"), r("tclause")])),
+                    plus(seq(vec![lit("or"), r("tclause")])),
+                ]),
+            ]),
+        ),
+        (
+            "tclause",
+            alt(vec![
+                seq(vec![lit("not"), lit("("), r("tcondition"), lit(")")]),
+                seq(vec![lit("("), r("tcondition"), lit(")")]),
+                seq(vec![
+                    lit("there"),
+                    lit("is"),
+                    article(),
+                    alt(vec![
+                        seq(vec![r("UPPER"), lit("within"), r("term")]),
+                        seq(vec![r("name"), lit("of"), r("term")]),
+                    ]),
+                    phrase("such that"),
+                    r("tcondition"),
+                ]),
+                seq(vec![
+                    r("term"),
+                    lit("has"),
+                    alt(vec![article(), lit("no")]),
+                    r("name"),
+                ]),
+                seq(vec![r("term"), lit("is"), r("relation"), r("term")]),
+            ]),
+        ),
+        (
+            "relation",
+            alt(vec![
+                phrase("equal to"),
+                phrase("not equal to"),
+                phrase("greater than"),
+                phrase("less than"),
+                phrase("at least"),
+                phrase("at most"),
+            ]),
+        ),
+        ("name", plus(r("LOWER"))),
+    ]
 }
 
 /// Target models: storage, reserved words and statuses (`tuml::target`).
