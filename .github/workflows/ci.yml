@@ -85,6 +85,7 @@ jobs:
           target/debug/qed gen embedded --model model/domain/sampler.tuml --check
           target/debug/qed gen embedded --model model/domain/probe.tuml --check
           target/debug/qed gen hardware --model model/domain/pump.tuml --check
+          target/debug/qed gen hardware --model model/domain/sampler.tuml --check
           target/debug/qed gen wasm --model model/domain/pump.tuml --check
           target/debug/qed gen wasm --model model/domain/sampler.tuml --check
       - name: Embedded C and no_std Rust compile cleanly, behave as modelled; MISRA C checker

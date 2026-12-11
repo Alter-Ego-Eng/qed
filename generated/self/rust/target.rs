@@ -45,6 +45,13 @@ pub enum Outcome {
     RuleBroken,
 }
 
+/// A rewrite between procedures that emulates what the target language
+/// lacks (step 21d).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Rewrite {
+    UnrolledLists,
+}
+
 /// The conventions of one target language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -68,6 +75,9 @@ pub struct Target {
     /// model with these constructs, with this reason.
     pub refuses: Vec<Refusal>,
     pub description: Option<String>,
+    /// The rewrites applied to every procedure, rule and query before
+    /// printing, in order.
+    pub emulations: Vec<Emulation>,
 }
 
 /// A fixed-width integer type, and the range it holds.
@@ -96,5 +106,13 @@ pub struct Status {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Refusal {
     pub construct: Construct,
+    pub reason: String,
+}
+
+/// A rewrite the target needs, and why: printers translate its result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Emulation {
+    pub rewrite: Rewrite,
     pub reason: String,
 }

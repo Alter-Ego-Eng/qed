@@ -46,6 +46,8 @@ Make a Branch from a Transition:
   - updates: an Update from the updates of the transition
   - calls: an Invocation from the calls of the transition
   - afterwards: a Value from the afterwards of the transition
+  - stores: nothing
+    > Made by rewrites of the target (21d).
 
 Make a Write from an Assignment:
   - attribute: the target of the assignment

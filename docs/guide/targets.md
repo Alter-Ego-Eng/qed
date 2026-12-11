@@ -68,6 +68,22 @@ Refused:
   maximum: they are stored as an array of N elements and a count. The reason completes a sentence about the
   element at fault: "the count" + "needs a range ...". A model with such a
   construct is refused with exactly this text.
+- **Emulated** constructs: rewrites between procedures that give the
+  printer only what its language has (step 21d). The hardware target
+  writes:
+
+  ```text
+  Emulated:
+    - lists unrolled
+      > SystemVerilog has no loops that synthesise into one clock cycle on data of varying length: ...
+  ```
+
+  A list of at most N becomes N values and a count; sums, quantifiers,
+  additions and queries read or write the N positions
+  (`qed_cartridge_api::rewrite`). The rewrite applies to procedures, rules
+  and queries before printing, so the printer decides nothing about lists.
+  `qed-sim` checks it back to back with the model on every model with
+  lists, and four kinds of wrong unrolling are caught.
 
 Code names are quoted and taken literally. `qed fmt` prints the canonical
 form, `qed check` runs the target gate, `qed parse` prints the JSON
@@ -87,6 +103,7 @@ grammar.
 | `T.Escape` | a non-empty prefix or suffix (or both), and an escaped word is not itself reserved |
 | `T.Outcomes` | a target with statuses has exactly one for out of range, not allowed, refused and rule broken; the others at most one |
 | `T.Refuses` | a fixed-width target refuses integers without a range and ranges wider than 32 bits; no construct is refused twice |
+| `T.Emulation` | a rewrite is stated once, and what it needs holds: a target that unrolls lists refuses lists without a maximum and accepts lists with one |
 
 Two theorems state what cartridges rely on. For a target that passes the gate:
 

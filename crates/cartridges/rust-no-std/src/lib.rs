@@ -1759,6 +1759,12 @@ impl<'a> Core<'a> {
                     "text is not supported on no_std targets",
                 ));
             }
+            Value::Element { .. } | Value::Choice { .. } => {
+                return Err(unsupported(
+                    element,
+                    "lists are not unrolled on no_std targets",
+                ));
+            }
             Value::Fraction { .. } | Value::Text { .. } => {
                 return Err(unsupported(
                     element,

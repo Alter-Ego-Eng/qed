@@ -7,7 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
-use qed_cartridge_api::procedure::{Operator, Procedure, Value};
+use qed_cartridge_api::procedure::{self, Operator, Procedure, Value};
+use qed_cartridge_api::rewrite;
 use qed_model::tuml;
 use qed_sim::{Limits, Sim, suite};
 
@@ -172,5 +173,158 @@ fn wrong_procedures_are_caught() {
     }
     for ((what, _), c) in mutations.iter().zip(caught) {
         assert!(c, "wrong {what} not caught");
+    }
+}
+
+/// Validation of the rewrite that unrolls lists (step 21d), which the
+/// hardware target prints: on every model with lists, the unrolled
+/// procedures give the same outcome, object and transition as the machine
+/// at every step of the derived tests, and the unrolled rules hold exactly
+/// when the model's do.
+#[test]
+fn unrolled_lists_agree_with_the_machine_on_every_model() {
+    let (mut classes, mut steps) = (0, 0);
+    for f in all() {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let Ok(model) = tuml::parse(&text) else {
+            continue;
+        };
+        let Ok(sims) = Sim::classes(&model) else {
+            continue;
+        };
+        let caps = rewrite::capacities(&model);
+        for sim in &sims {
+            if !sim.class().values.iter().any(|v| v.capacity.is_some()) {
+                continue;
+            }
+            classes += 1;
+            let unrolled = sim.unrolled().unwrap();
+            let rules: Vec<_> = sim
+                .class()
+                .class
+                .invariants
+                .iter()
+                .map(|i| (i, rewrite::unroll(&caps, &procedure::lower(&i.expr))))
+                .collect();
+            for test in suite(sim, LIMITS).tests {
+                let (_, mut obj) = sim.init();
+                for (n, step) in test.iter().enumerate() {
+                    let fired = sim.fire(&obj, step);
+                    let performed = sim.perform(&unrolled[step.event], &obj, step);
+                    assert_eq!(
+                        fired,
+                        performed,
+                        "{}: {} at step {n} of {test:?}",
+                        f.display(),
+                        sim.name()
+                    );
+                    for (inv, v) in &rules {
+                        assert_eq!(
+                            sim.holds(&fired.1, v),
+                            sim.holds_expr(&fired.1, &inv.expr),
+                            "{}: rule {} unrolled",
+                            f.display(),
+                            inv.id
+                        );
+                    }
+                    steps += 1;
+                    obj = fired.1;
+                }
+            }
+        }
+    }
+    assert!(classes >= 3, "only {classes} classes with lists checked");
+    assert!(steps > 1_000, "only {steps} steps checked");
+}
+
+/// Each kind of wrong unrolling disagrees with the machine somewhere.
+#[test]
+fn wrong_unrollings_are_caught() {
+    fn map(v: &mut Value, f: &impl Fn(&mut Value)) {
+        f(v);
+        match v {
+            Value::Unary { operand, .. } => map(operand, f),
+            Value::Binary { left, right, .. } => {
+                map(left, f);
+                map(right, f);
+            }
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                map(condition, f);
+                map(chosen, f);
+                map(other, f);
+            }
+            _ => {}
+        }
+    }
+    fn values(p: &mut Procedure, f: &impl Fn(&mut Value)) {
+        for b in &mut p.branches {
+            b.condition.iter_mut().for_each(|c| map(c, f));
+            b.writes.iter_mut().for_each(|w| map(&mut w.value, f));
+        }
+    }
+    type Mutation = fn(&mut Procedure);
+    let mutations: [(&str, Mutation); 4] = [
+        ("positions read beyond the count", |p| {
+            values(p, &|v| {
+                if let Value::Choice { condition, .. } = v {
+                    **condition = Value::Truth { value: true };
+                }
+            });
+        }),
+        ("one position too few", |p| {
+            values(p, &|v| {
+                if let Value::Binary { left, .. } = v
+                    && matches!(**left, Value::Choice { .. })
+                {
+                    **left = Value::Constant { value: 0 };
+                }
+            });
+        }),
+        ("stores without their condition", |p| {
+            for b in &mut p.branches {
+                b.stores.iter_mut().for_each(|s| s.when = None);
+            }
+        }),
+        ("the count not stored", |p| {
+            for b in &mut p.branches {
+                b.stores.retain(|s| s.position.is_some());
+            }
+        }),
+    ];
+    let mut caught = [false; 4];
+    for f in all() {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let Ok(model) = tuml::parse(&text) else {
+            continue;
+        };
+        let Ok(sims) = Sim::classes(&model) else {
+            continue;
+        };
+        for sim in &sims {
+            if !sim.class().values.iter().any(|v| v.capacity.is_some()) {
+                continue;
+            }
+            let tests = suite(sim, LIMITS).tests;
+            for (k, (_, mutate)) in mutations.iter().enumerate() {
+                let mut procedures = sim.unrolled().unwrap();
+                procedures.iter_mut().for_each(mutate);
+                caught[k] |= tests.iter().any(|test| {
+                    let (_, mut obj) = sim.init();
+                    test.iter().any(|step| {
+                        let fired = sim.fire(&obj, step);
+                        let differs = sim.perform(&procedures[step.event], &obj, step) != fired;
+                        obj = fired.1;
+                        differs
+                    })
+                });
+            }
+        }
+    }
+    for ((what, _), c) in mutations.iter().zip(caught) {
+        assert!(c, "wrong unrolling not caught: {what}");
     }
 }

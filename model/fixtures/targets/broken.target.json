@@ -1,5 +1,11 @@
 {
   "description": "Every rule of the target gate, broken once.",
+  "emulations": [
+    {
+      "reason": "unrolled, though lists without a maximum are not refused",
+      "rewrite": "UnrolledLists"
+    }
+  ],
   "escapePrefix": null,
   "escapeSuffix": "_",
   "name": "Broken",

@@ -531,6 +531,7 @@ impl<'a> Run<'a> {
                     _ => self.make(self.mapping(made, &args)?, &args)?,
                 }
             }
+            Term::Nothing => V::Null,
             Term::IntTerm { value } => V::Int(*value),
             Term::TextTerm { value } => V::Text(value.clone()),
             Term::TruthTerm { value } => V::Bool(*value),
@@ -781,6 +782,7 @@ impl<'a> Run<'a> {
             one(v)
         } else {
             match v {
+                V::Null => Ok(Value::Array(Vec::new())),
                 V::List(items) => Ok(Value::Array(
                     items.into_iter().map(one).collect::<Result<_, _>>()?,
                 )),

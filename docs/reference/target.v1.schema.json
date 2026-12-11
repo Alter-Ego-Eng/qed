@@ -19,6 +19,23 @@
       ],
       "type": "string"
     },
+    "Emulation": {
+      "additionalProperties": false,
+      "description": "A rewrite the target needs, and why: printers translate its result.",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "rewrite": {
+          "$ref": "#/$defs/Rewrite"
+        }
+      },
+      "required": [
+        "rewrite",
+        "reason"
+      ],
+      "type": "object"
+    },
     "Outcome": {
       "enum": [
         "Ok",
@@ -46,6 +63,13 @@
         "reason"
       ],
       "type": "object"
+    },
+    "Rewrite": {
+      "description": "A rewrite between procedures that emulates what the target language\nlacks (step 21d).",
+      "enum": [
+        "UnrolledLists"
+      ],
+      "type": "string"
     },
     "Status": {
       "additionalProperties": false,
@@ -120,6 +144,13 @@
         "null"
       ]
     },
+    "emulations": {
+      "description": "The rewrites applied to every procedure, rule and query before\nprinting, in order.",
+      "items": {
+        "$ref": "#/$defs/Emulation"
+      },
+      "type": "array"
+    },
     "escapePrefix": {
       "description": "Written before a reserved word used as a name (`r#` in Rust).",
       "type": [
@@ -180,7 +211,8 @@
     "types",
     "reserved",
     "statuses",
-    "refuses"
+    "refuses",
+    "emulations"
   ],
   "title": "qed target model v1",
   "type": "object"

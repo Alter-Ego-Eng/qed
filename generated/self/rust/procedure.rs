@@ -104,6 +104,8 @@ pub struct Branch {
     pub calls: Vec<Invocation>,
     /// The postcondition, which the gate proved; printers may check it.
     pub afterwards: Option<Value>,
+    /// Made by rewrites from the updates, which they replace.
+    pub stores: Vec<Store>,
 }
 
 /// An attribute given a new value. The value reads the object as it was
@@ -211,4 +213,31 @@ pub enum Value {
         list: Id,
         condition: Box<Value>,
     },
+    /// The element of a list attribute at a position counted from 0, after a
+    /// rewrite stores the list as one value per position and a count: as it
+    /// was before the event, except in a postcondition or a rule.
+    Element {
+        list: Id,
+        position: i64,
+    },
+    /// The chosen value when the condition holds, else the other.
+    Choice {
+        condition: Box<Value>,
+        chosen: Box<Value>,
+        other: Box<Value>,
+    },
+}
+
+/// After a rewrite that stores a list as one value per position and a
+/// count, a position given a new value, or, with no position, the count.
+/// Like a write, the value and the condition read the object before the
+/// event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Store {
+    pub list: Id,
+    pub position: Option<i64>,
+    /// The store happens only when it holds.
+    pub when: Option<Value>,
+    pub value: Value,
 }

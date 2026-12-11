@@ -136,6 +136,12 @@ inductive Value where
   | Exists («variable» : String) (list : Id) (condition : Value)
   /-- Whether every element of a list attribute meets a condition. -/
   | ForAll («variable» : String) (list : Id) (condition : Value)
+  /-- The element of a list attribute at a position counted from 0, after a
+    rewrite stores the list as one value per position and a count: as it
+    was before the event, except in a postcondition or a rule. -/
+  | Element (list : Id) (position : Int)
+  /-- The chosen value when the condition holds, else the other. -/
+  | Choice (condition : Value) (chosen : Value) (other : Value)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
@@ -155,6 +161,8 @@ partial def Value.toJsonImpl : Value → Json
   | .Contains text part => .obj #[("Contains", .obj #[("text", Value.toJsonImpl text), ("part", Value.toJsonImpl part)])]
   | .Exists «variable» list condition => .obj #[("Exists", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
   | .ForAll «variable» list condition => .obj #[("ForAll", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
+  | .Element list position => .obj #[("Element", .obj #[("list", toJson list), ("position", toJson position)])]
+  | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Value.toJsonImpl condition), ("chosen", Value.toJsonImpl chosen), ("other", Value.toJsonImpl other)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -177,6 +185,8 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "Contains" => return .Contains (← body.getWith Value.fromJsonImpl "text") (← body.getWith Value.fromJsonImpl "part")
   | "Exists" => return .Exists (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
   | "ForAll" => return .ForAll (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
+  | "Element" => return .Element (← body.getWith fromJson? "list") (← body.getWith fromJson? "position")
+  | "Choice" => return .Choice (← body.getWith Value.fromJsonImpl "condition") (← body.getWith Value.fromJsonImpl "chosen") (← body.getWith Value.fromJsonImpl "other")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩
@@ -242,6 +252,33 @@ instance : FromJson Invocation where
       arguments := (← j.getWith (Json.toArray fromJson?) "arguments"),
       refuse := (← j.getWith fromJson? "refuse") }
 
+/-- After a rewrite that stores a list as one value per position and a
+  count, a position given a new value, or, with no position, the count.
+  Like a write, the value and the condition read the object before the
+  event. -/
+structure Store where
+  list : Id
+  position : Option Int
+  /-- The store happens only when it holds. -/
+  when : Option Value
+  value : Value
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Store where
+  toJson x := .obj #[
+    ("list", toJson x.list),
+    ("position", (Json.ofOption toJson) x.position),
+    ("when", (Json.ofOption toJson) x.when),
+    ("value", toJson x.value)]
+
+instance : FromJson Store where
+  fromJson? j := do
+    return {
+      list := (← j.getWith fromJson? "list"),
+      position := (← j.getWith (Json.toOption fromJson?) "position"),
+      when := (← j.getWith (Json.toOption fromJson?) "when"),
+      value := (← j.getWith fromJson? "value") }
+
 /-- One transition of the event, with all it does: the condition that
   selects it, then the writes, the list updates and the calls, which all
   read the object as it was before the event, then the postcondition the
@@ -260,6 +297,8 @@ structure Branch where
   calls : Array Invocation
   /-- The postcondition, which the gate proved; printers may check it. -/
   afterwards : Option Value
+  /-- Made by rewrites from the updates, which they replace. -/
+  stores : Array Store
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Branch where
@@ -272,7 +311,8 @@ instance : ToJson Branch where
     ("writes", (Json.ofArray toJson) x.writes),
     ("updates", (Json.ofArray toJson) x.updates),
     ("calls", (Json.ofArray toJson) x.calls),
-    ("afterwards", (Json.ofOption toJson) x.afterwards)]
+    ("afterwards", (Json.ofOption toJson) x.afterwards),
+    ("stores", (Json.ofArray toJson) x.stores)]
 
 instance : FromJson Branch where
   fromJson? j := do
@@ -285,7 +325,8 @@ instance : FromJson Branch where
       writes := (← j.getWith (Json.toArray fromJson?) "writes"),
       updates := (← j.getWith (Json.toArray fromJson?) "updates"),
       calls := (← j.getWith (Json.toArray fromJson?) "calls"),
-      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards") }
+      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards"),
+      stores := (← j.getWith (Json.toArray fromJson?) "stores") }
 
 /-- One event: arguments, branches, and the states where it is refused. -/
 structure Procedure where

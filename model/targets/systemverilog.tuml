@@ -50,11 +50,15 @@ Refused:
     > refers to an object: not supported on SystemVerilog targets yet
   - an optional value
     > is optional: registers hold exactly one value per attribute
-  - several values
-    > holds several values: registers hold exactly one value per attribute
+  - a list without a maximum
+    > holds a list without a maximum: write `list of at most N`, so the list is stored as N registers and a count
   - an association
     > needs storage for links between objects; not supported on SystemVerilog targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on SystemVerilog targets yet
   - a call to an operation
     > calls an operation of a library, which SystemVerilog targets cannot bind yet: compute the value in the model, or set it from an event's parameter
+
+Emulated:
+  - lists unrolled
+    > SystemVerilog has no loops that synthesise into one clock cycle on data of varying length: a list of at most N is N registers and a count, and every sum, quantifier, addition and query reads or writes the N positions at once

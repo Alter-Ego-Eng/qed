@@ -13,6 +13,10 @@ A Construct is one of: UnrangedInteger, WideRange, MissingInitialValue, Decimal,
 
 An Outcome is one of: Ok, InvalidArgument, OutOfRange, NotAllowed, Refused, RuleBroken.
 
+A Rewrite is one of: UnrolledLists.
+> A rewrite between procedures that emulates what the target language
+> lacks (step 21d).
+
 A Target has:
 > The conventions of one target language.
   - name: text
@@ -34,6 +38,9 @@ A Target has:
     > What the target cannot store, and why: the bounded view refuses a
     > model with these constructs, with this reason.
   - description: optional text
+  - emulations: list of Emulation
+    > The rewrites applied to every procedure, rule and query before
+    > printing, in order.
 
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
@@ -53,4 +60,9 @@ A Refusal has:
 > A construct the target refuses. The reason completes a sentence about the
 > element at fault: "the count" + "needs a range (...)".
   - construct: Construct
+  - reason: text
+
+An Emulation has:
+> A rewrite the target needs, and why: printers translate its result.
+  - rewrite: Rewrite
   - reason: text

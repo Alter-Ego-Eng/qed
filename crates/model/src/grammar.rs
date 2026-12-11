@@ -171,6 +171,7 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 r("STRING"),
                 lit("true"),
                 lit("false"),
+                lit("nothing"),
                 seq(vec![lit("whether"), r("tcondition")]),
                 seq(vec![
                     article(),
@@ -269,6 +270,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 opt(r("reserved")),
                 opt(r("statuses")),
                 opt(r("refused")),
+                opt(r("emulated")),
             ]),
         ),
         (
@@ -339,6 +341,18 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 lit("Refused"),
                 lit(":"),
                 plus(seq(vec![lit("-"), r("construct"), r("description")])),
+            ]),
+        ),
+        (
+            "emulated",
+            seq(vec![
+                lit("Emulated"),
+                lit(":"),
+                plus(seq(vec![
+                    lit("-"),
+                    phrase("lists unrolled"),
+                    r("description"),
+                ])),
             ]),
         ),
         (

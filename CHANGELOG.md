@@ -37,6 +37,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Rewrites chosen by target models (step 21d): `Emulated:` in target models
+  (`Rewrite`, `Emulation` in the target metamodel; Lean rule `T.Emulation`).
+  The first, lists unrolled (`qed_cartridge_api::rewrite`), stores a list of
+  at most N as N values and a count and rewrites sums, quantifiers,
+  additions, rules and queries over the positions; `qed-sim` runs it back to
+  back with the model on every model with lists, and catches four kinds of
+  wrong unrolling.
+- Hardware targets accept bounded lists and queries of lists: one register
+  per position and a count; a query is a mask output with its parameters as
+  inputs. The sampler is generated for hardware
+  (`generated/hardware/sampler/`), with a testbench, synthesis and formal
+  proofs in CI.
+- Procedure metamodel: `Element`, `Choice` values and `Store`s (made by
+  rewrites); transformation language: `nothing`.
 - Queries (step 24): `Query NAME [for a CLASS] [with PARAMS]:` followed by
   `each Order such that …` (a finder of stored objects), `the [distinct] X
   of each Order` (a projection), or `each reading of the readings such that

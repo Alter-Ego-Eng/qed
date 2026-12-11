@@ -74,6 +74,9 @@ inductive Term where
     class, `there is a Call within ... such that ...`: any object of that class
     contained, at any depth, in the value. -/
   | Exists («variable» : String) («class» : Option String) (list : Term) (condition : Term)
+  /-- `nothing`: no value, for an optional attribute, or no element, for a
+    list. -/
+  | Nothing
   deriving Repr, BEq, Inhabited
 
 partial def Term.toJsonImpl : Term → Json
@@ -92,6 +95,7 @@ partial def Term.toJsonImpl : Term → Json
   | .Has object name present => .obj #[("Has", .obj #[("object", Term.toJsonImpl object), ("name", toJson name), ("present", toJson present)])]
   | .Compare lhs relation rhs => .obj #[("Compare", .obj #[("lhs", Term.toJsonImpl lhs), ("relation", toJson relation), ("rhs", Term.toJsonImpl rhs)])]
   | .Exists «variable» «class» list condition => .obj #[("Exists", .obj #[("variable", toJson «variable»), ("class", (Json.ofOption toJson) «class»), ("list", Term.toJsonImpl list), ("condition", Term.toJsonImpl condition)])]
+  | .Nothing => .str "Nothing"
 
 instance : ToJson Term := ⟨Term.toJsonImpl⟩
 
@@ -113,6 +117,7 @@ partial def Term.fromJsonImpl (j : Json) : Except String Term := do
   | "Has" => return .Has (← body.getWith Term.fromJsonImpl "object") (← body.getWith fromJson? "name") (← body.getWith fromJson? "present")
   | "Compare" => return .Compare (← body.getWith Term.fromJsonImpl "lhs") (← body.getWith fromJson? "relation") (← body.getWith Term.fromJsonImpl "rhs")
   | "Exists" => return .Exists (← body.getWith fromJson? "variable") (← body.getWith (Json.toOption fromJson?) "class") (← body.getWith Term.fromJsonImpl "list") (← body.getWith Term.fromJsonImpl "condition")
+  | "Nothing" => return .Nothing
   | t => throw s!"unknown Term variant {t}"
 
 instance : FromJson Term := ⟨Term.fromJsonImpl⟩

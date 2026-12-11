@@ -74,6 +74,8 @@ A Branch has:
   - calls: list of Invocation
   - afterwards: optional Value
     > The postcondition, which the gate proved; printers may check it.
+  - stores: list of Store
+    > Made by rewrites from the updates, which they replace.
 
 A Write has:
 > An attribute given a new value. The value reads the object as it was
@@ -169,3 +171,27 @@ A ForAll is a kind of Value and has:
   - variable: text
   - list: identifier
   - condition: Value
+
+An Element is a kind of Value and has:
+> The element of a list attribute at a position counted from 0, after a
+> rewrite stores the list as one value per position and a count: as it
+> was before the event, except in a postcondition or a rule.
+  - list: identifier
+  - position: integer
+
+A Choice is a kind of Value and has:
+> The chosen value when the condition holds, else the other.
+  - condition: Value
+  - chosen: Value
+  - other: Value
+
+A Store has:
+> After a rewrite that stores a list as one value per position and a
+> count, a position given a new value, or, with no position, the count.
+> Like a write, the value and the condition read the object before the
+> event.
+  - list: identifier
+  - position: optional integer
+  - when: optional Value
+    > The store happens only when it holds.
+  - value: Value

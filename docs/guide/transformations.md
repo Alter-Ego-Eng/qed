@@ -52,6 +52,7 @@ Make a Branch from a Transition:
 | `a Value from the guard of the transition` | when `Value` is abstract, the mapping that makes one of its kinds from an object of this kind (below) |
 | `whether ...` | a condition as a truth value |
 | `12`, `negative 3`, `"text"`, `true`, `false` | literals |
+| `nothing` | no value, for an optional attribute; no element, for a list |
 
 **Derived attributes** add a name to a source class for the whole
 transformation:
@@ -129,7 +130,10 @@ Three checks keep the procedure transformation honest:
 ## Limits
 
 - No arithmetic or text operations yet: transformations only build objects
-  from objects.
+  from objects. The rewrites that target models choose (step 21d,
+  [targets](targets.md)) need positions and arithmetic, so they are written
+  in Rust (`qed_cartridge_api::rewrite`) and checked back to back by
+  `qed-sim`.
 - Mappings cannot call themselves through a chain of derived attributes in a
   loop that never ends: the interpreter has no fuel limit yet.
 - Printers are Rust: they translate procedures, values included, to C,

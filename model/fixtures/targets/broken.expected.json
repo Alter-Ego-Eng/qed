@@ -61,5 +61,12 @@
     "message": "\"a decimal\" must be refused exactly once (integers without a range and ranges wider than 32 bits are always refused; the others at most once)",
     "rule": "T.Refuses",
     "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "state the rewrite once under \"Emulated:\"; refuse \"a list without a maximum\" and not \"several values\"",
+    "message": "\"lists unrolled\" is stated more than once, or what it needs does not hold (lists unrolled: lists with a maximum are not refused, lists without one are)",
+    "rule": "T.Emulation",
+    "severity": "Error"
   }
 ]

@@ -403,7 +403,7 @@ Each target answers queries its own way:
 | Services (`rust-axum`, `sql-postgres`) | SQL: the condition becomes the `WHERE` clause, ordered by id (by value with `distinct`); `GET /api/orders/queries/large-orders?minimum=100` | a method of the class over its list; `GET /api/samplers/{id}/queries/high-readings?floor=500` |
 | `no_std` Rust | refused: no stored objects | a method giving an iterator, `Err(Refusal::OutOfRange)` outside the parameters' ranges |
 | Embedded C | refused | a function writing the matching values to the caller's array, with an ACSL contract |
-| SystemVerilog | refused: a module has no port for a sequence | refused |
+| SystemVerilog | refused: no stored objects | a mask output, one bit per position of the list, computed in the same cycle from the registers; its parameters are inputs ([hardware](hardware.md#lists)) |
 
 A finder's condition reads single values of the class; lists and
 quantifiers in it are refused for SQL, with the reason. Patches add and

@@ -46,6 +46,47 @@ range, hence its register (`R.EffectRange`). Package names are qualified
 (`pump_pkg::PUMP_OK`) rather than imported, because some synthesis tools do
 not support imports.
 
+## Lists
+
+SystemVerilog has no loop that synthesises into one clock cycle over data of
+varying length, so the hardware target model unrolls lists
+(`Emulated: lists unrolled` in
+[`model/targets/systemverilog.tuml`](../../model/targets/systemverilog.tuml)).
+A list of at most N is N registers and a count. `model/domain/sampler.tuml`
+keeps a window of at most 8 readings:
+
+```systemverilog
+output logic [3:0] readings_count, // the number of the readings (from 0 to 8)
+output logic [9:0] readings_0, // position 0 of the readings, held when the count is above 0 (from 0 to 1000)
+...
+output logic [9:0] readings_7, // ...
+```
+
+- `the sum of the readings` adds the positions that are held:
+  `((32'sd0 < $signed(32'(readings_count))) ? $signed(32'(readings_0)) : 32'sd0) + ...`.
+- `there is a reading of the readings such that ...` is an `or` over the
+  positions, each guarded by the count; `for each ...` an `and`.
+- `add the value to the readings` writes the position equal to the count,
+  then the count plus one; `clear the readings` writes a count of 0.
+- A position's range is checked only while it is held.
+- A query of a list is a mask output with one bit per position, computed in
+  the same cycle from the registers, and its parameters are inputs. The
+  `_out_of_range` output says a parameter is outside its range, and then no
+  bit is set:
+
+```systemverilog
+input  logic signed [31:0] high_readings_floor, // floor of the query `high readings`, from 0 to 1000
+output logic [7:0] high_readings, // query `high readings`: bit i is set when position i of the readings is selected
+output logic high_readings_out_of_range,
+```
+
+The rewrite is the same for every printer that asks for it
+(`qed_cartridge_api::rewrite`); the SystemVerilog printer only spells
+counts, positions and choices. The gate's proofs carry over: `R.ListFull`
+shows there is room before an addition, so the count never passes N, and
+`R.Aggregate` bounds the sum. The cast of each stored value is checked by
+the formal proofs, as for attributes.
+
 ## Assertions
 
 Ranges and rules also become SystemVerilog assertions, outside synthesis
@@ -103,14 +144,17 @@ lossless cast of `remaining`, which the rollback would otherwise have hidden.
 `scripts/check-hardware.sh`, run in CI:
 
 - **Verilator lint** with every warning (`--lint-only -Wall`): no warnings;
-- **simulation**: a hand-written testbench
-  (`crates/cartridges/verilog/tests/sv/pump_tb.sv`), with assertions enabled,
-  runs the same scenarios as the embedded C test: ranges, refusals, a whole
-  infusion, the alarm limit;
+- **simulation**: hand-written testbenches, with assertions enabled
+  (`crates/cartridges/verilog/tests/sv/`). The pump's runs the same scenarios
+  as the embedded C test: ranges, refusals, a whole infusion, the alarm
+  limit. The sampler's fills its window of eight readings, checks the sum,
+  the query mask before and after the window is full, the alarm, and a
+  reset that empties the list;
 - **synthesis** with Yosys: no warnings. The pump synthesises to 49
   flip-flops: exactly the register widths the ranges ask for (11 + 13 + 13 +
   2 + 4 bits, plus 3 for the state and 3 for the status).
 
 The same models are refused as for embedded C, for the same reasons: an
-integer without a range, a value without an initial value, decimals, text,
-references, associations and class hierarchies.
+integer without a range, a value without an initial value, a list without a
+maximum, decimals, text, references, associations and class hierarchies.
+Calls to library operations are refused too (a module cannot bind them yet).

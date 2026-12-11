@@ -63,9 +63,15 @@ static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
     }
 });
 
-/// The procedures of a model for a target, or the first construct the target
-/// cannot store.
+/// The procedures of a model for a target, after the target's rewrites
+/// (step 21d), or the first construct the target cannot store.
 pub fn procedures(model: &Model, target: &Target) -> Result<Procedures, CartridgeError> {
+    crate::rewrite::procedures(model, target, transformed(model, target)?)
+}
+
+/// The procedures of a model for a target as the transformation gives them,
+/// before the target's rewrites.
+pub fn transformed(model: &Model, target: &Target) -> Result<Procedures, CartridgeError> {
     let view = bounded::view(model, target)?;
     let c = &*COMPILED;
     let json = |v: serde_json::Result<serde_json::Value>| {
@@ -186,6 +192,11 @@ pub fn children(v: &Value) -> Vec<&Value> {
         Value::Length { text } => vec![text],
         Value::Contains { text, part } => vec![text, part],
         Value::Exists { condition, .. } | Value::ForAll { condition, .. } => vec![condition],
+        Value::Choice {
+            condition,
+            chosen,
+            other,
+        } => vec![condition, chosen, other],
         _ => Vec::new(),
     }
 }
@@ -205,7 +216,11 @@ pub fn reads_lists(v: &Value) -> bool {
     any(v, &|x| {
         matches!(
             x,
-            Value::Count { .. } | Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. }
+            Value::Count { .. }
+                | Value::Total { .. }
+                | Value::Exists { .. }
+                | Value::ForAll { .. }
+                | Value::Element { .. }
         )
     })
 }
@@ -217,6 +232,10 @@ pub fn reads(b: &Branch) -> Vec<&Value> {
     out.extend(b.writes.iter().map(|w| &w.value));
     out.extend(b.updates.iter().filter_map(|u| u.value.as_ref()));
     out.extend(b.calls.iter().flat_map(|c| c.arguments.iter()));
+    for s in &b.stores {
+        out.extend(s.when.iter());
+        out.push(&s.value);
+    }
     out
 }
 
@@ -311,6 +330,7 @@ pub mod oracle {
                 })
                 .collect(),
             afterwards: t.afterwards.as_ref().map(value),
+            stores: Vec::new(),
         }
     }
 

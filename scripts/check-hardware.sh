@@ -10,7 +10,7 @@ qed=target/debug/qed
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 status=0
-for model in model/domain/pump.tuml; do
+for model in model/domain/pump.tuml model/domain/sampler.tuml; do
   name=$(basename "$model" .tuml)
   "$qed" gen hardware --model "$model" --out "$work/$name" >/dev/null
   src=$work/$name/verilog

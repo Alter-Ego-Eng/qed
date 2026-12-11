@@ -204,6 +204,39 @@ def refusesOk (t : Target) (c : Construct) : Option Diagnostic :=
         and ranges wider than 32 bits are always refused; the others at most once)"
       "state it once under \"Refused:\"")
 
+/-! ## T.Emulation: a rewrite is stated once, and what it needs holds
+
+A target that unrolls lists (step 21d) stores a list of at most N as N
+values and a count: it must accept lists with a maximum (not refuse
+"several values") and refuse lists without one, which have no N. -/
+
+def allRewrites : List Rewrite := [.UnrolledLists]
+
+def emulated (t : Target) : List Rewrite := t.emulations.toList.map (·.rewrite)
+
+def Needs (t : Target) : Rewrite → Prop
+  | .UnrolledLists =>
+    (∀ r ∈ refused t, r ≠ .SeveralValues) ∧ ∃ r ∈ refused t, r = .UnboundedList
+
+instance (t : Target) (r : Rewrite) : Decidable (Needs t r) := by
+  cases r <;> unfold Needs <;> infer_instance
+
+def EmulationOk (t : Target) (r : Rewrite) : Prop :=
+  ((emulated t).filter (· == r)).length ≤ 1 ∧ ((∃ x ∈ emulated t, x = r) → Needs t r)
+
+instance (t : Target) (r : Rewrite) : Decidable (EmulationOk t r) := by
+  unfold EmulationOk; infer_instance
+
+def rewriteWords : Rewrite → String
+  | .UnrolledLists => "lists unrolled"
+
+def emulationOk (t : Target) (r : Rewrite) : Option Diagnostic :=
+  require (EmulationOk t r)
+    (err t.name "T.Emulation"
+      s!"\"{rewriteWords r}\" is stated more than once, or what it needs does not hold \
+        (lists unrolled: lists with a maximum are not refused, lists without one are)"
+      "state the rewrite once under \"Emulated:\"; refuse \"a list without a maximum\" and not \"several values\"")
+
 /-! ## The target gate -/
 
 def Spec (t : Target) : Prop :=
@@ -215,6 +248,7 @@ def Spec (t : Target) : Prop :=
   ∧ EscapeOk t
   ∧ (∀ o ∈ allOutcomes, OutcomeOk t o)
   ∧ (∀ c ∈ allConstructs, RefusesOk t c)
+  ∧ (∀ r ∈ allRewrites, EmulationOk t r)
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -226,12 +260,13 @@ def gate (t : Target) : List Diagnostic :=
   ++ report [t] escapeOk
   ++ report allOutcomes (outcomeOk t)
   ++ report allConstructs (refusesOk t)
+  ++ report allRewrites (emulationOk t)
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun ty hty => require_sound (report_sound hType ty hty)
   · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
@@ -240,6 +275,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   · exact require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl))
   · exact fun o ho => require_sound (report_sound hOut o ho)
   · exact fun c hc => require_sound (report_sound hRef c hc)
+  · exact fun r hr => require_sound (report_sound hEm r hr)
 
 /-! ## What cartridges rely on -/
 

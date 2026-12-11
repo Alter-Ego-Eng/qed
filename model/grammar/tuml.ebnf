@@ -192,7 +192,7 @@ machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;
    parsed by crates/model/src/tuml/target.rs, checked by the Lean target gate
    (lean/Qed/TargetGate.lean). Code names are quoted (STRING). *)
 target       = "Target" UPPER "," "version" NUMBER "." [ description ]
-               storage [ reserved ] [ statuses ] [ refused ] ;
+               storage [ reserved ] [ statuses ] [ refused ] [ emulated ] ;
 storage      = "Integers" "are" "stored"
                ( "as" "unbounded" "integers" "."
                | "in" "registers" "exactly" "as" "wide" "as" "their" "range" "."
@@ -209,7 +209,10 @@ refusal      = "-" construct description ;
 construct    = "an" "integer" "without" "a" "range" | "a" "range" "wider" "than" "32" "bits"
              | "a" "value" "without" "an" "initial" "value" | "a" "decimal" | "text"
              | "an" "identifier" | "a" "reference" "to" "an" "object" | "an" "optional" "value"
-             | "several" "values" | "an" "association" | "a" "class" "hierarchy" ;
+             | "several" "values" | "a" "list" "without" "a" "maximum" | "an" "association"
+             | "a" "class" "hierarchy" | "a" "call" "to" "an" "operation" ;
+emulated     = "Emulated" ":" emulation { emulation } ;
+emulation    = "-" "lists" "unrolled" description ;   (* step 21d: a rewrite the target needs *)
 status       = "-" outcome ":" STRING description ;
 outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed"
              | "refused" | "rule" "broken" ;
@@ -227,7 +230,7 @@ mapping        = "Make" article UPPER "from" source { "and" source } ":" [ descr
 source         = article UPPER [ "of" UPPER ] ;  (* "of": the source metamodel, when an
                                                     earlier one has a class of that name *)
 item           = "-" name ":" term [ description ] ;
-term           = NUMBER | "negative" NUMBER | STRING | "true" | "false"
+term           = NUMBER | "negative" NUMBER | STRING | "true" | "false" | "nothing"
                | "whether" tcondition
                | article UPPER "from" term { "," "and" term }
                | "each" ( UPPER "identified" "by" term

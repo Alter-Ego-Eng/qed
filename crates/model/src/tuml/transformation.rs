@@ -44,6 +44,7 @@ pub const STOP: &[&str] = &[
     "most",
     "no",
     "not",
+    "nothing",
     "of",
     "or",
     "negative",
@@ -358,6 +359,10 @@ impl Parser {
                 Ok(Term::TextTerm { value: s })
             }
             Tok::Word(w) => match w.as_str() {
+                "nothing" => {
+                    self.next();
+                    Ok(Term::Nothing)
+                }
                 "true" | "false" => {
                     self.next();
                     Ok(Term::TruthTerm { value: w == "true" })
@@ -675,6 +680,7 @@ fn term(t: &Term) -> String {
         Term::IntTerm { value } => value.to_string(),
         Term::TextTerm { value } => format!("\"{value}\""),
         Term::TruthTerm { value } => value.to_string(),
+        Term::Nothing => "nothing".to_string(),
         other => format!("whether {}", condition_text(other)),
     }
 }

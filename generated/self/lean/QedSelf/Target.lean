@@ -110,6 +110,21 @@ instance : FromJson Outcome where
     | .str "RuleBroken" => .ok .RuleBroken
     | _ => .error "expected a Outcome"
 
+/-- A rewrite between procedures that emulates what the target language
+  lacks (step 21d). -/
+inductive Rewrite where
+  | UnrolledLists
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Rewrite where
+  toJson
+    | .UnrolledLists => .str "UnrolledLists"
+
+instance : FromJson Rewrite where
+  fromJson?
+    | .str "UnrolledLists" => .ok .UnrolledLists
+    | _ => .error "expected a Rewrite"
+
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where
   name : String
@@ -174,6 +189,23 @@ instance : FromJson Refusal where
       construct := (← j.getWith fromJson? "construct"),
       reason := (← j.getWith fromJson? "reason") }
 
+/-- A rewrite the target needs, and why: printers translate its result. -/
+structure Emulation where
+  rewrite : Rewrite
+  reason : String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Emulation where
+  toJson x := .obj #[
+    ("rewrite", toJson x.rewrite),
+    ("reason", toJson x.reason)]
+
+instance : FromJson Emulation where
+  fromJson? j := do
+    return {
+      rewrite := (← j.getWith fromJson? "rewrite"),
+      reason := (← j.getWith fromJson? "reason") }
+
 /-- The conventions of one target language. -/
 structure Target where
   name : String
@@ -195,6 +227,9 @@ structure Target where
     model with these constructs, with this reason. -/
   refuses : Array Refusal
   description : Option String
+  /-- The rewrites applied to every procedure, rule and query before
+    printing, in order. -/
+  emulations : Array Emulation
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Target where
@@ -208,7 +243,8 @@ instance : ToJson Target where
     ("escapeSuffix", (Json.ofOption toJson) x.escapeSuffix),
     ("statuses", (Json.ofArray toJson) x.statuses),
     ("refuses", (Json.ofArray toJson) x.refuses),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("emulations", (Json.ofArray toJson) x.emulations)]
 
 instance : FromJson Target where
   fromJson? j := do
@@ -222,6 +258,7 @@ instance : FromJson Target where
       escapeSuffix := (← j.getWith (Json.toOption fromJson?) "escapeSuffix"),
       statuses := (← j.getWith (Json.toArray fromJson?) "statuses"),
       refuses := (← j.getWith (Json.toArray fromJson?) "refuses"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      emulations := (← j.getWith (Json.toArray fromJson?) "emulations") }
 
 end Qed.Target

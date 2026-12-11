@@ -6,6 +6,7 @@
 pub mod bounded;
 pub mod doc;
 pub mod procedure;
+pub mod rewrite;
 pub mod rust;
 pub mod targets;
 pub mod yaml;

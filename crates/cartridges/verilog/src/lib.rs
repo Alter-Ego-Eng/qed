@@ -17,17 +17,20 @@
 //!   so simulation and formal tools check them on the real design.
 //! - Each branch carries the id of the transition it implements.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
-    self, BoundedClass, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
+    self, BoundedClass, BoundedQuery, Event, INT32_MAX, INT32_MIN, Kind, unsupported, words,
+    words_num,
 };
 use qed_cartridge_api::procedure::{self, Machine, Operator, Value, lower};
+use qed_cartridge_api::rewrite;
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
-use qed_model::ir::{Expr, Model, Parameter};
+use qed_model::ir::{Attribute, Expr, Model, Parameter};
 
 pub struct Verilog;
 
@@ -43,13 +46,8 @@ impl Cartridge for Verilog {
     }
     fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
         let bounded = bounded::classes(input.model, targets::systemverilog())?;
-        if let Some(q) = input.model.queries.first() {
-            return Err(unsupported(
-                &q.id,
-                "a query gives a sequence of values on demand, which a hardware module has no port for",
-            ));
-        }
-        let g = Gen::new(input.model, &bounded)?;
+        let queries = bounded::queries(input.model, targets::systemverilog())?;
+        let g = Gen::new(input.model, &bounded, queries)?;
         out.emit(format!("{}_pkg.sv", g.prefix), g.package())?;
         for c in &g.classes {
             out.emit(format!("{}.sv", c.prefix), g.module(c)?)?;
@@ -152,9 +150,24 @@ fn ty(k: &Kind) -> Ty {
     }
 }
 
-/// The register of an attribute.
+/// What a register holds: an attribute, or, for a list (stored as one
+/// register per position and a count, `model/targets/systemverilog.tuml`),
+/// its count or one of its positions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Role {
+    Value,
+    Count { list: String },
+    Slot { list: String, position: i64 },
+}
+
+/// The register of an attribute, or of a list's count or position.
 struct Reg<'a> {
-    value: &'a bounded::Value<'a>,
+    attr: &'a Attribute,
+    /// The kind of the value (of the element, for a position).
+    kind: Kind,
+    /// The initial value; absent for a list, which starts empty.
+    initial: Option<&'a Expr>,
+    role: Role,
     /// The output port holding it; the next value is `<name>_d`.
     name: String,
     /// `logic [10:0]`, `logic signed [7:0]`, `logic`, `alarm_t`.
@@ -166,6 +179,47 @@ struct Reg<'a> {
     hi: i64,
 }
 
+/// A register for a value of this kind.
+fn reg<'a>(
+    attr: &'a Attribute,
+    kind: Kind,
+    initial: Option<&'a Expr>,
+    role: Role,
+    name: String,
+    g: &Gen<'_>,
+) -> Reg<'a> {
+    let (decl, width, signed, lo, hi) = match &kind {
+        Kind::IntKind { range: r } => {
+            let (width, signed, lo, hi) = register(r);
+            (
+                format!(
+                    "logic {}[{}:0]",
+                    if signed { "signed " } else { "" },
+                    width - 1
+                ),
+                width,
+                signed,
+                lo,
+                hi,
+            )
+        }
+        Kind::BoolKind => ("logic".to_string(), 1, false, 0, 1),
+        Kind::EnumKind { enumeration: e } => (g.q(g.enum_type(e)), 0, false, 0, 0),
+    };
+    Reg {
+        attr,
+        kind,
+        initial,
+        role,
+        name,
+        decl,
+        width,
+        signed,
+        lo,
+        hi,
+    }
+}
+
 struct ClassGen<'a> {
     b: &'a BoundedClass<'a>,
     prefix: String,
@@ -175,7 +229,45 @@ struct ClassGen<'a> {
     event_type: String,
 }
 
+/// The output port of a query: its name.
+fn query_name(q: &BoundedQuery<'_>) -> String {
+    ident(&snake(&q.query.name))
+}
+
+/// The input port of a query's parameter: `<query>_<parameter>`.
+fn query_port(q: &BoundedQuery<'_>, param: &str) -> String {
+    ident(&format!("{}_{}", snake(&q.query.name), snake(param)))
+}
+
+/// The most elements of a list of the class.
+fn capacity(c: &ClassGen<'_>, list: &str) -> i64 {
+    c.b.values
+        .iter()
+        .find(|v| v.attr.id == list)
+        .and_then(|v| v.capacity)
+        .unwrap_or(0)
+}
+
+/// A register read as a value: integers in 32-bit signed arithmetic.
+fn read_reg(r: &Reg<'_>, suffix: &str) -> (String, Ty, bool) {
+    let name = format!("{}{suffix}", r.name);
+    match &r.kind {
+        Kind::IntKind { .. } if r.signed => (format!("32'({name})"), Ty::Int, true),
+        Kind::IntKind { .. } => (format!("$signed(32'({name}))"), Ty::Int, true),
+        k => (name, ty(k), true),
+    }
+}
+
 impl ClassGen<'_> {
+    /// The register with this role: an attribute, a list's count or one of
+    /// its positions.
+    fn reg(&self, role: &Role, attr: &str, element: &str) -> Result<&Reg<'_>, CartridgeError> {
+        self.regs
+            .iter()
+            .find(|r| r.role == *role && (r.role != Role::Value || r.attr.id == attr))
+            .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))
+    }
+
     /// The transitions of the class, numbered from 1 in the order of the
     /// events (0: none), and the width of that number.
     fn transition_bits(&self) -> u32 {
@@ -213,15 +305,26 @@ struct Gen<'a> {
     classes: Vec<ClassGen<'a>>,
     /// What each event does (`model/transformations/procedures.tuml`).
     machines: Vec<Machine>,
+    /// The queries of the classes' lists (step 24).
+    queries: Vec<BoundedQuery<'a>>,
+    /// Names in scope besides an event's parameters: a query's, with their
+    /// port and type, while its selection is printed.
+    names: RefCell<Vec<(String, String, Ty)>>,
 }
 
 impl<'a> Gen<'a> {
-    fn new(model: &'a Model, bounded: &'a [BoundedClass<'a>]) -> Result<Gen<'a>, CartridgeError> {
+    fn new(
+        model: &'a Model,
+        bounded: &'a [BoundedClass<'a>],
+        queries: Vec<BoundedQuery<'a>>,
+    ) -> Result<Gen<'a>, CartridgeError> {
         let mut g = Gen {
             model,
             prefix: snake(&model.name),
             classes: Vec::new(),
             machines: procedure::procedures(model, targets::systemverilog())?.machines,
+            queries,
+            names: RefCell::new(Vec::new()),
         };
         for b in bounded {
             let c = g.class(b);
@@ -233,49 +336,47 @@ impl<'a> Gen<'a> {
 
     fn class(&self, b: &'a BoundedClass<'a>) -> ClassGen<'a> {
         let prefix = snake(&b.class.name);
-        let regs = b
-            .values
-            .iter()
-            .map(|v| {
-                let name = ident(&snake(&v.attr.name));
-                match &v.kind {
-                    Kind::IntKind { range: r } => {
-                        let (width, signed, lo, hi) = register(r);
-                        Reg {
-                            value: v,
-                            name,
-                            decl: format!(
-                                "logic {}[{}:0]",
-                                if signed { "signed " } else { "" },
-                                width - 1
-                            ),
-                            width,
-                            signed,
-                            lo,
-                            hi,
-                        }
+        let mut regs = Vec::new();
+        for v in &b.values {
+            let name = ident(&snake(&v.attr.name));
+            match v.capacity {
+                None => regs.push(reg(
+                    v.attr,
+                    v.kind.clone(),
+                    v.initial,
+                    Role::Value,
+                    name,
+                    self,
+                )),
+                Some(n) => {
+                    regs.push(reg(
+                        v.attr,
+                        Kind::IntKind {
+                            range: Range { min: 0, max: n },
+                        },
+                        None,
+                        Role::Count {
+                            list: v.attr.id.clone(),
+                        },
+                        ident(&format!("{name}_count")),
+                        self,
+                    ));
+                    for position in 0..n {
+                        regs.push(reg(
+                            v.attr,
+                            v.kind.clone(),
+                            None,
+                            Role::Slot {
+                                list: v.attr.id.clone(),
+                                position,
+                            },
+                            ident(&format!("{name}_{position}")),
+                            self,
+                        ));
                     }
-                    Kind::BoolKind => Reg {
-                        value: v,
-                        name,
-                        decl: "logic".to_string(),
-                        width: 1,
-                        signed: false,
-                        lo: 0,
-                        hi: 1,
-                    },
-                    Kind::EnumKind { enumeration: e } => Reg {
-                        value: v,
-                        name,
-                        decl: self.q(self.enum_type(e)),
-                        width: 0,
-                        signed: false,
-                        lo: 0,
-                        hi: 0,
-                    },
                 }
-            })
-            .collect();
+            }
+        }
         let state = b.machine.map(|m| {
             (
                 ident(&snake(&m.name)),
@@ -386,8 +487,8 @@ impl<'a> Gen<'a> {
             // Names inside the module.
             let mut local = BTreeSet::new();
             for r in &c.regs {
-                add(&mut local, r.name.clone(), &r.value.attr.id)?;
-                add(&mut local, format!("{}_d", r.name), &r.value.attr.id)?;
+                add(&mut local, r.name.clone(), &r.attr.id)?;
+                add(&mut local, format!("{}_d", r.name), &r.attr.id)?;
             }
             if let Some((name, _)) = &c.state {
                 add(&mut local, name.clone(), id)?;
@@ -396,6 +497,17 @@ impl<'a> Gen<'a> {
             for e in &c.b.events {
                 for p in e.params {
                     add(&mut local, c.param_port(e, p), &e.transitions[0].id)?;
+                }
+            }
+            for q in self.class_queries(c) {
+                add(&mut local, query_name(q), &q.query.id)?;
+                add(
+                    &mut local,
+                    format!("{}_out_of_range", query_name(q)),
+                    &q.query.id,
+                )?;
+                for p in &q.query.params {
+                    add(&mut local, query_port(q, &p.name), &q.query.id)?;
                 }
             }
         }
@@ -511,17 +623,41 @@ impl<'a> Gen<'a> {
                 (l, Ty::Enum(owner), true)
             }
             Value::Field { attribute: attr } => {
-                let r = c
-                    .regs
-                    .iter()
-                    .find(|r| r.value.attr.id == *attr)
-                    .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
-                let name = format!("{}{suffix}", r.name);
-                match &r.value.kind {
-                    Kind::IntKind { .. } if r.signed => (format!("32'({name})"), Ty::Int, true),
-                    Kind::IntKind { .. } => (format!("$signed(32'({name}))"), Ty::Int, true),
-                    k => (name, ty(k), true),
+                read_reg(c.reg(&Role::Value, attr, element)?, suffix)
+            }
+            // Lists are unrolled (`model/targets/systemverilog.tuml`): a
+            // count register and one register per position.
+            Value::Count { list } => read_reg(
+                c.reg(&Role::Count { list: list.clone() }, list, element)?,
+                suffix,
+            ),
+            Value::Element { list, position } => read_reg(
+                c.reg(
+                    &Role::Slot {
+                        list: list.clone(),
+                        position: *position,
+                    },
+                    list,
+                    element,
+                )?,
+                suffix,
+            ),
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                let k = self.expr(c, e, element, condition, suffix)?;
+                let a = self.expr(c, e, element, chosen, suffix)?;
+                let b = self.expr(c, e, element, other, suffix)?;
+                if k.1 != Ty::Bool || a.1 != b.1 {
+                    return Err(unsupported(element, "a choice between values of two types"));
                 }
+                (
+                    format!("({} ? {} : {})", operand(k), operand(a.clone()), operand(b)),
+                    a.1,
+                    true,
+                )
             }
             // In a postcondition, printed on the next values (`_d`): the
             // value before the event is the register.
@@ -534,6 +670,11 @@ impl<'a> Gen<'a> {
                 },
                 "",
             )?,
+            Value::Name { name } if self.names.borrow().iter().any(|(n, _, _)| n == name) => {
+                let names = self.names.borrow();
+                let (_, port, t) = names.iter().find(|(n, _, _)| n == name).unwrap();
+                (port.clone(), t.clone(), true)
+            }
             Value::Name { name } => {
                 let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
                 let (i, p) = e
@@ -581,15 +722,16 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
-            Value::Count { .. }
-            | Value::Total { .. }
-            | Value::Length { .. }
-            | Value::Contains { .. }
-            | Value::Exists { .. }
-            | Value::ForAll { .. } => {
+            Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. } => {
                 return Err(unsupported(
                     element,
-                    "lists and text are not supported on hardware targets yet",
+                    "a list read without being unrolled (`model/targets/systemverilog.tuml` unrolls lists)",
+                ));
+            }
+            Value::Length { .. } | Value::Contains { .. } => {
+                return Err(unsupported(
+                    element,
+                    "text is not supported on hardware targets yet",
                 ));
             }
             Value::Fraction { .. } | Value::Text { .. } => {
@@ -606,7 +748,7 @@ impl<'a> Gen<'a> {
     fn range_checks(&self, c: &ClassGen<'_>, suffix: &str) -> Vec<(String, String, String)> {
         let mut out = Vec::new();
         for r in &c.regs {
-            let Kind::IntKind { range } = &r.value.kind else {
+            let Kind::IntKind { range } = &r.kind else {
                 continue;
             };
             let read = if r.signed {
@@ -624,12 +766,32 @@ impl<'a> Gen<'a> {
             if checks.is_empty() {
                 continue;
             }
+            let (check, note) = match &r.role {
+                Role::Value => (checks.join(" && "), r.attr.id.clone()),
+                Role::Count { .. } => (checks.join(" && "), format!("the number of {}", r.attr.id)),
+                // A position beyond the count holds nothing.
+                Role::Slot { list, position } => {
+                    let count = c
+                        .regs
+                        .iter()
+                        .find(|x| x.role == Role::Count { list: list.clone() })
+                        .expect("a list has a count");
+                    (
+                        format!(
+                            "(({} <= {}) || ({}))",
+                            read_reg(count, suffix).0,
+                            lit32(*position).0,
+                            checks.join(" && ")
+                        ),
+                        format!("each value of {}", r.attr.id),
+                    )
+                }
+            };
             out.push((
-                checks.join(" && "),
+                check,
                 r.name.clone(),
                 format!(
-                    "{}: from {} to {}",
-                    r.value.attr.id,
+                    "{note}: from {} to {}",
                     words_num(range.min),
                     words_num(range.max)
                 ),
@@ -645,7 +807,8 @@ impl<'a> Gen<'a> {
     ) -> Result<Vec<(String, String)>, CartridgeError> {
         let mut out = Vec::new();
         for inv in &c.b.class.invariants {
-            let (text, t, _) = self.expr(c, None, &inv.id, &lower(&inv.expr), suffix)?;
+            let v = rewrite::value(self.model, targets::systemverilog(), &lower(&inv.expr));
+            let (text, t, _) = self.expr(c, None, &inv.id, &v, suffix)?;
             if t != Ty::Bool {
                 return Err(unsupported(&inv.id, "a rule is a true/false condition"));
             }
@@ -687,30 +850,42 @@ impl<'a> Gen<'a> {
                     let range = p.range.as_ref().map_or(String::new(), |r| {
                         format!(", from {} to {}", words_num(r.min), words_num(r.max))
                     });
-                    let decl = match &p.r#type {
-                        qed_model::ir::TypeRef::EnumTypeRef { target } => {
-                            self.q(self.enum_type(target))
-                        }
-                        qed_model::ir::TypeRef::PrimTypeRef {
-                            prim: qed_model::ir::PrimType::Bool,
-                        } => "logic".to_string(),
-                        _ => "logic signed [31:0]".to_string(),
-                    };
                     ports.push((
-                        format!("input  {decl} {}", c.param_port(e, p)),
+                        format!("input  {} {}", self.param_decl(p), c.param_port(e, p)),
                         Some(format!("{} of `{}`{range}", words(&p.name), words(&e.name))),
                     ));
                 }
             }
         }
+        for q in self.class_queries(c) {
+            for p in &q.query.params {
+                let range = p.range.as_ref().map_or(String::new(), |r| {
+                    format!(", from {} to {}", words_num(r.min), words_num(r.max))
+                });
+                ports.push((
+                    format!("input  {} {}", self.param_decl(p), query_port(q, &p.name)),
+                    Some(format!(
+                        "{} of the query `{}`{range}",
+                        words(&p.name),
+                        words(&q.query.name)
+                    )),
+                ));
+            }
+        }
         for r in &c.regs {
-            let mut note = r
-                .value
-                .attr
-                .description
-                .as_deref()
-                .map(|d| doc::lines(d).next().unwrap_or_default().to_string());
-            if let Kind::IntKind { range } = &r.value.kind {
+            let mut note = match &r.role {
+                Role::Value => r
+                    .attr
+                    .description
+                    .as_deref()
+                    .map(|d| doc::lines(d).next().unwrap_or_default().to_string()),
+                Role::Count { .. } => Some(format!("the number of the {}", words(&r.attr.name))),
+                Role::Slot { position, .. } => Some(format!(
+                    "position {position} of the {}, held when the count is above {position}",
+                    words(&r.attr.name)
+                )),
+            };
+            if let Kind::IntKind { range } = &r.kind {
                 let text = format!("from {} to {}", words_num(range.min), words_num(range.max));
                 note = Some(match note {
                     Some(n) if !n.is_empty() => format!("{n} ({text})"),
@@ -721,6 +896,30 @@ impl<'a> Gen<'a> {
         }
         if let Some((name, t)) = &c.state {
             ports.push((format!("output {} {name}", self.q(t.clone())), None));
+        }
+        for q in self.class_queries(c) {
+            let n = capacity(c, q.list);
+            ports.push((
+                format!("output logic [{}:0] {}", n - 1, query_name(q)),
+                Some(format!(
+                    "query `{}`: bit i is set when position i of the {} is selected",
+                    words(&q.query.name),
+                    words(
+                        c.b.values
+                            .iter()
+                            .find(|v| v.attr.id == q.list)
+                            .map_or(q.list, |v| v.attr.name.as_str())
+                    )
+                )),
+            ));
+            if q.query.params.iter().any(|p| p.range.is_some()) {
+                ports.push((
+                    format!("output logic {}_out_of_range", query_name(q)),
+                    Some(
+                        "a parameter of the query is outside its range: nothing is selected".into(),
+                    ),
+                ));
+            }
         }
         ports.push((
             format!("output {} status", self.q(self.status_type())),
@@ -795,6 +994,8 @@ impl<'a> Gen<'a> {
             "            status_d = {};\n        end\n    end\n",
             self.qs(Outcome::RuleBroken)
         ));
+
+        s.push_str(&self.query_logic(c)?);
 
         // Registers
         s.push_str("\n    always_ff @(posedge clk) begin\n        if (rst) begin\n");
@@ -878,9 +1079,9 @@ impl<'a> Gen<'a> {
         }
         let mut valid = Vec::new();
         for r in &c.regs {
-            if let Kind::EnumKind { enumeration } = &r.value.kind {
+            if let Kind::EnumKind { enumeration } = &r.kind {
                 if let Some(last) = self.last_literal(enumeration) {
-                    valid.push((format!("{} <= {last}", r.name), r.value.attr.id.clone()));
+                    valid.push((format!("{} <= {last}", r.name), r.attr.id.clone()));
                 }
             }
         }
@@ -976,15 +1177,28 @@ impl<'a> Gen<'a> {
     }
 
     fn initial(&self, c: &ClassGen<'_>, r: &Reg<'_>) -> Result<String, CartridgeError> {
-        let id = &r.value.attr.id;
+        let id = &r.attr.id;
         let _ = c;
-        let Some(initial) = r.value.initial else {
-            return Err(unsupported(
-                &r.value.attr.id,
-                "a value without an initial value",
-            ));
+        // A list starts empty; its positions hold nothing until added.
+        if r.role != Role::Value {
+            return Ok(match &r.kind {
+                Kind::IntKind { .. } => lit_w(0, r.width, r.signed),
+                Kind::BoolKind => "1'b0".to_string(),
+                Kind::EnumKind { enumeration } => self
+                    .model
+                    .enums
+                    .iter()
+                    .find(|e| e.id == *enumeration)
+                    .and_then(|e| e.literals.first())
+                    .and_then(|l| self.enum_literal(&l.id))
+                    .map(|l| self.q(l))
+                    .ok_or_else(|| unsupported(id, "an enumeration without values"))?,
+            });
+        }
+        let Some(initial) = r.initial else {
+            return Err(unsupported(&r.attr.id, "a value without an initial value"));
         };
-        Ok(match (initial, &r.value.kind) {
+        Ok(match (initial, &r.kind) {
             (Expr::IntLit { value }, Kind::IntKind { .. }) => lit_w(*value, r.width, r.signed),
             (Expr::BoolLit { value }, Kind::BoolKind) => {
                 if *value { "1'b1" } else { "1'b0" }.to_string()
@@ -995,6 +1209,129 @@ impl<'a> Gen<'a> {
                 .ok_or_else(|| unsupported(id, "the initial value is not a known literal"))?,
             _ => return Err(unsupported(id, "the initial value does not match the type")),
         })
+    }
+
+    /// The declaration of a parameter's input port.
+    fn param_decl(&self, p: &Parameter) -> String {
+        match &p.r#type {
+            qed_model::ir::TypeRef::EnumTypeRef { target } => self.q(self.enum_type(target)),
+            qed_model::ir::TypeRef::PrimTypeRef {
+                prim: qed_model::ir::PrimType::Bool,
+            } => "logic".to_string(),
+            _ => "logic signed [31:0]".to_string(),
+        }
+    }
+
+    /// The queries of a class's lists.
+    fn class_queries<'q>(&'q self, c: &ClassGen<'_>) -> impl Iterator<Item = &'q BoundedQuery<'a>> {
+        let id = c.b.class.id.clone();
+        self.queries.iter().filter(move |q| q.class == id)
+    }
+
+    /// Queries, answered from the registers in the same cycle: for each
+    /// position of the list, whether it is held and meets the condition
+    /// (`model/targets/systemverilog.tuml` unrolls lists).
+    fn query_logic(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        let mut s = String::new();
+        let caps = rewrite::capacities(self.model);
+        for q in self.class_queries(c) {
+            let name = query_name(q);
+            s.push_str(&format!(
+                "\n    // Query `{}` ({}).\n    always_comb begin\n",
+                words(&q.query.name),
+                q.query.id
+            ));
+            *self.names.borrow_mut() = q
+                .query
+                .params
+                .iter()
+                .zip(&q.kinds)
+                .map(|(p, k)| (p.name.clone(), query_port(q, &p.name), ty(k)))
+                .collect();
+            let mut checks = Vec::new();
+            for p in &q.query.params {
+                let Some(r) = &p.range else { continue };
+                let port = query_port(q, &p.name);
+                if r.min > INT32_MIN {
+                    checks.push(format!("({port} < {})", lit32(r.min).0));
+                }
+                if r.max < INT32_MAX {
+                    checks.push(format!("({port} > {})", lit32(r.max).0));
+                }
+            }
+            let guard = if checks.is_empty() {
+                String::new()
+            } else {
+                s.push_str(&format!(
+                    "        {name}_out_of_range = {};\n",
+                    checks.join(" || ")
+                ));
+                format!("!{name}_out_of_range && ")
+            };
+            let condition = q.query.condition.as_ref().map(lower);
+            let selected = rewrite::selection(
+                &caps,
+                q.list,
+                q.query.element.as_deref().unwrap_or_default(),
+                condition.as_ref(),
+            );
+            for (i, v) in selected.iter().enumerate() {
+                let printed = self.expr(c, None, &q.query.id, v, "");
+                let (text, t, _) = match printed {
+                    Ok(x) => x,
+                    Err(e) => {
+                        self.names.borrow_mut().clear();
+                        return Err(e);
+                    }
+                };
+                if t != Ty::Bool {
+                    self.names.borrow_mut().clear();
+                    return Err(unsupported(&q.query.id, "a condition is true or false"));
+                }
+                s.push_str(&format!("        {name}[{i}] = {guard}({text});\n"));
+            }
+            self.names.borrow_mut().clear();
+            s.push_str("    end\n");
+        }
+        Ok(s)
+    }
+
+    /// `<register>_d = <value>;`, with, for an integer narrowed to its
+    /// register, the formal check that the cast loses nothing (the gate
+    /// proved the value fits).
+    fn assign(
+        &self,
+        c: &ClassGen<'_>,
+        e: &Event<'_>,
+        id: &str,
+        r: &Reg<'_>,
+        v: &Value,
+        indent: &str,
+    ) -> Result<String, CartridgeError> {
+        if let (Value::Constant { value }, Kind::IntKind { .. }) = (v, &r.kind) {
+            return Ok(format!(
+                "{indent}{}_d = {};\n",
+                r.name,
+                lit_w(*value, r.width, r.signed)
+            ));
+        }
+        let (text, vt, _) = self.expr(c, Some(e), id, v, "")?;
+        if vt != ty(&r.kind) {
+            return Err(unsupported(
+                id,
+                "the value does not have the attribute's type",
+            ));
+        }
+        if vt != Ty::Int {
+            return Ok(format!("{indent}{}_d = {text};\n", r.name));
+        }
+        Ok(format!(
+            "{indent}{}_d = {}'({text});\n`ifdef FORMAL\n{indent}if (!rst) assert ({} == ({text})); // the value fits {}\n`endif\n",
+            r.name,
+            r.width,
+            read_reg(r, "_d").0,
+            r.name
+        ))
     }
 
     /// The `case` over the events of this cycle.
@@ -1039,10 +1376,16 @@ impl<'a> Gen<'a> {
             }
             for b in &p.branches {
                 let id = &b.transition;
-                if !b.updates.is_empty() || !b.calls.is_empty() {
+                if !b.updates.is_empty() {
                     return Err(unsupported(
                         id,
-                        "lists and operations are not supported on hardware targets yet",
+                        "a list changed without being unrolled (`model/targets/systemverilog.tuml` unrolls lists)",
+                    ));
+                }
+                if !b.calls.is_empty() {
+                    return Err(unsupported(
+                        id,
+                        "operations are not supported on hardware targets yet",
                     ));
                 }
                 let in_source = format!("({state} == {})", self.qsl(c, &b.source));
@@ -1058,45 +1401,48 @@ impl<'a> Gen<'a> {
                 };
                 open(&mut s, &cond);
                 s.push_str(&format!("                    // {id}\n"));
-                let mut lossless: Vec<String> = Vec::new();
                 for a in &b.writes {
-                    let r = c
-                        .regs
-                        .iter()
-                        .find(|r| r.value.attr.id == a.attribute)
-                        .ok_or_else(|| unsupported(id, format!("{} is not stored", a.attribute)))?;
-                    let value = if let (Value::Constant { value }, Kind::IntKind { .. }) =
-                        (&a.value, &r.value.kind)
-                    {
-                        lit_w(*value, r.width, r.signed)
-                    } else {
-                        let (text, vt, _) = self.expr(c, Some(e), id, &a.value, "")?;
-                        if vt != ty(&r.value.kind) {
-                            return Err(unsupported(
-                                id,
-                                "the value does not have the attribute's type",
-                            ));
-                        }
-                        if vt == Ty::Int {
-                            // The gate proved the value fits the register;
-                            // the formal check proves the cast loses nothing.
-                            let read = if r.signed {
-                                format!("32'({}_d)", r.name)
-                            } else {
-                                format!("$signed(32'({}_d))", r.name)
-                            };
-                            lossless.push(format!(
-                                "`ifdef FORMAL\n                    if (!rst) assert ({read} == ({text})); // the value fits {}\n`endif\n",
-                                r.name
-                            ));
-                            format!("{}'({text})", r.width)
-                        } else {
-                            text
-                        }
+                    let r = c.reg(&Role::Value, &a.attribute, id)?;
+                    s.push_str(&self.assign(c, e, id, r, &a.value, "                    ")?);
+                }
+                // Lists, unrolled: positions, then the count.
+                for st in &b.stores {
+                    let role = match st.position {
+                        Some(position) => Role::Slot {
+                            list: st.list.clone(),
+                            position,
+                        },
+                        None => Role::Count {
+                            list: st.list.clone(),
+                        },
                     };
-                    s.push_str(&format!("                    {}_d = {value};\n", r.name));
-                    s.push_str(&lossless.join(""));
-                    lossless.clear();
+                    let r = c.reg(&role, &st.list, id)?;
+                    match &st.when {
+                        None => s.push_str(&self.assign(
+                            c,
+                            e,
+                            id,
+                            r,
+                            &st.value,
+                            "                    ",
+                        )?),
+                        Some(w) => {
+                            let (text, wt, _) = self.expr(c, Some(e), id, w, "")?;
+                            if wt != Ty::Bool {
+                                return Err(unsupported(id, "a condition is true or false"));
+                            }
+                            s.push_str(&format!("                    if ({text}) begin\n"));
+                            s.push_str(&self.assign(
+                                c,
+                                e,
+                                id,
+                                r,
+                                &st.value,
+                                "                        ",
+                            )?);
+                            s.push_str("                    end\n");
+                        }
+                    }
                 }
                 k += 1;
                 s.push_str(&format!(

@@ -139,6 +139,10 @@ steps.
   translate values. Their output is again unchanged byte for byte, and
   `qed-sim` runs the content on its own evaluator. (Done, 2026-12-11.)
 - **21d.** Emulations and idioms as rewrites, chosen by language models
-  (also 20b and 20c).
+  (also 20b and 20c). Started 2026-12-11: target models state the rewrites
+  they need under `Emulated:`; the first, lists unrolled, lets the
+  SystemVerilog target store bounded lists as registers and a count. It is
+  written in Rust, because the transformation language has no positions or
+  arithmetic yet, and checked back to back by `qed-sim`.
 - **21e.** Traces as one model; gates for the bounded view and procedures;
   a Lean refinement proof of the transformation.

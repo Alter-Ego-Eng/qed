@@ -158,4 +158,7 @@ pub enum Term {
         list: Box<Term>,
         condition: Box<Term>,
     },
+    /// `nothing`: no value, for an optional attribute, or no element, for a
+    /// list.
+    Nothing,
 }

@@ -1921,6 +1921,9 @@ impl<'a> Gen<'a> {
                 );
                 (format!("{name}({})", pointer(obj)), CTy::Int, true)
             }
+            Value::Element { .. } | Value::Choice { .. } => {
+                return Err(unsupported(element, "lists are not unrolled on C targets"));
+            }
             Value::Exists {
                 variable: var,
                 list,

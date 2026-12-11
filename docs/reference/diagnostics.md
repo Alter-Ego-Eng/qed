@@ -281,6 +281,7 @@ Golden diagnostics: `model/fixtures/platform/`.
 | `T.Escape` | target | a non-empty escape prefix or suffix (or both); an escaped word is not reserved |
 | `T.Outcomes` | target | with statuses, each required outcome has exactly one, the others at most one |
 | `T.Refuses` | target | a fixed-width target refuses integers without a range and ranges wider than 32 bits; nothing is refused twice |
+| `T.Emulation` | target | a rewrite under `Emulated:` is stated once, and what it needs holds: a target that unrolls lists refuses lists without a maximum and accepts lists with one |
 
 Golden diagnostics: `model/fixtures/targets/`.
 

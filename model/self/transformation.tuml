@@ -130,3 +130,7 @@ An Exists is a kind of Term and has:
   - class: optional text
   - list: Term
   - condition: Term
+
+A Nothing is a kind of Term.
+> `nothing`: no value, for an optional attribute, or no element, for a
+> list.

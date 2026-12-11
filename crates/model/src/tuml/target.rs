@@ -19,6 +19,10 @@
 //! Refused:
 //!   - an integer without a range
 //!     > needs a range (`integer from ... to ...`): C types have a fixed width
+//!
+//! Emulated:
+//!   - lists unrolled
+//!     > a list of at most N is N registers and a count
 //! ```
 //!
 //! Hardware stores each integer in a register of its own width instead:
@@ -30,7 +34,9 @@
 
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
-use crate::target::{Construct, Outcome, Refusal, Status, Storage, StorageType, Target};
+use crate::target::{
+    Construct, Emulation, Outcome, Refusal, Rewrite, Status, Storage, StorageType, Target,
+};
 
 /// Parse a target model.
 pub fn parse(text: &str) -> Result<Target, Error> {
@@ -273,9 +279,27 @@ impl Parser {
                 return self.fail("a refused construct (\"- an integer without a range\")");
             }
         }
+        let mut emulations = Vec::new();
+        if self.is_word("Emulated") {
+            self.next();
+            self.tok(Tok::Colon, "\":\"")?;
+            while *self.peek() == Tok::Dash {
+                self.next();
+                let rewrite = self.rewrite()?;
+                let pos = self.pos();
+                let reason = self
+                    .description()
+                    .ok_or_else(|| Error::at(pos, "an emulation needs a reason (\"> ...\")"))?;
+                emulations.push(Emulation { rewrite, reason });
+            }
+            if emulations.is_empty() {
+                return self.fail("an emulation (\"- lists unrolled\")");
+            }
+        }
         if *self.peek() != Tok::Eof {
-            return self
-                .fail("\"Reserved words\", \"Statuses:\", \"Refused:\" or the end of the text");
+            return self.fail(
+                "\"Reserved words\", \"Statuses:\", \"Refused:\", \"Emulated:\" or the end of the text",
+            );
         }
         Ok(Target {
             name,
@@ -288,6 +312,7 @@ impl Parser {
             statuses,
             refuses,
             description,
+            emulations,
         })
     }
 
@@ -338,6 +363,30 @@ impl Parser {
                     format!(
                         "expected a construct ({}), found \"{text}\"",
                         CONSTRUCTS.map(|(_, w)| w).join("; ")
+                    ),
+                )
+            })
+    }
+
+    /// A rewrite, in words: `lists unrolled`.
+    fn rewrite(&mut self) -> Result<Rewrite, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            self.next();
+            words.push(w);
+        }
+        let text = words.join(" ");
+        REWRITES
+            .iter()
+            .find(|(_, w)| *w == text)
+            .map(|(r, _)| r.clone())
+            .ok_or_else(|| {
+                Error::at(
+                    pos,
+                    format!(
+                        "expected a rewrite ({}), found \"{text}\"",
+                        REWRITES.map(|(_, w)| w).join("; ")
                     ),
                 )
             })
@@ -401,6 +450,14 @@ const CONSTRUCTS: [(Construct, &str); 13] = [
     (Construct::Association, "an association"),
     (Construct::Hierarchy, "a class hierarchy"),
 ];
+
+/// The rewrites a target may need, in words.
+const REWRITES: [(Rewrite, &str); 1] = [(Rewrite::UnrolledLists, "lists unrolled")];
+
+/// A rewrite in words, as target models write it.
+pub fn rewrite_words(r: &Rewrite) -> &'static str {
+    REWRITES.iter().find(|(x, _)| x == r).map_or("", |(_, w)| w)
+}
 
 /// A construct in words, as target models write it.
 pub fn construct_words(c: &Construct) -> &'static str {
@@ -510,6 +567,13 @@ pub fn print(t: &Target) -> String {
         for r in &t.refuses {
             s.push_str(&format!("  - {}\n", construct_words(&r.construct)));
             s.push_str(&description(&r.reason, "    "));
+        }
+    }
+    if !t.emulations.is_empty() {
+        s.push_str("\nEmulated:\n");
+        for e in &t.emulations {
+            s.push_str(&format!("  - {}\n", rewrite_words(&e.rewrite)));
+            s.push_str(&description(&e.reason, "    "));
         }
     }
     s

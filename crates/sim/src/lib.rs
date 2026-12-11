@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 
 use qed_cartridge_api::bounded::{self, BoundedClass, Kind};
 use qed_cartridge_api::procedure::{self, Branch, Operator, Procedure, Value};
+use qed_cartridge_api::rewrite;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_model::ir::{BinaryOp, Expr, ListOp, Model, Operation, PrimType, TypeRef, UnaryOp};
 
@@ -103,6 +104,20 @@ impl<'a> Sim<'a> {
 
     pub fn name(&self) -> &str {
         &self.class.class.name
+    }
+
+    /// The class as the bounded view gives it.
+    pub fn class(&self) -> &BoundedClass<'a> {
+        &self.class
+    }
+
+    /// Whether an expression of the model holds of an object, with no names
+    /// in scope: a rule, as the model states it.
+    pub fn holds_expr(&self, obj: &Object, e: &Expr) -> Option<bool> {
+        match self.eval(obj, &Vec::new(), e)? {
+            Val::Bool(b) => Some(b),
+            _ => None,
+        }
     }
 
     /// The events, in the order of the class's functions: name and the
@@ -494,6 +509,28 @@ impl<'a> Sim<'a> {
         self.eval(after, &scope, post) == Some(Val::Bool(true))
     }
 
+    /// The procedures of this class's events with their lists unrolled
+    /// (step 21d), as the hardware target prints them.
+    pub fn unrolled(&self) -> Result<Vec<Procedure>, String> {
+        let p = procedure::transformed(self.model, targets::c()).map_err(|e| e.to_string())?;
+        Ok(rewrite::unrolled(self.model, p)
+            .map_err(|e| e.to_string())?
+            .machines
+            .into_iter()
+            .find(|m| m.class == self.class.class.id)
+            .map(|m| m.procedures)
+            .unwrap_or_default())
+    }
+
+    /// Whether a value of procedures holds of an object, with no names in
+    /// scope: a rule, as a target prints it.
+    pub fn holds(&self, obj: &Object, v: &Value) -> Option<bool> {
+        match self.value(obj, None, &Vec::new(), v)? {
+            Val::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+
     /// The procedures of this class's events, as the transformation
     /// written in qed gives them.
     pub fn procedures(&self) -> Result<Vec<Procedure>, String> {
@@ -539,6 +576,38 @@ impl<'a> Sim<'a> {
                         _ => outcome = Outcome::RuleBroken,
                     },
                 }
+            }
+        }
+        // Stores of unrolled lists (step 21d): positions first, then the
+        // count, which keeps the positions below it.
+        for s in &b.stores {
+            let when = s
+                .when
+                .as_ref()
+                .map_or(Some(Val::Bool(true)), |w| self.value(obj, None, scope, w));
+            let (Some(i), Some(when), Some(v)) = (
+                self.index(&s.list),
+                when,
+                self.value(obj, None, scope, &s.value),
+            ) else {
+                outcome = Outcome::RuleBroken;
+                continue;
+            };
+            if when != Val::Bool(true) {
+                continue;
+            }
+            let Val::List(items) = &mut next.values[i] else {
+                outcome = Outcome::RuleBroken;
+                continue;
+            };
+            match (s.position.and_then(|p| usize::try_from(p).ok()), v) {
+                (Some(p), v) if p < items.len() => items[p] = v,
+                (Some(p), v) if p == items.len() => items.push(v),
+                (None, Val::Int(n)) => match usize::try_from(n) {
+                    Ok(n) if n <= items.len() => items.truncate(n),
+                    _ => outcome = Outcome::RuleBroken,
+                },
+                _ => outcome = Outcome::RuleBroken,
             }
         }
         for c in &b.calls {
@@ -665,6 +734,21 @@ impl<'a> Sim<'a> {
                 }
                 Val::Bool(!exists)
             }
+            // Unrolled lists (step 21d): a position the list does not
+            // hold has no value, so a rewrite that reads one unguarded
+            // disagrees with the model.
+            Value::Element { list: l, position } => {
+                list(l)?.get(usize::try_from(*position).ok()?)?.clone()
+            }
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => match go(condition)? {
+                Val::Bool(true) => go(chosen)?,
+                Val::Bool(false) => go(other)?,
+                _ => return None,
+            },
             Value::Fraction { .. }
             | Value::Text { .. }
             | Value::Length { .. }

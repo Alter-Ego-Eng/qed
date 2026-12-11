@@ -32,22 +32,56 @@ fn generate(path: &str) -> Emitter {
 
 #[test]
 fn output_is_deterministic_and_committed() {
-    let a = generate("model/domain/pump.tuml");
-    let b = generate("model/domain/pump.tuml");
-    assert_eq!(a.files(), b.files());
-    assert_eq!(
-        a.files().keys().collect::<Vec<_>>(),
-        ["pump.sv", "pump_pkg.sv"]
-    );
-    for (name, text) in a.files() {
-        let committed =
-            std::fs::read_to_string(root().join("generated/hardware/pump/verilog").join(name))
-                .unwrap();
+    for model in ["pump", "sampler"] {
+        let a = generate(&format!("model/domain/{model}.tuml"));
+        let b = generate(&format!("model/domain/{model}.tuml"));
+        assert_eq!(a.files(), b.files());
         assert_eq!(
-            &committed, text,
-            "generated/hardware/pump/verilog/{name} is stale: run `qed gen hardware --model model/domain/pump.tuml`"
+            a.files().keys().cloned().collect::<Vec<_>>(),
+            [format!("{model}.sv"), format!("{model}_pkg.sv")]
         );
+        for (name, text) in a.files() {
+            let committed = std::fs::read_to_string(
+                root()
+                    .join(format!("generated/hardware/{model}/verilog"))
+                    .join(name),
+            )
+            .unwrap();
+            assert_eq!(
+                &committed, text,
+                "generated/hardware/{model}/verilog/{name} is stale: run `qed gen hardware --model model/domain/{model}.tuml`"
+            );
+        }
     }
+}
+
+/// A list of at most N is N registers and a count
+/// (`model/targets/systemverilog.tuml`): sums, quantifiers, additions and
+/// queries read or write the N positions, each guarded by the count.
+#[test]
+fn lists_are_unrolled_into_registers() {
+    let sv = generate("model/domain/sampler.tuml");
+    let m = &sv.files()["sampler.sv"];
+    for port in [
+        "output logic [3:0] readings_count",
+        "output logic [9:0] readings_7",
+        "input  logic signed [31:0] high_readings_floor",
+        "output logic [7:0] high_readings",
+    ] {
+        assert!(m.contains(port), "missing `{port}`");
+    }
+    assert!(!m.contains("readings_8"), "one register per position");
+    // A position is read only when held, and written only at the count.
+    assert!(
+        m.contains("((32'sd7 < $signed(32'(readings_count))) ? $signed(32'(readings_7)) : 32'sd0)")
+    );
+    assert!(m.contains("if ($signed(32'(readings_count)) == 32'sd7) begin"));
+    assert!(m.contains("readings_count_d = 4'($signed(32'(readings_count)) + 32'sd1);"));
+    // Clearing the list stores a count of 0.
+    assert!(m.contains("readings_count_d = 4'd0;"));
+    // A position's range holds only when it is held.
+    assert!(m.contains("(($signed(32'(readings_count_d)) <= 32'sd3) || (($signed(32'(readings_3_d)) <= 32'sd1000)))"));
+    assert!(m.contains("high_readings[2] = !high_readings_out_of_range && ((32'sd2 < $signed(32'(readings_count))) && ($signed(32'(readings_2)) > high_readings_floor));"));
 }
 
 #[test]
@@ -87,7 +121,10 @@ fn unsafe_models_are_refused_with_the_element() {
         "{head}  - count: integer from 0 to 9, initially 0\n\nQuery full boxes:\n  each Box such that the count is equal to 9.\n"
     ));
     assert_eq!(e, "query.fullBoxes");
-    assert!(r.contains("no port"), "{r}");
+    assert!(r.contains("a finder selects stored objects"), "{r}");
+    let (e, r) = refused(&format!("{head}  - counts: list of integer from 0 to 9\n"));
+    assert_eq!(e, "Box.counts");
+    assert!(r.contains("write `list of at most N`"), "{r}");
     let (e, r) = refused(&format!("{head}  - label: text, initially \"x\"\n"));
     assert_eq!(e, "Box.label");
     assert!(r.contains("SystemVerilog targets do not store"), "{r}");
