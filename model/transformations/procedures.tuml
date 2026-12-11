@@ -1,0 +1,43 @@
+Transformation Procedures, version 1, from Bounded and Qed to Procedure.
+> What each event of a bounded class does, independent of the language that
+> writes it (step 21): the arguments checked first, then the branches tried
+> in order, then the states where the event is refused. The bounded view
+> names the model's transitions by their ids; the model gives them.
+
+The moves of an Event are each Transition identified by the transitions of the event.
+> The transitions on the event, in the order of the state machine.
+
+Make a Procedures from a View:
+  - model: the model of the view
+  - target: the target of the view
+  - machines: a Machine from each bounded class of the classes of the view such that the bounded class has a machine
+
+Make a Machine from a BoundedClass:
+  - class: the class of the bounded class
+  - machine: the machine of the bounded class
+  - procedures: a Procedure from each event of the events of the bounded class
+
+Make a Procedure from an Event:
+  - event: the name of the event
+  - arguments: an Argument from each parameter of the params of the event of the first of the moves of the event, and the event
+    > The transitions on one event share its parameters.
+  - branches: a Branch from each move of the moves of the event
+  - refused: the distinct source of each move of the moves of the event such that the move has a guard and not (there is an other of the moves of the event such that the source of the other is equal to the source of the move and the other has no guard)
+  - calls refuse: whether there is a Call within the moves of the event such that the refuse of the call is equal to true
+
+Make an Argument from a Parameter and an Event:
+> The parameter is read when it has a range, which is checked, or when a
+> condition or an effect of one of the transitions names it.
+  - name: the name of the parameter
+  - read: whether the parameter has a range or there is a ParamRef within the moves of the event such that the name of the param ref is equal to the name of the parameter
+  - range: a Bounds from the range of the parameter
+
+Make a Bounds from a Range of Qed:
+  - min: the min of the range
+  - max: the max of the range
+
+Make a Branch from a Transition:
+  - transition: the id of the transition
+  - source: the source of the transition
+  - target: the target of the transition
+  - guarded: whether the transition has a guard

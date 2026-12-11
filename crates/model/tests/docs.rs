@@ -65,6 +65,9 @@ fn documented_models_parse_and_are_canonical() {
         let printed = if tuml::target::is_target(block) {
             let target = tuml::target::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
             tuml::target::print(&target)
+        } else if tuml::transformation::is_transformation(block) {
+            let t = tuml::transformation::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
+            tuml::transformation::print(&t)
         } else {
             let model = tuml::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
             tuml::print(&model).unwrap()

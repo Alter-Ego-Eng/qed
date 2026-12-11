@@ -39,6 +39,15 @@ words of [`model/targets/lean.tuml`](../../model/targets/lean.tuml).
 | S2 | The harness loop, modeled as a state machine |
 | S3 | Grammars and check rules |
 
+## Transformations written in qed
+
+Model transformations are written in qed's own language
+([Model transformations](transformations.md)). Their structure is a
+metamodel too, [`model/self/transformation.tuml`](../../model/self/transformation.tuml).
+The first one, from the bounded view to procedures, is the one qed runs: it
+is embedded in the binary and interpreted. A hand-written Rust version is
+kept only as a test oracle.
+
 ## What qed cannot yet write about itself
 
 Behavior. The parser, the checks and the generators are algorithms over

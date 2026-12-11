@@ -453,11 +453,13 @@ impl<'a> Sim<'a> {
         (o, obj.clone(), None)
     }
 
-    /// The procedures of this class's events.
-    pub fn procedures(&self) -> Vec<Procedure> {
-        procedure::machine(&self.class)
+    /// The procedures of this class's events, as the transformation
+    /// written in qed gives them.
+    pub fn procedures(&self) -> Result<Vec<Procedure>, String> {
+        Ok(procedure::machine(self.model, targets::c(), &self.class)
+            .map_err(|e| e.to_string())?
             .map(|m| m.procedures)
-            .unwrap_or_default()
+            .unwrap_or_default())
     }
 
     /// The effects of a transition on a copy of the object.

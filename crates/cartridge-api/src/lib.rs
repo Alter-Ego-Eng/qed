@@ -67,8 +67,14 @@ impl Emitter {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CartridgeError {
     DuplicatePath(String),
-    Unsupported { element: String, reason: String },
+    Unsupported {
+        element: String,
+        reason: String,
+    },
     NotImplemented(&'static str),
+    /// A model transformation written in qed failed: a defect of the
+    /// transformation, never of the model.
+    Transformation(String),
 }
 
 impl fmt::Display for CartridgeError {
@@ -77,6 +83,7 @@ impl fmt::Display for CartridgeError {
             Self::DuplicatePath(p) => write!(f, "file emitted twice: {p}"),
             Self::Unsupported { element, reason } => write!(f, "{element}: unsupported: {reason}"),
             Self::NotImplemented(what) => write!(f, "not implemented yet: {what}"),
+            Self::Transformation(e) => write!(f, "transformation: {e}"),
         }
     }
 }

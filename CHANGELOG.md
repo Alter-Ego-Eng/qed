@@ -15,6 +15,21 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Model transformations written in qed (step 21, `docs/guide/transformations.md`).
+  A controlled natural language for mappings between metamodels
+  (`Make a Branch from a Transition:`), with derived attributes, lookups
+  by id, comprehensions and containment queries. Its structure is a
+  self-hosted metamodel (`model/self/transformation.tuml`). The parser and
+  canonical printer are in `qed_model::tuml::transformation`, the
+  interpreter in the new crate `qed-transform`. `qed transform`, plus
+  `qed check`, `qed fmt` and `qed parse` on transformations.
+- The procedure transformation is now written in qed
+  (`model/transformations/procedures.tuml`), and it is the one qed runs. It
+  gives exactly the procedures of the hand-written Rust oracle on every
+  model of the repository. Seven wrong edits of it are each caught.
+- The `self` cartridge derives no `DecidableEq` in Lean for nested
+  inductive types (a class holding a list or an optional value of itself),
+  or for what contains them.
 - Procedures (step 21a, `model/self/procedure.tuml`): what each event of a
   bounded class does, independent of the language: arguments checked
   first, branches tried in order, the states where the event is refused.

@@ -1,0 +1,743 @@
+//! The interpreter of model transformations (step 21): a transformation in
+//! controlled natural language (`qed_model::tuml::transformation`) run on
+//! instances of its source metamodels, read as canonical JSON, giving an
+//! instance of its target metamodel, as canonical JSON.
+//!
+//! The metamodels guide everything: the class of every value is known from
+//! the attribute it is read from, an abstract class's variants from their
+//! tags, and an object's attributes from its class. Nothing is guessed: a
+//! name that is neither an attribute nor a derived attribute of the object's
+//! class, a mapping that does not exist, or a value of the wrong shape is an
+//! error naming the mapping and the item. Deterministic: lists keep their
+//! order, and nothing depends on hashing.
+
+use std::collections::BTreeMap;
+
+use qed_model::ir::{AttrKind, Attribute, Class, Model, PrimType, TypeRef};
+use qed_model::transformation::{Derived, Mapping, Relation, Term, Transformation};
+use qed_model::tuml::names::words;
+use qed_model::tuml::transformation::variable;
+use serde_json::{Map, Value};
+
+static NULL: Value = Value::Null;
+
+/// A metamodel class, by the index of its metamodel and its name.
+type ClassRef<'a> = (usize, &'a str);
+
+/// A value during a run.
+#[derive(Debug, Clone)]
+enum V<'a> {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Text(String),
+    /// An object of an input: its metamodel, its concrete class, its fields
+    /// (`Null` for a variant without fields).
+    Obj(usize, &'a str, &'a Value),
+    List(Vec<V<'a>>),
+    /// An object made by a mapping, of that target class.
+    Made(&'a str, Value),
+}
+
+impl PartialEq for V<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (V::Null, V::Null) => true,
+            (V::Bool(a), V::Bool(b)) => a == b,
+            (V::Int(a), V::Int(b)) => a == b,
+            (V::Text(a), V::Text(b)) => a == b,
+            (V::Obj(m, c, a), V::Obj(n, d, b)) => m == n && c == d && std::ptr::eq(*a, *b),
+            (V::List(a), V::List(b)) => a == b,
+            (V::Made(c, a), V::Made(d, b)) => c == d && a == b,
+            _ => false,
+        }
+    }
+}
+
+fn shape(v: &V<'_>) -> &'static str {
+    match v {
+        V::Null => "nothing",
+        V::Bool(_) => "a truth value",
+        V::Int(_) => "a number",
+        V::Text(_) => "a text",
+        V::Obj(..) | V::Made(..) => "an object",
+        V::List(_) => "a list",
+    }
+}
+
+struct Run<'a> {
+    t: &'a Transformation,
+    /// The source metamodels, then the target metamodel.
+    models: Vec<&'a Model>,
+    /// Objects with an id, by metamodel, class (and every superclass) and id.
+    ids: BTreeMap<(usize, &'a str), BTreeMap<String, V<'a>>>,
+}
+
+type Scope<'a> = Vec<(String, V<'a>)>;
+
+/// Check a transformation against its metamodels: they are the ones it
+/// names, the classes it names exist, and every mapping sets every
+/// attribute of the class it makes, once.
+pub fn check(t: &Transformation, sources: &[&Model], target: &Model) -> Result<(), String> {
+    check_names(&prepare(t, sources, target)?)
+}
+
+fn prepare<'a>(
+    t: &'a Transformation,
+    sources: &[&'a Model],
+    target: &'a Model,
+) -> Result<Run<'a>, String> {
+    if sources.len() != t.sources.len() {
+        return Err(format!(
+            "{} reads {} metamodels ({}): give each",
+            t.name,
+            t.sources.len(),
+            t.sources.join(", ")
+        ));
+    }
+    for (name, m) in t.sources.iter().zip(sources) {
+        if &m.name != name {
+            return Err(format!("expected the metamodel {name}, given {}", m.name));
+        }
+    }
+    if target.name != t.target {
+        return Err(format!(
+            "expected the target metamodel {}, given {}",
+            t.target, target.name
+        ));
+    }
+    let mut models = sources.to_vec();
+    models.push(target);
+    Ok(Run {
+        t,
+        models,
+        ids: BTreeMap::new(),
+    })
+}
+
+/// Run a transformation: `sources` are its source metamodels, in the order
+/// it names them, `inputs` one instance of each (of its first class).
+pub fn run(
+    t: &Transformation,
+    sources: &[&Model],
+    target: &Model,
+    inputs: &[Value],
+) -> Result<Value, String> {
+    if inputs.len() != t.sources.len() {
+        return Err(format!(
+            "{} reads {} inputs ({}): give one instance of each",
+            t.name,
+            t.sources.len(),
+            t.sources.join(", ")
+        ));
+    }
+    let mut r = prepare(t, sources, target)?;
+    check_names(&r)?;
+    let mut roots = Vec::new();
+    for (k, input) in inputs.iter().enumerate() {
+        let root = r.models[k]
+            .classes
+            .first()
+            .ok_or_else(|| format!("the metamodel {} has no class", r.models[k].name))?;
+        let v = r.object(k, &root.name, input)?;
+        r.index(&v)?;
+        roots.push(v);
+    }
+    let entry = t
+        .mappings
+        .first()
+        .ok_or_else(|| format!("{} has no mapping", t.name))?;
+    match r.make(entry, &[roots[0].clone()])? {
+        V::Made(_, v) => Ok(v),
+        other => Err(format!("the entry mapping made {}", shape(&other))),
+    }
+}
+
+/// The names a transformation uses exist, and every mapping sets every
+/// attribute of the class it makes, once.
+fn check_names(r: &Run<'_>) -> Result<(), String> {
+    let target = r.models.len() - 1;
+    for d in &r.t.derived {
+        r.source_class(&d.class)?;
+    }
+    for m in &r.t.mappings {
+        let class = r
+            .class(target, &m.made)
+            .ok_or_else(|| format!("{} defines no class {}", r.t.target, m.made))?;
+        for s in &m.sources {
+            r.source_class_in(&s.class, s.model.as_deref())?;
+        }
+        let attrs = r.attrs(target, class);
+        for i in &m.items {
+            if !attrs.iter().any(|a| a.name == i.field) {
+                return Err(format!(
+                    "Make {} from {}: {} has no attribute \"{}\"",
+                    m.made,
+                    m.sources[0].class,
+                    m.made,
+                    words(&i.field)
+                ));
+            }
+            if m.items.iter().filter(|j| j.field == i.field).count() > 1 {
+                return Err(format!(
+                    "Make {}: \"{}\" is set twice",
+                    m.made,
+                    words(&i.field)
+                ));
+            }
+        }
+        for a in attrs {
+            if !m.items.iter().any(|i| i.field == a.name) {
+                return Err(format!(
+                    "Make {} from {}: \"{}\" is not set",
+                    m.made,
+                    m.sources[0].class,
+                    words(&a.name)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+impl<'a> Run<'a> {
+    fn class(&self, model: usize, name: &str) -> Option<&'a Class> {
+        self.models[model].classes.iter().find(|c| c.name == name)
+    }
+
+    /// A class named in the transformation: in the first source metamodel
+    /// that defines it.
+    fn source_class(&self, name: &str) -> Result<ClassRef<'a>, String> {
+        self.source_class_in(name, None)
+    }
+
+    /// A class of a mapping's source: in the metamodel it names, or in the
+    /// first that defines it.
+    fn source_class_in(&self, name: &str, model: Option<&str>) -> Result<ClassRef<'a>, String> {
+        if let Some(model) = model {
+            let k = self
+                .t
+                .sources
+                .iter()
+                .position(|s| s == model)
+                .ok_or_else(|| format!("{model} is not a source of {}", self.t.name))?;
+            return self
+                .class(k, name)
+                .map(|c| (k, c.name.as_str()))
+                .ok_or_else(|| format!("no class {name} in {model}"));
+        }
+        (0..self.t.sources.len())
+            .find_map(|k| self.class(k, name).map(|c| (k, c.name.as_str())))
+            .ok_or_else(|| format!("no class {name} in {}", self.t.sources.join(" or ")))
+    }
+
+    /// The attributes of a class, its superclasses' first.
+    fn attrs(&self, model: usize, c: &'a Class) -> Vec<&'a Attribute> {
+        let mut out = Vec::new();
+        if let Some(s) = &c.superclass
+            && let Some(sc) = self.models[model].classes.iter().find(|x| &x.id == s)
+        {
+            out.extend(self.attrs(model, sc));
+        }
+        out.extend(c.attrs.iter());
+        out
+    }
+
+    /// Whether `class` is `of`, or one of its kinds.
+    fn is_a(&self, model: usize, class: &str, of: &str) -> bool {
+        let mut c = self.class(model, class);
+        while let Some(x) = c {
+            if x.name == of {
+                return true;
+            }
+            c = x
+                .superclass
+                .as_ref()
+                .and_then(|s| self.models[model].classes.iter().find(|y| &y.id == s));
+        }
+        false
+    }
+
+    /// An object of a class read from JSON: an abstract class's value is
+    /// tagged with its variant.
+    fn object(&self, model: usize, class: &str, v: &'a Value) -> Result<V<'a>, String> {
+        let c = self
+            .class(model, class)
+            .ok_or_else(|| format!("{} defines no class {class}", self.models[model].name))?;
+        if !c.r#abstract {
+            return Ok(V::Obj(model, c.name.as_str(), v));
+        }
+        let (tag, fields) = match v {
+            Value::String(tag) => (tag.as_str(), &NULL),
+            Value::Object(o) if o.len() == 1 => {
+                let (tag, fields) = o.iter().next().expect("one entry");
+                (tag.as_str(), fields)
+            }
+            _ => return Err(format!("expected a kind of {class}, found {v}")),
+        };
+        let variant = self
+            .class(model, tag)
+            .filter(|x| self.is_a(model, &x.name, class))
+            .ok_or_else(|| format!("{tag} is not a kind of {class}"))?;
+        Ok(V::Obj(model, variant.name.as_str(), fields))
+    }
+
+    /// The value of an attribute, typed by the metamodel.
+    fn field(&self, model: usize, a: &'a Attribute, v: &'a Value) -> Result<V<'a>, String> {
+        let one = |x: &'a Value| -> Result<V<'a>, String> {
+            if a.kind == AttrKind::Ref {
+                return Ok(match x {
+                    Value::String(s) => V::Text(s.clone()),
+                    _ => V::Null,
+                });
+            }
+            Ok(match (&a.r#type, x) {
+                (_, Value::Null) => V::Null,
+                (
+                    TypeRef::PrimTypeRef {
+                        prim: PrimType::Bool,
+                    },
+                    Value::Bool(b),
+                ) => V::Bool(*b),
+                (
+                    TypeRef::PrimTypeRef {
+                        prim: PrimType::Int,
+                    },
+                    Value::Number(n),
+                ) => V::Int(
+                    n.as_i64()
+                        .ok_or_else(|| format!("{n} is not a whole number"))?,
+                ),
+                (TypeRef::PrimTypeRef { .. } | TypeRef::EnumTypeRef { .. }, Value::String(s)) => {
+                    V::Text(s.clone())
+                }
+                (TypeRef::ClassTypeRef { target }, x) => self.object(model, target, x)?,
+                (_, x) => return Err(format!("{}: unexpected value {x}", a.name)),
+            })
+        };
+        if a.multiplicity.upper == Some(1) {
+            one(v)
+        } else {
+            match v {
+                Value::Array(items) => {
+                    Ok(V::List(items.iter().map(one).collect::<Result<_, _>>()?))
+                }
+                Value::Null => Ok(V::List(Vec::new())),
+                other => Err(format!("{}: expected a list, found {other}", a.name)),
+            }
+        }
+    }
+
+    /// Every object contained in a value, at any depth, the value included,
+    /// in document order.
+    fn within(&self, v: &V<'a>, out: &mut Vec<V<'a>>) -> Result<(), String> {
+        match v {
+            V::List(items) => {
+                for i in items {
+                    self.within(i, out)?;
+                }
+            }
+            V::Obj(m, class, fields) => {
+                out.push(v.clone());
+                let c = self.class(*m, class).expect("an object's class exists");
+                for a in self.attrs(*m, c) {
+                    if a.kind == AttrKind::Value
+                        && matches!(a.r#type, TypeRef::ClassTypeRef { .. })
+                        && let Some(x) = fields.get(&a.name)
+                    {
+                        self.within(&self.field(*m, a, x)?, out)?;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Index every object that has an id.
+    fn index(&mut self, root: &V<'a>) -> Result<(), String> {
+        let mut all = Vec::new();
+        self.within(root, &mut all)?;
+        for o in all {
+            let V::Obj(m, class, fields) = o else {
+                continue;
+            };
+            let Some(Value::String(id)) = fields.get("id") else {
+                continue;
+            };
+            let mut c = self.class(m, class);
+            while let Some(x) = c {
+                self.ids
+                    .entry((m, x.name.as_str()))
+                    .or_default()
+                    .entry(id.clone())
+                    .or_insert(o.clone());
+                c = x
+                    .superclass
+                    .as_ref()
+                    .and_then(|s| self.models[m].classes.iter().find(|y| &y.id == s));
+            }
+        }
+        Ok(())
+    }
+
+    /// An attribute of an object, or a derived attribute of its class.
+    fn nav(&self, name: &str, obj: &V<'a>) -> Result<V<'a>, String> {
+        match obj {
+            V::List(items) => {
+                let mut out = Vec::new();
+                for i in items {
+                    match self.nav(name, i)? {
+                        V::List(xs) => out.extend(xs),
+                        x => out.push(x),
+                    }
+                }
+                Ok(V::List(out))
+            }
+            V::Obj(m, class, fields) => {
+                let c = self.class(*m, class).expect("an object's class exists");
+                if let Some(a) = self.attrs(*m, c).into_iter().find(|a| a.name == name) {
+                    return self.field(*m, a, fields.get(&a.name).unwrap_or(&NULL));
+                }
+                let d: Option<&Derived> = self.t.derived.iter().find(|d| {
+                    d.name == name
+                        && self
+                            .source_class(&d.class)
+                            .is_ok_and(|(k, dc)| k == *m && self.is_a(*m, class, dc))
+                });
+                match d {
+                    Some(d) => {
+                        let scope = vec![(variable(&d.class), obj.clone())];
+                        self.eval(&d.value, &scope)
+                    }
+                    None => Err(format!("a {class} has no \"{}\"", words(name))),
+                }
+            }
+            V::Null => Ok(V::Null),
+            other => Err(format!(
+                "\"the {} of\" needs an object, found {}",
+                words(name),
+                shape(other)
+            )),
+        }
+    }
+
+    fn eval(&self, t: &Term, scope: &Scope<'a>) -> Result<V<'a>, String> {
+        Ok(match t {
+            Term::Var { name } => scope
+                .iter()
+                .rev()
+                .find(|(n, _)| n == name)
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| format!("\"the {}\" is not in scope", words(name)))?,
+            Term::Nav {
+                name,
+                object,
+                distinct,
+            } => {
+                let v = self.nav(name, &self.eval(object, scope)?)?;
+                match (v, distinct) {
+                    (V::List(items), true) => {
+                        let mut out: Vec<V<'a>> = Vec::new();
+                        for i in items {
+                            if !out.contains(&i) {
+                                out.push(i);
+                            }
+                        }
+                        V::List(out)
+                    }
+                    (v, _) => v,
+                }
+            }
+            Term::First { list } => match self.eval(list, scope)? {
+                V::List(items) => items.into_iter().next().unwrap_or(V::Null),
+                other => {
+                    return Err(format!(
+                        "\"the first of\" needs a list, found {}",
+                        shape(&other)
+                    ));
+                }
+            },
+            Term::Lookup { class, ids, each } => {
+                let (k, c) = self.source_class(class)?;
+                let table = self.ids.get(&(k, c));
+                let find = |id: &V<'a>| -> Result<V<'a>, String> {
+                    match id {
+                        V::Text(id) => table
+                            .and_then(|t| t.get(id))
+                            .cloned()
+                            .ok_or_else(|| format!("no {class} has the id \"{id}\"")),
+                        V::Null => Ok(V::Null),
+                        other => Err(format!("an id is a text, found {}", shape(other))),
+                    }
+                };
+                match (self.eval(ids, scope)?, each) {
+                    (V::List(items), true) => {
+                        V::List(items.iter().map(find).collect::<Result<_, _>>()?)
+                    }
+                    (v, false) => find(&v)?,
+                    (other, true) => {
+                        return Err(format!(
+                            "\"each {class} identified by\" needs a list of ids, found {}",
+                            shape(&other)
+                        ));
+                    }
+                }
+            }
+            Term::Each {
+                variable,
+                list,
+                condition,
+            } => {
+                let V::List(items) = self.eval(list, scope)? else {
+                    return Err(format!("\"each {} of\" needs a list", words(variable)));
+                };
+                let mut out = Vec::new();
+                for i in items {
+                    let keep = match condition {
+                        Some(c) => {
+                            let mut inner = scope.clone();
+                            inner.push((variable.clone(), i.clone()));
+                            self.truth(c, &inner)?
+                        }
+                        None => true,
+                    };
+                    if keep {
+                        out.push(i);
+                    }
+                }
+                V::List(out)
+            }
+            Term::Make { made, sources } => {
+                let args: Vec<V<'a>> = sources
+                    .iter()
+                    .map(|s| self.eval(s, scope))
+                    .collect::<Result<_, _>>()?;
+                match &args[0] {
+                    V::Null => V::Null,
+                    V::List(items) => {
+                        let mut out = Vec::new();
+                        for i in items {
+                            let mut a = args.clone();
+                            a[0] = i.clone();
+                            out.push(self.make(self.mapping(made, &a)?, &a)?);
+                        }
+                        V::List(out)
+                    }
+                    _ => self.make(self.mapping(made, &args)?, &args)?,
+                }
+            }
+            Term::IntTerm { value } => V::Int(*value),
+            Term::TextTerm { value } => V::Text(value.clone()),
+            Term::TruthTerm { value } => V::Bool(*value),
+            Term::All { .. }
+            | Term::Any { .. }
+            | Term::Negation { .. }
+            | Term::Has { .. }
+            | Term::Compare { .. }
+            | Term::Exists { .. } => V::Bool(self.truth(t, scope)?),
+        })
+    }
+
+    fn truth(&self, t: &Term, scope: &Scope<'a>) -> Result<bool, String> {
+        Ok(match t {
+            Term::All { parts } => {
+                for p in parts {
+                    if !self.truth(p, scope)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            Term::Any { parts } => {
+                for p in parts {
+                    if self.truth(p, scope)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            Term::Negation { part } => !self.truth(part, scope)?,
+            Term::Has {
+                object,
+                name,
+                present,
+            } => {
+                let v = self.nav(name, &self.eval(object, scope)?)?;
+                let has = match v {
+                    V::Null => false,
+                    V::List(items) => !items.is_empty(),
+                    _ => true,
+                };
+                has == *present
+            }
+            Term::Compare { lhs, relation, rhs } => {
+                let (l, r) = (self.eval(lhs, scope)?, self.eval(rhs, scope)?);
+                match relation {
+                    Relation::Equal => l == r,
+                    Relation::NotEqual => l != r,
+                    _ => {
+                        let (V::Int(a), V::Int(b)) = (&l, &r) else {
+                            return Err(format!(
+                                "only numbers are ordered: found {} and {}",
+                                shape(&l),
+                                shape(&r)
+                            ));
+                        };
+                        match relation {
+                            Relation::Less => a < b,
+                            Relation::Greater => a > b,
+                            Relation::AtLeast => a >= b,
+                            _ => a <= b,
+                        }
+                    }
+                }
+            }
+            Term::Exists {
+                variable,
+                class,
+                list,
+                condition,
+            } => {
+                let v = self.eval(list, scope)?;
+                let candidates = match class {
+                    Some(c) => {
+                        let (k, c) = self.source_class(c)?;
+                        let mut all = Vec::new();
+                        self.within(&v, &mut all)?;
+                        all.into_iter()
+                            .filter(
+                                |o| matches!(o, V::Obj(m, oc, _) if *m == k && self.is_a(k, oc, c)),
+                            )
+                            .collect()
+                    }
+                    None => match v {
+                        V::List(items) => items,
+                        other => {
+                            return Err(format!(
+                                "\"there is a {} of\" needs a list, found {}",
+                                words(variable),
+                                shape(&other)
+                            ));
+                        }
+                    },
+                };
+                for c in candidates {
+                    let mut inner = scope.clone();
+                    inner.push((variable.clone(), c));
+                    if self.truth(condition, &inner)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            other => match self.eval(other, scope)? {
+                V::Bool(b) => b,
+                v => return Err(format!("expected a condition, found {}", shape(&v))),
+            },
+        })
+    }
+
+    /// The mapping that makes `made` from these values: its first source
+    /// is the class of the first value or one it is a kind of.
+    fn mapping(&self, made: &str, args: &[V<'a>]) -> Result<&'a Mapping, String> {
+        let first = &args[0];
+        self.t
+            .mappings
+            .iter()
+            .find(|m| {
+                m.made == made
+                    && m.sources.len() == args.len()
+                    && matches!(first, V::Obj(k, c, _)
+                        if self.source_class_in(&m.sources[0].class, m.sources[0].model.as_deref())
+                            .is_ok_and(|(sk, sc)| sk == *k && self.is_a(*k, c, sc)))
+            })
+            .ok_or_else(|| match first {
+                V::Obj(_, c, _) => format!("no mapping makes a {made} from a {c}"),
+                other => format!("a {made} is made from an object, not {}", shape(other)),
+            })
+    }
+
+    fn make(&self, m: &'a Mapping, args: &[V<'a>]) -> Result<V<'a>, String> {
+        let target = self.models.len() - 1;
+        let scope: Scope<'a> = m
+            .sources
+            .iter()
+            .zip(args)
+            .map(|(s, a)| (s.variable.clone(), a.clone()))
+            .collect();
+        let class = self.class(target, &m.made).expect("checked");
+        let mut out = Map::new();
+        for a in self.attrs(target, class) {
+            let item = m
+                .items
+                .iter()
+                .find(|i| i.field == a.name)
+                .expect("checked: every attribute is set");
+            let v = self.eval(&item.value, &scope).map_err(|e| {
+                format!(
+                    "Make {} from {}, {}: {e}",
+                    m.made,
+                    m.sources[0].class,
+                    words(&a.name)
+                )
+            })?;
+            let json = self.output(target, a, v).map_err(|e| {
+                format!(
+                    "Make {} from {}, {}: {e}",
+                    m.made,
+                    m.sources[0].class,
+                    words(&a.name)
+                )
+            })?;
+            out.insert(a.name.clone(), json);
+        }
+        Ok(V::Made(class.name.as_str(), Value::Object(out)))
+    }
+
+    /// A value as the target attribute stores it, in canonical JSON.
+    fn output(&self, target: usize, a: &Attribute, v: V<'a>) -> Result<Value, String> {
+        let one = |v: V<'a>| -> Result<Value, String> {
+            Ok(match (&a.r#type, v) {
+                (_, V::Null) if a.multiplicity.lower == 0 => Value::Null,
+                (_, V::Null) => return Err("nothing, where a value is required".into()),
+                (
+                    TypeRef::PrimTypeRef {
+                        prim: PrimType::Bool,
+                    },
+                    V::Bool(b),
+                ) => Value::Bool(b),
+                (
+                    TypeRef::PrimTypeRef {
+                        prim: PrimType::Int,
+                    },
+                    V::Int(n),
+                ) => Value::from(n),
+                (TypeRef::PrimTypeRef { .. } | TypeRef::EnumTypeRef { .. }, V::Text(s)) => {
+                    Value::String(s)
+                }
+                (TypeRef::ClassTypeRef { target: c }, V::Made(made, x)) => {
+                    let abstract_ = self.class(target, c).is_some_and(|x| x.r#abstract);
+                    if abstract_ {
+                        let mut tagged = Map::new();
+                        tagged.insert(made.to_string(), x);
+                        Value::Object(tagged)
+                    } else {
+                        x
+                    }
+                }
+                (_, v) => return Err(format!("{} does not fit", shape(&v))),
+            })
+        };
+        if a.multiplicity.upper == Some(1) {
+            one(v)
+        } else {
+            match v {
+                V::List(items) => Ok(Value::Array(
+                    items.into_iter().map(one).collect::<Result<_, _>>()?,
+                )),
+                other => Err(format!("expected a list, found {}", shape(&other))),
+            }
+        }
+    }
+}

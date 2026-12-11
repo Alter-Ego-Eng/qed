@@ -31,6 +31,10 @@ pub mod language;
 /// by `qed_cartridge_api::procedure`.
 #[path = "../../../generated/self/rust/procedure.rs"]
 pub mod procedure;
+/// Model transformations in controlled natural language, generated from
+/// `model/self/transformation.tuml`; parsed and run by `qed_transform`.
+#[path = "../../../generated/self/rust/transformation.rs"]
+pub mod transformation;
 
 pub mod canonical;
 pub mod expr;

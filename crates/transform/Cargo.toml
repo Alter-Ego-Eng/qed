@@ -1,0 +1,14 @@
+[package]
+name = "qed-transform"
+description = "The interpreter of model transformations written in qed's controlled natural language"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+qed-model.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+qed-cartridge-api.workspace = true

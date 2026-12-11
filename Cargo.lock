@@ -437,6 +437,8 @@ version = "0.0.1"
 dependencies = [
  "qed-mda",
  "qed-model",
+ "qed-transform",
+ "serde_json",
 ]
 
 [[package]]
@@ -527,6 +529,7 @@ dependencies = [
  "qed-review",
  "qed-roundtrip",
  "qed-sim",
+ "qed-transform",
  "serde",
  "serde_json",
  "toml",
@@ -602,6 +605,15 @@ dependencies = [
  "qed-cartridge-api",
  "qed-cartridge-c-embedded",
  "qed-model",
+]
+
+[[package]]
+name = "qed-transform"
+version = "0.0.1"
+dependencies = [
+ "qed-cartridge-api",
+ "qed-model",
+ "serde_json",
 ]
 
 [[package]]

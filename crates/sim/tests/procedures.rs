@@ -62,7 +62,7 @@ fn procedures_agree_with_the_machine_on_every_model() {
         };
         for sim in &sims {
             classes += 1;
-            let procedures = sim.procedures();
+            let procedures = sim.procedures().unwrap();
             for test in suite(sim, limits).tests {
                 let (_, mut obj) = sim.init();
                 for (n, step) in test.iter().enumerate() {
@@ -116,7 +116,7 @@ fn wrong_procedures_are_caught() {
         for sim in &sims {
             let tests = suite(sim, LIMITS).tests;
             for (k, (_, mutate)) in mutations.iter().enumerate() {
-                let mut procedures = sim.procedures();
+                let mut procedures = sim.procedures().unwrap();
                 procedures.iter_mut().for_each(mutate);
                 caught[k] |= tests.iter().any(|test| {
                     let (_, mut obj) = sim.init();

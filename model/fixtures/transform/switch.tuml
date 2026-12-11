@@ -1,0 +1,13 @@
+Model Switch, version 1.
+> A fixture for the transformations: parameters without a range, read or
+> not, and a ranged parameter nothing reads.
+
+A Switch has:
+  - lit: boolean, initially false
+  - level: integer from 0 to 10, initially 0
+
+State machine Power for a Switch:
+  - states: Off (initial), On
+  - on toggle with forced (boolean), Off becomes On if the forced is equal to true, then set the lit to true
+  - on press with quiet (boolean), On becomes Off, then set the lit to false
+  - on dim with step (integer from 1 to 3), On becomes On, then set the level to 0

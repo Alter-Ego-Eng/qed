@@ -13,6 +13,7 @@ mod mcp;
 mod report;
 mod roundtrip;
 mod trace;
+mod transform;
 
 use qed_model::{
     canonical,
@@ -125,6 +126,10 @@ usage:
                             lift edits of code generated into DIR back into
                             a patch of MODEL, checked by regeneration and the
                             gate; or refuse each edit, with its model element
+  qed transform FILE.tuml --input JSON...
+                            run a model transformation written in qed
+                            (model/transformations/) on canonical JSON
+                            instances of its source metamodels
   qed conform DIR --model MODEL
                             run tests derived from MODEL on the embedded C in
                             DIR (generated or edited) and on the model; the
@@ -182,6 +187,7 @@ fn main() -> ExitCode {
         ["trace", model, places @ ..] => trace::run(model, places).map_err(Into::into),
         ["lift", dir, rest @ ..] if rest.contains(&"--model") => roundtrip::run(dir, rest),
         ["conform", dir, rest @ ..] => conform::run(dir, rest),
+        ["transform", file, rest @ ..] => transform::run(file, rest),
         ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target, false),
@@ -293,6 +299,11 @@ fn parse(file: &str) -> Result<()> {
         print!("{}", canonical::to_string(&target)?);
         return Ok(());
     }
+    if tuml::transformation::is_transformation(&text) {
+        let t = tuml::transformation::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+        print!("{}", canonical::to_string(&t)?);
+        return Ok(());
+    }
     let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
     print!("{}", canonical::to_string(&model)?);
     Ok(())
@@ -304,6 +315,10 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
         let text = std::fs::read_to_string(file)?;
         let printed = if tuml::target::is_target(&text) {
             tuml::target::print(&tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?)
+        } else if tuml::transformation::is_transformation(&text) {
+            tuml::transformation::print(
+                &tuml::transformation::parse(&text).map_err(|e| format!("{file}: {e}"))?,
+            )
         } else {
             let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
             tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
@@ -519,6 +534,9 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
             let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
             return report(&run_target_gate(&target)?, &Sources::default(), format);
         }
+        if tuml::transformation::is_transformation(&text) {
+            return transform::check(file);
+        }
         // Every problem at once: all syntax errors (the parser resumes at the
         // next declaration), or else every name that does not resolve.
         let (model, map) = match tuml::parse_all(&text) {
@@ -574,7 +592,7 @@ fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
     for f in &files {
         let path = f.display().to_string();
         let text = std::fs::read_to_string(f)?;
-        if tuml::target::is_target(&text) {
+        if tuml::target::is_target(&text) || tuml::transformation::is_transformation(&text) {
             continue;
         }
         let (model, map) = match tuml::parse_all(&text) {

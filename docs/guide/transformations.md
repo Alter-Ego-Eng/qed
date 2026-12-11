@@ -1,0 +1,114 @@
+# Model transformations
+
+qed writes its own model transformations in qed. A transformation says how
+instances of a **target metamodel** are made from instances of **source
+metamodels**. It is written in the same controlled natural language as
+models: a deterministic parser reads it, and an interpreter written in Rust
+(`qed-transform`) runs it. The parser is hand-written and never backtracks,
+and `qed fmt` prints the one canonical form.
+
+The first transformation written this way is the one every fixed-size
+cartridge relies on: what each event of a state machine does, from the
+bounded view of a model
+([`model/transformations/procedures.tuml`](../../model/transformations/procedures.tuml)).
+
+## A first look
+
+```tuml
+Transformation Branches, version 1, from Qed to Procedure.
+> One branch per transition of a state machine.
+
+Make a Branch from a Transition:
+  - transition: the id of the transition
+  - source: the source of the transition
+  - target: the target of the transition
+  - guarded: whether the transition has a guard
+```
+
+- The header names the source metamodels, in order, and the target
+  metamodel. Metamodels are models such as
+  [`model/self/qed.tuml`](../../model/self/qed.tuml), found by their model
+  name: next to the transformation, then in `model/self/`.
+- `Make a Branch from a Transition:` is a **mapping**. It has one item per
+  attribute of the made class, in any order. `qed check` refuses a mapping
+  that leaves an attribute unset, sets one twice, or names one the class does
+  not have.
+- Inside a mapping, the source object is named by its class in words:
+  `BoundedClass` is `the bounded class`. When two source metamodels define a
+  class of the same name, the first one wins; write `a Range of Qed` to name
+  the other.
+- The first mapping is the entry: it makes the output from the first input.
+
+## Values
+
+| Written | Means |
+| --- | --- |
+| `the source of the transition` | an attribute; over a list, the attribute of each element, flattened |
+| `the distinct source of ...` | the same, keeping the first of equal values |
+| `the first of ...` | the first element of a list, or nothing |
+| `each move of the moves of the event such that ...` | the elements of a list that meet a condition |
+| `the Transition identified by ...`, `each Transition identified by ...` | the objects of that class with these ids, from any input |
+| `a Branch from each move of ..., and the event` | the mapping that makes a `Branch` from these sources, once per element of the first; nothing gives nothing |
+| `whether ...` | a condition as a truth value |
+| `12`, `negative 3`, `"text"`, `true`, `false` | literals |
+
+**Derived attributes** add a name to a source class for the whole
+transformation:
+
+```text
+The moves of an Event are each Transition identified by the transitions of the event.
+```
+
+## Conditions
+
+These forms are the model language's own:
+- comparisons: `is equal to`, `is not equal to`, `is less than`,
+  `is greater than`, `is at least`, `is at most`;
+- `there is an other of ... such that ...`;
+- `not (...)`.
+
+As in models, `and` and `or` are never mixed without parentheses.
+
+Two forms belong to transformations:
+- `the move has a guard` and `the other has no guard`: an optional value is
+  present, or a list has an element;
+- `there is a Call within ... such that ...`: any object of that class
+  contained in the value, at any depth.
+
+## Running and checking
+
+```text
+qed check model/transformations/procedures.tuml
+qed fmt --check model/transformations/procedures.tuml
+qed view model/domain/pump.tuml --target c > view.json
+qed parse model/domain/pump.tuml > pump.json
+qed transform model/transformations/procedures.tuml --input view.json --input pump.json
+```
+
+Inputs and output are canonical JSON, so the output is the same, byte for
+byte, as the output of `qed view MODEL --target c --procedures`, which runs
+the same transformation inside qed.
+
+## How a transformation is trusted
+
+Three checks keep the procedure transformation honest:
+
+- **A hand-written Rust oracle**
+  (`qed_cartridge_api::procedure::oracle`). It must give the same procedures
+  on every model of the repository, for both the C and the Rust targets.
+  Seven edits of the transformation (a guard test reversed, `distinct`
+  dropped, the wrong attribute read) must each give a wrong result on some
+  model.
+- **An interpreter of procedures** (`qed-sim`). It agrees with the
+  interpreter of models at every step of the tests derived from every model.
+- **A fixture** (`model/fixtures/transform/switch.tuml`). It holds the cases
+  the domain models lack: parameters without a range, read or not.
+
+## Limits
+
+- No arithmetic or text operations yet: transformations only build objects
+  from objects.
+- Mappings cannot call themselves through a chain of derived attributes in a
+  loop that never ends: the interpreter has no fuel limit yet.
+- Printers are still Rust: printing procedures as C, Rust and SystemVerilog
+  is step 21b.

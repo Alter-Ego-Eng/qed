@@ -1,0 +1,132 @@
+Model Transformation, version 1.
+> A model transformation, in controlled natural language
+> (`model/transformations/*.tuml`, step 21): how instances of the target
+> metamodel are made from instances of the source metamodels. The parser
+> (`qed_transform::parse`) gives this structure; the interpreter
+> (`qed_transform::run`) reads the inputs as canonical JSON, guided by their
+> metamodels, and writes the output the same way. Deterministic: the same
+> transformation and inputs always give the same output, byte for byte.
+
+A Relation is one of: Equal, NotEqual, Less, Greater, AtLeast, AtMost.
+
+A Transformation has:
+  - name: text
+  - version: integer
+  - sources: list of text
+    > The source metamodels, by model name, in order: a class name is looked
+    > up in the first that defines it.
+  - target: text
+    > The target metamodel, by model name.
+  - description: optional text
+  - derived: list of Derived
+  - mappings: list of Mapping
+    > The first is the entry: it makes the output from the first input.
+
+A Derived has:
+> An attribute the transformation adds to a source class:
+> `The moves of an Event are ...`.
+  - name: text
+  - class: text
+  - many: boolean
+    > Written `are`: the value is a list.
+  - value: Term
+  - description: optional text
+
+A Mapping has:
+> `Make a Branch from a Transition:` with one item per attribute of the
+> made class.
+  - made: text
+  - sources: list of Source
+  - items: list of Item
+  - description: optional text
+
+A Source has:
+  - class: text
+  - variable: text
+    > The class's name in words (`BoundedClass` is `the bounded class`).
+  - model: optional text
+    > The source metamodel of the class when another, named earlier,
+    > defines a class of the same name: `a Range of Qed`.
+
+An Item has:
+  - field: text
+  - value: Term
+  - description: optional text
+
+A Term is abstract.
+> A value: an object, a list, a number, a text or a truth value. Conditions
+> are terms whose value is a truth value (`whether ...` writes one where a
+> value is expected).
+
+A Var is a kind of Term and has:
+> `the event`: a source of the mapping, or an element of a list.
+  - name: text
+
+A Nav is a kind of Term and has:
+> `the source of the move`; over a list, the attribute of each element;
+> `the distinct ...` keeps the first of equal values.
+  - name: text
+  - object: Term
+  - distinct: boolean
+
+A First is a kind of Term and has:
+> `the first of ...`
+  - list: Term
+
+A Lookup is a kind of Term and has:
+> `the Transition identified by ...`: the object of that class whose id is
+> the value; `each Transition identified by ...` for a list of ids.
+  - class: text
+  - ids: Term
+  - each: boolean
+
+An Each is a kind of Term and has:
+> `each move of the moves of the event such that ...`
+  - variable: text
+  - list: Term
+  - condition: optional Term
+
+A Make is a kind of Term and has:
+> `a Branch from ...`: the mapping that makes that class from those
+> sources; over a list as first source, one object per element.
+  - made: text
+  - sources: list of Term
+
+An IntTerm is a kind of Term and has:
+  - value: integer
+
+A TextTerm is a kind of Term and has:
+  - value: text
+
+A TruthTerm is a kind of Term and has:
+  - value: boolean
+
+An All is a kind of Term and has:
+  - parts: list of Term
+
+An Any is a kind of Term and has:
+  - parts: list of Term
+
+A Negation is a kind of Term and has:
+  - part: Term
+
+A Has is a kind of Term and has:
+> `the move has a guard`, `the other has no guard`: an optional value is
+> present, or a list has an element.
+  - object: Term
+  - name: text
+  - present: boolean
+
+A Compare is a kind of Term and has:
+  - lhs: Term
+  - relation: Relation
+  - rhs: Term
+
+An Exists is a kind of Term and has:
+> `there is an other of the moves of the event such that ...`, or, with a
+> class, `there is a Call within ... such that ...`: any object of that class
+> contained, at any depth, in the value.
+  - variable: text
+  - class: optional text
+  - list: Term
+  - condition: Term

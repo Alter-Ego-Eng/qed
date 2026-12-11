@@ -190,3 +190,32 @@ construct    = "an" "integer" "without" "a" "range" | "a" "range" "wider" "than"
 status       = "-" outcome ":" STRING description ;
 outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed"
              | "refused" | "rule" "broken" ;
+
+(* Transformations (model/transformations/*.tuml): how instances of a target
+   metamodel are made from instances of source metamodels, parsed by
+   crates/model/src/tuml/transformation.rs and run by crates/transform. A name
+   is lower-case words ended by a word of the language (STOP in the parser). *)
+
+transformation = "Transformation" UPPER "," "version" NUMBER "," "from" UPPER { "and" UPPER }
+                 "to" UPPER "." [ description ] { derived | mapping } ;
+derived        = "The" name "of" article UPPER ( "is" | "are" ) term "." [ description ] ;
+mapping        = "Make" article UPPER "from" source { "and" source } ":" [ description ]
+                 item { item } ;
+source         = article UPPER [ "of" UPPER ] ;  (* "of": the source metamodel, when an
+                                                    earlier one has a class of that name *)
+item           = "-" name ":" term [ description ] ;
+term           = NUMBER | "negative" NUMBER | STRING | "true" | "false"
+               | "whether" tcondition
+               | article UPPER "from" term { "," "and" term }
+               | "each" ( UPPER "identified" "by" term
+                        | name "of" term [ "such" "that" tcondition ] )
+               | "the" ( "first" "of" term
+                       | UPPER "identified" "by" term
+                       | [ "distinct" ] name "of" term
+                       | name ) ;                  (* a source, or an element of a list *)
+tcondition     = tclause ( { "and" tclause } | { "or" tclause } ) ;
+tclause        = "not" "(" tcondition ")" | "(" tcondition ")"
+               | "there" "is" article ( UPPER "within" term | name "of" term )
+                 "such" "that" tcondition
+               | term "has" ( article | "no" ) name
+               | term "is" relation term ;
