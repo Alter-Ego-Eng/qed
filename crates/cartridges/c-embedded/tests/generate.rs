@@ -171,3 +171,26 @@ fn unsafe_models_are_refused_with_the_element() {
     assert_eq!(e, "query.fullBoxes");
     assert!(r.contains("query a list of a class instead"), "{r}");
 }
+
+/// MISRA C:2012 rule 3.1: no `//` or `/*` inside a block comment (ACSL
+/// contracts are block comments). cppcheck checks it in CI; this checks it
+/// without cppcheck.
+#[test]
+fn block_comments_hold_no_comment_markers() {
+    for model in ["pump", "sampler", "probe"] {
+        let out = generate(&format!("model/domain/{model}.tuml"));
+        for (name, text) in out.files() {
+            let mut rest = text.as_str();
+            while let Some(at) = rest.find("/*") {
+                let body = &rest[at + 2..];
+                let end = body.find("*/").expect("a closed comment");
+                let inside = &body[..end];
+                assert!(
+                    !inside.contains("//") && !inside.contains("/*"),
+                    "{model}/{name}: a comment marker inside a block comment:\n{inside}"
+                );
+                rest = &body[end + 2..];
+            }
+        }
+    }
+}

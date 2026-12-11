@@ -42,6 +42,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   value; after `clear the L`, both are 0. The gate proves them
   (`Qed.Post.wp_sound`, now an implication from after to before). The
   sampler states the size of its window after each event.
+- Embedded C: the note that a postcondition reading a list is left to the
+  derived tests is a C comment before the contract, not a `//` line inside
+  it (MISRA C:2012 rule 3.1); a cartridge test checks the rule without
+  cppcheck.
 - `P.Unproved` gets a concrete hint: the condition the postcondition needs
   before the event (`add "and the number of the samples is at most 2"`), or
   the part of the condition that contradicts it. The gate-fault benchmark

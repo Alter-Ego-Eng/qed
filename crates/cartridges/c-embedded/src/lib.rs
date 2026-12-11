@@ -1250,14 +1250,17 @@ impl<'a> Gen<'a> {
     /// postcondition holds, reading `\old` values before the event. The gate
     /// proved them from the model; Frama-C proves them of this code.
     /// Conditions on lists call helper functions, which ACSL cannot: those
-    /// postconditions are left to the derived tests.
+    /// postconditions are left to the derived tests, and said so in a C
+    /// comment before the contract (returned second; MISRA C rule 3.1
+    /// forbids `//` inside the contract's block comment).
     fn postconditions(
         &self,
         c: &ClassGen<'_>,
         e: &EventView<'_>,
         p: &Procedure,
-    ) -> Result<String, CartridgeError> {
+    ) -> Result<(String, String), CartridgeError> {
         let mut out = String::new();
+        let mut notes = String::new();
         let old = |x: &str| format!("\\old({x})");
         for (k, b) in p.branches.iter().enumerate() {
             let Some(post) = &b.afterwards else { continue };
@@ -1273,8 +1276,8 @@ impl<'a> Gen<'a> {
                     .iter()
                     .any(|o| o.condition.as_ref().is_some_and(reads_lists))
             {
-                out.push_str(&format!(
-                    "\n    // {id}: its postcondition reads a list; the derived tests check it."
+                notes.push_str(&format!(
+                    "\n/* {id}: its postcondition reads a list; the derived tests check it. */"
                 ));
                 continue;
             }
@@ -1304,7 +1307,7 @@ impl<'a> Gen<'a> {
                 self.expr(c, e.params, id, post, "self->")?.0
             ));
         }
-        Ok(out)
+        Ok((out, notes))
     }
 
     fn event(
@@ -1321,9 +1324,9 @@ impl<'a> Gen<'a> {
         } else {
             String::new()
         };
-        let posts = self.postconditions(c, e, p)?;
+        let (posts, notes) = self.postconditions(c, e, p)?;
         let mut s = format!(
-            "\n/*@ requires self == \\null || (\\valid(self) && {p}_valid(self));\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures self != \\null ==> {p}_valid(self);\n    ensures (self != \\null && \\result != {}) ==> ({});{never_broken}{posts} */",
+            "{notes}\n/*@ requires self == \\null || (\\valid(self) && {p}_valid(self));\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures self != \\null ==> {p}_valid(self);\n    ensures (self != \\null && \\result != {}) ==> ({});{never_broken}{posts} */",
             self.status(Outcome::InvalidArgument),
             self.status(Outcome::Ok),
             unchanged(c).join("\n        && "),
