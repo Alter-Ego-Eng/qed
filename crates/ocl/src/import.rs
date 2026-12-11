@@ -36,6 +36,9 @@ pub struct Imported {
 enum When {
     Now,
     Before,
+    /// A transition's postcondition: `self.x` after the event, `self.x@pre`
+    /// before it.
+    After,
 }
 
 struct Scope<'a> {
@@ -69,6 +72,7 @@ impl Scope<'_> {
             (When::Now, true) => {
                 self.refuse(format!("{name}@pre: values from before an event exist only in an event's postcondition"))
             }
+            (When::After, _) => Ok(()),
             (When::Before, false) => self.refuse(format!(
                 "{name}: in an event's postcondition, conditions and new values read the values from before the event ({name}@pre)"
             )),
@@ -167,7 +171,11 @@ impl Scope<'_> {
                         "{name} is a list: read it with ->size(), ->sum(), ->exists or ->forAll"
                     ));
                 }
-                Expr::AttrRef { attr: a.id.clone() }
+                if *pre && self.when == When::After {
+                    Expr::Before { attr: a.id.clone() }
+                } else {
+                    Expr::AttrRef { attr: a.id.clone() }
+                }
             }
             X::Prop(_, name, _) => {
                 return self.refuse(format!(
@@ -708,26 +716,44 @@ fn import_event(
         );
         let mut target = None;
         let (mut effect, mut updates, mut calls) = (Vec::new(), Vec::new(), Vec::new());
+        // The new state and the first `self.x = …` of each attribute are
+        // the effects; every other part is the postcondition (`afterwards`).
+        let mut given: Vec<&str> = Vec::new();
+        let mut afterwards = Vec::new();
+        let after = Scope {
+            when: When::After,
+            vars: Vec::new(),
+            params: scope.params.clone(),
+            ..scope
+        };
         for part in conjuncts(then) {
-            if let Some(t) = state_of(sm, part, false) {
-                if target.replace(t).is_some() {
-                    return scope.refuse("a branch names its new state once");
-                }
+            if target.is_none()
+                && let Some(t) = state_of(sm, part, false)
+            {
+                target = Some(t);
                 continue;
             }
-            let X::Bin(op, lhs, rhs) = part else {
-                return scope.refuse(
-                    "a branch states the new state and the attributes' new values (self.x = …)",
-                );
+            let effect_of = match part {
+                X::Bin(op, lhs, _) if op == "=" => match &**lhs {
+                    X::Prop(s, name, false)
+                        if **s == X::SelfRef
+                            && !given.contains(&name.as_str())
+                            && class.attrs.iter().any(|a| &a.name == name) =>
+                    {
+                        Some(name.as_str())
+                    }
+                    _ => None,
+                },
+                _ => None,
             };
-            let (X::Prop(s, name, false), true) = (&**lhs, op == "=") else {
-                return scope.refuse(
-                    "a branch states the new state and the attributes' new values (self.x = …)",
-                );
+            let Some(name) = effect_of else {
+                afterwards.push(after.expr(part)?);
+                continue;
             };
-            if **s != X::SelfRef {
-                return scope.refuse("a branch sets the attributes of self");
-            }
+            given.push(name);
+            let X::Bin(_, _, rhs) = part else {
+                unreachable!("an equality")
+            };
             let a = scope.attr(name)?;
             if matches!(&**rhs, X::Prop(s2, n2, true) if **s2 == X::SelfRef && n2 == name) {
                 continue; // unchanged
@@ -824,6 +850,7 @@ fn import_event(
             description,
             updates,
             calls,
+            afterwards: and_all(afterwards),
         });
     }
     let sm = m.classes[ci].statemachine.as_mut().expect("checked");

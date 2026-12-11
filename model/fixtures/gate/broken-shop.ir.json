@@ -260,6 +260,7 @@
         ],
         "transitions": [
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],
@@ -274,6 +275,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [
@@ -321,6 +323,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],
@@ -335,6 +338,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],
@@ -349,6 +353,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],
@@ -363,6 +368,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],
@@ -377,6 +383,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [],
             "description": null,
             "effect": [],

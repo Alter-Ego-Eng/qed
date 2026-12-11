@@ -374,7 +374,9 @@ impl<'a> Sim<'a> {
                 }
             }
             let (outcome, next) = self.run(obj, &scope, t, &mut step.results.iter());
-            if outcome == Outcome::Ok && !self.rules_hold(&next) {
+            if outcome == Outcome::Ok
+                && (!self.rules_hold(&next) || !self.post_holds(obj, &next, &scope, t))
+            {
                 return (Outcome::RuleBroken, obj.clone(), Some(t.id.clone()));
             }
             let after = if outcome == Outcome::Ok {
@@ -434,7 +436,9 @@ impl<'a> Sim<'a> {
             // procedure's branch names.
             let (outcome, mut next) = self.run(obj, &scope, t, &mut step.results.iter());
             next.state = self.state_index(&b.target);
-            if outcome == Outcome::Ok && !self.rules_hold(&next) {
+            if outcome == Outcome::Ok
+                && (!self.rules_hold(&next) || !self.post_holds(obj, &next, &scope, t))
+            {
                 return (Outcome::RuleBroken, obj.clone(), Some(t.id.clone()));
             }
             let after = if outcome == Outcome::Ok {
@@ -451,6 +455,29 @@ impl<'a> Sim<'a> {
             Outcome::NotAllowed
         };
         (o, obj.clone(), None)
+    }
+
+    /// Whether a transition's postcondition (`afterwards …`) holds of the
+    /// object after it, reading `the X before the event` from `before`.
+    /// The gate proves it; checking it here makes every derived test and
+    /// every simulation check it too.
+    pub fn post_holds(
+        &self,
+        before: &Object,
+        after: &Object,
+        scope: &Scope,
+        t: &qed_model::ir::Transition,
+    ) -> bool {
+        let Some(post) = &t.afterwards else {
+            return true;
+        };
+        let mut scope = scope.clone();
+        for v in &self.class.values {
+            if let Some(x) = self.index(&v.attr.id).and_then(|i| before.values.get(i)) {
+                scope.push((format!("@pre {}", v.attr.id), x.clone()));
+            }
+        }
+        self.eval(after, &scope, post) == Some(Val::Bool(true))
     }
 
     /// The procedures of this class's events, as the transformation
@@ -614,6 +641,11 @@ impl<'a> Sim<'a> {
             Expr::EnumLit { literal } => Val::Enum(self.literal(literal)?),
             Expr::AttrRef { attr } => obj.values.get(self.index(attr)?)?.clone(),
             Expr::ParamRef { name } => scope.iter().rev().find(|(n, _)| n == name)?.1.clone(),
+            // In a postcondition: the value bound by `post_holds`.
+            Expr::Before { attr } => {
+                let key = format!("@pre {attr}");
+                scope.iter().rev().find(|(n, _)| *n == key)?.1.clone()
+            }
             Expr::Unary { op, operand } => {
                 let v = self.eval(obj, scope, operand)?;
                 match (op, v) {

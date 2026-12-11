@@ -1467,6 +1467,12 @@ impl<'a> Core<'a> {
                     ),
                 }
             }
+            Expr::Before { .. } => {
+                return Err(unsupported(
+                    element,
+                    "a value before the event is read only in a postcondition",
+                ));
+            }
             Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _)| v == name) => {
                 let scope = self.scope.borrow();
                 let (_, t) = scope.iter().rev().find(|(v, _)| v == name).unwrap();

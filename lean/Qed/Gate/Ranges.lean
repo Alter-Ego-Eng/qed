@@ -96,6 +96,9 @@ structure Env where
   attr : Id → Option Val
   param : String → Option Val
   list : Id → Option (List Val)
+  /-- The values of attributes before the event (`the X before the event`,
+  in a postcondition). -/
+  pre : Id → Option Val := fun _ => none
 
 /-- The state seen by a quantifier's condition: the element named like a
 parameter. -/
@@ -156,6 +159,7 @@ def eval : Env → Expr → Option Val
   | _, .DecimalLit _ => none
   | ρ, .AttrRef a => ρ.attr a
   | ρ, .ParamRef p => ρ.param p
+  | ρ, .Before a => ρ.pre a
   | ρ, .Unary .Neg e =>
     match eval ρ e with
     | some (.int v) => some (.int (-v))
@@ -399,12 +403,12 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         subst hb; subst hs
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
-      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ =>
+      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
     intro i v hb _; simp [bound] at hb
-  | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ =>
+  | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | Before _ =>
     intro i v hb _; simp [bound] at hb
   | Unary op e ih =>
     intro i v hb he

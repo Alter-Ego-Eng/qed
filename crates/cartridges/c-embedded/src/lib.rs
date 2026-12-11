@@ -1051,6 +1051,73 @@ impl<'a> Gen<'a> {
         Ok(s)
     }
 
+    /// The postconditions (`afterwards …`) of an event's transitions, as
+    /// `ensures` clauses: when the event succeeds from the transition's
+    /// source, with its condition true and no earlier branch's, the
+    /// postcondition holds, reading `\old` values before the event. The gate
+    /// proved them from the model; Frama-C proves them of this code.
+    /// Conditions on lists call helper functions, which ACSL cannot: those
+    /// postconditions are left to the derived tests.
+    fn postconditions(
+        &self,
+        c: &ClassGen<'_>,
+        e: &EventView<'_>,
+        p: &Procedure,
+    ) -> Result<String, CartridgeError> {
+        let mut out = String::new();
+        let old = |x: &str| format!("\\old({x})");
+        for (k, b) in p.branches.iter().enumerate() {
+            let Some(t) = e.transitions.iter().find(|t| t.id == b.transition) else {
+                continue;
+            };
+            let Some(post) = &t.afterwards else { continue };
+            let reads_lists = |x: &Expr| !qed_model::expr::lists(x).is_empty();
+            let earlier: Vec<&qed_model::ir::Transition> = p.branches[..k]
+                .iter()
+                .filter(|o| o.source == b.source)
+                .filter_map(|o| e.transitions.iter().find(|t| t.id == o.transition).copied())
+                .collect();
+            if reads_lists(post)
+                || t.guard.as_ref().is_some_and(reads_lists)
+                || earlier
+                    .iter()
+                    .any(|o| o.guard.as_ref().is_some_and(reads_lists))
+            {
+                out.push_str(&format!(
+                    "\n    // {}: its postcondition reads a list; the derived tests check it.",
+                    t.id
+                ));
+                continue;
+            }
+            let mut cond = vec![
+                "self != \\null".to_string(),
+                format!("\\result == {}", self.status(Outcome::Ok)),
+                old(&format!(
+                    "self->{} == {}",
+                    c.state_field,
+                    c.state_literal(&t.source)
+                )),
+            ];
+            if let Some(g) = &t.guard {
+                cond.push(old(&self.expr(c, e.params, &t.id, g, "self->")?.0));
+            }
+            for o in earlier {
+                if let Some(g) = &o.guard {
+                    cond.push(format!(
+                        "!{}",
+                        old(&self.expr(c, e.params, &t.id, g, "self->")?.0)
+                    ));
+                }
+            }
+            out.push_str(&format!(
+                "\n    ensures ({}) ==> ({});",
+                cond.join(" && "),
+                self.expr(c, e.params, &t.id, post, "self->")?.0
+            ));
+        }
+        Ok(out)
+    }
+
     fn event(
         &self,
         c: &ClassGen<'_>,
@@ -1065,8 +1132,9 @@ impl<'a> Gen<'a> {
         } else {
             String::new()
         };
+        let posts = self.postconditions(c, e, p)?;
         let mut s = format!(
-            "\n/*@ requires self == \\null || (\\valid(self) && {p}_valid(self));\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures self != \\null ==> {p}_valid(self);\n    ensures (self != \\null && \\result != {}) ==> ({});{never_broken} */",
+            "\n/*@ requires self == \\null || (\\valid(self) && {p}_valid(self));\n    assigns *self;\n    ensures self == \\null ==> \\result == {};\n    ensures self != \\null ==> {p}_valid(self);\n    ensures (self != \\null && \\result != {}) ==> ({});{never_broken}{posts} */",
             self.status(Outcome::InvalidArgument),
             self.status(Outcome::Ok),
             unchanged(c).join("\n        && "),
@@ -1568,6 +1636,17 @@ impl<'a> Gen<'a> {
                     CTy::Int => (format!("(int32_t){obj}{}", f.ident), CTy::Int, true),
                     _ => (format!("{obj}{}", f.ident), f.ty.clone(), true),
                 }
+            }
+            // Only in postconditions, which appear in ACSL contracts only.
+            Expr::Before { attr } => {
+                let (now, ty, _) = self.expr(
+                    c,
+                    params,
+                    element,
+                    &Expr::AttrRef { attr: attr.clone() },
+                    obj,
+                )?;
+                (format!("\\old({now})"), ty, true)
             }
             Expr::ParamRef { name } if self.scope.borrow().iter().any(|(v, _, _)| v == name) => {
                 let scope = self.scope.borrow();

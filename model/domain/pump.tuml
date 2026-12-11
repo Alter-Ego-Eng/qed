@@ -28,9 +28,9 @@ State machine Therapy for a Pump:
   - states: Idle (initial), Programmed, Running, Paused, Alarmed, Done, OutOfService (final)
   - on program with new rate (integer from 1 to 1200) and volume (integer from 1 to 5000), Idle becomes Programmed, then set the rate to the new rate and set the remaining to the volume and set the delivered to 0 and set the alarm count to 0
   - on start, Programmed becomes Running
-  - on tick with dose (integer from 1 to 100), Running becomes Running if the remaining is greater than 100 and the delivered is at most 4900, then set the remaining to the remaining minus the dose and set the delivered to the delivered plus the dose
+  - on tick with dose (integer from 1 to 100), Running becomes Running if the remaining is greater than 100 and the delivered is at most 4900, then set the remaining to the remaining minus the dose and set the delivered to the delivered plus the dose, afterwards the delivered plus the remaining is equal to the delivered before the event plus the remaining before the event
     > One delivery cycle. The dose is what the motor delivered.
-  - on tick with dose (integer from 1 to 100), Running becomes Done if the remaining is at most 100 and the delivered is at most 4900, then set the delivered to the delivered plus the remaining and set the remaining to 0
+  - on tick with dose (integer from 1 to 100), Running becomes Done if the remaining is at most 100 and the delivered is at most 4900, then set the delivered to the delivered plus the remaining and set the remaining to 0, afterwards the remaining is equal to 0 and the delivered is at most 5000
     > The last cycle delivers what remains.
   - on adjust with new rate (integer from 1 to 1200), Running becomes Running, then set the rate to the new rate
   - on pause, Running becomes Paused

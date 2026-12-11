@@ -20,6 +20,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Postconditions on transitions (step 23): `…, afterwards CONDITION`, reading `the X before the event` for the values before it (OCL's `@pre`). The Lean gate proves each one from the transition's condition, effects and ranges (`Qed.Post`, rules `P.Type`, `P.Unproved`, `P.Unsupported`): linear arithmetic with cancellation, ranges narrowed by the condition, literal comparisons and the condition's parts. The embedded C carries them as ACSL `ensures` (proved by Frama-C), the SystemVerilog as formal assertions on the values a transition leaves, the simulator and derived tests check them after every step, and `qed export --ocl` / `qed import --ocl` exchange them. The pump states that a tick conserves the delivered plus the remaining.
 - OCL as qed's semantic reference and exchange format (`docs/guide/ocl.md`): conditions, values and transformation terms are a strict, two-valued subset of OCL 2.4. `qed export --ocl` writes rules, ranges, initial values, events (each a chain of its transitions as one postcondition, with `@pre`) and operation contracts; `qed import --ocl` reads them back as a patch, refusing OCL outside the subset with the line and the reason (new crate `qed-ocl`). Transformation runs now stop where OCL gives `invalid`: `the first of` an empty list, navigation from nothing.
 - Model transformations written in qed (step 21, `docs/guide/transformations.md`).
   A controlled natural language for mappings between metamodels

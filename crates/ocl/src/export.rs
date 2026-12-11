@@ -180,6 +180,10 @@ fn event_contract(
             };
             then.push(format!("{path} = {value}"));
         }
+        if let Some(post) = &t.afterwards {
+            // After the event: attributes as they are now, `@pre` before.
+            then.push(atom(post, false)?);
+        }
         s.push_str(&format!("    {}\n", then.join(" and ")));
     }
     let mut frame: Vec<String> = sm
@@ -311,6 +315,7 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
         Expr::ParamRef { name } => name.clone(),
+        Expr::Before { attr } => format!("self.{}@pre", last_segment(attr)),
         Expr::Unary { op, operand } => match op {
             UnaryOp::Not => format!("(not {})", atom(operand, pre)?),
             UnaryOp::Neg => format!("-{}", atom(operand, pre)?),

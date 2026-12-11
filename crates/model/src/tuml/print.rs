@@ -499,6 +499,9 @@ fn guard_and_effects(t: &Transition) -> Result<String> {
     if !es.is_empty() {
         s.push_str(&format!(", then {}", es.join(" and ")));
     }
+    if let Some(a) = &t.afterwards {
+        s.push_str(&format!(", afterwards {}", condition(&t.id, a)?));
+    }
     Ok(s)
 }
 
@@ -679,6 +682,10 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
         Expr::EnumLit { literal } => (last_segment(literal).to_string(), 3),
         Expr::AttrRef { attr } => (format!("the {}", words(last_segment(attr))), 3),
         Expr::ParamRef { name } => (format!("the {}", words(name)), 3),
+        Expr::Before { attr } => (
+            format!("the {} before the event", words(last_segment(attr))),
+            3,
+        ),
         Expr::Count { list } => (
             format!("the number of the {}", words(last_segment(list))),
             3,

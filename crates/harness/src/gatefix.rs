@@ -5,7 +5,9 @@
 //! order, the initial value that fits. An LLM then repairs in one round
 //! instead of guessing a number, and a person sees the answer.
 
-use qed_model::ir::{Attribute, BinaryOp, Class, Diagnostic, Expr, Model, Parameter, Range};
+use qed_model::ir::{
+    Attribute, BinaryOp, Class, Diagnostic, Expr, Model, Parameter, Range, Severity,
+};
 use qed_model::tuml::names::{last_segment, words};
 
 /// The diagnostics with concrete hints where one can be computed.
@@ -37,6 +39,24 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
         };
         if let Some(h) = better {
             d.hint = Some(h);
+        }
+    }
+    // A postcondition the gate cannot prove on a transition that has another
+    // problem (a range an effect leaves, a condition no value meets) most
+    // often follows from it: the other's hint is the change to make.
+    let others: Vec<(String, String)> = diagnostics
+        .iter()
+        .filter(|d| !d.rule.starts_with("P.") && d.severity == Severity::Error)
+        .map(|d| (d.element.clone(), d.rule.clone()))
+        .collect();
+    for d in diagnostics.iter_mut() {
+        if d.rule != "P.Unproved" {
+            continue;
+        }
+        if let Some((_, rule)) = others.iter().find(|(e, _)| *e == d.element) {
+            d.hint = Some(format!(
+                "this follows from the {rule} problem of the same transition: fix that one first; change nothing here"
+            ));
         }
     }
 }

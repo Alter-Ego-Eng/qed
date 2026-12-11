@@ -1,0 +1,23 @@
+[
+  {
+    "element": "Meter.Counting[Counting->Counting on add]",
+    "hint": "check the effects against it, or add to the condition (\"if \u2026\") what it needs; the gate proves sums and differences over the ranges",
+    "message": "the gate cannot prove the postcondition from the condition, the effects and the ranges",
+    "rule": "P.Unproved",
+    "severity": "Error"
+  },
+  {
+    "element": "Meter.Counting[Counting->Counting on record]",
+    "hint": "state the postcondition on the other attributes, or remove it",
+    "message": "the postcondition reads a list that the transition changes, an attribute that an operation's result sets, or a list through \"there is\" or \"for each\": the gate cannot prove it",
+    "rule": "P.Unsupported",
+    "severity": "Error"
+  },
+  {
+    "element": "Meter.Counting[Counting->Counting on check]",
+    "hint": "write a condition such as \"afterwards the delivered is at most 5000\"",
+    "message": "the postcondition is not a true/false condition on the attributes, the event's parameters and the values before the event",
+    "rule": "P.Type",
+    "severity": "Error"
+  }
+]

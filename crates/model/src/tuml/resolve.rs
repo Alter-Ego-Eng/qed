@@ -224,6 +224,7 @@ impl Resolver {
                     model: &model,
                     class: None,
                     params: &ps,
+                    post: false,
                 };
                 let mut body = Vec::new();
                 for c in cases {
@@ -273,6 +274,7 @@ impl Resolver {
                         model: &model,
                         class: Some(idx),
                         params: &[],
+                        post: false,
                     };
                     let Some(expr) = r.ok(r.expr(&scope, condition)) else {
                         continue;
@@ -391,6 +393,8 @@ struct Scope<'m> {
     /// None: the body of an operation, which sees only its parameters.
     class: Option<usize>,
     params: &'m [Parameter],
+    /// In a postcondition: `the X before the event` may be read.
+    post: bool,
 }
 
 fn multiplicity(m: Mult, max: Option<i64>) -> Multiplicity {
@@ -813,8 +817,18 @@ impl Resolver {
             model,
             class: Some(class),
             params: &params,
+            post: false,
         };
         let guard = self.ok(t.guard.as_ref().map(|g| self.expr(&scope, g)).transpose());
+        let post_scope = Scope {
+            post: true,
+            ..scope
+        };
+        let afterwards = self.ok(t
+            .afterwards
+            .as_ref()
+            .map(|g| self.expr(&post_scope, g))
+            .transpose());
         let mut effect = Vec::new();
         for (target, value) in &t.effects {
             let attr = self.name(target).and_then(|tname| {
@@ -921,7 +935,8 @@ impl Resolver {
         if self.errors.borrow().len() > before {
             return None;
         }
-        let (source, target, event, guard) = (source?, target?, event?, guard?);
+        let (source, target, event, guard, afterwards) =
+            (source?, target?, event?, guard?, afterwards?);
         Some(Transition {
             id: format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text),
             source,
@@ -934,6 +949,7 @@ impl Resolver {
             effect,
             updates,
             calls,
+            afterwards,
             description: t.description.clone(),
         })
     }
@@ -1069,6 +1085,7 @@ impl Resolver {
             model: scope.model,
             class: scope.class,
             params: &params,
+            post: scope.post,
         };
         Ok((v, attr.id.clone(), self.expr(&inner, body)?))
     }
@@ -1132,6 +1149,45 @@ impl Resolver {
                         name.words.join(" "),
                         scope.params.iter().map(|p| words(&p.name)),
                     ));
+                }
+            }
+            S::Before(name) => {
+                let n = self.name(name)?;
+                if !scope.post {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"the {} before the event\" is read only after \"afterwards\": elsewhere every value is the one before the event",
+                            name.words.join(" ")
+                        ),
+                    ));
+                }
+                match self.find_attr(scope.model, scope.class, &n) {
+                    Some(attr) if attr.multiplicity.upper == Some(1) => Expr::Before {
+                        attr: attr.id.clone(),
+                    },
+                    Some(_) => {
+                        return Err(Error::at(
+                            name.pos,
+                            format!(
+                                "\"{}\" is a list: only single attributes are read before the event",
+                                name.words.join(" ")
+                            ),
+                        ));
+                    }
+                    None => {
+                        return Err(Error::at(
+                            name.pos,
+                            format!(
+                                "no attribute \"{}\" to read before the event",
+                                name.words.join(" ")
+                            ),
+                        )
+                        .about(
+                            name.words.join(" "),
+                            self.attr_names(scope.model, scope.class, false),
+                        ));
+                    }
                 }
             }
             S::Not(inner) => Expr::Unary {

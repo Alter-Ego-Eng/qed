@@ -209,6 +209,7 @@ classDiagram
     code: text
     description: optional text
   }
+  class Before
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -242,6 +243,7 @@ classDiagram
   Transition *-- "*" Assignment : effect
   Transition *-- "*" ListUpdate : updates
   Transition *-- "*" Call : calls
+  Transition *-- "0..1" Expr : afterwards
   Event *-- "*" Parameter : params
   Parameter *-- "1" TypeRef : type
   Parameter *-- "0..1" Range : range
@@ -286,6 +288,8 @@ classDiagram
   Call *-- "*" Expr : args
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
+  Expr <|-- Before
+  Before --> "1" Attribute : attr
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
@@ -298,6 +302,7 @@ classDiagram
   click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
   click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
   click CodeElement href "#codeelement" "An element known only at the structure level: it exists in code, by"
+  click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
 ```
 
 ## PrimType
@@ -632,6 +637,13 @@ Attributes:
   result of parse level with (the code) or refuse`); like assignments,
   the arguments read the values from before the event.
 
+- **afterwards**: optional Expr
+
+  A postcondition (`afterwards the delivered is at most 5000`): a
+  boolean condition on the values after the event, which may read the
+  values from before it (`the delivered before the event`). The gate
+  proves it from the condition and the effects.
+
 ## Event
 
 *Class.*
@@ -942,4 +954,15 @@ Attributes:
   Its exact symbol in the code (`bulk_create`, `QuerySet`).
 
 - **description**: optional text
+
+## Before
+
+*Class, a kind of [Expr](#expr).*
+
+The value of an attribute before the event (`the delivered before the
+event`), OCL's `@pre`: only in a postcondition.
+
+Attributes:
+
+- **attr**: reference to Attribute
 

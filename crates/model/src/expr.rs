@@ -13,6 +13,7 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         | Expr::EnumLit { .. }
         | Expr::AttrRef { .. }
         | Expr::ParamRef { .. }
+        | Expr::Before { .. }
         | Expr::Count { .. }
         | Expr::Sum { .. } => Vec::new(),
         Expr::Unary { operand, .. } => vec![operand],

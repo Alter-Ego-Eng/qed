@@ -32,6 +32,7 @@ pub const RESERVED: &[&str] = &[
     "contains",
     "gives",
     "otherwise",
+    "before",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +270,8 @@ pub struct TransitionDecl {
     pub updates: Vec<(Name, Option<Expr>)>,
     /// `set the X to the result of …`.
     pub calls: Vec<CallDecl>,
+    /// `, afterwards CONDITION`: the postcondition.
+    pub afterwards: Option<Expr>,
     pub pos: Pos,
     pub description: Option<String>,
 }
@@ -305,6 +308,9 @@ pub enum Expr {
     Upper(Ident),
     /// `the <name>`: an attribute or an event parameter.
     The(Name),
+    /// `the <name> before the event`: an attribute's value before the event,
+    /// in a postcondition.
+    Before(Name),
     Negative(Box<Expr>),
     Not(Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
@@ -1452,8 +1458,10 @@ impl<'t> Parser<'t> {
         let mut effects = Vec::new();
         let mut updates = Vec::new();
         let mut calls = Vec::new();
-        // After the target and the condition, a comma is always `, then`.
-        if self.at(&Tok::Comma) {
+        let mut afterwards = None;
+        // After the target and the condition, a comma is `, then` (the
+        // effects) or `, afterwards` (the postcondition).
+        if self.at(&Tok::Comma) && !self.is_word_at(1, "afterwards") {
             self.bump();
             self.word("then")?;
             loop {
@@ -1484,6 +1492,11 @@ impl<'t> Parser<'t> {
                 }
             }
         }
+        if self.at(&Tok::Comma) {
+            self.bump();
+            self.word("afterwards")?;
+            afterwards = Some(self.condition()?);
+        }
         Ok(TransitionDecl {
             event,
             params,
@@ -1493,6 +1506,7 @@ impl<'t> Parser<'t> {
             effects,
             updates,
             calls,
+            afterwards,
             pos,
             description: self.description(),
         })
@@ -1778,7 +1792,14 @@ impl<'t> Parser<'t> {
                             Expr::Sum(list)
                         });
                     }
-                    Ok(Expr::The(self.name("an attribute or parameter name")?))
+                    let name = self.name("an attribute or parameter name")?;
+                    self.probe(self.i, Expected::Word("before".into()));
+                    if self.eat_word("before") {
+                        self.word("the")?;
+                        self.word("event")?;
+                        return Ok(Expr::Before(name));
+                    }
+                    Ok(Expr::The(name))
                 }
                 _ if is_upper(&w) => Ok(Expr::Upper(self.upper("an enumeration value")?)),
                 _ => self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")"),

@@ -235,7 +235,7 @@ theorem lengthBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {i
     subst hb; subst hs
     exact ⟨Int.le_refl _, Int.le_refl _⟩
   | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
-  | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ =>
+  | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ =>
     simp [lengthBound] at hb
 
 theorem fullCheck_sound {Γ : Ctx} {t : Transition} {u : ListUpdate} {n : Int}

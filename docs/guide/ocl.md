@@ -53,7 +53,7 @@ expression is total: OCL never gives `invalid` for it.
 | a library operation's cases, `- 0 if C1 - E2 if C2 - E3 otherwise` | `post: result = (if C1 then 0 else if C2 then E2 else E3 endif endif)` |
 | a list update, `add the value to the readings`, `clear the readings` | `self.readings = self.readings@pre->append(value)`, `self.readings = Sequence{}` |
 | a call, `set the filtered to the result of median with (the samples)` | `self.filtered = Probe::median(self.samples@pre)` |
-| `afterwards …` on a transition (planned, [roadmap](../roadmap.md) step 23) | `post:`, with `@pre` for the values before the event |
+| `…, afterwards C` on a transition, with `the delivered before the event` | in the transition's branch of the event's postcondition: `… and (C)`, with `self.delivered@pre`. The import reads every part of a branch after the attributes' new values as the postcondition |
 
 ## Export and import
 

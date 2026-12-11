@@ -735,6 +735,28 @@
             "ForAll"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The value of an attribute before the event (`the delivered before the\nevent`), OCL's `@pre`: only in a postcondition.",
+          "properties": {
+            "Before": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Before"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1011,6 +1033,17 @@
       "additionalProperties": false,
       "description": "A change of state on an event, optionally guarded, with effects.",
       "properties": {
+        "afterwards": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A postcondition (`afterwards the delivered is at most 5000`): a\nboolean condition on the values after the event, which may read the\nvalues from before it (`the delivered before the event`). The gate\nproves it from the condition and the effects."
+        },
         "calls": {
           "description": "Attributes set to the result of an operation (`set the level to the\nresult of parse level with (the code) or refuse`); like assignments,\nthe arguments read the values from before the event.",
           "items": {

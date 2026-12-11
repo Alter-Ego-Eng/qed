@@ -237,6 +237,11 @@ pub struct Transition {
     /// result of parse level with (the code) or refuse`); like assignments,
     /// the arguments read the values from before the event.
     pub calls: Vec<Call>,
+    /// A postcondition (`afterwards the delivered is at most 5000`): a
+    /// boolean condition on the values after the event, which may read the
+    /// values from before it (`the delivered before the event`). The gate
+    /// proves it from the condition and the effects.
+    pub afterwards: Option<Expr>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -323,6 +328,11 @@ pub enum Expr {
         var: String,
         list: Id,
         body: Box<Expr>,
+    },
+    /// The value of an attribute before the event (`the delivered before the
+    /// event`), OCL's `@pre`: only in a postcondition.
+    Before {
+        attr: Id,
     },
 }
 

@@ -279,6 +279,9 @@ inductive Expr where
   | Contains (text : Expr) (part : Expr)
   | Exists (var : String) (list : Id) (body : Expr)
   | ForAll (var : String) (list : Id) (body : Expr)
+  /-- The value of an attribute before the event (`the delivered before the
+    event`), OCL's `@pre`: only in a postcondition. -/
+  | Before (attr : Id)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -297,6 +300,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Contains text part => .obj #[("Contains", .obj #[("text", Expr.toJsonImpl text), ("part", Expr.toJsonImpl part)])]
   | .Exists var list body => .obj #[("Exists", .obj #[("var", toJson var), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .ForAll var list body => .obj #[("ForAll", .obj #[("var", toJson var), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
+  | .Before attr => .obj #[("Before", .obj #[("attr", toJson attr)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -318,6 +322,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Contains" => return .Contains (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "part")
   | "Exists" => return .Exists (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "ForAll" => return .ForAll (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
+  | "Before" => return .Before (← body.getWith fromJson? "attr")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -530,6 +535,11 @@ structure Transition where
     result of parse level with (the code) or refuse`); like assignments,
     the arguments read the values from before the event. -/
   calls : Array Call
+  /-- A postcondition (`afterwards the delivered is at most 5000`): a
+    boolean condition on the values after the event, which may read the
+    values from before it (`the delivered before the event`). The gate
+    proves it from the condition and the effects. -/
+  afterwards : Option Expr
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Transition where
@@ -542,7 +552,8 @@ instance : ToJson Transition where
     ("effect", (Json.ofArray toJson) x.effect),
     ("description", (Json.ofOption toJson) x.description),
     ("updates", (Json.ofArray toJson) x.updates),
-    ("calls", (Json.ofArray toJson) x.calls)]
+    ("calls", (Json.ofArray toJson) x.calls),
+    ("afterwards", (Json.ofOption toJson) x.afterwards)]
 
 instance : FromJson Transition where
   fromJson? j := do
@@ -555,7 +566,8 @@ instance : FromJson Transition where
       effect := (← j.getWith (Json.toArray fromJson?) "effect"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       updates := (← j.getWith (Json.toArray fromJson?) "updates"),
-      calls := (← j.getWith (Json.toArray fromJson?) "calls") }
+      calls := (← j.getWith (Json.toArray fromJson?) "calls"),
+      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards") }
 
 /-- The behaviour of a class: states and the events that move between them. -/
 structure StateMachine where

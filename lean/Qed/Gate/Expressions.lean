@@ -31,6 +31,9 @@ structure Ctx where
   attrs : List Attribute
   params : List Parameter
   literals : List (Id × Id)
+  /-- In a postcondition (`afterwards …`): `the X before the event` may be
+  read. -/
+  post : Bool := false
 
 /-- Only single-valued attributes can be used in expressions. -/
 def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
@@ -86,6 +89,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | enumLit {Γ : Ctx} {l e : Id} : Γ.literalEnum l = some e → HasType Γ (.EnumLit l) (.EnumTypeRef e)
   | attr {Γ : Ctx} {a : Id} {t : TypeRef} : Γ.attrType a = some t → HasType Γ (.AttrRef a) t
   | param {Γ : Ctx} {p : String} {t : TypeRef} : Γ.paramType p = some t → HasType Γ (.ParamRef p) t
+  /-- `the X before the event`: only in a postcondition. -/
+  | before {Γ : Ctx} {a : Id} {t : TypeRef} :
+      Γ.post = true → Γ.attrType a = some t → HasType Γ (.Before a) t
   | unary {Γ : Ctx} {op : UnaryOp} {e : Expr} {a t : TypeRef} :
       HasType Γ e a → UnRule op a t → HasType Γ (.Unary op e) t
   | binary {Γ : Ctx} {op : BinaryOp} {l r : Expr} {a b t : TypeRef} :
@@ -131,6 +137,7 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .EnumLit l => (Γ.literalEnum l).map .EnumTypeRef
   | Γ, .AttrRef a => Γ.attrType a
   | Γ, .ParamRef p => Γ.paramType p
+  | Γ, .Before a => if Γ.post then Γ.attrType a else none
   | Γ, .Unary op e =>
     match infer Γ e with
     | some a => unType op a
@@ -189,6 +196,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     exact .enumLit he
   | AttrRef a => intro t h; exact .attr h
   | ParamRef p => intro t h; exact .param h
+  | Before a =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hp => exact .before hp h
+    next => cases h
   | Unary op e ih =>
     intro t h
     simp only [infer] at h

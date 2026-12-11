@@ -1,0 +1,299 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Meter.total",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "total",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Meter.readings",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 4
+          },
+          "name": "readings",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Meter",
+      "invariants": [],
+      "name": "Meter",
+      "statemachine": {
+        "description": null,
+        "id": "Meter.Counting",
+        "initial": "Meter.Counting.Counting",
+        "name": "Counting",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Meter.Counting.Counting",
+            "name": "Counting"
+          }
+        ],
+        "transitions": [
+          {
+            "afterwards": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Meter.total"
+                  }
+                },
+                "op": "Gt",
+                "rhs": {
+                  "Binary": {
+                    "lhs": {
+                      "Before": {
+                        "attr": "Meter.total"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 10
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Meter.total",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Meter.total"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "ParamRef": {
+                        "name": "amount"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "add",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "amount",
+                  "range": {
+                    "max": 10,
+                    "min": 1
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Meter.total"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 990
+                  }
+                }
+              }
+            },
+            "id": "Meter.Counting[Counting->Counting on add]",
+            "source": "Meter.Counting.Counting",
+            "target": "Meter.Counting.Counting",
+            "updates": []
+          },
+          {
+            "afterwards": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Meter.readings"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 4
+                  }
+                }
+              }
+            },
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "record",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "value",
+                  "range": {
+                    "max": 100,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Meter.readings"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 4
+                  }
+                }
+              }
+            },
+            "id": "Meter.Counting[Counting->Counting on record]",
+            "source": "Meter.Counting.Counting",
+            "target": "Meter.Counting.Counting",
+            "updates": [
+              {
+                "op": "Append",
+                "target": "Meter.readings",
+                "value": {
+                  "ParamRef": {
+                    "name": "value"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "afterwards": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Meter.total"
+                  }
+                },
+                "op": "Eq",
+                "rhs": {
+                  "StringLit": {
+                    "value": "none"
+                  }
+                }
+              }
+            },
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "check",
+              "params": []
+            },
+            "guard": null,
+            "id": "Meter.Counting[Counting->Counting on check]",
+            "source": "Meter.Counting.Counting",
+            "target": "Meter.Counting.Counting",
+            "updates": []
+          },
+          {
+            "afterwards": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Meter.total"
+                  }
+                },
+                "op": "Eq",
+                "rhs": {
+                  "Before": {
+                    "attr": "Meter.total"
+                  }
+                }
+              }
+            },
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "keep",
+              "params": []
+            },
+            "guard": null,
+            "id": "Meter.Counting[Counting->Counting on keep]",
+            "source": "Meter.Counting.Counting",
+            "target": "Meter.Counting.Counting",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Meter",
+  "operations": [],
+  "uses": [],
+  "version": 1
+}

@@ -156,6 +156,11 @@ A Transition has:
     > Attributes set to the result of an operation (`set the level to the
     > result of parse level with (the code) or refuse`); like assignments,
     > the arguments read the values from before the event.
+  - afterwards: optional Expr
+    > A postcondition (`afterwards the delivered is at most 5000`): a
+    > boolean condition on the values after the event, which may read the
+    > values from before it (`the delivered before the event`). The gate
+    > proves it from the condition and the effects.
 
 An Event has:
   - name: text
@@ -297,3 +302,8 @@ A CodeElement has:
   - code: text
     > Its exact symbol in the code (`bulk_create`, `QuerySet`).
   - description: optional text
+
+A Before is a kind of Expr and has:
+> The value of an attribute before the event (`the delivered before the
+> event`), OCL's `@pre`: only in a postcondition.
+  - attr: reference to Attribute

@@ -366,6 +366,13 @@ module pump (
             cover (f_transition == 4'd14); // Pump.Therapy[Done->Idle on finish]
         end
     end
+    // Postconditions of transitions, on the values they leave.
+    always_comb begin
+        if (!rst && accepted && rules_ok) begin
+            if (f_transition == 4'd3) assert (($signed(32'(delivered_d)) + $signed(32'(remaining_d))) == ($signed(32'(delivered)) + $signed(32'(remaining)))); // Pump.Therapy[Running->Running on tick]: afterwards
+            if (f_transition == 4'd4) assert (($signed(32'(remaining_d)) == 32'sd0) && ($signed(32'(delivered_d)) <= 32'sd5000)); // Pump.Therapy[Running->Done on tick]: afterwards
+        end
+    end
 `else
 `ifndef SYNTHESIS
     // The ranges and rules hold in every cycle after reset (the gate proves

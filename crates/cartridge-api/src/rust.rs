@@ -63,6 +63,11 @@ pub trait Scope {
     fn list(&self, _id: &str) -> Option<(String, Ty)> {
         None
     }
+    /// An attribute's value before the event (`the X before the event`, in
+    /// a postcondition), by id.
+    fn before(&self, _id: &str) -> Option<(String, Ty)> {
+        None
+    }
 }
 
 /// The scope of a quantifier's condition: its element, named like a
@@ -90,6 +95,9 @@ impl Scope for Element<'_> {
     }
     fn list(&self, id: &str) -> Option<(String, Ty)> {
         self.inner.list(id)
+    }
+    fn before(&self, id: &str) -> Option<(String, Ty)> {
+        self.inner.before(id)
     }
 }
 
@@ -201,6 +209,15 @@ fn translate(element: &str, e: &Expr, scope: &dyn Scope) -> Result<Code, Cartrid
                 unsupported(
                     element,
                     format!("{attr} cannot be used in a generated expression (optional, a list or a reference)"),
+                )
+            })?;
+            atom(text, ty)
+        }
+        Expr::Before { attr } => {
+            let (text, ty) = scope.before(attr).ok_or_else(|| {
+                unsupported(
+                    element,
+                    format!("{attr} before the event is read only in a postcondition"),
                 )
             })?;
             atom(text, ty)

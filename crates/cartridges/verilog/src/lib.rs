@@ -517,6 +517,11 @@ impl<'a> Gen<'a> {
                     k => (name, ty(k), true),
                 }
             }
+            // In a postcondition, printed on the next values (`_d`): the
+            // value before the event is the register.
+            Expr::Before { attr } => {
+                self.expr(c, e, element, &Expr::AttrRef { attr: attr.clone() }, "")?
+            }
             Expr::ParamRef { name } => {
                 let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
                 let (i, p) = e
@@ -903,6 +908,30 @@ impl<'a> Gen<'a> {
                 }
             }
             s.push_str("        end\n    end\n");
+            // Postconditions: when a transition is taken, the next values
+            // (`_d`) and the registers (the values before the event) meet
+            // its `afterwards …`. The gate proved it of the model.
+            let mut posts = Vec::new();
+            let mut k = 0;
+            for e in &c.b.events {
+                for t in &e.transitions {
+                    k += 1;
+                    if let Some(post) = &t.afterwards {
+                        let (text, _, _) = self.expr(c, Some(e), &t.id, post, "_d")?;
+                        posts.push(format!(
+                            "            if (f_transition == {bits}'d{k}) assert ({text}); // {}: afterwards\n",
+                            t.id
+                        ));
+                    }
+                }
+            }
+            if !posts.is_empty() {
+                s.push_str(
+                    "    // Postconditions of transitions, on the values they leave.\n    always_comb begin\n        if (!rst && accepted && rules_ok) begin\n",
+                );
+                s.push_str(&posts.concat());
+                s.push_str("        end\n    end\n");
+            }
         }
         Ok(s)
     }

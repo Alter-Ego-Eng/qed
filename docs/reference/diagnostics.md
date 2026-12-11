@@ -194,6 +194,9 @@ warning is never a doubt. What the checks cannot show is not reported.
 | `R.InitialRange` | attribute | an integer initial value lies within the range |
 | `R.EffectRange` | transition | every value set to a ranged attribute lies within its range, whenever the transition can happen |
 | `R.Overflow` | rule, transition | every intermediate result of a bounded calculation fits 32-bit integers |
+| `P.Type` | transition | the postcondition (`afterwards …`) is a true/false condition on the attributes, the event's parameters and the values before the event; `the X before the event` appears only there |
+| `P.Unproved` | transition | the postcondition holds after the transition, in every state that meets the ranges and the transition's condition: proved by `Qed.Post.sound` from linear arithmetic with cancellation, the ranges narrowed by the condition, comparisons of literals and of a value with itself, and the condition's own parts. What it cannot prove is refused |
+| `P.Unsupported` | transition | the postcondition does not read a list that the transition changes, an attribute that an operation's result sets, or a list through `there is` or `for each` |
 | `R.Aggregate` | rule, transition | every count (`the number of`), sum and length fits 32-bit integers |
 | `R.ListFull` | transition | `add … to the L` never exceeds the list's maximum: the condition shows there is room for every value the transition adds to it |
 | `R.TextLength` | transition, attribute | a text set to an attribute, or its initial text, fits the attribute's length |

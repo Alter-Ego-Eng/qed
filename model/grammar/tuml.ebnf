@@ -76,6 +76,7 @@ states        = "-" "states" ":" ( state { "," state }
 state         = UPPER [ "(" ( "initial" [ "and" "final" ] | "final" ) ")" ] ;
 transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
                 UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
+                [ "," "afterwards" condition ]  (* the postcondition, proved by the gate *)
                 [ description ] ;
 parameter     = name "(" typename [ range ] ")" ;
 effect        = "set" "the" name "to" ( call | value )
@@ -136,7 +137,10 @@ factor        = NUMBER | STRING | "true" | "false"
               | "the" "number" "of" "the" name   (* the number of elements of a list *)
               | "the" "sum" "of" "the" name     (* of a list of integers *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
-              | "the" name                      (* an attribute, or a parameter of the event *)
+              | "the" name [ "before" "the" "event" ]
+                                                (* an attribute, or a parameter of the event;
+                                                   "before the event": in a postcondition, the
+                                                   value before the event *)
               | "(" value ")" ;
 
 (* ---------------------------------------------------------------------------

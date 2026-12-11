@@ -286,6 +286,42 @@ and …]`. Exactly one state is `(initial)`. Lists also take `add <value> to the
 <list>` and `clear the <list>`. The effects all read the values from before the
 event.
 
+### Postconditions
+
+A transition may end with `, afterwards <condition>`: what holds once it has
+happened. In it, `the delivered` is the value after the event, and `the
+delivered before the event` the value before it (OCL's `@pre`).
+
+```tuml
+Model Pump, version 1.
+
+A Pump has:
+  - remaining: integer from 0 to 5000, initially 0
+  - delivered: integer from 0 to 5000, initially 0
+
+State machine Therapy for a Pump:
+  - states: Running (initial), Done (final)
+  - on tick with dose (integer from 1 to 100), Running becomes Running if the remaining is greater than 100 and the delivered is at most 4900, then set the remaining to the remaining minus the dose and set the delivered to the delivered plus the dose, afterwards the delivered plus the remaining is equal to the delivered before the event plus the remaining before the event
+  - on tick with dose (integer from 1 to 100), Running becomes Done if the remaining is at most 100 and the delivered is at most 4900, then set the delivered to the delivered plus the remaining and set the remaining to 0, afterwards the remaining is equal to 0 and the delivered is at most 5000
+```
+
+The gate proves each postcondition from the transition's condition, its
+effects and the ranges, and refuses the model when it cannot (`P.Unproved`).
+It proves sums and differences, which cancel (`the delivered plus the dose
+plus the remaining minus the dose`), comparisons within the ranges that the
+condition narrows, and the condition's own parts. A postcondition may not
+yet read a list the transition changes, or an attribute set by an
+operation's result (`P.Unsupported`).
+
+The generators carry postconditions into what they write: ACSL `ensures`
+clauses in the embedded C, which Frama-C proves of the code; assertions on
+the values a transition leaves in the SystemVerilog, which the formal check
+proves; and a check after every step of the simulator and the tests derived
+from the model (`qed conform`). `qed export --ocl` writes them as part of
+the event's postcondition ([qed and OCL](ocl.md)).
+
+### Rivals
+
 Two transitions from the same state on the same event are **rivals**: at most
 one may be able to happen. A transition without a condition may have no rival
 (`SM.Deterministic`, an error). Rivals with conditions should exclude each

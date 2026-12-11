@@ -114,6 +114,7 @@
         ],
         "transitions": [
           {
+            "afterwards": null,
             "calls": [
               {
                 "args": [
@@ -161,6 +162,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [
               {
                 "args": [
@@ -203,6 +205,7 @@
             "updates": []
           },
           {
+            "afterwards": null,
             "calls": [
               {
                 "args": [

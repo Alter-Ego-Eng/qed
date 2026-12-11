@@ -157,7 +157,9 @@ pump_status_t pump_start(pump_t *self)
         && self->alarm == \old(self->alarm)
         && self->alarm_count == \old(self->alarm_count)
         && self->therapy == \old(self->therapy));
-    ensures \result != PUMP_RULE_BROKEN; */
+    ensures \result != PUMP_RULE_BROKEN;
+    ensures (self != \null && \result == PUMP_OK && \old(self->therapy == PUMP_THERAPY_RUNNING) && \old(((int32_t)self->remaining > 100) && ((int32_t)self->delivered <= 4900))) ==> (((int32_t)self->delivered + (int32_t)self->remaining) == (\old((int32_t)self->delivered) + \old((int32_t)self->remaining)));
+    ensures (self != \null && \result == PUMP_OK && \old(self->therapy == PUMP_THERAPY_RUNNING) && \old(((int32_t)self->remaining <= 100) && ((int32_t)self->delivered <= 4900)) && !\old(((int32_t)self->remaining > 100) && ((int32_t)self->delivered <= 4900))) ==> (((int32_t)self->remaining == 0) && ((int32_t)self->delivered <= 5000)); */
 pump_status_t pump_tick(pump_t *self, int32_t dose)
 {
     pump_status_t status = PUMP_NOT_ALLOWED;
