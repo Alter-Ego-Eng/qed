@@ -130,6 +130,13 @@ usage:
                             run a model transformation written in qed
                             (model/transformations/) on canonical JSON
                             instances of its source metamodels
+  qed export --ocl FILE.tuml
+                            print the model's rules, ranges, initial values,
+                            events and operation contracts as OCL 2.4
+  qed import --ocl FILE.ocl --model MODEL [--out PATCH]
+                            read OCL constraints back into a patch of MODEL
+                            (applied by qed apply); refuses OCL outside
+                            qed's two-valued subset, with the reason
   qed conform DIR --model MODEL
                             run tests derived from MODEL on the embedded C in
                             DIR (generated or edited) and on the model; the
@@ -188,6 +195,8 @@ fn main() -> ExitCode {
         ["lift", dir, rest @ ..] if rest.contains(&"--model") => roundtrip::run(dir, rest),
         ["conform", dir, rest @ ..] => conform::run(dir, rest),
         ["transform", file, rest @ ..] => transform::run(file, rest),
+        ["export", "--ocl", file] => export_ocl(file),
+        ["import", "--ocl", ocl, "--model", model, rest @ ..] => import_ocl(ocl, model, rest),
         ["lift", dir, rest @ ..] => lift::run(dir, rest).map_err(|e| e.to_string().into()),
         ["grammar", start, flags @ ..] => grammar(start, flags),
         ["view", file, "--target", target] => view(file, target, false),
@@ -824,6 +833,38 @@ fn lower_checked(
         report(&diagnostics, &Sources::default(), Format::Text)?;
     }
     Ok((model, platform))
+}
+
+/// `qed export --ocl FILE.tuml`.
+fn export_ocl(file: &str) -> Result<()> {
+    print!("{}", qed_ocl::export(&load_model(file)?)?);
+    Ok(())
+}
+
+/// `qed import --ocl FILE.ocl --model MODEL [--out PATCH]`.
+fn import_ocl(ocl: &str, model: &str, rest: &[&str]) -> Result<()> {
+    let out = match rest {
+        [] => None,
+        ["--out", f] => Some(*f),
+        _ => return Err("usage: qed import --ocl FILE.ocl --model MODEL [--out PATCH]".into()),
+    };
+    let r = qed_ocl::import(
+        &std::fs::read_to_string(model)?,
+        &std::fs::read_to_string(ocl)?,
+    )
+    .map_err(|e| format!("{ocl}: {e}"))?;
+    for n in &r.notes {
+        eprintln!("note: {n}");
+    }
+    match (r.patch, out) {
+        (None, _) => eprintln!("the OCL says what the model says: no patch"),
+        (Some(p), Some(f)) => {
+            std::fs::write(f, p)?;
+            eprintln!("wrote {f}; apply it with qed apply {model} {f}");
+        }
+        (Some(p), None) => print!("{p}"),
+    }
+    Ok(())
 }
 
 fn render_page(file: &str) -> Result<()> {

@@ -526,6 +526,7 @@ dependencies = [
  "qed-lift",
  "qed-mda",
  "qed-model",
+ "qed-ocl",
  "qed-review",
  "qed-roundtrip",
  "qed-sim",
@@ -577,6 +578,13 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "qed-ocl"
+version = "0.0.1"
+dependencies = [
+ "qed-model",
 ]
 
 [[package]]

@@ -48,10 +48,35 @@ expression is total: OCL never gives `invalid` for it.
 | `- rate: integer from 0 to 1200, initially 0` | `context Pump inv rateRange: self.rate >= 0 and self.rate <= 1200` and `context Pump::rate : Integer init: 0` |
 | `- samples: list of at most 5 integer from 0 to 4095` | `samples : Sequence(Integer)`, with `inv samplesRange: self.samples->size() <= 5 and self.samples->forAll(x \| x >= 0 and x <= 4095)` |
 | an event's parameter range, `dose (integer from 1 to 100)` | `context Pump::tick(dose : Integer) pre doseRange: dose >= 1 and dose <= 100`. Generated code does more than the precondition asks: it refuses the event (`out of range`) |
-| a transition `on tick …, Running becomes Done if G, then set the delivered to E` | a postcondition of the event's operation: `post runningToDoneOnTick: (self@pre.oclIsInState(Running) and G@pre and not R@pre) implies (self.oclIsInState(Done) and self.delivered = E@pre)`. Here `@pre` applies to every attribute in `G` and `E` (effects read the values from before the event), and `R` is the condition of an earlier rival, which takes priority |
+| the transitions of an event, `on tick with dose (…), Running becomes Running if G1, then set the remaining to E1` and `…, Running becomes Done if G2, then …` | one postcondition of the event's operation, a chain in the machine's order: `post tick: if self.oclIsInState(Running)@pre and G1 then self.oclIsInState(Running) and self.remaining = E1 and … else if … else` *nothing changes* `endif endif`. Conditions and new values read attributes as `self.x@pre`, since effects read the values from before the event. Each branch gives every attribute's new value (`self.x = self.x@pre` when it keeps it). The first branch whose state and condition hold decides, as in qed. In the last `else`, the event is refused and nothing changes |
 | `Operation median with values (…) gives integer from 0 to 4095 or refuses.` | `context Filter::median(values : Sequence(Integer)) : Integer`, `pre:` for the parameters' ranges and `post: result >= 0 and result <= 4095`. `or refuses` has no counterpart in a two-valued subset: it is exported as a comment, and the postcondition constrains the result when there is one |
 | a library operation's cases, `- 0 if C1 - E2 if C2 - E3 otherwise` | `post: result = (if C1 then 0 else if C2 then E2 else E3 endif endif)` |
+| a list update, `add the value to the readings`, `clear the readings` | `self.readings = self.readings@pre->append(value)`, `self.readings = Sequence{}` |
+| a call, `set the filtered to the result of median with (the samples)` | `self.filtered = Probe::median(self.samples@pre)` |
 | `afterwards …` on a transition (planned, [roadmap](../roadmap.md) step 23) | `post:`, with `@pre` for the values before the event |
+
+## Export and import
+
+```
+qed export --ocl model/domain/pump.tuml > pump.ocl
+qed import --ocl pump.ocl --model model/domain/pump.tuml --out pump.tpatch
+qed apply model/domain/pump.tuml pump.tpatch
+```
+
+`qed export --ocl` writes every class's ranges and rules as invariants, the
+initial values as `init`, each event as preconditions (its parameters'
+ranges) and the postcondition above, and each library operation's contract.
+
+`qed import --ocl` reads the same subset back as a patch of the model.
+`qed apply` then puts the patch through the gate, like any other. An import
+can change ranges, rules (or add them), initial values, parameter ranges,
+and an event's transitions: their states, conditions and effects. It keeps
+the descriptions, and the order of effects, of the transitions it replaces.
+Operation contracts are only compared: they are changed in qed. What the
+OCL leaves out stays as it is, with a note.
+
+Every model of the repository round-trips: exporting it and importing the
+result gives no patch (`crates/ocl/tests/ocl.rs`).
 
 ## Transformation terms
 

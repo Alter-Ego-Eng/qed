@@ -1,0 +1,162 @@
+//! OCL export and import: every model in the repository round-trips, an
+//! edit made in OCL comes back as the patch that makes it, and OCL outside
+//! qed's two-valued subset is refused with the reason.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use qed_model::tuml;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn models(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for p in entries {
+        if p.is_dir() {
+            models(&p, out);
+        } else if p.extension().is_some_and(|e| e == "tuml") {
+            out.push(p);
+        }
+    }
+}
+
+fn all() -> Vec<(PathBuf, String)> {
+    let mut paths = Vec::new();
+    for d in ["model/domain", "model/fixtures", "model/sessions"] {
+        models(&root().join(d), &mut paths);
+    }
+    paths
+        .into_iter()
+        .filter_map(|p| {
+            let text = fs::read_to_string(&p).ok()?;
+            tuml::parse(&text).ok()?;
+            Some((p, text))
+        })
+        .collect()
+}
+
+#[test]
+fn every_model_round_trips() {
+    let models = all();
+    assert!(models.len() > 20, "only {} models", models.len());
+    for (p, text) in &models {
+        let ocl = qed_ocl::export(&tuml::parse(text).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        qed_ocl::syntax::parse(&ocl).unwrap_or_else(|e| panic!("{}: {e}\n{ocl}", p.display()));
+        let r = qed_ocl::import(text, &ocl).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        assert!(
+            r.patch.is_none(),
+            "{}: the export does not read back as the model:\n{}",
+            p.display(),
+            r.patch.unwrap()
+        );
+    }
+}
+
+fn pump() -> String {
+    fs::read_to_string(root().join("model/domain/pump.tuml")).unwrap()
+}
+
+#[test]
+fn edits_in_ocl_come_back_as_a_patch() {
+    let text = pump();
+    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let edits = [
+        ("self.alarmCount <= 9", "self.alarmCount <= 12"),
+        (
+            "inv neverMoreThanProgrammed: (self.delivered + self.remaining) <= 5000",
+            "inv neverMoreThanProgrammed: (self.delivered + self.remaining) <= 5000\ninv rateBelowLimit: self.rate <= 1200",
+        ),
+        (
+            "(self.remaining@pre > 100) and",
+            "(self.remaining@pre > 150) and",
+        ),
+        ("dose <= 100", "dose <= 50"),
+        (
+            "context Pump::alarmCount : Integer\ninit: 0",
+            "context Pump::alarmCount : Integer\ninit: 1",
+        ),
+    ];
+    for (from, to) in edits {
+        assert!(ocl.contains(from), "{from}");
+        let edited = ocl.replace(from, to);
+        let r = qed_ocl::import(&text, &edited).unwrap_or_else(|e| panic!("{to}: {e}"));
+        let patch = r.patch.unwrap_or_else(|| panic!("{to}: no patch"));
+        let applied = tuml::apply(&text, &patch).unwrap_or_else(|e| panic!("{e}\n{patch}"));
+        assert_eq!(qed_ocl::export(&applied).unwrap(), edited, "{to}\n{patch}");
+    }
+}
+
+#[test]
+fn ocl_outside_the_subset_is_refused_with_the_reason() {
+    let text = pump();
+    let cases = [
+        ("inv a: self.rate <> null", "two-valued"),
+        ("inv a: self.rate.oclIsUndefined()", "two-valued"),
+        ("inv a: let x = self.rate in x > 0", "\"let\""),
+        ("inv a: self.rate / 2 > 0", "no division"),
+        ("inv a: self.rate div 2 > 0", "no division"),
+        ("inv a: self.rate > 0 xor self.delivered > 0", "xor"),
+        (
+            "inv a: if self.rate > 0 then true else false endif",
+            "library operations",
+        ),
+        (
+            "inv a: Pump.allInstances()->size() > 0",
+            "allInstances() is outside",
+        ),
+        (
+            "inv a: self.rate@pre > 0",
+            "only in an event's postcondition",
+        ),
+        ("inv a: self.patient.name = 'x'", "navigation"),
+        ("inv a: Set{1, 2}->size() = 2", "collection literals"),
+        ("def: twice : Integer = self.rate * 2", "\"def\""),
+        ("inv: self.rate > 0", "needs a name"),
+        ("inv a: self.missing > 0", "no attribute missing"),
+        ("inv a: Alarm::Fire = self.alarm", "no value Fire"),
+    ];
+    for (constraint, reason) in cases {
+        let ocl = format!("context Pump\n{constraint}\n");
+        match qed_ocl::import(&text, &ocl) {
+            Ok(r) => panic!("{constraint}: accepted\n{:?}", r.patch),
+            Err(e) => assert!(e.contains(reason), "{constraint}: {e}"),
+        }
+    }
+    let other = [
+        ("context Nobody\ninv a: true\n", "no class Nobody"),
+        (
+            "context Pump::tick(dose : Integer)\npre: dose > 0\n",
+            "range of a parameter",
+        ),
+        (
+            "context Pump::tick(dose : Integer)\npost tick: self.rate = 0\n",
+            "chain",
+        ),
+    ];
+    for (ocl, reason) in other {
+        match qed_ocl::import(&text, ocl) {
+            Ok(r) => panic!("{ocl}: accepted\n{:?}", r.patch),
+            Err(e) => assert!(e.contains(reason), "{ocl}: {e}"),
+        }
+    }
+}
+
+#[test]
+fn operation_contracts_are_read_not_changed() {
+    let text = fs::read_to_string(root().join("model/domain/probe.tuml")).unwrap();
+    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let first = ocl
+        .lines()
+        .find(|l| l.starts_with("post resultRange: result >= "))
+        .expect("an operation with a result range");
+    let edited = ocl.replacen(first, &format!("{first} and result <> 7"), 1);
+    let e = qed_ocl::import(&text, &edited).unwrap_err();
+    assert!(e.contains("operation contracts are changed in qed"), "{e}");
+}

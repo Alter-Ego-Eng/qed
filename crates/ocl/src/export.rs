@@ -1,0 +1,351 @@
+//! `qed export --ocl`: rules, ranges, initial values, events and operation
+//! contracts as OCL 2.4 constraints (`docs/guide/ocl.md`).
+//!
+//! Each event is one operation of its class. Parameter ranges become
+//! preconditions. Its transitions become one postcondition: an
+//! `if … then … else … endif` chain in the machine's order, so the first
+//! transition whose state and condition hold decides, as in qed. Every
+//! branch states the new state and every attribute's value. Values from
+//! before the event are written `@pre`. The final `else` says that nothing
+//! changes. Expressions are written fully parenthesised, so OCL's
+//! precedence never matters.
+
+use qed_model::ir::{
+    BinaryOp, Class, Expr, ListOp, Model, Operation, Parameter, PrimType, StateMachine, Transition,
+    TypeRef, UnaryOp,
+};
+use qed_model::tuml::names::last_segment;
+
+/// The OCL text of a model's constraints.
+pub fn export(m: &Model) -> Result<String, String> {
+    let mut s = format!(
+        "-- OCL 2.4 constraints of the qed model {}, version {}.\n\
+         -- A strict, two-valued subset of OCL: see docs/guide/ocl.md.\n\
+         -- Written by `qed export --ocl`; `qed import --ocl` reads it back.\n\n\
+         package {}\n",
+        m.name, m.version, m.name
+    );
+    for c in &m.classes {
+        class(&mut s, m, c)?;
+    }
+    for o in &m.operations {
+        operation(&mut s, m, o)?;
+    }
+    s.push_str("\nendpackage\n");
+    Ok(s)
+}
+
+fn class(s: &mut String, m: &Model, c: &Class) -> Result<(), String> {
+    let mut invs = Vec::new();
+    for a in &c.attrs {
+        let path = format!("self.{}", a.name);
+        let list = a.multiplicity.upper != Some(1);
+        if let Some(r) = &a.range {
+            let bounds = |x: &str| format!("{x} >= {} and {x} <= {}", int(r.min), int(r.max));
+            if list {
+                let max = a
+                    .multiplicity
+                    .upper
+                    .map(|n| format!("{path}->size() <= {n} and "))
+                    .unwrap_or_default();
+                invs.push((
+                    format!("{}Range", a.name),
+                    format!("{max}{path}->forAll(x | {})", bounds("x")),
+                ));
+            } else {
+                invs.push((format!("{}Range", a.name), bounds(&path)));
+            }
+        } else if list && let Some(n) = a.multiplicity.upper {
+            invs.push((format!("{}Range", a.name), format!("{path}->size() <= {n}")));
+        }
+    }
+    for inv in &c.invariants {
+        invs.push((rule_name(&inv.name), expr(&inv.expr, false)?));
+    }
+    if !invs.is_empty() {
+        s.push_str(&format!("\ncontext {}\n", c.name));
+        for (name, e) in invs {
+            s.push_str(&format!("inv {name}: {e}\n"));
+        }
+    }
+    for a in &c.attrs {
+        if let Some(i) = &a.initial {
+            s.push_str(&format!(
+                "\ncontext {}::{} : {}\ninit: {}\n",
+                c.name,
+                a.name,
+                ty(m, &a.r#type, a.multiplicity.upper != Some(1)),
+                expr(i, false)?
+            ));
+        }
+    }
+    if let Some(sm) = &c.statemachine {
+        for (event, ts) in events(sm) {
+            event_contract(s, m, c, sm, &event, &ts)?;
+        }
+    }
+    Ok(())
+}
+
+/// The transitions of a machine grouped by event, in order of first use.
+pub(crate) fn events(sm: &StateMachine) -> Vec<(String, Vec<&Transition>)> {
+    let mut out: Vec<(String, Vec<&Transition>)> = Vec::new();
+    for t in &sm.transitions {
+        match out.iter_mut().find(|(e, _)| *e == t.event.name) {
+            Some((_, ts)) => ts.push(t),
+            None => out.push((t.event.name.clone(), vec![t])),
+        }
+    }
+    out
+}
+
+fn params(m: &Model, ps: &[Parameter]) -> String {
+    ps.iter()
+        .map(|p| format!("{} : {}", p.name, ty(m, &p.r#type, p.capacity.is_some())))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn ranges(s: &mut String, ps: &[Parameter]) {
+    for p in ps {
+        if let Some(r) = &p.range {
+            let x = &p.name;
+            let bounds = |x: &str| format!("{x} >= {} and {x} <= {}", int(r.min), int(r.max));
+            let text = match p.capacity {
+                Some(n) => format!("{x}->size() <= {n} and {x}->forAll(v | {})", bounds("v")),
+                None => bounds(x),
+            };
+            s.push_str(&format!("pre {}Range: {text}\n", p.name));
+        }
+    }
+}
+
+fn event_contract(
+    s: &mut String,
+    m: &Model,
+    c: &Class,
+    sm: &StateMachine,
+    event: &str,
+    ts: &[&Transition],
+) -> Result<(), String> {
+    let ps = &ts[0].event.params;
+    s.push_str(&format!(
+        "\ncontext {}::{}({})\n",
+        c.name,
+        event,
+        params(m, ps)
+    ));
+    ranges(s, ps);
+    s.push_str(&format!("post {event}:\n"));
+    let state = |id: &str| {
+        sm.states
+            .iter()
+            .find(|st| st.id == id)
+            .map_or(last_segment(id).to_string(), |st| st.name.clone())
+    };
+    for (k, t) in ts.iter().enumerate() {
+        let mut cond = format!("self.oclIsInState({})@pre", state(&t.source));
+        if let Some(g) = &t.guard {
+            cond.push_str(&format!(" and {}", atom(g, true)?));
+        }
+        s.push_str(&format!(
+            "  {}if {cond} then\n",
+            if k == 0 { "" } else { "else " }
+        ));
+        let mut then = vec![format!("self.oclIsInState({})", state(&t.target))];
+        for a in &c.attrs {
+            let path = format!("self.{}", a.name);
+            let value = if let Some(x) = t.effect.iter().find(|x| x.target == a.id) {
+                atom(&x.value, true)?
+            } else if let Some(u) = t.updates.iter().find(|u| u.target == a.id) {
+                match (&u.op, &u.value) {
+                    (ListOp::Clear, _) => "Sequence{}".to_string(),
+                    (ListOp::Append, Some(v)) => format!("{path}@pre->append({})", expr(v, true)?),
+                    (ListOp::Append, None) => return Err(format!("{}: nothing to add", t.id)),
+                }
+            } else if let Some(call) = t.calls.iter().find(|x| x.target == a.id) {
+                let args = call
+                    .args
+                    .iter()
+                    .map(|x| expr(x, true))
+                    .collect::<Result<Vec<_>, _>>()?;
+                format!(
+                    "{}::{}({})",
+                    m.name,
+                    operation_name(m, &call.operation),
+                    args.join(", ")
+                )
+            } else {
+                format!("{path}@pre")
+            };
+            then.push(format!("{path} = {value}"));
+        }
+        s.push_str(&format!("    {}\n", then.join(" and ")));
+    }
+    let mut frame: Vec<String> = sm
+        .states
+        .iter()
+        .map(|st| {
+            format!(
+                "(self.oclIsInState({n})@pre implies self.oclIsInState({n}))",
+                n = st.name
+            )
+        })
+        .collect();
+    frame.extend(
+        c.attrs
+            .iter()
+            .map(|a| format!("self.{n} = self.{n}@pre", n = a.name)),
+    );
+    s.push_str(&format!("  else\n    {}\n", frame.join(" and ")));
+    s.push_str(&format!("  {}\n", vec!["endif"; ts.len()].join(" ")));
+    Ok(())
+}
+
+fn operation_name(m: &Model, id: &str) -> String {
+    m.operations
+        .iter()
+        .find(|o| o.id == id)
+        .map_or(last_segment(id).to_string(), |o| o.name.clone())
+}
+
+fn operation(s: &mut String, m: &Model, o: &Operation) -> Result<(), String> {
+    s.push_str(&format!(
+        "\ncontext {}::{}({}) : {}\n",
+        m.name,
+        o.name,
+        params(m, &o.params),
+        ty(m, &o.result.r#type, o.result.capacity.is_some())
+    ));
+    ranges(s, &o.params);
+    if o.refuses {
+        s.push_str(
+            "-- or refuses: it may give no result, and the event that calls it is refused\n",
+        );
+    }
+    if let Some(r) = &o.result.range {
+        s.push_str(&format!(
+            "post resultRange: result >= {} and result <= {}\n",
+            int(r.min),
+            int(r.max)
+        ));
+    }
+    if !o.cases.is_empty() {
+        if o.cases.iter().any(|c| c.result.is_none()) {
+            s.push_str("-- its cases refuse in some conditions: they are not exported\n");
+        } else {
+            let mut body = String::new();
+            let mut ends = 0;
+            for case in &o.cases {
+                let v = expr(case.result.as_ref().expect("checked"), false)?;
+                match &case.condition {
+                    Some(cond) => {
+                        body.push_str(&format!("if {} then {v} else ", expr(cond, false)?));
+                        ends += 1;
+                    }
+                    None => body.push_str(&v),
+                }
+            }
+            body.push_str(&" endif".repeat(ends));
+            s.push_str(&format!("post body: result = {body}\n"));
+        }
+    }
+    Ok(())
+}
+
+/// The OCL name of a rule: the IR's (`neverMoreThanProgrammed`).
+pub(crate) fn rule_name(name: &str) -> String {
+    name.to_string()
+}
+
+fn int(v: i64) -> String {
+    v.to_string()
+}
+
+fn ty(m: &Model, t: &TypeRef, list: bool) -> String {
+    let one = match t {
+        TypeRef::PrimTypeRef { prim } => match prim {
+            PrimType::Bool => "Boolean".to_string(),
+            PrimType::Int => "Integer".to_string(),
+            PrimType::Decimal => "Real".to_string(),
+            PrimType::String | PrimType::Id => "String".to_string(),
+        },
+        TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => m
+            .enums
+            .iter()
+            .find(|e| &e.id == target)
+            .map_or(last_segment(target).to_string(), |e| e.name.clone()),
+    };
+    if list {
+        format!("Sequence({one})")
+    } else {
+        one
+    }
+}
+
+/// An expression, without outer parentheses.
+pub(crate) fn expr(e: &Expr, pre: bool) -> Result<String, String> {
+    let s = atom(e, pre)?;
+    Ok(match e {
+        Expr::Binary { .. } => s[1..s.len() - 1].to_string(),
+        _ => s,
+    })
+}
+
+/// An expression that can stand as an operand: binary operations in
+/// parentheses. With `pre`, attributes are read before the event.
+fn atom(e: &Expr, pre: bool) -> Result<String, String> {
+    let at = if pre { "@pre" } else { "" };
+    Ok(match e {
+        Expr::BoolLit { value } => value.to_string(),
+        Expr::IntLit { value } => value.to_string(),
+        Expr::DecimalLit { value } => value.clone(),
+        Expr::StringLit { value } => {
+            format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
+        }
+        Expr::EnumLit { literal } => {
+            let (e, l) = literal
+                .rsplit_once('.')
+                .ok_or_else(|| format!("{literal}: not an enumeration value"))?;
+            format!("{}::{l}", last_segment(e))
+        }
+        Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
+        Expr::ParamRef { name } => name.clone(),
+        Expr::Unary { op, operand } => match op {
+            UnaryOp::Not => format!("(not {})", atom(operand, pre)?),
+            UnaryOp::Neg => format!("-{}", atom(operand, pre)?),
+        },
+        Expr::Binary { op, lhs, rhs } => {
+            let o = match op {
+                BinaryOp::Add => "+",
+                BinaryOp::Sub => "-",
+                BinaryOp::Mul => "*",
+                BinaryOp::Eq => "=",
+                BinaryOp::Ne => "<>",
+                BinaryOp::Lt => "<",
+                BinaryOp::Le => "<=",
+                BinaryOp::Gt => ">",
+                BinaryOp::Ge => ">=",
+                BinaryOp::And => "and",
+                BinaryOp::Or => "or",
+            };
+            format!("({} {o} {})", atom(lhs, pre)?, atom(rhs, pre)?)
+        }
+        Expr::Count { list } => format!("self.{}{at}->size()", last_segment(list)),
+        Expr::Sum { list } => format!("self.{}{at}->sum()", last_segment(list)),
+        Expr::Length { text } => format!("{}.size()", atom(text, pre)?),
+        Expr::Contains { text, part } => {
+            format!("({}.indexOf({}) > 0)", atom(text, pre)?, expr(part, pre)?)
+        }
+        Expr::Exists { var, list, body } => format!(
+            "self.{}{at}->exists({var} | {})",
+            last_segment(list),
+            expr(body, pre)?
+        ),
+        Expr::ForAll { var, list, body } => format!(
+            "self.{}{at}->forAll({var} | {})",
+            last_segment(list),
+            expr(body, pre)?
+        ),
+    })
+}

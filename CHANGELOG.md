@@ -20,6 +20,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- OCL as qed's semantic reference and exchange format (`docs/guide/ocl.md`): conditions, values and transformation terms are a strict, two-valued subset of OCL 2.4. `qed export --ocl` writes rules, ranges, initial values, events (each a chain of its transitions as one postcondition, with `@pre`) and operation contracts; `qed import --ocl` reads them back as a patch, refusing OCL outside the subset with the line and the reason (new crate `qed-ocl`). Transformation runs now stop where OCL gives `invalid`: `the first of` an empty list, navigation from nothing.
 - Model transformations written in qed (step 21, `docs/guide/transformations.md`).
   A controlled natural language for mappings between metamodels
   (`Make a Branch from a Transition:`), with derived attributes, lookups

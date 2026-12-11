@@ -1,0 +1,905 @@
+//! `qed import --ocl`: OCL constraints on a model, read back into qed.
+//!
+//! OCL constrains a structure that it does not declare, so the import needs
+//! the model. It reads the subset that `qed export --ocl` writes:
+//! - invariants, as rules and attribute ranges;
+//! - initial values;
+//! - parameter ranges;
+//! - each event's postcondition, as its transitions.
+//!
+//! It gives a qed patch, which `qed apply` then checks through the gate. A
+//! construct outside qed's two-valued subset is refused, with its line and
+//! the reason. Operation contracts are compared with the model's: they are
+//! changed in qed, never imported.
+
+use qed_model::ir::{
+    Assignment, BinaryOp, Call, Class, Event, Expr, Invariant, ListOp, ListUpdate, Model,
+    Parameter, PrimType, Range, Transition, TypeRef, UnaryOp,
+};
+use qed_model::tuml;
+use qed_model::tuml::names::words;
+
+use crate::export::{export, rule_name};
+use crate::syntax::{self, Constraint, X};
+
+/// The result of an import: a patch (none when the OCL agrees with the
+/// model) and what was left as it is.
+#[derive(Debug)]
+pub struct Imported {
+    pub patch: Option<String>,
+    pub notes: Vec<String>,
+}
+
+/// Whether attributes are read now (invariants, conditions of rules) or
+/// before the event (`@pre`, in an event's postcondition).
+#[derive(Clone, Copy, PartialEq)]
+enum When {
+    Now,
+    Before,
+}
+
+struct Scope<'a> {
+    model: &'a Model,
+    class: Option<&'a Class>,
+    params: Vec<String>,
+    vars: Vec<String>,
+    when: When,
+    line: u32,
+}
+
+impl Scope<'_> {
+    fn refuse<A>(&self, what: impl Into<String>) -> Result<A, String> {
+        Err(format!("line {}: {}", self.line, what.into()))
+    }
+
+    fn attr(&self, name: &str) -> Result<&qed_model::ir::Attribute, String> {
+        self.class
+            .and_then(|c| c.attrs.iter().find(|a| a.name == name))
+            .ok_or_else(|| {
+                format!(
+                    "line {}: {} has no attribute {name}",
+                    self.line,
+                    self.class.map_or("the model", |c| c.name.as_str())
+                )
+            })
+    }
+
+    fn check_when(&self, pre: bool, name: &str) -> Result<(), String> {
+        match (self.when, pre) {
+            (When::Now, true) => {
+                self.refuse(format!("{name}@pre: values from before an event exist only in an event's postcondition"))
+            }
+            (When::Before, false) => self.refuse(format!(
+                "{name}: in an event's postcondition, conditions and new values read the values from before the event ({name}@pre)"
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// A list attribute, as `self.l` (with `@pre` as required).
+    fn list(&self, x: &X) -> Result<String, String> {
+        match x {
+            X::Prop(s, name, pre) if **s == X::SelfRef => {
+                self.check_when(*pre, name)?;
+                let a = self.attr(name)?;
+                if a.multiplicity.upper == Some(1) {
+                    return self.refuse(format!("{name} is a single value, not a list"));
+                }
+                Ok(a.id.clone())
+            }
+            X::Call(_, f, _, _) if f == "allInstances" => self.refuse(
+                "allInstances() is outside qed's conditions: a rule speaks of one object (lookups exist in transformations)",
+            ),
+            X::Collection(k, _) => self.refuse(format!(
+                "{k}{{…}}: collection literals are outside qed's conditions"
+            )),
+            _ => self.refuse("collection operations apply to a list attribute (self.name)"),
+        }
+    }
+
+    /// An argument of an operation: a value, or a whole list attribute.
+    fn arg(&self, x: &X) -> Result<Expr, String> {
+        match x {
+            X::Prop(s, name, pre) if **s == X::SelfRef => {
+                self.check_when(*pre, name)?;
+                Ok(Expr::AttrRef {
+                    attr: self.attr(name)?.id.clone(),
+                })
+            }
+            other => self.expr(other),
+        }
+    }
+
+    fn expr(&self, x: &X) -> Result<Expr, String> {
+        Ok(match x {
+            X::Int(n) => Expr::IntLit { value: *n },
+            X::Real(r) => Expr::DecimalLit { value: r.clone() },
+            X::Str(s) => Expr::StringLit { value: s.clone() },
+            X::Bool(b) => Expr::BoolLit { value: *b },
+            X::Undefined(w) => {
+                return self.refuse(format!(
+                    "{w}: qed's subset of OCL is two-valued (true or false); nothing is null or invalid"
+                ));
+            }
+            X::SelfRef => return self.refuse("self alone is not a value in qed"),
+            X::Name(n) => {
+                if self.vars.contains(n) || self.params.contains(n) {
+                    Expr::ParamRef { name: n.clone() }
+                } else if self
+                    .class
+                    .is_some_and(|c| c.attrs.iter().any(|a| &a.name == n))
+                {
+                    self.check_when(false, n)?;
+                    let a = self.attr(n)?;
+                    if a.multiplicity.upper != Some(1) {
+                        return self.refuse(format!(
+                            "{n} is a list: read it with ->size(), ->sum(), ->exists or ->forAll"
+                        ));
+                    }
+                    Expr::AttrRef { attr: a.id.clone() }
+                } else {
+                    return self.refuse(format!(
+                        "{n} is not an attribute, a parameter or a variable"
+                    ));
+                }
+            }
+            X::Path(p) if p.len() == 2 => {
+                let e = self
+                    .model
+                    .enums
+                    .iter()
+                    .find(|e| e.name == p[0])
+                    .ok_or_else(|| format!("line {}: no enumeration {}", self.line, p[0]))?;
+                let l =
+                    e.literals.iter().find(|l| l.name == p[1]).ok_or_else(|| {
+                        format!("line {}: {} has no value {}", self.line, p[0], p[1])
+                    })?;
+                Expr::EnumLit {
+                    literal: l.id.clone(),
+                }
+            }
+            X::Path(p) => return self.refuse(format!("{} is not a value of qed", p.join("::"))),
+            X::Prop(s, name, pre) if **s == X::SelfRef => {
+                self.check_when(*pre, name)?;
+                let a = self.attr(name)?;
+                if a.multiplicity.upper != Some(1) {
+                    return self.refuse(format!(
+                        "{name} is a list: read it with ->size(), ->sum(), ->exists or ->forAll"
+                    ));
+                }
+                Expr::AttrRef { attr: a.id.clone() }
+            }
+            X::Prop(_, name, _) => {
+                return self.refuse(format!(
+                    ".{name}: navigation beyond self's attributes is outside qed's subset (associations are not navigated in conditions)"
+                ));
+            }
+            X::Call(t, op, args, _) => match (op.as_str(), args.as_slice()) {
+                ("size", []) => Expr::Length {
+                    text: Box::new(self.expr(t)?),
+                },
+                ("indexOf", _) => {
+                    return self
+                        .refuse("indexOf is read only as t.indexOf(u) > 0, qed's \"contains\"");
+                }
+                ("oclIsUndefined" | "oclIsInvalid", _) => {
+                    return self.refuse(format!(
+                        "{op}: qed's subset of OCL is two-valued; nothing is undefined"
+                    ));
+                }
+                ("oclIsInState", _) => {
+                    return self.refuse(
+                        "oclIsInState is read only in an event's postcondition, in the shape qed exports",
+                    );
+                }
+                _ => return self.refuse(format!(".{op}() is outside qed's subset of OCL")),
+            },
+            X::Arrow(l, op, var, args) => match (op.as_str(), var, args.as_slice()) {
+                ("size", None, []) => Expr::Count {
+                    list: self.list(l)?,
+                },
+                ("sum", None, []) => Expr::Sum {
+                    list: self.list(l)?,
+                },
+                ("exists" | "forAll", Some(v), [body]) => {
+                    if self.params.contains(v)
+                        || self
+                            .class
+                            .is_some_and(|c| c.attrs.iter().any(|a| &a.name == v))
+                    {
+                        return self.refuse(format!(
+                            "the variable {v} has the name of an attribute or parameter"
+                        ));
+                    }
+                    let list = self.list(l)?;
+                    let mut inner = Scope {
+                        model: self.model,
+                        class: self.class,
+                        params: self.params.clone(),
+                        vars: self.vars.clone(),
+                        when: self.when,
+                        line: self.line,
+                    };
+                    inner.vars.push(v.clone());
+                    let body = Box::new(inner.expr(body)?);
+                    if op == "exists" {
+                        Expr::Exists {
+                            var: v.clone(),
+                            list,
+                            body,
+                        }
+                    } else {
+                        Expr::ForAll {
+                            var: v.clone(),
+                            list,
+                            body,
+                        }
+                    }
+                }
+                (
+                    "select" | "reject" | "collect" | "any" | "one" | "isUnique" | "sortedBy"
+                    | "closure" | "iterate",
+                    _,
+                    _,
+                ) => {
+                    return self.refuse(format!(
+                        "->{op} builds or searches collections: outside the conditions of qed (queries are planned, roadmap step 24)"
+                    ));
+                }
+                _ => return self.refuse(format!("->{op} is outside qed's subset of OCL")),
+            },
+            X::Bin(op, a, b) => {
+                if op == ">"
+                    && let (X::Call(t, f, args, _), X::Int(0)) = (&**a, &**b)
+                    && f == "indexOf"
+                    && args.len() == 1
+                {
+                    return Ok(Expr::Contains {
+                        text: Box::new(self.expr(t)?),
+                        part: Box::new(self.expr(&args[0])?),
+                    });
+                }
+                let o = match op.as_str() {
+                    "and" => BinaryOp::And,
+                    "or" => BinaryOp::Or,
+                    "implies" => {
+                        return Ok(Expr::Binary {
+                            op: BinaryOp::Or,
+                            lhs: Box::new(Expr::Unary {
+                                op: UnaryOp::Not,
+                                operand: Box::new(self.expr(a)?),
+                            }),
+                            rhs: Box::new(self.expr(b)?),
+                        });
+                    }
+                    "xor" => return self.refuse("xor: write it with and, or and not in qed"),
+                    "=" => BinaryOp::Eq,
+                    "<>" => BinaryOp::Ne,
+                    "<" => BinaryOp::Lt,
+                    "<=" => BinaryOp::Le,
+                    ">" => BinaryOp::Gt,
+                    ">=" => BinaryOp::Ge,
+                    "+" => BinaryOp::Add,
+                    "-" => BinaryOp::Sub,
+                    "*" => BinaryOp::Mul,
+                    "/" | "div" | "mod" => {
+                        return self.refuse(format!(
+                            "{op}: qed has no division, so that every expression is total"
+                        ));
+                    }
+                    other => return self.refuse(format!("{other} is outside qed's subset of OCL")),
+                };
+                Expr::Binary {
+                    op: o,
+                    lhs: Box::new(self.expr(a)?),
+                    rhs: Box::new(self.expr(b)?),
+                }
+            }
+            X::Not(a) => Expr::Unary {
+                op: UnaryOp::Not,
+                operand: Box::new(self.expr(a)?),
+            },
+            X::Neg(a) => match &**a {
+                X::Int(n) => Expr::IntLit { value: -n },
+                X::Real(r) => Expr::DecimalLit {
+                    value: format!("-{r}"),
+                },
+                other => Expr::Unary {
+                    op: UnaryOp::Neg,
+                    operand: Box::new(self.expr(other)?),
+                },
+            },
+            X::If(..) => {
+                return self.refuse(
+                    "if … then … else … endif: conditional values exist only as the cases of library operations",
+                );
+            }
+            X::Collection(k, _) => {
+                return self.refuse(format!(
+                    "{k}{{…}}: collection literals are outside qed's conditions"
+                ));
+            }
+            X::Apply(p, _) => {
+                return self.refuse(format!(
+                    "{}(…): operations are called by transitions' effects in qed, never in conditions",
+                    p.join("::")
+                ));
+            }
+        })
+    }
+}
+
+/// The conjuncts on the left spine of an `and` chain, in order.
+fn conjuncts(x: &X) -> Vec<&X> {
+    match x {
+        X::Bin(op, a, b) if op == "and" => {
+            let mut v = conjuncts(a);
+            v.push(b);
+            v
+        }
+        other => vec![other],
+    }
+}
+
+fn and_all(mut parts: Vec<Expr>) -> Option<Expr> {
+    let first = if parts.is_empty() {
+        return None;
+    } else {
+        parts.remove(0)
+    };
+    Some(parts.into_iter().fold(first, |acc, p| Expr::Binary {
+        op: BinaryOp::And,
+        lhs: Box::new(acc),
+        rhs: Box::new(p),
+    }))
+}
+
+/// `x >= a and x <= b` on `x`, as a range.
+fn bounds(x: &X, on: &X) -> Option<Range> {
+    let int = |v: &X| match v {
+        X::Int(n) => Some(*n),
+        X::Neg(b) => match &**b {
+            X::Int(n) => Some(-n),
+            _ => None,
+        },
+        _ => None,
+    };
+    match x {
+        X::Bin(op, a, b) if op == "and" => match (&**a, &**b) {
+            (X::Bin(o1, l1, r1), X::Bin(o2, l2, r2))
+                if o1 == ">=" && o2 == "<=" && **l1 == *on && **l2 == *on =>
+            {
+                Some(Range {
+                    min: int(r1)?,
+                    max: int(r2)?,
+                })
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn state_of(sm: &qed_model::ir::StateMachine, x: &X, pre: bool) -> Option<String> {
+    match x {
+        X::Call(s, op, args, p) if **s == X::SelfRef && op == "oclIsInState" && *p == pre => {
+            match args.as_slice() {
+                [X::Name(n)] => sm
+                    .states
+                    .iter()
+                    .find(|st| &st.name == n)
+                    .map(|st| st.id.clone()),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn param_type(m: &Model, ty: &str) -> Option<TypeRef> {
+    Some(match ty {
+        "Integer" => TypeRef::PrimTypeRef {
+            prim: PrimType::Int,
+        },
+        "Boolean" => TypeRef::PrimTypeRef {
+            prim: PrimType::Bool,
+        },
+        "Real" => TypeRef::PrimTypeRef {
+            prim: PrimType::Decimal,
+        },
+        "String" => TypeRef::PrimTypeRef {
+            prim: PrimType::String,
+        },
+        other => TypeRef::EnumTypeRef {
+            target: m.enums.iter().find(|e| e.name == other)?.id.clone(),
+        },
+    })
+}
+
+/// Import OCL constraints into a model: the patch that makes the model say
+/// what the constraints say.
+pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
+    let old = tuml::parse(model_text).map_err(|e| format!("the model: {e}"))?;
+    let constraints = syntax::parse(ocl)?;
+    let exported = syntax::parse(&export(&old)?)?;
+    let mut m = old.clone();
+    let mut notes = Vec::new();
+    // Events, in order of their constraints: class, event, constraints.
+    let mut events_seen: Vec<(String, String, Vec<&Constraint>)> = Vec::new();
+    for c in &constraints {
+        let line = c.line;
+        let refuse = |what: String| Err(format!("line {line}: {what}"));
+        // An operation has a result; an event has none.
+        let is_operation = c.context.params.is_some() && c.context.ty.is_some();
+        if is_operation {
+            // An operation of the model: its contract must be the model's.
+            let same = exported.iter().any(|e| {
+                e.context == c.context && e.kind == c.kind && e.name == c.name && e.expr == c.expr
+            });
+            if !same {
+                return refuse(format!(
+                    "the contract of the operation {} differs from the model's; operation contracts are changed in qed",
+                    c.context.feature.as_deref().unwrap_or("?")
+                ));
+            }
+            continue;
+        }
+        let Some(ci) = m.classes.iter().position(|k| k.name == c.context.class) else {
+            return refuse(format!("the model has no class {}", c.context.class));
+        };
+        match (c.kind.as_str(), &c.context.feature, &c.context.params) {
+            ("inv", None, None) => {
+                let name = c.name.clone().ok_or_else(|| {
+                    format!("line {line}: an invariant needs a name, which becomes the rule's")
+                })?;
+                let class = &old.classes[ci];
+                if let Some(a) = name
+                    .strip_suffix("Range")
+                    .and_then(|n| class.attrs.iter().find(|a| a.name == n))
+                {
+                    if a.multiplicity.upper == Some(1)
+                        && let Some(r) = bounds(
+                            &c.expr,
+                            &X::Prop(Box::new(X::SelfRef), a.name.clone(), false),
+                        )
+                    {
+                        let ai = class
+                            .attrs
+                            .iter()
+                            .position(|x| x.id == a.id)
+                            .expect("found");
+                        m.classes[ci].attrs[ai].range = Some(r);
+                        continue;
+                    }
+                    let same = exported
+                        .iter()
+                        .any(|e| e.context == c.context && e.name == c.name && e.expr == c.expr);
+                    if !same {
+                        return refuse(format!(
+                            "{name}: the bounds of the list {} differ from the model's; change them in qed",
+                            words(&a.name)
+                        ));
+                    }
+                    continue;
+                }
+                let rule = name.clone();
+                if !words(&rule).split(' ').all(tuml::names::is_valid_word) {
+                    return refuse(format!(
+                        "{name}: a rule's name is lower-case words in camelCase (neverMoreThanProgrammed)"
+                    ));
+                }
+                let scope = Scope {
+                    model: &old,
+                    class: Some(class),
+                    params: Vec::new(),
+                    vars: Vec::new(),
+                    when: When::Now,
+                    line,
+                };
+                let expr = scope.expr(&c.expr)?;
+                let invs = &mut m.classes[ci].invariants;
+                match invs.iter_mut().find(|i| i.name == rule) {
+                    Some(i) => i.expr = expr,
+                    None => invs.push(Invariant {
+                        id: format!("{}.{}", class.name, rule),
+                        name: rule,
+                        expr,
+                        description: None,
+                    }),
+                }
+            }
+            ("init", Some(attr), None) => {
+                let class = &old.classes[ci];
+                let ai = class
+                    .attrs
+                    .iter()
+                    .position(|a| &a.name == attr)
+                    .ok_or_else(|| {
+                        format!("line {line}: {} has no attribute {attr}", class.name)
+                    })?;
+                let scope = Scope {
+                    model: &old,
+                    class: None,
+                    params: Vec::new(),
+                    vars: Vec::new(),
+                    when: When::Now,
+                    line,
+                };
+                m.classes[ci].attrs[ai].initial = Some(scope.expr(&c.expr)?);
+            }
+            ("pre" | "post", Some(event), Some(_)) => {
+                match events_seen
+                    .iter_mut()
+                    .find(|(k, e, _)| *k == c.context.class && e == event)
+                {
+                    Some((_, _, cs)) => cs.push(c),
+                    None => events_seen.push((c.context.class.clone(), event.clone(), vec![c])),
+                }
+            }
+            (kind, _, _) => {
+                return refuse(format!(
+                    "\"{kind}\" in this context is outside what qed imports: invariants, initial values, and the preconditions and postcondition of an event"
+                ));
+            }
+        }
+    }
+    for (class_name, event, cs) in &events_seen {
+        import_event(&old, &mut m, class_name, event, cs)?;
+    }
+    for c in &old.classes {
+        for i in &c.invariants {
+            let name = rule_name(&i.name);
+            if !constraints
+                .iter()
+                .any(|k| k.context.class == c.name && k.name.as_deref() == Some(&name))
+            {
+                notes.push(format!(
+                    "the rule \"{}\" of {} is not in the OCL: kept",
+                    i.name, c.name
+                ));
+            }
+        }
+    }
+    let old_text = tuml::print(&old).map_err(|e| e.to_string())?;
+    let new_text = tuml::print(&m).map_err(|e| e.to_string())?;
+    // The new model must read back as written.
+    let reread =
+        tuml::parse(&new_text).map_err(|e| format!("the imported model does not read: {e}"))?;
+    let new_text = tuml::print(&reread).map_err(|e| e.to_string())?;
+    if new_text == old_text {
+        return Ok(Imported { patch: None, notes });
+    }
+    let patch = patch(&old, &old_text, &new_text)?;
+    Ok(Imported {
+        patch: Some(patch),
+        notes,
+    })
+}
+
+fn import_event(
+    old: &Model,
+    m: &mut Model,
+    class_name: &str,
+    event: &str,
+    cs: &[&Constraint],
+) -> Result<(), String> {
+    let ci = m
+        .classes
+        .iter()
+        .position(|k| k.name == class_name)
+        .expect("checked");
+    let class = &old.classes[ci];
+    let line = cs[0].line;
+    let sm = class
+        .statemachine
+        .as_ref()
+        .ok_or_else(|| format!("line {line}: {class_name} has no state machine, so no events"))?;
+    let decl = cs[0].context.params.clone().unwrap_or_default();
+    let old_ts: Vec<&Transition> = sm
+        .transitions
+        .iter()
+        .filter(|t| t.event.name == event)
+        .collect();
+    let mut params = Vec::new();
+    for (n, ty) in &decl {
+        let existing = old_ts
+            .first()
+            .and_then(|t| t.event.params.iter().find(|p| &p.name == n));
+        let mut p = match existing {
+            Some(p) => p.clone(),
+            None => Parameter {
+                name: n.clone(),
+                r#type: param_type(old, ty)
+                    .ok_or_else(|| format!("line {line}: {ty} is not a type of qed"))?,
+                range: None,
+                length: None,
+                capacity: None,
+            },
+        };
+        p.range = None;
+        params.push(p);
+    }
+    let mut posts = Vec::new();
+    for c in cs {
+        match c.kind.as_str() {
+            "pre" => {
+                let Some(pi) = c
+                    .name
+                    .as_deref()
+                    .and_then(|n| n.strip_suffix("Range"))
+                    .and_then(|n| params.iter().position(|p| p.name == n))
+                else {
+                    return Err(format!(
+                        "line {}: an event's precondition is the range of a parameter (`pre doseRange: dose >= 1 and dose <= 100`)",
+                        c.line
+                    ));
+                };
+                let on = X::Name(params[pi].name.clone());
+                match bounds(&c.expr, &on) {
+                    Some(r) => params[pi].range = Some(r),
+                    None => {
+                        return Err(format!(
+                            "line {}: the range of {} is written `{n} >= MIN and {n} <= MAX`",
+                            c.line,
+                            params[pi].name,
+                            n = params[pi].name
+                        ));
+                    }
+                }
+            }
+            _ => posts.push(*c),
+        }
+    }
+    let [post] = posts.as_slice() else {
+        return Err(format!(
+            "line {line}: the event {event} needs exactly one postcondition, the chain of its transitions"
+        ));
+    };
+    let scope = Scope {
+        model: old,
+        class: Some(class),
+        params: params.iter().map(|p| p.name.clone()).collect(),
+        vars: Vec::new(),
+        when: When::Before,
+        line: post.line,
+    };
+    let mut branches = Vec::new();
+    let mut x = &post.expr;
+    while let X::If(c, t, e) = x {
+        branches.push((&**c, &**t));
+        x = e;
+    }
+    if branches.is_empty() {
+        return scope.refuse(format!(
+            "the postcondition of {event} is the chain `if … then … else … endif` of its transitions"
+        ));
+    }
+    // The final else: nothing changes.
+    for part in conjuncts(x) {
+        let frame = match part {
+            X::Bin(op, a, b) if op == "=" => {
+                matches!((&**a, &**b), (X::Prop(s1, n1, false), X::Prop(s2, n2, true)) if **s1 == X::SelfRef && **s2 == X::SelfRef && n1 == n2)
+            }
+            X::Bin(op, a, b) if op == "implies" => {
+                state_of(sm, a, true).is_some() && state_of(sm, a, true) == state_of(sm, b, false)
+            }
+            _ => false,
+        };
+        if !frame {
+            return scope.refuse(
+                "the last else of an event's postcondition leaves the object unchanged (self.x = self.x@pre, and the state)",
+            );
+        }
+    }
+    let mut new_ts = Vec::new();
+    for (k, (cond, then)) in branches.into_iter().enumerate() {
+        let parts = conjuncts(cond);
+        let source = state_of(sm, parts[0], true).ok_or_else(|| {
+            format!(
+                "line {}: each condition of {event} starts with self.oclIsInState(STATE)@pre",
+                post.line
+            )
+        })?;
+        let guard = and_all(
+            parts[1..]
+                .iter()
+                .map(|p| scope.expr(p))
+                .collect::<Result<_, _>>()?,
+        );
+        let mut target = None;
+        let (mut effect, mut updates, mut calls) = (Vec::new(), Vec::new(), Vec::new());
+        for part in conjuncts(then) {
+            if let Some(t) = state_of(sm, part, false) {
+                if target.replace(t).is_some() {
+                    return scope.refuse("a branch names its new state once");
+                }
+                continue;
+            }
+            let X::Bin(op, lhs, rhs) = part else {
+                return scope.refuse(
+                    "a branch states the new state and the attributes' new values (self.x = …)",
+                );
+            };
+            let (X::Prop(s, name, false), true) = (&**lhs, op == "=") else {
+                return scope.refuse(
+                    "a branch states the new state and the attributes' new values (self.x = …)",
+                );
+            };
+            if **s != X::SelfRef {
+                return scope.refuse("a branch sets the attributes of self");
+            }
+            let a = scope.attr(name)?;
+            if matches!(&**rhs, X::Prop(s2, n2, true) if **s2 == X::SelfRef && n2 == name) {
+                continue; // unchanged
+            }
+            let list = a.multiplicity.upper != Some(1);
+            match &**rhs {
+                X::Collection(k, items) if list && k == "Sequence" && items.is_empty() => {
+                    updates.push(ListUpdate {
+                        target: a.id.clone(),
+                        op: ListOp::Clear,
+                        value: None,
+                    });
+                }
+                X::Arrow(l, f, None, args) if list && f == "append" && args.len() == 1 => {
+                    if scope.list(l)? != a.id {
+                        return scope.refuse(format!("{name} is appended to itself only"));
+                    }
+                    updates.push(ListUpdate {
+                        target: a.id.clone(),
+                        op: ListOp::Append,
+                        value: Some(scope.expr(&args[0])?),
+                    });
+                }
+                X::Apply(path, args) => {
+                    let op_name = path.last().expect("a path has a name");
+                    if path.len() == 2 && path[0] != old.name {
+                        return scope.refuse(format!("{} is not this model's", path.join("::")));
+                    }
+                    let o = old
+                        .operations
+                        .iter()
+                        .find(|o| &o.name == op_name)
+                        .ok_or_else(|| format!("line {}: no operation {op_name}", post.line))?;
+                    calls.push(Call {
+                        target: a.id.clone(),
+                        operation: o.id.clone(),
+                        args: args
+                            .iter()
+                            .map(|x| scope.arg(x))
+                            .collect::<Result<_, _>>()?,
+                        refuse: o.refuses,
+                    });
+                }
+                other if !list => effect.push(Assignment {
+                    target: a.id.clone(),
+                    value: scope.expr(other)?,
+                }),
+                _ => {
+                    return scope.refuse(format!(
+                        "{name} is a list: it is cleared (Sequence{{}}) or appended to (self.{name}@pre->append(v))"
+                    ));
+                }
+            }
+        }
+        let target = target.ok_or_else(|| {
+            format!(
+                "line {}: branch {} of {event} names no new state (self.oclIsInState(STATE))",
+                post.line,
+                k + 1
+            )
+        })?;
+        // The transition this one replaces: its description, and the order
+        // of its effects (OCL's conjunction has none; all effects read the
+        // values from before the event, so the order does not change them).
+        let replaced = old_ts
+            .iter()
+            .filter(|t| t.source == source && t.target == target)
+            .nth(
+                new_ts
+                    .iter()
+                    .filter(|t: &&Transition| t.source == source && t.target == target)
+                    .count(),
+            );
+        let description = replaced.and_then(|t| t.description.clone());
+        if let Some(r) = replaced {
+            let place = |id: &str, ids: Vec<&String>| {
+                ids.iter().position(|x| *x == id).unwrap_or(usize::MAX)
+            };
+            effect.sort_by_key(|x| place(&x.target, r.effect.iter().map(|y| &y.target).collect()));
+            updates
+                .sort_by_key(|x| place(&x.target, r.updates.iter().map(|y| &y.target).collect()));
+            calls.sort_by_key(|x| place(&x.target, r.calls.iter().map(|y| &y.target).collect()));
+        }
+        new_ts.push(Transition {
+            id: format!("{}[{}->{} on {event}]", sm.id, source, target),
+            source,
+            target,
+            event: Event {
+                name: event.to_string(),
+                params: params.clone(),
+            },
+            guard,
+            effect,
+            description,
+            updates,
+            calls,
+        });
+    }
+    let sm = m.classes[ci].statemachine.as_mut().expect("checked");
+    let slots: Vec<usize> = (0..sm.transitions.len())
+        .filter(|&k| sm.transitions[k].event.name == event)
+        .collect();
+    if slots.len() == new_ts.len() {
+        // As many transitions as before: each keeps its place.
+        for (k, t) in slots.into_iter().zip(new_ts) {
+            sm.transitions[k] = t;
+        }
+    } else {
+        let at = slots.first().copied().unwrap_or(sm.transitions.len());
+        sm.transitions.retain(|t| t.event.name != event);
+        for (k, t) in new_ts.into_iter().enumerate() {
+            sm.transitions.insert(at + k, t);
+        }
+    }
+    Ok(())
+}
+
+/// The top-level blocks of a canonical model text.
+fn blocks(text: &str) -> Vec<String> {
+    text.split("\n\n")
+        .map(|b| b.trim_matches('\n').to_string())
+        .filter(|b| !b.is_empty())
+        .collect()
+}
+
+/// The key of a declaration block: its first line, up to the colon.
+fn key(block: &str) -> String {
+    let first = block.lines().next().unwrap_or_default();
+    first.split(':').next().unwrap_or(first).to_string()
+}
+
+/// A patch from one canonical model text to another: changed declarations
+/// replaced, new ones added. Checked: applying it gives the new text.
+fn patch(old: &Model, old_text: &str, new_text: &str) -> Result<String, String> {
+    let (a, b) = (blocks(old_text), blocks(new_text));
+    let mut replace = Vec::new();
+    let mut add = Vec::new();
+    for block in b.iter().skip(1) {
+        match a.iter().skip(1).find(|x| key(x) == key(block)) {
+            Some(x) if x == block => {}
+            Some(_) => replace.push(block),
+            None => add.push(block),
+        }
+    }
+    let indent = |bs: &[&String]| {
+        let mut s = String::new();
+        for (i, block) in bs.iter().enumerate() {
+            if i > 0 {
+                s.push('\n');
+            }
+            for line in block.lines() {
+                s.push_str("  ");
+                s.push_str(line);
+                s.push('\n');
+            }
+        }
+        s
+    };
+    let mut p = format!("Patch for {}, version {}.\n", old.name, old.version);
+    if !replace.is_empty() {
+        p.push_str(&format!("\nReplace:\n{}", indent(&replace)));
+    }
+    if !add.is_empty() {
+        p.push_str(&format!("\nAdd:\n{}", indent(&add)));
+    }
+    let applied = tuml::apply(old_text, &p)
+        .map_err(|e| format!("the imported patch does not apply: {e}\n{p}"))?;
+    let applied = tuml::print(&applied).map_err(|e| e.to_string())?;
+    if applied != new_text {
+        return Err(format!(
+            "the imported patch does not give the imported model:\n{p}"
+        ));
+    }
+    Ok(p)
+}
