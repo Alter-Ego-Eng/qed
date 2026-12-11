@@ -6,7 +6,7 @@
 //! instead of guessing a number, and a person sees the answer.
 
 use qed_model::ir::{
-    Attribute, BinaryOp, Class, Diagnostic, Expr, Model, Parameter, Range, Severity,
+    Attribute, BinaryOp, Class, Diagnostic, Expr, ListOp, Model, Parameter, Range, Severity,
 };
 use qed_model::tuml::names::{last_segment, words};
 
@@ -53,12 +53,87 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
         if d.rule != "P.Unproved" {
             continue;
         }
-        if let Some((_, rule)) = others.iter().find(|(e, _)| *e == d.element) {
+        // The condition the postcondition needs, when it can be computed,
+        // is the fix whatever else is wrong here.
+        if let Some(h) = unproved(model, &d.element) {
+            d.hint = Some(h);
+        } else if let Some((_, rule)) = others.iter().find(|(e, _)| *e == d.element) {
             d.hint = Some(format!(
                 "this follows from the {rule} problem of the same transition: fix that one first; change nothing here"
             ));
         }
     }
+}
+
+/// `P.Unproved`: the parts of the postcondition that compare one value with
+/// a number, read before the event, as the condition to add. The number of
+/// a list the transition adds to is one less before it; an attribute the
+/// transition does not set, or a value from before the event, reads the
+/// same. Parts that the condition already implies are left out.
+fn unproved(model: &Model, element: &str) -> Option<String> {
+    let t = model
+        .classes
+        .iter()
+        .filter_map(|c| c.statemachine.as_ref())
+        .flat_map(|sm| &sm.transitions)
+        .find(|t| t.id == element)?;
+    let own = t.guard.as_ref().map(conjuncts).unwrap_or_default();
+    let before = |x: &Expr| -> Option<(Expr, i64)> {
+        match x {
+            Expr::Count { list } => {
+                let changes: Vec<_> = t.updates.iter().filter(|u| u.target == *list).collect();
+                match changes.as_slice() {
+                    [] => Some((x.clone(), 0)),
+                    [u] if u.op == ListOp::Append => Some((x.clone(), 1)),
+                    _ => None,
+                }
+            }
+            Expr::AttrRef { attr } => (!t.effect.iter().any(|a| a.target == *attr)
+                && !t.calls.iter().any(|c| c.target == *attr))
+            .then(|| (x.clone(), 0)),
+            Expr::Before { attr } => Some((Expr::AttrRef { attr: attr.clone() }, 0)),
+            _ => None,
+        }
+    };
+    let implied = |c: &Expr| {
+        own.contains(&c) || opposite(c).is_some_and(|n| own.iter().any(|o| excludes(&n, o)))
+    };
+    let mut parts = Vec::new();
+    for part in conjuncts(t.afterwards.as_ref()?) {
+        let Some((x, op, k)) = compared(part) else {
+            continue;
+        };
+        let Some((x, shift)) = before(x) else {
+            continue;
+        };
+        let c = Expr::Binary {
+            op,
+            lhs: Box::new(x),
+            rhs: Box::new(Expr::IntLit { value: k - shift }),
+        };
+        if implied(&c) {
+            continue;
+        }
+        let needed = qed_model::tuml::condition_text(&c).ok()?;
+        // A part of the condition that excludes what the postcondition
+        // needs: one of the two is wrong, and adding would make the
+        // transition never happen.
+        if let Some(o) = own.iter().find(|o| excludes(&c, o)) {
+            let o = qed_model::tuml::condition_text(o).ok()?;
+            return Some(format!(
+                "the postcondition needs \"{needed}\" before the event, but the condition says \"{o}\": one of them is wrong (a comparison reversed, a bound moved); correct it"
+            ));
+        }
+        parts.push(needed);
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let all = parts.join(" and ");
+    Some(match &t.guard {
+        None => format!("add the condition \"if {all}\" before \", then\""),
+        Some(_) => format!("add \"and {all}\" to its condition (in parentheses if it uses \"or\")"),
+    })
 }
 
 /// The first `from A to B` in a message with A above B, as written.
@@ -653,6 +728,31 @@ mod tests {
         assert_eq!(
             hint("Tank.Use[Open->Open on put]", "R.EffectRange"),
             "add the condition \"if the value is at most 100\" before \", then\""
+        );
+    }
+
+    #[test]
+    fn unproved_postconditions_get_the_condition_they_need() {
+        const W: &str = "Model Window, version 1.\n\nA Window has:\n  - samples: list of at most 4 integer from 0 to 100\n\nState machine Filling for a Window:\n  - states: Open (initial)\n  - on add with value (integer from 0 to 100), Open becomes Open if the number of the samples is less than 4, then add the value to the samples, afterwards the number of the samples is at most 3\n  - on put with value (integer from 0 to 100), Open becomes Open if the number of the samples is at least 3, then add the value to the samples, afterwards the number of the samples is at most 3\n";
+        let m = tuml::parse(W).unwrap();
+        let mut d = [
+            diag("Window.Filling[Open->Open on add]", "P.Unproved", ""),
+            diag("Window.Filling[Open->Open on put]", "P.Unproved", ""),
+        ];
+        concrete(&m, &mut d);
+        // One value is added: the number before the event is one less.
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "add \"and the number of the samples is at most 2\" to its condition (in parentheses if it uses \"or\")"
+            )
+        );
+        // What it needs contradicts the condition: say which part.
+        assert_eq!(
+            d[1].hint.as_deref(),
+            Some(
+                "the postcondition needs \"the number of the samples is at most 2\" before the event, but the condition says \"the number of the samples is at least 3\": one of them is wrong (a comparison reversed, a bound moved); correct it"
+            )
         );
     }
 

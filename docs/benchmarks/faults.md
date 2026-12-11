@@ -42,9 +42,9 @@ and 5 faults: 160 samples per fault count.
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 100% | 0 | 99% | 99% | 0% | 1.00 | 1.00 | 0.01 |
-| 2 | 100% | 0 | 100% | 100% | 0% | 2.00 | 1.00 | 0.00 |
-| 3 | 100% | 0 | 99% | 100% | 0% | 3.00 | 1.00 | 0.01 |
-| 5 | 99% | 0 | 98% | 99% | 0% | 5.00 | 1.05 | 0.03 |
+| 2 | 99% | 0 | 100% | 100% | 0% | 2.00 | 1.01 | 0.00 |
+| 3 | 100% | 0 | 99% | 100% | 0% | 3.00 | 1.01 | 0.01 |
+| 5 | 99% | 0 | 99% | 100% | 0% | 5.00 | 1.04 | 0.01 |
 
 By kind, for single faults, `qed fix` restores attributes, enumeration
 values, types (91% before) and operations, and dropped keywords (53%
@@ -74,8 +74,8 @@ the one strictly nearest, counting two swapped letters as one edit, is
 applied, and none when two are as near.
 
 **Reading.** With five faults, a repairer that sees only the first problem
-needs five rounds. With every problem at once it needs 1.05, and after
-`qed fix` 0.03 (it was 1.44 and 1.02 before the two changes above). Two changes made the difference:
+needs five rounds. With every problem at once it needs 1.04, and after
+`qed fix` 0.01 (it was 1.44 and 1.02 before the two changes above). Two changes made the difference:
 
 - **Per-item recovery:** the parser recovers per transition and per
   attribute, not only per declaration.
@@ -164,8 +164,8 @@ gate` injects five such faults at every site:
 
 | Fault | Sites | Rejected by the gate | Hints concrete | Repaired as written | Passing the gate | Warned | Hazard says what changed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 73% | 2 of 8 | 6 | 4 | 6 of 6 |
-| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 3 | 100% | 1 of 3 | 9 | 5 | 9 of 9 |
+| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 67% | 2 of 8 | 6 | 4 | 6 of 6 |
+| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 4 | 100% | 2 of 4 | 8 | 4 | 8 of 8 |
 | transition to another state of its machine | 30 | 12 | 71% | 3 of 12 | 18 | 0 | 18 of 18 |
 | `otherwise` case removed | 2 | 2 | 0% | 0 of 2 | 0 | | |
 | transition removed | 30 | 10 | 71% | 0 of 10 | 20 | 4 | 20 of 20 |
@@ -221,3 +221,20 @@ The gate benchmark gained a site, a query parameter's range written
 backwards: the gate did not check query parameters' ranges, so it passed
 silently (with a hazard on the review page). The gate now checks them as it
 checks an event's (`R.RangeEmpty`), and the site is repaired in one round.
+
+**2026-12-11, postconditions over changed lists (step 23b).** The sampler
+states the size of its window after each event (`afterwards the number of
+the readings is at most 7`), so the samples changed. The postconditions
+catch a fault that passed before: the bound of `is less than 7` moved to 8
+now leaves the postcondition unproved (`P.Unproved`), and is repaired in
+one round. At first they also cost repairs: with a condition removed, the
+range hints as written give `if the number of the readings is less than 8`,
+which the postcondition refuses, and its hint was generic. `P.Unproved` now
+gets the condition the postcondition needs before the event (the number of
+a list one value is added to is one less), so every removed condition is
+repaired in one round again. When what it needs contradicts the condition
+(`is at least 7` for `is less than 7`, a comparison reversed), the hint
+names both parts and says one is wrong: that cannot be applied as written,
+so concrete hints for reversed comparisons went from 73% to 67%, and the
+one reversed comparison that was "repaired" with a warning left before is
+now an error that says what is wrong.

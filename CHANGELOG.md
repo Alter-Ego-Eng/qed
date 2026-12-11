@@ -42,6 +42,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   value; after `clear the L`, both are 0. The gate proves them
   (`Qed.Post.wp_sound`, now an implication from after to before). The
   sampler states the size of its window after each event.
+- `P.Unproved` gets a concrete hint: the condition the postcondition needs
+  before the event (`add "and the number of the samples is at most 2"`), or
+  the part of the condition that contradicts it. The gate-fault benchmark
+  repairs every removed condition of the sampler in one round again, and
+  catches and repairs a moved bound that passed before.
 - WebAssembly components export the queries of a class's lists as methods
   of its resource (`high-readings: func(floor: s32) -> result<list<u16>,
   refusal>`); the wasmtime host checks the sampler's.
