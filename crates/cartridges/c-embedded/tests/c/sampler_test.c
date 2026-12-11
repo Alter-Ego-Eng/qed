@@ -108,6 +108,24 @@ int main(void)
         CHECK(!sampler_rules_hold(&s));
     }
 
+    /* The high readings: those above the floor, in their order. */
+    {
+        const int32_t values[8] = {10, 900, 30, 850, 50, 60, 70, 1000};
+        uint16_t found[8] = {0U};
+        uint8_t count = 99U;
+        fill(&s, values);
+        CHECK(sampler_high_readings(&s, 800, found, &count) == SAMPLER_OK);
+        CHECK(count == 3U && found[0] == 900U && found[1] == 850U && found[2] == 1000U);
+        CHECK(sampler_high_readings(&s, 1000, found, &count) == SAMPLER_OK && count == 0U);
+        CHECK(sampler_high_readings(&s, 0, found, &count) == SAMPLER_OK && count == 8U);
+        /* The floor is a precondition; pointers must not be NULL. */
+        CHECK(sampler_high_readings(&s, 1001, found, &count) == SAMPLER_OUT_OF_RANGE);
+        CHECK(sampler_high_readings(&s, -1, found, &count) == SAMPLER_OUT_OF_RANGE);
+        CHECK(sampler_high_readings(NULL, 800, found, &count) == SAMPLER_INVALID_ARGUMENT);
+        CHECK(sampler_high_readings(&s, 800, NULL, &count) == SAMPLER_INVALID_ARGUMENT);
+        CHECK(sampler_high_readings(&s, 800, found, NULL) == SAMPLER_INVALID_ARGUMENT);
+    }
+
     if (failures == 0) {
         (void)printf("sampler: all checks passed\n");
     }

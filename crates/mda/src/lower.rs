@@ -589,6 +589,39 @@ fn api(ctx: &Ctx<'_>) -> Result<Api> {
                 ops.push(op);
             }
         }
+        // Queries: a finder answers on the collection, a query of a list on
+        // one object; both read, so both are GET.
+        for q in &ctx.model.queries {
+            let at = if q.selects.as_deref() == Some(c.id.as_str()) {
+                &collection
+            } else if q.context.as_deref() == Some(c.id.as_str()) {
+                &item
+            } else {
+                continue;
+            };
+            let name = snake(&q.name);
+            let mut op = operation(
+                format!("{table}.query.{name}"),
+                OperationKind::Query,
+                HttpMethod::Get,
+                format!("{at}/queries/{}", name.replace('_', "-")),
+            );
+            op.resource = Some(table.clone());
+            op.source = Some(q.id.clone());
+            ops.push(op);
+        }
+    }
+    for q in &ctx.model.queries {
+        let class = q.selects.as_ref().or(q.context.as_ref());
+        if !ops.iter().any(|o| o.source.as_ref() == Some(&q.id)) {
+            return fail(
+                &q.id,
+                format!(
+                    "{} is not stored in a table of its own (an abstract class): query a concrete class",
+                    class.map_or("its class", |c| c.as_str())
+                ),
+            );
+        }
     }
     let mut paths: BTreeMap<(String, String), &str> = BTreeMap::new();
     for op in &ops {

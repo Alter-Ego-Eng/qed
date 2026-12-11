@@ -163,4 +163,11 @@ fn unsafe_models_are_refused_with_the_element() {
     ));
     assert_eq!(e, "Box.Life[On->On on add]");
     assert!(r.contains("parameter n needs a range"), "{r}");
+
+    // A finder selects stored objects: a fixed-size target has none.
+    let (e, r) = refused(&format!(
+        "{head}  - count: integer from 0 to 9, initially 0\n\nQuery full boxes:\n  each Box such that the count is equal to 9.\n"
+    ));
+    assert_eq!(e, "query.fullBoxes");
+    assert!(r.contains("query a list of a class instead"), "{r}");
 }

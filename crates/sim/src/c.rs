@@ -46,6 +46,19 @@ pub fn driver(sim: &Sim<'_>, prefix: &str, header: &str) -> Result<String, Strin
             let _ = writeln!(s, "    printf(\" %ld\", (long)o->{f});");
         }
     }
+    // Each query, with each of its arguments: what it gives. The casts
+    // drop the `const` of `o` from the types of the results.
+    for (q, list, calls) in sim.queries() {
+        let f = snake(&q);
+        let l = snake(&list);
+        for args in calls {
+            let args: String = args.iter().map(|a| format!(", (int32_t){a}")).collect();
+            let _ = writeln!(
+                s,
+                "    {{\n        __typeof__((__typeof__(o->{l}[0]))0) found[sizeof o->{l} / sizeof o->{l}[0]];\n        __typeof__((__typeof__(o->{l}_count))0) n = 0;\n        {prefix}_status_t q = {prefix}_{f}(o{args}, found, &n);\n        if (q == {status}OK) {{\n            printf(\" q[%u\", (unsigned)n);\n            for (unsigned i = 0; i < (unsigned)n; i++) printf(\" %ld\", (long)found[i]);\n            printf(\"]\");\n        }} else if (q == {status}OUT_OF_RANGE) {{\n            printf(\" qout_of_range\");\n        }} else {{\n            printf(\" q?\");\n        }}\n    }}"
+            );
+        }
+    }
     s.push_str("    printf(\"\\n\");\n}\n\n");
     // The integrator's functions return the test's results, in order.
     for op in sim.externals() {

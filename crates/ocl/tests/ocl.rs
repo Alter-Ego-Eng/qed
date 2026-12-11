@@ -158,5 +158,29 @@ fn operation_contracts_are_read_not_changed() {
         .expect("an operation with a result range");
     let edited = ocl.replacen(first, &format!("{first} and result <> 7"), 1);
     let e = qed_ocl::import(&text, &edited).unwrap_err();
-    assert!(e.contains("operation contracts are changed in qed"), "{e}");
+    assert!(
+        e.contains("operation contracts and queries are changed in qed"),
+        "{e}"
+    );
+}
+
+#[test]
+fn queries_are_operations_with_a_body() {
+    let text = fs::read_to_string(root().join("model/domain/shop.tuml")).unwrap();
+    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    assert!(
+        ocl.contains(
+            "context Shop::largeOrders(minimum : Real) : Sequence(Order)\npost body: result = Order.allInstances()->select(order | order.total >= minimum)"
+        ),
+        "{ocl}"
+    );
+    assert!(
+        ocl.contains("post body: result = Order.allInstances()->collect(order | order.currency)->asOrderedSet()"),
+        "{ocl}"
+    );
+    // Unchanged, they read back as nothing to change; changed, refused.
+    assert!(qed_ocl::import(&text, &ocl).unwrap().patch.is_none());
+    let edited = ocl.replace("order.total >= minimum", "order.total > minimum");
+    let e = qed_ocl::import(&text, &edited).unwrap_err();
+    assert!(e.contains("queries are changed in qed"), "{e}");
 }

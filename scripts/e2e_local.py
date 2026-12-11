@@ -131,6 +131,18 @@ check("a missing customer: 404", status == 404, body)
 status, orders = call("GET", "/api/orders")
 check("list the orders", status == 200 and len(orders) == 1, orders)
 
+# Queries of the model (step 24): SQL in the service, GET with parameters.
+status, found = call("GET", "/api/orders/queries/large-orders?minimum=10")
+check("query large orders: the order of 10.00 is at least 10", status == 200 and [x["id"] for x in found] == [oid], found)
+status, found = call("GET", "/api/orders/queries/large-orders?minimum=10.01")
+check("query large orders: none at least 10.01", status == 200 and found == [], found)
+status, found = call("GET", "/api/orders/queries/large-orders")
+check("query large orders without its parameter: 400", status == 400, found)
+status, found = call("GET", "/api/orders/queries/currencies-in-use")
+check("query currencies in use, each once", status == 200 and found == ["EUR"], found)
+status, found = call("GET", "/api/orders/queries/currencies-in-use", token="wrong")
+check("queries need authentication: 401", status == 401, found)
+
 if failures:
     print(f"{len(failures)} checks failed")
     sys.exit(1)

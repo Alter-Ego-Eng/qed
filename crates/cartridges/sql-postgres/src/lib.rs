@@ -160,3 +160,142 @@ pub fn schema(p: &Platform) -> String {
     }
     s
 }
+
+/// What a condition's names are in SQL: a column of the selected table, a
+/// numbered parameter, the stored text of an enumeration literal. `None`
+/// when the name has no SQL counterpart.
+pub trait SqlScope {
+    fn column(&self, attr: &str) -> Option<String>;
+    fn param(&self, name: &str) -> Option<usize>;
+    fn literal(&self, id: &str) -> Option<String>;
+}
+
+/// A condition of a finder as a `WHERE` clause (step 24), fully
+/// parenthesised. Columns are `NOT NULL`, so SQL's third truth value never
+/// arises and the clause means what the condition means. Lists and
+/// quantifiers have no counterpart here: refused with the reason.
+pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String, String> {
+    use qed_model::ir::{BinaryOp as B, Expr as E, UnaryOp as U};
+    let text = |s: &str| format!("'{}'", s.replace('\'', "''"));
+    Ok(match e {
+        E::BoolLit { value } => if *value { "TRUE" } else { "FALSE" }.to_string(),
+        E::IntLit { value } => value.to_string(),
+        E::DecimalLit { value } => value.to_string(),
+        E::StringLit { value } => text(value),
+        E::EnumLit { literal } => text(
+            &scope
+                .literal(literal)
+                .ok_or_else(|| format!("{literal} is not stored"))?,
+        ),
+        E::AttrRef { attr } => scope
+            .column(attr)
+            .ok_or_else(|| format!("{attr} is not a stored value of the selected class"))?,
+        E::ParamRef { name } => format!(
+            "${}",
+            scope
+                .param(name)
+                .ok_or_else(|| format!("{name} is not a parameter"))?
+        ),
+        E::Unary { op, operand } => {
+            let x = condition(operand, scope)?;
+            match op {
+                U::Not => format!("(NOT {x})"),
+                U::Neg => format!("(-{x})"),
+            }
+        }
+        E::Binary { op, lhs, rhs } => {
+            let sym = match op {
+                B::Add => "+",
+                B::Sub => "-",
+                B::Mul => "*",
+                B::Eq => "=",
+                B::Ne => "<>",
+                B::Lt => "<",
+                B::Le => "<=",
+                B::Gt => ">",
+                B::Ge => ">=",
+                B::And => "AND",
+                B::Or => "OR",
+            };
+            format!(
+                "({} {sym} {})",
+                condition(lhs, scope)?,
+                condition(rhs, scope)?
+            )
+        }
+        E::Length { text } => format!("char_length({})", condition(text, scope)?),
+        E::Contains { text, part } => format!(
+            "(strpos({}, {}) > 0)",
+            condition(text, scope)?,
+            condition(part, scope)?
+        ),
+        E::Count { .. } | E::Sum { .. } | E::Exists { .. } | E::ForAll { .. } => {
+            return Err(
+                "a finder's condition reads single values: lists are not translated to SQL"
+                    .to_string(),
+            );
+        }
+        E::Before { .. } => return Err("a finder has no value from before".to_string()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qed_model::ir::{BinaryOp, Expr};
+
+    struct S;
+    impl SqlScope for S {
+        fn column(&self, attr: &str) -> Option<String> {
+            (attr == "Order.total").then(|| quote("total"))
+        }
+        fn param(&self, name: &str) -> Option<usize> {
+            (name == "minimum").then_some(1)
+        }
+        fn literal(&self, id: &str) -> Option<String> {
+            (id == "Currency.EUR").then(|| "EUR".to_string())
+        }
+    }
+
+    fn bin(op: BinaryOp, lhs: Expr, rhs: Expr) -> Expr {
+        Expr::Binary {
+            op,
+            lhs: Box::new(lhs),
+            rhs: Box::new(rhs),
+        }
+    }
+
+    #[test]
+    fn conditions_become_parenthesised_where_clauses() {
+        let total = Expr::AttrRef {
+            attr: "Order.total".into(),
+        };
+        let e = bin(
+            BinaryOp::And,
+            bin(
+                BinaryOp::Ge,
+                total.clone(),
+                Expr::ParamRef {
+                    name: "minimum".into(),
+                },
+            ),
+            bin(
+                BinaryOp::Ne,
+                Expr::StringLit {
+                    value: "it's".into(),
+                },
+                Expr::EnumLit {
+                    literal: "Currency.EUR".into(),
+                },
+            ),
+        );
+        assert_eq!(
+            condition(&e, &S).unwrap(),
+            "((\"total\" >= $1) AND ('it''s' <> 'EUR'))"
+        );
+        let e = Expr::Count {
+            list: "Order.items".into(),
+        };
+        assert!(condition(&e, &S).unwrap_err().contains("lists"));
+    }
+}

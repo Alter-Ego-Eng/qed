@@ -369,6 +369,60 @@
   "libraries": [],
   "name": "Shop",
   "operations": [],
+  "queries": [
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Order.total"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "ParamRef": {
+              "name": "minimum"
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": "The orders worth at least the minimum, for follow-up by sales.",
+      "distinct": false,
+      "element": null,
+      "id": "query.largeOrders",
+      "list": null,
+      "name": "largeOrders",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "minimum",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Decimal"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": "Order"
+    },
+    {
+      "condition": null,
+      "context": null,
+      "description": "The currencies customers have ordered in, each once.",
+      "distinct": true,
+      "element": null,
+      "id": "query.currenciesInUse",
+      "list": null,
+      "name": "currenciesInUse",
+      "params": [],
+      "projection": "Order.currency",
+      "selects": "Order"
+    }
+  ],
   "uses": [],
   "version": 1
 }

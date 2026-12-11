@@ -542,6 +542,66 @@ pub fn hazards(
                     }
                 }
             }
+            (ElementKind::Query, Kind::Removed) => put(
+                Category::Interface,
+                &e.id,
+                format!(
+                    "removes the query {}: whoever calls it no longer gets an answer",
+                    names::words(names::last_segment(&e.id))
+                ),
+            ),
+            (ElementKind::Query, Kind::Changed) => {
+                let q = |m: &'_ Model| m.queries.iter().find(|q| q.id == e.id).cloned();
+                let (Some(b), Some(a)) = (q(old), q(new)) else {
+                    continue;
+                };
+                let mut said = false;
+                for pa in &a.params {
+                    if let Some(pb) = b.params.iter().find(|p| p.name == pa.name)
+                        && let (Some(rb), Some(ra)) = (&pb.range, &pa.range)
+                        && rb != ra
+                    {
+                        put(
+                            Category::Interface,
+                            &e.id,
+                            format!(
+                                "the query {} accepts the {} from {} to {} instead of from {} to {}",
+                                names::words(names::last_segment(&e.id)),
+                                names::words(&pa.name),
+                                ra.min,
+                                ra.max,
+                                rb.min,
+                                rb.max
+                            ),
+                        );
+                        said = true;
+                    }
+                }
+                if let (Some(cb), Some(ca)) = (&b.condition, &a.condition)
+                    && cb != ca
+                    && let Some(how) = guard_change(cb, ca)
+                {
+                    put(
+                        Category::Behaviour,
+                        &e.id,
+                        format!(
+                            "the query {} answers differently: {how}",
+                            names::words(names::last_segment(&e.id))
+                        ),
+                    );
+                    said = true;
+                }
+                if !said {
+                    put(
+                        Category::Interface,
+                        &e.id,
+                        format!(
+                            "changes the query {}: whoever calls it gets other answers",
+                            names::words(names::last_segment(&e.id))
+                        ),
+                    );
+                }
+            }
             (ElementKind::Association | ElementKind::End, Kind::Removed | Kind::Changed) => put(
                 Category::Data,
                 &e.id,

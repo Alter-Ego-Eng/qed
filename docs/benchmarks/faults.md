@@ -42,9 +42,9 @@ and 5 faults: 160 samples per fault count.
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 100% | 0 | 99% | 99% | 0% | 1.00 | 1.00 | 0.01 |
-| 2 | 100% | 0 | 99% | 99% | 0% | 2.00 | 1.00 | 0.01 |
-| 3 | 99% | 0 | 98% | 99% | 0% | 3.00 | 1.02 | 0.02 |
-| 5 | 99% | 0 | 97% | 99% | 0% | 5.00 | 1.06 | 0.03 |
+| 2 | 100% | 0 | 100% | 100% | 0% | 2.00 | 1.00 | 0.00 |
+| 3 | 100% | 0 | 99% | 100% | 0% | 3.00 | 1.00 | 0.01 |
+| 5 | 99% | 0 | 98% | 99% | 0% | 5.00 | 1.05 | 0.03 |
 
 By kind, for single faults, `qed fix` restores attributes, enumeration
 values, types (91% before) and operations, and dropped keywords (53%
@@ -74,7 +74,7 @@ the one strictly nearest, counting two swapped letters as one edit, is
 applied, and none when two are as near.
 
 **Reading.** With five faults, a repairer that sees only the first problem
-needs five rounds. With every problem at once it needs 1.06, and after
+needs five rounds. With every problem at once it needs 1.05, and after
 `qed fix` 0.03 (it was 1.44 and 1.02 before the two changes above). Two changes made the difference:
 
 - **Per-item recovery:** the parser recovers per transition and per
@@ -121,10 +121,10 @@ happen (`SM.Exclusive`) is not a repair.
 
 | Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds | Hints concrete |
 | --- | --- | --- | --- | --- | --- |
-| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 22 | 100% | 0% | 1 | 100% |
+| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 23 | 100% | 0% | 1 | 100% |
 | initial value just above its range | 8 | 100% | 0% | 1 | 100% |
 | condition removed from a transition that adds or subtracts | 4 | 100% | 0% | 1 | 100% |
-| **all** | **34** | **34 (100%)** | **0** | **1** | |
+| **all** | **35** | **35 (100%)** | **0** | **1** | |
 
 `results/gate.json` also gives, per fault kind, the share **restored**
 (the repaired model is the original, text for text): 100% for ranges
@@ -207,3 +207,17 @@ true. A new object that breaks a rule is now an error (`R.InitialRule`), with
 the initial value that meets the rule as its hint; it caught 3 of the 8
 initial-value faults a second time, and all 8 are still repaired in one
 round.
+
+**2026-12-11, queries (step 24).** The shop and the sampler gained queries,
+so the samples changed. Faults in the new lines showed three gaps, now
+closed: a misspelled projection (`the distinct currenc of each Order`) had
+no fix; `each rOder` was read as an element name and failed at the end of
+the line; a missing `for` before `a Sampler` in a query's header was not
+offered. Faults in older lines, now sampled, showed a fourth: when two fixes
+repair a line (`set the level to oNrmal`: insert `the`, or `Normal`), the
+one after which the line's names also resolve is applied. With these, every
+figure is the same as before or better.
+The gate benchmark gained a site, a query parameter's range written
+backwards: the gate did not check query parameters' ranges, so it passed
+silently (with a hazard on the review page). The gate now checks them as it
+checks an event's (`R.RangeEmpty`), and the site is repaired in one round.

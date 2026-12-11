@@ -18,8 +18,8 @@ use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Case, Class,
     CodeElement, CodeKind, Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model,
-    Multiplicity, Operation, Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef,
-    UnaryOp,
+    Multiplicity, Operation, Parameter, PrimType, Query, Range, State, StateMachine, Transition,
+    TypeRef, UnaryOp,
 };
 
 /// The identifier of an element defined in code, from its symbol alone (so
@@ -89,6 +89,7 @@ impl Resolver {
             classes: Vec::new(),
             associations: Vec::new(),
             operations: Vec::new(),
+            queries: Vec::new(),
             uses: Vec::new(),
             libraries: Vec::new(),
             declared: Vec::new(),
@@ -249,6 +250,20 @@ impl Resolver {
             }
         }
         for decl in &doc.decls {
+            if let Decl::Query(q) = decl
+                && let Some(query) = r.query(&model, q)
+            {
+                if model.queries.iter().any(|o| o.id == query.id) {
+                    r.note(Error::at(
+                        q.name.pos,
+                        format!("query \"{}\" is already declared", q.name.words.join(" ")),
+                    ));
+                } else {
+                    model.queries.push(query);
+                }
+            }
+        }
+        for decl in &doc.decls {
             match decl {
                 Decl::Rule {
                     name,
@@ -361,6 +376,7 @@ impl Resolver {
                 Decl::Enum { .. }
                 | Decl::Class { .. }
                 | Decl::Operation { .. }
+                | Decl::Query(_)
                 | Decl::Code { .. } => {}
             }
         }
@@ -1053,6 +1069,142 @@ impl Resolver {
     /// `there is a VAR of the LIST such that BODY`, `for each VAR of the LIST,
     /// BODY`: the element is named in the body like a parameter, with the
     /// list's type, range and length.
+    /// A query: a finder (`each Order such that …`), its condition read on
+    /// each stored object of the class as a rule is; or the elements of a
+    /// list of a class (`for a Sampler: each reading of the readings such
+    /// that …`), the element read like a parameter.
+    fn query(&self, model: &Model, q: &syntax::QueryDecl) -> Option<Query> {
+        let name = self.ok(self.name(&q.name))?;
+        let id = format!("query.{name}");
+        let mut params: Vec<Parameter> = Vec::new();
+        for p in &q.params {
+            let x = self.ok(self.param(p))?;
+            if params.iter().any(|o| o.name == x.name) {
+                self.note(Error::at(p.name.pos, "parameter declared twice"));
+                return None;
+            }
+            params.push(x);
+        }
+        let mut query = Query {
+            id,
+            name,
+            context: None,
+            params,
+            element: None,
+            selects: None,
+            list: None,
+            condition: None,
+            projection: None,
+            distinct: q.distinct,
+            description: q.description.clone(),
+        };
+        let class;
+        let mut scope_params = query.params.clone();
+        match (&q.selects, &q.element, &q.list) {
+            (Some(c), _, _) => {
+                if let Some(ctx) = &q.context {
+                    self.note(Error::at(
+                        ctx.pos,
+                        "a finder (\"each Order\") selects stored objects: it is not for a class",
+                    ));
+                    return None;
+                }
+                class = self.ok(self.class_index(c))?;
+                query.selects = Some(c.text.clone());
+                if let Some(p) = &q.projection {
+                    let n = self.ok(self.name(p))?;
+                    match self.find_attr(model, Some(class), &n) {
+                        Some(a) if a.multiplicity.upper == Some(1) => {
+                            query.projection = Some(a.id.clone());
+                        }
+                        _ => {
+                            let single: Vec<String> = self
+                                .attr_names(model, Some(class), false)
+                                .into_iter()
+                                .filter(|w| !self.attr_names(model, Some(class), true).contains(w))
+                                .collect();
+                            self.note(
+                                self.missing_attr(
+                                    model,
+                                    Some(class),
+                                    &n,
+                                    Error::at(
+                                        p.pos,
+                                        format!(
+                                            "{} has no single-valued attribute \"{}\"",
+                                            c.text,
+                                            p.words.join(" ")
+                                        ),
+                                    )
+                                    .about(p.words.join(" "), single),
+                                ),
+                            );
+                            return None;
+                        }
+                    }
+                }
+            }
+            (None, Some(element), Some(list)) => {
+                let Some(ctx) = &q.context else {
+                    self.note(Error::at(
+                        list.pos,
+                        "a query of a list says whose list it reads: \"Query NAME for a CLASS\"",
+                    ));
+                    return None;
+                };
+                class = self.ok(self.class_index(ctx))?;
+                if let Some(p) = &q.projection {
+                    self.note(Error::at(
+                        p.pos,
+                        "the elements of a list are values: they have no attributes",
+                    ));
+                    return None;
+                }
+                query.context = Some(ctx.text.clone());
+                let scope = Scope {
+                    model,
+                    class: Some(class),
+                    params: &query.params,
+                    post: false,
+                };
+                let attr = self.ok(self.list_attr(&scope, list))?;
+                let v = self.ok(self.name(element))?;
+                if query.params.iter().any(|p| p.name == v)
+                    || self.find_attr(model, Some(class), &v).is_some()
+                {
+                    self.note(Error::at(
+                        element.pos,
+                        format!(
+                            "\"{}\" already names an attribute or parameter: give the element another name",
+                            element.words.join(" ")
+                        ),
+                    ));
+                    return None;
+                }
+                scope_params.push(Parameter {
+                    name: v.clone(),
+                    r#type: attr.r#type.clone(),
+                    range: attr.range.clone(),
+                    length: attr.length,
+                    capacity: None,
+                });
+                query.list = Some(attr.id.clone());
+                query.element = Some(v);
+            }
+            _ => return None,
+        }
+        if let Some(c) = &q.condition {
+            let scope = Scope {
+                model,
+                class: Some(class),
+                params: &scope_params,
+                post: false,
+            };
+            query.condition = Some(self.ok(self.expr(&scope, c))?);
+        }
+        Some(query)
+    }
+
     fn quantified(
         &self,
         scope: &Scope<'_>,

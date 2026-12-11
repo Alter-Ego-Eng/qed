@@ -73,6 +73,8 @@ pub fn outcome_word(o: Outcome) -> &'static str {
 pub struct Sim<'a> {
     model: &'a Model,
     class: BoundedClass<'a>,
+    /// The queries of the class's lists (step 24).
+    queries: Vec<bounded::BoundedQuery<'a>>,
 }
 
 /// Values in scope while evaluating: parameters and quantified elements.
@@ -83,10 +85,19 @@ impl<'a> Sim<'a> {
     /// targets see them.
     pub fn classes(model: &'a Model) -> Result<Vec<Sim<'a>>, String> {
         let classes = bounded::classes(model, targets::c()).map_err(|e| e.to_string())?;
+        let mut queries = bounded::queries(model, targets::c()).map_err(|e| e.to_string())?;
         Ok(classes
             .into_iter()
             .filter(|c| c.machine.is_some())
-            .map(|class| Sim { model, class })
+            .map(|class| {
+                let (mine, rest) = queries.drain(..).partition(|q| q.class == class.class.id);
+                queries = rest;
+                Sim {
+                    model,
+                    class,
+                    queries: mine,
+                }
+            })
             .collect())
     }
 
@@ -174,6 +185,10 @@ impl<'a> Sim<'a> {
             .invariants
             .iter()
             .for_each(|i| walk(&i.expr));
+        self.queries
+            .iter()
+            .filter_map(|q| q.query.condition.as_ref())
+            .for_each(&mut walk);
         out.sort_unstable();
         out.dedup();
         out
@@ -934,13 +949,79 @@ impl<'a> Sim<'a> {
         (d, self.state_index(&t.source) != obj.state)
     }
 
+    /// The queries of the class, in the order of their functions: name,
+    /// the list's attribute name, and the arguments each is called with
+    /// after every step (boundary values of its parameters).
+    pub fn queries(&self) -> Vec<(String, String, Vec<Vec<i64>>)> {
+        self.queries
+            .iter()
+            .map(|q| {
+                let list = self
+                    .class
+                    .values
+                    .iter()
+                    .find(|v| v.attr.id == q.list)
+                    .map_or(String::new(), |v| v.attr.name.clone());
+                let params: Vec<Vec<i64>> = q.kinds.iter().map(|k| self.candidates(k)).collect();
+                (q.query.name.clone(), list, combinations(&params, 16))
+            })
+            .collect()
+    }
+
+    /// What a query gives on an object: the elements of its list that meet
+    /// its condition, in their order, or the outcome that refuses it.
+    pub fn answer(&self, obj: &Object, query: usize, args: &[i64]) -> Result<Vec<Val>, Outcome> {
+        let q = &self.queries[query];
+        let mut scope: Scope = Vec::new();
+        for ((p, k), a) in q.query.params.iter().zip(&q.kinds).zip(args) {
+            if let Some(r) = bounded::range(k)
+                && !(r.min <= *a && *a <= r.max)
+            {
+                return Err(Outcome::OutOfRange);
+            }
+            scope.push((p.name.clone(), arg(k, *a)));
+        }
+        let i = self
+            .class
+            .values
+            .iter()
+            .position(|v| v.attr.id == q.list)
+            .expect("the query's list is a value of the class");
+        let Val::List(items) = &obj.values[i] else {
+            return Ok(Vec::new());
+        };
+        let element = q.query.element.clone().unwrap_or_default();
+        Ok(items
+            .iter()
+            .filter(|x| match &q.query.condition {
+                None => true,
+                Some(c) => {
+                    let mut sc = scope.clone();
+                    sc.push((element.clone(), (*x).clone()));
+                    self.eval(obj, &sc, c) == Some(Val::Bool(true))
+                }
+            })
+            .cloned()
+            .collect())
+    }
+
     /// The line a test driver prints after an event: the outcome, the
-    /// state's index, then every value (a list as `[count v1 v2 ...]`).
+    /// state's index, then every value (a list as `[count v1 v2 ...]`),
+    /// then what each query gives for each of its arguments.
     pub fn show(&self, outcome: Outcome, obj: &Object) -> String {
         let mut s = format!("{} {}", outcome_word(outcome), obj.state);
         for v in &obj.values {
             s.push(' ');
             s.push_str(&show_val(v));
+        }
+        for (k, (_, _, calls)) in self.queries().iter().enumerate() {
+            for args in calls {
+                s.push_str(" q");
+                match self.answer(obj, k, args) {
+                    Ok(items) => s.push_str(&show_val(&Val::List(items))),
+                    Err(o) => s.push_str(outcome_word(o)),
+                }
+            }
         }
         s
     }

@@ -245,6 +245,8 @@ struct Gen<'a> {
     complete: std::cell::Cell<bool>,
     /// What each event does (`model/transformations/procedures.tuml`).
     machines: Vec<Machine>,
+    /// The queries of the model (step 24).
+    queries: Vec<bounded::BoundedQuery<'a>>,
 }
 
 impl<'a> Gen<'a> {
@@ -259,6 +261,7 @@ impl<'a> Gen<'a> {
             scope: RefCell::new(Vec::new()),
             complete: std::cell::Cell::new(true),
             machines: procedure::procedures(model, targets::c())?.machines,
+            queries: bounded::queries(model, targets::c())?,
         };
         for b in bounded {
             let cg = g.class(b)?;
@@ -710,6 +713,186 @@ impl<'a> Gen<'a> {
             s.push_str(&self.event_doc(c.machine.unwrap(), e, self.procedure(c, e)?));
             s.push_str(&format!("{};\n", self.event_signature(c, e)));
         }
+        for q in self.queries.iter().filter(|q| q.class == c.class.id) {
+            s.push_str(&self.query_doc(c, q)?);
+            s.push_str(&format!("{};\n", self.query_signature(c, q)?));
+        }
+        Ok(s)
+    }
+
+    /// A query's C function: `const T *self`, its parameters, then the
+    /// array the values found are written to and their number.
+    fn query_signature(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let f = list_field(c, &bq.query.id, bq.list)?;
+        let (n, count_type) = f.capacity.expect("a list field");
+        let mut params = vec![format!("const {}_t *self", c.prefix)];
+        for p in &bq.query.params {
+            params.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
+        }
+        params.push(format!("{} found_values[{n}]", f.c_type));
+        params.push(format!("{count_type} *found_count"));
+        Ok(format!(
+            "{} {}_{}({})",
+            self.status_type(),
+            c.prefix,
+            c_ident(&snake(&bq.query.name)),
+            params.join(", ")
+        ))
+    }
+
+    fn query_doc(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let f = list_field(c, &q.id, bq.list)?;
+        let mut s = format!(
+            "\n/**\n * {}\n *\n * Model element `{}`: writes the {} that meet its condition to\n * `found_values`, in their order, and their number to `found_count`.\n",
+            q.description
+                .clone()
+                .unwrap_or_else(|| format!("The query `{}`.", tuml_words(&q.name)))
+                .replace('\n', "\n * "),
+            q.id,
+            tuml_words(&f.attr.name)
+        );
+        if !q.params.is_empty() {
+            s.push_str(" *\n");
+        }
+        for p in &q.params {
+            s.push_str(&format!(" * @param {}", self.param_ident(p)));
+            if let Some(r) = &p.range {
+                s.push_str(&format!(
+                    " from {} to {}",
+                    words_num(r.min),
+                    words_num(r.max)
+                ));
+            }
+            s.push('\n');
+        }
+        s.push_str(&format!(
+            " *\n * @retval {} the values are written\n",
+            self.status(Outcome::Ok)
+        ));
+        if q.params.iter().any(|p| p.range.is_some()) {
+            s.push_str(&format!(
+                " * @retval {} a parameter is outside its range\n",
+                self.status(Outcome::OutOfRange)
+            ));
+        }
+        s.push_str(&format!(
+            " * @retval {} a pointer is NULL\n */\n",
+            self.status(Outcome::InvalidArgument)
+        ));
+        Ok(s)
+    }
+
+    /// A query (step 24): the values of a list that meet a condition, in
+    /// their order, copied to the caller's array; the object is unchanged.
+    fn query(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let f = list_field(c, &q.id, bq.list)?;
+        let (n, count_type) = f.capacity.expect("a list field");
+        let var = q.element.clone().unwrap_or_default();
+        let mut local = c_ident(&snake(&var));
+        if LOCALS.contains(&local.as_str()) {
+            local.push_str("_value");
+        }
+        let (elem, elem_ty) = match &f.ty {
+            CTy::Int => (
+                format!("(int32_t)self->{}[position]", f.ident),
+                "int32_t".to_string(),
+            ),
+            other => (
+                format!("self->{}[position]", f.ident),
+                self.scalar_c_type(other),
+            ),
+        };
+        let condition = q.condition.as_ref().map(lower);
+        let test = match &condition {
+            Some(v) => {
+                self.scope
+                    .borrow_mut()
+                    .push((var.clone(), local.clone(), f.ty.clone()));
+                let r = self.expr(c, &q.params, &q.id, v, "self->");
+                self.scope.borrow_mut().pop();
+                let (text, ty, _) = r?;
+                if ty != CTy::Bool {
+                    return Err(unsupported(&q.id, "a condition is true or false"));
+                }
+                Some(text)
+            }
+            None => None,
+        };
+        let mut s = format!(
+            "\n/*@ requires self == \\null || (\\valid_read(self) && {p}_valid(self));\n    requires found_values == \\null || \\valid(found_values + (0 .. {last}));\n    requires found_count == \\null || \\valid(found_count);\n    requires (self != \\null && found_values != \\null && found_count != \\null) ==> \\separated(found_values + (0 .. {last}), found_count, self);\n    assigns found_values[0 .. {last}], *found_count;\n    ensures (self == \\null || found_values == \\null || found_count == \\null) ==> \\result == {invalid};\n    ensures \\result == {ok} ==> *found_count <= {n}; */\n{}\n{{\n    {} status = {ok};\n",
+            self.query_signature(c, bq)?,
+            self.status_type(),
+            p = c.prefix,
+            last = n - 1,
+            invalid = self.status(Outcome::InvalidArgument),
+            ok = self.status(Outcome::Ok),
+        );
+        for p in &q.params {
+            if !condition
+                .as_ref()
+                .is_some_and(|v| procedure::uses_name(v, &p.name))
+                && p.range.is_none()
+            {
+                s.push_str(&format!("    (void){};\n", self.param_ident(p)));
+            }
+        }
+        s.push_str(&format!(
+            "    if ((self == NULL) || (found_values == NULL) || (found_count == NULL)) {{\n        status = {};\n",
+            self.status(Outcome::InvalidArgument)
+        ));
+        let mut range_checks = Vec::new();
+        for p in &q.params {
+            let Some(r) = &p.range else { continue };
+            let name = self.param_ident(p);
+            if r.min > INT32_MIN {
+                range_checks.push(format!("({name} < {})", int_lit(r.min).0));
+            }
+            if r.max < INT32_MAX {
+                range_checks.push(format!("({name} > {})", int_lit(r.max).0));
+            }
+        }
+        if !range_checks.is_empty() {
+            s.push_str(&format!(
+                "    }} else if ({}) {{\n        status = {};\n",
+                range_checks.join(" || "),
+                self.status(Outcome::OutOfRange)
+            ));
+        }
+        s.push_str(&format!(
+            "    }} else {{\n        {count_type} found = 0U;\n        /*@ loop invariant 0 <= position <= {n};\n            loop invariant 0 <= found <= position;\n            loop assigns position, found, found_values[0 .. {last}];\n            loop variant {n} - position; */\n        for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n",
+            f.count(),
+            last = n - 1
+        ));
+        let keep = format!(
+            "found_values[found] = self->{}[position];\n{pad}found++;\n",
+            f.ident,
+            pad = if test.is_some() {
+                "                "
+            } else {
+                "            "
+            }
+        );
+        match &test {
+            Some(t) => s.push_str(&format!(
+                "            const {elem_ty} {local} = {elem};\n            if ({t}) {{\n                {keep}            }}\n"
+            )),
+            None => s.push_str(&format!("            {keep}")),
+        }
+        s.push_str("        }\n        *found_count = found;\n    }\n    return status;\n}\n");
         Ok(s)
     }
 
@@ -838,6 +1021,9 @@ impl<'a> Gen<'a> {
             body.push_str(&self.init(c)?);
             for e in &c.events {
                 body.push_str(&self.event(c, e, self.procedure(c, e)?)?);
+            }
+            for q in self.queries.iter().filter(|q| q.class == c.class.id) {
+                body.push_str(&self.query(c, q)?);
             }
             // Static functions first: C needs them declared before use.
             for (_, helper) in self.helpers.borrow_mut().drain(..) {

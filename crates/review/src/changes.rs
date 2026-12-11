@@ -104,7 +104,7 @@ pub fn name(e: &Element) -> String {
             .split('"')
             .nth(1)
             .map_or_else(|| e.text.clone(), |n| format!("\"{n}\"")),
-        ElementKind::Operation => names::words(names::last_segment(&e.id)),
+        ElementKind::Operation | ElementKind::Query => names::words(names::last_segment(&e.id)),
         ElementKind::Transition => e.text.trim_end_matches(':').to_string(),
         ElementKind::Model => e.text.clone(),
         _ => names::last_segment(&e.id).to_string(),
@@ -132,7 +132,11 @@ fn where_(owner: &str) -> String {
 /// The parts of two lines that differ, word by word, after their common
 /// beginning and end.
 fn differing(a: &str, b: &str) -> (String, String) {
-    let (x, y): (Vec<&str>, Vec<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    // Words, across lines: a query or an operation spans several.
+    let (x, y): (Vec<&str>, Vec<&str>) = (
+        a.split_whitespace().collect(),
+        b.split_whitespace().collect(),
+    );
     let p = x.iter().zip(&y).take_while(|(u, v)| u == v).count();
     let s = x[p..]
         .iter()
@@ -198,7 +202,7 @@ fn sentence(kind: Kind, before: Option<&Element>, after: Option<&Element>) -> St
         }
         (Kind::Changed, Some(b), Some(a)) => {
             let (x, y) = differing(&b.text, &a.text);
-            let of = if e.kind == ElementKind::Model || a.owner.is_empty() {
+            let of = if e.kind == ElementKind::Model || a.owner.is_empty() || a.owner == a.id {
                 String::new()
             } else {
                 format!(" of {}", a.owner)

@@ -91,6 +91,9 @@ pub struct Model {
     /// Elements that exist only in code (`A Basket is defined in code.`),
     /// known at the structure level.
     pub declared: Vec<CodeElement>,
+    /// Questions about the objects of the model, answered without changing
+    /// them.
+    pub queries: Vec<Query>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -409,5 +412,38 @@ pub struct CodeElement {
     pub kind: CodeKind,
     /// Its exact symbol in the code (`bulk_create`, `QuerySet`).
     pub code: String,
+    pub description: Option<String>,
+}
+
+/// A question about the objects of the model, answered without changing
+/// them (AndroMDA's finders, OCL's `select` and `collect`): the elements of
+/// a source that meet a condition, or one attribute of each. A finder
+/// (`each Order such that …`) selects stored objects of a class, its
+/// condition read on each as a rule is; a query for a class (`each reading
+/// of the readings such that …`) selects the elements of one of its lists,
+/// its condition naming the element.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Query {
+    pub id: Id,
+    pub name: String,
+    /// The class whose list is read (`for a Sampler`); none for a finder.
+    pub context: Option<Id>,
+    pub params: Vec<Parameter>,
+    /// The name of a list's element in the condition (`reading`); none for
+    /// a finder.
+    pub element: Option<String>,
+    /// The class whose stored objects a finder selects.
+    pub selects: Option<Id>,
+    /// The list attribute of the context whose elements are selected.
+    pub list: Option<Id>,
+    /// What an element must meet; none selects every element.
+    pub condition: Option<Expr>,
+    /// The attribute of each selected object given instead of the object
+    /// (`the currency of each Order`).
+    pub projection: Option<Id>,
+    /// Equal answers are given once (`the distinct currency of …`), in the
+    /// order they first appear.
+    pub distinct: bool,
     pub description: Option<String>,
 }

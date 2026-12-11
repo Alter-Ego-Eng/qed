@@ -149,6 +149,8 @@ pub struct Core<'a> {
     scope: RefCell<Vec<(String, Ty)>>,
     /// What each event does (`model/transformations/procedures.tuml`).
     machines: Vec<Machine>,
+    /// The queries of the model (step 24): methods giving iterators.
+    queries: Vec<bounded::BoundedQuery<'a>>,
 }
 
 impl<'a> Core<'a> {
@@ -156,12 +158,14 @@ impl<'a> Core<'a> {
         let classes = bounded::classes(model, targets::rust())?;
         let bridges = bounded::bridges(model, targets::rust())?;
         let machines = procedure::procedures(model, targets::rust())?.machines;
+        let queries = bounded::queries(model, targets::rust())?;
         let core = Core {
             model,
             classes,
             bridges,
             scope: RefCell::new(Vec::new()),
             machines,
+            queries,
         };
         core.check_unique()?;
         Ok(core)
@@ -510,6 +514,29 @@ impl<'a> Core<'a> {
                 });
             }
         }
+        // A query gives the values of its list.
+        for q in &self.queries {
+            let int = self.classes.iter().any(|c| {
+                c.values
+                    .iter()
+                    .any(|v| v.attr.id == q.list && matches!(v.kind, Kind::IntKind { .. }))
+            });
+            uses.borrow_mut().insert(if int { "ints" } else { "items" });
+            if let Some(cond) = &q.query.condition {
+                procedure::any(&lower(cond), &|y| {
+                    match y {
+                        Value::Count { .. } => {
+                            uses.borrow_mut().insert("count");
+                        }
+                        Value::Total { .. } => {
+                            uses.borrow_mut().insert("sum");
+                        }
+                        _ => {}
+                    }
+                    false
+                });
+            }
+        }
         // The range check of a list of integers narrower than its storage.
         for c in &self.classes {
             for v in c.values.iter().filter(|v| v.capacity.is_some()) {
@@ -819,6 +846,9 @@ impl<'a> Core<'a> {
             .map_or(&[][..], |m| &m.procedures[..]);
         for (e, p) in c.events.iter().zip(procedures) {
             s.push_str(&self.event(c, e, p)?);
+        }
+        for q in self.queries.iter().filter(|q| q.class == c.class.id) {
+            s.push_str(&self.query(c, q)?);
         }
         if !c.events.is_empty() {
             s.push_str(&format!(
@@ -1179,6 +1209,127 @@ impl<'a> Core<'a> {
             words(&e.name),
             refusal_name(Outcome::NotAllowed)
         ));
+        Ok(s)
+    }
+
+    /// A query (step 24): a method giving the elements of a list that meet
+    /// its condition, as an iterator (no storage is needed).
+    fn query(
+        &self,
+        c: &BoundedClass<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let list = self.list(c, &q.id, bq.list)?;
+        let int = matches!(list.kind, Kind::IntKind { .. });
+        let (elements, item) = if int {
+            ("ints", "i32".to_string())
+        } else {
+            ("items", rust_type(self.model, &list.kind))
+        };
+        let element = q.element.clone().unwrap_or_default();
+        let condition = q.condition.as_ref().map(lower);
+        let mut params = vec!["&self".to_string()];
+        for (p, k) in q.params.iter().zip(&bq.kinds) {
+            let used = condition
+                .as_ref()
+                .is_some_and(|v| procedure::uses_name(v, &p.name));
+            let name = if used {
+                local(&p.name)
+            } else {
+                format!("_{}", local(&p.name))
+            };
+            params.push(format!("{name}: {}", self.param_type(k)));
+            self.scope.borrow_mut().push((p.name.clone(), ty(k)));
+        }
+        self.scope
+            .borrow_mut()
+            .push((element.clone(), ty(&list.kind)));
+        let filter = condition
+            .as_ref()
+            .map(|v| self.expr(c, None, &q.id, v, "self"));
+        {
+            let mut sc = self.scope.borrow_mut();
+            let keep = sc.len() - q.params.len() - 1;
+            sc.truncate(keep);
+        }
+        let mut text = q
+            .description
+            .clone()
+            .unwrap_or_else(|| format!("The query `{}`.", words(&q.name)));
+        text.push_str(&format!("\n\nModel element `{}`.", q.id));
+        // A parameter's range is a precondition: outside it, the query is
+        // refused, as an event is.
+        let ranged: Vec<(String, i64, i64)> = q
+            .params
+            .iter()
+            .zip(&bq.kinds)
+            .filter_map(|(p, k)| match k {
+                Kind::IntKind { range: r } => Some((local(&p.name), r.min, r.max)),
+                _ => None,
+            })
+            .collect();
+        if !ranged.is_empty() {
+            text.push_str(&format!(
+                "\n\n# Errors\n\n`Refusal::{}` if a parameter is outside its range.",
+                refusal_name(Outcome::OutOfRange)
+            ));
+        }
+        let mut s = String::from("\n");
+        s.push_str(&doc::rust(&text, "    "));
+        s.push_str(&signature(
+            4,
+            &format!("pub fn {}", ident(&snake(&q.name))),
+            &params,
+            &if ranged.is_empty() {
+                format!(" -> impl Iterator<Item = {item}> + '_")
+            } else {
+                format!(" -> Result<impl Iterator<Item = {item}> + '_, Refusal>")
+            },
+        ));
+        for (name, min, max) in &ranged {
+            s.push_str(&format!(
+                "        if !({min}..={max}).contains(&{name}) {{\n            return Err(Refusal::{});\n        }}\n",
+                refusal_name(Outcome::OutOfRange)
+            ));
+        }
+        let mut chain = vec![
+            format!("self.{}", ident(&snake(&list.attr.name))),
+            format!("{elements}()"),
+        ];
+        if let (Some(f), Some(v)) = (filter, &condition) {
+            let (text, t, _) = f?;
+            if t != Ty::Bool {
+                return Err(unsupported(&q.id, "a condition is true or false"));
+            }
+            s.push_str(&self.bindings(c, &[v], "self"));
+            chain.push(format!("filter(move |&{}| {text})", local(&element)));
+        }
+        // As rustfmt lays out a chain: on one line up to 60 characters,
+        // otherwise one call per line.
+        let one = chain.join(".");
+        if ranged.is_empty() {
+            if one.len() <= 60 {
+                s.push_str(&format!("        {one}\n"));
+            } else {
+                s.push_str(&format!("        {}\n", chain[0]));
+                for link in &chain[1..] {
+                    s.push_str(&format!("            .{link}\n"));
+                }
+            }
+        } else if one.len() <= 60 {
+            s.push_str(&format!("        Ok({one})\n"));
+        } else {
+            // Inside `Ok(…)` the root breaks from its field.
+            let (root, field) = chain[0].split_once('.').expect("self.list");
+            s.push_str(&format!("        Ok({root}\n            .{field}\n"));
+            let last = chain.len() - 1;
+            for (i, link) in chain[1..].iter().enumerate() {
+                let end = if i + 1 == last { ")" } else { "" };
+                s.push_str(&format!("            .{link}{end}\n"));
+            }
+        }
+        s.push_str("    }\n");
         Ok(s)
     }
 

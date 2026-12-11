@@ -364,6 +364,7 @@
   "libraries": [],
   "name": "Heater",
   "operations": [],
+  "queries": [],
   "uses": [],
   "version": 1
 }

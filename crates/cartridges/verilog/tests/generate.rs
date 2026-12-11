@@ -83,6 +83,11 @@ fn unsafe_models_are_refused_with_the_element() {
     let (e, r) = refused(&format!("{head}  - count: integer, initially 0\n"));
     assert_eq!(e, "Box.count");
     assert!(r.contains("SystemVerilog types have a fixed width"), "{r}");
+    let (e, r) = refused(&format!(
+        "{head}  - count: integer from 0 to 9, initially 0\n\nQuery full boxes:\n  each Box such that the count is equal to 9.\n"
+    ));
+    assert_eq!(e, "query.fullBoxes");
+    assert!(r.contains("no port"), "{r}");
     let (e, r) = refused(&format!("{head}  - label: text, initially \"x\"\n"));
     assert_eq!(e, "Box.label");
     assert!(r.contains("SystemVerilog targets do not store"), "{r}");

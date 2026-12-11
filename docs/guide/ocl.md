@@ -53,6 +53,9 @@ expression is total: OCL never gives `invalid` for it.
 | a library operation's cases, `- 0 if C1 - E2 if C2 - E3 otherwise` | `post: result = (if C1 then 0 else if C2 then E2 else E3 endif endif)` |
 | a list update, `add the value to the readings`, `clear the readings` | `self.readings = self.readings@pre->append(value)`, `self.readings = Sequence{}` |
 | a call, `set the filtered to the result of median with (the samples)` | `self.filtered = Probe::median(self.samples@pre)` |
+| `Query large orders with minimum (decimal): each Order such that the total is at least the minimum.` | `context Shop::largeOrders(minimum : Real) : Sequence(Order)`, `post body: result = Order.allInstances()->select(order \| order.total >= minimum)`: a query of the package, side-effect free; parameter ranges are preconditions |
+| `the distinct currency of each Order` | `Order.allInstances()->collect(order \| order.currency)->asOrderedSet()`, of type `OrderedSet(Currency)`; without `distinct`, a `Sequence` |
+| `Query high readings for a Sampler with floor (…): each reading of the readings such that …` | `context Sampler::highReadings(floor : Integer) : Sequence(Integer)`, `post body: result = self.readings->select(reading \| reading > floor)` |
 | `…, afterwards C` on a transition, with `the delivered before the event` | in the transition's branch of the event's postcondition: `… and (C)`, with `self.delivered@pre`. The import reads every part of a branch after the attributes' new values as the postcondition |
 
 ## Export and import
@@ -65,14 +68,15 @@ qed apply model/domain/pump.tuml pump.tpatch
 
 `qed export --ocl` writes every class's ranges and rules as invariants, the
 initial values as `init`, each event as preconditions (its parameters'
-ranges) and the postcondition above, and each library operation's contract.
+ranges) and the postcondition above, each library operation's contract, and
+each query as an operation with a `body`.
 
 `qed import --ocl` reads the same subset back as a patch of the model.
 `qed apply` then puts the patch through the gate, like any other. An import
 can change ranges, rules (or add them), initial values, parameter ranges,
 and an event's transitions: their states, conditions and effects. It keeps
 the descriptions, and the order of effects, of the transitions it replaces.
-Operation contracts are only compared: they are changed in qed. What the
+Operation contracts and queries are only compared: they are changed in qed. What the
 OCL leaves out stays as it is, with a note.
 
 Every model of the repository round-trips: exporting it and importing the

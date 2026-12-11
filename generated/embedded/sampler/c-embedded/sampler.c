@@ -288,3 +288,35 @@ sampler_status_t sampler_reset(sampler_t *self)
     }
     return status;
 }
+
+/*@ requires self == \null || (\valid_read(self) && sampler_valid(self));
+    requires found_values == \null || \valid(found_values + (0 .. 7));
+    requires found_count == \null || \valid(found_count);
+    requires (self != \null && found_values != \null && found_count != \null) ==> \separated(found_values + (0 .. 7), found_count, self);
+    assigns found_values[0 .. 7], *found_count;
+    ensures (self == \null || found_values == \null || found_count == \null) ==> \result == SAMPLER_INVALID_ARGUMENT;
+    ensures \result == SAMPLER_OK ==> *found_count <= 8; */
+sampler_status_t sampler_high_readings(const sampler_t *self, int32_t floor, uint16_t found_values[8], uint8_t *found_count)
+{
+    sampler_status_t status = SAMPLER_OK;
+    if ((self == NULL) || (found_values == NULL) || (found_count == NULL)) {
+        status = SAMPLER_INVALID_ARGUMENT;
+    } else if ((floor < 0) || (floor > 1000)) {
+        status = SAMPLER_OUT_OF_RANGE;
+    } else {
+        uint8_t found = 0U;
+        /*@ loop invariant 0 <= position <= 8;
+            loop invariant 0 <= found <= position;
+            loop assigns position, found, found_values[0 .. 7];
+            loop variant 8 - position; */
+        for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U); position++) {
+            const int32_t reading = (int32_t)self->readings[position];
+            if (reading > floor) {
+                found_values[found] = self->readings[position];
+                found++;
+            }
+        }
+        *found_count = found;
+    }
+    return status;
+}

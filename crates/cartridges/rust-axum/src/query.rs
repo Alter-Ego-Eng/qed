@@ -1,0 +1,437 @@
+//! Queries of the model in the service (step 24). A finder (`each Order
+//! such that …`) is SQL in `store.rs`: its condition becomes the `WHERE`
+//! clause, its projection the selected column. A query of a list of a class
+//! is a method of the class in `model.rs`: a Rust iterator over the list.
+//! Each answers a GET route of the platform model; parameters come from the
+//! query string and are refused outside their ranges.
+
+use qed_cartridge_api::rust::{self, Scope, Ty};
+use qed_cartridge_api::{CartridgeError, doc};
+use qed_cartridge_sql_postgres::{SqlScope, quote};
+use qed_model::ir::{Parameter, Query};
+
+use crate::domain::{
+    ClassScope, ClassView, View, prim_type, range_expr, range_message, unsupported,
+};
+use crate::layout::{self, CALL, WIDTH};
+
+/// The queries a class answers: those that select it or read one of its
+/// lists.
+pub fn of<'v>(view: &'v View<'_>, c: &ClassView<'_>) -> Vec<&'v Query> {
+    view.model
+        .queries
+        .iter()
+        .filter(|q| {
+            q.selects.as_deref() == Some(c.class.id.as_str())
+                || q.context.as_deref() == Some(c.class.id.as_str())
+        })
+        .collect()
+}
+
+/// `OrderLargeOrders`: the parameters of a query.
+pub fn params_name(c: &ClassView<'_>, q: &Query) -> String {
+    format!("{}{}", c.name, rust::pascal(&q.name))
+}
+
+/// `order_query_large_orders`: the store function and the handler.
+pub fn function(c: &ClassView<'_>, q: &Query) -> String {
+    format!("{}_query_{}", c.var, rust::snake(&q.name))
+}
+
+/// `large_orders`: the method of a query of a list.
+fn method(q: &Query) -> String {
+    rust::ident(&rust::snake(&q.name))
+}
+
+fn checked(q: &Query) -> bool {
+    q.params
+        .iter()
+        .any(|p| p.range.is_some() || p.length.is_some())
+}
+
+fn param_ident(p: &Parameter) -> String {
+    rust::ident(&rust::snake(&p.name))
+}
+
+/// What a query answers, as a Rust type: the class, a projected value or
+/// an element of the list.
+pub fn item_type(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, CartridgeError> {
+    let attr = q.projection.as_ref().or(q.list.as_ref());
+    match attr {
+        None => Ok(c.name.clone()),
+        Some(id) => {
+            let f = c
+                .fields
+                .iter()
+                .find(|f| f.attr.is_some_and(|a| &a.id == id))
+                .ok_or_else(|| unsupported(&q.id, format!("{id} is not stored")))?;
+            let a = f.attr.expect("found by its attribute");
+            prim_type(view.model, &a.r#type)
+                .map(|(t, _)| t)
+                .ok_or_else(|| unsupported(&q.id, "a list of objects is not a value"))
+        }
+    }
+}
+
+/// The parameter types and their checks (`model.rs`), and the method of a
+/// query of a list.
+pub fn model_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError> {
+    let mut s = String::new();
+    let mut methods = String::new();
+    for q in of(view, c) {
+        if !q.params.is_empty() {
+            s.push_str(&format!(
+                "\n/// The parameters of the query `{}`.\n#[derive(Debug, Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct {} {{\n",
+                crate::domain::tuml_words(&q.name),
+                params_name(c, q)
+            ));
+            for p in &q.params {
+                let (ty, _) = prim_type(view.model, &p.r#type).ok_or_else(|| {
+                    unsupported(&q.id, format!("parameter {} has a class type", p.name))
+                })?;
+                s.push_str(&format!("    pub {}: {ty},\n", param_ident(p)));
+            }
+            s.push_str("}\n");
+        }
+        if checked(q) {
+            s.push_str(&format!(
+                "\nimpl {} {{\n    /// Refuse parameters outside their ranges.\n    pub fn check(&self) -> Result<(), Refusal> {{\n",
+                params_name(c, q)
+            ));
+            for p in &q.params {
+                let name = param_ident(p);
+                let (test, message) = match (&p.range, p.length) {
+                    (Some(r), _) => (
+                        format!("!{}.contains(&self.{name})", range_expr(r)),
+                        range_message(&p.name, r),
+                    ),
+                    (None, Some(n)) => (
+                        format!("self.{name}.chars().count() > {n}"),
+                        format!(
+                            "the {} must have at most {n} characters",
+                            crate::domain::tuml_words(&p.name)
+                        ),
+                    ),
+                    (None, None) => continue,
+                };
+                s.push_str(&format!("        if {test} {{\n"));
+                let call = layout::list(
+                    12,
+                    "return refuse(",
+                    &[rust::string(&q.id), rust::string(&message)],
+                    ");",
+                    CALL,
+                );
+                s.push_str(&format!("            {call}\n        }}\n"));
+            }
+            s.push_str("        Ok(())\n    }\n}\n");
+        }
+        if q.list.is_some() {
+            methods.push_str(&list_method(view, c, q)?);
+        }
+    }
+    if !methods.is_empty() {
+        s.push_str(&format!("\nimpl {} {{", c.name));
+        s.push_str(&methods);
+        s.push_str("}\n");
+    }
+    Ok(s)
+}
+
+/// Names in the condition of a query of a list: the class's values, the
+/// parameters (`params.floor`) and the element.
+struct ListScope<'s, 'v, 'a> {
+    class: &'s ClassScope<'v, 'a>,
+    element: &'s str,
+    element_ty: Ty,
+    params: &'s [Parameter],
+    model: &'a qed_model::ir::Model,
+}
+
+impl Scope for ListScope<'_, '_, '_> {
+    fn attr(&self, id: &str) -> Option<(String, Ty)> {
+        self.class.attr(id)
+    }
+    fn list(&self, id: &str) -> Option<(String, Ty)> {
+        self.class.list(id)
+    }
+    fn param(&self, name: &str) -> Option<(String, Ty)> {
+        if name == self.element {
+            return Some((rust::ident(&rust::snake(name)), self.element_ty.clone()));
+        }
+        let p = self.params.iter().find(|p| p.name == name)?;
+        let (_, ty) = prim_type(self.model, &p.r#type)?;
+        Some((format!("params.{}", param_ident(p)), ty))
+    }
+    fn literal(&self, id: &str) -> Option<(String, String)> {
+        self.class.literal(id)
+    }
+}
+
+fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, CartridgeError> {
+    let list = q.list.as_deref().expect("a query of a list");
+    let f = c
+        .fields
+        .iter()
+        .find(|f| f.attr.is_some_and(|a| a.id == list))
+        .ok_or_else(|| unsupported(&q.id, format!("{list} is not stored")))?;
+    let a = f.attr.expect("found by its attribute");
+    let (item, ty) = prim_type(view.model, &a.r#type)
+        .ok_or_else(|| unsupported(&q.id, "a list of objects is not a value"))?;
+    if ty == Ty::Text {
+        return Err(unsupported(
+            &q.id,
+            "the elements of a list of texts are not copied: query a list of values",
+        ));
+    }
+    let element = q.element.clone().unwrap_or_default();
+    let mut text = q
+        .description
+        .clone()
+        .unwrap_or_else(|| format!("The query `{}`.", q.name));
+    text.push_str(&format!("\n\nModel element `{}`.", q.id));
+    let mut s = String::from("\n");
+    s.push_str(&doc::rust(&text, "    "));
+    let mut params = vec!["&self".to_string()];
+    if !q.params.is_empty() {
+        params.push(format!("params: &{}", params_name(c, q)));
+    }
+    let checked = checked(q);
+    let ret = if checked {
+        format!(" -> Result<Vec<{item}>, Refusal>")
+    } else {
+        format!(" -> Vec<{item}>")
+    };
+    s.push_str(&layout::signature(
+        4,
+        &format!("pub fn {}", method(q)),
+        &params,
+        &ret,
+    ));
+    if checked {
+        s.push_str("        params.check()?;\n");
+    }
+    let mut chain = vec![format!("self.{}", f.ident), "iter()".to_string()];
+    if let Some(cond) = &q.condition {
+        let class = ClassScope {
+            view,
+            class: c,
+            params: &[],
+        };
+        let scope = ListScope {
+            class: &class,
+            element: &element,
+            element_ty: ty.clone(),
+            params: &q.params,
+            model: view.model,
+        };
+        let (cond, _) = rust::expr(&q.id, cond, &scope)?;
+        chain.push(format!(
+            "filter(|&&{}| {cond})",
+            rust::ident(&rust::snake(&element))
+        ));
+    }
+    chain.push("copied()".to_string());
+    chain.push("collect()".to_string());
+    s.push_str(&chain_text(&chain, checked));
+    s.push_str("    }\n");
+    Ok(s)
+}
+
+/// A method chain as rustfmt lays it out in a body at indent 8: on one line
+/// up to 60 characters, otherwise one call per line; inside `Ok(…)` the
+/// root breaks from its field.
+fn chain_text(chain: &[String], wrapped: bool) -> String {
+    let one = chain.join(".");
+    let mut s = String::new();
+    if one.len() <= CALL {
+        if wrapped {
+            s.push_str(&format!("        Ok({one})\n"));
+        } else {
+            s.push_str(&format!("        {one}\n"));
+        }
+        return s;
+    }
+    if wrapped {
+        let (root, field) = chain[0].split_once('.').expect("self.field");
+        s.push_str(&format!("        Ok({root}\n            .{field}\n"));
+    } else {
+        s.push_str(&format!("        {}\n", chain[0]));
+    }
+    let last = chain.len() - 1;
+    for (i, link) in chain[1..].iter().enumerate() {
+        let end = if wrapped && i + 1 == last { ")" } else { "" };
+        s.push_str(&format!("            .{link}{end}\n"));
+    }
+    s
+}
+
+/// Names of a finder's condition in SQL.
+struct FinderScope<'v, 'a> {
+    view: &'v View<'a>,
+    class: &'v ClassView<'a>,
+    params: &'v [Parameter],
+}
+
+impl SqlScope for FinderScope<'_, '_> {
+    fn column(&self, attr: &str) -> Option<String> {
+        let f = self
+            .class
+            .fields
+            .iter()
+            .find(|f| f.attr.is_some_and(|a| a.id == attr))?;
+        if f.column.nullable || f.column.max_elements.is_some() {
+            return None;
+        }
+        Some(quote(&f.column.name))
+    }
+    fn param(&self, name: &str) -> Option<usize> {
+        self.params
+            .iter()
+            .position(|p| p.name == name)
+            .map(|i| i + 1)
+    }
+    fn literal(&self, id: &str) -> Option<String> {
+        self.view
+            .model
+            .enums
+            .iter()
+            .flat_map(|e| e.literals.iter())
+            .find(|l| l.id == id)
+            .map(|l| l.name.clone())
+    }
+}
+
+/// The SQL and the store function of each finder of a class (`store.rs`).
+pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError> {
+    let mut s = String::new();
+    for q in of(view, c).into_iter().filter(|q| q.selects.is_some()) {
+        let cols: Vec<String> = c.fields.iter().map(|f| quote(&f.column.name)).collect();
+        let table = quote(&c.table.name);
+        let mut sql = match &q.projection {
+            None => format!("SELECT {} FROM {table}", cols.join(", ")),
+            Some(p) => {
+                let f = c
+                    .fields
+                    .iter()
+                    .find(|f| f.attr.is_some_and(|a| &a.id == p))
+                    .ok_or_else(|| unsupported(&q.id, format!("{p} is not stored")))?;
+                let distinct = if q.distinct { "DISTINCT " } else { "" };
+                format!("SELECT {distinct}{} FROM {table}", quote(&f.column.name))
+            }
+        };
+        if let Some(cond) = &q.condition {
+            let scope = FinderScope {
+                view,
+                class: c,
+                params: &q.params,
+            };
+            let w = qed_cartridge_sql_postgres::condition(cond, &scope)
+                .map_err(|reason| unsupported(&q.id, reason))?;
+            sql.push_str(&format!(" WHERE {w}"));
+        }
+        // A finder answers in a fixed order: by id, or by the value when
+        // each value is given once.
+        match (&q.projection, q.distinct) {
+            (Some(_), true) => sql.push_str(" ORDER BY 1"),
+            _ => sql.push_str(" ORDER BY \"id\""),
+        }
+        let name = function(c, q);
+        let konst = name.to_ascii_uppercase();
+        s.push('\n');
+        s.push_str(&layout::const_str(&konst, &format!("r#\"{sql}\"#")));
+        let item = item_type(view, c, q)?;
+        let mut text = q
+            .description
+            .clone()
+            .unwrap_or_else(|| format!("The query `{}`.", q.name));
+        text.push_str(&format!("\n\nModel element `{}`.", q.id));
+        s.push('\n');
+        s.push_str(&doc::rust(&text, ""));
+        let mut params = vec!["db: &(impl GenericClient + Sync)".to_string()];
+        if !q.params.is_empty() {
+            params.push(format!("params: &{}", params_name(c, q)));
+        }
+        s.push_str(&layout::signature(
+            0,
+            &format!("pub async fn {name}"),
+            &params,
+            &format!(" -> Result<Vec<{item}>, ApiError>"),
+        ));
+        let args: Vec<String> = q
+            .params
+            .iter()
+            .map(|p| format!("&params.{}", param_ident(p)))
+            .collect();
+        let args = layout::list(0, "&[", &args, "]", layout::ARRAY);
+        let call = format!("    let rows = db.query({konst}, {args}).await?;");
+        if call.len() <= WIDTH && !call.contains('\n') {
+            s.push_str(&call);
+            s.push('\n');
+        } else {
+            return Err(unsupported(
+                &q.id,
+                "too many parameters for the generated layout",
+            ));
+        }
+        if q.projection.is_some() {
+            s.push_str(
+                "    Ok(rows\n        .iter()\n        .map(|row| row.try_get(0))\n        .collect::<Result<_, _>>()?)\n}\n",
+            );
+        } else {
+            s.push_str(&format!(
+                "    Ok(rows.iter().map({}_from).collect::<Result<_, _>>()?)\n}}\n",
+                c.var
+            ));
+        }
+    }
+    Ok(s)
+}
+
+/// The handler of a query's operation (`api.rs`).
+pub fn handler(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    q: &Query,
+    head: &str,
+    state: String,
+    path: String,
+) -> Result<String, CartridgeError> {
+    let item = item_type(view, c, q)?;
+    let mut params = vec![state];
+    if q.list.is_some() {
+        params.push(path);
+    }
+    if !q.params.is_empty() {
+        params.push(format!("Query(params): Query<{}>", params_name(c, q)));
+    }
+    let mut s = layout::signature(
+        0,
+        head,
+        &params,
+        &format!(" -> Result<Json<Vec<{item}>>, ApiError>"),
+    );
+    let by_ref = if q.params.is_empty() { "" } else { "&params" };
+    if q.list.is_some() {
+        let call = format!("item.{}({by_ref})", method(q));
+        let call = if checked(q) { format!("{call}?") } else { call };
+        s.push_str(&format!(
+            "    let db = app.pool.get().await?;\n    let item = store::{}_get(&**db, id, false).await?;\n    Ok(Json({call}))\n}}\n",
+            c.var
+        ));
+    } else {
+        if checked(q) {
+            s.push_str("    params.check()?;\n");
+        }
+        let args = if q.params.is_empty() {
+            "&**db".to_string()
+        } else {
+            "&**db, &params".to_string()
+        };
+        s.push_str(&format!(
+            "    let db = app.pool.get().await?;\n    Ok(Json(store::{}({args}).await?))\n}}\n",
+            function(c, q)
+        ));
+    }
+    Ok(s)
+}

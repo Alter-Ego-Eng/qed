@@ -7,8 +7,8 @@ use std::fmt;
 use super::names::{last_segment, words};
 use crate::ir::{
     AssociationEnd, AttrKind, Attribute, BinaryOp, Case, Class, Expr, Invariant, ListOp, Model,
-    Multiplicity, Operation, Parameter, PrimType, Range, State, StateMachine, Transition, TypeRef,
-    UnaryOp,
+    Multiplicity, Operation, Parameter, PrimType, Query, Range, State, StateMachine, Transition,
+    TypeRef, UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -229,7 +229,49 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         }
         blocks.push(s);
     }
+    for q in &model.queries {
+        let mut s = format!("{}\n", query_text(q)?);
+        desc(&mut s, &q.description, "", detail);
+        blocks.push(s);
+    }
     Ok(blocks.join("\n"))
+}
+
+/// A query as written: its head, then its result on the next line.
+pub fn query_text(q: &Query) -> Result<String> {
+    let mut s = format!("Query {}", words(&q.name));
+    if let Some(c) = &q.context {
+        s.push_str(&format!(" for {} {c}", article(c, false)));
+    }
+    if !q.params.is_empty() {
+        let ps: Vec<String> = q
+            .params
+            .iter()
+            .map(|p| format!("{} ({})", words(&p.name), param_type(p)))
+            .collect();
+        s.push_str(&format!(" with {}", ps.join(" and ")));
+    }
+    s.push_str(":\n  ");
+    if let Some(p) = &q.projection {
+        let distinct = if q.distinct { "distinct " } else { "" };
+        s.push_str(&format!("the {distinct}{} of ", words(last_segment(p))));
+    }
+    match (&q.selects, &q.element, &q.list) {
+        (Some(c), _, _) => s.push_str(&format!("each {c}")),
+        (None, Some(e), Some(l)) => {
+            s.push_str(&format!(
+                "each {} of the {}",
+                words(e),
+                words(last_segment(l))
+            ));
+        }
+        _ => return err(&q.id, "a query selects a class or the elements of a list"),
+    }
+    if let Some(c) = &q.condition {
+        s.push_str(&format!(" such that {}", condition(&q.id, c)?));
+    }
+    s.push('.');
+    Ok(s)
 }
 
 fn class(c: &Class, detail: Detail) -> Result<String> {
@@ -776,6 +818,7 @@ pub enum ElementKind {
     Association,
     End,
     Operation,
+    Query,
     /// An element defined in code, known at the structure level.
     Code,
 }
@@ -796,6 +839,7 @@ impl ElementKind {
             ElementKind::Association => "association",
             ElementKind::End => "association end",
             ElementKind::Operation => "operation",
+            ElementKind::Query => "query",
             ElementKind::Code => "element defined in code",
         }
     }
@@ -931,6 +975,15 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
                 &e.description,
             );
         }
+    }
+    for q in &model.queries {
+        push(
+            &q.id,
+            &q.id,
+            ElementKind::Query,
+            query_text(q)?,
+            &q.description,
+        );
     }
     Ok(out)
 }

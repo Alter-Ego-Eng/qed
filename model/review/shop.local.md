@@ -67,6 +67,8 @@ Base path `/api`. Callers authenticate with a static bearer token.
 | `order.event.pay` | `POST /api/orders/{id}/pay` | yes |
 | `order.event.deliver` | `POST /api/orders/{id}/deliver` | yes |
 | `order.event.cancel` | `POST /api/orders/{id}/cancel` | yes |
+| `order.query.large_orders` | `GET /api/orders/queries/large-orders` | yes |
+| `order.query.currencies_in_use` | `GET /api/orders/queries/currencies-in-use` | yes |
 
 ## Security
 

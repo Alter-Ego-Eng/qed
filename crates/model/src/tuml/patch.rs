@@ -67,6 +67,12 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
                 }
                 None => note(Err(no_operation(&doc, name))),
             },
+            Op::RemoveQuery(name) => match find_query(&doc, name) {
+                Some(i) => {
+                    doc.decls.remove(i);
+                }
+                None => note(Err(no_query(&doc, name))),
+            },
             Op::RemoveFromType { ty, items } => {
                 for item in items {
                     note(remove_from_type(&mut doc, ty, item));
@@ -120,6 +126,7 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Rule { .. } => "a rule",
         Decl::StateMachine { .. } => "a state machine",
         Decl::Operation { .. } => "an operation",
+        Decl::Query(_) => "a query",
         Decl::Code { .. } => "an element defined in code",
     }
 }
@@ -174,6 +181,27 @@ fn no_operation(doc: &Document, op: &Name) -> Error {
         format!(
             "there is no operation \"{}\" (operations: {})",
             words(op),
+            list(names)
+        ),
+    )
+}
+
+fn find_query(doc: &Document, q: &Name) -> Option<usize> {
+    doc.decls
+        .iter()
+        .position(|d| matches!(d, Decl::Query(x) if x.name.words == q.words))
+}
+
+fn no_query(doc: &Document, q: &Name) -> Error {
+    let names = doc.decls.iter().filter_map(|d| match d {
+        Decl::Query(x) => Some(words(&x.name)),
+        _ => None,
+    });
+    Error::at(
+        q.pos,
+        format!(
+            "there is no query \"{}\" (queries: {})",
+            words(q),
             list(names)
         ),
     )
@@ -423,6 +451,18 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             }
             doc.decls.push(d.clone());
         }
+        Decl::Query(q) => {
+            if find_query(doc, &q.name).is_some() {
+                return Err(Error::at(
+                    q.name.pos,
+                    format!(
+                        "query \"{}\" already exists; use \"Replace:\" or choose another name",
+                        words(&q.name)
+                    ),
+                ));
+            }
+            doc.decls.push(d.clone());
+        }
     }
     Ok(())
 }
@@ -459,6 +499,11 @@ fn already(name: &Ident, existing: &Decl) -> Error {
 fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
     if let Decl::Operation { name, .. } = d {
         let i = find_operation(doc, name).ok_or_else(|| no_operation(doc, name))?;
+        doc.decls[i] = d.clone();
+        return Ok(());
+    }
+    if let Decl::Query(q) = d {
+        let i = find_query(doc, &q.name).ok_or_else(|| no_query(doc, &q.name))?;
         doc.decls[i] = d.clone();
         return Ok(());
     }
@@ -506,7 +551,7 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                 format!("state machine for {}", context.text),
             )
         }
-        Decl::Operation { .. } => unreachable!("replaced above"),
+        Decl::Operation { .. } | Decl::Query(_) => unreachable!("replaced above"),
     };
     match found {
         Some(i) => {
@@ -550,11 +595,15 @@ fn remove_element(doc: &mut Document, name: &Ident) -> Result<(), Error> {
     let is_class = matches!(doc.decls[i], Decl::Class { .. });
     doc.decls.remove(i);
     if is_class {
-        // Rules and the state machine belong to the class.
+        // Rules, the state machine and the queries of the class belong to it.
         doc.decls.retain(|d| match d {
             Decl::Rule { context, .. } | Decl::StateMachine { context, .. } => {
                 context.text != name.text
             }
+            Decl::Query(q) => [&q.selects, &q.context]
+                .into_iter()
+                .flatten()
+                .all(|c| c.text != name.text),
             _ => true,
         });
     }

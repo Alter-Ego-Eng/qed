@@ -1,7 +1,7 @@
 //! The storage module of the service (`src/store.rs`): SQL for each class
 //! table of the platform model, and the text form of stored enumerations.
 
-use qed_cartridge_api::rust;
+use qed_cartridge_api::{CartridgeError, rust};
 use qed_cartridge_sql_postgres::quote;
 
 use crate::domain::{ClassView, View, header_for};
@@ -199,7 +199,7 @@ impl<'a> FromSql<'a> for NAME {
 "#;
 
 /// `src/store.rs`.
-pub fn store_rs(view: &View<'_>) -> String {
+pub fn store_rs(view: &View<'_>) -> Result<String, CartridgeError> {
     let mut s = header_for(view);
     s.push_str(
         "//! Storage in PostgreSQL: one table per class, as in `schema.sql`.\n\
@@ -221,10 +221,16 @@ pub fn store_rs(view: &View<'_>) -> String {
     }
     s.push_str("use tokio_postgres::{GenericClient, Row};\nuse uuid::Uuid;\n\n");
     s.push_str("use crate::error::ApiError;\n");
-    let mut names: Vec<&str> = view.classes.iter().map(|c| c.name.as_str()).collect();
-    names.extend(stored.iter().copied());
+    let mut names: Vec<String> = view.classes.iter().map(|c| c.name.clone()).collect();
+    names.extend(stored.iter().map(|n| n.to_string()));
+    for c in &view.classes {
+        for q in crate::query::of(view, c) {
+            if q.selects.is_some() && !q.params.is_empty() {
+                names.push(crate::query::params_name(c, q));
+            }
+        }
+    }
     names.sort_unstable();
-    let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
     let import = layout::use_list("crate::model::", &names);
     s.push_str(&import);
     s.push('\n');
@@ -236,7 +242,8 @@ pub fn store_rs(view: &View<'_>) -> String {
     }
     for c in &view.classes {
         s.push_str(&table(c));
+        s.push_str(&crate::query::store_part(view, c)?);
     }
     let _ = CALL;
-    s
+    Ok(s)
 }

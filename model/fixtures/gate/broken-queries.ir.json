@@ -1,0 +1,496 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Places.customer",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "customer",
+          "participant": "Customer"
+        },
+        {
+          "description": null,
+          "id": "Places.orders",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "orders",
+          "participant": "Order"
+        }
+      ],
+      "id": "Places",
+      "name": "Places"
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Customer.name",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Customer.email",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "email",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Customer",
+      "invariants": [],
+      "name": "Customer",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Order.total",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "total",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Decimal"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Order.itemCount",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "itemCount",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Order.paidAmount",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "paidAmount",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Decimal"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Order.currency",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "currency",
+          "range": null,
+          "type": {
+            "EnumTypeRef": {
+              "target": "Currency"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Order",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Order.total"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 0
+                }
+              }
+            }
+          },
+          "id": "Order.nonNegativeTotal",
+          "name": "nonNegativeTotal"
+        }
+      ],
+      "name": "Order",
+      "statemachine": {
+        "description": null,
+        "id": "Order.Lifecycle",
+        "initial": "Order.Lifecycle.Draft",
+        "name": "Lifecycle",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Order.Lifecycle.Draft",
+            "name": "Draft"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Order.Lifecycle.Placed",
+            "name": "Placed"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Order.Lifecycle.Paid",
+            "name": "Paid"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Order.Lifecycle.Delivered",
+            "name": "Delivered"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Order.Lifecycle.Cancelled",
+            "name": "Cancelled"
+          }
+        ],
+        "transitions": [
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "place",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Order.itemCount"
+                  }
+                },
+                "op": "Gt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 0
+                  }
+                }
+              }
+            },
+            "id": "Order.Lifecycle[Draft->Placed on place]",
+            "source": "Order.Lifecycle.Draft",
+            "target": "Order.Lifecycle.Placed",
+            "updates": []
+          },
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Order.paidAmount",
+                "value": {
+                  "ParamRef": {
+                    "name": "amount"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "pay",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "amount",
+                  "range": null,
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Decimal"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "ParamRef": {
+                    "name": "amount"
+                  }
+                },
+                "op": "Eq",
+                "rhs": {
+                  "AttrRef": {
+                    "attr": "Order.total"
+                  }
+                }
+              }
+            },
+            "id": "Order.Lifecycle[Placed->Paid on pay]",
+            "source": "Order.Lifecycle.Placed",
+            "target": "Order.Lifecycle.Paid",
+            "updates": []
+          },
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "deliver",
+              "params": []
+            },
+            "guard": null,
+            "id": "Order.Lifecycle[Paid->Delivered on deliver]",
+            "source": "Order.Lifecycle.Paid",
+            "target": "Order.Lifecycle.Delivered",
+            "updates": []
+          },
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "cancel",
+              "params": []
+            },
+            "guard": null,
+            "id": "Order.Lifecycle[Draft->Cancelled on cancel]",
+            "source": "Order.Lifecycle.Draft",
+            "target": "Order.Lifecycle.Cancelled",
+            "updates": []
+          },
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "cancel",
+              "params": []
+            },
+            "guard": null,
+            "id": "Order.Lifecycle[Placed->Cancelled on cancel]",
+            "source": "Order.Lifecycle.Placed",
+            "target": "Order.Lifecycle.Cancelled",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [
+    {
+      "description": null,
+      "id": "Currency",
+      "literals": [
+        {
+          "description": null,
+          "id": "Currency.EUR",
+          "name": "EUR"
+        },
+        {
+          "description": null,
+          "id": "Currency.USD",
+          "name": "USD"
+        }
+      ],
+      "name": "Currency"
+    }
+  ],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Shop",
+  "operations": [],
+  "queries": [
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Order.total"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "ParamRef": {
+              "name": "minimum"
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": null,
+      "distinct": false,
+      "element": null,
+      "id": "query.largeOrders",
+      "list": null,
+      "name": "largeOrders",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "minimum",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Decimal"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": "Order"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Order.total"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "EnumLit": {
+              "literal": "Currency.EUR"
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": null,
+      "distinct": false,
+      "element": null,
+      "id": "query.wrongType",
+      "list": null,
+      "name": "wrongType",
+      "params": [],
+      "projection": null,
+      "selects": "Order"
+    },
+    {
+      "condition": null,
+      "context": null,
+      "description": null,
+      "distinct": false,
+      "element": null,
+      "id": "query.noSuchClass",
+      "list": null,
+      "name": "noSuchClass",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "floor",
+          "range": {
+            "max": 0,
+            "min": 10
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": "Invoice"
+    },
+    {
+      "condition": null,
+      "context": "Order",
+      "description": null,
+      "distinct": false,
+      "element": "amount",
+      "id": "query.notAList",
+      "list": "Order.total",
+      "name": "notAList",
+      "params": [],
+      "projection": null,
+      "selects": null
+    },
+    {
+      "condition": null,
+      "context": null,
+      "description": null,
+      "distinct": true,
+      "element": null,
+      "id": "query.customerNames",
+      "list": null,
+      "name": "customerNames",
+      "params": [],
+      "projection": "Customer.name",
+      "selects": "Order"
+    }
+  ],
+  "uses": [],
+  "version": 1
+}

@@ -2,6 +2,7 @@
 //! per operation of the platform model, with its span name.
 
 use qed_cartridge_api::{CartridgeError, rust};
+use qed_model::ir::Query;
 use qed_model::psm::{HttpMethod, Operation, OperationKind};
 
 use crate::domain::{ClassView, View, header_for, unsupported};
@@ -32,6 +33,10 @@ fn handler_name(view: &View<'_>, op: &Operation) -> Result<String, CartridgeErro
         OperationKind::Read => format!("{}_read", c.var),
         OperationKind::Update => format!("{}_update", c.var),
         OperationKind::Delete => format!("{}_delete", c.var),
+        OperationKind::Query => {
+            let q = query_of(view, op)?;
+            crate::query::function(c, q)
+        }
         OperationKind::Health => unreachable!(),
     })
 }
@@ -50,6 +55,16 @@ fn class_of<'v, 'a>(
                 format!("no class is stored in the table {resource}"),
             )
         })
+}
+
+/// The query a query operation answers: its source.
+fn query_of<'v>(view: &'v View<'_>, op: &Operation) -> Result<&'v Query, CartridgeError> {
+    let id = op.source.as_deref().unwrap_or_default();
+    view.model
+        .queries
+        .iter()
+        .find(|q| q.id == id)
+        .ok_or_else(|| unsupported(&op.id, format!("no query {id}")))
 }
 
 fn instrument(op: &Operation) -> String {
@@ -167,6 +182,10 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
         }
+        OperationKind::Query => {
+            let q = query_of(view, op)?;
+            s.push_str(&crate::query::handler(view, c, q, &head, state, path)?);
+        }
         OperationKind::Health => unreachable!(),
     }
     Ok(s)
@@ -181,6 +200,13 @@ pub fn api_rs(view: &View<'_>, metrics_or_logs: bool) -> Result<String, Cartridg
     let mut extract = vec!["State"];
     if ops.iter().any(|o| o.path.contains("{id}")) {
         extract.insert(0, "Path");
+    }
+    if view.classes.iter().any(|c| {
+        crate::query::of(view, c)
+            .iter()
+            .any(|q| !q.params.is_empty())
+    }) {
+        extract.insert(extract.len() - 1, "Query");
     }
     s.push_str(&format!("use axum::extract::{{{}}};\n", extract.join(", ")));
     if ops
@@ -208,8 +234,19 @@ pub fn api_rs(view: &View<'_>, metrics_or_logs: bool) -> Result<String, Cartridg
                 names.push(c.params_name(e));
             }
         }
+        for q in crate::query::of(view, c) {
+            if !q.params.is_empty() {
+                names.push(crate::query::params_name(c, q));
+            }
+            // An enumeration a query answers with.
+            let item = crate::query::item_type(view, c, q)?;
+            if view.enums.iter().any(|e| e.name == item) {
+                names.push(item);
+            }
+        }
     }
     names.sort_unstable();
+    names.dedup();
     s.push_str(&layout::use_list("crate::model::", &names));
     s.push('\n');
     s.push_str("use crate::{store, telemetry};\n");

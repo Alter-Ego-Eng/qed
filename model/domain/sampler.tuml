@@ -27,3 +27,7 @@ State machine Sampling for a Sampler:
   - on check, Full becomes Full if for each reading of the readings, the reading is at most the limit
   - on reset, Full becomes Collecting, then set the total to 0 and clear the readings
   - on reset, Alarmed becomes Collecting, then set the total to 0 and set the level to Normal and clear the readings
+
+Query high readings for a Sampler with floor (integer from 0 to 1000):
+  each reading of the readings such that the reading is greater than the floor.
+> The readings of the window above the floor, oldest first.

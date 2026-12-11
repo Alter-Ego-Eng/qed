@@ -309,6 +309,7 @@
   "libraries": [],
   "name": "Logger",
   "operations": [],
+  "queries": [],
   "uses": [],
   "version": 1
 }

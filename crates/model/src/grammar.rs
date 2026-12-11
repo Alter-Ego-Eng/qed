@@ -433,7 +433,42 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("statemachine"),
                 r("association"),
                 r("bridge"),
+                r("query"),
                 r("code_element"),
+            ]),
+        ),
+        (
+            "query",
+            seq(vec![
+                lit("Query"),
+                r("name"),
+                opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+                opt(seq(vec![
+                    lit("with"),
+                    r("parameter"),
+                    star(seq(vec![lit("and"), r("parameter")])),
+                ])),
+                lit(":"),
+                r("selection"),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "selection",
+            seq(vec![
+                opt(seq(vec![
+                    lit("the"),
+                    opt(lit("distinct")),
+                    r("name"),
+                    lit("of"),
+                ])),
+                lit("each"),
+                alt(vec![
+                    r("UPPER"),
+                    seq(vec![r("name"), lit("of"), lit("the"), r("name")]),
+                ]),
+                opt(seq(vec![phrase("such that"), r("condition")])),
             ]),
         ),
         (
@@ -876,6 +911,14 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
             lit("."),
         ]));
     }
+    // Only a model with queries has queries to remove.
+    if vocabulary.is_none_or(|m| !m.queries.is_empty()) {
+        operations.push(seq(vec![
+            phrase("Remove query"),
+            r("removable_query"),
+            lit("."),
+        ]));
+    }
     operations.push(seq(vec![phrase("Remove from"), r("removal")]));
     let mut rules = vec![
         ("operation", alt(operations)),
@@ -888,6 +931,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("patch_statemachine"),
                 r("association"),
                 r("bridge"),
+                r("query"),
                 r("code_element"),
             ]),
         ),
@@ -911,11 +955,13 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("statemachine"),
                     r("association"),
                     r("bridge"),
+                    r("query"),
                     r("code_element"),
                 ]),
             ),
             ("removable", r("UPPER")),
             ("removable_operation", r("name")),
+            ("removable_query", r("name")),
             (
                 "removal",
                 alt(vec![
@@ -1098,6 +1144,24 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             r("bridge_end"),
         ]));
     }
+    let mut queries: Vec<G> = Vec::new();
+    for q in &m.queries {
+        queries.push(op_name(&q.name));
+        heads.push(seq(vec![
+            lit("Query"),
+            op_name(&q.name),
+            opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+            opt(seq(vec![
+                lit("with"),
+                r("parameter"),
+                star(seq(vec![lit("and"), r("parameter")])),
+            ])),
+            lit(":"),
+            r("selection"),
+            lit("."),
+            d(),
+        ]));
+    }
     let mut rules = vec![
         ("replacement", alt(heads)),
         ("removable", removable),
@@ -1105,6 +1169,9 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
     ];
     if !operations.is_empty() {
         rules.push(("removable_operation", alt(operations)));
+    }
+    if !queries.is_empty() {
+        rules.push(("removable_query", alt(queries)));
     }
     rules
 }

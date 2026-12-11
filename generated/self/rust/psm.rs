@@ -38,6 +38,9 @@ pub enum OperationKind {
     Delete,
     /// Fires an event of the resource's state machine.
     Event,
+    /// Answers a query of the model (its source): the stored objects that
+    /// meet its condition, or the elements of a list of one object.
+    Query,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

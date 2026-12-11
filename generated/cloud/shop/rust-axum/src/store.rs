@@ -9,7 +9,7 @@ use tokio_postgres::{GenericClient, Row};
 use uuid::Uuid;
 
 use crate::error::ApiError;
-use crate::model::{Currency, Customer, Order, OrderLifecycle};
+use crate::model::{Currency, Customer, Order, OrderLargeOrders, OrderLifecycle};
 
 type BoxError = Box<dyn std::error::Error + Sync + Send>;
 
@@ -191,4 +191,32 @@ pub async fn order_update(db: &(impl GenericClient + Sync), item: &Order) -> Res
     ];
     db.execute(ORDER_UPDATE, &params).await?;
     Ok(())
+}
+
+const ORDER_QUERY_LARGE_ORDERS: &str = r#"SELECT "id", "total", "item_count", "paid_amount", "currency", "lifecycle", "customer_id" FROM "order" WHERE ("total" >= $1) ORDER BY "id""#;
+
+/// The orders worth at least the minimum, for follow-up by sales.
+///
+/// Model element `query.largeOrders`.
+pub async fn order_query_large_orders(
+    db: &(impl GenericClient + Sync),
+    params: &OrderLargeOrders,
+) -> Result<Vec<Order>, ApiError> {
+    let rows = db.query(ORDER_QUERY_LARGE_ORDERS, &[&params.minimum]).await?;
+    Ok(rows.iter().map(order_from).collect::<Result<_, _>>()?)
+}
+
+const ORDER_QUERY_CURRENCIES_IN_USE: &str = r#"SELECT DISTINCT "currency" FROM "order" ORDER BY 1"#;
+
+/// The currencies customers have ordered in, each once.
+///
+/// Model element `query.currenciesInUse`.
+pub async fn order_query_currencies_in_use(
+    db: &(impl GenericClient + Sync),
+) -> Result<Vec<Currency>, ApiError> {
+    let rows = db.query(ORDER_QUERY_CURRENCIES_IN_USE, &[]).await?;
+    Ok(rows
+        .iter()
+        .map(|row| row.try_get(0))
+        .collect::<Result<_, _>>()?)
 }

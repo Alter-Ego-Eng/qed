@@ -84,3 +84,15 @@ fn equal_windows_are_equal_whatever_was_cleared() {
     b.sample(5).unwrap();
     assert_eq!(a, b);
 }
+
+#[test]
+fn the_high_readings_are_those_above_the_floor_oldest_first() {
+    let s = full([10, 900, 30, 850, 50, 60, 70, 1000]);
+    let high: Vec<i32> = s.high_readings(800).unwrap().collect();
+    assert_eq!(high, [900, 850, 1000]);
+    assert_eq!(s.high_readings(1000).unwrap().count(), 0);
+    assert_eq!(s.high_readings(0).unwrap().count(), 8);
+    // The floor is a precondition: outside its range, the query is refused.
+    assert!(matches!(s.high_readings(1001), Err(Refusal::OutOfRange)));
+    assert!(matches!(s.high_readings(-1), Err(Refusal::OutOfRange)));
+}

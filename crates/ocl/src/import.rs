@@ -437,7 +437,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
     for c in &constraints {
         let line = c.line;
         let refuse = |what: String| Err(format!("line {line}: {what}"));
-        // An operation has a result; an event has none.
+        // An operation or a query has a result; an event has none.
         let is_operation = c.context.params.is_some() && c.context.ty.is_some();
         if is_operation {
             // An operation of the model: its contract must be the model's.
@@ -446,7 +446,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
             });
             if !same {
                 return refuse(format!(
-                    "the contract of the operation {} differs from the model's; operation contracts are changed in qed",
+                    "the contract of {} differs from the model's; operation contracts and queries are changed in qed",
                     c.context.feature.as_deref().unwrap_or("?")
                 ));
             }

@@ -12,7 +12,7 @@
 //! `classes` resolves the view's ids into borrowed wrappers for printers.
 
 use qed_model::ir::{
-    AttrKind, Attribute, Class, Expr, Model, Operation, Parameter, PrimType, StateMachine,
+    AttrKind, Attribute, Class, Expr, Model, Operation, Parameter, PrimType, Query, StateMachine,
     Transition, TypeRef,
 };
 use qed_model::target::{Construct, Target};
@@ -438,6 +438,62 @@ impl BoundedClass<'_> {
             .and_then(|m| m.states.iter().find(|st| st.id == id))
             .map_or(id, |st| st.name.as_str())
     }
+}
+
+/// A query on a fixed-size target: the elements of a list of a class that
+/// meet a condition (step 24), with the kinds of its parameters.
+pub struct BoundedQuery<'a> {
+    pub query: &'a Query,
+    /// The class whose list is read, by id.
+    pub class: &'a str,
+    /// The list attribute, by id.
+    pub list: &'a str,
+    pub kinds: Vec<Kind>,
+}
+
+/// The queries of a model for a fixed-size target. A finder (`each Order`)
+/// selects stored objects, which such a target does not have: refused.
+pub fn queries<'a>(
+    model: &'a Model,
+    target: &Target,
+) -> Result<Vec<BoundedQuery<'a>>, CartridgeError> {
+    model
+        .queries
+        .iter()
+        .map(|q| {
+            let (Some(class), Some(list)) = (&q.context, &q.list) else {
+                return Err(unsupported(
+                    &q.id,
+                    "a finder selects stored objects, which a fixed-size target does not have: query a list of a class instead",
+                ));
+            };
+            if q.projection.is_some() || q.distinct {
+                return Err(unsupported(
+                    &q.id,
+                    "the elements of a list are values: they have no attributes, and giving each once needs storage",
+                ));
+            }
+            let kinds = q
+                .params
+                .iter()
+                .map(|p| {
+                    kind(
+                        &q.id,
+                        &format!("the {}", words(&p.name)),
+                        &p.r#type,
+                        p.range.as_ref(),
+                        target,
+                    )
+                })
+                .collect::<Result<_, _>>()?;
+            Ok(BoundedQuery {
+                query: q,
+                class,
+                list,
+                kinds,
+            })
+        })
+        .collect()
 }
 
 pub fn uses_param(e: &Expr, name: &str) -> bool {

@@ -227,6 +227,35 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
             good[0].applicability = Applicability::MachineApplicable;
         }
     }
+    // Still several in a model: the only one after which the model reads
+    // and its names on that line resolve (`to oNrmal`: "insert the" reads,
+    // but no attribute is called `oNrmal`; "Normal" is a value).
+    if !patch
+        && good.len() > 1
+        && good
+            .iter()
+            .all(|f| f.applicability != Applicability::MachineApplicable)
+    {
+        let resolves: Vec<bool> = good
+            .iter()
+            .map(|f| {
+                let (t, _) = apply(text, std::slice::from_ref(f), patch);
+                super::syntax_problems(&t, false).is_empty()
+                    && super::problems(&t).iter().all(|p| p.pos.line != e.pos.line)
+            })
+            .collect();
+        if let [k] = resolves
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| **r)
+            .map(|(k, _)| k)
+            .collect::<Vec<_>>()[..]
+        {
+            let mut sure = good.remove(k);
+            sure.applicability = Applicability::MachineApplicable;
+            good.insert(0, sure);
+        }
+    }
     good
 }
 

@@ -92,3 +92,13 @@ Transitions:
 - **customer**: Customer
 - **orders**: list of Order
 
+## Queries
+
+- **large orders with minimum (decimal)**: each Order such that the total is at least the minimum.
+
+  The orders worth at least the minimum, for follow-up by sales.
+
+- **currencies in use**: the distinct currency of each Order.
+
+  The currencies customers have ordered in, each once.
+

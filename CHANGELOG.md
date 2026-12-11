@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- When several fixes repair a line of a model, the one after which the
+  line's names also resolve is applied (`set the level to oNrmal`: `Normal`,
+  not `insert "the"`); a lowercase word after `each` is offered the class it
+  was meant to be.
+
 ### Changed
 - Each branch of a procedure carries what it does as language-independent
   values (step 21c): its condition, writes, list updates, calls and
@@ -31,6 +37,21 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Queries (step 24): `Query NAME [for a CLASS] [with PARAMS]:` followed by
+  `each Order such that …` (a finder of stored objects), `the [distinct] X
+  of each Order` (a projection), or `each reading of the readings such that
+  …` (the elements of a list of the class). The gate checks them (`Q.Source`,
+  `Q.Type`, `Q.Projection`, with `Qed.Queries.sound`); patches add, replace
+  and remove them (`Remove query NAME.`); removing a class removes its
+  queries. Services answer finders in SQL (the condition as the `WHERE`
+  clause) and queries of lists with Rust iterators, behind
+  `GET …/queries/NAME` routes (a new `Query` operation kind in the platform
+  model). `no_std` Rust gives iterators, embedded C a function that fills
+  the caller's array under an ACSL contract; SystemVerilog and finders on
+  fixed-size targets are refused with the reason. `qed export --ocl` writes
+  them as operations with a `body`; the review page lists them; `qed diff`
+  reports changed queries as hazards. The C conformance tests
+  (`qed conform`, `qed-sim`) call every query after every step.
 - Postconditions on transitions (step 23): `…, afterwards CONDITION`, reading `the X before the event` for the values before it (OCL's `@pre`). The Lean gate proves each one from the transition's condition, effects and ranges (`Qed.Post`, rules `P.Type`, `P.Unproved`, `P.Unsupported`): linear arithmetic with cancellation, ranges narrowed by the condition, literal comparisons and the condition's parts. The embedded C carries them as ACSL `ensures` (proved by Frama-C), the SystemVerilog as formal assertions on the values a transition leaves, the simulator and derived tests check them after every step, and `qed export --ocl` / `qed import --ocl` exchange them. The pump states that a tick conserves the delivered plus the remaining.
 - OCL as qed's semantic reference and exchange format (`docs/guide/ocl.md`): conditions, values and transformation terms are a strict, two-valued subset of OCL 2.4. `qed export --ocl` writes rules, ranges, initial values, events (each a chain of its transitions as one postcondition, with `@pre`) and operation contracts; `qed import --ocl` reads them back as a patch, refusing OCL outside the subset with the line and the reason (new crate `qed-ocl`). Transformation runs now stop where OCL gives `invalid`: `the first of` an empty list, navigation from nothing.
 - Model transformations written in qed (step 21, `docs/guide/transformations.md`).

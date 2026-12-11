@@ -1,0 +1,37 @@
+[
+  {
+    "element": "query.wrongType",
+    "hint": "write a comparison such as \"the total is at least the minimum\"",
+    "message": "the condition of query \"wrong type\" is not a true/false condition: \"is at least\" cannot combine decimal and Currency",
+    "rule": "Q.Type",
+    "severity": "Error"
+  },
+  {
+    "element": "query.noSuchClass",
+    "hint": "write \"each Order\" for the stored objects of a class, or \"each reading of the readings\" for a list of the class the query is for",
+    "message": "query \"no such class\" selects nothing that exists: a finder names a class, a query for a class one of its lists",
+    "rule": "Q.Source",
+    "severity": "Error"
+  },
+  {
+    "element": "query.notAList",
+    "hint": "write \"each Order\" for the stored objects of a class, or \"each reading of the readings\" for a list of the class the query is for",
+    "message": "query \"not a list\" selects nothing that exists: a finder names a class, a query for a class one of its lists",
+    "rule": "Q.Source",
+    "severity": "Error"
+  },
+  {
+    "element": "query.customerNames",
+    "hint": "name a single-valued attribute of the class the query selects",
+    "message": "query \"customer names\" gives an attribute the selected objects do not have as a single value",
+    "rule": "Q.Projection",
+    "severity": "Error"
+  },
+  {
+    "element": "query.noSuchClass",
+    "hint": "write the smaller bound first",
+    "message": "the range of the parameter floor (from 10 to 0) is empty",
+    "rule": "R.RangeEmpty",
+    "severity": "Error"
+  }
+]

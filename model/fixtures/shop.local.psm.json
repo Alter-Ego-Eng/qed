@@ -155,6 +155,28 @@
         "resource": "order",
         "source": "Order.Lifecycle",
         "span": "POST /api/orders/{id}/cancel"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.query.large_orders",
+        "kind": "Query",
+        "method": "Get",
+        "path": "/api/orders/queries/large-orders",
+        "resource": "order",
+        "source": "query.largeOrders",
+        "span": "GET /api/orders/queries/large-orders"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.query.currencies_in_use",
+        "kind": "Query",
+        "method": "Get",
+        "path": "/api/orders/queries/currencies-in-use",
+        "resource": "order",
+        "source": "query.currenciesInUse",
+        "span": "GET /api/orders/queries/currencies-in-use"
       }
     ]
   },

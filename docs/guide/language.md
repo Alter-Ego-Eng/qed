@@ -348,6 +348,68 @@ Association Places:
   - orders: list of Order
 ```
 
+## Queries
+
+A query asks a question about objects without changing them. It has a name,
+parameters if it needs them, and what it selects. A **finder** selects the
+stored objects of a class (`each Order`) that meet a condition; it can give
+one attribute of each instead (`the currency of each Order`), and each value
+once with `distinct`:
+
+```tuml
+Model Shop, version 1.
+
+A Currency is one of: EUR, USD.
+
+An Order has:
+  - total: decimal
+  - currency: Currency
+
+Query large orders with minimum (decimal):
+  each Order such that the total is at least the minimum.
+> The orders worth at least the minimum, for follow-up by sales.
+
+Query currencies in use:
+  the distinct currency of each Order.
+> The currencies customers have ordered in, each once.
+```
+
+A query **for a class** reads one of its lists. The element gets a name, as
+in a quantifier (`there is a reading of the readings such that …`), and the
+condition can read the element, the parameters and the object's values:
+
+```tuml
+Model Sampler, version 1.
+
+A Sampler has:
+  - readings: list of at most 8 integer from 0 to 1000
+
+Query high readings for a Sampler with floor (integer from 0 to 1000):
+  each reading of the readings such that the reading is greater than the floor.
+> The readings of the window above the floor, oldest first.
+```
+
+The condition is read as a rule's is, on each object or element in turn;
+its meaning is OCL's `select` (and `collect`, `asOrderedSet` for a
+projection, [qed and OCL](ocl.md)). The gate checks that what a query
+selects exists (`Q.Source`), that its condition is a true/false condition
+there (`Q.Type`), and that a projection is a single-valued attribute
+(`Q.Projection`).
+
+Each target answers queries its own way:
+
+| Target | A finder | A query for a class |
+| --- | --- | --- |
+| Services (`rust-axum`, `sql-postgres`) | SQL: the condition becomes the `WHERE` clause, ordered by id (by value with `distinct`); `GET /api/orders/queries/large-orders?minimum=100` | a method of the class over its list; `GET /api/samplers/{id}/queries/high-readings?floor=500` |
+| `no_std` Rust | refused: no stored objects | a method giving an iterator, `Err(Refusal::OutOfRange)` outside the parameters' ranges |
+| Embedded C | refused | a function writing the matching values to the caller's array, with an ACSL contract |
+| SystemVerilog | refused: a module has no port for a sequence | refused |
+
+A finder's condition reads single values of the class; lists and
+quantifiers in it are refused for SQL, with the reason. Patches add and
+replace queries like other declarations, and remove them with
+`Remove query large orders.`; removing a class removes its queries.
+
 ## Bridges: operations of libraries
 
 A model can use what it does not define: a median filter of a DSP library,

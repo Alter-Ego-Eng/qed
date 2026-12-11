@@ -188,8 +188,8 @@ warning is never a doubt. What the checks cannot show is not reported.
 | `E.GuardType` | transition | the `if` condition is a well-typed true/false condition |
 | `E.AssignTarget` | transition | `set` targets a single-valued attribute of the class |
 | `E.AssignType` | transition | the value's type fits the attribute (an integer fits a decimal) |
-| `R.RangeType` | attribute, transition (parameter) | only integers have ranges |
-| `R.RangeEmpty` | attribute, transition (parameter) | the range is not empty: `MIN ≤ MAX` |
+| `R.RangeType` | attribute, transition (parameter), query (parameter) | only integers have ranges |
+| `R.RangeEmpty` | attribute, transition (parameter), query (parameter) | the range is not empty: `MIN ≤ MAX` |
 | `R.InitialType` | attribute | the initial value is a literal of the attribute's type, on a single-valued attribute |
 | `R.InitialRange` | attribute | an integer initial value lies within the range |
 | `R.EffectRange` | transition | every value set to a ranged attribute lies within its range, whenever the transition can happen |
@@ -209,6 +209,9 @@ warning is never a doubt. What the checks cannot show is not reported.
 | `L.Body` | operation | a library operation's body sees only its parameters, each a single value; every condition is a condition; every case gives a value of the result's type, or refuses only if the operation may refuse |
 | `L.Cover` | operation | the last case of a body says `otherwise`, and only the last: some case always decides |
 | `L.Meets` | operation | every value a case gives is within the contract's range and length, for all parameters within theirs, given that its condition holds and the conditions before it do not |
+| `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
+| `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
+| `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 

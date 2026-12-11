@@ -9,6 +9,7 @@
 mod api;
 mod domain;
 mod layout;
+mod query;
 mod store;
 
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input};
@@ -98,7 +99,7 @@ impl Cartridge for RustAxum {
             format!("{header}{}", telemetry(&platform.name, traces, metrics)),
         )?;
         out.emit("src/model.rs", domain::model_rs(&view)?)?;
-        out.emit("src/store.rs", store::store_rs(&view))?;
+        out.emit("src/store.rs", store::store_rs(&view)?)?;
         out.emit("src/api.rs", api::api_rs(&view, metrics)?)?;
         Ok(())
     }

@@ -77,6 +77,10 @@ impl<T: Copy, const N: usize> List<T, N>
 where
     i32: From<T>,
 {
+    fn ints(&self) -> impl Iterator<Item = i32> + '_ {
+        self.as_slice().iter().copied().map(i32::from)
+    }
+
     /// The sum, which the gate proved fits (rule `R.Aggregate`).
     #[inline]
     fn sum(&self) -> i32 {
@@ -338,6 +342,20 @@ impl Sampler {
             return Err(Refusal::NotAllowed);
         }
         self.commit(&next)
+    }
+
+    /// The readings of the window above the floor, oldest first.
+    ///
+    /// Model element `query.highReadings`.
+    ///
+    /// # Errors
+    ///
+    /// `Refusal::OutOfRange` if a parameter is outside its range.
+    pub fn high_readings(&self, floor: i32) -> Result<impl Iterator<Item = i32> + '_, Refusal> {
+        if !(0..=1000).contains(&floor) {
+            return Err(Refusal::OutOfRange);
+        }
+        Ok(self.readings.ints().filter(move |&reading| reading > floor))
     }
 
     /// Keep the result of an event if the ranges and rules hold on it.

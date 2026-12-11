@@ -327,3 +327,10 @@ impl Order {
         }
     }
 }
+
+/// The parameters of the query `large orders`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrderLargeOrders {
+    pub minimum: Decimal,
+}

@@ -210,11 +210,19 @@ classDiagram
     description: optional text
   }
   class Before
+  class Query {
+    id: identifier
+    name: text
+    element: optional text
+    distinct: boolean
+    description: optional text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
   Model *-- "*" Operation : operations
   Model *-- "*" CodeElement : declared
+  Model *-- "*" Query : queries
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -290,6 +298,12 @@ classDiagram
   Case *-- "0..1" Expr : result
   Expr <|-- Before
   Before --> "1" Attribute : attr
+  Query --> "0..1" Class : context
+  Query *-- "*" Parameter : params
+  Query --> "0..1" Class : selects
+  Query --> "0..1" Attribute : list
+  Query *-- "0..1" Expr : condition
+  Query --> "0..1" Attribute : projection
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
@@ -303,6 +317,7 @@ classDiagram
   click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
   click CodeElement href "#codeelement" "An element known only at the structure level: it exists in code, by"
   click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
+  click Query href "#query" "A question about the objects of the model, answered without changing"
 ```
 
 ## PrimType
@@ -414,6 +429,11 @@ Attributes:
 
   Elements that exist only in code (`A Basket is defined in code.`),
   known at the structure level.
+
+- **queries**: list of Query
+
+  Questions about the objects of the model, answered without changing
+  them.
 
 ## Enum
 
@@ -965,4 +985,57 @@ event`), OCL's `@pre`: only in a postcondition.
 Attributes:
 
 - **attr**: reference to Attribute
+
+## Query
+
+*Class.*
+
+A question about the objects of the model, answered without changing
+them (AndroMDA's finders, OCL's `select` and `collect`): the elements of
+a source that meet a condition, or one attribute of each. A finder
+(`each Order such that …`) selects stored objects of a class, its
+condition read on each as a rule is; a query for a class (`each reading
+of the readings such that …`) selects the elements of one of its lists,
+its condition naming the element.
+
+Attributes:
+
+- **id**: identifier
+
+- **name**: text
+
+- **context**: optional reference to Class
+
+  The class whose list is read (`for a Sampler`); none for a finder.
+
+- **params**: list of Parameter
+
+- **element**: optional text
+
+  The name of a list's element in the condition (`reading`); none for
+  a finder.
+
+- **selects**: optional reference to Class
+
+  The class whose stored objects a finder selects.
+
+- **list**: optional reference to Attribute
+
+  The list attribute of the context whose elements are selected.
+
+- **condition**: optional Expr
+
+  What an element must meet; none selects every element.
+
+- **projection**: optional reference to Attribute
+
+  The attribute of each selected object given instead of the object
+  (`the currency of each Order`).
+
+- **distinct**: boolean
+
+  Equal answers are given once (`the distinct currency of …`), in the
+  order they first appear.
+
+- **description**: optional text
 

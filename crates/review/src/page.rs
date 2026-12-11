@@ -176,6 +176,19 @@ pub fn document(model: &Model) -> Result<String, PrintError> {
         }
         list(&mut s, &items);
     }
+    if !model.queries.is_empty() {
+        s.push_str("## Queries\n\n");
+        let mut items: Vec<Item> = Vec::new();
+        for q in &model.queries {
+            // `Query NAME[ for a C][ with …]:` then the selection.
+            let text = tuml::query_text(q)?;
+            let (head, body) = text.split_once(":\n").unwrap_or((&text, ""));
+            let head = head.strip_prefix("Query ").unwrap_or(head);
+            let body = body.split_whitespace().collect::<Vec<_>>().join(" ");
+            items.push((head.to_string(), format!(": {body}"), q.description.clone()));
+        }
+        list(&mut s, &items);
+    }
     while s.ends_with("\n\n") {
         s.pop();
     }
@@ -200,6 +213,7 @@ fn section(kind: ElementKind) -> u8 {
         | ElementKind::Class
         | ElementKind::Association
         | ElementKind::Operation
+        | ElementKind::Query
         | ElementKind::Code => 0,
         ElementKind::Literal | ElementKind::Attribute | ElementKind::End => 1,
         ElementKind::Rule => 2,

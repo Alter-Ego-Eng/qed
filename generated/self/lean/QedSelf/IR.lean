@@ -768,6 +768,66 @@ instance : FromJson CodeElement where
       code := (← j.getWith fromJson? "code"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- A question about the objects of the model, answered without changing
+  them (AndroMDA's finders, OCL's `select` and `collect`): the elements of
+  a source that meet a condition, or one attribute of each. A finder
+  (`each Order such that …`) selects stored objects of a class, its
+  condition read on each as a rule is; a query for a class (`each reading
+  of the readings such that …`) selects the elements of one of its lists,
+  its condition naming the element. -/
+structure Query where
+  id : Id
+  name : String
+  /-- The class whose list is read (`for a Sampler`); none for a finder. -/
+  context : Option Id
+  params : Array Parameter
+  /-- The name of a list's element in the condition (`reading`); none for
+    a finder. -/
+  element : Option String
+  /-- The class whose stored objects a finder selects. -/
+  selects : Option Id
+  /-- The list attribute of the context whose elements are selected. -/
+  list : Option Id
+  /-- What an element must meet; none selects every element. -/
+  condition : Option Expr
+  /-- The attribute of each selected object given instead of the object
+    (`the currency of each Order`). -/
+  projection : Option Id
+  /-- Equal answers are given once (`the distinct currency of …`), in the
+    order they first appear. -/
+  distinct : Bool
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Query where
+  toJson x := .obj #[
+    ("id", toJson x.id),
+    ("name", toJson x.name),
+    ("context", (Json.ofOption toJson) x.context),
+    ("params", (Json.ofArray toJson) x.params),
+    ("element", (Json.ofOption toJson) x.element),
+    ("selects", (Json.ofOption toJson) x.selects),
+    ("list", (Json.ofOption toJson) x.list),
+    ("condition", (Json.ofOption toJson) x.condition),
+    ("projection", (Json.ofOption toJson) x.projection),
+    ("distinct", toJson x.distinct),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson Query where
+  fromJson? j := do
+    return {
+      id := (← j.getWith fromJson? "id"),
+      name := (← j.getWith fromJson? "name"),
+      context := (← j.getWith (Json.toOption fromJson?) "context"),
+      params := (← j.getWith (Json.toArray fromJson?) "params"),
+      element := (← j.getWith (Json.toOption fromJson?) "element"),
+      selects := (← j.getWith (Json.toOption fromJson?) "selects"),
+      list := (← j.getWith (Json.toOption fromJson?) "list"),
+      condition := (← j.getWith (Json.toOption fromJson?) "condition"),
+      projection := (← j.getWith (Json.toOption fromJson?) "projection"),
+      distinct := (← j.getWith fromJson? "distinct"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 /-- A whole model: one package of enumerations, classes and associations. -/
 structure Model where
   /-- Version of the IR format, not of the model. -/
@@ -792,6 +852,9 @@ structure Model where
   /-- Elements that exist only in code (`A Basket is defined in code.`),
     known at the structure level. -/
   declared : Array CodeElement
+  /-- Questions about the objects of the model, answered without changing
+    them. -/
+  queries : Array Query
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Model where
@@ -806,7 +869,8 @@ instance : ToJson Model where
     ("operations", (Json.ofArray toJson) x.operations),
     ("uses", (Json.ofArray toJson) x.uses),
     ("libraries", (Json.ofArray toJson) x.libraries),
-    ("declared", (Json.ofArray toJson) x.declared)]
+    ("declared", (Json.ofArray toJson) x.declared),
+    ("queries", (Json.ofArray toJson) x.queries)]
 
 instance : FromJson Model where
   fromJson? j := do
@@ -821,7 +885,8 @@ instance : FromJson Model where
       operations := (← j.getWith (Json.toArray fromJson?) "operations"),
       uses := (← j.getWith (Json.toArray fromJson?) "uses"),
       libraries := (← j.getWith (Json.toArray fromJson?) "libraries"),
-      declared := (← j.getWith (Json.toArray fromJson?) "declared") }
+      declared := (← j.getWith (Json.toArray fromJson?) "declared"),
+      queries := (← j.getWith (Json.toArray fromJson?) "queries") }
 
 /-- A gate finding, phrased with model words. -/
 structure Diagnostic where

@@ -381,6 +381,11 @@
           "const": "Event",
           "description": "Fires an event of the resource's state machine.",
           "type": "string"
+        },
+        {
+          "const": "Query",
+          "description": "Answers a query of the model (its source): the stored objects that\nmeet its condition, or the elements of a list of one object.",
+          "type": "string"
         }
       ]
     },

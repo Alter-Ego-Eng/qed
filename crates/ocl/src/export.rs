@@ -11,8 +11,8 @@
 //! precedence never matters.
 
 use qed_model::ir::{
-    BinaryOp, Class, Expr, ListOp, Model, Operation, Parameter, PrimType, StateMachine, Transition,
-    TypeRef, UnaryOp,
+    BinaryOp, Class, Expr, ListOp, Model, Operation, Parameter, PrimType, Query, StateMachine,
+    Transition, TypeRef, UnaryOp,
 };
 use qed_model::tuml::names::last_segment;
 
@@ -30,6 +30,9 @@ pub fn export(m: &Model) -> Result<String, String> {
     }
     for o in &m.operations {
         operation(&mut s, m, o)?;
+    }
+    for q in &m.queries {
+        query(&mut s, m, q)?;
     }
     s.push_str("\nendpackage\n");
     Ok(s)
@@ -254,6 +257,73 @@ fn operation(s: &mut String, m: &Model, o: &Operation) -> Result<(), String> {
             s.push_str(&format!("post body: result = {body}\n"));
         }
     }
+    Ok(())
+}
+
+/// A query as a side-effect-free operation with a `body`: a finder selects
+/// from `allInstances()`, its condition reading each object through the
+/// iterator; a query for a class selects from one of its lists.
+fn query(s: &mut String, m: &Model, q: &Query) -> Result<(), String> {
+    let (owner, source, var, element) = match (&q.selects, &q.context, &q.list, &q.element) {
+        (Some(c), _, _, _) => {
+            let mut v = last_segment(c).to_string();
+            v[..1].make_ascii_lowercase();
+            (
+                m.name.clone(),
+                format!("{}.allInstances()", last_segment(c)),
+                v,
+                last_segment(c).to_string(),
+            )
+        }
+        (None, Some(c), Some(l), Some(v)) => {
+            let attr = m
+                .classes
+                .iter()
+                .flat_map(|k| k.attrs.iter())
+                .find(|a| &a.id == l)
+                .ok_or_else(|| format!("{}: no list {l}", q.id))?;
+            (
+                last_segment(c).to_string(),
+                format!("self.{}", last_segment(l)),
+                v.clone(),
+                ty(m, &attr.r#type, false),
+            )
+        }
+        _ => return Err(format!("{}: a query selects a class or a list", q.id)),
+    };
+    let mut body = source;
+    if let Some(c) = &q.condition {
+        // A finder's condition reads the selected object, not `self`.
+        let mut text = expr(c, false)?;
+        if q.selects.is_some() {
+            text = text.replace("self.", &format!("{var}."));
+        }
+        body.push_str(&format!("->select({var} | {text})"));
+    }
+    let mut result = element;
+    if let Some(p) = &q.projection {
+        body.push_str(&format!("->collect({var} | {var}.{})", last_segment(p)));
+        let attr = m
+            .classes
+            .iter()
+            .flat_map(|k| k.attrs.iter())
+            .find(|a| &a.id == p)
+            .ok_or_else(|| format!("{}: no attribute {p}", q.id))?;
+        result = ty(m, &attr.r#type, false);
+    }
+    let kind = if q.distinct {
+        body.push_str("->asOrderedSet()");
+        "OrderedSet"
+    } else {
+        "Sequence"
+    };
+    s.push_str(&format!(
+        "\ncontext {owner}::{}({}) : {kind}({result})\n",
+        q.name,
+        params(m, &q.params)
+    ));
+    ranges(s, &q.params);
+    s.push_str(&format!("post body: result = {body}\n"));
     Ok(())
 }
 

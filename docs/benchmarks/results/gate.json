@@ -3,8 +3,8 @@
   "concrete": {
     "bounds": {
       "concrete hints": 1.0,
-      "errors": 60,
-      "faults": 22,
+      "errors": 61,
+      "faults": 23,
       "mean rounds when repaired": 1.0,
       "repaired": 1.0,
       "repaired in one round": 1.0,
@@ -117,8 +117,8 @@
   "generic": {
     "bounds": {
       "concrete hints": 0.0,
-      "errors": 60,
-      "faults": 22,
+      "errors": 61,
+      "faults": 23,
       "mean rounds when repaired": 0.0,
       "repaired": 0.0,
       "repaired in one round": 0.0,
@@ -257,6 +257,7 @@
     {"kind":"bounds","line":13,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty","R.InitialRange","R.EffectRange","R.EffectRange","R.EffectRange","R.EffectRange"],"without warnings":true},
     {"kind":"bounds","line":24,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
     {"kind":"bounds","line":25,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
+    {"kind":"bounds","line":31,"model":"model/domain/sampler.tuml","repaired":true,"restored":true,"rounds":1,"rules":["R.RangeEmpty"],"without warnings":true},
     {"kind":"initial","line":30,"model":"model/domain/probe.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
     {"kind":"initial","line":35,"model":"model/domain/probe.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},
     {"kind":"initial","line":13,"model":"model/domain/pump.tuml","repaired":true,"restored":false,"rounds":1,"rules":["R.InitialRange"],"without warnings":true},

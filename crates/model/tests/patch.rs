@@ -184,3 +184,35 @@ fn removed_rules_and_state_machines() {
         "{out}"
     );
 }
+
+#[test]
+fn queries_are_added_replaced_and_removed() {
+    let added = apply(&format!(
+        "{HEAD}Add:\n  Query paid orders:\n    each Order such that the paid amount is greater than 0.\n  > The orders with a payment.\n"
+    ));
+    assert!(
+        added.contains("Query paid orders:\n  each Order such that the paid amount is greater than 0.\n> The orders with a payment."),
+        "{added}"
+    );
+    let replaced = apply(&format!(
+        "{HEAD}Replace:\n  Query large orders with minimum (decimal):\n    each Order such that the total is greater than the minimum.\n"
+    ));
+    assert!(
+        replaced.contains("each Order such that the total is greater than the minimum."),
+        "{replaced}"
+    );
+    let removed = apply(&format!("{HEAD}Remove query large orders.\n"));
+    assert!(!removed.contains("Query large orders"), "{removed}");
+    assert!(removed.contains("Query currencies in use"), "{removed}");
+    assert!(
+        error(&format!("{HEAD}Remove query small orders.\n")).contains("small orders"),
+        "a missing query is named"
+    );
+    assert!(
+        error(&format!(
+            "{HEAD}Add:\n  Query currencies in use:\n    each Order.\n"
+        ))
+        .contains("currencies in use"),
+        "an existing query is not added twice"
+    );
+}

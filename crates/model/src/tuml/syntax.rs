@@ -130,6 +130,27 @@ pub enum Decl {
         description: Option<String>,
         cases: Vec<CaseDecl>,
     },
+    Query(Box<QueryDecl>),
+}
+
+/// `Query NAME [for a CLASS] [with P (T) and …]: RESULT.`: a question about
+/// the objects of the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryDecl {
+    pub name: Name,
+    /// `for a Sampler`: the class whose list is read.
+    pub context: Option<Ident>,
+    pub params: Vec<ParamDecl>,
+    /// `the [distinct] NAME of each …`.
+    pub projection: Option<Name>,
+    pub distinct: bool,
+    /// `each Order`: a finder's class.
+    pub selects: Option<Ident>,
+    /// `each reading of the readings`: the element, then the list.
+    pub element: Option<Name>,
+    pub list: Option<Name>,
+    pub condition: Option<Expr>,
+    pub description: Option<String>,
 }
 
 /// `- VALUE if CONDITION`, `- refuses otherwise`: a case of a library
@@ -162,6 +183,8 @@ pub enum Op {
     RemoveElement(Ident),
     /// `Remove operation parse level.`
     RemoveOperation(Name),
+    /// `Remove query large orders.`
+    RemoveQuery(Name),
     /// `Remove from an Order:` / `Remove from a Currency:` followed by items.
     RemoveFromType { ty: Ident, items: Vec<TypeItem> },
     /// `Remove from state machine Lifecycle for an Order:` followed by items.
@@ -763,9 +786,17 @@ impl<'t> Parser<'t> {
     }
 
     fn starts_declaration(&self) -> bool {
-        ["A", "An", "Rule", "State", "Association", "Operation"]
-            .iter()
-            .any(|w| self.is_word(w))
+        [
+            "A",
+            "An",
+            "Rule",
+            "State",
+            "Association",
+            "Operation",
+            "Query",
+        ]
+        .iter()
+        .any(|w| self.is_word(w))
     }
 
     fn declarations(&mut self) -> Result<Vec<Decl>, Error> {
@@ -791,6 +822,11 @@ impl<'t> Parser<'t> {
             let name = self.name("an operation name")?;
             self.punct(Tok::Period)?;
             return Ok(Op::RemoveOperation(name));
+        }
+        if self.eat_word("query") {
+            let name = self.name("a query name")?;
+            self.punct(Tok::Period)?;
+            return Ok(Op::RemoveQuery(name));
         }
         if !self.eat_word("from") {
             let name = self.upper("the name of a class, enumeration or association")?;
@@ -892,11 +928,113 @@ impl<'t> Parser<'t> {
             self.association()
         } else if self.is_word("Operation") {
             self.operation_decl()
+        } else if self.is_word("Query") {
+            self.query()
         } else {
             self.error(
-                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\" or \"Operation\")",
+                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\" or \"Query\")",
             )
         }
+    }
+
+    /// Lowercase words up to `of` (not included): a name in a query's result.
+    fn name_before_of(&mut self, what: &str) -> Result<Name, Error> {
+        self.probe(self.i, Expected::Name(what.to_string()));
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek() {
+            if !is_name_word(w) || w == "of" {
+                break;
+            }
+            words.push(w.clone());
+            self.bump();
+        }
+        if words.is_empty() {
+            return self.error(what);
+        }
+        Ok(Name { words, pos })
+    }
+
+    /// `Query NAME [for a CLASS] [with P (T) and …]:` then `[the [distinct]
+    /// NAME of] each (CLASS | NAME of the NAME) [such that CONDITION].`
+    fn query(&mut self) -> Result<Decl, Error> {
+        self.word("Query")?;
+        let mut name = self.name("a query name")?;
+        // `for` ends the name when a class follows: `… for a Sampler`.
+        let context = if name.words.len() > 1
+            && name.words.last().is_some_and(|w| w == "for")
+            && (self.is_word("a") || self.is_word("an"))
+        {
+            name.words.pop();
+            self.lower_article()?;
+            Some(self.upper("a class name")?)
+        } else {
+            // An article here follows a missing `for` (`… readings a Sampler`).
+            if self.is_word("a") || self.is_word("an") {
+                self.probe(self.i, Expected::Word("for".into()));
+            }
+            None
+        };
+        let mut params = Vec::new();
+        if self.eat_word("with") {
+            loop {
+                let p = self.name("a parameter name")?;
+                self.punct(Tok::LParen)?;
+                params.push(self.param_type(p, false)?);
+                self.punct(Tok::RParen)?;
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
+        self.punct(Tok::Colon)?;
+        let (mut projection, mut distinct) = (None, false);
+        if self.eat_word("the") {
+            if self.is_word("distinct")
+                && matches!(self.peek_at(1), Tok::Word(w) if is_name_word(w))
+            {
+                self.bump();
+                distinct = true;
+            }
+            projection = Some(self.name_before_of("an attribute name")?);
+            self.word("of")?;
+        }
+        self.word("each")?;
+        let (mut selects, mut element, mut list) = (None, None, None);
+        if matches!(self.peek(), Tok::Word(w) if is_upper(w)) {
+            selects = Some(self.upper("a class name")?);
+        } else {
+            let start = self.i;
+            element = Some(self.name_before_of("the name of an element")?);
+            if !matches!(self.peek(), Tok::Word(w) if w == "of") {
+                // No `of`: the word was meant as a class (`each rOder`).
+                self.i = start;
+                self.upper("a class name")?;
+            }
+            self.word("of")?;
+            self.word("the")?;
+            list = Some(self.name("a list attribute")?);
+        }
+        let condition = if self.eat_word("such") {
+            self.word("that")?;
+            Some(self.condition()?)
+        } else {
+            None
+        };
+        self.punct(Tok::Period)?;
+        let description = self.description();
+        Ok(Decl::Query(Box::new(QueryDecl {
+            name,
+            context,
+            params,
+            projection,
+            distinct,
+            selects,
+            element,
+            list,
+            condition,
+            description,
+        })))
     }
 
     /// `Operation NAME [with P (T) and …] gives T [or refuses].`

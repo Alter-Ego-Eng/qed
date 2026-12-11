@@ -308,15 +308,19 @@ impl<'a> View<'a> {
                         .iter()
                         .any(|p| prim_type(self.model, &p.r#type).is_some_and(|(t, _)| t == name))
                 })
+        }) || self.model.queries.iter().any(|q| {
+            q.params
+                .iter()
+                .any(|p| prim_type(self.model, &p.r#type).is_some_and(|(t, _)| t == name))
         })
     }
 }
 
 /// Names in guards, effects and rules of one class.
-struct ClassScope<'v, 'a> {
-    view: &'v View<'a>,
-    class: &'v ClassView<'a>,
-    params: &'a [Parameter],
+pub(crate) struct ClassScope<'v, 'a> {
+    pub view: &'v View<'a>,
+    pub class: &'v ClassView<'a>,
+    pub params: &'a [Parameter],
 }
 
 impl Scope for ClassScope<'_, '_> {
@@ -400,12 +404,12 @@ fn num(v: i64) -> String {
 }
 
 /// `(0..=1200)`, the Rust form of a range.
-fn range_expr(r: &Range) -> String {
+pub(crate) fn range_expr(r: &Range) -> String {
     format!("({}..={})", r.min, r.max)
 }
 
 /// The message of a value outside its range.
-fn range_message(name: &str, r: &Range) -> String {
+pub(crate) fn range_message(name: &str, r: &Range) -> String {
     format!(
         "the {} must be from {} to {}",
         tuml_words(name),
@@ -414,7 +418,7 @@ fn range_message(name: &str, r: &Range) -> String {
     )
 }
 
-fn tuml_words(name: &str) -> String {
+pub(crate) fn tuml_words(name: &str) -> String {
     let mut s = String::new();
     for c in name.chars() {
         if c.is_uppercase() {
@@ -1229,6 +1233,10 @@ pub fn model_rs(view: &View<'_>) -> Result<String, CartridgeError> {
         c.events
             .iter()
             .any(|e| e.params.iter().any(|p| p.range.is_some()))
+    }) || view.model.queries.iter().any(|q| {
+        q.params
+            .iter()
+            .any(|p| p.range.is_some() || p.length.is_some())
     });
     if any_range || view.classes.iter().any(|c| !c.rules.is_empty()) {
         s.push_str(RULE);
@@ -1252,6 +1260,7 @@ pub fn model_rs(view: &View<'_>) -> Result<String, CartridgeError> {
         s.push_str(&gen_struct(c));
         s.push_str(&gen_params(view, c)?);
         s.push_str(&gen_impl(view, c)?);
+        s.push_str(&crate::query::model_part(view, c)?);
     }
     Ok(s)
 }

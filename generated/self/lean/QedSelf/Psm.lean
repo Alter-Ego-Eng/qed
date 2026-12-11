@@ -64,6 +64,9 @@ inductive OperationKind where
   | Delete
   /-- Fires an event of the resource's state machine. -/
   | Event
+  /-- Answers a query of the model (its source): the stored objects that
+    meet its condition, or the elements of a list of one object. -/
+  | Query
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson OperationKind where
@@ -75,6 +78,7 @@ instance : ToJson OperationKind where
     | .Update => .str "Update"
     | .Delete => .str "Delete"
     | .Event => .str "Event"
+    | .Query => .str "Query"
 
 instance : FromJson OperationKind where
   fromJson?
@@ -85,6 +89,7 @@ instance : FromJson OperationKind where
     | .str "Update" => .ok .Update
     | .str "Delete" => .ok .Delete
     | .str "Event" => .ok .Event
+    | .str "Query" => .ok .Query
     | _ => .error "expected a OperationKind"
 
 inductive HttpMethod where

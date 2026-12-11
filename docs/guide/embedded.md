@@ -194,6 +194,18 @@ within the elements' range.
 
 Texts are not stored on embedded targets yet.
 
+A query of a list ([queries](language.md#queries)) needs no storage of its
+own. In `no_std` Rust it is a method giving an iterator,
+`sampler.high_readings(500)?.collect()`, refused (`Refusal::OutOfRange`)
+when a parameter is outside its range. In C it is a function that writes
+the matching values, in their order, to an array of the list's capacity
+that the caller provides, and their number to a count:
+`sampler_high_readings(&s, 500, found, &count)`. Its ACSL contract says
+what it writes and that the count is at most the capacity, and the
+conformance tests call every query after every step. Finders (`each Order`)
+select stored objects, which fixed-size targets do not have: they are
+refused.
+
 ## Bridges to libraries
 
 An operation (`Operation median with values (list of at most 5 integer from

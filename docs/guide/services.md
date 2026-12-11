@@ -51,6 +51,13 @@ Each class has these routes:
   instead.
 - Each event has `POST /api/<plural>/{id}/<event>`, with the event's
   parameters as JSON.
+- Each query of the model ([queries](language.md#queries)) has a `GET`
+  route, with its parameters in the query string: a finder at
+  `/api/<plural>/queries/<query>` (`/api/orders/queries/large-orders?minimum=100`),
+  answered by one SQL statement whose `WHERE` clause is the query's
+  condition; a query of a list at `/api/<plural>/{id}/queries/<query>`,
+  answered by the class's method over the list. A parameter outside its
+  range is refused (`409`, as for an event), a missing one too (`400`).
 
 Objects are JSON, with the column names of the platform model:
 

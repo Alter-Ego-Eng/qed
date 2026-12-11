@@ -134,4 +134,18 @@ sampler_status_t sampler_check(sampler_t *self);
  */
 sampler_status_t sampler_reset(sampler_t *self);
 
+/**
+ * The readings of the window above the floor, oldest first.
+ *
+ * Model element `query.highReadings`: writes the readings that meet its condition to
+ * `found_values`, in their order, and their number to `found_count`.
+ *
+ * @param floor from 0 to 1000
+ *
+ * @retval SAMPLER_OK the values are written
+ * @retval SAMPLER_OUT_OF_RANGE a parameter is outside its range
+ * @retval SAMPLER_INVALID_ARGUMENT a pointer is NULL
+ */
+sampler_status_t sampler_high_readings(const sampler_t *self, int32_t floor, uint16_t found_values[8], uint8_t *found_count);
+
 #endif /* SAMPLER_H */

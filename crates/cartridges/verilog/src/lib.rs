@@ -43,6 +43,12 @@ impl Cartridge for Verilog {
     }
     fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
         let bounded = bounded::classes(input.model, targets::systemverilog())?;
+        if let Some(q) = input.model.queries.first() {
+            return Err(unsupported(
+                &q.id,
+                "a query gives a sequence of values on demand, which a hardware module has no port for",
+            ));
+        }
         let g = Gen::new(input.model, &bounded)?;
         out.emit(format!("{}_pkg.sv", g.prefix), g.package())?;
         for c in &g.classes {
