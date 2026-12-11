@@ -62,7 +62,10 @@ done
 c=$work/pump/c-embedded/pump.c
 guard='((int32_t)self->remaining > 100)'
 grep -qF "$guard" "$c" || { echo "FAIL: self-test guard not found"; exit 1; }
-sed -i "0,/(int32_t)self->remaining > 100/s//(int32_t)self->remaining > 0/" "$c"
+# The first occurrence in the code, not in a contract (the postconditions'
+# `ensures` repeat the guard under \old).
+awk '!done && !/ensures/ && sub(/\(int32_t\)self->remaining > 100/, "(int32_t)self->remaining > 0") { done = 1 } { print }' "$c" >"$c.new" && mv "$c.new" "$c"
+grep -q "remaining > 0" "$c" || { echo "FAIL: self-test guard not loosened"; exit 1; }
 if wp pump/c-embedded pump.c >/dev/null; then
   echo "FAIL: a loosened guard was proved: the proof is vacuous"; status=1
 else
