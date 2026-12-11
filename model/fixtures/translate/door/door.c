@@ -11,7 +11,7 @@ bool door_open(door_t *d)
 {
     switch (d->state) {
     case DOOR_CLOSED:
-        d->timer = 5;
+        d->timer = DOOR_TRAVEL_TICKS;
         d->state = DOOR_OPENING;
         return true;
     default:
@@ -52,12 +52,12 @@ bool door_jam(door_t *d, uint8_t code)
     return false;
 }
 
-/* Code 7 is a broken motor: only service clears it. */
+/* A broken motor is cleared only by service. */
 bool door_reset(door_t *d)
 {
     switch (d->state) {
     case DOOR_FAULT:
-        if (d->timer != 7) {
+        if (d->timer != DOOR_BROKEN_MOTOR) {
             d->state = DOOR_CLOSED;
             return true;
         }

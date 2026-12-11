@@ -55,6 +55,12 @@ The C must use the switch-on-state idiom:
 - **Each event** is another function taking the structure first. It returns
   `bool` (whether the event was taken) or `void`. Its body is a `switch` on
   the state, with one `case` per source state.
+- **Idioms** of C are read as the C language model's catalogue says
+  (`Idioms:` in `model/targets/c.tuml`): compound assignments (`x++`,
+  `x += k`: x set to x plus k) and named constants (`#define NAME 12`, also
+  `(-3)`, `5U` or `0x10`: the model writes the number). A function-like
+  macro is not a constant, so a name that uses one is refused where it is
+  read. An idiom missing from the catalogue is refused at its line.
 
 Inside a case, every path through the `if`s is a transition:
 
@@ -192,4 +198,4 @@ Nothing is lifted by a guess.
   the C does not say why an event was refused.
 - The generated `no_std` Rust comes from the same model as the C, but it is
   not yet run back to back with the source.
-- Idiom and emulation catalogues are the rest of step 20c.
+- A named constant's name is not kept: the model writes its number.

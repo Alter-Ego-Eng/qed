@@ -6,6 +6,7 @@
 //! printed with the fewest parentheses Rust's precedence needs.
 
 use qed_model::ir::Expr;
+use qed_model::target::Idiom;
 
 use crate::CartridgeError;
 use crate::procedure::{self, Operator, Value};
@@ -130,6 +131,30 @@ pub fn value(element: &str, v: &Value, scope: &dyn Scope) -> Result<(String, Ty)
     Ok((c.text, c.ty))
 }
 
+/// The Rust language model lists the idiom (step 20c): the printer writes
+/// a construct natively only for the meaning its catalogue states.
+fn idiom(element: &str, i: Idiom) -> Result<(), CartridgeError> {
+    idiom_in(crate::targets::rust(), element, i)
+}
+
+fn idiom_in(
+    target: &qed_model::target::Target,
+    element: &str,
+    i: Idiom,
+) -> Result<(), CartridgeError> {
+    if target.idioms.iter().any(|u| u.idiom == i) {
+        Ok(())
+    } else {
+        Err(unsupported(
+            element,
+            format!(
+                "the Rust language model lists no idiom \"{}\", and Rust targets have no emulation for it",
+                qed_model::tuml::target::idiom_words(&i)
+            ),
+        ))
+    }
+}
+
 fn unsupported(element: &str, reason: String) -> CartridgeError {
     CartridgeError::Unsupported {
         element: element.to_string(),
@@ -242,6 +267,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 // Lists hold at most a few values (`list of at most N`).
                 atom(format!("({text}.len() as i64)"), Ty::Int)
             } else {
+                idiom(element, Idiom::IteratorSums)?;
                 let sum = match ty {
                     Ty::Decimal => "Decimal",
                     _ => "i64",
@@ -281,6 +307,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             list,
             condition: body,
         } => {
+            idiom(element, Idiom::IteratorQuantifiers)?;
             let (text, ty) = scope
                 .list(list)
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
@@ -366,6 +393,21 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iterators_are_written_only_as_the_catalogue_says() {
+        let rust = crate::targets::rust();
+        assert!(idiom_in(rust, "x", Idiom::IteratorQuantifiers).is_ok());
+        assert!(idiom_in(rust, "x", Idiom::IteratorSums).is_ok());
+        let mut bare = rust.clone();
+        bare.idioms.clear();
+        let e = idiom_in(&bare, "Pump.rule", Idiom::IteratorSums).unwrap_err();
+        assert!(
+            e.to_string()
+                .contains("lists no idiom \"sums as iterators\""),
+            "{e}"
+        );
+    }
     use qed_model::ir::{BinaryOp, UnaryOp};
 
     struct S;

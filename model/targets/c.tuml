@@ -73,3 +73,11 @@ Refused:
 Emulated:
   - quantifiers as loops
     > C has no quantifiers or sums over arrays: each becomes a static function with one bounded loop over the list, called with the object and the names its condition reads, and identical ones are written once
+
+Idioms:
+  - compound assignments
+    > `x++`, `x--`, `x += k` and `x -= k` set x to x plus or minus k (the
+    > C lifter reads them so).
+  - named constants
+    > `#define NAME 12` makes NAME stand for the number, which the model
+    > writes (the C lifter reads them so).

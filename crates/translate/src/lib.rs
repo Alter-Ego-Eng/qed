@@ -28,7 +28,7 @@ use std::sync::LazyLock;
 
 use c::{Ex, Func, St, Unit};
 use qed_model::binding::{Assumption, Binding, EventBinding, FieldBinding, Results, StateBinding};
-use qed_model::target::{StorageType, Target};
+use qed_model::target::{Idiom, StorageType, Target};
 
 /// A refusal, at a line of a file of the C.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -600,18 +600,42 @@ fn taken(ctx: &Ctx, end: &Option<Ex>, results: &Results, line: u32) -> Result<bo
 /// Lift the C (headers first) into a model and its binding.
 pub fn lift(files: &[File<'_>]) -> Result<Lifted> {
     let mut units: Vec<(String, Unit)> = Vec::new();
+    let idiom = |i: Idiom| C.idioms.iter().any(|u| u.idiom == i);
+    let mut constants = Vec::new();
     for f in files {
         let toks = c::tokens(f.text).map_err(|e| Refusal {
             file: f.name.into(),
             line: e.line,
             message: e.message,
         })?;
+        // Idioms are read only as the C language model's catalogue says.
+        if !idiom(Idiom::CompoundAssignments)
+            && let Some(t) = toks.iter().find(
+                |t| matches!(&t.t, c::Tok::Op(o) if ["++", "--", "+=", "-="].contains(&o.as_str())),
+            )
+        {
+            return Err(Refusal {
+                file: f.name.into(),
+                line: t.line,
+                message: "a compound assignment, which the C language model does not list as an idiom: write the assignment in full".into(),
+            });
+        }
+        if idiom(Idiom::NamedConstants) {
+            constants.extend(c::defines(f.text));
+        }
         let u = c::parse(&toks).map_err(|e| Refusal {
             file: f.name.into(),
             line: e.line,
             message: e.message,
         })?;
         units.push((f.name.to_string(), u));
+    }
+    // Named constants stand for their numbers (an idiom of the catalogue).
+    for (_, u) in &mut units {
+        for f in &mut u.funcs {
+            let params = f.params.clone();
+            c::substitute(&mut f.body, &constants, &params);
+        }
     }
     let source = files.last().map_or("", |f| f.name).to_string();
     let header = files

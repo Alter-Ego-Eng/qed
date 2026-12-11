@@ -161,6 +161,14 @@ translation is that chain run from code back to the model and forward again.
   booleans are never split. Joining is always sound (where every
   assignment that reaches a state belongs to one attribute, it equals the
   field), so the evidence only decides what the reviewer sees.
+  Catalogues done 2026-12-11: target models list their idioms (`Idioms:`,
+  each with its meaning), checked by `T.Idiom`. The C lifter reads compound
+  assignments and named constants (`#define`) only as listed; the Rust
+  printer writes iterator quantifiers and sums only as listed. The emulation
+  catalogue is the `Emulated:` section of step 21d (lists unrolled,
+  quantifiers as loops); an idiom and an emulation never write the same
+  construct. Not done: turning an idiom off in a profile (Rust has no
+  emulation to fall back on yet), and idioms written by C generators.
 - **20d.** Python to Rust: duck typing to static typing, with types from
   evidence.
 - **20e.** A benchmark on open-source state-machine code: the share lifted,

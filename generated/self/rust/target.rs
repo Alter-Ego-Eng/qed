@@ -89,6 +89,17 @@ pub enum ErrorStyle {
     Panics,
 }
 
+/// A construct of a language with a known meaning in model terms (step
+/// 20c): generators write it for that meaning, lifters read it as that
+/// meaning.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Idiom {
+    CompoundAssignments,
+    NamedConstants,
+    IteratorQuantifiers,
+    IteratorSums,
+}
+
 /// The conventions of one target language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -119,6 +130,10 @@ pub struct Target {
     /// overflow, errors. Each fact sets one of its attributes; each
     /// attribute is set at most once.
     pub facts: Vec<LanguageFact>,
+    /// The idiom catalogue (`Idioms:`): what generators may write natively
+    /// and lifters may read. A construct without its idiom is written by
+    /// an emulation, or refused.
+    pub idioms: Vec<IdiomUse>,
 }
 
 /// A fixed-width integer type, and the range it holds.
@@ -172,4 +187,12 @@ pub struct LanguageFact {
     pub signed_overflow: Option<Overflow>,
     pub errors: Option<ErrorStyle>,
     pub description: Option<String>,
+}
+
+/// An idiom the language has, and what it means in the model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct IdiomUse {
+    pub idiom: Idiom,
+    pub meaning: String,
 }

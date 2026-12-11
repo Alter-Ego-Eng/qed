@@ -7,6 +7,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* Ticks of travel from closed to open. */
+#define DOOR_TRAVEL_TICKS 5U
+/* The error code of a broken motor: only service clears it. */
+#define DOOR_BROKEN_MOTOR (7)
+#define DOOR_MAX(a, b) ((a) > (b) ? (a) : (b))
+
 typedef enum { DOOR_CLOSED, DOOR_OPENING, DOOR_OPEN, DOOR_FAULT } door_state_t;
 
 typedef struct {

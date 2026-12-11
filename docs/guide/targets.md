@@ -118,6 +118,25 @@ Refused:
   targets list no rewrite for quantifiers: their iterators are the
   language's own.
 
+- **Idioms** (step 20c): constructs of the language with a known meaning in
+  model terms, each with that meaning as its description. Generators write
+  them natively only when they are listed; lifters read them only when they
+  are listed. The catalogue has `compound assignments` and `named constants`
+  (read by the C lifter), and `quantifiers as iterators` and `sums as
+  iterators` (written by the Rust printer, which refuses quantifiers and sums
+  when they are missing, since Rust targets have no emulation for them):
+
+  ```text
+  Idioms:
+    - sums as iterators
+      > `the sum of the L` is `l.iter().sum::<i64>()`: the values are within
+      > their ranges and the list within its maximum, so the sum fits 64 bits.
+  ```
+
+  An idiom and an emulation never write the same construct: a target that
+  writes quantifiers or sums as iterators does not also rewrite them as
+  loops or unroll its lists.
+
 Code names are quoted and taken literally. `qed fmt` prints the canonical
 form, `qed check` runs the target gate, `qed parse` prints the JSON
 (`docs/reference/target.v1.schema.json`), and `qed grammar target` exports the
@@ -140,6 +159,7 @@ grammar.
 | `T.Fact` | each language fact states one thing, and nothing is stated twice |
 | `T.Overflow` | overflow `cannot happen` exactly when integers are stored as unbounded integers |
 | `T.Spelling` | another spelling of a type names that type only: type names and spellings are all distinct |
+| `T.Idiom` | an idiom is listed once; iterators exclude the emulations of the same construct (quantifiers as loops, lists unrolled) |
 
 Two theorems state what cartridges rely on. For a target that passes the gate:
 

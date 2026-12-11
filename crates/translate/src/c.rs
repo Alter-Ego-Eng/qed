@@ -1,7 +1,7 @@
 //! A reader for the subset of C that hand-written state machines use:
 //! enumerations, structures, and functions made of `switch`, `if`,
 //! assignments to fields, `return` and `break`. Preprocessor lines and
-//! comments are skipped. Anything else in a function is refused with its
+//! comments are skipped, except `#define NAME number` (`defines`). Anything else in a function is refused with its
 //! line, so that nothing is lifted by a guess.
 
 use std::fmt;
@@ -177,6 +177,99 @@ pub enum St {
     /// `switch (e) { case …: … }`: each group of labels and its statements
     /// (`None` is `default`).
     Switch(Ex, Vec<(Vec<Option<String>>, Vec<St>)>, u32),
+}
+
+/// `#define NAME number`: a named constant (an idiom of C, step 20c).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Define {
+    pub name: String,
+    pub value: i64,
+    pub line: u32,
+}
+
+/// The named constants of a source: `#define NAME 12`, `-3`, `(5U)` or
+/// `0x10`. Function-like macros and other values are not constants: names
+/// that use them stay unknown, and are refused where they are read.
+pub fn defines(src: &str) -> Vec<Define> {
+    let mut out = Vec::new();
+    for (k, l) in src.lines().enumerate() {
+        let Some(rest) = l.trim_start().strip_prefix('#') else {
+            continue;
+        };
+        let Some(rest) = rest.trim_start().strip_prefix("define") else {
+            continue;
+        };
+        if !rest.starts_with([' ', '\t']) {
+            continue;
+        }
+        let rest = rest.trim_start();
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() || rest[name.len()..].starts_with('(') {
+            continue;
+        }
+        let Ok(toks) = tokens(&rest[name.len()..]) else {
+            continue;
+        };
+        let t: Vec<&Tok> = toks.iter().map(|x| &x.t).collect();
+        let op = |o: &Tok, s: &str| matches!(o, Tok::Op(x) if x == s);
+        let value = match t.as_slice() {
+            [Tok::Num(n)] => Some(*n),
+            [m, Tok::Num(n)] if op(m, "-") => Some(-n),
+            [a, Tok::Num(n), b] if op(a, "(") && op(b, ")") => Some(*n),
+            [a, m, Tok::Num(n), b] if op(a, "(") && op(m, "-") && op(b, ")") => Some(-n),
+            _ => None,
+        };
+        if let Some(value) = value {
+            out.push(Define {
+                name,
+                value,
+                line: u32::try_from(k + 1).unwrap_or(u32::MAX),
+            });
+        }
+    }
+    out
+}
+
+/// Replace each name that is a constant by its number, except the names of
+/// `params` (a parameter hides a constant of the same name).
+pub fn substitute(body: &mut [St], constants: &[Define], params: &[Param]) {
+    fn ex(e: &mut Ex, c: &[Define], params: &[Param]) {
+        match e {
+            Ex::Name(n) if !params.iter().any(|p| p.name == *n) => {
+                if let Some(d) = c.iter().find(|d| d.name == *n) {
+                    *e = Ex::Num(d.value);
+                }
+            }
+            Ex::Un(_, x) => ex(x, c, params),
+            Ex::Bin(_, l, r) => {
+                ex(l, c, params);
+                ex(r, c, params);
+            }
+            _ => {}
+        }
+    }
+    for s in body {
+        match s {
+            St::Assign(_, e, _) | St::Return(Some(e), _) => ex(e, constants, params),
+            St::If(e, a, b, _) => {
+                ex(e, constants, params);
+                substitute(a, constants, params);
+                if let Some(b) = b {
+                    substitute(b, constants, params);
+                }
+            }
+            St::Switch(e, groups, _) => {
+                ex(e, constants, params);
+                for (_, g) in groups {
+                    substitute(g, constants, params);
+                }
+            }
+            St::Return(None, _) | St::Break(_) => {}
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -764,6 +857,51 @@ mod tests {
         let Ex::Bin(op, l, _) = e else { panic!() };
         assert_eq!(op, "-");
         assert!(matches!(&**l, Ex::Bin(o, _, _) if o == "+"));
+    }
+
+    #[test]
+    fn named_constants_are_read_from_defines() {
+        let src = "#define A 12\n#  define B (-3) /* note */\n#define C 0x10u\n\
+                   #define F(x) ((x) + 1)\n#define S \"text\"\n#define E\n#ifdef A\n";
+        let d: Vec<(String, i64, u32)> = defines(src)
+            .into_iter()
+            .map(|d| (d.name, d.value, d.line))
+            .collect();
+        assert_eq!(
+            d,
+            [
+                ("A".to_string(), 12, 1),
+                ("B".to_string(), -3, 2),
+                ("C".to_string(), 16, 3)
+            ]
+        );
+        // A parameter hides a constant of the same name.
+        let mut body = vec![St::Assign(
+            "x".into(),
+            Ex::Bin(
+                "+".into(),
+                Box::new(Ex::Name("A".into())),
+                Box::new(Ex::Name("C".into())),
+            ),
+            1,
+        )];
+        let p = [Param {
+            ty: "int".into(),
+            name: "C".into(),
+            pointer: false,
+        }];
+        substitute(&mut body, &defines(src), &p);
+        let St::Assign(_, e, _) = &body[0] else {
+            panic!()
+        };
+        assert_eq!(
+            *e,
+            Ex::Bin(
+                "+".into(),
+                Box::new(Ex::Num(12)),
+                Box::new(Ex::Name("C".into()))
+            )
+        );
     }
 
     #[test]

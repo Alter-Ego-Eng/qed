@@ -96,5 +96,19 @@
     "message": "short names more than one type, or one type twice",
     "rule": "T.Spelling",
     "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "list the idiom once under \"Idioms:\", and keep one form for each construct",
+    "message": "\"compound assignments\" is listed more than once, or the same construct is also rewritten (quantifiers as loops, lists unrolled)",
+    "rule": "T.Idiom",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "list the idiom once under \"Idioms:\", and keep one form for each construct",
+    "message": "\"sums as iterators\" is listed more than once, or the same construct is also rewritten (quantifiers as loops, lists unrolled)",
+    "rule": "T.Idiom",
+    "severity": "Error"
   }
 ]

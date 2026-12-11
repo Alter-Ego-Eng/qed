@@ -284,6 +284,7 @@ Golden diagnostics: `model/fixtures/platform/`.
 | `T.Emulation` | target | a rewrite under `Emulated:` is stated once, and what it needs holds: a target that unrolls lists refuses lists without a maximum and accepts lists with one |
 | `T.Fact` | target | each fact under `Language:` states one thing (typing, absent values, unsigned or signed overflow, errors), and each is stated at most once |
 | `T.Overflow` | target | overflow `cannot happen` exactly when integers are stored as unbounded integers; fixed-width targets say what happens instead |
+| `T.Idiom` | target | an idiom under `Idioms:` is listed once, and a construct written by an idiom is not also rewritten: quantifiers or sums as iterators exclude quantifiers as loops and lists unrolled |
 | `T.Spelling` | target type | a type's other spellings (`also written …`) name that type only: no name or spelling is listed twice |
 
 Golden diagnostics: `model/fixtures/targets/`.

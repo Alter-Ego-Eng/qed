@@ -40,8 +40,8 @@
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
 use crate::target::{
-    Absence, Construct, Emulation, ErrorStyle, LanguageFact, Outcome, Overflow, Refusal, Rewrite,
-    Status, Storage, StorageType, Target, Typing,
+    Absence, Construct, Emulation, ErrorStyle, Idiom, IdiomUse, LanguageFact, Outcome, Overflow,
+    Refusal, Rewrite, Status, Storage, StorageType, Target, Typing,
 };
 
 /// Parse a target model.
@@ -324,9 +324,33 @@ impl Parser {
                 return self.fail("an emulation (\"- lists unrolled\")");
             }
         }
+        let mut idioms = Vec::new();
+        if self.is_word("Idioms") {
+            self.next();
+            self.tok(Tok::Colon, "\":\"")?;
+            while *self.peek() == Tok::Dash {
+                self.next();
+                let pos = self.pos();
+                let idiom = self.idiom()?;
+                if idioms.iter().any(|u: &IdiomUse| u.idiom == idiom) {
+                    return Err(Error::at(
+                        pos,
+                        format!("the idiom \"{}\" is listed twice", idiom_words(&idiom)),
+                    ));
+                }
+                let pos = self.pos();
+                let meaning = self
+                    .description()
+                    .ok_or_else(|| Error::at(pos, "an idiom needs its meaning (\"> ...\")"))?;
+                idioms.push(IdiomUse { idiom, meaning });
+            }
+            if idioms.is_empty() {
+                return self.fail("an idiom (\"- compound assignments\")");
+            }
+        }
         if *self.peek() != Tok::Eof {
             return self.fail(
-                "\"Reserved words\", \"Statuses:\", \"Refused:\", \"Emulated:\" or the end of the text",
+                "\"Reserved words\", \"Statuses:\", \"Refused:\", \"Emulated:\", \"Idioms:\" or the end of the text",
             );
         }
         Ok(Target {
@@ -342,7 +366,32 @@ impl Parser {
             description,
             emulations,
             facts,
+            idioms,
         })
+    }
+
+    /// An idiom, in words: `compound assignments`.
+    fn idiom(&mut self) -> Result<Idiom, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            self.next();
+            words.push(w);
+        }
+        let text = words.join(" ");
+        IDIOMS
+            .iter()
+            .find(|(_, w)| *w == text)
+            .map(|(i, _)| i.clone())
+            .ok_or_else(|| {
+                Error::at(
+                    pos,
+                    format!(
+                        "expected an idiom ({}), found \"{text}\"",
+                        IDIOMS.map(|(_, w)| w).join("; ")
+                    ),
+                )
+            })
     }
 
     /// A language fact, as one of the sentences of `facts()`: `unsigned
@@ -637,6 +686,19 @@ const CONSTRUCTS: [(Construct, &str); 13] = [
     (Construct::Hierarchy, "a class hierarchy"),
 ];
 
+/// The idioms a language may have, in words.
+pub const IDIOMS: [(Idiom, &str); 4] = [
+    (Idiom::CompoundAssignments, "compound assignments"),
+    (Idiom::NamedConstants, "named constants"),
+    (Idiom::IteratorQuantifiers, "quantifiers as iterators"),
+    (Idiom::IteratorSums, "sums as iterators"),
+];
+
+/// An idiom in words, as target models write it.
+pub fn idiom_words(i: &Idiom) -> &'static str {
+    IDIOMS.iter().find(|(x, _)| x == i).map_or("", |(_, w)| w)
+}
+
 /// The rewrites a target may need, in words.
 const REWRITES: [(Rewrite, &str); 2] = [
     (Rewrite::UnrolledLists, "lists unrolled"),
@@ -781,6 +843,13 @@ pub fn print(t: &Target) -> String {
             s.push_str(&description(&e.reason, "    "));
         }
     }
+    if !t.idioms.is_empty() {
+        s.push_str("\nIdioms:\n");
+        for u in &t.idioms {
+            s.push_str(&format!("  - {}\n", idiom_words(&u.idiom)));
+            s.push_str(&description(&u.meaning, "    "));
+        }
+    }
     s
 }
 
@@ -808,6 +877,17 @@ mod tests {
         assert_eq!(t.facts[2].description.as_deref(), Some("C11 6.2.5."));
         assert_eq!(t.types[0].spellings, ["int", "signed"]);
         assert_eq!(print(&t), text);
+        let with_idioms = format!(
+            "{text}\nIdioms:\n  - compound assignments\n    > `x += k` sets x to x plus k.\n"
+        );
+        let t = parse(&with_idioms).unwrap();
+        assert_eq!(t.idioms[0].idiom, Idiom::CompoundAssignments);
+        assert_eq!(print(&t), with_idioms);
+        let e = parse(&format!(
+            "{with_idioms}  - compound assignments\n    > again\n"
+        ))
+        .unwrap_err();
+        assert!(e.message.contains("listed twice"), "{e}");
         let twice = text.replace("errors are status codes", "unsigned overflow traps");
         let e = parse(&twice).unwrap_err();
         assert!(

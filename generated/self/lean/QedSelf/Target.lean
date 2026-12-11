@@ -218,6 +218,31 @@ instance : FromJson ErrorStyle where
     | .str "Panics" => .ok .Panics
     | _ => .error "expected a ErrorStyle"
 
+/-- A construct of a language with a known meaning in model terms (step
+  20c): generators write it for that meaning, lifters read it as that
+  meaning. -/
+inductive Idiom where
+  | CompoundAssignments
+  | NamedConstants
+  | IteratorQuantifiers
+  | IteratorSums
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Idiom where
+  toJson
+    | .CompoundAssignments => .str "CompoundAssignments"
+    | .NamedConstants => .str "NamedConstants"
+    | .IteratorQuantifiers => .str "IteratorQuantifiers"
+    | .IteratorSums => .str "IteratorSums"
+
+instance : FromJson Idiom where
+  fromJson?
+    | .str "CompoundAssignments" => .ok .CompoundAssignments
+    | .str "NamedConstants" => .ok .NamedConstants
+    | .str "IteratorQuantifiers" => .ok .IteratorQuantifiers
+    | .str "IteratorSums" => .ok .IteratorSums
+    | _ => .error "expected a Idiom"
+
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where
   name : String
@@ -334,6 +359,23 @@ instance : FromJson LanguageFact where
       errors := (← j.getWith (Json.toOption fromJson?) "errors"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- An idiom the language has, and what it means in the model. -/
+structure IdiomUse where
+  idiom : Idiom
+  meaning : String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson IdiomUse where
+  toJson x := .obj #[
+    ("idiom", toJson x.idiom),
+    ("meaning", toJson x.meaning)]
+
+instance : FromJson IdiomUse where
+  fromJson? j := do
+    return {
+      idiom := (← j.getWith fromJson? "idiom"),
+      meaning := (← j.getWith fromJson? "meaning") }
+
 /-- The conventions of one target language. -/
 structure Target where
   name : String
@@ -362,6 +404,10 @@ structure Target where
     overflow, errors. Each fact sets one of its attributes; each
     attribute is set at most once. -/
   facts : Array LanguageFact
+  /-- The idiom catalogue (`Idioms:`): what generators may write natively
+    and lifters may read. A construct without its idiom is written by
+    an emulation, or refused. -/
+  idioms : Array IdiomUse
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Target where
@@ -377,7 +423,8 @@ instance : ToJson Target where
     ("refuses", (Json.ofArray toJson) x.refuses),
     ("description", (Json.ofOption toJson) x.description),
     ("emulations", (Json.ofArray toJson) x.emulations),
-    ("facts", (Json.ofArray toJson) x.facts)]
+    ("facts", (Json.ofArray toJson) x.facts),
+    ("idioms", (Json.ofArray toJson) x.idioms)]
 
 instance : FromJson Target where
   fromJson? j := do
@@ -393,6 +440,7 @@ instance : FromJson Target where
       refuses := (← j.getWith (Json.toArray fromJson?) "refuses"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       emulations := (← j.getWith (Json.toArray fromJson?) "emulations"),
-      facts := (← j.getWith (Json.toArray fromJson?) "facts") }
+      facts := (← j.getWith (Json.toArray fromJson?) "facts"),
+      idioms := (← j.getWith (Json.toArray fromJson?) "idioms") }
 
 end Qed.Target

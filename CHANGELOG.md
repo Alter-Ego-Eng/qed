@@ -37,6 +37,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- Idiom catalogues (step 20c): target models list their idioms under
+  `Idioms:` with their meaning; the target gate checks them (`T.Idiom`).
+  The C lifter reads compound assignments and `#define` constants
+  (`#define NAME 12`, `(-3)`, `5U`, `0x10`) only as the C model lists them;
+  the Rust printer writes iterator quantifiers and sums only as the Rust
+  model lists them.
 - `qed translate` splits a field the C reuses for unrelated values into
   one attribute per meaning (step 20c): reaching definitions over the state
   machine, joined where the values given share one (booleans are never

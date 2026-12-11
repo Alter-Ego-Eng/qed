@@ -30,6 +30,11 @@ An Overflow is one of: Wraps, Undefined, Traps, Saturates, Impossible.
 An ErrorStyle is one of: StatusCodes, ResultTypes, Exceptions, Panics.
 > How the language reports that an operation failed.
 
+An Idiom is one of: CompoundAssignments, NamedConstants, IteratorQuantifiers, IteratorSums.
+> A construct of a language with a known meaning in model terms (step
+> 20c): generators write it for that meaning, lifters read it as that
+> meaning.
+
 A Target has:
 > The conventions of one target language.
   - name: text
@@ -58,6 +63,10 @@ A Target has:
     > The language's facts (`Language:`): typing, absent values, integer
     > overflow, errors. Each fact sets one of its attributes; each
     > attribute is set at most once.
+  - idioms: list of IdiomUse
+    > The idiom catalogue (`Idioms:`): what generators may write natively
+    > and lifters may read. A construct without its idiom is written by
+    > an emulation, or refused.
 
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
@@ -96,3 +105,8 @@ A LanguageFact has:
   - signed overflow: optional Overflow
   - errors: optional ErrorStyle
   - description: optional text
+
+An IdiomUse has:
+> An idiom the language has, and what it means in the model.
+  - idiom: Idiom
+  - meaning: text

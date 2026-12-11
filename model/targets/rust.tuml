@@ -63,3 +63,11 @@ Refused:
     > needs storage for links between objects; not supported on no_std Rust targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on no_std Rust targets yet
+
+Idioms:
+  - quantifiers as iterators
+    > `there is an x of the L such that C` is `l.iter().any(|&x| C)`, and
+    > `for each` is `.all(..)`: the same truth value, over the same values.
+  - sums as iterators
+    > `the sum of the L` is `l.iter().sum::<i64>()`: the values are within
+    > their ranges and the list within its maximum, so the sum fits 64 bits.

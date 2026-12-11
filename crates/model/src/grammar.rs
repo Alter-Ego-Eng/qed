@@ -272,6 +272,22 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 opt(r("statuses")),
                 opt(r("refused")),
                 opt(r("emulated")),
+                opt(r("idioms")),
+            ]),
+        ),
+        (
+            "idioms",
+            seq(vec![
+                lit("Idioms"),
+                lit(":"),
+                plus(seq(vec![
+                    lit("-"),
+                    alt(crate::tuml::target::IDIOMS
+                        .iter()
+                        .map(|(_, w)| phrase(w))
+                        .collect()),
+                    r("description"),
+                ])),
             ]),
         ),
         (

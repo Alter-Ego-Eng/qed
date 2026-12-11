@@ -333,6 +333,43 @@ theorem lookup_sound (t : Target) (hs : (∀ ty ∈ types t, TypeOk ty)) {n : St
   · exact Or.inl hp
   · exact Or.inr (Array.mem_toList_iff.mpr hp)
 
+/-! ## T.Idiom: an idiom is listed once, and its construct has one form
+
+Iterators are how a language reads a whole list (step 20c): a target that
+writes quantifiers or sums as iterators does not also rewrite them as loops
+or unroll its lists, which would give the printer two forms of one
+construct. -/
+
+def allIdioms : List Idiom :=
+  [.CompoundAssignments, .NamedConstants, .IteratorQuantifiers, .IteratorSums]
+
+def idioms (t : Target) : List Idiom := t.idioms.toList.map (·.idiom)
+
+def iterates : Idiom → Bool
+  | .IteratorQuantifiers | .IteratorSums => true
+  | _ => false
+
+def IdiomOk (t : Target) (i : Idiom) : Prop :=
+  ((idioms t).filter (· == i)).length ≤ 1
+  ∧ ((∃ x ∈ idioms t, x = i) → iterates i = true →
+      ∀ r ∈ emulated t, r ≠ .QuantifiersAsLoops ∧ r ≠ .UnrolledLists)
+
+instance (t : Target) (i : Idiom) : Decidable (IdiomOk t i) := by
+  unfold IdiomOk; infer_instance
+
+def idiomWords : Idiom → String
+  | .CompoundAssignments => "compound assignments"
+  | .NamedConstants => "named constants"
+  | .IteratorQuantifiers => "quantifiers as iterators"
+  | .IteratorSums => "sums as iterators"
+
+def idiomOk (t : Target) (i : Idiom) : Option Diagnostic :=
+  require (IdiomOk t i)
+    (err t.name "T.Idiom"
+      s!"\"{idiomWords i}\" is listed more than once, or the same construct is also \
+        rewritten (quantifiers as loops, lists unrolled)"
+      "list the idiom once under \"Idioms:\", and keep one form for each construct")
+
 /-! ## The target gate -/
 
 def Spec (t : Target) : Prop :=
@@ -349,6 +386,7 @@ def Spec (t : Target) : Prop :=
   ∧ (∀ k ∈ allKeys, OnceKey t k)
   ∧ (∀ o ∈ overflows t, OverflowOk t o)
   ∧ (∀ n ∈ spellings t, once (allNames t) n)
+  ∧ (∀ i ∈ allIdioms, IdiomOk t i)
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -365,13 +403,14 @@ def gate (t : Target) : List Diagnostic :=
   ++ report allKeys (onceKeyOk t)
   ++ report (overflows t) (overflowOk t)
   ++ report (spellings t).eraseDups (spellingOk t)
+  ++ report allIdioms (idiomOk t)
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
-    hFact⟩, hKey⟩, hOver⟩, hSpell⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
+    hFact⟩, hKey⟩, hOver⟩, hSpell⟩, hIdiom⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun ty hty => require_sound (report_sound hType ty hty)
   · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
@@ -385,6 +424,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   · exact fun k hk => require_sound (report_sound hKey k hk)
   · exact fun o ho => require_sound (report_sound hOver o ho)
   · exact fun n hn => require_sound (report_sound hSpell n (List.mem_eraseDups.mpr hn))
+  · exact fun i hi => require_sound (report_sound hIdiom i hi)
 
 /-! ## What cartridges rely on -/
 

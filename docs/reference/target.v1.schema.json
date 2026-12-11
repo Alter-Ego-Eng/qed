@@ -56,6 +56,33 @@
       ],
       "type": "string"
     },
+    "Idiom": {
+      "description": "A construct of a language with a known meaning in model terms (step\n20c): generators write it for that meaning, lifters read it as that\nmeaning.",
+      "enum": [
+        "CompoundAssignments",
+        "NamedConstants",
+        "IteratorQuantifiers",
+        "IteratorSums"
+      ],
+      "type": "string"
+    },
+    "IdiomUse": {
+      "additionalProperties": false,
+      "description": "An idiom the language has, and what it means in the model.",
+      "properties": {
+        "idiom": {
+          "$ref": "#/$defs/Idiom"
+        },
+        "meaning": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "idiom",
+        "meaning"
+      ],
+      "type": "object"
+    },
     "LanguageFact": {
       "additionalProperties": false,
       "description": "One fact of a language that decides how code in it is lifted into a model\nand written from one (step 20b), with the evidence for it.",
@@ -283,6 +310,13 @@
       },
       "type": "array"
     },
+    "idioms": {
+      "description": "The idiom catalogue (`Idioms:`): what generators may write natively\nand lifters may read. A construct without its idiom is written by\nan emulation, or refused.",
+      "items": {
+        "$ref": "#/$defs/IdiomUse"
+      },
+      "type": "array"
+    },
     "name": {
       "type": "string"
     },
@@ -331,7 +365,8 @@
     "statuses",
     "refuses",
     "emulations",
-    "facts"
+    "facts",
+    "idioms"
   ],
   "title": "qed target model v1",
   "type": "object"
