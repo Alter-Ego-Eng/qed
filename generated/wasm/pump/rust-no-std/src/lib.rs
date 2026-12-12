@@ -468,6 +468,9 @@ impl Pump {
     }
 
     /// Keep the result of an event if the ranges and rules hold on it.
+    /// By reference whatever the state's size: a state with lists is too
+    /// large to copy, one of a few bytes would be passed by value.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
     fn commit(&mut self, next: &Self) -> Result<(), Refusal> {
         if next.rules_hold() {
             *self = *next;

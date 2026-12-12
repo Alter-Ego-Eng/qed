@@ -51,3 +51,19 @@ levels of detail. Planned additions:
   (done: step 26);
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
+
+## Known limits to fix
+
+- **Long expressions in generated Rust** (found 2026-12-12, step 27a). The
+  Rust printers write an expression on one line. rustfmt wraps a line over
+  100 columns, and call arguments over 60 columns (a conditional value with
+  several cases, a long guard), so such generated code is not rustfmt-clean
+  as qed promises. Fix: give the printers the indentation of the statement
+  and lay out calls and binary chains as rustfmt does (as
+  `crates/cartridges/rust-axum/src/layout.rs` already does for lists and
+  signatures), checked by running rustfmt on generated crates of every
+  model in CI.
+- **`clippy::trivially_copy_pass_by_ref` on tiny states** (found
+  2026-12-12): fixed the same day; the no_std `commit` takes the next state
+  by reference with the lint allowed, since a state with lists is too large
+  to copy.

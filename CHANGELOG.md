@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Fixed: generated no_std Rust of a model with a state of a few bytes failed
+  `clippy::pedantic` (`trivially_copy_pass_by_ref` on `commit`).
 - Conditional values: `(5 if the amount is less than 5, 2 if the amount is
   less than 15, otherwise 0)`, written in parentheses, the first case whose
   condition holds giving the value. The gate types them and narrows each

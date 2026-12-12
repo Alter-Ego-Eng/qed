@@ -853,7 +853,7 @@ impl<'a> Core<'a> {
         }
         if !c.events.is_empty() {
             s.push_str(&format!(
-                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {{\n        if next.rules_hold() {{\n            *self = *next;\n            Ok(())\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
+                "\n    /// Keep the result of an event if the ranges and rules hold on it.\n    /// By reference whatever the state's size: a state with lists is too\n    /// large to copy, one of a few bytes would be passed by value.\n    #[allow(clippy::trivially_copy_pass_by_ref)]\n    fn commit(&mut self, next: &Self) -> Result<(), Refusal> {{\n        if next.rules_hold() {{\n            *self = *next;\n            Ok(())\n        }} else {{\n            Err(Refusal::{})\n        }}\n    }}\n",
                 refusal_name(Outcome::RuleBroken)
             ));
         }
