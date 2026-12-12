@@ -6,6 +6,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Conformance on Python imports the source as a registered module: a
+  source with a dataclass with string annotations (or
+  `from __future__ import annotations`) stopped on import.
 - Conformance stops a program under test after 10 s and a compiler after
   60 s, with whatever they started, and reads at most 16 MiB of their
   output; a program that never stopped used to hang `qed conform`.

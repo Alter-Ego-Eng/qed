@@ -299,7 +299,8 @@ fn what_python_keeps_outside_the_model_is_listed() {
     let dir = temp("outside");
     std::fs::write(
         dir.join("light.py"),
-        "import logging
+        "import dataclasses
+import logging
 from enum import Enum
 
 
@@ -330,6 +331,13 @@ class Light:
             self.colour = Colour.RED
         except ValueError:
             pass
+
+
+# A dataclass with a string annotation looks its module up when the
+# source is imported: conformance must import it as a registered module.
+@dataclasses.dataclass
+class Settings:
+    period: \"int\" = 5
 ",
     )
     .unwrap();
@@ -345,10 +353,10 @@ class Light:
     assert!(model.contains("A Light has no attributes."), "{model}");
     let report = std::fs::read_to_string(dir.join("out/report.md")).unwrap();
     for what in [
-        "the field name (line 15: a call to name.upper: not lifted yet)",
-        "the field period (line 16: set from the parameter period of __init__)",
-        "the field log (line 12: a class attribute that is not a constant)",
-        "the event function reset, not read (light.py:28: `try` in a method",
+        "the field name (line 16: a call to name.upper: not lifted yet)",
+        "the field period (line 17: set from the parameter period of __init__)",
+        "the field log (line 13: a class attribute that is not a constant)",
+        "the event function reset, not read (light.py:29: `try` in a method",
     ] {
         assert!(report.contains(what), "{what}\n{report}");
     }

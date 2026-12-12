@@ -55,7 +55,7 @@ fn ident(name: &str) -> Result<&str, String> {
 /// The driver script: it takes the path of the module as its argument.
 pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     let mut s = String::from(
-        "import importlib.util\nimport sys\n\nspec = importlib.util.spec_from_file_location(\"qed_source\", sys.argv[1])\nm = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(m)\n\nSTATES = [",
+        "import importlib.util\nimport sys\n\nspec = importlib.util.spec_from_file_location(\"qed_source\", sys.argv[1])\nm = importlib.util.module_from_spec(spec)\nsys.modules[spec.name] = m\nspec.loader.exec_module(m)\n\nSTATES = [",
     );
     let states: Vec<String> = b
         .states
