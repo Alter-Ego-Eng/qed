@@ -842,6 +842,14 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             3,
         ),
         Expr::Sum { list } => (format!("the sum of the {}", words(last_segment(list))), 3),
+        Expr::Member { object, attr } => (
+            format!(
+                "the {} of {}",
+                words(last_segment(attr)),
+                value(element, object, 3)?
+            ),
+            3,
+        ),
         Expr::Extreme { list, extremum, .. } => (
             format!(
                 "the {} of the {}",

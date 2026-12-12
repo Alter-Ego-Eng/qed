@@ -1019,7 +1019,9 @@ impl<'a> Sim<'a> {
                 _ => return None,
             },
             // The harness expands derived values before simulating.
+            // Fixed-size objects hold no other objects.
             Expr::DerivedRef { .. }
+            | Expr::Member { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

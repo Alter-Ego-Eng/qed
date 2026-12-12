@@ -403,3 +403,11 @@ An Extreme is a kind of Expr and has:
   - list: reference to Attribute
   - extremum: Extremum
   - empty: integer
+
+A Member is a kind of Expr and has:
+> `the source of the transition`, `the lower of the multiplicity`: an
+> attribute of an object reached from this one, an element of a list in a
+> quantifier or a single attribute of a class type (navigation down through
+> containment, step 28a).
+  - object: Expr
+  - attr: reference to Attribute

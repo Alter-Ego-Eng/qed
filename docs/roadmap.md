@@ -38,7 +38,8 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 24 | Queries as model elements, AndroMDA-style but in the controlled language, with the comprehension semantics of transformations (`each … of … such that …`, `the distinct …`). Each cartridge translates them: SQL for services, Rust iterators for `no_std` and services | done: `Query …:` declarations (finders, projections with `distinct`, queries of a class's list), checked by the gate (`Q.Source`, `Q.Type`, `Q.Projection`, `Qed.Queries.sound`); services answer finders with SQL and queries of lists with Rust iterators behind GET routes; `no_std` Rust gives iterators, embedded C fills the caller's array under an ACSL contract, and conformance tests call them after every step; SystemVerilog refuses them; OCL `body` exchange; `qed diff` hazards for changed queries |
 | 26 | Requirements as model elements ([Requirements and traceability](guide/requirements.md)): written in words, refined (system to software requirements), traced to the elements that meet them; the gate checks the links (`RQ.Element`, `RQ.Order`, `RQ.Unique`, `RQ.Name`) and warns about unmet requirements (`RQ.Unmet`), proved sound. The documentation page has a traceability table, the review page lists the requirements a change touches, `qed trace` names them from a line of generated code, `qed conform` reports what its tests exercised of each. Next: import from ReqIF | done (import planned) |
 | 25 | Visual model modification: change a model from its diagrams (add, rename or remove a state, class or attribute; draw, retarget or delete a transition; edit a condition or range in place), in a VS Code panel and the Pages model explorer. Every gesture produces a patch in the patch language, not a text edit: it goes through the grammar and the gate like any other, its problems are shown on the diagram with their fixes, and it gets the same review page. Layout (positions, routing) lives in a sidecar file next to the model, never in the model, so diagram moves make no model diff and the textual form stays canonical. The diagram, the text and an agent work on one model at once through patches | planned (after step 15) |
-| 27 | A more expressive language, still deterministic and unambiguous ([The model language](guide/language.md)): conditional values `(A if C, otherwise B)` (done; each case's condition narrows the gate's ranges); derived values (`The room of a Tank is the capacity minus the level.`, done; checked by the gate through their uses); tolerant reading (27d, done: common phrasings, `its`, a missing `is`, rewritten to the canonical sentence by automatic fixes kept only when the line then reads and resolves; the table is part of the language model and checked by the Lean language gate); time in state machines (27c, done: `after 30 seconds, Raised becomes Quiet`, lowered to a counter and a `time passes` event before the gate and the generators; services have no clock yet); `the largest of`, `the smallest of` (27e, done; an empty list has the end of the range); structural recursion over abstract classes; `the first of` (planned: it has no value for an empty list, so it needs a condition the gate can see, such as `if the number of the readings is greater than 0`) and `ordered by` for queries; navigation through associations last (see below). Never general loops, mutable variables or text formatting. With it, qed's own models generate more of qed: the catalogue of rules (`model/self/diagnostics.tuml`, done), queries generated into Rust and Lean, structural gate checks generated from rules, qed's processes as state machines, qed's own requirements | in progress |
+| 27 | A more expressive language, still deterministic and unambiguous ([The model language](guide/language.md)): conditional values `(A if C, otherwise B)` (done; each case's condition narrows the gate's ranges); derived values (`The room of a Tank is the capacity minus the level.`, done; checked by the gate through their uses); tolerant reading (27d, done: common phrasings, `its`, a missing `is`, rewritten to the canonical sentence by automatic fixes kept only when the line then reads and resolves; the table is part of the language model and checked by the Lean language gate); time in state machines (27c, done: `after 30 seconds, Raised becomes Quiet`, lowered to a counter and a `time passes` event before the gate and the generators; services have no clock yet); `the largest of`, `the smallest of` (27e, done; an empty list has the end of the range); structural recursion over abstract classes; `the first of` (planned: it has no value for an empty list, so it needs a condition the gate can see, such as `if the number of the readings is greater than 0`) and `ordered by` for queries; navigation (step 28, moved ahead on 2026-12-12, see below). Never general loops, mutable variables or text formatting. With it, qed's own models generate more of qed: the catalogue of rules (`model/self/diagnostics.tuml`, done), queries generated into Rust and Lean, structural gate checks generated from rules, qed's processes as state machines, qed's own requirements | in progress |
+| 28 | Navigation: down through containment (28a), rules of qed's metamodels generating Lean and Rust checks (28b), hand-written structural checks replaced by them (28c), through associations in services (28d); see [Navigation](#navigation-step-28-from-2026-12-12) | in progress |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -52,27 +53,41 @@ levels of detail. Planned additions:
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
 
-## Navigation through associations (planned, after step 27's other parts)
+## Navigation (step 28, from 2026-12-12)
 
-`the country of the customer of the order`: reading the attributes of
-associated objects in rules, conditions and values. Deferred on 2026-12-12 by
-the maintainer's decision, because it serves only the web services and
-changes three layers:
-- **Lean gate:** the semantics and proofs speak of one object. Navigation
-  needs a population of objects, and the range analysis needs the invariant
-  that every object meets its own ranges (true when every effect on every
-  object is range-checked, which the gate already ensures).
-- **Service generators:** domain logic checks rules on one stored record.
-  Navigating means loading the associated record before the check: a
-  repository read in the handler, inside the same transaction.
-- **Fixed-size targets** (C, no_std Rust, SystemVerilog, WebAssembly): one
-  object per class and no associations, so navigation is refused there with
-  that reason.
+Moved ahead of the rest of step 27 on 2026-12-12 by the maintainer's
+decision: qed's own queries and structural checks need it, and they are what
+removes hand-written Rust and Lean.
 
-Planned shape: only through ends with at most one object (`the customer`);
-lists through associations come with the collection operations. Self-hosting
-queries need the same mechanism for containment (`the transitions of the
-state machine`), so the two should be designed together.
+**28a, navigation down through containment.** `the source of the
+transition`, `the lower of the multiplicity of the end`: an attribute of an
+object reached from this one, either an element of a list in a quantifier
+(`for each transition of the transitions, …`) or a single attribute of a
+class type. IR: `Member { object, attr }`. The Lean gate types it (the
+attribute belongs to the object's class or one of its superclasses); its
+range analysis treats the value as unknown. Fixed-size targets have no class
+types and never meet it; services and SQL refuse it with that reason until
+28d; OCL writes it as `x.attr`.
+
+**28b, rules of qed's metamodels generate checks.** A rule of a class of
+`model/self/*.tuml` names the catalogue entry it reports
+(`model/self/diagnostics.tuml`). The self cartridge generates, per rule, a
+Lean `Prop`, a decidable `Bool` checker with its soundness theorem, and the
+Rust check; a rule whose sentence is `for each X of the Ys, …` reports each
+failing `X`, not the owner. The message and hint stay hand-written next to
+the catalogue entry (they quote the element, which is why repairs work, and
+the gate benchmark measures them).
+
+**28c, hand-written checks replaced.** The structural checks of the Lean
+gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language
+and platform gates) move one by one to rules, each change checked by the
+gate fixtures and the gate benchmark (identical diagnostics).
+
+**28d, navigation through associations.** `the country of the customer of
+the order` in services: the Lean semantics over a population of objects, the
+repository read before the check in generated handlers. Only ends with at
+most one object; lists through associations with the collection operations.
+Fixed-size targets refuse associations, as today.
 
 ## Known limits to fix
 

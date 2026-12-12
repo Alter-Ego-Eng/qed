@@ -1011,6 +1011,8 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("the largest of the"), r("name")]),
                 seq(vec![phrase("the smallest of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
+                // `the source of the transition`: an attribute of an object.
+                seq(vec![lit("the"), r("name"), lit("of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
                 seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),
             ]),

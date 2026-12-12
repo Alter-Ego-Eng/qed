@@ -613,6 +613,14 @@ pub enum Expr {
         extremum: Extremum,
         empty: i64,
     },
+    /// `the source of the transition`, `the lower of the multiplicity`: an
+    /// attribute of an object reached from this one, an element of a list in a
+    /// quantifier or a single attribute of a class type (navigation down through
+    /// containment, step 28a).
+    Member {
+        object: Box<Expr>,
+        attr: Id,
+    },
 }
 
 /// A gate finding, phrased with model words.

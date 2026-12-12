@@ -126,7 +126,8 @@ fn ocl_outside_the_subset_is_refused_with_the_reason() {
             "inv a: self.rate@pre > 0",
             "only in an event's postcondition",
         ),
-        ("inv a: self.patient.name = 'x'", "navigation"),
+        // Navigation reads attributes of objects; Pump holds no patient.
+        ("inv a: self.patient.name = 'x'", "has no attribute patient"),
         ("inv a: Set{1, 2}->size() = 2", "collection literals"),
         ("def: twice : Integer = self.rate * 2", "\"def\""),
         ("inv: self.rate > 0", "needs a name"),

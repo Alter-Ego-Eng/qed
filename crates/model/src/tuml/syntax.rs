@@ -403,6 +403,9 @@ pub enum Expr {
     Sum(Name),
     /// `the largest of the readings` (true) or `the smallest of …` (false).
     Extreme(bool, Name),
+    /// `the source of the transition`: an attribute of an object reached
+    /// from this one.
+    Member(Name, Box<Expr>),
     /// `the length of VALUE`.
     Length(Box<Expr>),
     /// `TEXT contains PART`.
@@ -2244,7 +2247,16 @@ impl<'t> Parser<'t> {
                             _ => Expr::Sum(list),
                         });
                     }
-                    let name = self.name("an attribute or parameter name")?;
+                    let mut name = self.name("an attribute or parameter name")?;
+                    // `the source of the transition`: the name ends in `of`
+                    // and an object follows.
+                    if name.words.len() > 1
+                        && name.words.last().is_some_and(|w| w == "of")
+                        && self.is_word("the")
+                    {
+                        name.words.pop();
+                        return Ok(Expr::Member(name, Box::new(self.factor()?)));
+                    }
                     self.probe(self.i, Expected::Word("before".into()));
                     if self.eat_word("before") {
                         self.word("the")?;

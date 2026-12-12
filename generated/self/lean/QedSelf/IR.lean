@@ -447,6 +447,11 @@ inductive Expr where
     value of `empty`, which qed fills in from the elements' range: its lowest
     value for the largest, its highest for the smallest (never written). -/
   | Extreme (list : Id) (extremum : Extremum) (empty : Int)
+  /-- `the source of the transition`, `the lower of the multiplicity`: an
+    attribute of an object reached from this one, an element of a list in a
+    quantifier or a single attribute of a class type (navigation down through
+    containment, step 28a). -/
+  | Member (object : Expr) (attr : Id)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -469,6 +474,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Expr.toJsonImpl condition), ("chosen", Expr.toJsonImpl chosen), ("other", Expr.toJsonImpl other)])]
   | .DerivedRef derived => .obj #[("DerivedRef", .obj #[("derived", toJson derived)])]
   | .Extreme list extremum empty => .obj #[("Extreme", .obj #[("list", toJson list), ("extremum", toJson extremum), ("empty", toJson empty)])]
+  | .Member object attr => .obj #[("Member", .obj #[("object", Expr.toJsonImpl object), ("attr", toJson attr)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -494,6 +500,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Choice" => return .Choice (← body.getWith Expr.fromJsonImpl "condition") (← body.getWith Expr.fromJsonImpl "chosen") (← body.getWith Expr.fromJsonImpl "other")
   | "DerivedRef" => return .DerivedRef (← body.getWith fromJson? "derived")
   | "Extreme" => return .Extreme (← body.getWith fromJson? "list") (← body.getWith fromJson? "extremum") (← body.getWith fromJson? "empty")
+  | "Member" => return .Member (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "attr")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

@@ -1,0 +1,32 @@
+Model Machines, version 1.
+> A small metamodel of state machines, with rules that read the attributes of
+> the objects it contains (navigation down through containment, step 28a).
+
+A State has:
+  - id: identifier
+  - final: boolean
+
+A Transition has:
+  - source: identifier
+  - target: identifier
+  - delay: Delay
+
+A Delay has:
+  - milliseconds: integer from 0 to 1000
+
+A Machine has:
+  - initial: identifier
+  - states: list of State
+  - transitions: list of Transition
+
+Rule "the initial state is a state" for a Machine:
+  the number of the states is equal to 0 or (there is a state of the states such that the id of the state is equal to the initial).
+
+Rule "transitions join states" for a Machine:
+  for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
+
+Rule "no way out of a final state" for a Machine:
+  for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+
+Rule "short delays" for a Machine:
+  for each transition of the transitions, the milliseconds of the delay of the transition is at most 500.

@@ -193,6 +193,9 @@ factor        = NUMBER | STRING | "true" | "false"
                                                    when empty, the range's lowest (highest)
                                                    value *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
+              | "the" name "of" factor            (* an attribute of an object: an element
+                                                   of a list of objects, or an attribute
+                                                   whose type is a class *)
               | "the" name [ "before" "the" "event" ]
                                                 (* an attribute, or a parameter of the event;
                                                    "before the event": in a postcondition, the

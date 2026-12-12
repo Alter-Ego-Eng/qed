@@ -35,11 +35,23 @@ structure Ctx where
   /-- In a postcondition (`afterwards …`): `the X before the event` may be
   read. -/
   post : Bool := false
+  /-- The attributes of each class, with its superclasses': what `the X of
+  the Y` reads on an object of that class (navigation, step 28a). -/
+  members : List (Id × List Attribute) := []
 
 /-- Only single-valued attributes can be used in expressions. -/
 def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
   match Γ.attrs.find? (·.id == a) with
   | some x => if x.multiplicity.upper = some 1 then some x.type else none
+  | none => none
+
+/-- `the X of the Y`: a single-valued attribute of an object of class `c`. -/
+def Ctx.member (Γ : Ctx) (c a : Id) : Option TypeRef :=
+  match Γ.members.find? (·.1 == c) with
+  | some p =>
+    match p.2.find? (·.id == a) with
+    | some x => if x.multiplicity.upper = some 1 then some x.type else none
+    | none => none
   | none => none
 
 def Ctx.paramType (Γ : Ctx) (p : String) : Option TypeRef :=
@@ -102,6 +114,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `the sum of the LIST`, for a list of integers. -/
   | sum {Γ : Ctx} {a : Id} {x : Attribute} :
       Γ.listAttr a = some x → x.type = intT → HasType Γ (.Sum a) intT
+  /-- `the X of the Y`: an attribute of an object of a class type. -/
+  | member {Γ : Ctx} {o : Expr} {c a : Id} {t : TypeRef} :
+      HasType Γ o (.ClassTypeRef c) → Γ.member c a = some t → HasType Γ (.Member o a) t
   /-- `the largest (smallest) of the LIST`, for a list of integers. -/
   | extreme {Γ : Ctx} {a : Id} {w : Extremum} {k : Int} {x : Attribute} :
       Γ.listAttr a = some x → x.type = intT → HasType Γ (.Extreme a w k) intT
@@ -166,6 +181,10 @@ def infer : Ctx → Expr → Option TypeRef
     match Γ.listAttr a with
     | some x => if x.type = intT then some intT else none
     | none => none
+  | Γ, .Member o a =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) => Γ.member c a
+    | _ => none
   | Γ, .Extreme a _ _ =>
     match Γ.listAttr a with
     | some x => if x.type = intT then some intT else none
@@ -250,6 +269,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
       next hi => cases h; exact .sum hx hi
       next => cases h
     next => cases h
+  | Member o a ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc => exact .member (ih _ _ hc) h
+    next => cases h
   | Extreme a w k =>
     intro t h
     simp only [infer] at h
@@ -316,7 +341,8 @@ def inheritedAttrs (m : Model) : Nat → Class → List Attribute
       | none => []
 
 def classCtx (m : Model) (c : Class) (params : List Parameter) : Ctx :=
-  { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m }
+  { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m,
+    members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k) }
 
 def classInvariants (m : Model) : List (Class × Invariant) :=
   m.classes.toList.flatMap fun c => c.invariants.toList.map (c, ·)

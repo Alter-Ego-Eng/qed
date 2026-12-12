@@ -875,6 +875,32 @@
             "Extreme"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the source of the transition`, `the lower of the multiplicity`: an\nattribute of an object reached from this one, an element of a list in a\nquantifier or a single attribute of a class type (navigation down through\ncontainment, step 28a).",
+          "properties": {
+            "Member": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "object",
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Member"
+          ],
+          "type": "object"
         }
       ]
     },

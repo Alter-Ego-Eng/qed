@@ -240,6 +240,7 @@ classDiagram
     extremum: Extremum
     empty: integer
   }
+  class Member
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -340,6 +341,9 @@ classDiagram
   DerivedRef --> "1" Derived : derived
   Expr <|-- Extreme
   Extreme --> "1" Attribute : list
+  Expr <|-- Member
+  Member *-- "1" Expr : object
+  Member --> "1" Attribute : attr
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
@@ -360,6 +364,7 @@ classDiagram
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
   click DerivedRef href "#derivedref" "#96;the excess#96;: a derived value of the object."
   click Extreme href "#extreme" "#96;the largest of the readings#96;, #96;the smallest of the readings#96;: the"
+  click Member href "#member" "#96;the source of the transition#96;, #96;the lower of the multiplicity#96;: an"
 ```
 
 ## PrimType
@@ -1200,4 +1205,18 @@ Attributes:
 - **list**: reference to Attribute
 - **extremum**: Extremum
 - **empty**: integer
+
+## Member
+
+*Class, a kind of [Expr](#expr).*
+
+`the source of the transition`, `the lower of the multiplicity`: an
+attribute of an object reached from this one, an element of a list in a
+quantifier or a single attribute of a class type (navigation down through
+containment, step 28a).
+
+Attributes:
+
+- **object**: Expr
+- **attr**: reference to Attribute
 

@@ -19,6 +19,7 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         | Expr::Sum { .. }
         | Expr::Extreme { .. } => Vec::new(),
         Expr::Unary { operand, .. } => vec![operand],
+        Expr::Member { object, .. } => vec![object],
         Expr::Length { text } => vec![text],
         Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
         Expr::Contains { text, part } => vec![text, part],
@@ -88,7 +89,9 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
                 target: owner.to_string(),
             })
         }
-        Expr::AttrRef { attr: a } | Expr::Before { attr: a } => Some(attr(a)?.r#type.clone()),
+        Expr::AttrRef { attr: a } | Expr::Before { attr: a } | Expr::Member { attr: a, .. } => {
+            Some(attr(a)?.r#type.clone())
+        }
         Expr::Sum { list } | Expr::Extreme { list, .. } => Some(attr(list)?.r#type.clone()),
         Expr::ParamRef { .. } => None,
         Expr::DerivedRef { derived } => {

@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Navigation down through containment (28a): `the source of the transition`,
+  `the milliseconds of the delay of the transition`, on elements named in
+  quantifiers over lists of objects and on attributes of a class type
+  (`Member` in the IR). Typed by the Lean gate (the attribute of the object's
+  class or a superclass); its value is unknown to the range analysis. OCL
+  writes and reads it as `t.source`. Services refuse it until step 28d. The
+  roadmap gains step 28 (navigation, moved ahead by the maintainer's
+  decision): rules of qed's own metamodels generating the gate's structural
+  checks.
+
 - `the largest of the readings`, `the smallest of the readings` (27e) on lists
   of integers with a range; an empty list has the lowest (highest) value of the
   range, stored in the IR (`Extreme.empty`) so that every semantics agrees.

@@ -135,6 +135,11 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Before { attr } => Value::Earlier {
             attribute: attr.clone(),
         },
+        // Services refuse navigation before they lower anything
+        // (`refuse_navigation`); fixed-size targets have no class types.
+        Expr::Member { attr, .. } => {
+            unreachable!("navigation to {attr} is refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -379,5 +384,47 @@ pub mod oracle {
             target: target.name.clone(),
             machines: classes.iter().filter_map(machine).collect(),
         })
+    }
+}
+
+/// Services and SQL read one stored record: navigation to another object's
+/// attribute (`the source of the transition`) is refused with that reason
+/// until the repository reads it (roadmap, step 28d).
+pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
+    let mut found = None;
+    let mut look = |e: &Expr, element: &str| {
+        if found.is_none() && qed_model::expr::any(e, &|x| matches!(x, Expr::Member { .. })) {
+            found = Some(element.to_string());
+        }
+    };
+    for c in &model.classes {
+        for r in &c.invariants {
+            look(&r.expr, &r.id);
+        }
+        if let Some(sm) = &c.statemachine {
+            for t in &sm.transitions {
+                if let Some(g) = &t.guard {
+                    look(g, &t.id);
+                }
+                for a in &t.effect {
+                    look(&a.value, &t.id);
+                }
+                if let Some(p) = &t.afterwards {
+                    look(p, &t.id);
+                }
+            }
+        }
+    }
+    for q in &model.queries {
+        if let Some(e) = &q.condition {
+            look(e, &q.id);
+        }
+    }
+    match found {
+        Some(element) => Err(crate::CartridgeError::Unsupported {
+            element,
+            reason: "reading an attribute of another object (\"the source of the transition\") is not generated for services yet".into(),
+        }),
+        None => Ok(()),
     }
 }

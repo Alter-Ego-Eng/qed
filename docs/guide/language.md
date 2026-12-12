@@ -247,6 +247,44 @@ Services store lists as arrays and texts as `varchar(N)`
 a count ([embedded](embedded.md)). Hardware and WebAssembly targets, and texts
 on embedded targets, refuse them with a clear message for now.
 
+### Attributes of contained objects
+
+A class may hold other objects (`states: list of State`, `delay: Delay`).
+`the X of the Y` reads an attribute of such an object: an element named in a
+quantifier, or an attribute whose type is a class, and it chains:
+
+```tuml
+Model Machines, version 1.
+
+A State has:
+  - id: identifier
+  - final: boolean
+
+A Transition has:
+  - source: identifier
+  - delay: Delay
+
+A Delay has:
+  - milliseconds: integer from 0 to 1000
+
+A Machine has:
+  - states: list of State
+  - transitions: list of Transition
+
+Rule "no way out of a final state" for a Machine:
+  for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+
+Rule "short delays" for a Machine:
+  for each transition of the transitions, the milliseconds of the delay of the transition is at most 500.
+```
+
+The gate checks that the attribute exists on the object's class (or a
+superclass) and types it; lists of a contained object (`the states of the
+machine`) are not read yet. qed's own metamodels are written this way, and
+their rules are meant to generate the gate's structural checks (roadmap,
+step 28). Services and fixed-size targets do not generate these rules yet:
+the generators refuse them with that reason.
+
 ## Inheritance and abstract classes
 
 ```tuml

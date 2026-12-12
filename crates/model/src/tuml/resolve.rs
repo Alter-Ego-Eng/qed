@@ -1856,6 +1856,61 @@ impl Resolver {
             S::Sum(list) => Expr::Sum {
                 list: self.list_attr(scope, list)?.id.clone(),
             },
+            S::Member(name, object) => {
+                let n = self.name(name)?;
+                let object = self.expr(scope, object)?;
+                // The class of the object: an element of a list of objects in
+                // a quantifier, or an attribute of a class type.
+                let ty = match &object {
+                    Expr::ParamRef { name } => scope
+                        .params
+                        .iter()
+                        .find(|p| &p.name == name)
+                        .map(|p| p.r#type.clone()),
+                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
+                        .model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| &a.id == attr)
+                        .map(|a| a.r#type.clone()),
+                    _ => None,
+                };
+                let Some(crate::ir::TypeRef::ClassTypeRef { target }) = ty else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"the {} of …\" reads an attribute of an object: what follows \"of\" is not one (only an element of a list of objects, or an attribute whose type is a class, has attributes)",
+                            name.words.join(" ")
+                        ),
+                    ));
+                };
+                let class = self.classes.get(&target).copied();
+                let Some(attr) = self.find_attr(scope.model, class, &n) else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!("{} has no attribute \"{}\"", target, name.words.join(" ")),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        self.attr_names(scope.model, class, false),
+                    ));
+                };
+                if attr.multiplicity.upper != Some(1) {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "the {} of {} is a list: lists of another object are not read yet (only its single values)",
+                            name.words.join(" "),
+                            target
+                        ),
+                    ));
+                }
+                Expr::Member {
+                    object: Box::new(object),
+                    attr: attr.id.clone(),
+                }
+            }
             S::Extreme(largest, list) => {
                 let attr = self.list_attr(scope, list)?;
                 let integer = matches!(

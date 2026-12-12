@@ -46,6 +46,8 @@ struct Scope<'a> {
     class: Option<&'a Class>,
     params: Vec<String>,
     vars: Vec<String>,
+    /// The class of each variable over a list of objects.
+    classes: Vec<(String, String)>,
     when: When,
     line: u32,
 }
@@ -194,6 +196,52 @@ impl Scope<'_> {
                     Expr::AttrRef { attr: a.id.clone() }
                 }
             }
+            X::Prop(obj, name, false) if !matches!(**obj, X::SelfRef) => {
+                // `t.source`: an attribute of an element of a list of objects
+                // (navigation down through containment).
+                let object = self.expr(obj)?;
+                let class = match &object {
+                    Expr::ParamRef { name: v } => self
+                        .classes
+                        .iter()
+                        .rev()
+                        .find(|(n, _)| n == v)
+                        .map(|(_, c)| c.clone()),
+                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
+                        .model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| &a.id == attr)
+                        .and_then(|a| match &a.r#type {
+                            qed_model::ir::TypeRef::ClassTypeRef { target } => Some(target.clone()),
+                            _ => None,
+                        }),
+                    _ => None,
+                };
+                let Some(class) = class else {
+                    return self.refuse(format!(".{name}: the value before it is not an object"));
+                };
+                let mut cur = self.model.classes.iter().find(|c| c.id == class);
+                let mut found = None;
+                while let Some(c) = cur {
+                    if let Some(a) = c.attrs.iter().find(|a| &a.name == name) {
+                        found = Some(a);
+                        break;
+                    }
+                    cur = c
+                        .superclass
+                        .as_ref()
+                        .and_then(|s| self.model.classes.iter().find(|x| &x.id == s));
+                }
+                let Some(a) = found.filter(|a| a.multiplicity.upper == Some(1)) else {
+                    return self.refuse(format!("{class} has no single attribute {name}"));
+                };
+                Expr::Member {
+                    object: Box::new(object),
+                    attr: a.id.clone(),
+                }
+            }
             X::Prop(_, name, _) => {
                 return self.refuse(format!(
                     ".{name}: navigation beyond self's attributes is outside qed's subset (associations are not navigated in conditions)"
@@ -261,10 +309,21 @@ impl Scope<'_> {
                         class: self.class,
                         params: self.params.clone(),
                         vars: self.vars.clone(),
+                        classes: self.classes.clone(),
                         when: self.when,
                         line: self.line,
                     };
                     inner.vars.push(v.clone());
+                    if let Some(qed_model::ir::TypeRef::ClassTypeRef { target }) = self
+                        .model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| a.id == list)
+                        .map(|a| &a.r#type)
+                    {
+                        inner.classes.push((v.clone(), target.clone()));
+                    }
                     let body = Box::new(inner.expr(body)?);
                     if op == "exists" {
                         Expr::Exists {
@@ -560,6 +619,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                     class: Some(class),
                     params: Vec::new(),
                     vars: Vec::new(),
+                    classes: Vec::new(),
                     when: When::Now,
                     line,
                 };
@@ -582,6 +642,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                     class: Some(class),
                     params: Vec::new(),
                     vars: Vec::new(),
+                    classes: Vec::new(),
                     when: When::Now,
                     line,
                 };
@@ -611,6 +672,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                     class: None,
                     params: Vec::new(),
                     vars: Vec::new(),
+                    classes: Vec::new(),
                     when: When::Now,
                     line,
                 };
@@ -749,6 +811,7 @@ fn import_event(
         class: Some(class),
         params: params.iter().map(|p| p.name.clone()).collect(),
         vars: Vec::new(),
+        classes: Vec::new(),
         when: When::Before,
         line: post.line,
     };
@@ -804,6 +867,7 @@ fn import_event(
         let after = Scope {
             when: When::After,
             vars: Vec::new(),
+            classes: Vec::new(),
             params: scope.params.clone(),
             ..scope
         };

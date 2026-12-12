@@ -66,6 +66,8 @@ def lower : Expr → Value
   | .Choice c a b => .Choice (lower c) (lower a) (lower b)
   -- Expanded before the gate reads the model (`Qed.Derived.expand`).
   | .DerivedRef d => .Name d
+  -- Never reached: fixed-size objects hold no other objects.
+  | .Member _ a => .Name a
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

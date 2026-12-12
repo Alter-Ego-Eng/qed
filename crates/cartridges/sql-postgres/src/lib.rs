@@ -232,6 +232,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         E::Count { .. }
         | E::Sum { .. }
         | E::Extreme { .. }
+        | E::Member { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(
