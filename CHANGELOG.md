@@ -7,6 +7,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Tolerant reading (roadmap 27d): common phrasings of the language's own
+  (`equals`, `is greater than or equal to`, `must be`, `does not exceed`,
+  `its level`, a missing `is` before a comparison) are rewritten to the
+  canonical sentence by automatic fixes (`qed fix`, `qed apply --fix`, the
+  MCP `apply` tool, `qed change`), each rewrite reported. The grammar stays
+  strict: a rewrite is kept only when the line then reads and its names
+  resolve; text in quotes is never rewritten. The table is part of the
+  language model (`Language.tolerances`), checked by two new rules of the
+  Lean language gate (`L.Tolerated`, `L.Canonical`), and listed in the guide.
+- Fixed: a syntax repair could be applied automatically while giving the
+  line another meaning (`the level at most 90` became `the level at most
+  contains 90`, `level at most` naming nothing). A single repair is now
+  automatic only when the names on its line also resolve.
 - Derived values (roadmap 27b): `The room of a Tank is the capacity minus the
   level.`, read like an attribute (`the room`) and never set. The IR keeps
   each use (`DerivedRef`), so models print back as written; the gate, the

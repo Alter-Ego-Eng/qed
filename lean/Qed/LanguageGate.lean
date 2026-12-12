@@ -7,7 +7,10 @@ for every editor file generated from them:
   words open declarations (so a declaration is recognised by its first word);
 - each word belongs to at least one kind of text, each kind listed once;
 - the type words are exactly the IR's built-in types, and the value words
-  exactly `true` and `false`: the language and the IR agree.
+  exactly `true` and `false`: the language and the IR agree;
+- each tolerated phrase is listed once and differs from its canonical
+  phrase, and every canonical phrase is made of words of the language, so
+  tolerant reading only ever writes the language's own words.
 
 Each rule has a specification, a checker that reports every violation, and a
 soundness theorem; `language_gate_sound` ties them together.
@@ -109,6 +112,38 @@ def valuesOk (l : Language) : Option Diagnostic :=
       s!"the value words are {withRole l .Value}, not exactly true and false"
       "the boolean values are written true and false")
 
+/-! ## L.Tolerated, L.Canonical: phrases rewritten to the language's own -/
+
+def tolerances (l : Language) : List Tolerance := l.tolerances.toList
+def writtens (l : Language) : List String := (tolerances l).map (·.written)
+
+def TolOk (l : Language) (t : Tolerance) : Prop :=
+  once (writtens l) t.written ∧ t.written ≠ t.canonical
+
+instance (l : Language) (t : Tolerance) : Decidable (TolOk l t) := by
+  unfold TolOk; infer_instance
+
+def tolOk (l : Language) (t : Tolerance) : Option Diagnostic :=
+  require (TolOk l t)
+    (err (at_ l t.written) LanguageRule.LTolerated
+      s!"the tolerated phrase \"{t.written}\" is listed more than once, or is its own canonical phrase"
+      "list each tolerated phrase once, with a different canonical phrase")
+
+/-- The words of a phrase, split at spaces. -/
+def phraseWords (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
+
+def CanonOk (l : Language) (t : Tolerance) : Prop :=
+  ∀ w ∈ phraseWords t.canonical, w ∈ spellings l
+
+instance (l : Language) (t : Tolerance) : Decidable (CanonOk l t) := by
+  unfold CanonOk; infer_instance
+
+def canonOk (l : Language) (t : Tolerance) : Option Diagnostic :=
+  require (CanonOk l t)
+    (err (at_ l t.written) LanguageRule.LCanonical
+      s!"the canonical phrase \"{t.canonical}\" uses words that are not words of the language"
+      "rewrite tolerated phrases only to phrases of the language")
+
 /-! ## The language gate -/
 
 def Spec (l : Language) : Prop :=
@@ -117,6 +152,8 @@ def Spec (l : Language) : Prop :=
   ∧ (∀ w ∈ words l, GrammarsOk w)
   ∧ Exactly (withRole l .TypeWord) (allPrims.map primWord)
   ∧ Exactly (withRole l .Value) valueWords
+  ∧ (∀ t ∈ tolerances l, TolOk l t)
+  ∧ (∀ t ∈ tolerances l, CanonOk l t)
 
 /-- Every violation. -/
 def gate (l : Language) : List Diagnostic :=
@@ -125,17 +162,21 @@ def gate (l : Language) : List Diagnostic :=
   ++ report (words l) (grammarsOk l)
   ++ report [l] typesOk
   ++ report [l] valuesOk
+  ++ report (tolerances l) (tolOk l)
+  ++ report (tolerances l) (canonOk l)
 
 theorem language_gate_sound (l : Language) (h : gate l = []) : Spec l := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨hU, hS⟩, hG⟩, hT⟩, hV⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨hU, hS⟩, hG⟩, hT⟩, hV⟩, hTo⟩, hC⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun s hs => require_sound (report_sound hU s (List.mem_eraseDups.mpr hs))
   · exact fun w hw => require_sound (report_sound hS w hw)
   · exact fun w hw => require_sound (report_sound hG w hw)
   · exact require_sound (report_sound hT l (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hV l (List.mem_singleton.mpr rfl))
+  · exact fun t ht => require_sound (report_sound hTo t ht)
+  · exact fun t ht => require_sound (report_sound hC t ht)
 
 /-- What the generated syntax colouring relies on: a capitalised word at the
 start of a line is an opener, and no opener is a type or value word. -/

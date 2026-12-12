@@ -817,6 +817,13 @@ inductive LanguageRule where
   /-- Element: language.
     the value words are exactly `true` and `false` -/
   | LValues
+  /-- Element: tolerance.
+    a tolerated phrase is listed once and differs from its canonical
+    phrase -/
+  | LTolerated
+  /-- Element: tolerance.
+    every word of a canonical phrase is a word of the language -/
+  | LCanonical
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson LanguageRule where
@@ -826,6 +833,8 @@ instance : ToJson LanguageRule where
     | .LGrammars => .str "LGrammars"
     | .LTypes => .str "LTypes"
     | .LValues => .str "LValues"
+    | .LTolerated => .str "LTolerated"
+    | .LCanonical => .str "LCanonical"
 
 instance : FromJson LanguageRule where
   fromJson?
@@ -834,11 +843,13 @@ instance : FromJson LanguageRule where
     | .str "LGrammars" => .ok .LGrammars
     | .str "LTypes" => .ok .LTypes
     | .str "LValues" => .ok .LValues
+    | .str "LTolerated" => .ok .LTolerated
+    | .str "LCanonical" => .ok .LCanonical
     | _ => .error "expected a LanguageRule"
 
 /-- Every value, in the order of the model. -/
 def LanguageRule.all : _root_.List LanguageRule :=
-  [.LUnique, .LSpelling, .LGrammars, .LTypes, .LValues]
+  [.LUnique, .LSpelling, .LGrammars, .LTypes, .LValues, .LTolerated, .LCanonical]
 
 /-- The value's name in the model. -/
 def LanguageRule.name : LanguageRule → _root_.String
@@ -847,6 +858,8 @@ def LanguageRule.name : LanguageRule → _root_.String
   | .LGrammars => "LGrammars"
   | .LTypes => "LTypes"
   | .LValues => "LValues"
+  | .LTolerated => "LTolerated"
+  | .LCanonical => "LCanonical"
 
 /-- The value's description in the model (empty if it has none). -/
 def LanguageRule.description : LanguageRule → _root_.String
@@ -855,6 +868,8 @@ def LanguageRule.description : LanguageRule → _root_.String
   | .LGrammars => "Element: word.\nused in at least one kind of text (models, patches, target models),\neach listed once"
   | .LTypes => "Element: language.\nthe type words are exactly the IR's built-in types, one each"
   | .LValues => "Element: language.\nthe value words are exactly `true` and `false`"
+  | .LTolerated => "Element: tolerance.\na tolerated phrase is listed once and differs from its canonical\nphrase"
+  | .LCanonical => "Element: tolerance.\nevery word of a canonical phrase is a word of the language"
 
 /-- The rules of the assembly gate (`lean/Qed/AssemblyGate.lean`), on the
   models of a directory together. -/

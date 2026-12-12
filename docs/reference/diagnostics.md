@@ -365,6 +365,8 @@ support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 | `L.Grammars` | word | used in at least one kind of text (models, patches, target models), each listed once |
 | `L.Types` | language | the type words are exactly the IR's built-in types, one each |
 | `L.Values` | language | the value words are exactly `true` and `false` |
+| `L.Tolerated` | tolerance | a tolerated phrase is listed once and differs from its canonical phrase |
+| `L.Canonical` | tolerance | every word of a canonical phrase is a word of the language |
 <!-- end qed rules -->
 
 ## Assembly gate

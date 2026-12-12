@@ -552,6 +552,67 @@ is refused until the requirement is updated too: no change leaves a
 requirement pointing at nothing. [Requirements and
 traceability](requirements.md) shows what qed does with them.
 
+## Tolerant reading
+
+Every construct has one canonical spelling, and that is what `qed fmt`
+prints and what models store. People and LLMs also write other common
+phrases (`equals`, `must be`, `its level`, `the level at most 90`). qed
+rewrites these into the canonical phrase with an automatic fix and reports
+each rewrite:
+
+```text
+qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "is not", then "is not greater than" as "is at most"
+```
+
+- The grammar never accepts these phrases itself. A rewrite is kept only if
+  the line then reads and every name on it resolves, so a phrase can never
+  get a second meaning. `the level is Open` stays an error when `Open` is no
+  value of the level.
+- Rewrites may chain, and several phrases on one line are rewritten
+  together. Text in quotes is never rewritten.
+- `qed fix FILE` applies the rewrites to a model. `qed apply --fix`, the
+  `apply` tool of the MCP server and `qed change` apply them to patches.
+  Editors offer them as quick fixes.
+- The table is part of the language model (`qed language`). The Lean
+  language gate checks that each phrase is listed once and differs from its
+  canonical phrase (`L.Tolerated`), and that every canonical phrase is made
+  of words of the language (`L.Canonical`).
+
+| Written | Canonical |
+| --- | --- |
+| `is greater than or equal to` | `is at least` |
+| `is more than or equal to` | `is at least` |
+| `is less than or equal to` | `is at most` |
+| `is not greater than` | `is at most` |
+| `is not more than` | `is at most` |
+| `is not less than` | `is at least` |
+| `is no more than` | `is at most` |
+| `is no less than` | `is at least` |
+| `does not exceed` | `is at most` |
+| `is different from` | `is not equal to` |
+| `is more than` | `is greater than` |
+| `is higher than` | `is greater than` |
+| `is larger than` | `is greater than` |
+| `is above` | `is greater than` |
+| `is lower than` | `is less than` |
+| `is smaller than` | `is less than` |
+| `is fewer than` | `is less than` |
+| `is below` | `is less than` |
+| `exceeds` | `is greater than` |
+| `equals` | `is equal to` |
+| `must not be` | `is not` |
+| `must be` | `is` |
+| `should be` | `is` |
+| `is not` | `is not equal to` |
+| `is` | `is equal to` |
+| `its` | `the` |
+| `not equal to` | `is not equal to` |
+| `equal to` | `is equal to` |
+| `greater than` | `is greater than` |
+| `less than` | `is less than` |
+| `at least` | `is at least` |
+| `at most` | `is at most` |
+
 ## Bridges: operations of libraries
 
 A model can use what it does not define: a median filter of a DSP library,

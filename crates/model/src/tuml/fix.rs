@@ -146,6 +146,10 @@ pub fn fixes_in(text: &str, e: &Error) -> Vec<Fix> {
 /// `fixes_in`, where names may also be written in `other` (the model, for a
 /// problem in a patch).
 pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
+    let tolerated = tolerances(text, other, e);
+    if !tolerated.is_empty() {
+        return tolerated;
+    }
     if let Some(name) = &e.unknown {
         let mut out = fixes(e);
         // When the name as written is used more often than the name it would
@@ -249,7 +253,12 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
         })
         .collect();
     if let [only] = good.as_mut_slice() {
-        only.applicability = Applicability::MachineApplicable;
+        // Sure only if the names on the line then resolve too: inserting a
+        // word can make a line read while giving it another meaning (`the
+        // level at most contains 90`, where `level at most` names nothing).
+        if line_clean(&apply(text, std::slice::from_ref(only), patch).0, other, e) {
+            only.applicability = Applicability::MachineApplicable;
+        }
     } else if let Some(found) = found_word(e)
         && good.len() > 1
         && good.iter().all(|f| f.len > 0)
@@ -292,6 +301,208 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
         }
     }
     good
+}
+
+/// Whether `text` (the model, or the patch against the model `other`) has
+/// no problem left on the line of `e`, syntax or names.
+fn line_clean(text: &str, other: &str, e: &Error) -> bool {
+    let patch = e.pos.patch;
+    let line = e.pos.line;
+    let left = if patch {
+        super::apply_all(other, text).err().unwrap_or_default()
+    } else {
+        super::problems(text)
+    };
+    super::syntax_problems(text, patch)
+        .iter()
+        .chain(left.iter())
+        .all(|p| p.pos.patch != patch || p.pos.line != line)
+}
+
+/// Phrases people and LLMs write for one of the language's, and the
+/// canonical phrase (`docs/guide/language.md`, "Tolerant reading"). Longer
+/// phrases first. A rewrite is kept only when the line then reads and its
+/// names resolve, so a phrase is never taken for something it is not.
+pub const TOLERATED: &[(&str, &str)] = &[
+    ("is greater than or equal to", "is at least"),
+    ("is more than or equal to", "is at least"),
+    ("is less than or equal to", "is at most"),
+    ("is not greater than", "is at most"),
+    ("is not more than", "is at most"),
+    ("is not less than", "is at least"),
+    ("is no more than", "is at most"),
+    ("is no less than", "is at least"),
+    ("does not exceed", "is at most"),
+    ("is different from", "is not equal to"),
+    ("is more than", "is greater than"),
+    ("is higher than", "is greater than"),
+    ("is larger than", "is greater than"),
+    ("is above", "is greater than"),
+    ("is lower than", "is less than"),
+    ("is smaller than", "is less than"),
+    ("is fewer than", "is less than"),
+    ("is below", "is less than"),
+    ("exceeds", "is greater than"),
+    ("equals", "is equal to"),
+    ("must not be", "is not"),
+    ("must be", "is"),
+    ("should be", "is"),
+    ("is not", "is not equal to"),
+    ("is", "is equal to"),
+    ("its", "the"),
+    // A missing "is" before a comparison: `the level at most 90`.
+    ("not equal to", "is not equal to"),
+    ("equal to", "is equal to"),
+    ("greater than", "is greater than"),
+    ("less than", "is less than"),
+    ("at least", "is at least"),
+    ("at most", "is at most"),
+];
+
+/// The tolerated phrases of `line`, as (start byte, phrase, canonical):
+/// word-bounded, not inside a longer one, not already canonical (`is at
+/// most` contains `at most`).
+fn tolerated_in(line: &str) -> Vec<(usize, &'static str, &'static str)> {
+    let b = line.as_bytes();
+    let bounded = |i: usize, end: usize| {
+        (i == 0 || !b[i - 1].is_ascii_alphanumeric())
+            && (end == b.len() || !b[end].is_ascii_alphanumeric())
+    };
+    // Text in quotes is data, never rewritten.
+    let mut taken = vec![false; b.len()];
+    let mut quoted = false;
+    for (k, c) in b.iter().enumerate() {
+        if *c == b'"' {
+            quoted = !quoted;
+            taken[k] = true;
+        } else if quoted {
+            taken[k] = true;
+        }
+    }
+    // Longest phrase first, tolerated or canonical (final phrases only:
+    // `is not` is itself rewritten), so `is greater than or equal to` is
+    // read whole and the `is` of `is at most` is not read on its own.
+    let mut phrases: Vec<(&'static str, Option<&'static str>)> = TOLERATED
+        .iter()
+        .map(|(from, to)| (*from, Some(*to)))
+        .collect();
+    phrases.extend(
+        TOLERATED
+            .iter()
+            .map(|(_, to)| *to)
+            .filter(|to| TOLERATED.iter().all(|(from, _)| from != to))
+            .map(|to| (to, None)),
+    );
+    phrases.sort_by_key(|(p, _)| std::cmp::Reverse(p.len()));
+    phrases.dedup();
+    let mut out = Vec::new();
+    for (phrase, to) in phrases {
+        for (i, _) in line.match_indices(phrase) {
+            let end = i + phrase.len();
+            if !bounded(i, end) || taken[i..end].iter().any(|t| *t) {
+                continue;
+            }
+            taken[i..end].iter_mut().for_each(|t| *t = true);
+            if let Some(to) = to {
+                out.push((i, phrase, to));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// The line of `e` with its tolerated phrases rewritten to the canonical
+/// ones, as one machine-applicable fix: the first sequence of at most three
+/// rewrites (in order of the table, then of position) after which the line
+/// reads and its names resolve, and the text has fewer problems. Rewrites
+/// may chain (`must not be 90`, `is not 90`, `is not equal to 90`).
+fn tolerances(text: &str, other: &str, e: &Error) -> Vec<Fix> {
+    let patch = e.pos.patch;
+    let index = e.pos.line.saturating_sub(1) as usize;
+    let Some(line) = text.lines().nth(index) else {
+        return Vec::new();
+    };
+    if tolerated_in(line).is_empty() {
+        return Vec::new();
+    }
+    let count = |t: &str| {
+        if patch {
+            super::apply_all(other, t).err().map_or(0, |v| v.len())
+        } else {
+            super::problems(t).len()
+        }
+    };
+    let before = count(text);
+    let with_line = |l: &str| {
+        let mut lines: Vec<&str> = text.split('\n').collect();
+        lines[index] = l;
+        lines.join("\n")
+    };
+    fn search(
+        line: &str,
+        depth: usize,
+        steps: &mut Vec<(&'static str, &'static str)>,
+        ok: &dyn Fn(&str) -> bool,
+    ) -> Option<String> {
+        if !steps.is_empty() && ok(line) {
+            return Some(line.to_string());
+        }
+        if depth == 0 {
+            return None;
+        }
+        for (i, from, to) in tolerated_in(line) {
+            let next = format!("{}{to}{}", &line[..i], &line[i + from.len()..]);
+            steps.push((from, to));
+            if let Some(done) = search(&next, depth - 1, steps, ok) {
+                return Some(done);
+            }
+            steps.pop();
+        }
+        None
+    }
+    let ok = |l: &str| {
+        let t = with_line(l);
+        line_clean(&t, other, e) && count(&t) < before
+    };
+    // Every tolerated phrase at once (a few rounds, for chains), else the
+    // first short sequence of single rewrites.
+    let mut steps = Vec::new();
+    let mut all = line.to_string();
+    for _ in 0..3 {
+        let found = tolerated_in(&all);
+        if found.is_empty() {
+            break;
+        }
+        for &(i, from, to) in found.iter().rev() {
+            all = format!("{}{to}{}", &all[..i], &all[i + from.len()..]);
+        }
+        steps.extend(found.iter().map(|&(_, f, t)| (f, t)));
+    }
+    let done = if ok(&all) {
+        all
+    } else {
+        steps.clear();
+        let Some(done) = search(line, 3, &mut steps, &ok) else {
+            return Vec::new();
+        };
+        done
+    };
+    let what: Vec<String> = steps
+        .iter()
+        .map(|(f, t)| format!("\"{f}\" as \"{t}\""))
+        .collect();
+    vec![Fix {
+        title: format!("write {}", what.join(", then ")),
+        pos: super::Pos {
+            line: e.pos.line,
+            column: 1,
+            patch,
+        },
+        len: line.chars().count() as u32,
+        text: done,
+        applicability: Applicability::MachineApplicable,
+    }]
 }
 
 /// Edits between two words, case aside, where two adjacent letters swapped

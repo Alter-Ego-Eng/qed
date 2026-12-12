@@ -101,6 +101,8 @@ pub struct Language {
     /// The symbol that starts a description line, written in Markdown.
     pub description_marker: String,
     pub words: Vec<Word>,
+    /// Phrases accepted for the language's own, in the order tried.
+    pub tolerances: Vec<Tolerance>,
 }
 
 /// A word of the language.
@@ -110,4 +112,15 @@ pub struct Word {
     pub spelling: String,
     pub role: Role,
     pub grammars: Vec<Grammar>,
+}
+
+/// A phrase people and LLMs write for one of the language's (`equals` for
+/// `is equal to`). It is rewritten to the canonical phrase by a
+/// machine-applicable fix, reported, and kept only when the line then reads
+/// and its names resolve; the grammar itself never accepts it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Tolerance {
+    pub written: String,
+    pub canonical: String,
 }

@@ -113,6 +113,26 @@ instance : FromJson Word where
       role := (← j.getWith fromJson? "role"),
       grammars := (← j.getWith (Json.toArray fromJson?) "grammars") }
 
+/-- A phrase people and LLMs write for one of the language's (`equals` for
+  `is equal to`). It is rewritten to the canonical phrase by a
+  machine-applicable fix, reported, and kept only when the line then reads
+  and its names resolve; the grammar itself never accepts it. -/
+structure Tolerance where
+  written : String
+  canonical : String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Tolerance where
+  toJson x := .obj #[
+    ("written", toJson x.written),
+    ("canonical", toJson x.canonical)]
+
+instance : FromJson Tolerance where
+  fromJson? j := do
+    return {
+      written := (← j.getWith fromJson? "written"),
+      canonical := (← j.getWith fromJson? "canonical") }
+
 /-- The language: its words, and how editors recognise its files. -/
 structure Language where
   name : String
@@ -123,6 +143,8 @@ structure Language where
   /-- The symbol that starts a description line, written in Markdown. -/
   descriptionMarker : String
   words : Array Word
+  /-- Phrases accepted for the language's own, in the order tried. -/
+  tolerances : Array Tolerance
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Language where
@@ -131,7 +153,8 @@ instance : ToJson Language where
     ("scope", toJson x.scope),
     ("extensions", (Json.ofArray toJson) x.extensions),
     ("descriptionMarker", toJson x.descriptionMarker),
-    ("words", (Json.ofArray toJson) x.words)]
+    ("words", (Json.ofArray toJson) x.words),
+    ("tolerances", (Json.ofArray toJson) x.tolerances)]
 
 instance : FromJson Language where
   fromJson? j := do
@@ -140,6 +163,7 @@ instance : FromJson Language where
       scope := (← j.getWith fromJson? "scope"),
       extensions := (← j.getWith (Json.toArray fromJson?) "extensions"),
       descriptionMarker := (← j.getWith fromJson? "descriptionMarker"),
-      words := (← j.getWith (Json.toArray fromJson?) "words") }
+      words := (← j.getWith (Json.toArray fromJson?) "words"),
+      tolerances := (← j.getWith (Json.toArray fromJson?) "tolerances") }
 
 end Qed.Language

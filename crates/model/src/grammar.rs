@@ -1426,6 +1426,13 @@ pub fn language() -> Language {
         scope: "source.tuml".into(),
         extensions: vec!["tuml".into(), "tpatch".into()],
         description_marker: ">".into(),
+        tolerances: crate::tuml::fix::TOLERATED
+            .iter()
+            .map(|(written, canonical)| crate::language::Tolerance {
+                written: (*written).to_string(),
+                canonical: (*canonical).to_string(),
+            })
+            .collect(),
         words: words
             .into_iter()
             .map(|(spelling, (role, grammars))| Word {

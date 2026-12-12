@@ -376,6 +376,13 @@ A LanguageRule is one of:
   - LValues
     > Element: language.
     > the value words are exactly `true` and `false`
+  - LTolerated
+    > Element: tolerance.
+    > a tolerated phrase is listed once and differs from its canonical
+    > phrase
+  - LCanonical
+    > Element: tolerance.
+    > every word of a canonical phrase is a word of the language
 
 An AssemblyRule is one of:
 > The rules of the assembly gate (`lean/Qed/AssemblyGate.lean`), on the

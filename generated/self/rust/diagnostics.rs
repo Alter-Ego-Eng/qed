@@ -885,17 +885,26 @@ pub enum LanguageRule {
     /// Element: language.
     /// the value words are exactly `true` and `false`
     LValues,
+    /// Element: tolerance.
+    /// a tolerated phrase is listed once and differs from its canonical
+    /// phrase
+    LTolerated,
+    /// Element: tolerance.
+    /// every word of a canonical phrase is a word of the language
+    LCanonical,
 }
 
 impl LanguageRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::LUnique,
         Self::LSpelling,
         Self::LGrammars,
         Self::LTypes,
         Self::LValues,
+        Self::LTolerated,
+        Self::LCanonical,
     ];
 
     /// The value's name in the model.
@@ -906,6 +915,8 @@ impl LanguageRule {
             Self::LGrammars => "LGrammars",
             Self::LTypes => "LTypes",
             Self::LValues => "LValues",
+            Self::LTolerated => "LTolerated",
+            Self::LCanonical => "LCanonical",
         }
     }
 
@@ -923,6 +934,12 @@ impl LanguageRule {
                 "Element: language.\nthe type words are exactly the IR's built-in types, one each"
             }
             Self::LValues => "Element: language.\nthe value words are exactly `true` and `false`",
+            Self::LTolerated => {
+                "Element: tolerance.\na tolerated phrase is listed once and differs from its canonical\nphrase"
+            }
+            Self::LCanonical => {
+                "Element: tolerance.\nevery word of a canonical phrase is a word of the language"
+            }
         }
     }
 }
