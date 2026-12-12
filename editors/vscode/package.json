@@ -3,7 +3,8 @@
   "displayName": "qed models",
   "description": "qed models and patches: diagnostics from the parser and the Lean gate, completion from the grammar and the model's names, hover, go to definition, outline, and the model as a document with its diagrams.",
   "version": "0.0.1",
-  "publisher": "qed",
+  "publisher": "alter-ego-eng",
+  "icon": "images/icon.png",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

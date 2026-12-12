@@ -55,9 +55,10 @@ Publishing is done by a maintainer, once:
    (<https://dev.azure.com>, *User settings → Personal access tokens*):
    organisation *All accessible organizations*, scope *Marketplace →
    Manage*. Keep it out of the repository.
-3. Set `"publisher"` in `editors/vscode/package.json` to the publisher's ID,
-   and raise `"version"` for every later publication (the Marketplace
-   refuses a version twice).
+3. The publisher is `alter-ego-eng` (`"publisher"` in
+   `editors/vscode/package.json`; the icon is `images/icon.png`). Raise
+   `"version"` for every publication (the Marketplace refuses a version
+   twice).
 4. From `editors/vscode`: `npx @vscode/vsce login PUBLISHER` (paste the
    token), then `npx @vscode/vsce publish` (add `--pre-release` while qed is
    pre-alpha). `vsce publish --packagePath qed-X.Y.Z.vsix` publishes the
@@ -67,8 +68,9 @@ Publishing is done by a maintainer, once:
    `npx ovsx create-namespace PUBLISHER -p TOKEN` once and
    `npx ovsx publish qed-X.Y.Z.vsix -p TOKEN`.
 
-Publish the extension together with a `qed` release (or after one):
-without the `qed` command it shows syntax colouring only.
+Decision (2026-12-12): the extension is published once there is a `qed`
+release and visual model modification (roadmap step 25) is in it. Without
+the `qed` command it shows syntax colouring only.
 
 ## Determinism and supply chain
 
