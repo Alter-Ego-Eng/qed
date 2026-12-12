@@ -32,12 +32,11 @@
       "split": "dev"
     },
     {
-      "category": "other",
       "commit": "8c56a84ad18b37501089bcadcb9644ea19ae6da3",
       "language": "c",
-      "outcome": "refused",
+      "outcome": "unavailable",
       "path": "patch-linux/drivers/uwb/drp.c",
-      "reason": "uwbd_evt_handle_rc_drp: an assignment to struct: only fields of the object (evt->\u2026) are lifted",
+      "reason": "not fetched",
       "repository": "CrystalXYN/linux-work",
       "split": "dev"
     },
@@ -934,13 +933,14 @@
     "c": {
       "files": 32,
       "outcomes": {
-        "refused": 32
+        "refused": 31,
+        "unavailable": 1
       },
       "refusals": {
         "call": 2,
         "name a model cannot use": 1,
         "no object in the idiom": 10,
-        "other": 11,
+        "other": 10,
         "reserved word in a name": 1,
         "syntax not read": 7
       }

@@ -44,10 +44,21 @@ Actions: the `translate-bench` workflow (see Sandbox below).
 
 | Split | Files | Passes the gate | Lifted, refused by the gate | Refused by the lifter |
 | --- | --- | --- | --- | --- |
-| Development, C | 32 | 0 | 0 | 32 |
+| Development, C | 32 | 0 | 0 | 31 (1 not fetched) |
 | Development, Python | 60 | 0 | 1 | 59 |
 | Held-out, C | 111 | 0 | 0 | 111 |
 | Held-out, Python | 154 | 1 (0.6%) | 5 | 148 |
+
+Conformance (2026-12-12, `translate-bench` workflow): the one file that
+passes the gate, `hil.py` of datawhalechina/hello-robot, is *accepted*. The
+source, the generated C and the generated Rust agree with the model on all
+312 derived tests (36,336 steps, every transition fired). The first two
+runs did not get there, and neither failure was the file's: the sandbox
+lacked numpy, which the file imports (now installed, and a missing module
+is sorted as *unrunnable*), then qed's Python driver imported the source
+without registering it as a module, which `@dataclass` needs (fixed, with
+a test). One development C file could not be fetched on the runner; it was
+refused when measured locally.
 
 Before tuning, the lifter refused all 126 development files of the first
 corpus (before duplicates were removed).
@@ -72,7 +83,7 @@ The six Python files that lift:
 
 | Repository | States | Transitions | Events | Attributes | Gate |
 | --- | --- | --- | --- | --- | --- |
-| datawhalechina/hello-robot | 3 | 4 | 4 | 0 | passes |
+| datawhalechina/hello-robot | 3 | 4 | 4 | 0 | passes; accepted |
 | Chrislai502/the_amazing_connections | 5 | 5 | 1 | 3 | `SM.Reachable` |
 | ITSC-Group/autosca-tool | 6 | 6 | 1 | 2 | `SM.Reachable`, `R.EffectRange` |
 | MasWag/FalCAuN | 4 | 4 | 3 | 0 | `SM.Reachable` |

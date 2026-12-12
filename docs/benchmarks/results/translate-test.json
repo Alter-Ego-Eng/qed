@@ -1867,10 +1867,14 @@
       "assumptions": 0,
       "attributes": 0,
       "commit": "119f6537e9ecdeff549729d6b43f39d15a9a9e1b",
-      "conformance": {},
+      "conformance": {
+        "C": "312 tests, 36336 steps, 4/4 transitions fired: agrees with the model on every step",
+        "Rust": "312 tests, 36336 steps, 4/4 transitions fired: agrees with the model on every step",
+        "source": "312 tests, 36336 steps, 4/4 transitions fired: agrees with the model on every step"
+      },
       "events": 4,
       "language": "python",
-      "outcome": "gated",
+      "outcome": "accepted",
       "path": "code/code_chapter15/hil.py",
       "repository": "datawhalechina/hello-robot",
       "split": "test",
@@ -2712,8 +2716,8 @@
     "python": {
       "files": 154,
       "outcomes": {
+        "accepted": 1,
         "gate": 5,
-        "gated": 1,
         "refused": 148
       },
       "refusals": {
