@@ -90,7 +90,8 @@ inductive ModelRule where
   /-- Element: rule.
     a new object meets the rule: with its initial values, its lists empty,
     the rule is not false. A rule that reads a value without an initial
-    value is not decided here -/
+    value, or a list of at least one element (`one or more`), is not
+    decided here -/
   | RInitialRule
   /-- Element: rule.
     the rule is a well-typed true/false condition -/
@@ -448,7 +449,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .SMProgress => "Element: state; a warning.\nin a machine with final states, some final state can be reached from\nevery reachable state that has a transition out (whatever the\nconditions); otherwise an object that reaches it never ends. A true\nfinding (`progress_sound`)"
   | .SMNever => "Element: transition; a warning.\nits condition can hold for values within their ranges: no part of it\ncompares a value with a number outside what the ranges and the rest of\nthe condition allow (`the level is greater than 100` for a level from\n0 to 100), and no two parts exclude each other. A true finding\n(`transitionNever_sound`)"
   | .RNever => "Element: rule; a warning.\nthe rule can hold for values within their ranges, as for `SM.Never`;\notherwise no object can be valid. A true finding (`ruleNever_sound`)"
-  | .RInitialRule => "Element: rule.\na new object meets the rule: with its initial values, its lists empty,\nthe rule is not false. A rule that reads a value without an initial\nvalue is not decided here"
+  | .RInitialRule => "Element: rule.\na new object meets the rule: with its initial values, its lists empty,\nthe rule is not false. A rule that reads a value without an initial\nvalue, or a list of at least one element (`one or more`), is not\ndecided here"
   | .ERuleType => "Element: rule.\nthe rule is a well-typed true/false condition"
   | .EGuardType => "Element: transition.\nthe `if` condition is a well-typed true/false condition"
   | .EAssignTarget => "Element: transition.\n`set` targets a single-valued attribute of the class"

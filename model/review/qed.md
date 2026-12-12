@@ -263,12 +263,12 @@ classDiagram
   EnumTypeRef --> "1" Enum : target
   TypeRef <|-- ClassTypeRef
   ClassTypeRef --> "1" Class : target
-  Association *-- "*" AssociationEnd : ends
+  Association *-- "1..*" AssociationEnd : ends
   AssociationEnd --> "1" Class : participant
   AssociationEnd *-- "1" Multiplicity : multiplicity
   Invariant *-- "1" Expr : expr
   StateMachine --> "1" State : initial
-  StateMachine *-- "*" State : states
+  StateMachine *-- "1..*" State : states
   StateMachine *-- "*" Transition : transitions
   Transition --> "1" State : source
   Transition --> "1" State : target
@@ -634,8 +634,15 @@ Attributes:
 
 - **id**: identifier
 - **name**: text
-- **ends**: list of AssociationEnd
+- **ends**: one or more AssociationEnd
 - **description**: optional text
+
+Rules:
+
+- **an association has two ends**: the number of the ends is at least 2.
+
+  An association relates classes through at least two ends (catalogue entry
+  S.AssociationEnds).
 
 ## AssociationEnd
 
@@ -676,7 +683,7 @@ Attributes:
 
   The state a new object starts in.
 
-- **states**: list of State
+- **states**: one or more State
 
 - **transitions**: list of Transition
 
@@ -692,6 +699,11 @@ Rules:
 - **no exit from a final state**: for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
 
   Nothing leaves a final state (catalogue entry SM.FinalNoExit).
+
+- **the initial state is a state**: there is a state of the states such that the id of the state is equal to the initial.
+
+  The state a new object starts in is one of the machine's (catalogue entry
+  SM.Initial).
 
 ## State
 

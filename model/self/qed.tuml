@@ -117,8 +117,13 @@ A ClassTypeRef is a kind of TypeRef and has:
 An Association has:
   - id: identifier
   - name: text
-  - ends: list of AssociationEnd
+  - ends: one or more AssociationEnd
   - description: optional text
+
+Rule "an association has two ends" for an Association:
+  the number of the ends is at least 2.
+> An association relates classes through at least two ends (catalogue entry
+> S.AssociationEnds).
 
 An AssociationEnd has:
   - id: identifier
@@ -139,7 +144,7 @@ A StateMachine has:
   - name: text
   - initial: reference to State
     > The state a new object starts in.
-  - states: list of State
+  - states: one or more State
   - transitions: list of Transition
   - description: optional text
 
@@ -151,6 +156,11 @@ Rule "transition ends are states" for a StateMachine:
 Rule "no exit from a final state" for a StateMachine:
   for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
 > Nothing leaves a final state (catalogue entry SM.FinalNoExit).
+
+Rule "the initial state is a state" for a StateMachine:
+  there is a state of the states such that the id of the state is equal to the initial.
+> The state a new object starts in is one of the machine's (catalogue entry
+> SM.Initial).
 
 A State has:
   - id: identifier

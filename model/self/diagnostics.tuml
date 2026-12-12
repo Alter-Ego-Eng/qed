@@ -86,7 +86,8 @@ A ModelRule is one of:
     > Element: rule.
     > a new object meets the rule: with its initial values, its lists empty,
     > the rule is not false. A rule that reads a value without an initial
-    > value is not decided here
+    > value, or a list of at least one element (`one or more`), is not
+    > decided here
   - ERuleType
     > Element: rule.
     > the rule is a well-typed true/false condition

@@ -1174,6 +1174,16 @@ instance : FromJson Diagnostic where
 
 /-! ## Rules -/
 
+/-- Rule "an association has two ends": the number of the ends is at least 2.
+
+  An association relates classes through at least two ends (catalogue entry
+  S.AssociationEnds). -/
+def Association.anAssociationHasTwoEnds (x : Association) : Prop :=
+  ((x.ends.size : Int) ≥ (2 : Int))
+
+instance (x : Association) : Decidable (Association.anAssociationHasTwoEnds x) := by
+  unfold Association.anAssociationHasTwoEnds; infer_instance
+
 /-- Rule "transition ends are states": for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
 
   A transition leaves a state of the machine and enters one (catalogue entry
@@ -1192,5 +1202,15 @@ def StateMachine.noExitFromAFinalState (x : StateMachine) (transition : Transiti
 
 instance (x : StateMachine) (transition : Transition) : Decidable (StateMachine.noExitFromAFinalState x transition) := by
   unfold StateMachine.noExitFromAFinalState; infer_instance
+
+/-- Rule "the initial state is a state": there is a state of the states such that the id of the state is equal to the initial.
+
+  The state a new object starts in is one of the machine's (catalogue entry
+  SM.Initial). -/
+def StateMachine.theInitialStateIsAState (x : StateMachine) : Prop :=
+  (∃ state ∈ x.states.toList, (state.id = x.initial))
+
+instance (x : StateMachine) : Decidable (StateMachine.theInitialStateIsAState x) := by
+  unfold StateMachine.theInitialStateIsAState; infer_instance
 
 end Qed.IR

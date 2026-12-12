@@ -476,6 +476,12 @@ impl<'m> Meta<'m> {
             Expr::BoolLit { value } => value.to_string(),
             Expr::IntLit { value } => format!("({value} : Int)"),
             Expr::StringLit { value } => lean_string(value),
+            Expr::EnumLit { literal } => {
+                let (e, l) = literal.rsplit_once('.').ok_or_else(|| {
+                    unsupported(rule, "an enumeration value without its enumeration")
+                })?;
+                format!("{}.{}", last(e), lean_ident(l))
+            }
             Expr::ParamRef { name } => lean_ident(name),
             Expr::AttrRef { attr } => {
                 let a = self.member_attr(attr, rule)?;

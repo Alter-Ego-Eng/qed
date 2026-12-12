@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- More gate checks come from rules of qed's metamodels (28c): `SM.Initial`
+  and `S.AssociationEnds` (`qed.tuml`), `P.Auth`, `P.Tls`, `P.PrimaryKey`
+  and `P.Replicas` (`psm.tuml`, the platform gate); eight in all. Generated
+  propositions read enumeration values. `R.InitialRule` leaves a list
+  declared `one or more` undecided instead of empty in a new object (a
+  `there is` rule over it no longer fails); qed's metamodels declare
+  `states`, `ends` and `columns` so.
 - Rules of qed's metamodel generate the gate's propositions (28b): the self
   cartridge turns each rule of `model/self/*.tuml` into a decidable Lean
   proposition over the generated structures (per element for `for each`

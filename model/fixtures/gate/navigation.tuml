@@ -18,11 +18,11 @@ A Delay has:
 
 A Machine has:
   - initial: reference to State
-  - states: list of State
+  - states: one or more State
   - transitions: list of Transition
 
 Rule "the initial state is a state" for a Machine:
-  the number of the states is equal to 0 or (there is a state of the states such that the id of the state is equal to the initial).
+  there is a state of the states such that the id of the state is equal to the initial.
 
 Rule "transitions join states" for a Machine:
   for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).

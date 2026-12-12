@@ -33,7 +33,7 @@ def Spec (m : Model) : Prop :=
   (∀ x ∈ allIds m, (allIds m).count x = 1)
   ∧ (∀ c ∈ m.classes.toList, ∀ s, c.superclass = some s → s ∈ classIds m)
   ∧ (∀ a ∈ allAttrs m, TypeRefResolves m a.type ∧ MultiplicityOk a.multiplicity)
-  ∧ (∀ x ∈ m.associations.toList, 2 ≤ x.ends.size)
+  ∧ (∀ x ∈ m.associations.toList, Association.anAssociationHasTwoEnds x)
   ∧ (∀ x ∈ m.associations.toList, ∀ e ∈ x.ends.toList,
        e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
 
@@ -58,7 +58,8 @@ def attributeOk (m : Model) (a : Attribute) : Option Diagnostic :=
       s!"{words a.name} has an invalid multiplicity" "use exactly one, optional, list of, or one or more")
 
 def associationEnds (x : Association) : Option Diagnostic :=
-  require (2 ≤ x.ends.size)
+  -- Generated from the rule "an association has two ends" of model/self/qed.tuml.
+  require (Association.anAssociationHasTwoEnds x)
     (err x.id ModelRule.SAssociationEnds s!"association {x.name} has fewer than two ends"
       "give the association at least two ends")
 

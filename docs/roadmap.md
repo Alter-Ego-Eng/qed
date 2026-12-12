@@ -80,11 +80,18 @@ the gate benchmark measures them).
 
 Done on 2026-12-12: 28a; the Lean side of 28b (propositions with their
 decidability, used by `SM.Endpoints` and `SM.FinalNoExit`). The Rust checks
-follow when a Rust check consumes them. Limit found: `SM.Initial` ("there is
-a state of the states such that the id of the state is equal to the
-initial") is refused by `R.InitialRule`, because a new StateMachine has no
-states; metamodel classes describe parsed elements, not objects created
-empty, so their rules need a gate mode without the initial-object check.
+follow when a Rust check consumes them. 28c in progress: eight checks
+(`SM.Initial`, `SM.Endpoints`, `SM.FinalNoExit`, `S.AssociationEnds`,
+`P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas`). The `R.InitialRule` limit
+met by `SM.Initial` (a new StateMachine has no states) is solved without a
+special mode: a list declared `one or more` is undecided, not empty, in a new
+object. Next, in the order the language allows them: checks that need
+optional values (`S.Multiplicity`, `P.Columns`), lists reached through an
+object (`for each end of the ends of the association`, reporting each end),
+the model root (`S.TypeResolves`, `S.AssociationEnd`: a reference that names
+an element of the model), and uniqueness (`S.UniqueId`, `the ids are
+distinct`). Reachability and text checks (`SM.Reachable`, names) stay
+hand-written until the language has closures and text operations.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language

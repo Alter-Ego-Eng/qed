@@ -17,9 +17,8 @@ open Qed.IR (Diagnostic)
 
 /-! ## P.Auth: every operation but the health check needs a caller identity -/
 
-def AuthOk (op : Operation) : Prop := op.kind = .Health ∨ op.authenticated = true
-
-instance (op : Operation) : Decidable (AuthOk op) := by unfold AuthOk; infer_instance
+/-- Generated from the rule "an operation is authenticated" of `model/self/psm.tuml`. -/
+abbrev AuthOk := Operation.anOperationIsAuthenticated
 
 def operations (p : Platform) : List Operation := p.api.operations.toList
 
@@ -47,9 +46,8 @@ def routeOk (p : Platform) (op : Operation) : Option Diagnostic :=
 
 /-! ## P.Tls: a cluster deployment serves its API over TLS -/
 
-def TlsOk (p : Platform) : Prop := p.deployment.target = .Kubernetes → p.security.tls = true
-
-instance (p : Platform) : Decidable (TlsOk p) := by unfold TlsOk; infer_instance
+/-- Generated from the rule "a cluster serves over tls" of `model/self/psm.tuml`. -/
+abbrev TlsOk := Platform.aClusterServesOverTls
 
 def tlsOk (p : Platform) : Option Diagnostic :=
   require (TlsOk p)
@@ -61,9 +59,8 @@ def tlsOk (p : Platform) : Option Diagnostic :=
 
 def tables (p : Platform) : List Table := p.database.tables.toList
 
-def KeyOk (t : Table) : Prop := (t.columns.toList.any (·.primaryKey)) = true
-
-instance (t : Table) : Decidable (KeyOk t) := by unfold KeyOk; infer_instance
+/-- Generated from the rule "a table has a primary key" of `model/self/psm.tuml`. -/
+abbrev KeyOk := Table.aTableHasAPrimaryKey
 
 def keyOk (t : Table) : Option Diagnostic :=
   require (KeyOk t)
@@ -146,10 +143,8 @@ def secretValueOk (cs : Component × Setting) : Option Diagnostic :=
 
 /-! ## P.Replicas: scaling bounds are consistent and respected -/
 
-def ScalingOk (p : Platform) : Prop :=
-  1 ≤ p.scaling.minReplicas ∧ p.scaling.minReplicas ≤ p.scaling.maxReplicas
-
-instance (p : Platform) : Decidable (ScalingOk p) := by unfold ScalingOk; infer_instance
+/-- Generated from the rule "replicas are a range" of `model/self/psm.tuml`. -/
+abbrev ScalingOk := Platform.replicasAreARange
 
 def scalingOk (p : Platform) : Option Diagnostic :=
   require (ScalingOk p)

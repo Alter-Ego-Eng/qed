@@ -824,7 +824,9 @@ State machine Use for a Cistern:
 
 - `R.Never`: the alarms never exceed 9, so no cistern meets the rule. Had
   the alarms an initial value, a new cistern would break the rule: that is
-  an error (`R.InitialRule`).
+  an error (`R.InitialRule`). A new object's lists are empty, except those
+  declared `one or more`, which the check leaves undecided: a rule `there is
+  a state of the states such that …` needs `states: one or more State`.
 - `SM.Never`: the level is at most 100, so the cistern never closes from
   Filling.
 - `SM.Stuck`: Blocked has no way out and is not final.

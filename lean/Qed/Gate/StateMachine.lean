@@ -19,6 +19,14 @@ inductive Reachable (sm : StateMachine) : Id → Prop
   | step (t : Transition) : t ∈ sm.transitions.toList →
       Reachable sm t.source → Reachable sm t.target
 
+/-- Generated from the rule "the initial state is a state" of
+`model/self/qed.tuml`. -/
+abbrev InitialOk := StateMachine.theInitialStateIsAState
+
+theorem initial_mem {sm : StateMachine} (h : InitialOk sm) : sm.initial ∈ stateIds sm := by
+  obtain ⟨s, hs, he⟩ := h
+  exact List.mem_map.mpr ⟨s, hs, he⟩
+
 /-- Generated from the rule "transition ends are states" of
 `model/self/qed.tuml`. -/
 abbrev EndpointsOk := StateMachine.transitionEndsAreStates
@@ -36,7 +44,7 @@ instance (sm : StateMachine) (t : Transition) : Decidable (Deterministic sm t) :
   unfold Deterministic; infer_instance
 
 def Spec (m : Model) : Prop :=
-  (∀ sm ∈ machines m, sm.initial ∈ stateIds sm)
+  (∀ sm ∈ machines m, InitialOk sm)
   ∧ (∀ p ∈ smTransitions m, EndpointsOk p.1 p.2)
   ∧ (∀ p ∈ smStates m, Reachable p.1 p.2.id)
   ∧ (∀ p ∈ smTransitions m, NoExitFromFinal p.1 p.2)
@@ -73,7 +81,7 @@ theorem closure_sound (sm : StateMachine) :
 /-! ## Checker -/
 
 def initialExists (sm : StateMachine) : Option Diagnostic :=
-  require (sm.initial ∈ stateIds sm)
+  require (InitialOk sm)
     (err sm.id ModelRule.SMInitial s!"the initial state {sm.initial} is not a state of {sm.name}"
       "mark one of the listed states as (initial)")
 
@@ -134,7 +142,8 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
   exact ⟨fun sm hs => require_sound (report_sound h1 sm hs),
     fun p hp => require_sound (report_sound h2 p hp),
     fun p hp => reachable_sound
-      (require_sound (report_sound h1 p.1 (smStates_machine hp))) (report_sound h3 p hp),
+      (initial_mem (require_sound (report_sound h1 p.1 (smStates_machine hp))))
+      (report_sound h3 p hp),
     fun p hp => require_sound (report_sound h4 p hp),
     fun p hp => require_sound (report_sound h5 p hp)⟩
 

@@ -189,7 +189,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `SM.Progress` (warning) | state | in a machine with final states, some final state can be reached from every reachable state that has a transition out (whatever the conditions); otherwise an object that reaches it never ends. A true finding (`progress_sound`) |
 | `SM.Never` (warning) | transition | its condition can hold for values within their ranges: no part of it compares a value with a number outside what the ranges and the rest of the condition allow (`the level is greater than 100` for a level from 0 to 100), and no two parts exclude each other. A true finding (`transitionNever_sound`) |
 | `R.Never` (warning) | rule | the rule can hold for values within their ranges, as for `SM.Never`; otherwise no object can be valid. A true finding (`ruleNever_sound`) |
-| `R.InitialRule` | rule | a new object meets the rule: with its initial values, its lists empty, the rule is not false. A rule that reads a value without an initial value is not decided here |
+| `R.InitialRule` | rule | a new object meets the rule: with its initial values, its lists empty, the rule is not false. A rule that reads a value without an initial value, or a list of at least one element (`one or more`), is not decided here |
 | `E.RuleType` | rule | the rule is a well-typed true/false condition |
 | `E.GuardType` | transition | the `if` condition is a well-typed true/false condition |
 | `E.AssignTarget` | transition | `set` targets a single-valued attribute of the class |

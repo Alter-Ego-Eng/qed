@@ -2,7 +2,8 @@
 Coherence: what a model says that cannot be meant.
 
 - `R.InitialRule` (error, in `Qed.Spec`): a new object, with its initial
-  values and empty lists, breaks a rule of its class.
+  values and empty lists, breaks a rule of its class. A list of at least one
+  element (`one or more`) is not empty in any object: it is unknown here.
 - `R.Never` (warning): a rule cannot hold for any values within their
   ranges: no object can be valid.
 - `SM.Never` (warning): a transition's condition cannot hold in any state
@@ -110,13 +111,14 @@ def literalVal : Expr → Option Val
 def single (x : Attribute) : Bool := x.multiplicity.upper == some 1
 
 /-- A new object: single values are their initial values (none without one),
-lists are empty; no event parameters. -/
+lists are empty unless they have at least one element (`one or more State`:
+unknown, like a value without an initial value); no event parameters. -/
 def newObject (attrs : List Attribute) : Env where
   attr a := (attrs.find? (·.id == a)).bind fun x =>
     if single x then x.initial.bind literalVal else none
   param _ := none
   list a := (attrs.find? (·.id == a)).bind fun x =>
-    if single x then none else some []
+    if single x || x.multiplicity.lower ≥ 1 then none else some []
 
 /-- A new object of a class does not break the rule: it holds, or cannot be
 decided without values the object only gets later. -/

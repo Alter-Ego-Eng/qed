@@ -74,6 +74,16 @@ A Platform has:
   - scaling: Scaling
   - deployment: Deployment
 
+Rule "a cluster serves over tls" for a Platform:
+  the target of the deployment is not equal to Kubernetes or the tls of the security is equal to true.
+> A service deployed on Kubernetes serves its API over TLS (catalogue entry
+> P.Tls).
+
+Rule "replicas are a range" for a Platform:
+  the min replicas of the scaling is at least 1 and the min replicas of the scaling is at most the max replicas of the scaling.
+> At least one replica, and no more than the maximum (catalogue entry
+> P.Replicas).
+
 A Database has:
   - engine: DatabaseEngine
   - tables: list of Table
@@ -84,10 +94,14 @@ A Table has:
   - name: text
   - source: identifier
     > The class or association it stores.
-  - columns: list of Column
+  - columns: one or more Column
   - foreign keys: list of ForeignKey
   - comment: optional text
     > From the description of its source; becomes `COMMENT ON TABLE`.
+
+Rule "a table has a primary key" for a Table:
+  there is a column of the columns such that the primary key of the column is equal to true.
+> Every table has a key (catalogue entry P.PrimaryKey).
 
 A Column has:
   - id: identifier
@@ -134,6 +148,11 @@ An Operation has:
     > Set by the security pass.
   - span: text
     > The trace span name, set by the observability pass.
+
+Rule "an operation is authenticated" for an Operation:
+  the kind is equal to Health or the authenticated is equal to true.
+> Only the health check answers without authentication (catalogue entry
+> P.Auth).
 
 A Security has:
   - auth: AuthKind

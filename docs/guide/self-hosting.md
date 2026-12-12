@@ -84,9 +84,17 @@ transition as an argument, so that the gate reports each failing transition.
 The gate's checker uses the proposition as its specification: `require`
 makes the decidable check and proves it sound, and the checker keeps the
 message and hint of its catalogue entry, which name the element and say how
-to repair it. Two checks of the gate are written this way so far
-(`SM.Endpoints`, `SM.FinalNoExit`); the gate fixtures and the gate benchmark
-give the same results as with the hand-written propositions. A reference
+to repair it. Eight checks of the gates are written this way so far:
+`SM.Initial`, `SM.Endpoints`, `SM.FinalNoExit`, `S.AssociationEnds` (rules of
+`qed.tuml`), and `P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas` (rules of
+`psm.tuml`, the platform gate). The gate fixtures and the gate benchmark give
+the same results as with the hand-written propositions.
+
+A metamodel's rules pass the same gate as any model's, including
+`R.InitialRule` (a new object meets its rules). A list that is never empty is
+declared so (`states: one or more State`, `ends: one or more
+AssociationEnd`), which is true of every model qed reads and leaves the check
+undecided for that list, instead of a special mode for metamodels. A reference
 (`reference to State`) reads as the identifier of the state, as in the
 generated IR.
 

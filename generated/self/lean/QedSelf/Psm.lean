@@ -785,4 +785,45 @@ instance : FromJson Platform where
       scaling := (← j.getWith fromJson? "scaling"),
       deployment := (← j.getWith fromJson? "deployment") }
 
+/-! ## Rules -/
+
+/-- Rule "a cluster serves over tls": the target of the deployment is not equal to Kubernetes or the tls of the security is equal to true.
+
+  A service deployed on Kubernetes serves its API over TLS (catalogue entry
+  P.Tls). -/
+def Platform.aClusterServesOverTls (x : Platform) : Prop :=
+  ((x.deployment.target ≠ DeployTarget.Kubernetes) ∨ (x.security.tls = true))
+
+instance (x : Platform) : Decidable (Platform.aClusterServesOverTls x) := by
+  unfold Platform.aClusterServesOverTls; infer_instance
+
+/-- Rule "replicas are a range": the min replicas of the scaling is at least 1 and the min replicas of the scaling is at most the max replicas of the scaling.
+
+  At least one replica, and no more than the maximum (catalogue entry
+  P.Replicas). -/
+def Platform.replicasAreARange (x : Platform) : Prop :=
+  ((x.scaling.minReplicas ≥ (1 : Int)) ∧ (x.scaling.minReplicas ≤ x.scaling.maxReplicas))
+
+instance (x : Platform) : Decidable (Platform.replicasAreARange x) := by
+  unfold Platform.replicasAreARange; infer_instance
+
+/-- Rule "a table has a primary key": there is a column of the columns such that the primary key of the column is equal to true.
+
+  Every table has a key (catalogue entry P.PrimaryKey). -/
+def Table.aTableHasAPrimaryKey (x : Table) : Prop :=
+  (∃ column ∈ x.columns.toList, (column.primaryKey = true))
+
+instance (x : Table) : Decidable (Table.aTableHasAPrimaryKey x) := by
+  unfold Table.aTableHasAPrimaryKey; infer_instance
+
+/-- Rule "an operation is authenticated": the kind is equal to Health or the authenticated is equal to true.
+
+  Only the health check answers without authentication (catalogue entry
+  P.Auth). -/
+def Operation.anOperationIsAuthenticated (x : Operation) : Prop :=
+  ((x.kind = OperationKind.Health) ∨ (x.authenticated = true))
+
+instance (x : Operation) : Decidable (Operation.anOperationIsAuthenticated x) := by
+  unfold Operation.anOperationIsAuthenticated; infer_instance
+
 end Qed.Psm
