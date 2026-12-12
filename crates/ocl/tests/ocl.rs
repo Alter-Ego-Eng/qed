@@ -46,8 +46,19 @@ fn every_model_round_trips() {
     let models = all();
     assert!(models.len() > 20, "only {} models", models.len());
     for (p, text) in &models {
-        let ocl = qed_ocl::export(&tuml::parse(text).unwrap())
-            .unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        let m = tuml::parse(text).unwrap();
+        let timed = m
+            .classes
+            .iter()
+            .filter_map(|c| c.statemachine.as_ref())
+            .any(|sm| sm.transitions.iter().any(|t| t.after.is_some()));
+        if timed {
+            // OCL has no time: the export refuses, saying so.
+            let e = qed_ocl::export(&m).unwrap_err();
+            assert!(e.contains("no OCL form"), "{}: {e}", p.display());
+            continue;
+        }
+        let ocl = qed_ocl::export(&m).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
         qed_ocl::syntax::parse(&ocl).unwrap_or_else(|e| panic!("{}: {e}\n{ocl}", p.display()));
         let r = qed_ocl::import(text, &ocl).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
         assert!(

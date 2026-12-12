@@ -137,6 +137,7 @@
         ],
         "transitions": [
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,

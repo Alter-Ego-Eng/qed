@@ -71,6 +71,7 @@
         ],
         "transitions": [
           {
+            "after": null,
             "afterwards": {
               "Binary": {
                 "lhs": {
@@ -158,6 +159,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": {
               "ForAll": {
                 "body": {
@@ -232,6 +234,7 @@
             ]
           },
           {
+            "after": null,
             "afterwards": {
               "Binary": {
                 "lhs": {
@@ -261,6 +264,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": {
               "Binary": {
                 "lhs": {

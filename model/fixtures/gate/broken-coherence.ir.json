@@ -140,6 +140,7 @@
         ],
         "transitions": [
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
@@ -155,6 +156,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
@@ -184,6 +186,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
@@ -199,6 +202,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
@@ -214,6 +218,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
@@ -243,6 +248,7 @@
             "updates": []
           },
           {
+            "after": null,
             "afterwards": null,
             "calls": [],
             "description": null,
