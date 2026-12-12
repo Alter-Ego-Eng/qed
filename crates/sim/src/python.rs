@@ -55,7 +55,7 @@ fn ident(name: &str) -> Result<&str, String> {
 /// The driver script: it takes the path of the module as its argument.
 pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     let mut s = String::from(
-        "import importlib.util\nimport sys\n\nspec = importlib.util.spec_from_file_location(\"qed_source\", sys.argv[1])\nm = importlib.util.module_from_spec(spec)\nsys.modules[spec.name] = m\nspec.loader.exec_module(m)\n\nSTATES = [",
+        "import importlib.util\nimport os\nimport sys\n\n# The tests come on stdin and the results go to stdout: the source gets\n# neither (what it prints goes to stderr, what it reads is empty).\nIN, OUT = sys.stdin, sys.stdout\nsys.stdin, sys.stdout = open(os.devnull), sys.stderr\n\nspec = importlib.util.spec_from_file_location(\"qed_source\", sys.argv[1])\nm = importlib.util.module_from_spec(spec)\nsys.modules[spec.name] = m\nspec.loader.exec_module(m)\n\nSTATES = [",
     );
     let states: Vec<String> = b
         .states
@@ -107,7 +107,7 @@ pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     };
     let _ = write!(
         s,
-        "    print(\" \".join(out))\n\n\n# Parameters of __init__ only set fields outside the model: None.\ndef make(cls):\n    import inspect\n    ps = inspect.signature(cls.__init__).parameters.values()\n    need = [p for p in list(ps)[1:] if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]\n    return cls(*[None] * len(need))\n\n\no = None\nfor line in sys.stdin:\n    ws = line.split()\n    if not ws:\n        continue\n    w = ws[0]\n    a = [int(x) for x in ws[1:] if x != \"|\"]\n    if w == \"init\":\n        o = make(m.{})\n        show({}, o)\n",
+        "    print(\" \".join(out), file=OUT)\n\n\n# Parameters of __init__ only set fields outside the model: None.\ndef make(cls):\n    import inspect\n    ps = inspect.signature(cls.__init__).parameters.values()\n    need = [p for p in list(ps)[1:] if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]\n    return cls(*[None] * len(need))\n\n\no = None\nfor line in IN:\n    ws = line.split()\n    if not ws:\n        continue\n    w = ws[0]\n    a = [int(x) for x in ws[1:] if x != \"|\"]\n    if w == \"init\":\n        o = make(m.{})\n        show({}, o)\n",
         ident(&b.structure)?,
         if b.results == Results::Truth {
             "\"ok\""
@@ -128,7 +128,7 @@ pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
             ident(&e.function)?
         );
     }
-    s.push_str("    sys.stdout.flush()\n");
+    s.push_str("    OUT.flush()\n");
     Ok(s)
 }
 

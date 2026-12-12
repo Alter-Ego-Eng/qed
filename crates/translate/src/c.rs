@@ -311,6 +311,9 @@ pub struct Func {
     /// Why the function is not read, if it is not: it matters only if the
     /// function is one of the object's.
     pub error: Option<Error>,
+    /// Calls it makes as statements that are assumed not to change the
+    /// object (Python only), with their lines.
+    pub calls: Vec<(String, u32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -678,6 +681,7 @@ pub fn parse(tokens: &[Tk]) -> Result<Unit> {
                 body,
                 line,
                 error,
+                calls: Vec::new(),
             });
             continue;
         }

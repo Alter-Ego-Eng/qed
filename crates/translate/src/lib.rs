@@ -224,17 +224,46 @@ fn camel(words: &[String]) -> String {
 }
 
 /// Lower-case words of a model name, or why the identifier cannot be one.
+/// Words reserved in models are left out (`is_alive` is `alive`); see
+/// [`renamed`].
 fn name_words(ident: &str) -> std::result::Result<Vec<String>, String> {
-    let w = words(ident);
-    if w.is_empty() || w[0].starts_with(|c: char| c.is_ascii_digit()) {
+    let all = words(ident);
+    if all.is_empty() || all[0].starts_with(|c: char| c.is_ascii_digit()) {
         return Err(format!("{ident} gives no name a model can use"));
     }
-    if let Some(r) = w.iter().find(|x| RESERVED.contains(&x.as_str())) {
+    let w: Vec<String> = all
+        .iter()
+        .filter(|x| !RESERVED.contains(&x.as_str()))
+        .cloned()
+        .collect();
+    if w.is_empty() || w[0].starts_with(|c: char| c.is_ascii_digit()) {
+        let r = all.iter().find(|x| RESERVED.contains(&x.as_str())).cloned();
         return Err(format!(
-            "{ident}: the word \"{r}\" is reserved in models; rename it in the source"
+            "{ident}: the word \"{}\" is reserved in models, and without it no name is left; rename it in the source",
+            r.unwrap_or_default()
         ));
     }
     Ok(w)
+}
+
+/// The choice to record when [`name_words`] left reserved words out of
+/// the name of `what` (`the event function is_alive`).
+fn renamed(what: &str, ident: &str, w: &[String]) -> Option<String> {
+    let all = words(ident);
+    let left: Vec<&String> = all.iter().filter(|x| !w.contains(x)).collect();
+    if left.is_empty() {
+        return None;
+    }
+    let quoted: Vec<String> = left.iter().map(|x| format!("\"{x}\"")).collect();
+    Some(format!(
+        "{what} `{ident}` is named `{}` in the model: {} reserved in models",
+        w.join(" "),
+        if quoted.len() == 1 {
+            format!("{} is", quoted[0])
+        } else {
+            format!("{} are", and_list(&quoted))
+        }
+    ))
 }
 
 /// The part of `names` shared by all, cut after its last `_`.
@@ -1129,7 +1158,9 @@ fn lift_units(
         line,
         message: m,
     };
-    let mut fields = Vec::new();
+    let mut fields: Vec<(String, Vec<String>, _)> = Vec::new();
+    // Names that leave out words reserved in models, as choices.
+    let mut renames: Vec<String> = Vec::new();
     let mut evidence: Vec<Option<String>> = Vec::new();
     let mut unlifted: Vec<(String, String)> = Vec::new();
     for f in &st.fields {
@@ -1146,6 +1177,19 @@ fn lift_units(
             }
         };
         let w = name_words(&f.name).map_err(|m| refuse_at(sfile, f.line, m))?;
+        if let Some(note) = renamed("the field", &f.name, &w) {
+            if let Some(other) = fields.iter().find(|x| x.1 == w) {
+                return Err(refuse_at(
+                    sfile,
+                    f.line,
+                    format!(
+                        "{note}, the name of the field {}: rename one in the source",
+                        other.0
+                    ),
+                ));
+            }
+            renames.push(note);
+        }
         fields.push((f.name.clone(), w, kind));
         evidence.push(why);
     }
@@ -1239,6 +1283,7 @@ fn lift_units(
             .unwrap_or_default(),
         line: st.line,
         error: None,
+        calls: Vec::new(),
     };
     let (ifile, init) = match funcs
         .iter()
@@ -1357,17 +1402,6 @@ fn lift_units(
             unset: set.is_none(),
         });
     }
-    let states_line = states
-        .iter()
-        .map(|(c, n)| {
-            if *c == initial_state {
-                format!("{n} (initial)")
-            } else {
-                n.clone()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
     // What event functions return, as most of them do (bool on a tie):
     // the others are set aside, as one binding shows every outcome alike.
     let mut results: Option<Results> = {
@@ -1385,11 +1419,11 @@ fn lift_units(
             _ => Some(Results::Nothing),
         }
     };
-    let mut events = Vec::new();
+    let mut events: Vec<EventBinding> = Vec::new();
     // Per event: its context (parameters), words, and `with ...` text.
     let mut evs: Vec<(Ctx, Vec<String>, String)> = Vec::new();
     let mut moves: Vec<Move> = Vec::new();
-    let mut choices: Vec<String> = Vec::new();
+    let mut choices: Vec<String> = renames;
     // Event functions set aside, with why.
     let mut set_aside: Vec<(String, Refusal)> = unread;
     for (file, f) in &funcs {
@@ -1430,12 +1464,28 @@ fn lift_units(
             results = Some(r.clone());
             let ev_words =
                 name_words(&f.name[fprefix.len()..]).map_err(|m| refuse_at(file, f.line, m))?;
+            if let Some(note) = renamed("the event function", &f.name[fprefix.len()..], &ev_words) {
+                if let Some(other) = evs.iter().position(|e| e.1 == ev_words) {
+                    return Err(refuse_at(
+                        file,
+                        f.line,
+                        format!(
+                            "{note}, the name of the event of {}: rename one in the source",
+                            events[other].function
+                        ),
+                    ));
+                }
+                choices.push(note);
+            }
             let mut params = Vec::new();
             let mut whys = Vec::new();
             for p in &f.params[1..] {
                 let (kind, why) = (ty.param)(file, f, p)?;
                 whys.push(why);
                 let mut w = name_words(&p.name).map_err(|m| refuse_at(file, f.line, m))?;
+                if let Some(note) = renamed(&format!("the parameter of {}", f.name), &p.name, &w) {
+                    choices.push(note);
+                }
                 if fields.iter().any(|x| x.1 == w) {
                     // `self.level = level`: the model names the parameter
                     // `new level`, and the report says so.
@@ -1632,6 +1682,15 @@ fn lift_units(
                     }
                 }
             }
+            for (callee, line) in &f.calls {
+                assumptions.push(Assumption {
+                    element: format!("{class}.{}", camel(&ev_words)),
+                    says: format!("calling {callee} does not change the {class}"),
+                    evidence: format!(
+                        "{source}:{line}: a call whose value is not used, on something other than self and not given self"
+                    ),
+                });
+            }
             evs.push((ctx, ev_words.clone(), with));
             events.push(EventBinding {
                 event: camel(&ev_words),
@@ -1651,13 +1710,28 @@ fn lift_units(
         }
     }
     if moves.is_empty() {
-        // Without transitions, why the first event was set aside is the
-        // refusal.
-        return Err(match set_aside.into_iter().next() {
-            Some((name, e)) if e.message.contains(&name) => e,
-            Some((name, e)) => Refusal {
-                message: format!("{name}: {}", e.message),
-                ..e
+        // Without transitions, why each event was set aside is the
+        // refusal, the first one first.
+        let named = |(name, e): &(String, Refusal)| {
+            if e.message.contains(name.as_str()) {
+                e.message.clone()
+            } else {
+                format!("{name}: {}", e.message)
+            }
+        };
+        let others: Vec<String> = set_aside
+            .iter()
+            .skip(1)
+            .map(|x| format!("{} (line {})", named(x), x.1.line))
+            .collect();
+        return Err(match set_aside.first() {
+            Some(first) => Refusal {
+                message: if others.is_empty() {
+                    named(first)
+                } else {
+                    format!("{} (also set aside: {})", named(first), others.join("; "))
+                },
+                ..first.1.clone()
             },
             None if evs.is_empty() => Refusal {
                 file: source.clone(),
@@ -1680,6 +1754,53 @@ fn lift_units(
             },
         });
     }
+    // States no transition read reaches from the initial one stay outside
+    // the model: the tests drive the events read from the start, so the
+    // code is never in them there (their transitions go too).
+    {
+        let initial_name = &states
+            .iter()
+            .find(|s| s.0 == initial_state)
+            .expect("a state")
+            .1;
+        let mut reached: Vec<String> = vec![initial_name.clone()];
+        loop {
+            let more: Vec<String> = moves
+                .iter()
+                .filter(|m| reached.contains(&m.source) && !reached.contains(&m.target))
+                .map(|m| m.target.clone())
+                .collect();
+            if more.is_empty() {
+                break;
+            }
+            for t in more {
+                if !reached.contains(&t) {
+                    reached.push(t);
+                }
+            }
+        }
+        let why = if set_aside.is_empty() {
+            "no transition reaches it".to_string()
+        } else {
+            "no transition read reaches it (an event set aside may)".to_string()
+        };
+        for (c, n) in states.iter().filter(|s| !reached.contains(&s.1)) {
+            outside.push(format!("the state {n} ({c}): {why}"));
+        }
+        states.retain(|s| reached.contains(&s.1));
+        moves.retain(|m| reached.contains(&m.source));
+    }
+    let states_line = states
+        .iter()
+        .map(|(c, n)| {
+            if *c == initial_state {
+                format!("{n} (initial)")
+            } else {
+                n.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
     // Fields the C reuses for unrelated meanings become one attribute per
     // meaning (step 20c).
     let state_names: Vec<String> = states.iter().map(|s| s.1.clone()).collect();

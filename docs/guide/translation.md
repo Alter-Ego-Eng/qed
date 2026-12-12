@@ -214,8 +214,13 @@ conformance runs the Python. A C object without a starting function starts
 zeroed, as static storage does: in the state whose constant is 0. This is
 an assumption in the report.
 
-If nothing is left, the file is refused: when no event remains, the reason
-the first one was set aside is the refusal. An object known by its states
+States that no transition read reaches from the initial state (only an
+event set aside might reach them) stay outside the model too, with their
+transitions: the tests drive the events read from the start, so the code is
+never in those states during them.
+
+If nothing is left, the file is refused: when no event remains, the
+refusal gives the reason each was set aside, the first one first. An object known by its states
 alone, with no other field lifted, gives a class that `has no attributes`.
 
 `qed translate --lift-only` stops after the gate. It runs nothing from the
@@ -303,6 +308,15 @@ values at and beyond each bound.
 A parameter named after the field it sets (`self.strong = strong`) is
 named `new strong` in the model, and the report lists the choice.
 
+A call made as a statement, whose value is not used, on something other
+than `self` and not given `self` (`log.debug("start %s", self.mode)`,
+`print(...)`) is an output the model does not describe. Its arguments may
+read fields, but not call methods of `self`. The report lists each such
+call as an assumption, that it does not change the object, and
+conformance on the source checks it: the calls run, and what they print is
+kept apart from the driver's results. A call to a method of `self` is not
+read yet, and its event is set aside.
+
 The coffee machine of `model/fixtures/translate/coffee/` lifts into:
 
 ```tuml
@@ -341,9 +355,11 @@ State machine Behaviour for a CoffeeMachine:
 - Outcomes are compared as taken or not (`bool`, or an exception) or not at
   all (`void`): the source does not say why an event was refused.
 - A named constant's name is not kept: the model writes its number.
-- Names made of words the model language reserves (`on`, `add`, `set`,
-  `clear`, ...) are refused: `power_on` must be renamed.
-- Python: no loops, calls, local variables, text, floats, `None` or
-  collections in events (such events are set aside); the generated Rust
+- Words the model language reserves (`on`, `is`, `set`, `to`, ...) are left
+  out of names, and the report lists each choice (`is_alive` is the event
+  `alive`). A name made only of reserved words (`clear`), or one that then
+  equals another name, is refused: rename it in the source.
+- Python: no loops, calls whose value is used or that reach `self`, local
+  variables, text, floats, `None` or collections in events (such events are set aside); the generated Rust
   is driven back to back without lists, queries or operations of the
   integrator.

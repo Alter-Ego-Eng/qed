@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Conformance on Python keeps the source's standard input and output apart
+  from the driver's: a source that printed broke the comparison.
 - Conformance on Python imports the source as a registered module: a
   source with a dataclass with string annotations (or
   `from __future__ import annotations`) stopped on import.
@@ -47,6 +49,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- `qed translate` on Python reads calls made as statements whose value is
+  not used, on something other than `self` (`log.debug(...)`, `print(...)`):
+  each is an assumption that it does not change the object, checked by
+  conformance. Words reserved in models are left out of lifted names
+  (`is_alive` is the event `alive`), as recorded choices. States that no
+  transition read reaches stay outside the model, with their
+  transitions. A refusal with no event left gives the reason of each.
 - The `translate-bench` workflow runs the translation benchmark with
   conformance on a disposable GitHub runner: the downloaded code runs as an
   unprivileged user with no network and no secrets.

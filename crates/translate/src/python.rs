@@ -260,6 +260,10 @@ pub struct Method {
     /// `__init__` only: statements set aside (calls, local variables,
     /// loops), with why and where.
     pub aside: Vec<(String, u32)>,
+    /// Calls made as statements, on something other than self and not
+    /// given self (`log.debug(...)`): what they call, and where. They are
+    /// assumed not to change the object.
+    pub calls: Vec<(String, u32)>,
 }
 
 /// A class, as written: an enumeration (its members) or a class of objects.
@@ -311,6 +315,8 @@ struct P {
     opaque: Vec<(String, String, u32)>,
     /// Statements of `__init__` set aside, with why.
     aside: Vec<(String, u32)>,
+    /// Calls made as statements in the method being read.
+    calls: Vec<(String, u32)>,
 }
 
 impl P {
@@ -509,6 +515,7 @@ pub fn parse(src: &str) -> R<Module> {
         lenient: false,
         opaque: Vec::new(),
         aside: Vec::new(),
+        calls: Vec::new(),
     };
     let mut m = Module::default();
     let mut decorated = false;
@@ -675,6 +682,7 @@ fn class(p: &mut P) -> R<Class> {
                     }),
                     opaque: Vec::new(),
                     aside: Vec::new(),
+                    calls: Vec::new(),
                 });
                 decorated = false;
             }
@@ -698,6 +706,7 @@ fn class(p: &mut P) -> R<Class> {
                             error: Some(e),
                             opaque: Vec::new(),
                             aside: Vec::new(),
+                            calls: Vec::new(),
                         }
                     }
                 };
@@ -743,6 +752,7 @@ fn class(p: &mut P) -> R<Class> {
 
 fn method(p: &mut P) -> R<Method> {
     let line = p.line();
+    p.calls.clear();
     p.i += 1;
     let name = p.name()?;
     p.op("(")?;
@@ -839,6 +849,7 @@ fn method(p: &mut P) -> R<Method> {
         error: None,
         opaque: std::mem::take(&mut p.opaque),
         aside: std::mem::take(&mut p.aside),
+        calls: std::mem::take(&mut p.calls),
     })
 }
 
@@ -1094,6 +1105,11 @@ fn simple(p: &mut P, out: &mut Vec<St>, ann: &mut Vec<(String, String)>) -> R<()
             }
         }
     }
+    if let Some((callee, end)) = call_statement(p) {
+        p.calls.push((callee, line));
+        p.i = end;
+        return p.end_simple();
+    }
     if let T::Name(n) = p.peek().clone()
         && matches!(p.peek_at(1), T::Op(o) if matches!(o.as_str(), "=" | "+=" | "-=" | ":"))
     {
@@ -1111,6 +1127,74 @@ fn simple(p: &mut P, out: &mut Vec<St>, ann: &mut Vec<(String, String)>) -> R<()
         Err(e) => Err(e),
     }
 }
+
+/// A call made as a statement, whose value is not used, on something other
+/// than self and not given self: `log.debug("...", self.x)`, `print(...)`.
+/// What it calls, and the position after it. Its arguments may read fields
+/// but not call methods of self or pass self itself, nor assign (`:=`).
+fn call_statement(p: &P) -> Option<(String, usize)> {
+    let mut i = p.i;
+    let mut callee = String::new();
+    loop {
+        match &p.t.get(i)?.t {
+            T::Name(n) if n != "self" && !RESERVED_PY.contains(&n.as_str()) => callee.push_str(n),
+            _ => return None,
+        }
+        i += 1;
+        match &p.t.get(i)?.t {
+            T::Op(o) if o == "." => {
+                callee.push('.');
+                i += 1;
+            }
+            T::Op(o) if o == "(" => break,
+            _ => return None,
+        }
+    }
+    let mut depth = 0i32;
+    loop {
+        let t = &p.t.get(i)?.t;
+        match t {
+            T::Op(o) if matches!(o.as_str(), "(" | "[" | "{") => depth += 1,
+            T::Op(o) if matches!(o.as_str(), ")" | "]" | "}") => {
+                depth -= 1;
+                if depth == 0 {
+                    i += 1;
+                    break;
+                }
+            }
+            T::Op(o) if o == ":=" => return None,
+            T::Name(n) if n == "self" => {
+                // `self.f` and `self.f.g` read; `self.m(...)`,
+                // `self.f.m(...)` and `self` alone could change the object.
+                let mut j = i + 1;
+                while matches!(p.t.get(j).map(|t| &t.t), Some(T::Op(o)) if o == ".")
+                    && matches!(p.t.get(j + 1).map(|t| &t.t), Some(T::Name(_)))
+                {
+                    j += 2;
+                }
+                let called = matches!(p.t.get(j).map(|t| &t.t), Some(T::Op(o)) if o == "(");
+                if j == i + 1 || called {
+                    return None;
+                }
+            }
+            T::Newline | T::Indent | T::Dedent => return None,
+            _ => {}
+        }
+        i += 1;
+    }
+    // Nothing after the call but the end of the statement.
+    match p.t.get(i).map(|t| &t.t) {
+        None | Some(T::Newline | T::Dedent) => Some((callee, i)),
+        Some(T::Op(o)) if o == ";" => Some((callee, i)),
+        _ => None,
+    }
+}
+
+/// Python keywords that cannot start a call statement.
+const RESERVED_PY: &[&str] = &[
+    "return", "raise", "assert", "del", "global", "nonlocal", "import", "from", "pass", "yield",
+    "await", "lambda", "not", "if", "while", "for", "with", "try", "class", "def", "super",
+];
 
 fn expr(p: &mut P) -> R<Ex> {
     let mut l = and_expr(p)?;
@@ -1767,6 +1851,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
         body: kept,
         line: init.line,
         error: None,
+        calls: Vec::new(),
     }];
     let mut methods = Vec::new();
     for x in &c.methods {
@@ -1802,6 +1887,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
                         line: e.line,
                         message: e.message,
                     }),
+                    calls: Vec::new(),
                 });
                 continue;
             }
@@ -1844,6 +1930,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             body: vec![St::Switch(Ex::Field(state_field.clone()), groups, x.line)],
             line: x.line,
             error: None,
+            calls: x.calls.clone(),
         });
         methods.push(Method { body, ..x.clone() });
     }

@@ -112,6 +112,8 @@ def fetch(f):
 
 
 def category(message):
+    # Sorted by the first reason; the events also set aside come after it.
+    message = message.split(" (also set aside: ")[0]
     for name, pattern in CATEGORIES:
         if re.search(pattern, message):
             return name
@@ -139,7 +141,7 @@ def run(f, qed):
         if not lifted:
             msg = next((l for l in text.splitlines() if l.startswith("qed: ")), text.strip()[:300])
             msg = re.sub(r"^qed: [^:]*:\d+: ", "", msg)
-            entry.update(outcome="refused", category=category(msg), reason=msg[:300])
+            entry.update(outcome="refused", category=category(msg), reason=msg[:2000])
             return entry
         model = next((os.path.join(out, x) for x in os.listdir(out) if x.endswith(".tuml")), None)
         binding = next((os.path.join(out, x) for x in os.listdir(out) if x.endswith(".binding.json")), None)

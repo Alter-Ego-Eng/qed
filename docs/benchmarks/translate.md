@@ -133,7 +133,13 @@ an artifact of the run (`translate-bench-results`).
 
 ## Next
 
-- Grow the idiom along the largest categories, tuned on the development
-  split only: calls with no effect on the object (logging), local
-  variables, state fields typed `int` with named constants, reserved words
-  renamed.
+- Second round (2026-12-12), tuned on the development split: calls whose
+  value is not used and that do not reach `self` (logging, `print`) as
+  checked assumptions; reserved words left out of names; states no
+  transition read reaches left outside the model (the gate refused 6 of
+  the 7 lifted files with `SM.Reachable`, because events that reach those
+  states were set aside); every set-aside reason in a refusal. On the
+  development split, the one gate refusal now passes the gate; most
+  refused files have several blockers each (a refusal now lists them).
+- Still to grow: calls to methods of `self` (inlined), local variables,
+  state fields typed `int` with named constants.

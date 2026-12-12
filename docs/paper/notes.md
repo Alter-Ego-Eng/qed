@@ -163,6 +163,8 @@ that qed can fill:
 | 2026-12-11 | Step 20e: `A Light has no attributes.` as a class form | State machines known by their states alone are common in real code; the language could not say so without an invented attribute |
 | 2026-12-11 | Step 20e: the translation benchmark runs lift-only outside a sandbox; conformance, which executes the downloaded code, waits for a disposable runner | Running unread third-party code on a workstation or a shared VM is not acceptable, whatever the benchmark gains |
 
+- 2026-12-12 (translation, step 20e second round): a lifted model leaves out the states that no transition read reaches. Reason: when events are set aside, the states only they reach made the gate refuse (`SM.Reachable`, 6 of 7 lifted files), though the part read is sound: the derived tests start from the initial state and drive only the events read, so the code is never in those states while tested. The report lists them as outside the model. Calls whose value is unused and that do not reach `self` are assumptions (the call does not change the object) that conformance checks, not refusals: the same rule as everything else the lift assumes.
+
 ## Experiments to run
 
 - token counts: the `.tuml` model versus the generated code, per cartridge

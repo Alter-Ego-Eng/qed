@@ -362,6 +362,81 @@ class Settings:
     }
 }
 
+/// Calls whose value is not used, on something other than self, are
+/// assumed not to change the object (conformance checks it, with what the
+/// source prints kept apart); words reserved in models are left out of
+/// names; states no event read reaches stay outside the model.
+#[test]
+fn python_calls_reserved_words_and_unreached_states() {
+    let dir = temp("calls");
+    std::fs::write(
+        dir.join("pump.py"),
+        "import logging
+from enum import Enum
+
+log = logging.getLogger(__name__)
+
+
+class Mode(Enum):
+    IDLE = 1
+    RUNNING = 2
+    SERVICE = 3
+
+
+class Pump:
+    def __init__(self):
+        self.mode = Mode.IDLE
+        self.starts = 0
+
+    def start(self):
+        log.debug(\"starting from %s\", self.mode.name)
+        if self.mode == Mode.IDLE and self.starts < 9:
+            self.mode = Mode.RUNNING
+            self.starts += 1
+            print(\"started\", self.starts)
+
+    def is_stopped(self):
+        if self.mode == Mode.RUNNING:
+            self.mode = Mode.IDLE
+
+    def service(self):
+        self.helper()
+        self.mode = Mode.SERVICE
+
+    def helper(self):
+        pass
+",
+    )
+    .unwrap();
+    let (ok, text) = qed(&[
+        "translate",
+        &dir.join("pump.py").to_string_lossy(),
+        "--out",
+        &dir.join("out").to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("the translation is accepted"), "{text}");
+    let model = std::fs::read_to_string(dir.join("out/pump.tuml")).unwrap();
+    assert!(
+        model.contains("- states: Idle (initial), Running\n"),
+        "{model}"
+    );
+    assert!(
+        model.contains("on stopped, Running becomes Idle"),
+        "{model}"
+    );
+    let report = std::fs::read_to_string(dir.join("out/report.md")).unwrap();
+    for what in [
+        "calling log.debug does not change the Pump",
+        "calling print does not change the Pump",
+        "the event function `is_stopped` is named `stopped` in the model: \"is\" is reserved in models",
+        "the state Service (SERVICE): no transition read reaches it (an event set aside may)",
+        "the event function service, not read (pump.py:30: a call to self.helper",
+    ] {
+        assert!(report.contains(what), "{what}\n{report}");
+    }
+}
+
 /// A C object without a starting function starts zeroed, a source without
 /// a header is included by the driver, and an event with a loop is set
 /// aside: the rest is translated and checked.
