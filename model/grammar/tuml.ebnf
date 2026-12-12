@@ -188,6 +188,10 @@ factor        = NUMBER | STRING | "true" | "false"
               | UPPER                           (* an enumeration value, e.g. EUR *)
               | "the" "number" "of" "the" name   (* the number of elements of a list *)
               | "the" "sum" "of" "the" name     (* of a list of integers *)
+              | "the" ( "largest" | "smallest" ) "of" "the" name
+                                                (* of a list of integers with a range;
+                                                   when empty, the range's lowest (highest)
+                                                   value *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
               | "the" name [ "before" "the" "event" ]
                                                 (* an attribute, or a parameter of the event;

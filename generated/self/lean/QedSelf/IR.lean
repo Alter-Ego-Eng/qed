@@ -284,6 +284,37 @@ def CodeKind.description : CodeKind → _root_.String
   | .«Type» => ""
   | .Operation => ""
 
+/-- Which end of a list of integers an `Extreme` reads. -/
+inductive Extremum where
+  | Largest
+  | Smallest
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Extremum where
+  toJson
+    | .Largest => .str "Largest"
+    | .Smallest => .str "Smallest"
+
+instance : FromJson Extremum where
+  fromJson?
+    | .str "Largest" => .ok .Largest
+    | .str "Smallest" => .ok .Smallest
+    | _ => .error "expected a Extremum"
+
+/-- Every value, in the order of the model. -/
+def Extremum.all : _root_.List Extremum :=
+  [.Largest, .Smallest]
+
+/-- The value's name in the model. -/
+def Extremum.name : Extremum → _root_.String
+  | .Largest => "Largest"
+  | .Smallest => "Smallest"
+
+/-- The value's description in the model (empty if it has none). -/
+def Extremum.description : Extremum → _root_.String
+  | .Largest => ""
+  | .Smallest => ""
+
 structure EnumLiteral where
   id : Id
   name : String
@@ -411,6 +442,11 @@ inductive Expr where
   /-- `the excess`: a derived value of the object. Expanded to its value
     before the gate and the generators read the model. -/
   | DerivedRef (derived : Id)
+  /-- `the largest of the readings`, `the smallest of the readings`: the
+    largest or smallest element of a list of integers. An empty list has the
+    value of `empty`, which qed fills in from the elements' range: its lowest
+    value for the largest, its highest for the smallest (never written). -/
+  | Extreme (list : Id) (extremum : Extremum) (empty : Int)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -432,6 +468,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Before attr => .obj #[("Before", .obj #[("attr", toJson attr)])]
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Expr.toJsonImpl condition), ("chosen", Expr.toJsonImpl chosen), ("other", Expr.toJsonImpl other)])]
   | .DerivedRef derived => .obj #[("DerivedRef", .obj #[("derived", toJson derived)])]
+  | .Extreme list extremum empty => .obj #[("Extreme", .obj #[("list", toJson list), ("extremum", toJson extremum), ("empty", toJson empty)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -456,6 +493,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Before" => return .Before (← body.getWith fromJson? "attr")
   | "Choice" => return .Choice (← body.getWith Expr.fromJsonImpl "condition") (← body.getWith Expr.fromJsonImpl "chosen") (← body.getWith Expr.fromJsonImpl "other")
   | "DerivedRef" => return .DerivedRef (← body.getWith fromJson? "derived")
+  | "Extreme" => return .Extreme (← body.getWith fromJson? "list") (← body.getWith fromJson? "extremum") (← body.getWith fromJson? "empty")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

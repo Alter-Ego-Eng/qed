@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `the largest of the readings`, `the smallest of the readings` (27e) on lists
+  of integers with a range; an empty list has the lowest (highest) value of the
+  range, stored in the IR (`Extreme.empty`) so that every semantics agrees.
+  Proved by the Lean gate's range analysis (`extremeVals_bounds`) and kept by
+  the procedure refinement (`Pick`); embedded C as a loop with ACSL contracts,
+  no_std Rust as list methods, SystemVerilog as a tournament of comparisons
+  (n², not 2ⁿ), services with `iter().max()`; OCL `->max()`/`->min()`. The
+  sampler gains a `peak`, the largest reading of the window last checked.
+
 - Time in state machines (27c): `- after 30 seconds, Raised becomes Quiet if …`.
   Durations in milliseconds, seconds, minutes or hours (at most 100 hours),
   printed in the largest exact unit; the transition keeps its identifier

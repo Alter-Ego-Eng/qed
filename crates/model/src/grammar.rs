@@ -1008,6 +1008,8 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("UPPER"),
                 seq(vec![phrase("the number of the"), r("name")]),
                 seq(vec![phrase("the sum of the"), r("name")]),
+                seq(vec![phrase("the largest of the"), r("name")]),
+                seq(vec![phrase("the smallest of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
                 seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),

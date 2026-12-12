@@ -842,6 +842,17 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             3,
         ),
         Expr::Sum { list } => (format!("the sum of the {}", words(last_segment(list))), 3),
+        Expr::Extreme { list, extremum, .. } => (
+            format!(
+                "the {} of the {}",
+                match extremum {
+                    crate::ir::Extremum::Largest => "largest",
+                    crate::ir::Extremum::Smallest => "smallest",
+                },
+                words(last_segment(list))
+            ),
+            3,
+        ),
         Expr::Length { text } => (format!("the length of {}", value(element, text, 3)?), 3),
         Expr::Unary {
             op: UnaryOp::Neg,

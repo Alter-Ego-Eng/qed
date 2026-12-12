@@ -60,6 +60,11 @@ classDiagram
     Type
     Operation
   }
+  class Extremum {
+    <<enumeration>>
+    Largest
+    Smallest
+  }
   class Model {
     ir version: integer
     name: text
@@ -231,6 +236,10 @@ classDiagram
     description: optional text
   }
   class DerivedRef
+  class Extreme {
+    extremum: Extremum
+    empty: integer
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -329,7 +338,10 @@ classDiagram
   Derived *-- "1" Expr : value
   Expr <|-- DerivedRef
   DerivedRef --> "1" Derived : derived
+  Expr <|-- Extreme
+  Extreme --> "1" Attribute : list
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
+  click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -347,6 +359,7 @@ classDiagram
   click Choice href "#choice" "A conditional value (#96;(5 if the total is less than 50, otherwise 0)#96;):"
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
   click DerivedRef href "#derivedref" "#96;the excess#96;: a derived value of the object."
+  click Extreme href "#extreme" "#96;the largest of the readings#96;, #96;the smallest of the readings#96;: the"
 ```
 
 ## PrimType
@@ -411,6 +424,15 @@ What an element defined in code is, at the structure level.
 
 - **Type**
 - **Operation**
+
+## Extremum
+
+*Enumeration.*
+
+Which end of a list of integers an `Extreme` reads.
+
+- **Largest**
+- **Smallest**
 
 ## Model
 
@@ -1163,4 +1185,19 @@ before the gate and the generators read the model.
 Attributes:
 
 - **derived**: reference to Derived
+
+## Extreme
+
+*Class, a kind of [Expr](#expr).*
+
+`the largest of the readings`, `the smallest of the readings`: the
+largest or smallest element of a list of integers. An empty list has the
+value of `empty`, which qed fills in from the elements' range: its lowest
+value for the largest, its highest for the smallest (never written).
+
+Attributes:
+
+- **list**: reference to Attribute
+- **extremum**: Extremum
+- **empty**: integer
 

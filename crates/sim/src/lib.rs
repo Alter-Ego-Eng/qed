@@ -715,6 +715,11 @@ impl<'a> Sim<'a> {
             Value::Total { list: l } => {
                 Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?)
             }
+            Value::Pick {
+                list: l,
+                largest,
+                empty,
+            } => Val::Int(extreme(list(l)?, *largest, *empty)?),
             Value::Exists {
                 variable,
                 list: l,
@@ -759,6 +764,12 @@ impl<'a> Sim<'a> {
                 list: l,
                 ..
             } => Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?),
+            Value::Loop {
+                fold: fold @ (Fold::Largest | Fold::Smallest),
+                list: l,
+                start,
+                ..
+            } => Val::Int(extreme(list(l)?, *fold == Fold::Largest, (*start)?)?),
             Value::Loop {
                 fold,
                 variable,
@@ -975,6 +986,15 @@ impl<'a> Sim<'a> {
             }
             Expr::Count { list: l } => Val::Int(list(l)?.len() as i64),
             Expr::Sum { list: l } => Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?),
+            Expr::Extreme {
+                list: l,
+                extremum,
+                empty,
+            } => Val::Int(extreme(
+                list(l)?,
+                *extremum == qed_model::ir::Extremum::Largest,
+                *empty,
+            )?),
             Expr::Exists { var, list: l, body } | Expr::ForAll { var, list: l, body } => {
                 let exists = matches!(e, Expr::Exists { .. });
                 let mut inner = scope.clone();
@@ -1435,4 +1455,21 @@ pub fn script(sim: &Sim<'_>, names: &[String], test: &[Step]) -> (String, Vec<St
         obj = after;
     }
     (input, expected)
+}
+
+/// The largest (or smallest) of a list of integers, `empty` when it has
+/// none: the model's meaning of `the largest of the readings`.
+fn extreme(values: Vec<Val>, largest: bool, empty: i64) -> Option<i64> {
+    let ints = values
+        .into_iter()
+        .map(|v| match v {
+            Val::Int(i) => Some(i),
+            _ => None,
+        })
+        .collect::<Option<Vec<i64>>>()?;
+    Some(if largest {
+        ints.into_iter().max().unwrap_or(empty)
+    } else {
+        ints.into_iter().min().unwrap_or(empty)
+    })
 }

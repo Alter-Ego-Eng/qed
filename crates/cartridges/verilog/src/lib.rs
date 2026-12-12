@@ -723,6 +723,7 @@ impl<'a> Gen<'a> {
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
             Value::Total { .. }
+            | Value::Pick { .. }
             | Value::Exists { .. }
             | Value::ForAll { .. }
             | Value::Loop { .. } => {

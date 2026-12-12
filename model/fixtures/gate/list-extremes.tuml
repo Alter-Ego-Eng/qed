@@ -1,0 +1,18 @@
+Model Probe, version 1.
+
+A Probe has:
+  - readings: list of at most 8 integer from 10 to 4000
+    > The last readings, oldest first.
+  - peak: integer from 0 to 4000, initially 0
+  - floor: integer from 0 to 5000, initially 5000
+  - spread: integer from 0 to 5000, initially 0
+
+Rule "peak bounded" for a Probe:
+  the largest of the readings is at most 4000.
+
+State machine Life for a Probe:
+  - states: Sampling (initial), Alarmed
+  - on record with level (integer from 10 to 4000), Sampling becomes Sampling if the number of the readings is less than 8, then add the level to the readings
+  - on summarise, Sampling becomes Sampling if the largest of the readings is at most 3000 and the largest of the readings minus the smallest of the readings is at least 0, then set the peak to the largest of the readings and set the floor to the smallest of the readings and set the spread to the largest of the readings minus the smallest of the readings
+  - on summarise, Sampling becomes Alarmed if the largest of the readings is greater than 3000, then set the peak to the largest of the readings
+  - on reset, Alarmed becomes Sampling, then clear the readings

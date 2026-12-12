@@ -100,11 +100,14 @@ def Operator.description : Operator → _root_.String
   | .Or => ""
 
 /-- What a loop over a list computes: whether some element meets the
-  condition, whether every one does, or the sum of the elements. -/
+  condition, whether every one does, the sum of the elements, or the
+  largest or smallest of them. -/
 inductive Fold where
   | Any
   | Every
   | Sum
+  | Largest
+  | Smallest
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Fold where
@@ -112,29 +115,37 @@ instance : ToJson Fold where
     | .Any => .str "Any"
     | .Every => .str "Every"
     | .Sum => .str "Sum"
+    | .Largest => .str "Largest"
+    | .Smallest => .str "Smallest"
 
 instance : FromJson Fold where
   fromJson?
     | .str "Any" => .ok .Any
     | .str "Every" => .ok .Every
     | .str "Sum" => .ok .Sum
+    | .str "Largest" => .ok .Largest
+    | .str "Smallest" => .ok .Smallest
     | _ => .error "expected a Fold"
 
 /-- Every value, in the order of the model. -/
 def Fold.all : _root_.List Fold :=
-  [.Any, .Every, .Sum]
+  [.Any, .Every, .Sum, .Largest, .Smallest]
 
 /-- The value's name in the model. -/
 def Fold.name : Fold → _root_.String
   | .Any => "Any"
   | .Every => "Every"
   | .Sum => "Sum"
+  | .Largest => "Largest"
+  | .Smallest => "Smallest"
 
 /-- The value's description in the model (empty if it has none). -/
 def Fold.description : Fold → _root_.String
   | .Any => ""
   | .Every => ""
   | .Sum => ""
+  | .Largest => ""
+  | .Smallest => ""
 
 /-- Inclusive bounds of an integer. -/
 structure Bounds where
@@ -218,7 +229,10 @@ inductive Value where
   /-- After a rewrite for a language without quantifiers over lists (C): a
     function with a bounded loop over a list attribute, called with the
     object and the names its condition reads besides the element. -/
-  | Loop (fold : Fold) («variable» : Option String) (list : Id) (condition : Option Value) (captured : Array String)
+  | Loop (fold : Fold) («variable» : Option String) (list : Id) (condition : Option Value) (captured : Array String) (start : Option Int)
+  /-- The largest or smallest element of a list attribute of integers, or
+    `empty` when it is empty. -/
+  | Pick (list : Id) (largest : Bool) (empty : Int)
   deriving Repr, BEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
@@ -240,7 +254,8 @@ partial def Value.toJsonImpl : Value → Json
   | .ForAll «variable» list condition => .obj #[("ForAll", .obj #[("variable", toJson «variable»), ("list", toJson list), ("condition", Value.toJsonImpl condition)])]
   | .Element list position => .obj #[("Element", .obj #[("list", toJson list), ("position", toJson position)])]
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Value.toJsonImpl condition), ("chosen", Value.toJsonImpl chosen), ("other", Value.toJsonImpl other)])]
-  | .Loop fold «variable» list condition captured => .obj #[("Loop", .obj #[("fold", toJson fold), ("variable", (Json.ofOption toJson) «variable»), ("list", toJson list), ("condition", (Json.ofOption Value.toJsonImpl) condition), ("captured", (Json.ofArray toJson) captured)])]
+  | .Loop fold «variable» list condition captured start => .obj #[("Loop", .obj #[("fold", toJson fold), ("variable", (Json.ofOption toJson) «variable»), ("list", toJson list), ("condition", (Json.ofOption Value.toJsonImpl) condition), ("captured", (Json.ofArray toJson) captured), ("start", (Json.ofOption toJson) start)])]
+  | .Pick list largest empty => .obj #[("Pick", .obj #[("list", toJson list), ("largest", toJson largest), ("empty", toJson empty)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -265,7 +280,8 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "ForAll" => return .ForAll (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "condition")
   | "Element" => return .Element (← body.getWith fromJson? "list") (← body.getWith fromJson? "position")
   | "Choice" => return .Choice (← body.getWith Value.fromJsonImpl "condition") (← body.getWith Value.fromJsonImpl "chosen") (← body.getWith Value.fromJsonImpl "other")
-  | "Loop" => return .Loop (← body.getWith fromJson? "fold") (← body.getWith (Json.toOption fromJson?) "variable") (← body.getWith fromJson? "list") (← body.getWith (Json.toOption Value.fromJsonImpl) "condition") (← body.getWith (Json.toArray fromJson?) "captured")
+  | "Loop" => return .Loop (← body.getWith fromJson? "fold") (← body.getWith (Json.toOption fromJson?) "variable") (← body.getWith fromJson? "list") (← body.getWith (Json.toOption Value.fromJsonImpl) "condition") (← body.getWith (Json.toArray fromJson?) "captured") (← body.getWith (Json.toOption fromJson?) "start")
+  | "Pick" => return .Pick (← body.getWith fromJson? "list") (← body.getWith fromJson? "largest") (← body.getWith fromJson? "empty")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩

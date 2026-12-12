@@ -93,6 +93,10 @@ impl GuestSampler for SamplerResource {
         self.0.get().total()
     }
 
+    fn peak(&self) -> u16 {
+        self.0.get().peak()
+    }
+
     fn sampling(&self) -> SamplerSampling {
         sampler_sampling_out(self.0.get().sampling())
     }

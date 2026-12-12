@@ -275,6 +275,23 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 atom(format!("{text}.iter().sum::<{sum}>()"), ty)
             }
         }
+        Value::Pick {
+            list,
+            largest,
+            empty,
+        } => {
+            let (text, _) = scope
+                .list(list)
+                .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
+            let which = if *largest { "max" } else { "min" };
+            atom(
+                format!(
+                    "{text}.iter().copied().{which}().unwrap_or({})",
+                    int(*empty)
+                ),
+                Ty::Int,
+            )
+        }
         Value::Length { text } => {
             let c = translate(element, text, scope)?;
             atom(

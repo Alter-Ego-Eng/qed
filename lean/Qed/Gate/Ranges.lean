@@ -106,6 +106,19 @@ parameter. -/
 def Env.bind (ρ : Env) (v : String) (x : Val) : Env :=
   { ρ with param := fun p => if p = v then some x else ρ.param p }
 
+/-- The largest (smallest) of `m` and integers, by `max` (`min`). -/
+def extFrom (largest : Bool) : Int → List Val → Option Int
+  | m, [] => some m
+  | m, .int v :: xs => extFrom largest (if largest then max m v else min m v) xs
+  | _, _ :: _ => none
+
+/-- `the largest (smallest) of a list`: of its elements, `empty` when it has
+none. -/
+def extremeVals (largest : Bool) (empty : Int) : List Val → Option Int
+  | [] => some empty
+  | .int v :: xs => extFrom largest v xs
+  | _ :: _ => none
+
 /-- The sum of a list of integers; undefined if an element is not an integer. -/
 def sumVals : List Val → Option Int
   | [] => some 0
@@ -173,6 +186,8 @@ def eval : Env → Expr → Option Val
   | ρ, .Binary op l r => binop op (eval ρ l) (eval ρ r)
   | ρ, .Count a => (ρ.list a).map fun xs => .int xs.length
   | ρ, .Sum a => (ρ.list a).bind fun xs => (sumVals xs).map .int
+  | ρ, .Extreme a w k =>
+    (ρ.list a).bind fun xs => (extremeVals (w == .Largest) k xs).map .int
   | ρ, .Length e =>
     match eval ρ e with
     | some (.text s) => some (.int s.length)
@@ -535,6 +550,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Binary .Mul l r => known B (.Binary .Mul l r) (lift2 mulIv (bound B l) (bound B r))
   | .Count a => B.count a
   | .Sum a => lift2 sumIv (B.count a) (B.elem a)
+  | .Extreme a _ k => (B.elem a).map (hullIv · ⟨k, k⟩)
   | .Length e => lengthBound B e
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | _ => none
@@ -570,6 +586,41 @@ theorem sumVals_bounds {lo hi : Int} : ∀ (xs : List Val) (s : Int), sumVals xs
       generalize (xs.length : Int) * hi = b at *
       omega
     | bool _ | text _ | enum _ => simp [sumVals] at h
+
+theorem extFrom_bounds {lo hi : Int} (largest : Bool) : ∀ (xs : List Val) (m s : Int),
+    extFrom largest m xs = some s → lo ≤ m ∧ m ≤ hi →
+    (∀ v, Val.int v ∈ xs → lo ≤ v ∧ v ≤ hi) → lo ≤ s ∧ s ≤ hi := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro m s h hm _
+    simp only [extFrom, Option.some.injEq] at h
+    subst h; exact hm
+  | cons x xs ih =>
+    intro m s h hm hr
+    cases x with
+    | int v =>
+      simp only [extFrom] at h
+      have hv := hr v (List.mem_cons_self ..)
+      refine ih _ s h ?_ fun w hw => hr w (List.mem_cons_of_mem _ hw)
+      cases largest <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> omega
+    | bool _ | text _ | enum _ => simp [extFrom] at h
+
+/-- The largest (smallest) of integers between `lo` and `hi`, or `k`, lies
+between the smaller and the larger of `lo` and `k`, `hi` and `k`. -/
+theorem extremeVals_bounds {lo hi : Int} (largest : Bool) (k : Int) (xs : List Val) (s : Int)
+    (h : extremeVals largest k xs = some s) (hr : ∀ v, Val.int v ∈ xs → lo ≤ v ∧ v ≤ hi) :
+    min lo k ≤ s ∧ s ≤ max hi k := by
+  match xs, h with
+  | [], h =>
+    simp only [extremeVals, Option.some.injEq] at h
+    subst h; omega
+  | .int v :: xs, h =>
+    simp only [extremeVals] at h
+    have hv := hr v (List.mem_cons_self ..)
+    have := extFrom_bounds largest xs v s h hv fun w hw => hr w (List.mem_cons_of_mem _ hw)
+    omega
+  | .bool _ :: _, h | .text _ :: _, h | .enum _ :: _, h => simp [extremeVals] at h
 
 theorem known_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {base : Option Iv}
     {i : Iv} {v : Int} (he : eval ρ e = some (.int v)) (hbase : ∀ j, base = some j → j.has v)
@@ -623,6 +674,16 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     unfold sumIv Iv.has at *
     simp only at *
     omega
+  | Extreme a w k =>
+    intro i v hb he
+    simp only [bound, Option.map_eq_some_iff] at hb
+    obtain ⟨e, he', rfl⟩ := hb
+    simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at he
+    obtain ⟨xs, hxs, s, hs, hv⟩ := he
+    have hsv : s = v := by injection hv
+    rw [hsv] at hs
+    have := extremeVals_bounds _ k xs v hs (hB.elem a e xs he' hxs)
+    unfold hullIv Iv.has; simp only; omega
   | Length e _ =>
     intro i v hb he
     simp only [bound] at hb
@@ -640,7 +701,8 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         subst hb; subst hs
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
-      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ | Choice _ _ _ =>
+      | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
+      | Choice _ _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>

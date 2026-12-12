@@ -80,6 +80,15 @@ def total : Option Val → Option Val
     (xs.mapM fun (v : Val) => match v with | .int n => some n | _ => none).map fun (ns : List Int) => Val.int ns.sum
   | _ => none
 
+/-- The largest (smallest) of a list of integers, `empty` when it has none. -/
+def pick (largest : Bool) (empty : Int) : Option Val → Option Val
+  | some (.list xs) =>
+    (xs.mapM fun (v : Val) => match v with | .int n => some n | _ => none).map fun ns =>
+      match ns with
+      | [] => Val.int empty
+      | n :: rest => Val.int (rest.foldl (if largest then max else min) n)
+  | _ => none
+
 def length : Option Val → Option Val
   | some (.text s) => some (.int s.length)
   | _ => none
@@ -114,6 +123,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
     | _, _ => none
   | .Count l => count (now.get l)
   | .Sum l => total (now.get l)
+  | .Extreme l w k => pick (w == .Largest) k (now.get l)
   | .Length t => length (evalE now before env t)
   | .Contains t p => contains (evalE now before env t) (evalE now before env p)
   | .Exists v l b => match now.get l with
@@ -142,6 +152,7 @@ def evalV (now : Obj) (before : Option Obj) (env : Env) : Value → Option Val
     | _, _ => none
   | .Count l => count (now.get l)
   | .Total l => total (now.get l)
+  | .Pick l b k => pick b k (now.get l)
   | .Length t => length (evalV now before env t)
   | .Contains t p => contains (evalV now before env t) (evalV now before env p)
   | .Exists v l b => match now.get l with

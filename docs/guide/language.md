@@ -198,11 +198,33 @@ State machine Life for a Logger:
 | `text of at most 20 characters` | a text of at most 20 characters (also for parameters) |
 | `the number of the readings` | how many values the list holds |
 | `the sum of the readings` | the sum of a list of integers |
+| `the largest of the readings`, `the smallest of the readings` | the largest (smallest) value of a list of integers with a range; with no values, the lowest (highest) value of the range |
 | `the length of the name` | the number of characters of a text |
 | `the name contains "p"` | one text occurs in another |
 | `there is a reading of the readings such that …` | true if the condition holds for some value |
 | `for each value of the readings, …` | true if the condition holds for every value |
 | `add the level to the readings`, `clear the readings` | effects on a list |
+
+A list with no values still has a largest and a smallest value, so that every
+condition and effect means something in every state: the largest is then the
+lowest value the range allows, the smallest the highest one. The gate follows
+this, and reminds you of it when it matters:
+
+```tuml
+Model Probe, version 1.
+
+A Probe has:
+  - readings: list of at most 8 integer from 10 to 4000
+  - spread: integer from 0 to 5000, initially 0
+
+State machine Life for a Probe:
+  - states: Sampling (initial)
+  - on record with level (integer from 10 to 4000), Sampling becomes Sampling if the number of the readings is less than 8, then add the level to the readings
+  - on summarise, Sampling becomes Sampling if the largest of the readings minus the smallest of the readings is at least 0, then set the spread to the largest of the readings minus the smallest of the readings
+```
+
+Without the condition, the gate refuses `summarise` (`R.EffectRange`): with
+no readings, the spread would be 10 minus 4000.
 
 In a quantifier, the element (`reading`, `value`) is read like a parameter,
 with the list's type and range; its name may not be the name of an attribute

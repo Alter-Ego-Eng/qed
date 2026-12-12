@@ -102,6 +102,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `the sum of the LIST`, for a list of integers. -/
   | sum {Γ : Ctx} {a : Id} {x : Attribute} :
       Γ.listAttr a = some x → x.type = intT → HasType Γ (.Sum a) intT
+  /-- `the largest (smallest) of the LIST`, for a list of integers. -/
+  | extreme {Γ : Ctx} {a : Id} {w : Extremum} {k : Int} {x : Attribute} :
+      Γ.listAttr a = some x → x.type = intT → HasType Γ (.Extreme a w k) intT
   /-- `the length of TEXT`: an integer. -/
   | length {Γ : Ctx} {e : Expr} : HasType Γ e textT → HasType Γ (.Length e) intT
   /-- `TEXT contains PART`. -/
@@ -160,6 +163,10 @@ def infer : Ctx → Expr → Option TypeRef
     | some _ => some intT
     | none => none
   | Γ, .Sum a =>
+    match Γ.listAttr a with
+    | some x => if x.type = intT then some intT else none
+    | none => none
+  | Γ, .Extreme a _ _ =>
     match Γ.listAttr a with
     | some x => if x.type = intT then some intT else none
     | none => none
@@ -241,6 +248,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     next x hx =>
       split at h
       next hi => cases h; exact .sum hx hi
+      next => cases h
+    next => cases h
+  | Extreme a w k =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hi => cases h; exact .extreme hx hi
       next => cases h
     next => cases h
   | Length e ih =>

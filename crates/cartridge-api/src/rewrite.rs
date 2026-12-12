@@ -150,6 +150,23 @@ pub fn loops(v: &Value, arguments: &[String], scope: &[String]) -> Value {
             list: list.clone(),
             condition: None,
             captured: Vec::new(),
+            start: None,
+        },
+        Value::Pick {
+            list,
+            largest,
+            empty,
+        } => Value::Loop {
+            fold: if *largest {
+                Fold::Largest
+            } else {
+                Fold::Smallest
+            },
+            variable: None,
+            list: list.clone(),
+            condition: None,
+            captured: Vec::new(),
+            start: Some(*empty),
         },
         Value::Exists {
             variable,
@@ -180,6 +197,7 @@ pub fn loops(v: &Value, arguments: &[String], scope: &[String]) -> Value {
                 list: list.clone(),
                 condition: Some(Box::new(loops(condition, arguments, &inner))),
                 captured,
+                start: None,
             }
         }
         Value::Unary { operator, operand } => Value::Unary {
@@ -244,6 +262,32 @@ pub fn held(list: &str, i: i64) -> Value {
 }
 
 /// `parts` joined by `operator`, left to right; `empty` when there are none.
+/// The largest (or smallest) of values, compared in pairs, then the winners
+/// in pairs: each value is written twice per round, so the value grows as
+/// n², not 2ⁿ as a running best would.
+fn tournament(largest: bool, mut parts: Vec<Value>, empty: Value) -> Value {
+    if parts.is_empty() {
+        return empty;
+    }
+    let keep = if largest { Operator::Ge } else { Operator::Le };
+    while parts.len() > 1 {
+        let mut next = Vec::new();
+        let mut it = parts.into_iter();
+        while let Some(a) = it.next() {
+            match it.next() {
+                Some(b) => next.push(Value::Choice {
+                    condition: Box::new(binary(keep.clone(), a.clone(), b.clone())),
+                    chosen: Box::new(a),
+                    other: Box::new(b),
+                }),
+                None => next.push(a),
+            }
+        }
+        parts = next;
+    }
+    parts.pop().expect("one value")
+}
+
 fn chain(operator: Operator, parts: Vec<Value>, empty: Value) -> Value {
     parts
         .into_iter()
@@ -277,6 +321,26 @@ pub fn selection(
 pub fn unroll(caps: &Capacities, v: &Value) -> Value {
     let go = |x: &Value| Box::new(unroll(caps, x));
     match v {
+        Value::Pick {
+            list,
+            largest,
+            empty,
+        } => {
+            // A value not held counts as `empty`, the end of the range
+            // every held value lies within: it never wins.
+            let n = caps.get(list).copied().unwrap_or(0);
+            tournament(
+                *largest,
+                (0..n)
+                    .map(|i| Value::Choice {
+                        condition: Box::new(held(list, i)),
+                        chosen: Box::new(element(list, i)),
+                        other: Box::new(int(*empty)),
+                    })
+                    .collect(),
+                int(*empty),
+            )
+        }
         Value::Total { list } => {
             let n = caps.get(list).copied().unwrap_or(0);
             chain(
@@ -531,5 +595,23 @@ mod tests {
         assert!(
             matches!(sum, Value::Loop { fold: Fold::Sum, ref captured, .. } if captured.is_empty())
         );
+    }
+
+    #[test]
+    fn largest_unrolls_to_a_tournament_of_held_values() {
+        let caps = [("C.readings".to_string(), 5_i64)].into_iter().collect();
+        let v = unroll(
+            &caps,
+            &Value::Pick {
+                list: "C.readings".into(),
+                largest: true,
+                empty: 10,
+            },
+        );
+        // Five values, three rounds: the result grows as n², not 2ⁿ.
+        let text = serde_json::to_string(&v).unwrap();
+        assert!(!text.contains("Pick"), "{text}");
+        assert!(text.contains("\"position\":4"), "{text}");
+        assert!(text.matches("\"Ge\"").count() <= 25, "{text}");
     }
 }

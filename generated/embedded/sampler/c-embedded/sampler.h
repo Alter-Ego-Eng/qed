@@ -68,6 +68,12 @@ typedef struct {
      * From 0 to 8000.
      */
     uint16_t total;
+    /**
+     * The largest reading of the window last checked.
+     *
+     * From 0 to 1000.
+     */
+    uint16_t peak;
     uint8_t readings_count;
     level_t level;
     sampler_sampling_t sampling;

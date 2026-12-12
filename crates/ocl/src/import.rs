@@ -137,7 +137,7 @@ impl Scope<'_> {
                     let a = self.attr(n)?;
                     if a.multiplicity.upper != Some(1) {
                         return self.refuse(format!(
-                            "{n} is a list: read it with ->size(), ->sum(), ->exists or ->forAll"
+                            "{n} is a list: read it with ->size(), ->sum(), ->max(), ->min(), ->exists or ->forAll"
                         ));
                     }
                     Expr::AttrRef { attr: a.id.clone() }
@@ -185,7 +185,7 @@ impl Scope<'_> {
                 let a = self.attr(name)?;
                 if a.multiplicity.upper != Some(1) {
                     return self.refuse(format!(
-                        "{name} is a list: read it with ->size(), ->sum(), ->exists or ->forAll"
+                        "{name} is a list: read it with ->size(), ->sum(), ->max(), ->min(), ->exists or ->forAll"
                     ));
                 }
                 if *pre && self.when == When::After {
@@ -226,6 +226,25 @@ impl Scope<'_> {
                 ("sum", None, []) => Expr::Sum {
                     list: self.list(l)?,
                 },
+                ("max" | "min", None, []) => {
+                    let list = self.list(l)?;
+                    let a = self.attr(list.rsplit('.').next().unwrap_or(&list))?;
+                    let Some(r) = &a.range else {
+                        return self.refuse(format!(
+                            "->{op}() reads a list of integers with a range: {list} has none"
+                        ));
+                    };
+                    let largest = op == "max";
+                    Expr::Extreme {
+                        list,
+                        extremum: if largest {
+                            qed_model::ir::Extremum::Largest
+                        } else {
+                            qed_model::ir::Extremum::Smallest
+                        },
+                        empty: if largest { r.min } else { r.max },
+                    }
+                }
                 ("exists" | "forAll", Some(v), [body]) => {
                     if self.params.contains(v)
                         || self

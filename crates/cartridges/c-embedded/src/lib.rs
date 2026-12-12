@@ -1910,7 +1910,10 @@ impl<'a> Gen<'a> {
                 let f = list_field(c, element, list)?;
                 (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
             }
-            Value::Total { .. } | Value::Exists { .. } | Value::ForAll { .. } => {
+            Value::Total { .. }
+            | Value::Pick { .. }
+            | Value::Exists { .. }
+            | Value::ForAll { .. } => {
                 return Err(unsupported(
                     element,
                     "a list read without a loop (`model/targets/c.tuml` writes quantifiers as loops)",
@@ -1948,6 +1951,44 @@ impl<'a> Gen<'a> {
                 );
                 (format!("{name}({})", pointer(obj)), CTy::Int, true)
             }
+            Value::Loop {
+                fold: fold @ (Fold::Largest | Fold::Smallest),
+                list,
+                start,
+                ..
+            } => {
+                let f = list_field(c, element, list)?;
+                let (n, count_type) = f.capacity.unwrap();
+                let largest = *fold == Fold::Largest;
+                let op = if largest { "largest" } else { "smallest" };
+                let empty =
+                    start.ok_or_else(|| unsupported(element, "a loop without its start"))?;
+                let name = format!("{}_{}_{op}", c.prefix, f.ident);
+                let (min, max) = f.range.as_ref().map_or((0, 0), |r| (r.min, r.max));
+                let (lo, hi) = f
+                    .range
+                    .as_ref()
+                    .map_or((0, 0), |r| (storage(r).1, storage(r).2));
+                let name = self.helper(
+                    &name,
+                    format!(
+                        "\n/* {}: the {op} of its values, {empty} when it has none. */\n/*@ requires \\valid_read(self);\n    assigns \\nothing;\n    ensures ({inside}) ==> {min} <= \\result <= {max}; */\nstatic int32_t {{NAME}}(const {}_t *self)\n{{\n    int32_t best = {empty};\n    /*@ loop invariant 0 <= position <= {n};\n        loop invariant position <= self->{count};\n        loop invariant {least} <= best <= {most};\n        loop invariant ({inside}) ==> {min} <= best <= {max};\n        loop assigns position, best;\n        loop variant {n} - position; */\n    for ({count_type} position = 0U; (position < self->{count}) && (position < {n}U); position++) {{\n        int32_t value = (int32_t)self->{}[position];\n        if (value {keep} best) {{\n            best = value;\n        }}\n    }}\n    return best;\n}}\n",
+                        f.attr.id,
+                        c.prefix,
+                        f.ident,
+                        keep = if largest { ">" } else { "<" },
+                        least = lo.min(empty),
+                        most = hi.max(empty),
+                        count = f.count(),
+                        inside = format!(
+                            "self->{c} <= {n} && \\forall integer i; 0 <= i < self->{c} ==> {min} <= self->{}[i] <= {max}",
+                            f.ident,
+                            c = f.count()
+                        ),
+                    ),
+                );
+                (format!("{name}({})", pointer(obj)), CTy::Int, true)
+            }
             Value::Choice {
                 condition,
                 chosen,
@@ -1975,6 +2016,7 @@ impl<'a> Gen<'a> {
                 list,
                 condition,
                 captured,
+                ..
             } => {
                 let (Some(var), Some(body)) = (variable, condition) else {
                     return Err(unsupported(element, "a loop without its condition"));

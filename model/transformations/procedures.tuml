@@ -105,6 +105,11 @@ Make a Count from a Count:
 Make a Total from a Sum:
   - list: the list of the sum
 
+Make a Pick from an Extreme:
+  - list: the list of the extreme
+  - largest: whether the extremum of the extreme is equal to "Largest"
+  - empty: the empty of the extreme
+
 Make a Length from a Length:
   - text: a Value from the text of the length
 

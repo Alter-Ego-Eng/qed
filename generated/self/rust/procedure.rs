@@ -87,21 +87,26 @@ impl Operator {
 }
 
 /// What a loop over a list computes: whether some element meets the
-/// condition, whether every one does, or the sum of the elements.
+/// condition, whether every one does, the sum of the elements, or the
+/// largest or smallest of them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Fold {
     Any,
     Every,
     Sum,
+    Largest,
+    Smallest,
 }
 
 impl Fold {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 5] = [
         Self::Any,
         Self::Every,
         Self::Sum,
+        Self::Largest,
+        Self::Smallest,
     ];
 
     /// The value's name in the model.
@@ -110,6 +115,8 @@ impl Fold {
             Self::Any => "Any",
             Self::Every => "Every",
             Self::Sum => "Sum",
+            Self::Largest => "Largest",
+            Self::Smallest => "Smallest",
         }
     }
 
@@ -119,6 +126,8 @@ impl Fold {
             Self::Any => "",
             Self::Every => "",
             Self::Sum => "",
+            Self::Largest => "",
+            Self::Smallest => "",
         }
     }
 }
@@ -330,6 +339,14 @@ pub enum Value {
         list: Id,
         condition: Option<Box<Value>>,
         captured: Vec<String>,
+        start: Option<i64>,
+    },
+    /// The largest or smallest element of a list attribute of integers, or
+    /// `empty` when it is empty.
+    Pick {
+        list: Id,
+        largest: bool,
+        empty: i64,
     },
 }
 

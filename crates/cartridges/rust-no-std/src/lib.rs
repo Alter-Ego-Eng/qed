@@ -497,6 +497,10 @@ impl<'a> Core<'a> {
                         Value::Total { .. } => {
                             uses.borrow_mut().insert("sum");
                         }
+                        Value::Pick { largest, .. } => {
+                            uses.borrow_mut()
+                                .insert(if *largest { "largest" } else { "smallest" });
+                        }
                         Value::Exists { list, .. } | Value::ForAll { list, .. } => {
                             let int = c.values.iter().any(|v| {
                                 v.attr.id == *list && matches!(v.kind, Kind::IntKind { .. })
@@ -531,6 +535,10 @@ impl<'a> Core<'a> {
                         }
                         Value::Total { .. } => {
                             uses.borrow_mut().insert("sum");
+                        }
+                        Value::Pick { largest, .. } => {
+                            uses.borrow_mut()
+                                .insert(if *largest { "largest" } else { "smallest" });
                         }
                         _ => {}
                     }
@@ -635,7 +643,7 @@ impl<'a> Core<'a> {
             }
         }
         s.push_str("}\n");
-        let int_ops = ["ints", "sum", "any_int", "all_int"];
+        let int_ops = ["ints", "sum", "largest", "smallest", "any_int", "all_int"];
         if int_ops.iter().any(|o| uses.contains(o)) {
             s.push_str("\nimpl<T: Copy, const N: usize> List<T, N>\nwhere\n    i32: From<T>,\n{");
             // After `{` a newline; each text ends with one, so between two
@@ -655,6 +663,16 @@ impl<'a> Core<'a> {
                     &mut s,
                     "    /// The sum, which the gate proved fits (rule `R.Aggregate`).\n    #[inline]\n    fn sum(&self) -> i32 {\n        let mut total = 0;\n        for &x in self.as_slice() {\n            total += i32::from(x);\n        }\n        total\n    }\n",
                 );
+            }
+            for (op, keep) in [("largest", ">"), ("smallest", "<")] {
+                if uses.contains(op) {
+                    put(
+                        &mut s,
+                        &format!(
+                            "    /// The {op} value, or `empty` when there is none.\n    #[inline]\n    /// Every value lies within the range whose end is `empty`.\n    fn {op}(&self, empty: i32) -> i32 {{\n        let mut best = empty;\n        for &x in self.as_slice() {{\n            let x = i32::from(x);\n            if x {keep} best {{\n                best = x;\n            }}\n        }}\n        best\n    }}\n"
+                        ),
+                    );
+                }
             }
             if uses.contains("any_int") {
                 put(
@@ -1717,6 +1735,23 @@ impl<'a> Core<'a> {
                     ATOM,
                 )
             }
+            Value::Pick {
+                list,
+                largest,
+                empty,
+            } => {
+                let v = self.list(c, element, list)?;
+                let op = if *largest { "largest" } else { "smallest" };
+                (
+                    format!(
+                        "{obj}.{}.{op}({})",
+                        ident(&snake(&v.attr.name)),
+                        int(*empty)
+                    ),
+                    Ty::Int,
+                    ATOM,
+                )
+            }
             Value::Exists {
                 variable: var,
                 list,
@@ -1803,9 +1838,10 @@ impl<'a> Core<'a> {
 /// Whether an expression reads an attribute.
 fn reads(e: &Value, attr: &str) -> bool {
     procedure::any(e, &|x| match x {
-        Value::Field { attribute: a } | Value::Count { list: a } | Value::Total { list: a } => {
-            a == attr
-        }
+        Value::Field { attribute: a }
+        | Value::Count { list: a }
+        | Value::Total { list: a }
+        | Value::Pick { list: a, .. } => a == attr,
         Value::Exists { list, .. } | Value::ForAll { list, .. } => list == attr,
         _ => false,
     })

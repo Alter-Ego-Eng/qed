@@ -91,6 +91,20 @@ where
         total
     }
 
+    /// The largest value, or `empty` when there is none.
+    #[inline]
+    /// Every value lies within the range whose end is `empty`.
+    fn largest(&self, empty: i32) -> i32 {
+        let mut best = empty;
+        for &x in self.as_slice() {
+            let x = i32::from(x);
+            if x > best {
+                best = x;
+            }
+        }
+        best
+    }
+
     /// Whether some value meets `f` (`there is`).
     #[inline]
     fn any_int(&self, f: impl Fn(i32) -> bool) -> bool {
@@ -150,6 +164,7 @@ pub struct Sampler {
     limit: u16,                // Sampler.limit
     level: Level,              // Sampler.level
     total: u16,                // Sampler.total
+    peak: u16,                 // Sampler.peak
     sampling: SamplerSampling, // Sampler.Sampling
 }
 
@@ -165,6 +180,7 @@ impl Sampler {
             limit: 800,
             level: Level::Normal,
             total: 0,
+            peak: 0,
             sampling: SamplerSampling::Collecting,
         };
         if sampler.rules_hold() {
@@ -212,6 +228,16 @@ impl Sampler {
         self.total
     }
 
+    /// The largest reading of the window last checked.
+    ///
+    /// From 0 to 1000.
+    ///
+    /// Model element `Sampler.peak`.
+    #[must_use]
+    pub fn peak(&self) -> u16 {
+        self.peak
+    }
+
     /// The current state of `Sampling`.
     ///
     /// Model element `Sampler.Sampling`.
@@ -225,6 +251,7 @@ impl Sampler {
     pub fn rules_hold(&self) -> bool {
         let limit = i32::from(self.limit);
         let total = i32::from(self.total);
+        let peak = i32::from(self.peak);
         let mut holds = true;
         // Sampler.readings: from 0 to 1000
         holds &= self.readings.all_int(|x| x <= 1000);
@@ -232,6 +259,8 @@ impl Sampler {
         holds &= limit <= 1000;
         // Sampler.total: from 0 to 8000
         holds &= total <= 8000;
+        // Sampler.peak: from 0 to 1000
+        holds &= peak <= 1000;
         // Sampler.anAlarmHasACause: rule "an alarm has a cause"
         holds &= self.level == Level::Normal || self.readings.any_int(|reading| reading > limit);
         // Sampler.theTotalIsTheSum: rule "the total is the sum"
@@ -298,11 +327,13 @@ impl Sampler {
             // Sampler.Sampling[Full->Alarmed on check]
             next.sampling = SamplerSampling::Alarmed;
             next.level = Level::Alarm;
+            next.peak = fit(self.readings.largest(0))?;
         } else if self.sampling == SamplerSampling::Full
             && self.readings.all_int(|reading| reading <= limit)
         {
             // Sampler.Sampling[Full->Full on check]
             next.sampling = SamplerSampling::Full;
+            next.peak = fit(self.readings.largest(0))?;
         } else if self.sampling == SamplerSampling::Full {
             // check in Full: no condition holds
             return Err(Refusal::Refused);
@@ -330,12 +361,14 @@ impl Sampler {
             // Sampler.Sampling[Full->Collecting on reset]
             next.sampling = SamplerSampling::Collecting;
             next.total = 0;
+            next.peak = 0;
             next.readings.clear();
         } else if self.sampling == SamplerSampling::Alarmed {
             // Sampler.Sampling[Alarmed->Collecting on reset]
             next.sampling = SamplerSampling::Collecting;
             next.total = 0;
             next.level = Level::Normal;
+            next.peak = 0;
             next.readings.clear();
         } else {
             // Sampler.Sampling: reset is not allowed in this state

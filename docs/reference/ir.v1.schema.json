@@ -844,8 +844,47 @@
             "DerivedRef"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the largest of the readings`, `the smallest of the readings`: the\nlargest or smallest element of a list of integers. An empty list has the\nvalue of `empty`, which qed fills in from the elements' range: its lowest\nvalue for the largest, its highest for the smallest (never written).",
+          "properties": {
+            "Extreme": {
+              "additionalProperties": false,
+              "properties": {
+                "empty": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "extremum": {
+                  "$ref": "#/$defs/Extremum"
+                },
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list",
+                "extremum",
+                "empty"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Extreme"
+          ],
+          "type": "object"
         }
       ]
+    },
+    "Extremum": {
+      "description": "Which end of a list of integers an `Extreme` reads.",
+      "enum": [
+        "Largest",
+        "Smallest"
+      ],
+      "type": "string"
     },
     "Invariant": {
       "additionalProperties": false,

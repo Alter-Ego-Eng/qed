@@ -57,6 +57,7 @@ def lower : Expr → Value
   | .Binary op l r => .Binary (binary op) (lower l) (lower r)
   | .Count l => .Count l
   | .Sum l => .Total l
+  | .Extreme l w k => .Pick l (w == .Largest) k
   | .Length t => .Length (lower t)
   | .Contains t p => .Contains (lower t) (lower p)
   | .Exists v l b => .Exists v l (lower b)

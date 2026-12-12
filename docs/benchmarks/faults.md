@@ -132,10 +132,10 @@ happen (`SM.Exclusive`) is not a repair.
 
 | Fault | Sites | Repaired, concrete hints | Repaired, generic hints | Rounds | Hints concrete |
 | --- | --- | --- | --- | --- | --- |
-| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 23 | 100% | 0% | 1 | 100% |
-| initial value just above its range | 8 | 100% | 0% | 1 | 100% |
+| range written backwards (`from 1200 to 0`), attributes, parameters, contracts | 24 | 100% | 0% | 1 | 100% |
+| initial value just above its range | 9 | 100% | 0% | 1 | 100% |
 | condition removed from a transition that adds or subtracts | 4 | 100% | 0% | 1 | 100% |
-| **all** | **35** | **35 (100%)** | **0** | **1** | |
+| **all** | **37** | **37 (100%)** | **0** | **1** | |
 
 `results/gate.json` also gives, per fault kind, the share **restored**
 (the repaired model is the original, text for text): 100% for ranges

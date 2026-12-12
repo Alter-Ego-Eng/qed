@@ -229,7 +229,11 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
             condition(text, scope)?,
             condition(part, scope)?
         ),
-        E::Count { .. } | E::Sum { .. } | E::Exists { .. } | E::ForAll { .. } => {
+        E::Count { .. }
+        | E::Sum { .. }
+        | E::Extreme { .. }
+        | E::Exists { .. }
+        | E::ForAll { .. } => {
             return Err(
                 "a finder's condition reads single values: lists are not translated to SQL"
                     .to_string(),

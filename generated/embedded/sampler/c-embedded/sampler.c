@@ -42,6 +42,28 @@ static int32_t sampler_readings_sum(const sampler_t *self)
     return sum;
 }
 
+/* Sampler.readings: the largest of its values, 0 when it has none. */
+/*@ requires \valid_read(self);
+    assigns \nothing;
+    ensures (self->readings_count <= 8 && \forall integer i; 0 <= i < self->readings_count ==> 0 <= self->readings[i] <= 1000) ==> 0 <= \result <= 1000; */
+static int32_t sampler_readings_largest(const sampler_t *self)
+{
+    int32_t best = 0;
+    /*@ loop invariant 0 <= position <= 8;
+        loop invariant position <= self->readings_count;
+        loop invariant 0 <= best <= 65535;
+        loop invariant (self->readings_count <= 8 && \forall integer i; 0 <= i < self->readings_count ==> 0 <= self->readings[i] <= 1000) ==> 0 <= best <= 1000;
+        loop assigns position, best;
+        loop variant 8 - position; */
+    for (uint8_t position = 0U; (position < self->readings_count) && (position < 8U); position++) {
+        int32_t value = (int32_t)self->readings[position];
+        if (value > best) {
+            best = value;
+        }
+    }
+    return best;
+}
+
 /* whether every value of Sampler.readings meets the condition. */
 /*@ requires \valid_read(self);
     assigns \nothing; */
@@ -63,7 +85,8 @@ static bool sampler_for_each_2(const sampler_t *self)
       self->readings_count <= 8
       && (\forall integer i; 0 <= i < self->readings_count ==> (((int32_t)self->readings[i] <= 1000)))
       && ((int32_t)self->limit <= 1000)
-      && ((int32_t)self->total <= 8000); */
+      && ((int32_t)self->total <= 8000)
+      && ((int32_t)self->peak <= 1000); */
 
 /*@ requires self == \null || \valid_read(self);
     assigns \nothing;
@@ -88,6 +111,8 @@ bool sampler_rules_hold(const sampler_t *self)
         holds = holds && ((int32_t)self->limit <= 1000);
         /* Sampler.total: from 0 to 8000 */
         holds = holds && ((int32_t)self->total <= 8000);
+        /* Sampler.peak: from 0 to 1000 */
+        holds = holds && ((int32_t)self->peak <= 1000);
         /* Sampler.anAlarmHasACause: rule "an alarm has a cause" */
         holds = holds && ((self->level == LEVEL_NORMAL) || sampler_exists_1(self));
         /* Sampler.theTotalIsTheSum: rule "the total is the sum" */
@@ -116,6 +141,7 @@ sampler_status_t sampler_init(sampler_t *self)
         self->limit = 800U;
         self->level = LEVEL_NORMAL;
         self->total = 0U;
+        self->peak = 0U;
         self->sampling = SAMPLER_SAMPLING_COLLECTING;
         if (!sampler_rules_hold(self)) {
             status = SAMPLER_RULE_BROKEN;
@@ -137,6 +163,7 @@ sampler_status_t sampler_init(sampler_t *self)
         && self->limit == \old(self->limit)
         && self->level == \old(self->level)
         && self->total == \old(self->total)
+        && self->peak == \old(self->peak)
         && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_sample(sampler_t *self, int32_t value)
 {
@@ -205,6 +232,7 @@ sampler_status_t sampler_sample(sampler_t *self, int32_t value)
         && self->limit == \old(self->limit)
         && self->level == \old(self->level)
         && self->total == \old(self->total)
+        && self->peak == \old(self->peak)
         && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_check(sampler_t *self)
 {
@@ -217,10 +245,12 @@ sampler_status_t sampler_check(sampler_t *self)
         if ((self->sampling == SAMPLER_SAMPLING_FULL) && (sampler_exists_1(self))) {
             /* Sampler.Sampling[Full->Alarmed on check] */
             next.level = LEVEL_ALARM;
+            next.peak = (uint16_t)sampler_readings_largest(self);
             next.sampling = SAMPLER_SAMPLING_ALARMED;
             status = SAMPLER_OK;
         } else if ((self->sampling == SAMPLER_SAMPLING_FULL) && (sampler_for_each_2(self))) {
             /* Sampler.Sampling[Full->Full on check] */
+            next.peak = (uint16_t)sampler_readings_largest(self);
             next.sampling = SAMPLER_SAMPLING_FULL;
             status = SAMPLER_OK;
         } else if (self->sampling == SAMPLER_SAMPLING_FULL) {
@@ -254,6 +284,7 @@ sampler_status_t sampler_check(sampler_t *self)
         && self->limit == \old(self->limit)
         && self->level == \old(self->level)
         && self->total == \old(self->total)
+        && self->peak == \old(self->peak)
         && self->sampling == \old(self->sampling)); */
 sampler_status_t sampler_reset(sampler_t *self)
 {
@@ -266,6 +297,7 @@ sampler_status_t sampler_reset(sampler_t *self)
         if ((self->sampling == SAMPLER_SAMPLING_FULL)) {
             /* Sampler.Sampling[Full->Collecting on reset] */
             next.total = 0U;
+            next.peak = 0U;
             next.sampling = SAMPLER_SAMPLING_COLLECTING;
             status = SAMPLER_OK;
             next.readings_count = 0U;
@@ -273,6 +305,7 @@ sampler_status_t sampler_reset(sampler_t *self)
             /* Sampler.Sampling[Alarmed->Collecting on reset] */
             next.total = 0U;
             next.level = LEVEL_NORMAL;
+            next.peak = 0U;
             next.sampling = SAMPLER_SAMPLING_COLLECTING;
             status = SAMPLER_OK;
             next.readings_count = 0U;

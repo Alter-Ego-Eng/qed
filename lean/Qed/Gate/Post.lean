@@ -91,6 +91,8 @@ def wp (t : Transition) : Expr → Option Expr
   | .DerivedRef _ => none
   | .Count a => wpCount t a
   | .Sum a => wpSum t a
+  -- Followed only when the transition leaves the list alone.
+  | .Extreme a w k => if updated t a then none else some (.Extreme a w k)
   | .Unary op e => (wp t e).map (.Unary op)
   | .Binary op l r =>
     match wp t l, wp t r with
@@ -200,6 +202,16 @@ theorem wp_sound (ρ : Env) (t : Transition) :
         simp [sumVals] at hw
         simp [eval, ← hw]
       next => cases h
+    next hu =>
+      cases h
+      simp only [hu, Bool.false_eq_true, ↓reduceIte] at hw
+      simpa only [eval] using hw
+  | Extreme a w k =>
+    intro q h v hw
+    simp only [wp] at h
+    simp only [eval, after, afterList] at hw
+    split at h
+    next => cases h
     next hu =>
       cases h
       simp only [hu, Bool.false_eq_true, ↓reduceIte] at hw
@@ -471,7 +483,7 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
       exact lval_add (ihl x hx) (lval_neg (ihr y hy))
     | Mul | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp only [lin]; exact atom_sound h
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
-  | DerivedRef _ | Count _ | Sum _ =>
+  | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
   | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
@@ -534,7 +546,7 @@ theorem ivOk_sound {op : BinaryOp} {i : Iv} {x y : Int} {b : Bool} (hok : ivOk o
 
 /-- Expressions whose value, when they have one, is an integer. -/
 def isInt : Expr → Bool
-  | .IntLit _ | .Count _ | .Sum _ | .Length _ => true
+  | .IntLit _ | .Count _ | .Sum _ | .Extreme _ _ _ | .Length _ => true
   | .Unary .Neg _ => true
   | .Binary .Add _ _ | .Binary .Sub _ _ | .Binary .Mul _ _ => true
   | _ => false
@@ -570,6 +582,10 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     obtain ⟨xs, _, rfl⟩ := h
     exact ⟨_, rfl⟩
   | Sum a =>
+    simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨_, _, w, _, rfl⟩ := h
+    exact ⟨w, rfl⟩
+  | Extreme a _ _ =>
     simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨_, _, w, _, rfl⟩ := h
     exact ⟨w, rfl⟩
@@ -798,7 +814,7 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
     | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne =>
       simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | BoolLit _ | IntLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _
-  | Before _ | DerivedRef _ | Count _ | Sum _ =>
+  | Before _ | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
   | Choice _ _ _ _ _ _ =>

@@ -16,7 +16,8 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         | Expr::Before { .. }
         | Expr::DerivedRef { .. }
         | Expr::Count { .. }
-        | Expr::Sum { .. } => Vec::new(),
+        | Expr::Sum { .. }
+        | Expr::Extreme { .. } => Vec::new(),
         Expr::Unary { operand, .. } => vec![operand],
         Expr::Length { text } => vec![text],
         Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
@@ -50,6 +51,7 @@ pub fn lists(e: &Expr) -> Vec<&str> {
 fn collect_lists<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
     if let Expr::Count { list }
     | Expr::Sum { list }
+    | Expr::Extreme { list, .. }
     | Expr::Exists { list, .. }
     | Expr::ForAll { list, .. } = e
     {
@@ -87,7 +89,7 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
             })
         }
         Expr::AttrRef { attr: a } | Expr::Before { attr: a } => Some(attr(a)?.r#type.clone()),
-        Expr::Sum { list } => Some(attr(list)?.r#type.clone()),
+        Expr::Sum { list } | Expr::Extreme { list, .. } => Some(attr(list)?.r#type.clone()),
         Expr::ParamRef { .. } => None,
         Expr::DerivedRef { derived } => {
             let d = model

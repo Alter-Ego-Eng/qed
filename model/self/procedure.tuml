@@ -15,9 +15,10 @@ Model Procedure, version 1.
 An Operator is one of: Not, Neg, Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
 > The operators of values: the model's own, by the same names.
 
-A Fold is one of: Any, Every, Sum.
+A Fold is one of: Any, Every, Sum, Largest, Smallest.
 > What a loop over a list computes: whether some element meets the
-> condition, whether every one does, or the sum of the elements.
+> condition, whether every one does, the sum of the elements, or the
+> largest or smallest of them.
 
 A Procedures has:
 > The procedures of one model for one target.
@@ -213,3 +214,13 @@ A Loop is a kind of Value and has:
   - captured: list of text
     > The arguments of the event, then the elements of enclosing loops,
     > that the condition reads: the function's parameters, in order.
+  - start: optional integer
+    > For `Largest` and `Smallest`: the value of an empty list.
+
+A Pick is a kind of Value and has:
+> The largest or smallest element of a list attribute of integers, or
+> `empty` when it is empty.
+  - list: identifier
+  - largest: boolean
+    > The largest; otherwise the smallest.
+  - empty: integer

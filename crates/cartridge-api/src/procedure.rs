@@ -154,6 +154,15 @@ pub fn lower(e: &Expr) -> Value {
         },
         Expr::Count { list } => Value::Count { list: list.clone() },
         Expr::Sum { list } => Value::Total { list: list.clone() },
+        Expr::Extreme {
+            list,
+            extremum,
+            empty,
+        } => Value::Pick {
+            list: list.clone(),
+            largest: *extremum == qed_model::ir::Extremum::Largest,
+            empty: *empty,
+        },
         Expr::Length { text } => Value::Length { text: b(text) },
         Expr::Contains { text, part } => Value::Contains {
             text: b(text),

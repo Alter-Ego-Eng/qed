@@ -401,6 +401,8 @@ pub enum Expr {
     Count(Name),
     /// `the sum of the LIST`.
     Sum(Name),
+    /// `the largest of the readings` (true) or `the smallest of …` (false).
+    Extreme(bool, Name),
     /// `the length of VALUE`.
     Length(Box<Expr>),
     /// `TEXT contains PART`.
@@ -2223,12 +2225,11 @@ impl<'t> Parser<'t> {
                 }
                 "the" => {
                     self.bump();
-                    for w in ["number", "sum", "length"] {
+                    const AGGREGATES: [&str; 5] = ["number", "sum", "largest", "smallest", "length"];
+                    for w in AGGREGATES {
                         self.probe(self.i, Expected::Word(w.into()));
                     }
-                    if self.is_word_at(1, "of")
-                        && (self.is_word("number") || self.is_word("sum") || self.is_word("length"))
-                    {
+                    if self.is_word_at(1, "of") && AGGREGATES.iter().any(|w| self.is_word(w)) {
                         let what = self.bump().clone();
                         self.bump();
                         if matches!(&what.tok, Tok::Word(w) if w == "length") {
@@ -2236,10 +2237,11 @@ impl<'t> Parser<'t> {
                         }
                         self.word("the")?;
                         let list = self.name("a list attribute name")?;
-                        return Ok(if matches!(&what.tok, Tok::Word(w) if w == "number") {
-                            Expr::Count(list)
-                        } else {
-                            Expr::Sum(list)
+                        return Ok(match &what.tok {
+                            Tok::Word(w) if w == "number" => Expr::Count(list),
+                            Tok::Word(w) if w == "largest" => Expr::Extreme(true, list),
+                            Tok::Word(w) if w == "smallest" => Expr::Extreme(false, list),
+                            _ => Expr::Sum(list),
                         });
                     }
                     let name = self.name("an attribute or parameter name")?;

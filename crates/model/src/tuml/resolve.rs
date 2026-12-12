@@ -1856,6 +1856,33 @@ impl Resolver {
             S::Sum(list) => Expr::Sum {
                 list: self.list_attr(scope, list)?.id.clone(),
             },
+            S::Extreme(largest, list) => {
+                let attr = self.list_attr(scope, list)?;
+                let integer = matches!(
+                    attr.r#type,
+                    crate::ir::TypeRef::PrimTypeRef {
+                        prim: crate::ir::PrimType::Int
+                    }
+                );
+                let (Some(r), true) = (&attr.range, integer) else {
+                    return Err(Error::at(
+                        list.pos,
+                        format!(
+                            "the {} of a list needs integers with a range (\"list of at most 8 integer from 0 to 100\"): an empty list then has the lowest value of the range as its largest, the highest as its smallest",
+                            if *largest { "largest" } else { "smallest" }
+                        ),
+                    ));
+                };
+                Expr::Extreme {
+                    list: attr.id.clone(),
+                    extremum: if *largest {
+                        crate::ir::Extremum::Largest
+                    } else {
+                        crate::ir::Extremum::Smallest
+                    },
+                    empty: if *largest { r.min } else { r.max },
+                }
+            }
             S::Length(text) => Expr::Length {
                 text: Box::new(self.expr(scope, text)?),
             },

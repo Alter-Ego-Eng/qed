@@ -432,6 +432,16 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::Count { list } => format!("self.{}{at}->size()", last_segment(list)),
         Expr::Sum { list } => format!("self.{}{at}->sum()", last_segment(list)),
+        // OCL's max() and min() are undefined on an empty collection; qed's
+        // value then (`empty`) comes back from the list's range on import.
+        Expr::Extreme { list, extremum, .. } => format!(
+            "self.{}{at}->{}()",
+            last_segment(list),
+            match extremum {
+                qed_model::ir::Extremum::Largest => "max",
+                qed_model::ir::Extremum::Smallest => "min",
+            }
+        ),
         Expr::Length { text } => format!("{}.size()", atom(text, pre)?),
         Expr::Contains { text, part } => {
             format!("({}.indexOf({}) > 0)", atom(text, pre)?, expr(part, pre)?)

@@ -276,6 +276,38 @@ impl CodeKind {
     }
 }
 
+/// Which end of a list of integers an `Extreme` reads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Extremum {
+    Largest,
+    Smallest,
+}
+
+impl Extremum {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Largest,
+        Self::Smallest,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Largest => "Largest",
+            Self::Smallest => "Smallest",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Largest => "",
+            Self::Smallest => "",
+        }
+    }
+}
+
 /// A whole model: one package of enumerations, classes and associations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -571,6 +603,15 @@ pub enum Expr {
     /// before the gate and the generators read the model.
     DerivedRef {
         derived: Id,
+    },
+    /// `the largest of the readings`, `the smallest of the readings`: the
+    /// largest or smallest element of a list of integers. An empty list has the
+    /// value of `empty`, which qed fills in from the elements' range: its lowest
+    /// value for the largest, its highest for the smallest (never written).
+    Extreme {
+        list: Id,
+        extremum: Extremum,
+        empty: i64,
     },
 }
 
