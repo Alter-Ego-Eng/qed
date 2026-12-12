@@ -152,10 +152,79 @@ With an LLM, qed is the medium the agent works through:
   about one round (below);
 - a hook stops it from editing generated files, or models as plain text.
 
-`qed change` runs that loop with any LLM (Claude, or any command that reads
-the request as JSON). An MCP server, a Claude Code plugin, a Gemini CLI
-extension and `AGENTS.md` make the same tools available to coding agents
-([Coding agents](docs/guide/agents.md)).
+## qed as a harness
+
+qed can drive the LLM itself, or sit under an agent you already use.
+
+```mermaid
+flowchart LR
+  Q["Request in<br/>plain words"] --> S["Source: any LLM<br/>(Claude, or a command<br/>reading JSON)"]
+  S -->|"patch"| F["Unique corrections<br/>(misspelt names)"]
+  F --> GR{"Grammar"}
+  GR -->|"every problem,<br/>one line each"| S
+  GR --> GT{"Lean gate, and the<br/>profiles' gates<br/>and generators"}
+  GT -->|"every problem,<br/>rule, line, fix"| S
+  GT -->|"passes"| W["Model rewritten,<br/>review page,<br/>transcript"]
+```
+
+- **`qed change`** is the harness loop: a source proposes a whole patch; qed
+  applies the corrections that have only one plausible answer, then the
+  grammar, the gate and, with `--profile`, the lowering and every
+  generator check it; all problems go back at once; it stops after a
+  set number of rounds with the model unchanged. The model is written only
+  by a patch that passes. Each round is in the transcript: outcome, rules
+  broken, tokens.
+- **Under a coding agent**, the MCP server (`qed mcp`) gives the agent the
+  same steps as tools (`context`, `grammar`, `check`, `apply`, `review`,
+  `generate`, `conform`, `lift`, `complete`), and the hook (`qed guard`)
+  refuses edits of generated files and plain-text edits of models. The
+  Claude Code plugin, the Gemini CLI extension and `AGENTS.md` install both
+  ([Coding agents](docs/guide/agents.md)).
+- **In CI**, recorded sessions replay through the same loop, byte for
+  byte, without calling an LLM ([change loop](docs/guide/change-loop.md)).
+
+## Seeing and working with the model
+
+Diagrams are projections of the model, generated, never drawn by hand, so
+they cannot drift from it. This is the order's state machine as `qed
+render` draws it from the shop model above:
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "Draft" as S_Draft
+  state "Placed" as S_Placed
+  state "Paid" as S_Paid
+  state "Delivered" as S_Delivered
+  state "Cancelled" as S_Cancelled
+  [*] --> S_Draft
+  S_Draft --> S_Placed : place if the item count is greater than 0
+  S_Placed --> S_Paid : pay with amount (decimal) if the amount is equal to the total, then set the paid amount to the amount
+  S_Paid --> S_Delivered : deliver
+  S_Draft --> S_Cancelled : cancel
+  S_Placed --> S_Cancelled : cancel
+  S_Delivered --> [*]
+  S_Cancelled --> [*]
+```
+
+- **Documentation page** (`qed render`): every class, rule and state
+  machine as sentences and class and state diagrams.
+- **Review page** (`qed diff`): a change as sentences, then merged diagrams
+  with what was added and removed, the *hazards* a reviewer must check
+  (safety, data, interface, behaviour, resources: a condition made weaker,
+  a state removed, a range narrowed, drawn on a number line) and the
+  generated files it touches ([example](docs/guide/review-example.md)). On every pull request
+  that changes a model, a workflow posts it as a comment, rendered by
+  GitHub; in a terminal it is drawn as coloured boxes.
+- **In the editor**: VS Code shows the page or the review next to the text
+  and, through the language server, completes exactly what the grammar
+  allows, offers quick fixes and runs the gate on save. Any editor with an
+  LSP client works (Neovim, Helix).
+- **Back to the model**: `qed trace` maps a compiler, clippy, cppcheck or
+  Verilator finding in generated code to the model line it comes from.
+
+Editing stays textual: diagrams are read, not edited
+([Diagrams and review](docs/guide/review.md), [Editors](docs/guide/editors.md)).
 
 ## People and agents on one codebase
 
@@ -244,6 +313,20 @@ Details and raw results: [benchmarks at a glance](docs/benchmarks/summary.md).
 The translation and VerilogEval rows show what qed covers today, which is
 still a small part of real code. All results are published as measured,
 with the development/held-out split stated.
+
+## Standards and limits
+
+- **Standards.** The language's semantics are designed as a subset of OMG
+  fUML/Alf; rules and queries export to OCL and import from it (`qed
+  export --ocl`, `qed import --ocl`); the IR has a published JSON Schema;
+  the embedded C follows MISRA C:2012 (checked by cppcheck) and carries
+  ACSL contracts proved by Frama-C.
+- **Limits today.** The behaviour language is bounded on purpose
+  (comparisons, arithmetic, `set`, lists, calls to declared operations):
+  algorithms over text and collections stay hand-written, behind declared
+  operations whose contracts the gate checks. Generated services are Rust only. Translation reads one state
+  machine per file, and most real files only partly. No LLM benchmark
+  against other approaches has been run yet. qed is pre-alpha.
 
 ## Why qed
 

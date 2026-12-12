@@ -104,6 +104,37 @@ generates qed's own Rust and Lean types from them. CI checks that the
 output reproduces itself byte for byte
 ([self-hosting](guide/self-hosting.md)).
 
+## Seeing the model
+
+The model is text; everything graphical is generated from it.
+
+| View | Command or place | Shows |
+| --- | --- | --- |
+| Documentation page | `qed render`, VS Code *Show the model as a document* | every element as sentences, class and state diagrams (Mermaid) |
+| Review page | `qed diff`, VS Code *Review the change*, a comment on each pull request that changes a model | the change as sentences, hazards, merged before/after diagrams, generated files affected |
+| Terminal | `qed diff --format term` | the same change as coloured boxes |
+| Editor | `qed lsp` (VS Code, Neovim, Helix) | errors as you type, the gate on save, completion from the grammar, quick fixes, hover, outline |
+| Generated code to model | `qed trace` | the model line behind a compiler, MISRA or Verilator finding |
+
+Diagrams are read-only projections: a change is always a patch, so it is
+checked by the gate and has a review page ([Diagrams and
+review](guide/review.md)).
+
+## qed as a harness
+
+`qed change` is a complete loop around an LLM: it sends the request and the
+model, applies the corrections that have only one plausible answer, checks
+the patch with the grammar, the gate and (with `--profile`) the lowering
+and every generator, and sends every problem back at once until a patch
+passes or the rounds run out. The model is written only by a patch that
+passes; the transcript records every round. Any LLM can be the source
+through a command that reads the request as JSON
+([The change loop](guide/change-loop.md)).
+
+Under a coding agent, the same steps are MCP tools (`qed mcp`), and the
+`qed guard` hook keeps the agent out of generated files
+([Coding agents](guide/agents.md)).
+
 ## With or without AI
 
 | Step | By hand | With an LLM |

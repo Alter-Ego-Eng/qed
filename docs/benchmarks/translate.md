@@ -1,6 +1,6 @@
 # Translation of open-source state-machine code
 
-First round 2026-12-11 (roadmap step 20e). The question: how much
+First round 2026-12-11, second round 2026-12-12 (roadmap step 20e). The question: how much
 hand-written code that keeps a state machine can `qed translate` lift into
 a model that passes the gate? Raw results: `results/translate-dev.json`
 and `results/translate-test.json`. To rerun:
@@ -43,6 +43,38 @@ Actions: the `translate-bench` workflow (see Sandbox below).
 
 ## Results
 
+Second round (2026-12-12, rules frozen after tuning on the development
+split; `translate-bench` workflow on `df2d061`):
+
+| Split | Files | Accepted | Unrunnable | Lifted, refused by the gate | Refused by the lifter |
+| --- | --- | --- | --- | --- | --- |
+| Development, C | 32 | 0 | 0 | 0 | 31 (1 not fetched) |
+| Development, Python | 60 | 1 | 0 | 0 | 59 |
+| Held-out, C | 111 | 0 | 0 | 0 | 111 |
+| Held-out, Python | 154 | 3 | 7 | 1 (`R.EffectRange`) | 143 |
+
+On the held-out split, 10 Python files lift and pass the gate (6.5%),
+against 1 in the first round. The 3 accepted files agree with their model
+in the source, the generated C and the generated Rust on 301 to 312
+derived tests each. The 7 unrunnable files import modules the sandbox does
+not have, mostly sibling modules of their repository (the benchmark
+fetches one file). The lifted models are small views: 1 to 4 states, 1 to
+12 transitions, because the events the lifter cannot read yet are set
+aside and the states only they reach stay outside the model.
+
+| Held-out file | States | Transitions | Events | Outcome |
+| --- | --- | --- | --- | --- |
+| datawhalechina/hello-robot | 3 | 4 | 4 | accepted |
+| sweetchild222/vanilla-algorithm | 4 | 12 | 3 | accepted |
+| rullerzhou-afk/memoria-chat | 1 | 1 | 1 | accepted |
+| sombra-studio/pudu-ui | 4 | 12 | 3 | unrunnable |
+| Chrislai502/the_amazing_connections | 2 | 2 | 1 | unrunnable |
+| fativilla/Mascota | 2 | 2 | 1 | unrunnable |
+| ChanglinY/naiwa, MasWag/FalCAuN, cuneytozseker/TinyProgrammer, ksred/soupawhisper | 1 | 1 | 1 to 3 | unrunnable |
+| ITSC-Group/autosca-tool | 1 | 1 | 1 | gate: `R.EffectRange` |
+
+First round:
+
 | Split | Files | Passes the gate | Lifted, refused by the gate | Refused by the lifter |
 | --- | --- | --- | --- | --- |
 | Development, C | 32 | 0 | 0 | 31 (1 not fetched) |
@@ -64,7 +96,7 @@ refused when measured locally.
 Before tuning, the lifter refused all 126 development files of the first
 corpus (before duplicates were removed).
 
-Reasons for refusal on the held-out split:
+Reasons for refusal on the held-out split (first round):
 
 | Reason | C | Python |
 | --- | --- | --- |
@@ -80,7 +112,7 @@ Reasons for refusal on the held-out split:
 | Other | 38 | 14 |
 | Text, `None`, floating point, unnamed state | 2 | 6 |
 
-The six Python files that lift:
+The six Python files that lifted in the first round:
 
 | Repository | States | Transitions | Events | Attributes | Gate |
 | --- | --- | --- | --- | --- | --- |

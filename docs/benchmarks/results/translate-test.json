@@ -7,7 +7,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "src/linux_dev/drivers/nvme/host/multipath.c",
-      "reason": "nvme_mpath_unfreeze: an assignment to struct: only fields of the object (subsys->\u2026) are lifted",
+      "reason": "nvme_mpath_unfreeze: an assignment to struct: only fields of the object (subsys->\u2026) are lifted (also set aside: nvme_mpath_wait_freeze: an assignment to struct: only fields of the object (subsys->\u2026) are lifted (line 27); nvme_mpath_start_freeze: an assignment to struct: only fields of the object (subsys->\u2026) are lifted (line 37); nvme_mpath_unfreeze is not a switch on the state: only that idiom is lifted yet (line 584); nvme_mpath_wait_freeze is not a switch on the state: only that idiom is lifted yet (line 587); nvme_mpath_start_freeze is not a switch on the state: only that idiom is lifted yet (line 590))",
       "repository": "ASTERISC-Release/HitchHiker",
       "split": "test"
     },
@@ -147,7 +147,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "liteos_to_baiducloud/liteos_baiducloud_\u667a\u6167\u6d88\u9632\u793a\u8303\u5e94\u7528/lwip/core/src/netif/ppp/ppp.c",
-      "reason": "pppFreeCurrentInputPacket: an assignment to pbuf_free: only fields of the object (pcrx->\u2026) are lifted",
+      "reason": "pppFreeCurrentInputPacket: an assignment to pbuf_free: only fields of the object (pcrx->\u2026) are lifted (also set aside: pppDrop: an assignment to PPPDEBUG: only fields of the object (pcrx->\u2026) are lifted (line 1749); pppInProc: an assignment to struct: only fields of the object (pcrx->\u2026) are lifted (line 1783))",
       "repository": "LiteOS/LiteOS_Connect_to_3rd_Cloud",
       "split": "test"
     },
@@ -287,7 +287,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "src/charstr_recompose.c",
-      "reason": "recomposer_feed: a call to charstr_unicode_canonical_combining_class: calls are left outside the model (ports) and not lifted yet",
+      "reason": "recomposer_feed: a call to charstr_unicode_canonical_combining_class: calls are left outside the model (ports) and not lifted yet (also set aside: recomposer_terminate: an assignment to errno: only fields of the object (recomposer->\u2026) are lifted (line 103); recomposer_read: an assignment to errno: only fields of the object (recomposer->\u2026) are lifted (line 119); init_recomposer is not a switch on the state: only that idiom is lifted yet (line 39))",
       "repository": "WithSecureOpenSource/fsdyn",
       "split": "test"
     },
@@ -367,7 +367,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "pri.c",
-      "reason": "pri_old_message: an assignment to char: only fields of the object (ctrl->\u2026) are lifted",
+      "reason": "pri_old_message: an assignment to char: only fields of the object (ctrl->\u2026) are lifted (also set aside: pri_message: a parameter that is not a plain value (line 1641); pri_error: a parameter that is not a plain value (line 1699); pri_set_overlapdial: expected `;` (line 1716); pri_set_chan_mapping_logical: expected `;` (line 1723); pri_set_inbanddisconnect: the parameter enable has the type unsigned int, which is not lifted (line 1727); pri_fd returns int: only event functions returning bool (taken or not) or void are lifted (line 1734))",
       "repository": "asterisk/libpri",
       "split": "test"
     },
@@ -407,7 +407,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "linux-xlnx-xilinx-v2022.1/drivers/char/ipmi/ipmi_kcs_sm.c",
-      "reason": "read_status: expected `;`",
+      "reason": "read_status: expected `;` (also set aside: read_data: expected `;` (line 150); write_cmd: a statement that is not an assignment to a field of the object, `if`, `switch`, `return` or `break` (line 155); write_data: a statement that is not an assignment to a field of the object, `if`, `switch`, `return` or `break` (line 160); write_next_byte: an assignment to write_data: only fields of the object (kcs->\u2026) are lifted (line 182); start_error_recovery: a statement that is not an assignment to a field of the object (line 189); read_next_byte: an assignment to read_data: only fields of the object (kcs->\u2026) are lifted (line 205); check_ibf: a call to GET_STATUS_IBF: calls are left outside the model (ports) and not lifted yet (line 217); check_obf: a call to GET_STATUS_OBF: calls are left outside the model (ports) and not lifted yet (line 233); clear_obf: a call to GET_STATUS_OBF: calls are left outside the model (ports) and not lifted yet (line 248); restart_kcs_transaction: an assignment to write_cmd: only fields of the object (kcs->\u2026) are lifted (line 260); start_kcs_transaction: an assignment to unsigned: only fields of the object (kcs->\u2026) are lifted (line 266); get_kcs_result: an assignment to memcpy: only fields of the object (kcs->\u2026) are lifted (line 304); kcs_event: an assignment to unsigned: only fields of the object (kcs->\u2026) are lifted (line 332); kcs_detect: a call to read_status: calls are left outside the model (ports) and not lifted yet (line 518); init_kcs_data returns unsigned int: only event functions returning bool (taken or not) or void are lifted (line 125); kcs_cleanup is not a switch on the state: only that idiom is lifted yet (line 524))",
       "repository": "bxinquan/zynqmp_cam_isp_demo_linux",
       "split": "test"
     },
@@ -437,7 +437,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "kernel/linux-4.14.36/fs/userfaultfd.c",
-      "reason": "userfaultfd_ctx_get: a call to atomic_inc_not_zero: calls are left outside the model (ports) and not lifted yet",
+      "reason": "userfaultfd_ctx_get: a call to atomic_inc_not_zero: calls are left outside the model (ports) and not lifted yet (also set aside: userfaultfd_ctx_put: a call to atomic_dec_and_test: calls are left outside the model (ports) and not lifted yet (line 155); userfaultfd_huge_must_wait: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 222); userfaultfd_must_wait: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 268); userfaultfd_event_wait_completion: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 573); userfaultfd_event_complete: an assignment to ewq: only fields of the object (ctx->\u2026) are lifted (line 647); has_unmap_ctx: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 788); resolve_userfault_fork: an assignment to int: only fields of the object (ctx->\u2026) are lifted (line 987); userfaultfd_ctx_read: an assignment to ssize_t: only fields of the object (ctx->\u2026) are lifted (line 1012); __wake_userfault: an assignment to spin_lock: only fields of the object (ctx->\u2026) are lifted (line 1207); wake_userfault: an assignment to unsigned: only fields of the object (ctx->\u2026) are lifted (line 1220); userfaultfd_register: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 1277); userfaultfd_unregister: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 1473); userfaultfd_wake: an assignment to int: only fields of the object (ctx->\u2026) are lifted (line 1624); userfaultfd_copy: an assignment to __s64: only fields of the object (ctx->\u2026) are lifted (line 1656); userfaultfd_zeropage: an assignment to __s64: only fields of the object (ctx->\u2026) are lifted (line 1708); userfaultfd_api: an assignment to struct: only fields of the object (ctx->\u2026) are lifted (line 1768); userfaultfd_huge_must_wait: the parameter vma is a pointer: not lifted yet (line 246))",
       "repository": "claudioscordino/rpi3-xenomai",
       "split": "test"
     },
@@ -507,7 +507,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "lkl/drivers/mmc/host/jz4740_mmc.c",
-      "reason": "jz4740_mmc_write_irq_mask: a call to writel: calls are left outside the model (ports) and not lifted yet",
+      "reason": "jz4740_mmc_write_irq_mask: a call to writel: calls are left outside the model (ports) and not lifted yet (also set aside: jz4740_mmc_write_irq_reg: an assignment to writel: only fields of the object (host->\u2026) are lifted (line 199); jz4740_mmc_read_irq_reg: a call to readl: calls are left outside the model (ports) and not lifted yet (line 207); jz4740_mmc_release_dma_channels: an assignment to dma_release_channel: only fields of the object (host->\u2026) are lifted (line 220); jz4740_mmc_acquire_dma_channels: a call to dma_request_chan: calls are left outside the model (ports) and not lifted yet (line 226))",
       "repository": "file-citas/via",
       "split": "test"
     },
@@ -547,7 +547,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "linux/linux-4.9.319/drivers/media/platform/marvell-ccic/mcam-core.c",
-      "reason": "mcam_reg_write: an assignment to iowrite32: only fields of the object (cam->\u2026) are lifted",
+      "reason": "mcam_reg_write: an assignment to iowrite32: only fields of the object (cam->\u2026) are lifted (also set aside: mcam_reg_read: a call to ioread32: calls are left outside the model (ports) and not lifted yet (line 209); mcam_reg_write_mask: an assignment to unsigned: only fields of the object (cam->\u2026) are lifted (line 216); mcam_reg_clear_bit: an assignment to mcam_reg_write_mask: only fields of the object (cam->\u2026) are lifted (line 225); mcam_reg_set_bit: an assignment to mcam_reg_write_mask: only fields of the object (cam->\u2026) are lifted (line 231); mcam_setup_vb2: an assignment to struct: only fields of the object (cam->\u2026) are lifted (line 1262); mcam_frame_complete: an assignment to set_bit: only fields of the object (cam->\u2026) are lifted (line 1668); mccic_irq: an assignment to unsigned: only fields of the object (cam->\u2026) are lifted (line 1691); mccic_register: an assignment to struct: only fields of the object (cam->\u2026) are lifted (line 1749); mccic_shutdown: a call to list_empty: calls are left outside the model (ports) and not lifted yet (line 1854); mccic_suspend: an assignment to mutex_lock: only fields of the object (cam->\u2026) are lifted (line 1872); mccic_resume: an assignment to int: only fields of the object (cam->\u2026) are lifted (line 1885))",
       "repository": "fuscoyu/learning_os",
       "split": "test"
     },
@@ -622,12 +622,12 @@
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "other",
       "commit": "e349a627cdfacf4a7fce8255bcb37e57a3d528fd",
       "language": "c",
       "outcome": "refused",
       "path": "linux-7.2.9/sound/soc/qcom/qdsp6/q6apm-dai.c",
-      "reason": "notify_on_drain: the word \"on\" is reserved in models; rename it in the source",
+      "reason": "no event function: no function other than the starting one takes a struct q6apm_dai_rtd * first and switches on its state",
       "repository": "jtcriswell/csc256-mp2",
       "split": "test"
     },
@@ -917,7 +917,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "qemu5/hw/block/tc58128.c",
-      "reason": "init_dev: an assignment to int: only fields of the object (dev->\u2026) are lifted",
+      "reason": "init_dev: an assignment to int: only fields of the object (dev->\u2026) are lifted (also set aside: handle_command: expected a name (line 89); handle_address: expected a name (line 121); handle_read: the operator `%` has no counterpart in models yet (line 150))",
       "repository": "sefcom/ghqemu5",
       "split": "test"
     },
@@ -987,7 +987,7 @@
       "language": "c",
       "outcome": "refused",
       "path": "linux-3.4.6/drivers/usb/gadget/f_fs.c",
-      "reason": "__ffs_ep0_queue_wait: an assignment to struct: only fields of the object (ffs->\u2026) are lifted",
+      "reason": "__ffs_ep0_queue_wait: an assignment to struct: only fields of the object (ffs->\u2026) are lifted (also set aside: __ffs_ep0_stall: expected `)` (line 389); __ffs_ep0_read_events: an assignment to struct: only fields of the object (ffs->\u2026) are lifted (line 548); ffs_data_get: an assignment to ENTER: only fields of the object (ffs->\u2026) are lifted (line 1237); ffs_data_opened: an assignment to ENTER: only fields of the object (ffs->\u2026) are lifted (line 1244); ffs_data_put: an assignment to ENTER: only fields of the object (ffs->\u2026) are lifted (line 1252); ffs_data_closed: an assignment to ENTER: only fields of the object (ffs->\u2026) are lifted (line 1265); __ffs_data_got_descs: an assignment to unsigned: only fields of the object (ffs->\u2026) are lifted (line 1761); __ffs_data_got_strings: an assignment to u32: only fields of the object (ffs->\u2026) are lifted (line 1823); __ffs_event_add: an assignment to enum: only fields of the object (ffs->\u2026) are lifted (line 1955); ffs_event_add: an assignment to unsigned: only fields of the object (ffs->\u2026) are lifted (line 2012))",
       "repository": "stanxii/wr1004sjl",
       "split": "test"
     },
@@ -1112,12 +1112,12 @@
       "split": "test"
     },
     {
-      "category": "call",
+      "category": "collections, indexing, attributes",
       "commit": "a46ee8ac33be0bafd41ea9c9d5cd4ebc0d91c0e4",
       "language": "python",
       "outcome": "refused",
       "path": "trader/trading/strategy.py",
-      "reason": "install: a call to context.params.update: not lifted yet",
+      "reason": "install: an attribute of a value: not lifted yet (also set aside: precompute: an expression that is not read (line 258); on_bar: a call to self.on_prices: not lifted yet (line 279); precompute_panel: an expression that is not read (line 308); enable: a return value other than true or false (or nothing, in a void function) (line 199); disable: a return value other than true or false (or nothing, in a void function) (line 203); the parameter prices of on_prices is annotated pd.DataFrame: only int and bool are lifted yet (line 205); the parameter panel of on_panel is annotated pd.DataFrame: only int and bool are lifted yet (line 310); the parameter error of on_error is annotated Exception: only int and bool are lifted yet (line 333))",
       "repository": "9600dev/mmr",
       "split": "test"
     },
@@ -1127,7 +1127,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/network/secure_channel.py",
-      "reason": "set_send_callback: self.send_packet_callback is outside the model (line 74: set to a value that is not a constant): an event that uses it is not lifted yet",
+      "reason": "set_send_callback: self.send_packet_callback is outside the model (line 74: set to a value that is not a constant): an event that uses it is not lifted yet (also set aside: initiate_handshake: text: not lifted yet (line 84); handle_handshake_request: text: not lifted yet (line 98); handle_handshake_response: text: not lifted yet (line 134); encrypt_payload: the local variable nonce: not lifted yet (set a field of self instead) (line 186); decrypt_payload: a call to len: not lifted yet (line 192); start_client_handshake: an expression whose value is not used: not lifted yet (line 202); feed_data: a call to len: not lifted yet (line 211); encrypt_and_send: the local variable nonce: not lifted yet (set a field of self instead) (line 332); close: text: not lifted yet (line 353))",
       "repository": "ARS4EVER/QSP",
       "split": "test"
     },
@@ -1147,17 +1147,17 @@
       "language": "python",
       "outcome": "refused",
       "path": "Python/Print in Order.py",
-      "reason": "first: `with` in a method: not lifted yet",
+      "reason": "first: `with` in a method: not lifted yet (also set aside: second: `with` in a method: not lifted yet (line 27); third: `with` in a method: not lifted yet (line 35))",
       "repository": "AndriiSonsiadlo/LeetCode-Solutions",
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "loop or other statement",
       "commit": "54e2fbb95e94c23935acdebff3e3bbafa581932f",
       "language": "python",
       "outcome": "refused",
       "path": "Section9_Localization_with_known_Map/bumperbot_ws/src/bumperbot_utils/bumperbot_utils/safety_stop.py",
-      "reason": "is_first_msg: the word \"is\" is reserved in models; rename it in the source",
+      "reason": "laser_callback: `for` in a method: not lifted yet",
       "repository": "AntoBrandi/Self-Driving-and-ROS-2-Learn-by-Doing-Map-Localization",
       "split": "test"
     },
@@ -1167,7 +1167,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "anyasfriend/components/vad/silero.py",
-      "reason": "update: an attribute of a value: not lifted yet",
+      "reason": "update: an attribute of a value: not lifted yet (also set aside: reset_buffers: an attribute of a value: not lifted yet (line 109); get_smoothed_values: an attribute of a value: not lifted yet (line 114); process: the local variable int_chunk_np: not lifted yet (set a field of self instead) (line 121); get_result: `yield` in a method: not lifted yet (line 181))",
       "repository": "AnyaCoder/AnyasFriend",
       "split": "test"
     },
@@ -1177,7 +1177,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "adam/batch_run_manager.py",
-      "reason": "get_batch_runs: self.batch_runs is outside the model (line 45: set from the parameter batch_runs of __init__): an event that uses it is not lifted yet",
+      "reason": "get_batch_runs: self.batch_runs is outside the model (line 45: set from the parameter batch_runs of __init__): an event that uses it is not lifted yet (also set aside: get_latest_statuses: an attribute of a value: not lifted yet (line 79); run: a call to self._submit: not lifted yet (line 216))",
       "repository": "B612-Asteroid-Institute/adam_home",
       "split": "test"
     },
@@ -1197,36 +1197,45 @@
       "language": "python",
       "outcome": "refused",
       "path": "ttsreal.py",
-      "reason": "pause_talk: an attribute of a value: not lifted yet",
+      "reason": "pause_talk: an attribute of a value: not lifted yet (also set aside: put_msg_txt: an attribute of a value: not lifted yet (line 40); render: the local variable process_thread: not lifted yet (set a field of self instead) (line 43); process_tts: `while` in a method: not lifted yet (line 47); nothing in the code shows the type of the parameter msg of txt_to_audio: annotate it (int or bool) (line 56))",
       "repository": "Caxson/mere-fusion",
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "assumptions": 8,
+      "attributes": 7,
       "commit": "9d938d98607955aceb5947be0112746cfb875a9d",
+      "conformance": {
+        "source": "302 tests, 36304 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 1 0 0 0 0 0 0`, code `(nothing: the program stopped: ImportError: attempted relative import with no known parent package)`"
+      },
+      "events": 1,
       "language": "python",
-      "outcome": "refused",
+      "outcome": "unrunnable",
       "path": "src/behavior.py",
-      "reason": "_destroy_arrived_event: the word \"event\" is reserved in models; rename it in the source",
+      "reason": "steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 1 0 0 0 0 0 0`, code `(nothing: the program stopped: ImportError: attempted relative import with no known parent package)`",
       "repository": "ChanglinY/naiwa",
-      "split": "test"
+      "split": "test",
+      "states": 1,
+      "transitions": 1
     },
     {
       "assumptions": 3,
       "attributes": 3,
       "commit": "142a0fb5efdc95c94eaf952d33cfa2a35f468030",
-      "conformance": {},
+      "conformance": {
+        "C": "302 tests, 36305 steps, 2/2 transitions fired: agrees with the model on every step",
+        "Rust": "302 tests, 36305 steps, 2/2 transitions fired: agrees with the model on every step",
+        "source": "302 tests, 36305 steps, 2/2 transitions fired: differs from the model after `init`: model `- 0 0 3 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'metrics')`"
+      },
       "events": 1,
       "language": "python",
-      "outcome": "gate",
+      "outcome": "unrunnable",
       "path": "src/rsallms/stateflow.py",
+      "reason": "302 tests, 36305 steps, 2/2 transitions fired: differs from the model after `init`: model `- 0 0 3 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'metrics')`",
       "repository": "Chrislai502/the_amazing_connections",
-      "rules": [
-        "SM.Reachable"
-      ],
       "split": "test",
-      "states": 5,
-      "transitions": 5
+      "states": 2,
+      "transitions": 2
     },
     {
       "category": "no object in the idiom",
@@ -1254,7 +1263,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/ardrone-simulation-ros2-jazzy/ardrone_gazebo/scripts/virtual_battery.py",
-      "reason": "odom_callback: self.drone_x is outside the model (line 30: a floating-point number: not lifted yet): an event that uses it is not lifted yet",
+      "reason": "odom_callback: self.drone_x is outside the model (line 30: a floating-point number: not lifted yet): an event that uses it is not lifted yet (also set aside: get_distance_to_home: the local variable dx: not lifted yet (set a field of self instead) (line 65); calculate_dynamic_threshold: the local variable distance: not lifted yet (set a field of self instead) (line 71); start_exploration: an attribute of a value: not lifted yet (line 87); drain_callback: the local variable distance: not lifted yet (set a field of self instead) (line 101); execute_rth: a call to self.get_logger: not lifted yet (line 123); goal_response_callback: the local variable goal_handle: not lifted yet (set a field of self instead) (line 150); get_result_callback: the local variable result: not lifted yet (set a field of self instead) (line 160); finish_recharge: an attribute of a value: not lifted yet (line 179); takeoff_sequence: a call to self.get_logger: not lifted yet (line 195); resume_exploration: `try` in a method: not lifted yet (line 204))",
       "repository": "Cornel0706/ros2-summer-practice",
       "split": "test"
     },
@@ -1274,7 +1283,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "odoo/addons/bus/websocket.py",
-      "reason": "get_messages: `while` in a method: not lifted yet",
+      "reason": "get_messages: `while` in a method: not lifted yet (also set aside: the parameter reason of disconnect has a default value: not lifted yet (line 281); subscribe: a call to self.trigger_notification_dispatching: not lifted yet (line 311); trigger_notification_dispatching: the local variable readables: not lifted yet (set a field of self instead) (line 321))",
       "repository": "Dream209/tmp-lmerp-supply-chain-open-del",
       "split": "test"
     },
@@ -1284,7 +1293,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "core/circuit_breaker.py",
-      "reason": "is_call_permitted: an `async` method: not lifted yet",
+      "reason": "is_call_permitted: an `async` method: not lifted yet (also set aside: record_success: an `async` method: not lifted yet (line 80); record_failure: an `async` method: not lifted yet (line 88); reset: an `async` method: not lifted yet (line 104); get_state: an expression that is not read (line 113))",
       "repository": "E-Conners-Lab/MCP-DEMO-LAB",
       "split": "test"
     },
@@ -1304,7 +1313,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/client/connection.py",
-      "reason": "on_socket_state_change: the local variable states: not lifted yet (set a field of self instead)",
+      "reason": "on_socket_state_change: the local variable states: not lifted yet (set a field of self instead) (also set aside: setHostFromConfig: a call to Settings.get: not lifted yet (line 242); setPortFromConfig: a call to Settings.get: not lifted yet (line 245); do_connect: an attribute of a value: not lifted yet (line 250); extract_url_from_api_response: the local variable url: not lifted yet (set a field of self instead) (line 259); on_lobby_access_api_error: self.state is set outside __init__: every field must start there (line 263); handle_lobby_access_api_response: the local variable url: not lifted yet (set a field of self instead) (line 266); on_connecting: self.state is set outside __init__: every field must start there (line 272); on_connected: an attribute of a value: not lifted yet (line 276); socket_connected: an attribute of a value: not lifted yet (line 279); disconnect_: an attribute of a value: not lifted yet (line 282); processDataFromServer: text: not lifted yet (line 285); on_text_message_received: an attribute of a value: not lifted yet (line 314); write_to_server: an attribute of a value: not lifted yet (line 320); send: the local variable data: not lifted yet (set a field of self instead) (line 324); on_disconnect: text: not lifted yet (line 343))",
       "repository": "FAForever/client",
       "split": "test"
     },
@@ -1314,7 +1323,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "game.py",
-      "reason": "new_round: a call to Round: not lifted yet",
+      "reason": "new_round: a call to Round: not lifted yet (also set aside: put_players_queue: `for` in a method: not lifted yet (line 62); calculate_next_dealer: `for` in a method: not lifted yet (line 70); check_lifes: `for` in a method: not lifted yet (line 90); calculate_player_lifes: `for` in a method: not lifted yet (line 102); check_game_over: the local variable alive_count: not lifted yet (set a field of self instead) (line 123); next_player: a division or remainder: not lifted yet (line 152); next_state: text: not lifted yet (line 158))",
       "repository": "FontouraAbreu/multiplayer-card-game",
       "split": "test"
     },
@@ -1324,7 +1333,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "tiny_space/game.py",
-      "reason": "reset: the local variable horizontal_split: not lifted yet (set a field of self instead)",
+      "reason": "reset: the local variable horizontal_split: not lifted yet (set a field of self instead) (also set aside: process_key_input: a call to self.reset: not lifted yet (line 76); process_mouse_input: the local variable mouse_position: not lifted yet (set a field of self instead) (line 87); process_input: a call to self.process_key_input: not lifted yet (line 98); process_inputs: `for` in a method: not lifted yet (line 104); update: `for` in a method: not lifted yet (line 109); render: the local variable mouse_pos: not lifted yet (set a field of self instead) (line 114); main: an `async` method: not lifted yet (line 126))",
       "repository": "Hato1/Tiny-Space",
       "split": "test"
     },
@@ -1344,7 +1353,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "tools/vad_py.py",
-      "reason": "reset: self.silence_run is outside the model (line 136: an attribute of a value: not lifted yet): an event that uses it is not lifted yet",
+      "reason": "reset: self.silence_run is outside the model (line 136: an attribute of a value: not lifted yet): an event that uses it is not lifted yet (also set aside: process_frame: the local variable c: not lifted yet (set a field of self instead) (line 207))",
       "repository": "Hussaincodes01/SmolVoiceV1",
       "split": "test"
     },
@@ -1359,12 +1368,11 @@
       "path": "feature_extraction/state_machine.py",
       "repository": "ITSC-Group/autosca-tool",
       "rules": [
-        "R.EffectRange",
-        "SM.Reachable"
+        "R.EffectRange"
       ],
       "split": "test",
-      "states": 6,
-      "transitions": 6
+      "states": 1,
+      "transitions": 1
     },
     {
       "category": "loop or other statement",
@@ -1372,7 +1380,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "main.py",
-      "reason": "run: `while` in a method: not lifted yet",
+      "reason": "run: `while` in a method: not lifted yet (also set aside: run_state: the local variable state_actions: not lifted yet (set a field of self instead) (line 45); input_url: `while` in a method: not lifted yet (line 66); confirm_input: the local variable input_prompt: not lifted yet (set a field of self instead) (line 87); jump_to_prev_action: a call to self.confirm_input: not lifted yet (line 113); jump_to_next_action: an attribute of a value: not lifted yet (line 121); jump_to_specific_action: `try` in a method: not lifted yet (line 133); confirm_transform: the local variable user_input: not lifted yet (set a field of self instead) (line 197); back_to_abstract_or_repeat: the local variable user_input: not lifted yet (set a field of self instead) (line 208); get_original_transformations: an expression that is not read (line 215); the parameter ask_repeat of handle_transform has a default value: not lifted yet (line 223); get_modification_str: the local variable modification_list: not lifted yet (set a field of self instead) (line 305); transform_recipe: the local variable cur_vegan: not lifted yet (set a field of self instead) (line 330); a call to self.print_abstract: not lifted yet (line 367); print_abstract: an attribute of a value: not lifted yet (line 376); input_abstract: a call to self.help_abstract: not lifted yet (line 396); list_actions: an attribute of a value: not lifted yet (line 424); print_ingredients: an attribute of a value: not lifted yet (line 430); a call to self.print_action: not lifted yet (line 433); print_action: an attribute of a value: not lifted yet (line 440); input_action: a call to self.help_action: not lifted yet (line 465); handle_query: a call to self.help_query: not lifted yet (line 521); a call to self.print_finish: not lifted yet (line 583); input_finish: a call to self.help_finish: not lifted yet (line 608); restart: an expression that is not read (line 640); jump_to_first_action: it returns bool, and most event functions return not",
       "repository": "IphixLi/NLP_proj2_gr8",
       "split": "test"
     },
@@ -1387,12 +1395,12 @@
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "collections, indexing, attributes",
       "commit": "2b05a025480f7cbf0422b42ac39f0da39c6bbdf0",
       "language": "python",
       "outcome": "refused",
       "path": "src/game_state_stage.py",
-      "reason": "check_stage_clear: the word \"clear\" is reserved in models; rename it in the source",
+      "reason": "stage_clear_init: an attribute of a value: not lifted yet",
       "repository": "John-Luis/pyxel_oop_final_project",
       "split": "test"
     },
@@ -1402,7 +1410,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "gui.py",
-      "reason": "create_gui: a call to tk.Frame: not lifted yet",
+      "reason": "create_gui: a call to tk.Frame: not lifted yet (also set aside: update_webcam_list: an expression that is not read (line 120); check_camera_available: the local variable cap: not lifted yet (set a field of self instead) (line 131); update_frame: `while` in a method: not lifted yet (line 140); load_detection_model: a call to YOLO: not lifted yet (line 190); start_camera: the local variable selected_webcam: not lifted yet (set a field of self instead) (line 200); initialize_camera: a call to cv2.VideoCapture: not lifted yet (line 208); set_camera_button_to_stop: an attribute of a value: not lifted yet (line 228); stop_camera: an attribute of a value: not lifted yet (line 234); emergency_stop: an attribute of a value: not lifted yet (line 245); start: an attribute of a value: not lifted yet (line 255); stop: an attribute of a value: not lifted yet (line 264); reset: an attribute of a value: not lifted yet (line 274); set_screen_blank: the local variable blank_image: not lifted yet (set a field of self instead) (line 284); connect_to_server: the local variable ip: not lifted yet (set a field of self instead) (line 290); disconnect_from_server: an attribute of a value: not lifted yet (line 299); on_close: a call to messagebox.askokcancel: not lifted yet (line 303))",
       "repository": "JonneSaloranta/valvomo",
       "split": "test"
     },
@@ -1412,7 +1420,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/core/state_machine.py",
-      "reason": "the parameter data of handle_event has a default value: not lifted yet",
+      "reason": "the parameter data of handle_event has a default value: not lifted yet (also set aside: handle_create_transaction: the local variable transaction: not lifted yet (set a field of self instead) (line 39); handle_execute_transaction: the local variable transaction: not lifted yet (set a field of self instead) (line 53); handle_complete_transaction: the local variable transaction: not lifted yet (set a field of self instead) (line 66); handle_fail_transaction: the local variable transaction: not lifted yet (set a field of self instead) (line 74); get_transaction: `for` in a method: not lifted yet (line 80); get_transaction_history: a call to json.dumps: not lifted yet (line 89); get_state: a return value other than true or false (or nothing, in a void function) (line 86))",
       "repository": "KOSASIH/QuantumVerse-Nexus",
       "split": "test"
     },
@@ -1422,7 +1430,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "tracker/deep_sort/track.py",
-      "reason": "to_tlwh: the local variable ret: not lifted yet (set a field of self instead)",
+      "reason": "to_tlwh: the local variable ret: not lifted yet (set a field of self instead) (also set aside: to_tlbr: the local variable ret: not lifted yet (set a field of self instead) (line 108); predict: an expression whose value is not used: not lifted yet (line 122); update: an expression whose value is not used: not lifted yet (line 138); mark_missed: self._max_age is outside the model (line 81: set from the parameter max_age of __init__): an event that uses it is not lifted yet (line 152); is_tentative: a return value other than true or false (or nothing, in a void function) (line 160); is_confirmed: a return value other than true or false (or nothing, in a void function) (line 164); is_deleted: a return value other than true or false (or nothing, in a void function) (line 168))",
       "repository": "KevinQian97/ELECTRICITY-MTMC",
       "split": "test"
     },
@@ -1450,18 +1458,20 @@
       "assumptions": 0,
       "attributes": 0,
       "commit": "b0387175f84087cbb36935efe2e35a65458d5541",
-      "conformance": {},
+      "conformance": {
+        "C": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "Rust": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "source": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'abstract_sul')`"
+      },
       "events": 3,
       "language": "python",
-      "outcome": "gate",
+      "outcome": "unrunnable",
       "path": "example/clojure/mealy_python.py",
+      "reason": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'abstract_sul')`",
       "repository": "MasWag/FalCAuN",
-      "rules": [
-        "SM.Reachable"
-      ],
       "split": "test",
-      "states": 4,
-      "transitions": 4
+      "states": 1,
+      "transitions": 1
     },
     {
       "category": "local variable",
@@ -1489,17 +1499,17 @@
       "language": "python",
       "outcome": "refused",
       "path": "handlers/hijack_handler.py",
-      "reason": "connect_signals: an attribute of a value: not lifted yet",
+      "reason": "connect_signals: an attribute of a value: not lifted yet (also set aside: setEnableUi: an attribute of a value: not lifted yet (line 56))",
       "repository": "NoelscherConsulting/CANBadger-v2-Server",
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "local variable",
       "commit": "1b6bb9200ee7dca899e61c18bd982c3fb1c72fd1",
       "language": "python",
       "outcome": "refused",
       "path": "openradioss_gui/job_holder.py",
-      "reason": "is_showing_queue: the word \"is\" is reserved in models; rename it in the source",
+      "reason": "submit_next_job: the local variable command: not lifted yet (set a field of self instead) (also set aside: submit_last_job: the local variable command: not lifted yet (set a field of self instead) (line 61); push_job: an attribute of a value: not lifted yet (line 69); is_empty: self.deque is outside the model (line 40: a call to deque: not lifted yet): an event that uses it is not lifted yet (line 73); update_state: an attribute of a value: not lifted yet (line 78); run_job: a call to self.update_state: not lifted yet (line 82); clear_queue: a call to messagebox.askokcancel: not lifted yet (line 93); print_queue: an attribute of a value: not lifted yet (line 98); cancel_next_job: an attribute of a value: not lifted yet (line 113); cancel_last_job: an attribute of a value: not lifted yet (line 118); show_queue: an attribute of a value: not lifted yet (line 123); close_queue: an attribute of a value: not lifted yet (line 185))",
       "repository": "OpenCourant/Tools",
       "split": "test"
     },
@@ -1519,7 +1529,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "Pedido_Pgto/API_PDV/venv/Lib/site-packages/werkzeug/sansio/multipart.py",
-      "reason": "receive_data: a comparison with None: absent values are not lifted yet",
+      "reason": "receive_data: a comparison with None: absent values are not lifted yet (also set aside: next_event: the local variable event: not lifted yet (set a field of self instead) (line 141))",
       "repository": "Parmasoft/AppDiversos",
       "split": "test"
     },
@@ -1529,7 +1539,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "software/controller/main.py",
-      "reason": "the local variable do_run: not lifted yet (set a field of self instead)",
+      "reason": "the local variable do_run: not lifted yet (set a field of self instead) (also set aside: detect: the local variable r: not lifted yet (set a field of self instead) (line 151); pick: the local variable r: not lifted yet (set a field of self instead) (line 158))",
       "repository": "PatrickJohnDavies/ShroomBot",
       "split": "test"
     },
@@ -1589,7 +1599,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "scanners/__init__.py",
-      "reason": "absolute_conf_path: text: not lifted yet",
+      "reason": "absolute_conf_path: text: not lifted yet (also set aside: my_conf takes variable or marked parameters: not lifted yet (line 41); set_my_conf takes variable or marked parameters: not lifted yet (line 48); postprocess: `try` in a method: not lifted yet (line 58); cleanup: self.main_temp_dir is outside the model (line 33: set to a value that is not a constant): an event that uses it is not lifted yet (line 159))",
       "repository": "RedHatProductSecurity/rapidast",
       "split": "test"
     },
@@ -1599,7 +1609,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "full_system/unused/inverse_jacobian.py",
-      "reason": "A: the word \"a\" is reserved in models; rename it in the source",
+      "reason": "A: the word \"a\" is reserved in models, and without it no name is left; rename it in the source",
       "repository": "RussellPerez/FPGArm-Fall-2025-Project",
       "split": "test"
     },
@@ -1609,7 +1619,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "api/.venv/Lib/site-packages/werkzeug/sansio/multipart.py",
-      "reason": "receive_data: a comparison with None: absent values are not lifted yet",
+      "reason": "receive_data: a comparison with None: absent values are not lifted yet (also set aside: next_event: the local variable event: not lifted yet (set a field of self instead) (line 141))",
       "repository": "ShahdRabea-2005/diabetes-prediction-app",
       "split": "test"
     },
@@ -1629,7 +1639,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "elements/pl-big-operator-input/vendor/pl_big_operator_python/timeout_utils.py",
-      "reason": "cancel: a call to self.suppress_interrupt: not lifted yet",
+      "reason": "cancel: a call to self.suppress_interrupt: not lifted yet (also set aside: setup_interrupt: a call to time.monotonic: not lifted yet (line 160); suppress_interrupt: expected \".\" (line 176))",
       "repository": "SybelBlue/pl-big-operator-input",
       "split": "test"
     },
@@ -1659,7 +1669,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "hwdb/acpi-update.py",
-      "reason": "handle_starttag: text: not lifted yet",
+      "reason": "handle_starttag: text: not lifted yet (also set aside: handle_endtag: text: not lifted yet (line 40); handle_data: self.data is outside the model (line 19: text: not lifted yet): an event that uses it is not lifted yet (line 54))",
       "repository": "TheApacheCats/systemd",
       "split": "test"
     },
@@ -1679,7 +1689,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/sulguk/render/canvas.py",
-      "reason": "add_space: a call to self._add_text_raw: not lifted yet",
+      "reason": "add_space: a call to self._add_text_raw: not lifted yet (also set aside: add_new_line_soft: a call to self._trim_last_space: not lifted yet (line 73); add_new_line: a call to self._trim_last_space: not lifted yet (line 82); add_empty_line: a call to self._add_text_raw: not lifted yet (line 90); add_text: the local variable text: not lifted yet (set a field of self instead) (line 98))",
       "repository": "Tishka17/sulguk",
       "split": "test"
     },
@@ -1699,7 +1709,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/commands/cli_tui.py",
-      "reason": "a call to self._render_main: not lifted yet",
+      "reason": "a call to self._render_main: not lifted yet (also set aside: handle_key: text: not lifted yet (line 285))",
       "repository": "VOBC/oh-my-coder",
       "split": "test"
     },
@@ -1709,7 +1719,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "smart-wheelchair/ros2_ws/src/wia_wheelchair_navigation/nodes/goal_manager.py",
-      "reason": "odom_callback: a call to self._update_progress: not lifted yet",
+      "reason": "odom_callback: a call to self._update_progress: not lifted yet (also set aside: plan_callback: an attribute of a value: not lifted yet (line 173); goal_accept_callback: a call to self.get_logger: not lifted yet (line 180); cancel_accept_callback: a call to self.get_logger: not lifted yet (line 185); execute_nav_callback: an `async` method: not lifted yet (line 188); cancel_callback: a call to self._cancel_navigation: not lifted yet (line 277); status_callback: the local variable msg: not lifted yet (set a field of self instead) (line 349); the parameter description of save_location has a default value: not lifted yet (line 377); get_location: an attribute of a value: not lifted yet (line 399); list_locations: a call to list: not lifted yet (line 403); navigate_to_location: the local variable location: not lifted yet (set a field of self instead) (line 407); save_locations_to_file: the local variable data: not lifted yet (set a field of self instead) (line 455))",
       "repository": "WIA-Official/wia-standards-public",
       "split": "test"
     },
@@ -1739,7 +1749,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "005.2.py",
-      "reason": "load_core: self.core is outside the model (line 16: an expression that is not read): an event that uses it is not lifted yet",
+      "reason": "load_core: self.core is outside the model (line 16: an expression that is not read): an event that uses it is not lifted yet (also set aside: set_noun_verb: an index: not lifted yet (line 40); set_input_buffer: self.input_buffer is outside the model (line 19: an expression that is not read): an event that uses it is not lifted yet (line 44); run: `while` in a method: not lifted yet (line 48); step: a call to len: not lifted yet (line 52); peek: an index: not lifted yet (line 67))",
       "repository": "a-red-christmas/aoc2019-kg",
       "split": "test"
     },
@@ -1749,7 +1759,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "rexy/recorder.py",
-      "reason": "set_track_id: a comparison with None: absent values are not lifted yet",
+      "reason": "set_track_id: a comparison with None: absent values are not lifted yet (also set aside: on_frame: an attribute of a value: not lifted yet (line 42); start_session: an `async` method: not lifted yet (line 47); close_session: an `async` method: not lifted yet (line 52); reset_and_new_lap: an `async` method: not lifted yet (line 63); flush_and_new_lap: an `async` method: not lifted yet (line 78); close: an `async` method: not lifted yet (line 104))",
       "repository": "a1exus/TelemetryIQ",
       "split": "test"
     },
@@ -1759,7 +1769,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/core/pipeline.py",
-      "reason": "start_listening: a call to io.BytesIO: not lifted yet",
+      "reason": "start_listening: a call to io.BytesIO: not lifted yet (also set aside: feed_audio_frame: the local variable is_voice: not lifted yet (set a field of self instead) (line 67); end_listening: an attribute of a value: not lifted yet (line 81); think: text: not lifted yet (line 124); speak: an attribute of a value: not lifted yet (line 158); handle_barge_in: `try` in a method: not lifted yet (line 191); get_state: a return value other than true or false (or nothing, in a void function) (line 205))",
       "repository": "abiusch/penny_assistant",
       "split": "test"
     },
@@ -1769,7 +1779,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "proc/process.py",
-      "reason": "the parameter working_set of emit_trc has a default value: not lifted yet",
+      "reason": "the parameter working_set of emit_trc has a default value: not lifted yet (also set aside: set_state: the local variable valid_transitions: not lifted yet (set a field of self instead) (line 332); the parameter ticks of update_accounting has a default value: not lifted yet (line 347); the parameter flags of allocate_fd has a default value: not lifted yet (line 357); close_fd: `in` something other than a literal tuple, list or set: not lifted yet (line 367); dup: `in` something other than a literal tuple, list or set: not lifted yet (line 372); dup2: `in` something other than a literal tuple, list or set: not lifted yet (line 382); the parameter arg of fcntl has a default value: not lifted yet (line 395); adjust_brk: the local variable new_brk: not lifted yet (set a field of self instead) (line 425); the parameter flags of add_vma has a default value: not lifted yet (line 436); find_vma: `for` in a method: not lifted yet (line 442); the parameter child_name of fork has a default value: not lifted yet (line 447); the parameter exit_code of terminate has a default value: not lifted yet (line 493))",
       "repository": "adityarajIITj/adios",
       "split": "test"
     },
@@ -1789,7 +1799,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/cocotbext_i3c/i3c_target.py",
-      "reason": "assert_phy_sel_od_pp: the local variable enable: not lifted yet (set a field of self instead)",
+      "reason": "assert_phy_sel_od_pp: the local variable enable: not lifted yet (set a field of self instead) (also set aside: check_start: an `async` method: not lifted yet (line 329); check_stop: an `async` method: not lifted yet (line 388); check_start_or_stop: an `async` method: not lifted yet (line 412); detect_start_or_stop: an `async` method: not lifted yet (line 434); recv_bit: an `async` method: not lifted yet (line 451); verify_parity: an `async` method: not lifted yet (line 460); ack: an `async` method: not lifted yet (line 474); nack: an `async` method: not lifted yet (line 482); recv: an `async` method: not lifted yet (line 492); recv_byte: an `async` method: not lifted yet (line 498); recv_ccc: an `async` method: not lifted yet (line 523); send_bit: an `async` method: not lifted yet (line 543); send_byte: an `async` method: not lifted yet (line 554); wait_header: an `async` method: not lifted yet (line 577); handle_read: an `async` method: not lifted yet (line 637); handle_write: an `async` method: not lifted yet (line 666); handle_message: an `async` method: not lifted yet (line 677); calc_hdr_parity: the local variable base: not lifted yet (set a field of self instead) (line 830); send_ddr: an `async` method: not lifted yet (line 838); recv_ddr: an `async` method: not lifted yet (line 862); handle_ddr_header: an `async` method: not lifted yet (line 878); handle_ddr_write: an `async` method: not lifted yet (line 904); handle_ddr_read: an `async` method: not lifted yet (line 948); handle_hdr_message: an `async` method: not lifted yet (line 995); send_ibi: an `async` method: not lifted yet (line 1067))",
       "repository": "antmicro/cocotbext-i3c",
       "split": "test"
     },
@@ -1809,7 +1819,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "turtlebot3_mapper/turtlebot3_explorer/turtlebot3_explorer.py",
-      "reason": "parameter_callback: `for` in a method: not lifted yet",
+      "reason": "parameter_callback: `for` in a method: not lifted yet (also set aside: set_robot: the local variable twist: not lifted yet (set a field of self instead) (line 172); detect_obstacle: the local variable scan: not lifted yet (set a field of self instead) (line 196))",
       "repository": "autonomous-robots/turtlebot3_mapper",
       "split": "test"
     },
@@ -1819,7 +1829,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "cloudhunter.py",
-      "reason": "process_status: the local variable content_type: not lifted yet (set a field of self instead)",
+      "reason": "process_status: the local variable content_type: not lifted yet (set a field of self instead) (also set aside: print_details: a call to hasattr: not lifted yet (line 153); write_test: the local variable proof: not lifted yet (set a field of self instead) (line 157); get_rights: text: not lifted yet (line 175))",
       "repository": "belane/CloudHunter",
       "split": "test"
     },
@@ -1834,14 +1844,23 @@
       "split": "test"
     },
     {
-      "category": "call",
+      "assumptions": 7,
+      "attributes": 6,
       "commit": "afb39b4ea6a73ee8205205e04b33e1b2175ab4e7",
+      "conformance": {
+        "C": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "Rust": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "source": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 0 0 0 0 0 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'display')`"
+      },
+      "events": 1,
       "language": "python",
-      "outcome": "refused",
+      "outcome": "unrunnable",
       "path": "programmer/brain.py",
-      "reason": "request_restart: a call to print: not lifted yet",
+      "reason": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 0 0 0 0 0 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'display')`",
       "repository": "cuneytozseker/TinyProgrammer",
-      "split": "test"
+      "split": "test",
+      "states": 1,
+      "transitions": 1
     },
     {
       "category": "no object in the idiom",
@@ -1859,7 +1878,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "sensor-sim/main.py",
-      "reason": "can_execute: a call to time.time: not lifted yet",
+      "reason": "can_execute: a call to time.time: not lifted yet (also set aside: record_success: self._current_recovery_timeout is outside the model (line 92: set from the parameter recovery_timeout of __init__): an event that uses it is not lifted yet (line 111); record_failure: a call to time.time: not lifted yet (line 117); record_latency: a call to self.record_failure: not lifted yet (line 129))",
       "repository": "danyy02/Progetto_SRS-AquaSafe-Sentinel-",
       "split": "test"
     },
@@ -1887,7 +1906,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "Python Code/states.py",
-      "reason": "the parameter takeOff of startSim has a default value: not lifted yet",
+      "reason": "the parameter takeOff of startSim has a default value: not lifted yet (also set aside: the parameter marker of callStateFunction has a default value: not lifted yet (line 124); stateTransition: a call to self.takeOff: not lifted yet (line 136); takeOff: an expression whose value is not used: not lifted yet (line 179); initialSearch: an expression whose value is not used: not lifted yet (line 188); track: `global` in a method: not lifted yet (line 212); estimatedSearch: `global` in a method: not lifted yet (line 235); approach: `for` in a method: not lifted yet (line 259); the parameter state of setState is annotated State: only int and bool are lifted yet (line 119))",
       "repository": "devArghya-0155/Quadcopter-Autonomous-Landing",
       "split": "test"
     },
@@ -1897,7 +1916,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "h2/stream.py",
-      "reason": "process_input: a call to isinstance: not lifted yet",
+      "reason": "process_input: a call to isinstance: not lifted yet (also set aside: request_sent: the local variable event: not lifted yet (set a field of self instead) (line 145); response_sent: a comparison with None: absent values are not lifted yet (line 155); request_received: the local variable event: not lifted yet (set a field of self instead) (line 175); response_received: the local variable event: not lifted yet (set a field of self instead) (line 188); data_received: the local variable event: not lifted yet (set a field of self instead) (line 201); window_updated: the local variable event: not lifted yet (set a field of self instead) (line 209); stream_half_closed: the local variable event: not lifted yet (set a field of self instead) (line 218); stream_ended: the local variable event: not lifted yet (set a field of self instead) (line 227); stream_reset: the local variable event: not lifted yet (set a field of self instead) (line 236); send_new_pushed_stream: a comparison with None: absent values are not lifted yet (line 246); recv_new_pushed_stream: a comparison with None: absent values are not lifted yet (line 257); send_push_promise: the local variable event: not lifted yet (set a field of self instead) (line 270); recv_push_promise: a comparison with None: absent values are not lifted yet (line 281); send_end_stream: self.stream_closed_by is outside the model (line 107: set to a value that is not a constant): an event that uses it is not lifted yet (line 296); send_reset_stream: self.stream_closed_by is outside the model (line 107: set to a value that is not a constant): an event that uses it is not lifted yet (line 303); reset_stream_on_error: the local variable error: not lifted yet (set a field of self instead) (line 317); recv_push_on_closed_stream: a comparison with None: absent values are not lifted yet (line 362); window_on_closed_stream: a comparison with None: absent values are not lifted yet (line 393); reset_on_closed_stream: a comparison with None: abse",
       "repository": "duo-labs/apple-t2-xpc",
       "split": "test"
     },
@@ -1907,7 +1926,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "echo_hybrid/training_gate.py",
-      "reason": "the parameter signals of step has a default value: not lifted yet",
+      "reason": "the parameter signals of step has a default value: not lifted yet (also set aside: to_receipt: an expression that is not read (line 237))",
       "repository": "echo313unfolding/helix-substrate",
       "split": "test"
     },
@@ -1922,12 +1941,12 @@
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "local variable",
       "commit": "391e0da4520c677b5d2e9c586e83fc5599811402",
       "language": "python",
       "outcome": "refused",
       "path": "scripts/job_holder.py",
-      "reason": "is_showing_queue: the word \"is\" is reserved in models; rename it in the source",
+      "reason": "submit_next_job: the local variable command: not lifted yet (set a field of self instead) (also set aside: submit_last_job: the local variable command: not lifted yet (set a field of self instead) (line 40); push_job: an attribute of a value: not lifted yet (line 48); is_empty: self.deque is outside the model (line 20: a call to deque: not lifted yet): an event that uses it is not lifted yet (line 52); update_state: an attribute of a value: not lifted yet (line 57); run_job: a call to self.update_state: not lifted yet (line 62); clear_queue: a call to messagebox.askokcancel: not lifted yet (line 73); print_queue: an attribute of a value: not lifted yet (line 78); cancel_next_job: an attribute of a value: not lifted yet (line 91); cancel_last_job: an attribute of a value: not lifted yet (line 96); show_queue: an attribute of a value: not lifted yet (line 101); close_queue: an attribute of a value: not lifted yet (line 148))",
       "repository": "edstevo/metals-fem",
       "split": "test"
     },
@@ -1937,7 +1956,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "Control_And_Interface_Software/SimOpConsole/sims/xplane_itf.py",
-      "reason": "service: a call to self.handle_initialized: not lifted yet",
+      "reason": "service: a call to self.handle_initialized: not lifted yet (also set aside: handle_initialized: a call to self.report_state_cb: not lifted yet (line 71); handle_beacon_received: a call to self.report_state_cb: not lifted yet (line 81); handle_receiving_datarefs: `try` in a method: not lifted yet (line 91); handle_datarefs_lost: a call to self.report_state_cb: not lifted yet (line 123); receive_beacon_message: an attribute of a value: not lifted yet (line 144); get_connection_state: the local variable current_time: not lifted yet (set a field of self instead) (line 181); close: an attribute of a value: not lifted yet (line 208); run: an attribute of a value: not lifted yet (line 213); pause: an attribute of a value: not lifted yet (line 219); reset: an attribute of a value: not lifted yet (line 227); replay: a call to self.send_SIMO: not lifted yet (line 232); situation: a call to self.send_SIMO: not lifted yet (line 248); send_SIMO: the local variable msg: not lifted yet (set a field of self instead) (line 281); send_CMND: the local variable msg: not lifted yet (set a field of self instead) (line 286); init_plot: `from` in a method: not lifted yet (line 292); plot: the local variable washed: not lifted yet (set a field of self instead) (line 303))",
       "repository": "electromaster0395/Flight-Motion-Platform-Control-Software",
       "split": "test"
     },
@@ -1947,7 +1966,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "flight.py",
-      "reason": "get_desired_quat: the local variable half: not lifted yet (set a field of self instead)",
+      "reason": "get_desired_quat: the local variable half: not lifted yet (set a field of self instead) (also set aside: update: the local variable d: not lifted yet (set a field of self instead) (line 92); get_status_str: text: not lifted yet (line 198))",
       "repository": "erojasoficial-byte/fly-brain",
       "split": "test"
     },
@@ -1975,18 +1994,20 @@
       "assumptions": 5,
       "attributes": 5,
       "commit": "de6537c8b9239c83a78386e1fe6f8e682e7f3c7b",
-      "conformance": {},
+      "conformance": {
+        "C": "302 tests, 36305 steps, 2/2 transitions fired: agrees with the model on every step",
+        "Rust": "302 tests, 36305 steps, 2/2 transitions fired: agrees with the model on every step",
+        "source": "302 tests, 36305 steps, 2/2 transitions fired: differs from the model after `init`: model `- 0 0 0 0 0 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'tkinter')`"
+      },
       "events": 1,
       "language": "python",
-      "outcome": "gate",
+      "outcome": "unrunnable",
       "path": "mascota.py",
+      "reason": "302 tests, 36305 steps, 2/2 transitions fired: differs from the model after `init`: model `- 0 0 0 0 0 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'tkinter')`",
       "repository": "fativilla/Mascota",
-      "rules": [
-        "SM.Reachable"
-      ],
       "split": "test",
-      "states": 4,
-      "transitions": 4
+      "states": 2,
+      "transitions": 2
     },
     {
       "category": "loop or other statement",
@@ -1994,7 +2015,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "addons/bus/websocket.py",
-      "reason": "get_messages: `while` in a method: not lifted yet",
+      "reason": "get_messages: `while` in a method: not lifted yet (also set aside: the parameter reason of disconnect has a default value: not lifted yet (line 323); subscribe: a call to self.trigger_notification_dispatching: not lifted yet (line 355); trigger_notification_dispatching: the local variable readables: not lifted yet (set a field of self instead) (line 365))",
       "repository": "flectra-hq/flectra",
       "split": "test"
     },
@@ -2014,7 +2035,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "portal/transcription/worker.py",
-      "reason": "start: a call to logger.info: not lifted yet",
+      "reason": "start: a call to asyncio.create_task: not lifted yet (also set aside: stop: an attribute of a value: not lifted yet (line 102); wait_until_stopped: an `async` method: not lifted yet (line 106))",
       "repository": "fossasia/voxbento",
       "split": "test"
     },
@@ -2054,7 +2075,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "lib/fsm.py",
-      "reason": "run: an attribute of a value: not lifted yet",
+      "reason": "run: an attribute of a value: not lifted yet (also set aside: enable: an attribute of a value: not lifted yet (line 96); disable: an attribute of a value: not lifted yet (line 101); close: an attribute of a value: not lifted yet (line 106))",
       "repository": "ifurusato/ros",
       "split": "test"
     },
@@ -2064,7 +2085,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/state_machine.py",
-      "reason": "get_valid_ids: the local variable s: not lifted yet (set a field of self instead)",
+      "reason": "get_valid_ids: the local variable s: not lifted yet (set a field of self instead) (also set aside: update: the local variable t: not lifted yet (set a field of self instead) (line 160))",
       "repository": "ilyassbeltrch/Call-me-maybe",
       "split": "test"
     },
@@ -2074,7 +2095,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "robot.py",
-      "reason": "length: the word \"length\" is reserved in models; rename it in the source",
+      "reason": "length: the word \"length\" is reserved in models, and without it no name is left; rename it in the source",
       "repository": "irs1318dev/match_simulator",
       "split": "test"
     },
@@ -2084,7 +2105,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "Server/octobox.py",
-      "reason": "setTimeout: a call to datetime.now: not lifted yet",
+      "reason": "setTimeout: a call to datetime.now: not lifted yet (also set aside: isTimedout: a comparison with None: absent values are not lifted yet (line 47); powerOff: an attribute of a value: not lifted yet (line 56); powerOn: an attribute of a value: not lifted yet (line 65); reboot: a call to self.powerOff: not lifted yet (line 72); loop: the local variable octo_state: not lifted yet (set a field of self instead) (line 78))",
       "repository": "jay1han/Octobox",
       "split": "test"
     },
@@ -2094,7 +2115,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "main.py",
-      "reason": "begin: a call to backlight.rgb: not lifted yet",
+      "reason": "redraw: a call to usb.core.find: not lifted yet",
       "repository": "jeffbr13/op-pi",
       "split": "test"
     },
@@ -2124,7 +2145,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "solution/solution/robot_controller.py",
-      "reason": "item_callback: `for` in a method: not lifted yet",
+      "reason": "item_callback: `for` in a method: not lifted yet (also set aside: distance: a call to math.sqrt: not lifted yet (line 137); itemToWorldCoords: the local variable time: not lifted yet (set a field of self instead) (line 146); odom_callback: self.pose is outside the model (line 44: a call to Pose: not lifted yet): an event that uses it is not lifted yet (line 174); convert_odom_to_map: the local variable worldPoint: not lifted yet (set a field of self instead) (line 182); control_loop: the local variable response: not lifted yet (set a field of self instead) (line 197); set_zone_goal: the local variable rqt: not lifted yet (set a field of self instead) (line 257); add_item: the local variable rqt: not lifted yet (set a field of self instead) (line 283); get_item: the local variable rqt: not lifted yet (set a field of self instead) (line 297); destroy_node: the local variable msg: not lifted yet (set a field of self instead) (line 309))",
       "repository": "jjzsilva9/auro-assessment",
       "split": "test"
     },
@@ -2134,7 +2155,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "ttsreal.py",
-      "reason": "pause_talk: an attribute of a value: not lifted yet",
+      "reason": "pause_talk: an attribute of a value: not lifted yet (also set aside: put_msg_txt: an attribute of a value: not lifted yet (line 40); render: the local variable process_thread: not lifted yet (set a field of self instead) (line 43); process_tts: `while` in a method: not lifted yet (line 47); nothing in the code shows the type of the parameter msg of txt_to_audio: annotate it (int or bool) (line 56))",
       "repository": "jmanhype/metahuman-streams",
       "split": "test"
     },
@@ -2164,7 +2185,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "venv/Lib/site-packages/werkzeug/sansio/multipart.py",
-      "reason": "last_newline: `try` in a method: not lifted yet",
+      "reason": "last_newline: `try` in a method: not lifted yet (also set aside: receive_data: a comparison with None: absent values are not lifted yet (line 130); next_event: the local variable event: not lifted yet (set a field of self instead) (line 141))",
       "repository": "judeapana/ckt_ia",
       "split": "test"
     },
@@ -2174,7 +2195,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "HW4/problem5_10_b.py",
-      "reason": "shutdownOverride: a call to self.setVel: not lifted yet",
+      "reason": "shutdownOverride: a call to self.setVel: not lifted yet (also set aside: setupWheels: the local variable wheels: not lifted yet (set a field of self instead) (line 56); the parameter left of setVel has a default value: not lifted yet (line 64); setupBump: the local variable bump: not lifted yet (set a field of self instead) (line 74); setupGPS: the local variable gps: not lifted yet (set a field of self instead) (line 80); bumpCallback: `for` in a method: not lifted yet (line 88); setMinDistPt: the local variable min_dist: not lifted yet (set a field of self instead) (line 103); calcSlope: an index: not lifted yet (line 113); isIntercept: the local variable max_y: not lifted yet (set a field of self instead) (line 118); distToGoal: a call to np.sqrt: not lifted yet (line 126); gpsCallback: a comparison with None: absent values are not lifted yet (line 129))",
       "repository": "k-macmillan/RoboticsHW",
       "split": "test"
     },
@@ -2204,19 +2225,28 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/asynkit/monitor.py",
-      "reason": "aawait: an `async` method: not lifted yet",
+      "reason": "aawait: an `async` method: not lifted yet (also set aside: athrow: an `async` method: not lifted yet (line 142); aclose: an `async` method: not lifted yet (line 168); start: an `async` method: not lifted yet (line 182); try_await: an `async` method: not lifted yet (line 194))",
       "repository": "kristjanvalur/py-asynkit",
       "split": "test"
     },
     {
-      "category": "parameter forms",
+      "assumptions": 5,
+      "attributes": 3,
       "commit": "67255fbefe825493e3fa971db3b00f1a170d3eca",
+      "conformance": {
+        "C": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "Rust": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "source": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 0 1 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'pynput')`"
+      },
+      "events": 1,
       "language": "python",
-      "outcome": "refused",
+      "outcome": "unrunnable",
       "path": "dictate.py",
-      "reason": "the parameter icon of notify has a default value: not lifted yet",
+      "reason": "301 tests, 36302 steps, 1/1 transitions fired: differs from the model after `init`: model `- 0 0 1 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'pynput')`",
       "repository": "ksred/soupawhisper",
-      "split": "test"
+      "split": "test",
+      "states": 1,
+      "transitions": 1
     },
     {
       "category": "syntax not read",
@@ -2234,7 +2264,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "scripts/api_parser.py",
-      "reason": "handle_starttag: an expression that is not read",
+      "reason": "handle_starttag: an expression that is not read (also set aside: handle_endtag: the local variable oldstate: not lifted yet (set a field of self instead) (line 109); handle_data: `in` something other than a literal tuple, list or set: not lifted yet (line 151))",
       "repository": "lanseg/tgbot",
       "split": "test"
     },
@@ -2244,7 +2274,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "Python/fsm.py",
-      "reason": "measure: the local variable value: not lifted yet (set a field of self instead)",
+      "reason": "measure: the local variable value: not lifted yet (set a field of self instead) (also set aside: run: a call to self._get_state: not lifted yet (line 78))",
       "repository": "makezurich/makezurich-hardware-intro",
       "split": "test"
     },
@@ -2254,7 +2284,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "py-sim/src/monaco.py",
-      "reason": "register: a call to len: not lifted yet",
+      "reason": "register: a call to len: not lifted yet (also set aside: play: a call to self.assertActive: not lifted yet (line 79); buyAcceleration: a call to self.assertActive: not lifted yet (line 143); buyShell: a call to self.assertActive: not lifted yet (line 155); buySuperShell: a call to self.assertActive: not lifted yet (line 196); buyBanana: a call to self.assertActive: not lifted yet (line 228); buyShield: a call to self.assertActive: not lifted yet (line 240); purchase: a tuple: not lifted yet (line 250); getAccelerateCost: the local variable sum: not lifted yet (set a field of self instead) (line 260); getShellCost: the local variable sum: not lifted yet (set a field of self instead) (line 271); getSuperShellCost: the local variable sum: not lifted yet (set a field of self instead) (line 282); getBananaCost: a call to computeActionPrice: not lifted yet (line 293); getShieldCost: the local variable sum: not lifted yet (set a field of self instead) (line 301); getCarsSortedByY: the local variable sortedCars: not lifted yet (set a field of self instead) (line 318))",
       "repository": "marktoda/monaco",
       "split": "test"
     },
@@ -2334,7 +2364,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "nabd/nabd.py",
-      "reason": "reload_config: an `async` method: not lifted yet",
+      "reason": "reload_config: an `async` method: not lifted yet (also set aside: sleep_setup: an `async` method: not lifted yet (line 191); idle_worker_loop: an `async` method: not lifted yet (line 197); stop_idle_worker: an `async` method: not lifted yet (line 234); exit_interactive: an `async` method: not lifted yet (line 239); process_idle_item: an `async` method: not lifted yet (line 250); is_past: the local variable parsed: not lifted yet (set a field of self instead) (line 331); set_state: an `async` method: not lifted yet (line 337); transition_to: an `async` method: not lifted yet (line 349); process_info_packet: an `async` method: not lifted yet (line 361); process_ears_packet: an `async` method: not lifted yet (line 437); process_command_packet: an `async` method: not lifted yet (line 509); process_message_packet: an `async` method: not lifted yet (line 515); process_perform_packet: an `async` method: not lifted yet (line 521); process_cancel_packet: an `async` method: not lifted yet (line 550); process_wakeup_packet: an `async` method: not lifted yet (line 587); process_sleep_packet: an `async` method: not lifted yet (line 596); process_mode_packet: an `async` method: not lifted yet (line 609); process_gestalt_packet: an `async` method: not lifted yet (line 669); process_config_update_packet: an `async` method: not lifted yet (line 689); process_test_packet: an `async` method: not lifted yet (line 707); do_process_test_packet: an `async` method: not lifted yet (line 735); process_rfid_write_packet: an `async` method: not lifted yet (line 746); do_process_rfid_write_packet: an `async` method: not lifted yet (line 759); process_os_shutdown_packet: an `async` method: not lifted yet (line 848); process_packet: an `async` method: not lifted yet (line 859); broadcast_event: a comparison with None: absent values are not lifted yet (line 904); write_response_cancelable: the local variable status: not lifted yet (set a field of self instead) (line 923); write_response_packet: th",
       "repository": "nabaztag2018/pynab",
       "split": "test"
     },
@@ -2344,7 +2374,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "rl/envs/tictactoe.py",
-      "reason": "the parameter seed of reset has a default value: not lifted yet",
+      "reason": "the parameter seed of reset has a default value: not lifted yet (also set aside: step: the local variable truncated: not lifted yet (set a field of self instead) (line 41); check_game_status: the local variable lines: not lifted yet (set a field of self instead) (line 77))",
       "repository": "napnel/rl-mini-app",
       "split": "test"
     },
@@ -2364,7 +2394,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "mrpg/core/game.py",
-      "reason": "set_state: a call to Menu: not lifted yet",
+      "reason": "set_state: a call to Menu: not lifted yet (also set aside: set_battle_menu: the local variable player: not lifted yet (set a field of self instead) (line 63); main_menu_choice: text: not lifted yet (line 69); game_menu_choice: text: not lifted yet (line 86); battle_menu_choice: text: not lifted yet (line 97); progress: a call to self.set_state: not lifted yet (line 112); end_battle: an expression whose value is not used: not lifted yet (line 128); new_battle: the local variable enemy: not lifted yet (set a field of self instead) (line 144); progress_adventure: an attribute of a value: not lifted yet (line 151); submit: the local variable result: not lifted yet (set a field of self instead) (line 161); put_output: the local variable strings: not lifted yet (set a field of self instead) (line 173); get_event: an expression whose value is not used: not lifted yet (line 179))",
       "repository": "olehermanse/mrpg",
       "split": "test"
     },
@@ -2374,7 +2404,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "SiberneticReplay.py",
-      "reason": "the parameter step of play has a default value: not lifted yet",
+      "reason": "the parameter step of play has a default value: not lifted yet (also set aside: step_forward: a call to len: not lifted yet (line 96); step_backward: a call to self.render_all: not lifted yet (line 116); set_to_time: the local variable closest_index: not lifted yet (set a field of self instead) (line 120); render_all: a comparison with None: absent values are not lifted yet (line 151); get_state: text: not lifted yet (line 172))",
       "repository": "openworm/sibernetic",
       "split": "test"
     },
@@ -2384,7 +2414,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "monitoring.py",
-      "reason": "start: an attribute of a value: not lifted yet",
+      "reason": "start: an attribute of a value: not lifted yet (also set aside: get_status: the local variable now: not lifted yet (set a field of self instead) (line 120); parse_output: the local variable state: not lifted yet (set a field of self instead) (line 155))",
       "repository": "otherguy/docker-dropbox",
       "split": "test"
     },
@@ -2394,7 +2424,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "halo_auv/halo_auv/dock.py",
-      "reason": "timer_callback: a call to self.get_logger: not lifted yet",
+      "reason": "timer_callback: a call to self.get_logger: not lifted yet (also set aside: get_depth: the local variable read_flag: not lifted yet (set a field of self instead) (line 141); update_april_pos: `try` in a method: not lifted yet (line 156); send_auv_pose_request: an attribute of a value: not lifted yet (line 168); send_abs_auv_pose_request: an attribute of a value: not lifted yet (line 179); detection_cb: a call to self.update_april_pos: not lifted yet (line 195); search_for_tag: a call to self.send_auv_pose_request: not lifted yet (line 201); arm: an attribute of a value: not lifted yet (line 219); the parameter mode of set_mode has a default value: not lifted yet (line 231); restart_pixhawk: an attribute of a value: not lifted yet (line 253))",
       "repository": "oubrejames/halo_auv",
       "split": "test"
     },
@@ -2414,7 +2444,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "rally_detection.py",
-      "reason": "step: a call to logger.info: not lifted yet",
+      "reason": "step: a call to self._end_rally: not lifted yet (also set aside: finalize: a call to self._end_rally: not lifted yet (line 83); get_rallies: self._detected_rallies is outside the model (line 35: an expression that is not read): an event that uses it is not lifted yet (line 88))",
       "repository": "pavantejam/badminton_analysis",
       "split": "test"
     },
@@ -2434,7 +2464,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "pisek/jobs/jobs.py",
-      "reason": "cancel: an attribute of a value: not lifted yet",
+      "reason": "cancel: an attribute of a value: not lifted yet (also set aside: the parameter name of add_prerequisite has a default value: not lifted yet (line 165); prerequisite_result: expected \"(\" (line 178); get_prerequisite_result: expected \"(\" (line 183); finish: `for` in a method: not lifted yet (line 193))",
       "repository": "piskoviste/pisek",
       "split": "test"
     },
@@ -2454,7 +2484,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/h2/stream.py",
-      "reason": "process_input: a call to isinstance: not lifted yet",
+      "reason": "process_input: a call to isinstance: not lifted yet (also set aside: request_sent: the local variable event: not lifted yet (set a field of self instead) (line 170); response_sent: a comparison with None: absent values are not lifted yet (line 180); request_received: the local variable event: not lifted yet (set a field of self instead) (line 198); response_received: the local variable event: not lifted yet (set a field of self instead) (line 206); data_received: the local variable msg: not lifted yet (set a field of self instead) (line 224); window_updated: an expression that is not read (line 233); stream_half_closed: the local variable event: not lifted yet (set a field of self instead) (line 240); stream_ended: the local variable event: not lifted yet (set a field of self instead) (line 248); stream_reset: an expression that is not read (line 256); send_new_pushed_stream: a comparison with None: absent values are not lifted yet (line 264); recv_new_pushed_stream: a comparison with None: absent values are not lifted yet (line 275); send_push_promise: the local variable msg: not lifted yet (set a field of self instead) (line 286); recv_push_promise: a comparison with None: absent values are not lifted yet (line 300); send_end_stream: an expression that is not read (line 316); send_reset_stream: an expression that is not read (line 324); reset_stream_on_error: the local variable error: not lifted yet (set a field of self instead) (line 338); recv_push_on_closed_stream: a comparison with None: absent values are not lifted yet (line 384); send_push_on_closed_stream: the local variable msg: not lifted yet (set a field of self instead) (line 401); send_informational_response: the local variable msg: not lifted yet (set a field of self instead) (line 412); recv_informational_response: the local variable msg: not lifted yet (set a field of self instead) (line 424); recv_alt_svc: an expression that is not read (line 457); send_alt_svc: the local variable msg: not lifted y",
       "repository": "python-hyper/h2",
       "split": "test"
     },
@@ -2464,7 +2494,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "burf/deleter_screen.py",
-      "reason": "start_delete: the local variable total: not lifted yet (set a field of self instead)",
+      "reason": "start_delete: the local variable total: not lifted yet (set a field of self instead) (also set aside: before_delete: an attribute of a value: not lifted yet (line 122); after_delete: `def` in a method: not lifted yet (line 125); compose: a call to Label: not lifted yet (line 132); action_close: a call to self.query_one: not lifted yet (line 161); on_button_pressed: text: not lifted yet (line 168); on_unmount: an attribute of a value: not lifted yet (line 188))",
       "repository": "razeghi71/burf",
       "split": "test"
     },
@@ -2484,7 +2514,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "commlib/node.py",
-      "reason": "the parameter uri of create_stop_service has a default value: not lifted yet",
+      "reason": "the parameter uri of create_stop_service has a default value: not lifted yet (also set aside: the parameter uri of create_start_service has a default value: not lifted yet (line 352); the parameter wait of run has a default value: not lifted yet (line 362); the parameter sleep_rate of run_forever has a default value: not lifted yet (line 396); the parameter wait of stop has a default value: not lifted yet (line 420); create_publisher takes variable or marked parameters: not lifted yet (line 437); create_mpublisher takes variable or marked parameters: not lifted yet (line 458); the parameter msg_type of create_wpublisher has a default value: not lifted yet (line 479); create_subscriber takes variable or marked parameters: not lifted yet (line 495); create_psubscriber takes variable or marked parameters: not lifted yet (line 516); create_wsubscriber takes variable or marked parameters: not lifted yet (line 537); create_rpc takes variable or marked parameters: not lifted yet (line 558); create_rpc_server takes variable or marked parameters: not lifted yet (line 580); create_rpc_client takes variable or marked parameters: not lifted yet (line 602); create_action takes variable or marked parameters: not lifted yet (line 623); create_action_client takes variable or marked parameters: not lifted yet (line 644); create_task_producer takes variable or marked parameters: not lifted yet (line 665); create_task_worker takes variable or marked parameters: not lifted yet (line 686); subscribe: `def` in a method: not lifted yet (line 720); rpc: `def` in a method: not lifted yet (line 739))",
       "repository": "robotics-4-all/commlib-py",
       "split": "test"
     },
@@ -2502,18 +2532,19 @@
       "assumptions": 0,
       "attributes": 0,
       "commit": "92c06a1a9114daa31b56c47f4a69385f44cba2af",
-      "conformance": {},
+      "conformance": {
+        "C": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "Rust": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step",
+        "source": "301 tests, 36302 steps, 1/1 transitions fired: agrees with the model on every step"
+      },
       "events": 1,
       "language": "python",
-      "outcome": "gate",
+      "outcome": "accepted",
       "path": "voice/state_machine.py",
       "repository": "rullerzhou-afk/memoria-chat",
-      "rules": [
-        "SM.Reachable"
-      ],
       "split": "test",
-      "states": 6,
-      "transitions": 6
+      "states": 1,
+      "transitions": 1
     },
     {
       "category": "field set outside __init__",
@@ -2531,7 +2562,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "polypyus/control.py",
-      "reason": "no_sort: `class` in a method: not lifted yet",
+      "reason": "no_sort: `class` in a method: not lifted yet (also set aside: check_operational: the local variable ready: not lifted yet (set a field of self instead) (line 93); the parameter event of status has a default value: not lifted yet (line 98); set_memory_location: self.memory_location is outside the model (line 71: a class attribute that is not a constant): an event that uses it is not lifted yet (line 105); update_history: a call to self.status: not lifted yet (line 427))",
       "repository": "seemoo-lab/polypyus",
       "split": "test"
     },
@@ -2541,7 +2572,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/ttsreal.py",
-      "reason": "flush_talk: an attribute of a value: not lifted yet",
+      "reason": "flush_talk: an attribute of a value: not lifted yet (also set aside: the parameter datainfo of put_msg_txt has a default value: not lifted yet (line 66); render: the local variable process_thread: not lifted yet (set a field of self instead) (line 71); process_tts: `while` in a method: not lifted yet (line 75); the parameter msg of txt_to_audio is annotated tuple[str,dict]: only int and bool are lifted yet (line 84))",
       "repository": "shibing624/AIAvatar",
       "split": "test"
     },
@@ -2551,7 +2582,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "orchard/minesweeper/__init__.py",
-      "reason": "the parameter cheat of create_image has a default value: not lifted yet",
+      "reason": "the parameter cheat of create_image has a default value: not lifted yet (also set aside: create_image_async: an `async` method: not lifted yet (line 134); parse_pos: the local variable m: not lifted yet (set a field of self instead) (line 139); toggle_flag: an index: not lifted yet (line 152); click: an index: not lifted yet (line 160))",
       "repository": "sk89q/plumeria",
       "split": "test"
     },
@@ -2566,24 +2597,41 @@
       "split": "test"
     },
     {
-      "category": "parameter forms",
+      "assumptions": 0,
+      "attributes": 0,
       "commit": "1e673a22c3d6a7416f07a3f4c4986e4e4b8ae001",
+      "conformance": {
+        "C": "312 tests, 36333 steps, 12/12 transitions fired: agrees with the model on every step",
+        "Rust": "312 tests, 36333 steps, 12/12 transitions fired: agrees with the model on every step",
+        "source": "312 tests, 36333 steps, 12/12 transitions fired: differs from the model after `init`: model `- 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'pudu_ui')`"
+      },
+      "events": 3,
       "language": "python",
-      "outcome": "refused",
+      "outcome": "unrunnable",
       "path": "pudu_ui/controller.py",
-      "reason": "load takes variable or marked parameters: not lifted yet",
+      "reason": "312 tests, 36333 steps, 12/12 transitions fired: differs from the model after `init`: model `- 0`, code `(nothing: the program stopped: ModuleNotFoundError: No module named 'pudu_ui')`",
       "repository": "sombra-studio/pudu-ui",
-      "split": "test"
+      "split": "test",
+      "states": 4,
+      "transitions": 12
     },
     {
-      "category": "other",
+      "assumptions": 0,
+      "attributes": 0,
       "commit": "66f4700fa9a0300fe310436b7d69b71514fe4552",
+      "conformance": {
+        "C": "312 tests, 36333 steps, 12/12 transitions fired: agrees with the model on every step",
+        "Rust": "312 tests, 36333 steps, 12/12 transitions fired: agrees with the model on every step",
+        "source": "312 tests, 36333 steps, 12/12 transitions fired: agrees with the model on every step"
+      },
+      "events": 3,
       "language": "python",
-      "outcome": "refused",
+      "outcome": "accepted",
       "path": "astar/classes/node.py",
-      "reason": "getPoint: self.point is outside the model (line 13: set from the parameter point of __init__): an event that uses it is not lifted yet",
       "repository": "sweetchild222/vanilla-algorithm",
-      "split": "test"
+      "split": "test",
+      "states": 4,
+      "transitions": 12
     },
     {
       "category": "other",
@@ -2591,7 +2639,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "uci.py",
-      "reason": "parse: an expression whose value is not used: not lifted yet",
+      "reason": "parse: an expression whose value is not used: not lifted yet (also set aside: uci: `for` in a method: not lifted yet (line 200); the parameter debug of set_debug has a default value: not lifted yet (line 217); the parameter value of setoption has a default value: not lifted yet (line 226); beat: the local variable res: not lifted yet (set a field of self instead) (line 248); position: `for` in a method: not lifted yet (line 259); go takes variable or marked parameters: not lifted yet (line 262); stop: an attribute of a value: not lifted yet (line 273); ponderhit: an attribute of a value: not lifted yet (line 288))",
       "repository": "thomasahle/fastchess",
       "split": "test"
     },
@@ -2621,7 +2669,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "scripts/bump_version.py",
-      "reason": "forward: a call to State: not lifted yet",
+      "reason": "forward: a call to State: not lifted yet (also set aside: back: a call to State: not lifted yet (line 148); rewind: `yield` in a method: not lifted yet (line 153))",
       "repository": "unioslo/zabbix-cli",
       "split": "test"
     },
@@ -2631,7 +2679,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "src/widgets/phone_mirror_controller.py",
-      "reason": "configure: an attribute of a value: not lifted yet",
+      "reason": "configure: an attribute of a value: not lifted yet (also set aside: resolve: the local variable session: not lifted yet (set a field of self instead) (line 302); toggle_screen_off: the local variable current: not lifted yet (set a field of self instead) (line 342); attach: `in` something other than a literal tuple, list or set: not lifted yet (line 358); detach: `in` something other than a literal tuple, list or set: not lifted yet (line 362); the parameter urgent of notify has a default value: not lifted yet (line 382); is_mirroring: a comparison with None: absent values are not lifted yet (line 400); refresh: an `async` method: not lifted yet (line 499); toggle: an `async` method: not lifted yet (line 735); stop: an `async` method: not lifted yet (line 757); shutdown: `for` in a method: not lifted yet (line 810); reconnect: an `async` method: not lifted yet (line 826); pairing_countdown: an attribute of a value: not lifted yet (line 882); cancel_pairing: a comparison with None: absent values are not lifted yet (line 886); pair_toggle: an `async` method: not lifted yet (line 892); pair: an `async` method: not lifted yet (line 897); volume: an `async` method: not lifted yet (line 1106))",
       "repository": "vaayroon/qtile",
       "split": "test"
     },
@@ -2641,17 +2689,17 @@
       "language": "python",
       "outcome": "refused",
       "path": "sensor_fusion/MOT3D/tracklet.py",
-      "reason": "update_status: the local variable vx: not lifted yet (set a field of self instead)",
+      "reason": "update_status: the local variable vx: not lifted yet (set a field of self instead) (also set aside: update_state: an index: not lifted yet (line 68); the parameter bbox3D of update has a default value: not lifted yet (line 73); a call to util.filter_predict: not lifted yet (line 91); get_state: self.x is outside the model (line 46: a call to np.zeros: not lifted yet): an event that uses it is not lifted yet (line 106); is_valid: the local variable valid: not lifted yet (set a field of self instead) (line 109); is_dead: self.state is outside the model (line 58: set to a value that is not a constant): an event that uses it is not lifted yet (line 114); motion_prediction: the local variable trajectory: not lifted yet (set a field of self instead) (line 117))",
       "repository": "w111liang222/lidar-slam-detection",
       "split": "test"
     },
     {
-      "category": "reserved word in a name",
+      "category": "local variable",
       "commit": "594046af7a96c2d339db03a5e0f8ec4ccea33406",
       "language": "python",
       "outcome": "refused",
       "path": "opendoro/src/ui/widgets/screenshot_tool.py",
-      "reason": "is_drawing: the word \"is\" is reserved in models; rename it in the source",
+      "reason": "capture_screen: the local variable screens: not lifted yet (set a field of self instead) (also set aside: get_selection_rect: a call to QRect: not lifted yet (line 79); get_handles: the local variable rect: not lifted yet (set a field of self instead) (line 83); get_handle_at: the local variable handles: not lifted yet (set a field of self instead) (line 100); get_cursor_for_handle: the local variable cursors: not lifted yet (set a field of self instead) (line 110); widget_to_pixmap_rect: the local variable pw: not lifted yet (set a field of self instead) (line 124); paintEvent: the local variable painter: not lifted yet (set a field of self instead) (line 138); draw_magnifier: the local variable size: not lifted yet (set a field of self instead) (line 164); draw_info: an expression whose value is not used: not lifted yet (line 217); mousePressEvent: a call to event.button: not lifted yet (line 235); mouseMoveEvent: a call to event.pos: not lifted yet (line 249); adjust_selection: the local variable delta: not lifted yet (set a field of self instead) (line 268); mouseReleaseEvent: a call to event.button: not lifted yet (line 295); mouseDoubleClickEvent: a call to event.button: not lifted yet (line 310); keyPressEvent: a call to event.key: not lifted yet (line 314); show_toolbar: a call to QWidget: not lifted yet (line 324); update_toolbar_position: the local variable rect: not lifted yet (set a field of self instead) (line 371); update: a call to super: not lifted yet (line 388); cancel_screenshot: an attribute of a value: not lifted yet (line 393); finish_screenshot: the local variable rect: not lifted yet (set a field of self instead) (line 397))",
       "repository": "waterfeet/DoroPet_V3",
       "split": "test"
     },
@@ -2671,7 +2719,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "ticTacBoard.py",
-      "reason": "a call to self.__draw_background: not lifted yet",
+      "reason": "a call to self.__draw_background: not lifted yet (also set aside: get_state: self.state is outside the model (line 24: set to a value that is not a constant): an event that uses it is not lifted yet (line 36); get_winner: self.winner is outside the model (line 25: set to a value that is not a constant): an event that uses it is not lifted yet (line 39); get_board: self.boardMatrix is outside the model (line 20: an expression that is not read): an event that uses it is not lifted yet (line 42); get_possible_moves: the local variable possibleMoves: not lifted yet (set a field of self instead) (line 45); make_ui_move: the local variable x: not lifted yet (set a field of self instead) (line 77); make_move: the local variable x: not lifted yet (set a field of self instead) (line 82); undo: the local variable lastMove: not lifted yet (set a field of self instead) (line 91); evaluate_board_state: the local variable draw: not lifted yet (set a field of self instead) (line 110); get_turn_to_play: a return value other than true or false (or nothing, in a void function) (line 33))",
       "repository": "yigitpirildak/TicTacToe-Minimax",
       "split": "test"
     },
@@ -2691,7 +2739,7 @@
       "language": "python",
       "outcome": "refused",
       "path": "main.py",
-      "reason": "start_recording: an attribute of a value: not lifted yet",
+      "reason": "start_recording: an attribute of a value: not lifted yet (also set aside: register_actions: `for` in a method: not lifted yet (line 131); run: an attribute of a value: not lifted yet (line 143); update_state: an attribute of a value: not lifted yet (line 147); trigger_action: the local variable action: not lifted yet (set a field of self instead) (line 151))",
       "repository": "zviryatko/AI-home-control-research",
       "split": "test"
     }
@@ -2707,8 +2755,7 @@
         "call": 3,
         "name a model cannot use": 1,
         "no object in the idiom": 52,
-        "other": 38,
-        "reserved word in a name": 1,
+        "other": 39,
         "syntax not read": 15,
         "text": 1
       }
@@ -2716,22 +2763,23 @@
     "python": {
       "files": 154,
       "outcomes": {
-        "accepted": 1,
-        "gate": 5,
-        "refused": 148
+        "accepted": 3,
+        "gate": 1,
+        "refused": 143,
+        "unrunnable": 7
       },
       "refusals": {
         "None (absent values)": 3,
-        "call": 30,
-        "collections, indexing, attributes": 12,
+        "call": 28,
+        "collections, indexing, attributes": 14,
         "field set outside __init__": 6,
         "floating point": 1,
-        "local variable": 15,
-        "loop or other statement": 9,
+        "local variable": 18,
+        "loop or other statement": 10,
         "no object in the idiom": 32,
-        "other": 14,
-        "parameter forms": 11,
-        "reserved word in a name": 8,
+        "other": 13,
+        "parameter forms": 9,
+        "reserved word in a name": 2,
         "syntax not read": 5,
         "text": 2
       }
