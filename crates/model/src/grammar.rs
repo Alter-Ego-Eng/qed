@@ -989,6 +989,15 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     r("name"),
                 ]),
                 seq(vec![r("value"), lit("contains"), r("value")]),
+                // `the name starts with a capital letter`.
+                seq(vec![
+                    r("value"),
+                    phrase("starts with"),
+                    alt(vec![lit("a"), lit("an")]),
+                    alt(vec![lit("capital"), lit("lowercase")]),
+                    lit("letter"),
+                ]),
+                seq(vec![r("value"), phrase("has only letters and digits")]),
             ]),
         ),
         (

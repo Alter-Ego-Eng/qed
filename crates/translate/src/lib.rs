@@ -125,8 +125,14 @@ pub fn c_overflow() -> String {
     words.join("; ")
 }
 
-/// Words reserved by the language: a name made of one of them could not be
-/// referred to.
+/// Whether a word is reserved: by the parser (`qed_model::tuml::syntax::RESERVED`,
+/// so that words the language reserves later are covered), or here, where
+/// more words are kept out of names so that sentences stay easy to read.
+fn reserved(w: &str) -> bool {
+    RESERVED.contains(&w) || qed_model::tuml::syntax::RESERVED.contains(&w)
+}
+
+/// Words kept out of names besides the parser's reserved words.
 const RESERVED: [&str; 50] = [
     "a",
     "an",
@@ -231,13 +237,9 @@ fn name_words(ident: &str) -> std::result::Result<Vec<String>, String> {
     if all.is_empty() || all[0].starts_with(|c: char| c.is_ascii_digit()) {
         return Err(format!("{ident} gives no name a model can use"));
     }
-    let w: Vec<String> = all
-        .iter()
-        .filter(|x| !RESERVED.contains(&x.as_str()))
-        .cloned()
-        .collect();
+    let w: Vec<String> = all.iter().filter(|x| !reserved(x)).cloned().collect();
     if w.is_empty() || w[0].starts_with(|c: char| c.is_ascii_digit()) {
-        let r = all.iter().find(|x| RESERVED.contains(&x.as_str())).cloned();
+        let r = all.iter().find(|x| reserved(x)).cloned();
         return Err(format!(
             "{ident}: the word \"{}\" is reserved in models, and without it no name is left; rename it in the source",
             r.unwrap_or_default()

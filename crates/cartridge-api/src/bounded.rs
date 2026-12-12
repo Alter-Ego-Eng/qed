@@ -217,6 +217,26 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
             &format!("the class {}", c.name),
         ));
     }
+    // A text test can only read texts, which these targets do not store;
+    // a literal alone (`"Ab" starts with a capital letter`) is refused too.
+    let tests = |e: &qed_model::ir::Expr| {
+        qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::TextTest { .. }))
+    };
+    let mut conditions: Vec<(&str, &qed_model::ir::Expr)> = c
+        .invariants
+        .iter()
+        .map(|r| (r.id.as_str(), &r.expr))
+        .collect();
+    if let Some(sm) = &c.statemachine {
+        for t in &sm.transitions {
+            conditions.extend(t.guard.iter().map(|g| (t.id.as_str(), g)));
+            conditions.extend(t.effect.iter().map(|a| (t.id.as_str(), &a.value)));
+            conditions.extend(t.afterwards.iter().map(|p| (t.id.as_str(), p)));
+        }
+    }
+    if let Some((id, _)) = conditions.into_iter().find(|(_, e)| tests(e)) {
+        return Err(refuse(target, Construct::Text, id, "a test of a text"));
+    }
     let mut values = Vec::new();
     for a in &c.attrs {
         let what = format!("the {}", words(&a.name));
@@ -579,5 +599,20 @@ mod tests {
                 range: Range { min: 1, max: 3 }
             }
         );
+    }
+}
+
+#[cfg(test)]
+mod text_tests {
+    #[test]
+    fn a_text_test_is_refused_with_the_text_construct() {
+        let m = qed_model::tuml::parse(
+            "Model M, version 1.\n\nA Counter has:\n  - count: integer from 0 to 9, initially 0\n\nRule \"r\" for a Counter:\n  \"Ab\" starts with a capital letter.\n",
+        )
+        .unwrap();
+        let e = super::view(&m, crate::targets::c())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("a test of a text"), "{e}");
     }
 }

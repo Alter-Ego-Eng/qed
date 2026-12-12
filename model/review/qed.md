@@ -65,6 +65,12 @@ classDiagram
     Largest
     Smallest
   }
+  class TextShape {
+    <<enumeration>>
+    CapitalFirst
+    LowercaseFirst
+    LettersAndDigits
+  }
   class Model {
     ir version: integer
     name: text
@@ -249,6 +255,9 @@ classDiagram
     var: text
   }
   class Reachable
+  class TextTest {
+    shape: TextShape
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -364,8 +373,11 @@ classDiagram
   Reachable --> "1" Attribute : edges
   Reachable --> "1" Attribute : source
   Reachable --> "1" Attribute : target
+  Expr <|-- TextTest
+  TextTest *-- "1" Expr : text
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
+  click TextShape href "#textshape" "What a text test asks of a text."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -388,6 +400,7 @@ classDiagram
   click Presence href "#presence" "#96;the upper of the multiplicity is absent#96; (present false), #96;… is present#96;"
   click ElementsOf href "#elementsof" "#96;for each end of the ends of the association, …#96; (all true) and #96;there is"
   click Reachable href "#reachable" "#96;the id of the state is reachable from the initial through the transitions"
+  click TextTest href "#texttest" "#96;the name starts with a capital letter#96;, #96;the name has only letters and"
 ```
 
 ## PrimType
@@ -461,6 +474,24 @@ Which end of a list of integers an `Extreme` reads.
 
 - **Largest**
 - **Smallest**
+
+## TextShape
+
+*Enumeration.*
+
+What a text test asks of a text.
+
+- **CapitalFirst**
+
+  `starts with a capital letter`
+
+- **LowercaseFirst**
+
+  `starts with a lowercase letter`
+
+- **LettersAndDigits**
+
+  `has only letters and digits` (true of an empty text)
 
 ## Model
 
@@ -541,6 +572,13 @@ Attributes:
 - **literals**: list of EnumLiteral
 - **description**: optional text
 
+Rules:
+
+- **the name of an enumeration is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## EnumLiteral
 
 *Class.*
@@ -550,6 +588,13 @@ Attributes:
 - **id**: identifier
 - **name**: text
 - **description**: optional text
+
+Rules:
+
+- **the name of a value of an enumeration is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
 
 ## Class
 
@@ -576,6 +621,13 @@ Attributes:
 - **derived**: list of Derived
 
   Values computed from the others, in the order they are written.
+
+Rules:
+
+- **the name of a class is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
 
 ## Multiplicity
 
@@ -637,6 +689,13 @@ Attributes:
 
   The most characters a text holds (`text of at most 80 characters`).
 
+Rules:
+
+- **the name of an attribute is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## TypeRef
 
 *Abstract class.*
@@ -685,6 +744,11 @@ Rules:
   An association relates classes through at least two ends (catalogue entry
   S.AssociationEnds).
 
+- **the name of an association is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## AssociationEnd
 
 *Class.*
@@ -697,6 +761,13 @@ Attributes:
 - **multiplicity**: Multiplicity
 - **description**: optional text
 
+Rules:
+
+- **the name of an association end is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## Invariant
 
 *Class.*
@@ -707,6 +778,13 @@ Attributes:
 - **name**: text
 - **expr**: Expr
 - **description**: optional text
+
+Rules:
+
+- **the name of a rule is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
 
 ## StateMachine
 
@@ -751,6 +829,11 @@ Rules:
   Some sequence of transitions leads from the initial state to each state
   (catalogue entry SM.Reachable).
 
+- **the name of a state machine is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## State
 
 *Class.*
@@ -761,6 +844,13 @@ Attributes:
 - **name**: text
 - **final**: boolean
 - **description**: optional text
+
+Rules:
+
+- **the name of a state is an identifier**: the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
 
 ## Transition
 
@@ -822,6 +912,13 @@ Attributes:
 - **name**: text
 - **params**: list of Parameter
 
+Rules:
+
+- **the name of an event is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
+
 ## Parameter
 
 *Class.*
@@ -844,6 +941,13 @@ Attributes:
 
   The most values a list parameter of an operation holds (`list of at
   most 8 integer`); events take single values.
+
+Rules:
+
+- **the name of a parameter is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier).
 
 ## Assignment
 
@@ -1333,4 +1437,16 @@ Attributes:
 - **edges**: reference to Attribute
 - **source**: reference to Attribute
 - **target**: reference to Attribute
+
+## TextTest
+
+*Class, a kind of [Expr](#expr).*
+
+`the name starts with a capital letter`, `the name has only letters and
+digits`: a condition on the characters of a text.
+
+Attributes:
+
+- **text**: Expr
+- **shape**: TextShape
 

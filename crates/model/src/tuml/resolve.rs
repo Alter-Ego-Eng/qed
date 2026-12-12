@@ -2067,6 +2067,10 @@ impl Resolver {
                     target: t.id.clone(),
                 }
             }
+            S::TextTest(text, shape) => Expr::TextTest {
+                text: Box::new(self.expr(scope, text)?),
+                shape: shape.clone(),
+            },
             S::Presence(v, present) => {
                 let value = self.expr(scope, v)?;
                 let optional = match &value {

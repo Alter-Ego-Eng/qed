@@ -128,9 +128,14 @@ end of the ends of the association`), with rules on the model's root
 (`S.TypeResolves`: `the type of the attribute is a class type whose target
 …`), uniqueness (`S.UniqueId`, `the ids are
 distinct`). Closures done (`… is reachable from … through …`, `SM.Reachable`
-from a rule, `lean/QedRules.lean` proved once): thirteen checks. Next, text
-operations for the name checks (`S.Identifier`: a capital or a lower-case
-first letter, letters and digits only).
+from a rule, `lean/QedRules.lean` proved once): thirteen checks. Text tests
+done (`starts with a capital letter`, `has only letters and digits`;
+`S.Identifier` from eleven rules): fourteen checks, and the language has the
+closures and text operations step 28 aimed at. Still hand-written, with what
+each needs: `S.TypeResolves` (kinds of an abstract class), `S.UniqueId` (the
+ids of every element, distinct), `SM.Deterministic` (comparing two elements
+of one list), the target, language and requirement gates (text operations on
+spellings, lists of keys). Step 29 makes these rules shorter to write.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language

@@ -781,6 +781,15 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
             words(last_segment(source)),
             words(last_segment(target))
         )),
+        Expr::TextTest { text, shape } => Ok(format!(
+            "{} {}",
+            value(element, text, 0)?,
+            match shape {
+                crate::ir::TextShape::CapitalFirst => "starts with a capital letter",
+                crate::ir::TextShape::LowercaseFirst => "starts with a lowercase letter",
+                crate::ir::TextShape::LettersAndDigits => "has only letters and digits",
+            }
+        )),
         Expr::Presence { value: v, present } => Ok(format!(
             "{} is {}",
             value(element, v, 0)?,

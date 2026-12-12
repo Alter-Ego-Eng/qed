@@ -163,6 +163,12 @@ def binop (op : BinaryOp) : Option Val → Option Val → Option Val
   | some (.enum x), some (.enum y) => otherOp op (.enum x) (.enum y)
   | _, _ => none
 
+/-- Whether a text has a shape (`QedRules`, shared with generated rules). -/
+def textShape : TextShape → String → Bool
+  | .CapitalFirst, s => QedRules.capitalFirst s
+  | .LowercaseFirst, s => QedRules.lowercaseFirst s
+  | .LettersAndDigits, s => QedRules.lettersAndDigits s
+
 /-- Integer, boolean, text and enumeration expressions. Decimals are not
 evaluated here: ranges are integer ranges. -/
 def eval : Env → Expr → Option Val
@@ -182,6 +188,10 @@ def eval : Env → Expr → Option Val
   | _, .ElementsOf _ _ _ _ _ => none
   -- Lists of objects are not in the gate's environment.
   | _, .Reachable _ _ _ _ _ => none
+  | ρ, .TextTest t sh =>
+    match eval ρ t with
+    | some (.text s) => some (.bool (textShape sh s))
+    | _ => none
   | ρ, .AttrRef a => ρ.attr a
   | ρ, .ParamRef p => ρ.param p
   | ρ, .Before a => ρ.pre a
@@ -665,6 +675,10 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Reachable _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
+  | TextTest t sh _ =>
+    intro i v hb he
+    simp only [eval] at he
+    split at he <;> simp at he
   | ParamRef p => intro i v hb he; exact hB.param p i v hb he
   | Count a =>
     intro i v hb he
@@ -716,7 +730,8 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
-      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _ =>
+      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
+      | TextTest _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>

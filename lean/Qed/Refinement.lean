@@ -123,6 +123,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .Presence _ _ => some (.bool false)
   | .ElementsOf _ _ _ _ _ => some (.bool false)
   | .Reachable _ _ _ _ _ => some (.bool false)
+  | .TextTest _ _ => some (.bool false)
   | .Unary op x => (evalE now before env x).bind (op1 (unary op))
   | .Binary op l r => match evalE now before env l, evalE now before env r with
     | some a, some b => op2 (binary op) a b

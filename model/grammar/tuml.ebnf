@@ -180,7 +180,9 @@ comparison    = value "is" relation value
                   "from" "the" name "to" "the" name (* zero or more steps along a
                                                    list of objects, each from one
                                                    attribute to another *)
-              | value "contains" value ;        (* a text contains another *)
+              | value "contains" value          (* a text contains another *)
+              | value "starts" "with" ( "a" | "an" ) ( "capital" | "lowercase" ) "letter"
+              | value "has" "only" "letters" "and" "digits" ; (* ASCII, true when empty *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"
               | "at" "least" | "at" "most" ;

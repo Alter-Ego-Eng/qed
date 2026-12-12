@@ -123,4 +123,22 @@ theorem reach_complete {E : List (α × α)} {a b : α} (h : Reaches E a b) : b 
 instance (E : List (α × α)) (a b : α) : Decidable (Reaches E a b) :=
   decidable_of_iff (b ∈ reach E a) ⟨reach_sound, reach_complete⟩
 
+/-! ## Text shapes
+
+`starts with a capital letter`, `starts with a lowercase letter`, `has only
+letters and digits`: ASCII letters and digits, like the names of the
+language (`Char.isUpper`, `Char.isLower`, `Char.isAlphanum`). -/
+
+def capitalFirst (s : String) : Bool :=
+  match s.toList with
+  | c :: _ => c.isUpper
+  | [] => false
+
+def lowercaseFirst (s : String) : Bool :=
+  match s.toList with
+  | c :: _ => c.isLower
+  | [] => false
+
+def lettersAndDigits (s : String) : Bool := s.toList.all Char.isAlphanum
+
 end QedRules

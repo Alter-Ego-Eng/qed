@@ -316,6 +316,45 @@ def Extremum.description : Extremum → _root_.String
   | .Largest => ""
   | .Smallest => ""
 
+/-- What a text test asks of a text. -/
+inductive TextShape where
+  /-- `starts with a capital letter` -/
+  | CapitalFirst
+  /-- `starts with a lowercase letter` -/
+  | LowercaseFirst
+  /-- `has only letters and digits` (true of an empty text) -/
+  | LettersAndDigits
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson TextShape where
+  toJson
+    | .CapitalFirst => .str "CapitalFirst"
+    | .LowercaseFirst => .str "LowercaseFirst"
+    | .LettersAndDigits => .str "LettersAndDigits"
+
+instance : FromJson TextShape where
+  fromJson?
+    | .str "CapitalFirst" => .ok .CapitalFirst
+    | .str "LowercaseFirst" => .ok .LowercaseFirst
+    | .str "LettersAndDigits" => .ok .LettersAndDigits
+    | _ => .error "expected a TextShape"
+
+/-- Every value, in the order of the model. -/
+def TextShape.all : _root_.List TextShape :=
+  [.CapitalFirst, .LowercaseFirst, .LettersAndDigits]
+
+/-- The value's name in the model. -/
+def TextShape.name : TextShape → _root_.String
+  | .CapitalFirst => "CapitalFirst"
+  | .LowercaseFirst => "LowercaseFirst"
+  | .LettersAndDigits => "LettersAndDigits"
+
+/-- The value's description in the model (empty if it has none). -/
+def TextShape.description : TextShape → _root_.String
+  | .CapitalFirst => "`starts with a capital letter`"
+  | .LowercaseFirst => "`starts with a lowercase letter`"
+  | .LettersAndDigits => "`has only letters and digits` (true of an empty text)"
+
 structure EnumLiteral where
   id : Id
   name : String
@@ -465,6 +504,9 @@ inductive Expr where
     from the source to the target`: the value is the origin, or the target of
     an element of the edges whose source is reachable (zero or more steps). -/
   | Reachable (value : Expr) (origin : Expr) (edges : Id) (source : Id) (target : Id)
+  /-- `the name starts with a capital letter`, `the name has only letters and
+    digits`: a condition on the characters of a text. -/
+  | TextTest (text : Expr) (shape : TextShape)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -491,6 +533,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Presence value present => .obj #[("Presence", .obj #[("value", Expr.toJsonImpl value), ("present", toJson present)])]
   | .ElementsOf all var object list body => .obj #[("ElementsOf", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .Reachable value origin edges source target => .obj #[("Reachable", .obj #[("value", Expr.toJsonImpl value), ("origin", Expr.toJsonImpl origin), ("edges", toJson edges), ("source", toJson source), ("target", toJson target)])]
+  | .TextTest text shape => .obj #[("TextTest", .obj #[("text", Expr.toJsonImpl text), ("shape", toJson shape)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -520,6 +563,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Presence" => return .Presence (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "present")
   | "ElementsOf" => return .ElementsOf (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "Reachable" => return .Reachable (← body.getWith Expr.fromJsonImpl "value") (← body.getWith Expr.fromJsonImpl "origin") (← body.getWith fromJson? "edges") (← body.getWith fromJson? "source") (← body.getWith fromJson? "target")
+  | "TextTest" => return .TextTest (← body.getWith Expr.fromJsonImpl "text") (← body.getWith fromJson? "shape")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -1212,6 +1256,36 @@ def Model.associationEndsNameClasses (x : Model) (_ : Association) («end» : As
 instance (x : Model) (association : Association) («end» : AssociationEnd) : Decidable (Model.associationEndsNameClasses x association «end») := by
   unfold Model.associationEndsNameClasses; infer_instance
 
+/-- Rule "the name of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Enum.theNameOfAnEnumerationIsAnIdentifier (x : Enum) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Enum) : Decidable (Enum.theNameOfAnEnumerationIsAnIdentifier x) := by
+  unfold Enum.theNameOfAnEnumerationIsAnIdentifier; infer_instance
+
+/-- Rule "the name of a value of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def EnumLiteral.theNameOfAValueOfAnEnumerationIsAnIdentifier (x : EnumLiteral) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : EnumLiteral) : Decidable (EnumLiteral.theNameOfAValueOfAnEnumerationIsAnIdentifier x) := by
+  unfold EnumLiteral.theNameOfAValueOfAnEnumerationIsAnIdentifier; infer_instance
+
+/-- Rule "the name of a class is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Class.theNameOfAClassIsAnIdentifier (x : Class) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Class) : Decidable (Class.theNameOfAClassIsAnIdentifier x) := by
+  unfold Class.theNameOfAClassIsAnIdentifier; infer_instance
+
 /-- Rule "a multiplicity is a range": the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
 
   At least zero, and an upper bound, when there is one, of at least one and
@@ -1222,6 +1296,16 @@ def Multiplicity.aMultiplicityIsARange (x : Multiplicity) : Prop :=
 instance (x : Multiplicity) : Decidable (Multiplicity.aMultiplicityIsARange x) := by
   unfold Multiplicity.aMultiplicityIsARange; infer_instance
 
+/-- Rule "the name of an attribute is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Attribute.theNameOfAnAttributeIsAnIdentifier (x : Attribute) : Prop :=
+  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Attribute) : Decidable (Attribute.theNameOfAnAttributeIsAnIdentifier x) := by
+  unfold Attribute.theNameOfAnAttributeIsAnIdentifier; infer_instance
+
 /-- Rule "an association has two ends": the number of the ends is at least 2.
 
   An association relates classes through at least two ends (catalogue entry
@@ -1231,6 +1315,36 @@ def Association.anAssociationHasTwoEnds (x : Association) : Prop :=
 
 instance (x : Association) : Decidable (Association.anAssociationHasTwoEnds x) := by
   unfold Association.anAssociationHasTwoEnds; infer_instance
+
+/-- Rule "the name of an association is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Association.theNameOfAnAssociationIsAnIdentifier (x : Association) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Association) : Decidable (Association.theNameOfAnAssociationIsAnIdentifier x) := by
+  unfold Association.theNameOfAnAssociationIsAnIdentifier; infer_instance
+
+/-- Rule "the name of an association end is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier (x : AssociationEnd) : Prop :=
+  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : AssociationEnd) : Decidable (AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier x) := by
+  unfold AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier; infer_instance
+
+/-- Rule "the name of a rule is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Invariant.theNameOfARuleIsAnIdentifier (x : Invariant) : Prop :=
+  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Invariant) : Decidable (Invariant.theNameOfARuleIsAnIdentifier x) := by
+  unfold Invariant.theNameOfARuleIsAnIdentifier; infer_instance
 
 /-- Rule "transition ends are states": for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
 
@@ -1270,5 +1384,45 @@ def StateMachine.everyStateIsReachable (x : StateMachine) (state : State) : Prop
 
 instance (x : StateMachine) (state : State) : Decidable (StateMachine.everyStateIsReachable x state) := by
   unfold StateMachine.everyStateIsReachable; infer_instance
+
+/-- Rule "the name of a state machine is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def StateMachine.theNameOfAStateMachineIsAnIdentifier (x : StateMachine) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : StateMachine) : Decidable (StateMachine.theNameOfAStateMachineIsAnIdentifier x) := by
+  unfold StateMachine.theNameOfAStateMachineIsAnIdentifier; infer_instance
+
+/-- Rule "the name of a state is an identifier": the name starts with a capital letter and the name has only letters and digits.
+
+  Like `Order`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def State.theNameOfAStateIsAnIdentifier (x : State) : Prop :=
+  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : State) : Decidable (State.theNameOfAStateIsAnIdentifier x) := by
+  unfold State.theNameOfAStateIsAnIdentifier; infer_instance
+
+/-- Rule "the name of an event is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Event.theNameOfAnEventIsAnIdentifier (x : Event) : Prop :=
+  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Event) : Decidable (Event.theNameOfAnEventIsAnIdentifier x) := by
+  unfold Event.theNameOfAnEventIsAnIdentifier; infer_instance
+
+/-- Rule "the name of a parameter is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+
+  Like `itemCount`: no markup or other stray character reaches generated code
+  (catalogue entry S.Identifier). -/
+def Parameter.theNameOfAParameterIsAnIdentifier (x : Parameter) : Prop :=
+  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
+
+instance (x : Parameter) : Decidable (Parameter.theNameOfAParameterIsAnIdentifier x) := by
+  unfold Parameter.theNameOfAParameterIsAnIdentifier; infer_instance
 
 end Qed.IR

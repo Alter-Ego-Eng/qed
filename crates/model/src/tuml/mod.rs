@@ -12,7 +12,7 @@ pub mod names;
 mod patch;
 mod print;
 mod resolve;
-mod syntax;
+pub mod syntax;
 pub mod target;
 pub mod transformation;
 

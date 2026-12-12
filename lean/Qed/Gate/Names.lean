@@ -11,43 +11,43 @@ namespace Qed.Names
 open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
-/-- Type, value, state, state machine and association names: `Order`, `EUR`. -/
-def isUpperName (s : String) : Bool :=
-  match s.toList with
-  | c :: cs => c.isUpper && cs.all Char.isAlphanum
-  | [] => false
-
-/-- Attribute, rule, event, parameter and end names: `itemCount`. -/
-def isLowerName (s : String) : Bool :=
-  match s.toList with
-  | c :: cs => c.isLower && cs.all Char.isAlphanum
-  | [] => false
-
-/-- A named element: its id, its name, and whether the name is capitalised. -/
+/-- A named element: its id, its name, whether the name is capitalised (for
+the hint), and whether it meets the rule "the name of … is an identifier" of
+its class in `model/self/qed.tuml` (a capital or a lowercase first letter,
+then letters and digits; generated). -/
 structure Named where
   id : Id
   name : String
   upper : Bool
+  ok : Bool
 
-def ValidName (n : Named) : Prop :=
-  (if n.upper then isUpperName n.name else isLowerName n.name) = true
+def ValidName (n : Named) : Prop := n.ok = true
 
 instance (n : Named) : Decidable (ValidName n) := by unfold ValidName; infer_instance
 
 def named (m : Model) : List Named :=
   m.enums.toList.flatMap (fun e =>
-    ⟨e.id, e.name, true⟩ :: e.literals.toList.map fun l => ⟨l.id, l.name, true⟩)
+    ⟨e.id, e.name, true, decide (Enum.theNameOfAnEnumerationIsAnIdentifier e)⟩
+    :: e.literals.toList.map fun l =>
+      ⟨l.id, l.name, true, decide (EnumLiteral.theNameOfAValueOfAnEnumerationIsAnIdentifier l)⟩)
   ++ m.classes.toList.flatMap (fun c =>
-    ⟨c.id, c.name, true⟩
-    :: c.attrs.toList.map (fun a => ⟨a.id, a.name, false⟩)
-    ++ c.invariants.toList.map (fun i => ⟨i.id, i.name, false⟩))
+    ⟨c.id, c.name, true, decide (Class.theNameOfAClassIsAnIdentifier c)⟩
+    :: c.attrs.toList.map (fun a =>
+      ⟨a.id, a.name, false, decide (Attribute.theNameOfAnAttributeIsAnIdentifier a)⟩)
+    ++ c.invariants.toList.map (fun i =>
+      ⟨i.id, i.name, false, decide (Invariant.theNameOfARuleIsAnIdentifier i)⟩))
   ++ (machines m).flatMap (fun sm =>
-    ⟨sm.id, sm.name, true⟩
-    :: sm.states.toList.map (fun s => ⟨s.id, s.name, true⟩)
+    ⟨sm.id, sm.name, true, decide (StateMachine.theNameOfAStateMachineIsAnIdentifier sm)⟩
+    :: sm.states.toList.map (fun s =>
+      ⟨s.id, s.name, true, decide (State.theNameOfAStateIsAnIdentifier s)⟩)
     ++ sm.transitions.toList.flatMap (fun t =>
-      ⟨t.id, t.event.name, false⟩ :: t.event.params.toList.map fun p => ⟨t.id, p.name, false⟩))
+      ⟨t.id, t.event.name, false, decide (Event.theNameOfAnEventIsAnIdentifier t.event)⟩
+      :: t.event.params.toList.map fun p =>
+        ⟨t.id, p.name, false, decide (Parameter.theNameOfAParameterIsAnIdentifier p)⟩))
   ++ m.associations.toList.flatMap (fun a =>
-    ⟨a.id, a.name, true⟩ :: a.ends.toList.map fun e => ⟨e.id, e.name, false⟩)
+    ⟨a.id, a.name, true, decide (Association.theNameOfAnAssociationIsAnIdentifier a)⟩
+    :: a.ends.toList.map fun e =>
+      ⟨e.id, e.name, false, decide (AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier e)⟩)
 
 def Spec (m : Model) : Prop := ∀ n ∈ named m, ValidName n
 

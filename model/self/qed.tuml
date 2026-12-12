@@ -22,6 +22,15 @@ A CodeKind is one of: Type, Operation.
 An Extremum is one of: Largest, Smallest.
 > Which end of a list of integers an `Extreme` reads.
 
+A TextShape is one of:
+> What a text test asks of a text.
+  - CapitalFirst
+    > `starts with a capital letter`
+  - LowercaseFirst
+    > `starts with a lowercase letter`
+  - LettersAndDigits
+    > `has only letters and digits` (true of an empty text)
+
 A Model has:
 > A whole model: one package of enumerations, classes and associations.
   - ir version: integer
@@ -68,10 +77,20 @@ An Enum has:
   - literals: list of EnumLiteral
   - description: optional text
 
+Rule "the name of an enumeration is an identifier" for an Enum:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 An EnumLiteral has:
   - id: identifier
   - name: text
   - description: optional text
+
+Rule "the name of a value of an enumeration is an identifier" for an EnumLiteral:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
 
 A Class has:
   - id: identifier
@@ -84,6 +103,11 @@ A Class has:
   - description: optional text
   - derived: list of Derived
     > Values computed from the others, in the order they are written.
+
+Rule "the name of a class is an identifier" for a Class:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
 
 A Multiplicity has:
   - lower: integer
@@ -116,6 +140,11 @@ An Attribute has:
   - length: optional integer
     > The most characters a text holds (`text of at most 80 characters`).
 
+Rule "the name of an attribute is an identifier" for an Attribute:
+  the name starts with a lowercase letter and the name has only letters and digits.
+> Like `itemCount`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 A TypeRef is abstract.
 > The type of an attribute or parameter.
 
@@ -139,6 +168,11 @@ Rule "an association has two ends" for an Association:
 > An association relates classes through at least two ends (catalogue entry
 > S.AssociationEnds).
 
+Rule "the name of an association is an identifier" for an Association:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 An AssociationEnd has:
   - id: identifier
   - name: text
@@ -146,11 +180,21 @@ An AssociationEnd has:
   - multiplicity: Multiplicity
   - description: optional text
 
+Rule "the name of an association end is an identifier" for an AssociationEnd:
+  the name starts with a lowercase letter and the name has only letters and digits.
+> Like `itemCount`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 An Invariant has:
   - id: identifier
   - name: text
   - expr: Expr
   - description: optional text
+
+Rule "the name of a rule is an identifier" for an Invariant:
+  the name starts with a lowercase letter and the name has only letters and digits.
+> Like `itemCount`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
 
 A StateMachine has:
 > The behaviour of a class: states and the events that move between them.
@@ -181,11 +225,21 @@ Rule "every state is reachable" for a StateMachine:
 > Some sequence of transitions leads from the initial state to each state
 > (catalogue entry SM.Reachable).
 
+Rule "the name of a state machine is an identifier" for a StateMachine:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 A State has:
   - id: identifier
   - name: text
   - final: boolean
   - description: optional text
+
+Rule "the name of a state is an identifier" for a State:
+  the name starts with a capital letter and the name has only letters and digits.
+> Like `Order`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
 
 A Transition has:
 > A change of state on an event, optionally guarded, with effects.
@@ -221,6 +275,11 @@ An Event has:
   - name: text
   - params: list of Parameter
 
+Rule "the name of an event is an identifier" for an Event:
+  the name starts with a lowercase letter and the name has only letters and digits.
+> Like `itemCount`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
+
 A Parameter has:
   - name: text
   - type: TypeRef
@@ -231,6 +290,11 @@ A Parameter has:
   - capacity: optional integer
     > The most values a list parameter of an operation holds (`list of at
     > most 8 integer`); events take single values.
+
+Rule "the name of a parameter is an identifier" for a Parameter:
+  the name starts with a lowercase letter and the name has only letters and digits.
+> Like `itemCount`: no markup or other stray character reaches generated code
+> (catalogue entry S.Identifier).
 
 An Assignment has:
   - target: reference to Attribute
@@ -476,3 +540,9 @@ A Reachable is a kind of Expr and has:
   - edges: reference to Attribute
   - source: reference to Attribute
   - target: reference to Attribute
+
+A TextTest is a kind of Expr and has:
+> `the name starts with a capital letter`, `the name has only letters and
+> digits`: a condition on the characters of a text.
+  - text: Expr
+  - shape: TextShape

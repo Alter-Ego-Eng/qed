@@ -236,6 +236,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::Presence { .. }
         | E::ElementsOf { .. }
         | E::Reachable { .. }
+        | E::TextTest { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(

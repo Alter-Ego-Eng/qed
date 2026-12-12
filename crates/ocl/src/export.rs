@@ -408,6 +408,12 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
         Expr::ParamRef { name } => name.clone(),
+        Expr::TextTest { .. } => {
+            return Err(
+                "a test of a text's letters has no OCL form in qed's subset (OCL has no character classes)"
+                    .to_string(),
+            );
+        }
         Expr::Reachable { edges, .. } => {
             return Err(format!(
                 "reachability through {edges} has no OCL form in qed's subset (OCL's ->closure builds a collection)"

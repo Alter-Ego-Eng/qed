@@ -1,0 +1,13 @@
+Model Catalogue, version 1.
+> Text tests: what a text starts with, and whether it has only letters and
+> digits.
+
+A Product has:
+  - code: text, initially "A100"
+  - nickname: text
+
+Rule "codes are identifiers" for a Product:
+  the code starts with a capital letter and the code has only letters and digits.
+
+Rule "nicknames start in lower case" for a Product:
+  the nickname starts with a lowercase letter.

@@ -34,6 +34,8 @@ pub const RESERVED: &[&str] = &[
     "otherwise",
     "before",
     "through",
+    "starts",
+    "has",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -413,6 +415,8 @@ pub enum Expr {
     Contains(Box<Expr>, Box<Expr>),
     /// `the upper of the multiplicity is absent` (false) or `… is present`.
     Presence(Box<Expr>, bool),
+    /// `the name starts with a capital letter`, `… has only letters and digits`.
+    TextTest(Box<Expr>, crate::ir::TextShape),
     /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
     /// the TARGET`.
     Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
@@ -2170,6 +2174,29 @@ impl<'t> Parser<'t> {
         if self.eat_word("contains") {
             let rhs = self.value()?;
             return Ok(Expr::Contains(Box::new(lhs), Box::new(rhs)));
+        }
+        if self.eat_word("starts") {
+            self.word("with")?;
+            self.lower_article()?;
+            let shape = if self.eat_word("capital") {
+                crate::ir::TextShape::CapitalFirst
+            } else if self.eat_word("lowercase") {
+                crate::ir::TextShape::LowercaseFirst
+            } else {
+                return self.error("\"capital\" or \"lowercase\"");
+            };
+            self.word("letter")?;
+            return Ok(Expr::TextTest(Box::new(lhs), shape));
+        }
+        if self.eat_word("has") {
+            self.word("only")?;
+            self.word("letters")?;
+            self.word("and")?;
+            self.word("digits")?;
+            return Ok(Expr::TextTest(
+                Box::new(lhs),
+                crate::ir::TextShape::LettersAndDigits,
+            ));
         }
         self.word("is")?;
         if self.eat_word("present") {

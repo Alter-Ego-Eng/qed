@@ -3,6 +3,7 @@ Views over the IR used by the rules: all ids, all attributes, all state
 machines. Pure functions of the model; the specifications are stated over them.
 -/
 import Qed.IR
+import QedRules
 
 namespace Qed
 open Qed.IR

@@ -403,14 +403,14 @@ class Mode(Enum):
 class Pump:
     def __init__(self):
         self.mode = Mode.IDLE
-        self.starts = 0
+        self.start_count = 0
 
     def start(self):
         log.debug(\"starting from %s\", self.mode.name)
-        if self.mode == Mode.IDLE and self.starts < 9:
+        if self.mode == Mode.IDLE and self.start_count < 9:
             self.mode = Mode.RUNNING
-            self.starts += 1
-            print(\"started\", self.starts)
+            self.start_count += 1
+            print(\"started\", self.start_count)
 
     def is_stopped(self):
         if self.mode == Mode.RUNNING:

@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Text tests: `the code starts with a capital letter`, `… starts with a
+  lowercase letter`, `… has only letters and digits` (IR `TextTest`;
+  `starts` and `has` are now reserved words): ASCII letters and digits,
+  defined once in `QedRules` and evaluated by the gate. Fixed-size targets
+  refuse them (`Construct::Text`); services and OCL do not have them yet.
+  `S.Identifier` comes from eleven rules of `qed.tuml`, one per kind of
+  named element: fourteen gate checks from rules.
 - Reachability: `the id of the state is reachable from the initial through
   the transitions from the source to the target` (IR `Reachable`; `through`
   is now a reserved word). The Lean library `QedRules` (hand-written, core

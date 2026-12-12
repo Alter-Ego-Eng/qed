@@ -308,6 +308,45 @@ impl Extremum {
     }
 }
 
+/// What a text test asks of a text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum TextShape {
+    /// `starts with a capital letter`
+    CapitalFirst,
+    /// `starts with a lowercase letter`
+    LowercaseFirst,
+    /// `has only letters and digits` (true of an empty text)
+    LettersAndDigits,
+}
+
+impl TextShape {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::CapitalFirst,
+        Self::LowercaseFirst,
+        Self::LettersAndDigits,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::CapitalFirst => "CapitalFirst",
+            Self::LowercaseFirst => "LowercaseFirst",
+            Self::LettersAndDigits => "LettersAndDigits",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::CapitalFirst => "`starts with a capital letter`",
+            Self::LowercaseFirst => "`starts with a lowercase letter`",
+            Self::LettersAndDigits => "`has only letters and digits` (true of an empty text)",
+        }
+    }
+}
+
 /// A whole model: one package of enumerations, classes and associations.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -647,6 +686,12 @@ pub enum Expr {
         edges: Id,
         source: Id,
         target: Id,
+    },
+    /// `the name starts with a capital letter`, `the name has only letters and
+    /// digits`: a condition on the characters of a text.
+    TextTest {
+        text: Box<Expr>,
+        shape: TextShape,
     },
 }
 

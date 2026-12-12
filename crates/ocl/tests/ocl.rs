@@ -54,7 +54,10 @@ fn every_model_round_trips() {
             .any(|sm| sm.transitions.iter().any(|t| t.after.is_some()));
         let reaches = m.classes.iter().flat_map(|c| &c.invariants).any(|r| {
             qed_model::expr::any(&r.expr, &|e| {
-                matches!(e, qed_model::ir::Expr::Reachable { .. })
+                matches!(
+                    e,
+                    qed_model::ir::Expr::Reachable { .. } | qed_model::ir::Expr::TextTest { .. }
+                )
             })
         });
         if timed || reaches {

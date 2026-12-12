@@ -1003,6 +1003,32 @@
             "Reachable"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the name starts with a capital letter`, `the name has only letters and\ndigits`: a condition on the characters of a text.",
+          "properties": {
+            "TextTest": {
+              "additionalProperties": false,
+              "properties": {
+                "shape": {
+                  "$ref": "#/$defs/TextShape"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text",
+                "shape"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "TextTest"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1409,6 +1435,26 @@
         "transitions"
       ],
       "type": "object"
+    },
+    "TextShape": {
+      "description": "What a text test asks of a text.",
+      "oneOf": [
+        {
+          "const": "CapitalFirst",
+          "description": "`starts with a capital letter`",
+          "type": "string"
+        },
+        {
+          "const": "LowercaseFirst",
+          "description": "`starts with a lowercase letter`",
+          "type": "string"
+        },
+        {
+          "const": "LettersAndDigits",
+          "description": "`has only letters and digits` (true of an empty text)",
+          "type": "string"
+        }
+      ]
     },
     "Transition": {
       "additionalProperties": false,

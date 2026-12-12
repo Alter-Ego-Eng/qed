@@ -274,6 +274,29 @@ optional value without an initial value is absent. Services and fixed-size
 targets do not generate these conditions yet (fixed-size targets refuse
 optional values altogether).
 
+### Text tests
+
+A text can be tested for its first letter and its characters:
+
+```tuml
+Model Catalogue, version 1.
+
+A Product has:
+  - code: text, initially "A100"
+  - nickname: text
+
+Rule "codes are identifiers" for a Product:
+  the code starts with a capital letter and the code has only letters and digits.
+
+Rule "nicknames start in lower case" for a Product:
+  the nickname starts with a lowercase letter.
+```
+
+Letters and digits are ASCII ones, like those of the language's own names;
+`has only letters and digits` holds for an empty text. The gate evaluates
+these tests (a new product above has a valid code). Fixed-size targets
+refuse them, as they refuse texts; services and OCL do not have them yet.
+
 ### Reachability
 
 `… is reachable from … through …` follows a list of objects as edges, each

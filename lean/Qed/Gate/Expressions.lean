@@ -153,6 +153,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | reachable {Γ : Ctx} {v o : Expr} {l s t c : Id} {x : Attribute} {ty : TypeRef} :
       HasType Γ v ty → HasType Γ o ty → Γ.listAttr l = some x → readType x = .ClassTypeRef c →
       Γ.member c s = some ty → Γ.member c t = some ty → HasType Γ (.Reachable v o l s t) boolT
+  /-- `TEXT starts with a capital letter`, `TEXT has only letters and digits`. -/
+  | textTest {Γ : Ctx} {t : Expr} {sh : TextShape} :
+      HasType Γ t textT → HasType Γ (.TextTest t sh) boolT
   /-- `there is a V of the LIST such that BODY`: the body is a condition on the element. -/
   | exists_ {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
       Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.Exists v a b) boolT
@@ -224,6 +227,7 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Length e => if infer Γ e = some textT then some intT else none
   | Γ, .Contains t p =>
     if infer Γ t = some textT ∧ infer Γ p = some textT then some boolT else none
+  | Γ, .TextTest t _ => if infer Γ t = some textT then some boolT else none
   | Γ, .Reachable v o l s t =>
     match infer Γ v, infer Γ o, Γ.listAttr l with
     | some ty, some ty', some x =>
@@ -348,6 +352,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next he => cases h; exact .contains (iha _ _ he.1) (ihb _ _ he.2)
+    next => cases h
+  | TextTest t sh ih =>
+    intro ty h
+    simp only [infer] at h
+    split at h
+    next ht => cases h; exact .textTest (ih _ _ ht)
     next => cases h
   | Reachable v o l s t ihv iho =>
     intro ty h

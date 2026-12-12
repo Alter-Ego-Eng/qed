@@ -304,7 +304,9 @@ impl<'m> Meta<'m> {
                 .iter()
                 .flat_map(|c| &c.invariants)
                 .any(|r| {
-                    qed_model::expr::any(&r.expr, &|e| matches!(e, Expr::Reachable { .. }))
+                    qed_model::expr::any(&r.expr, &|e| {
+                        matches!(e, Expr::Reachable { .. } | Expr::TextTest { .. })
+                    })
                 })
             {
                 "import QedRules\n"
@@ -646,6 +648,15 @@ impl<'m> Meta<'m> {
                 };
                 format!("({} {o} {})", go(lhs)?, go(rhs)?)
             }
+            Expr::TextTest { text, shape } => format!(
+                "(QedRules.{} {} = true)",
+                match shape {
+                    qed_model::ir::TextShape::CapitalFirst => "capitalFirst",
+                    qed_model::ir::TextShape::LowercaseFirst => "lowercaseFirst",
+                    qed_model::ir::TextShape::LettersAndDigits => "lettersAndDigits",
+                },
+                go(text)?
+            ),
             Expr::Reachable {
                 value,
                 origin,

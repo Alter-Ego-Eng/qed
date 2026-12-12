@@ -84,7 +84,8 @@ transition as an argument, so that the gate reports each failing transition.
 The gate's checker uses the proposition as its specification: `require`
 makes the decidable check and proves it sound, and the checker keeps the
 message and hint of its catalogue entry, which name the element and say how
-to repair it. Thirteen checks of the gates are written this way so far:
+to repair it. Fourteen checks of the gates are written this way so far:
+`S.Identifier` (eleven rules, one per kind of named element),
 `SM.Initial`, `SM.Endpoints`, `SM.Reachable`, `SM.FinalNoExit`, `S.AssociationEnds`,
 `S.Multiplicity`, `S.Superclass`, `S.AssociationEnd` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
 `P.PrimaryKey`, `P.Replicas`, `P.Column` (rules of `psm.tuml`, the platform
@@ -98,7 +99,9 @@ initial through the transitions from the source to the target`) becomes
 `QedRules.Reaches` over the list's edges, decided by a search proved sound
 and complete once in `lean/QedRules.lean`, which is hand-written with Lean's
 core library only; the gate's own closure for reachable states is that
-search too. The gate fixtures and the gate benchmark give
+search too. Text tests (`the name starts with a capital letter and the name
+has only letters and digits`) call the predicates of `QedRules`, which the
+gate's own evaluation uses as well. The gate fixtures and the gate benchmark give
 the same results as with the hand-written propositions.
 
 A metamodel's rules pass the same gate as any model's, including

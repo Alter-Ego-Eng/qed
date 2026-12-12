@@ -72,6 +72,8 @@ def lower : Expr → Value
   | .Presence _ _ => .Truth false
   | .ElementsOf _ _ _ _ _ => .Truth false
   | .Reachable _ _ _ _ _ => .Truth false
+  -- Never reached either: fixed-size targets refuse text tests.
+  | .TextTest _ _ => .Truth false
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

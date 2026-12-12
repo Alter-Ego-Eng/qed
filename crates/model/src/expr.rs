@@ -24,6 +24,7 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
         Expr::Contains { text, part } => vec![text, part],
         Expr::Presence { value, .. } => vec![value],
+        Expr::TextTest { text, .. } => vec![text],
         Expr::Reachable { value, origin, .. } => vec![value, origin],
         Expr::ElementsOf { object, body, .. } => vec![object, body],
         Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
@@ -84,7 +85,8 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         Expr::BoolLit { .. }
         | Expr::Contains { .. }
         | Expr::Presence { .. }
-        | Expr::Reachable { .. } => prim(P::Bool),
+        | Expr::Reachable { .. }
+        | Expr::TextTest { .. } => prim(P::Bool),
         Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. } => prim(P::Bool),
         Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),
@@ -141,5 +143,18 @@ pub fn read_type(a: &crate::ir::Attribute) -> crate::ir::TypeRef {
         }
     } else {
         a.r#type.clone()
+    }
+}
+
+/// Whether a text has a shape: the meaning of `starts with a capital letter`,
+/// `starts with a lowercase letter` and `has only letters and digits`, as
+/// `QedRules` defines it in Lean: ASCII letters and digits, like the names
+/// of the language.
+pub fn text_shape(shape: &crate::ir::TextShape, s: &str) -> bool {
+    use crate::ir::TextShape as T;
+    match shape {
+        T::CapitalFirst => s.chars().next().is_some_and(|c| c.is_ascii_uppercase()),
+        T::LowercaseFirst => s.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
+        T::LettersAndDigits => s.chars().all(|c| c.is_ascii_alphanumeric()),
     }
 }
