@@ -403,7 +403,23 @@ fn repair(text: &str, errors: &[(usize, String, String)]) -> (String, usize) {
     (lines.join("\n"), applied)
 }
 
+/// A model without its requirements: a change to an element a requirement
+/// names is refused before the gate (it no longer reads), which this
+/// benchmark of the gate's hints does not measure; the fault benchmark
+/// covers requirement lines.
+fn without_requirements(text: &str) -> String {
+    match text.find("\nRequirement ") {
+        Some(i) => text[..=i].to_string(),
+        None => text.to_string(),
+    }
+}
+
 pub fn run(qed: &str, models: &[(String, String)], work: &std::path::Path) -> Result<Value> {
+    let models: Vec<(String, String)> = models
+        .iter()
+        .map(|(n, t)| (n.clone(), without_requirements(t)))
+        .collect();
+    let models = models.as_slice();
     let (concrete, samples) = run_with(qed, "concrete", models, work)?;
     let (generic, _) = run_with(qed, "generic", models, work)?;
     Ok(json!({

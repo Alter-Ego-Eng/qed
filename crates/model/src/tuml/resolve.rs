@@ -456,7 +456,12 @@ fn written(
                 name, context: c, ..
             },
             T::Rule(text, _),
-        ) => c.text == context.text && name == text,
+        ) => {
+            // The rule, or one of that name skipped because its class does
+            // not resolve.
+            name == text
+                && (c.text == context.text || !model.classes.iter().any(|k| k.name == c.text))
+        }
         (Decl::StateMachine { context: c, .. }, _) if c.text != context.text => false,
         (Decl::StateMachine { name, .. }, T::StateMachine(m)) => name.text == m.text,
         (Decl::StateMachine { states, .. }, T::State(st)) => {
@@ -464,7 +469,10 @@ fn written(
         }
         (
             Decl::StateMachine {
-                name, transitions, ..
+                name,
+                states,
+                transitions,
+                ..
             },
             T::Transition {
                 event,
@@ -488,9 +496,19 @@ fn written(
                 .iter()
                 .filter_map(|c| c.statemachine.as_ref())
                 .any(|sm| sm.transitions.iter().any(|x| x.id == id));
-            t.event.words == event.words
+            let same = t.event.words == event.words
                 && t.source.text == source.text
-                && (t.target.text == target.text || skipped)
+                && t.target.text == target.text;
+            // A skipped transition of the same event that agrees on one end:
+            // its other end may be the misspelled part.
+            // Both ends of the item must be states the machine declares: a
+            // misspelled end in the item itself is its own problem.
+            let declared = |x: &Ident| states.iter().any(|st| st.name.text == x.text);
+            same || (skipped
+                && t.event.words == event.words
+                && declared(source)
+                && declared(target)
+                && (t.source.text == source.text || t.target.text == target.text))
         }),
         _ => false,
     })
@@ -1310,8 +1328,28 @@ impl Resolver {
                     target.text,
                     self.name(event)?
                 );
+                let states: Vec<String> = sm.states.iter().map(|x| x.name.clone()).collect();
                 if sm.transitions.iter().any(|t| t.id == id) {
                     Ok(id)
+                } else if let Some(bad) = [source, target]
+                    .into_iter()
+                    .find(|x| !states.contains(&x.text))
+                {
+                    Err(
+                        Error::at(bad.pos, format!("{} has no state {}", sm.name, bad.text))
+                            .about(bad.text.clone(), states),
+                    )
+                } else if !sm
+                    .transitions
+                    .iter()
+                    .any(|t| t.event.name == camel(&event.words))
+                {
+                    let events = sm.transitions.iter().map(|t| words(&t.event.name));
+                    Err(Error::at(
+                        event.pos,
+                        format!("{} has no event \"{}\"", sm.name, event.words.join(" ")),
+                    )
+                    .about(event.words.join(" "), events))
                 } else {
                     Err(Error::at(
                         *pos,

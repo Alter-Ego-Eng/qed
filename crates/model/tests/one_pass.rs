@@ -138,3 +138,22 @@ fn dropped_keywords_and_lowercased_names_are_repaired_where_they_belong() {
         assert_eq!(fixed, PUMP, "{to}");
     }
 }
+
+#[test]
+fn a_misspelled_parameter_is_corrected_where_it_is_declared() {
+    // The use is spelled as everywhere else: the declaration is the typo.
+    let faulty = PUMP.replace("on adjust with new rate (", "on adjust with new rats (");
+    let (fixed, _) = fix::auto_model(&faulty);
+    assert_eq!(fixed, PUMP);
+}
+
+#[test]
+fn a_misspelled_state_in_a_requirement_is_corrected() {
+    let faulty = PUMP.replace(
+        "  - on acknowledge, Alarmed becomes Paused\n  - state Alarmed",
+        "  - on acknowledge, Alarmed becomes Pausd\n  - state Alarmed",
+    );
+    assert_ne!(faulty, PUMP);
+    let (fixed, _) = fix::auto_model(&faulty);
+    assert_eq!(fixed, PUMP);
+}

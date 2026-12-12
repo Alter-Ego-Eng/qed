@@ -41,18 +41,28 @@ and 5 faults: 160 samples per fault count.
 
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 100% | 0 | 99% | 99% | 0% | 1.00 | 1.00 | 0.01 |
+| 1 | 100% | 0 | 100% | 100% | 0% | 1.00 | 1.00 | 0.00 |
 | 2 | 99% | 0 | 100% | 100% | 0% | 2.00 | 1.01 | 0.00 |
-| 3 | 100% | 0 | 99% | 100% | 0% | 3.00 | 1.01 | 0.01 |
-| 5 | 99% | 0 | 99% | 100% | 0% | 5.00 | 1.04 | 0.01 |
+| 3 | 100% | 0 | 100% | 100% | 0% | 3.00 | 1.01 | 0.00 |
+| 5 | 99% | 0 | 100% | 100% | 0% | 5.00 | 1.07 | 0.00 |
+
+Since 2026-12-12 the pump has requirements (step 26), so faults also land on
+requirement lines and the samples moved. Three changes kept or raised every
+figure: a misspelled state in a requirement's transition is corrected like
+any state; a requirement item naming an element skipped for its own problem
+is not reported again, unless the item has its own misspelling; each item
+of a requirement recovers on its own, and a header missing `for` is read as
+if it were there. `qed fix` also corrects a misspelled event parameter where
+it is declared (`with new ratu (…)`), when the other spelling is the one
+used. One figure is lower: with five faults, rounds with every problem at
+once are 1.07 (1.04 before), because a requirement whose class name is
+misspelled hides the problems of its items until the class is corrected, as
+a rule does.
 
 By kind, for single faults, `qed fix` restores attributes, enumeration
-values, types (91% before) and operations, and dropped keywords (53%
-before) in 100% of cases, and misspelled states in 98%. The one state it
-misses (since the pump gained its postconditions, on 2026-12-11, which moved
-the samples) is `oDne` for `Done` in `on finish, Done becomes Idle`: `One`
-and `None`, which are not states, are offered too, so the fix is ambiguous
-and left to the author. A
+values, types (91% before), operations, dropped keywords (53% before) and
+misspelled states in 100% of cases (states were at 98% on the previous
+samples, where `oDne` for `Done` was ambiguous with `One` and `None`). A
 dropped keyword is repaired only when exactly one single-token repair makes
 the declaration parse (Burke and Fisher, TOPLAS 1987). It never restored a
 model to a different valid one.
@@ -106,7 +116,8 @@ gains, not a prediction of an LLM's rounds.
 
 `qed-bench gate` (results: `results/gate.json`, reproduced by CI with the real
 Lean gate) injects faults the gate finds, at **every** site of the domain
-models (no sampling), and gives the report to a *literal* repairer: it
+models (no sampling; requirements are removed first, since a change to an
+element a requirement names is refused before the gate), and gives the report to a *literal* repairer: it
 applies each hint exactly as written (bounds, an initial value, a condition)
 and checks again, up to three rounds. A hint that only names a kind of change
 ("add a condition such as "if the ... is less than ..."") cannot be applied

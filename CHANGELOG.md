@@ -21,6 +21,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   four software requirements (IEC 62304 style); generated code is unchanged.
 - Fixed: transitions imported from OCL had identifiers built from full state
   identifiers.
+- `qed fix` corrects a misspelled event parameter where it is declared when
+  the other spelling is the one used; requirement items recover one by one
+  and get spelling corrections. Fault benchmark re-recorded on the pump with
+  requirements: `qed fix` restores 100% at every number of faults.
 
 ### Fixed
 - Conformance on Python keeps the source's standard input and output apart

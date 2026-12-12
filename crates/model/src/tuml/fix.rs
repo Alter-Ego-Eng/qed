@@ -112,6 +112,19 @@ fn occurrences(text: &str, name: &str) -> usize {
         .count()
 }
 
+/// The 1-based column of `name`, on word boundaries, on line `line` of
+/// `text`, if it is written there.
+fn column_of(text: &str, line: u32, name: &str) -> Option<u32> {
+    let l = text.lines().nth(line.checked_sub(1)? as usize)?;
+    let b = l.as_bytes();
+    let (i, _) = l.match_indices(name).find(|(i, _)| {
+        let e = i + name.len();
+        (*i == 0 || !b[i - 1].is_ascii_alphanumeric())
+            && (e == b.len() || !b[e].is_ascii_alphanumeric())
+    })?;
+    Some(l[..i].chars().count() as u32 + 1)
+}
+
 /// The word an error found, from its message (`found "word"`).
 fn found_word(e: &Error) -> Option<&str> {
     let rest = e.message.split("found \"").nth(1)?;
@@ -143,6 +156,28 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
                 > occurrences(text, &first.text) + occurrences(other, &first.text)
         {
             first.applicability = Applicability::MaybeIncorrect;
+            // The rarer spelling written once, on the problem's line (an
+            // event's parameter, declared on its transition's line): that
+            // declaration is the misspelling, so correct it instead.
+            let rare = first.text.clone();
+            if occurrences(text, &rare) + occurrences(other, &rare) == 1
+                && let Some(column) = column_of(text, e.pos.line, &rare)
+            {
+                out.insert(
+                    0,
+                    Fix {
+                        title: format!("change \"{rare}\" to \"{name}\" where it is declared"),
+                        pos: super::Pos {
+                            line: e.pos.line,
+                            column,
+                            patch: e.pos.patch,
+                        },
+                        len: rare.chars().count() as u32,
+                        text: name.clone(),
+                        applicability: Applicability::MachineApplicable,
+                    },
+                );
+            }
         }
         return out;
     }

@@ -1024,6 +1024,14 @@ impl<'t> Parser<'t> {
         let context = if self.eat_word("for") {
             self.lower_article()?;
             Some(self.upper("a class name")?)
+        } else if self.recover && (self.is_word("a") || self.is_word("an")) {
+            // `for` left out (`Requirement "X" a Pump:`): reported, and the
+            // rest read as if it were there, so the items are checked too.
+            self.probe(self.i, Expected::Word("for".into()));
+            let e = self.error_value("\"for\"");
+            self.errors.push(e);
+            self.lower_article()?;
+            Some(self.upper("a class name")?)
         } else {
             None
         };
@@ -1048,8 +1056,18 @@ impl<'t> Parser<'t> {
             self.punct(Tok::Colon)?;
             description = self.description();
             loop {
-                self.punct(Tok::Dash)?;
-                items.push(self.trace_item()?);
+                // Each item recovers on its own, as transitions do.
+                let start = self.i;
+                let item = self.punct(Tok::Dash).and_then(|()| self.trace_item());
+                match item {
+                    Ok(item) => items.push(item),
+                    Err(e) if self.recover && start < self.i && *self.peek() != Tok::Eof => {
+                        self.errors.push(e);
+                        self.skip_item(start);
+                        self.mark_skipped(start);
+                    }
+                    Err(e) => return Err(e),
+                }
                 if !self.at(&Tok::Dash) {
                     break;
                 }
