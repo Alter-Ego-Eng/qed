@@ -34,7 +34,11 @@ Actions: the `translate-bench` workflow (see Sandbox below).
   disposable sandbox: the `translate-bench` workflow (below).
 - **Outcomes:** *refused* (the lifter gives a reason, sorted into
   categories by the runner), *gate* (lifted, then refused by the gate),
-  *gated* (lifted and passes the gate).
+  *gated* (lifted and passes the gate, with `--lift-only`). With
+  conformance, a gated file is *accepted* (the source, the generated C
+  and the generated Rust agree with the model on every test), *differs*
+  (one of them does not, or could not run), or *unrunnable* (the source
+  imports a module the sandbox does not have).
 
 ## Results
 

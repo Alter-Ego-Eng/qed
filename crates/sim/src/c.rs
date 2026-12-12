@@ -219,13 +219,24 @@ pub fn first_difference_of(
                 model: e.clone(),
                 code: got
                     .get(n)
-                    .map_or("(nothing: the program stopped)".into(), |s| {
-                        (*s).to_string()
-                    }),
+                    .map_or_else(|| stopped(&out), |s| (*s).to_string()),
             }));
         }
     }
     Ok(None)
+}
+
+/// What a program that stopped early says: the last line of its error
+/// output (a missing module, a failed assertion), if any.
+fn stopped(out: &std::process::Output) -> String {
+    let err = String::from_utf8_lossy(&out.stderr);
+    match err.lines().rev().find(|l| !l.trim().is_empty()) {
+        Some(last) => {
+            let last: String = last.trim().chars().take(200).collect();
+            format!("(nothing: the program stopped: {last})")
+        }
+        None => "(nothing: the program stopped)".into(),
+    }
 }
 
 /// Run the tests derived from the model on the C in `dir` (`PREFIX.h` and
@@ -417,4 +428,21 @@ pub fn conform_foreign(
         transitions: t.transitions,
         difference: result?,
     })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_that_stops_early_says_why() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "echo 'No module named numpy' >&2; exit 1"]);
+        let cases = vec![("go\n".to_string(), vec!["- 0".to_string()])];
+        let d = first_difference_of(cmd, &cases).unwrap().unwrap();
+        assert_eq!(
+            d.code,
+            "(nothing: the program stopped: No module named numpy)"
+        );
+    }
 }
