@@ -77,3 +77,34 @@ fn a_reference_reads_as_an_identifier_and_is_not_followed() {
     let e = tuml::parse(&followed).unwrap_err().to_string();
     assert!(e.contains("follows the initial, a reference"), "{e}");
 }
+
+#[test]
+fn a_list_of_another_object_is_quantified() {
+    let m = tuml::parse(MACHINES).unwrap();
+    let chart = m.classes.iter().find(|c| c.name == "Chart").unwrap();
+    let alls: Vec<bool> = chart
+        .invariants
+        .iter()
+        .filter_map(|r| match &r.expr {
+            Expr::ForAll { body, .. } => match &**body {
+                Expr::ElementsOf { all, list, .. } => {
+                    assert!(list == "Machine.states" || list == "Machine.transitions");
+                    Some(*all)
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(alls, vec![false, true]);
+}
+
+#[test]
+fn a_list_of_another_object_must_be_one_of_its_lists() {
+    let text = MACHINES.replace(
+        "of the states of the machine",
+        "of the colours of the machine",
+    );
+    let e = tuml::parse(&text).unwrap_err().to_string();
+    assert!(e.contains("Machine has no list \"colours\""), "{e}");
+}

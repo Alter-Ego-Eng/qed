@@ -927,6 +927,44 @@
             "Presence"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`for each end of the ends of the association, …` (all true) and `there is\nan end of the ends of the association such that …` (all false): a\nquantifier over a list of another object, the object an element or an\nattribute of a class type.",
+          "properties": {
+            "ElementsOf": {
+              "additionalProperties": false,
+              "properties": {
+                "all": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "all",
+                "var",
+                "object",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ElementsOf"
+          ],
+          "type": "object"
         }
       ]
     },

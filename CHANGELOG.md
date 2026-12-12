@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Quantifiers over a list of another object: `for each end of the ends of
+  the association, …`, `there is a state of the states of the machine such
+  that …` (IR `ElementsOf`; OCL `a.ends->forAll(e | …)`). Typed by the Lean
+  gate, unknown to its evaluation; services refuse them for now. The self
+  cartridge makes a rule's leading quantifiers arguments of its proposition,
+  so `S.AssociationEnd` (the rule "association ends name classes", on the
+  model's root) still reports each end: twelve gate checks from rules.
 - Optional values in conditions: `the nickname is absent`, `the age is
   present`; a comparison that reads an optional value holds only when it is
   present (IR `Presence`; OCL `->isEmpty()` / `->notEmpty()`). The gate

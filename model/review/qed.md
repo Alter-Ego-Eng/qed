@@ -244,6 +244,10 @@ classDiagram
   class Presence {
     present: boolean
   }
+  class ElementsOf {
+    all: boolean
+    var: text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -349,6 +353,10 @@ classDiagram
   Member --> "1" Attribute : attr
   Expr <|-- Presence
   Presence *-- "1" Expr : value
+  Expr <|-- ElementsOf
+  ElementsOf *-- "1" Expr : object
+  ElementsOf --> "1" Attribute : list
+  ElementsOf *-- "1" Expr : body
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
@@ -371,6 +379,7 @@ classDiagram
   click Extreme href "#extreme" "#96;the largest of the readings#96;, #96;the smallest of the readings#96;: the"
   click Member href "#member" "#96;the source of the transition#96;, #96;the lower of the multiplicity#96;: an"
   click Presence href "#presence" "#96;the upper of the multiplicity is absent#96; (present false), #96;… is present#96;"
+  click ElementsOf href "#elementsof" "#96;for each end of the ends of the association, …#96; (all true) and #96;there is"
 ```
 
 ## PrimType
@@ -507,6 +516,11 @@ Rules:
 - **a superclass is a class**: for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).
 
   A class is a kind of a class of the model (catalogue entry S.Superclass).
+
+- **association ends name classes**: for each association of the associations, for each end of the ends of the association, there is a class of the classes such that the id of the class is equal to the participant of the end.
+
+  Each end of an association is played by a class of the model (catalogue
+  entry S.AssociationEnd).
 
 ## Enum
 
@@ -1273,4 +1287,21 @@ Attributes:
 
 - **value**: Expr
 - **present**: boolean
+
+## ElementsOf
+
+*Class, a kind of [Expr](#expr).*
+
+`for each end of the ends of the association, …` (all true) and `there is
+an end of the ends of the association such that …` (all false): a
+quantifier over a list of another object, the object an element or an
+attribute of a class type.
+
+Attributes:
+
+- **all**: boolean
+- **var**: text
+- **object**: Expr
+- **list**: reference to Attribute
+- **body**: Expr
 

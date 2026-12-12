@@ -1023,6 +1023,7 @@ impl<'a> Sim<'a> {
             Expr::DerivedRef { .. }
             | Expr::Member { .. }
             | Expr::Presence { .. }
+            | Expr::ElementsOf { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

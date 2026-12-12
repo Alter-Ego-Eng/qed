@@ -59,6 +59,15 @@ def Ctx.member (Γ : Ctx) (c a : Id) : Option TypeRef :=
     | none => none
   | none => none
 
+/-- `the ends of the association`: a list attribute of an object of class `c`. -/
+def Ctx.memberList (Γ : Ctx) (c a : Id) : Option Attribute :=
+  match Γ.members.find? (·.1 == c) with
+  | some p =>
+    match p.2.find? (·.id == a) with
+    | some x => if x.multiplicity.upper ≠ some 1 then some x else none
+    | none => none
+  | none => none
+
 def Ctx.paramType (Γ : Ctx) (p : String) : Option TypeRef :=
   (Γ.params.find? (·.name == p)).map (·.type)
 
@@ -134,6 +143,11 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `TEXT contains PART`. -/
   | contains {Γ : Ctx} {t p : Expr} :
       HasType Γ t textT → HasType Γ p textT → HasType Γ (.Contains t p) boolT
+  /-- `for each end of the ends of the association, …`: a list of another
+  object, its element named in the condition. -/
+  | elementsOf {Γ : Ctx} {all : Bool} {v : String} {o b : Expr} {c a : Id} {x : Attribute} :
+      HasType Γ o (.ClassTypeRef c) → Γ.memberList c a = some x →
+      HasType (Γ.bind v x) b boolT → HasType Γ (.ElementsOf all v o a b) boolT
   /-- `there is a V of the LIST such that BODY`: the body is a condition on the element. -/
   | exists_ {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
       Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.Exists v a b) boolT
@@ -205,6 +219,13 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Length e => if infer Γ e = some textT then some intT else none
   | Γ, .Contains t p =>
     if infer Γ t = some textT ∧ infer Γ p = some textT then some boolT else none
+  | Γ, .ElementsOf _ v o a b =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) =>
+      match Γ.memberList c a with
+      | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
+      | none => none
+    | _ => none
   | Γ, .Exists v a b =>
     match Γ.listAttr a with
     | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
@@ -314,6 +335,18 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next he => cases h; exact .contains (iha _ _ he.1) (ihb _ _ he.2)
+    next => cases h
+  | ElementsOf all v o a b iho ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc =>
+      split at h
+      next x hx =>
+        split at h
+        next hb => cases h; exact .elementsOf (iho _ _ hc) hx (ihb _ _ hb)
+        next => cases h
+      next => cases h
     next => cases h
   | Exists v a b ih =>
     intro t h

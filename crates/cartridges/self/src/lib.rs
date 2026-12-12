@@ -403,25 +403,68 @@ impl<'m> Meta<'m> {
                 s.push('\n');
                 s.push_str(&lean_doc(&Some(doc), ""));
                 let name = format!("{}.{}", c.name, lean_ident(&last(&r.id)));
-                let (params, body) = match &r.expr {
-                    Expr::ForAll { var, list, body } => {
-                        let a = self.list_attr(c, list, &r.id)?;
-                        let v = lean_ident(var);
-                        (
-                            format!("(x : {}) ({v} : {})", c.name, base_type(a, false)),
-                            self.lean_expr(c, body, &r.id)?,
-                        )
+                // Leading `for each` quantifiers become arguments, so that a
+                // check reports each element: over a list of the object, then
+                // over lists of the elements already named.
+                let mut binders = vec![("x".to_string(), c.name.clone())];
+                let mut e = &r.expr;
+                loop {
+                    match e {
+                        Expr::ForAll { var, list, body } if binders.len() == 1 => {
+                            let a = self.list_attr(c, list, &r.id)?;
+                            binders.push((lean_ident(var), base_type(a, false)));
+                            e = body;
+                        }
+                        Expr::ElementsOf {
+                            all: true,
+                            var,
+                            object,
+                            list,
+                            body,
+                        } if matches!(&**object, Expr::ParamRef { name }
+                            if binders.iter().any(|(b, _)| *b == lean_ident(name))) =>
+                        {
+                            let a = self.any_list(list, &r.id)?;
+                            binders.push((lean_ident(var), base_type(a, false)));
+                            e = body;
+                        }
+                        _ => break,
                     }
-                    e => (format!("(x : {})", c.name), self.lean_expr(c, e, &r.id)?),
+                }
+                let body = self.lean_expr(c, e, &r.id)?;
+                // A binder only named to reach the next list is unused: `_`.
+                let used = |v: &str| {
+                    body.match_indices(v).any(|(i, _)| {
+                        let before = body[..i].chars().next_back();
+                        let after = body[i + v.len()..].chars().next();
+                        !before.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                            && !after.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                    })
                 };
-                let args: String = params
-                    .split(") (")
-                    .map(|p| p.trim_start_matches('(').split(' ').next().unwrap_or(""))
+                let params: String = binders
+                    .iter()
+                    .map(|(v, t)| {
+                        if v == "x" || used(v) {
+                            format!("({v} : {t})")
+                        } else {
+                            format!("(_ : {t})")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let named: String = binders
+                    .iter()
+                    .map(|(v, t)| format!("({v} : {t})"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let args: String = binders
+                    .iter()
+                    .map(|(v, _)| v.as_str())
                     .collect::<Vec<_>>()
                     .join(" ");
                 s.push_str(&format!("def {name} {params} : Prop :=\n  {body}\n\n"));
                 s.push_str(&format!(
-                    "instance {params} : Decidable ({name} {args}) := by\n  unfold {name}; infer_instance\n"
+                    "instance {named} : Decidable ({name} {args}) := by\n  unfold {name}; infer_instance\n"
                 ));
             }
         }
@@ -443,6 +486,16 @@ impl<'m> Meta<'m> {
                     "a quantifier over a list that is not one of the class's own",
                 )
             })
+    }
+
+    /// A list attribute of any class of the metamodel, by id.
+    fn any_list(&self, id: &str, rule: &str) -> Result<&'m Attribute, CartridgeError> {
+        self.model
+            .classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .find(|a| a.id == id && a.multiplicity.upper.is_none())
+            .ok_or_else(|| unsupported(rule, "a list that is not in the metamodel"))
     }
 
     /// An attribute read by a rule, by id: a single value, or an optional
@@ -578,6 +631,23 @@ impl<'m> Meta<'m> {
                     B::Or => "∨",
                 };
                 format!("({} {o} {})", go(lhs)?, go(rhs)?)
+            }
+            Expr::ElementsOf {
+                all,
+                var,
+                object,
+                list,
+                body,
+            } => {
+                let a = self.any_list(list, rule)?;
+                format!(
+                    "({} {} ∈ {}.{}.toList, {})",
+                    if *all { "∀" } else { "∃" },
+                    lean_ident(var),
+                    go(object)?,
+                    lean_ident(&a.name),
+                    go(body)?
+                )
             }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;

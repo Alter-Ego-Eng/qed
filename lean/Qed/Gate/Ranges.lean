@@ -178,6 +178,8 @@ def eval : Env → Expr → Option Val
   -- An optional value is given when it has a value; a new object's optional
   -- value without an initial value is absent.
   | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))
+  -- Another object's list: unknown here, like its values.
+  | _, .ElementsOf _ _ _ _ _ => none
   | ρ, .AttrRef a => ρ.attr a
   | ρ, .ParamRef p => ρ.param p
   | ρ, .Before a => ρ.pre a
@@ -659,6 +661,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | DerivedRef _ => intro i v hb he; simp [eval] at he
   | Member _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
+  | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | ParamRef p => intro i v hb he; exact hB.param p i v hb he
   | Count a =>
     intro i v hb he
@@ -710,7 +713,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
-      | Choice _ _ _ | Member _ _ | Presence _ _ =>
+      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>

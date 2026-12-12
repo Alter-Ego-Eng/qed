@@ -32,3 +32,12 @@ Rule "no way out of a final state" for a Machine:
 
 Rule "short delays" for a Machine:
   for each transition of the transitions, the milliseconds of the delay of the transition is at most 500.
+
+A Chart has:
+  - machines: list of Machine
+
+Rule "every machine can finish" for a Chart:
+  for each machine of the machines, there is a state of the states of the machine such that the final of the state is equal to true.
+
+Rule "delays are short in every machine" for a Chart:
+  for each machine of the machines, for each transition of the transitions of the machine, the milliseconds of the delay of the transition is at most 500.

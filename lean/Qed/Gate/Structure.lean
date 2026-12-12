@@ -29,7 +29,7 @@ def Spec (m : Model) : Prop :=
   ∧ (∀ a ∈ allAttrs m, TypeRefResolves m a.type ∧ MultiplicityOk a.multiplicity)
   ∧ (∀ x ∈ m.associations.toList, Association.anAssociationHasTwoEnds x)
   ∧ (∀ x ∈ m.associations.toList, ∀ e ∈ x.ends.toList,
-       e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
+       Model.associationEndsNameClasses m x e ∧ MultiplicityOk e.multiplicity)
 
 /-! ## Checker -/
 
@@ -58,8 +58,15 @@ def associationEnds (x : Association) : Option Diagnostic :=
     (err x.id ModelRule.SAssociationEnds s!"association {x.name} has fewer than two ends"
       "give the association at least two ends")
 
-def endOk (m : Model) (e : AssociationEnd) : Option Diagnostic :=
-  require (e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
+/-- The ends of the associations, each with its association. -/
+def assocEnds (m : Model) : List (Association × AssociationEnd) :=
+  m.associations.toList.flatMap fun x => x.ends.toList.map (x, ·)
+
+/-- Generated from the rules "association ends name classes" and "a
+multiplicity is a range" of `model/self/qed.tuml`. -/
+def endOk (m : Model) (p : Association × AssociationEnd) : Option Diagnostic :=
+  let e := p.2
+  require (Model.associationEndsNameClasses m p.1 e ∧ MultiplicityOk e.multiplicity)
     (err e.id ModelRule.SAssociationEnd s!"end {e.id} refers to {e.participant}, which is not a class, or has an invalid multiplicity"
       "use a declared class and a valid multiplicity")
 
@@ -68,7 +75,7 @@ def check (m : Model) : List Diagnostic :=
   ++ report m.classes.toList (superclassResolves m)
   ++ report (allAttrs m) (attributeOk m)
   ++ report m.associations.toList associationEnds
-  ++ report (m.associations.toList.flatMap (·.ends.toList)) (endOk m)
+  ++ report (assocEnds m) (endOk m)
 
 /-! ## Soundness -/
 
@@ -96,6 +103,7 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
   · intro x hx
     exact require_sound (report_sound h4 x hx)
   · intro x hx e he
-    exact require_sound (report_sound h5 e (List.mem_flatMap.mpr ⟨x, hx, he⟩))
+    exact require_sound (report_sound h5 (x, e)
+      (List.mem_flatMap.mpr ⟨x, hx, List.mem_map.mpr ⟨e, he, rfl⟩⟩))
 
 end Qed.Structure

@@ -716,7 +716,10 @@ fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> 
 /// A condition that runs to the end of its sentence: inside `and` or `or`,
 /// it needs parentheses.
 fn is_quantifier(e: &Expr) -> bool {
-    matches!(e, Expr::Exists { .. } | Expr::ForAll { .. })
+    matches!(
+        e,
+        Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. }
+    )
 }
 
 fn is_connector(e: &Expr) -> Option<&'static str> {
@@ -782,6 +785,26 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
                 words(last_segment(list)),
                 condition(element, body)?
             ))
+        }
+        Expr::ElementsOf {
+            all,
+            var,
+            object,
+            list,
+            body,
+        } => {
+            let v = words(var);
+            let list = words(last_segment(list));
+            let object = value(element, object, 3)?;
+            let body = condition(element, body)?;
+            Ok(if *all {
+                format!("for each {v} of the {list} of {object}, {body}")
+            } else {
+                format!(
+                    "there is {} {v} of the {list} of {object} such that {body}",
+                    article(&v, false)
+                )
+            })
         }
         Expr::ForAll { var, list, body } => Ok(format!(
             "for each {} of the {}, {}",

@@ -52,7 +52,7 @@ struct Scope<'a> {
     line: u32,
 }
 
-impl Scope<'_> {
+impl<'a> Scope<'a> {
     fn refuse<A>(&self, what: impl Into<String>) -> Result<A, String> {
         Err(format!("line {}: {}", self.line, what.into()))
     }
@@ -83,6 +83,47 @@ impl Scope<'_> {
     }
 
     /// A list attribute, as `self.l` (with `@pre` as required).
+    /// The class of an object: an element of a list of objects, or an
+    /// attribute of a class type (not a reference).
+    fn object_class(&self, object: &Expr) -> Option<String> {
+        match object {
+            Expr::ParamRef { name: v } => self
+                .classes
+                .iter()
+                .rev()
+                .find(|(n, _)| n == v)
+                .map(|(_, c)| c.clone()),
+            Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
+                .model
+                .classes
+                .iter()
+                .flat_map(|c| &c.attrs)
+                .find(|a| &a.id == attr)
+                .filter(|a| a.kind == qed_model::ir::AttrKind::Value)
+                .and_then(|a| match &a.r#type {
+                    qed_model::ir::TypeRef::ClassTypeRef { target } => Some(target.clone()),
+                    _ => None,
+                }),
+            _ => None,
+        }
+    }
+
+    /// An attribute of a class or of one of its superclasses.
+    fn class_attr(&self, class: &str, name: &str) -> Option<&'a qed_model::ir::Attribute> {
+        let model: &'a Model = self.model;
+        let mut cur = model.classes.iter().find(|c| c.id == class);
+        while let Some(c) = cur {
+            if let Some(a) = c.attrs.iter().find(|a| a.name == name) {
+                return Some(a);
+            }
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| model.classes.iter().find(|x| &x.id == s));
+        }
+        None
+    }
+
     fn list(&self, x: &X) -> Result<String, String> {
         match x {
             X::Prop(s, name, pre) if **s == X::SelfRef => {
@@ -200,41 +241,13 @@ impl Scope<'_> {
                 // `t.source`: an attribute of an element of a list of objects
                 // (navigation down through containment).
                 let object = self.expr(obj)?;
-                let class = match &object {
-                    Expr::ParamRef { name: v } => self
-                        .classes
-                        .iter()
-                        .rev()
-                        .find(|(n, _)| n == v)
-                        .map(|(_, c)| c.clone()),
-                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
-                        .model
-                        .classes
-                        .iter()
-                        .flat_map(|c| &c.attrs)
-                        .find(|a| &a.id == attr)
-                        .and_then(|a| match &a.r#type {
-                            qed_model::ir::TypeRef::ClassTypeRef { target } => Some(target.clone()),
-                            _ => None,
-                        }),
-                    _ => None,
-                };
-                let Some(class) = class else {
+                let Some(class) = self.object_class(&object) else {
                     return self.refuse(format!(".{name}: the value before it is not an object"));
                 };
-                let mut cur = self.model.classes.iter().find(|c| c.id == class);
-                let mut found = None;
-                while let Some(c) = cur {
-                    if let Some(a) = c.attrs.iter().find(|a| &a.name == name) {
-                        found = Some(a);
-                        break;
-                    }
-                    cur = c
-                        .superclass
-                        .as_ref()
-                        .and_then(|s| self.model.classes.iter().find(|x| &x.id == s));
-                }
-                let Some(a) = found.filter(|a| a.multiplicity.upper == Some(1)) else {
+                let Some(a) = self
+                    .class_attr(&class, name)
+                    .filter(|a| a.multiplicity.upper == Some(1))
+                else {
                     return self.refuse(format!("{class} has no single attribute {name}"));
                 };
                 Expr::Member {
@@ -329,7 +342,25 @@ impl Scope<'_> {
                             "the variable {v} has the name of an attribute or parameter"
                         ));
                     }
-                    let list = self.list(l)?;
+                    // `a.ends->forAll(e | …)`: a list of another object.
+                    let (list, object) = match &**l {
+                        X::Prop(obj, name, false) if !matches!(**obj, X::SelfRef) => {
+                            let object = self.expr(obj)?;
+                            let Some(class) = self.object_class(&object) else {
+                                return self.refuse(format!(
+                                    ".{name}: the value before it is not an object"
+                                ));
+                            };
+                            let Some(a) = self
+                                .class_attr(&class, name)
+                                .filter(|a| a.multiplicity.upper != Some(1))
+                            else {
+                                return self.refuse(format!("{class} has no list {name}"));
+                            };
+                            (a.id.clone(), Some(object))
+                        }
+                        _ => (self.list(l)?, None),
+                    };
                     let mut inner = Scope {
                         model: self.model,
                         class: self.class,
@@ -345,13 +376,21 @@ impl Scope<'_> {
                         .classes
                         .iter()
                         .flat_map(|c| &c.attrs)
-                        .find(|a| a.id == list)
+                        .find(|a| a.id == list && a.kind == qed_model::ir::AttrKind::Value)
                         .map(|a| &a.r#type)
                     {
                         inner.classes.push((v.clone(), target.clone()));
                     }
                     let body = Box::new(inner.expr(body)?);
-                    if op == "exists" {
+                    if let Some(object) = object {
+                        Expr::ElementsOf {
+                            all: op == "forAll",
+                            var: v.clone(),
+                            object: Box::new(object),
+                            list,
+                            body,
+                        }
+                    } else if op == "exists" {
                         Expr::Exists {
                             var: v.clone(),
                             list,

@@ -96,6 +96,7 @@ def wp (t : Transition) : Expr → Option Expr
   -- Another object's values: not followed.
   | .Member _ _ => none
   | .Presence _ _ => none
+  | .ElementsOf _ _ _ _ _ => none
   | .Unary op e => (wp t e).map (.Unary op)
   | .Binary op l r =>
     match wp t l, wp t r with
@@ -159,6 +160,7 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | DerivedRef _ => intro q h; simp [wp] at h
   | Member _ _ _ => intro q h; simp [wp] at h
   | Presence _ _ _ => intro q h; simp [wp] at h
+  | ElementsOf _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Count a =>
     intro q h w hw
     simp only [wp, wpCount] at h
@@ -488,7 +490,8 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
       exact lval_add (ihl x hx) (lval_neg (ihr y hy))
     | Mul | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp only [lin]; exact atom_sound h
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
-  | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _ =>
+  | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
+  | ElementsOf _ _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
   | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
@@ -615,7 +618,7 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp [isInt] at hi
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
   | DerivedRef _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ | Member _ _
-  | Presence _ _ =>
+  | Presence _ _ | ElementsOf _ _ _ _ _ =>
     simp [isInt] at hi
 
 /-- The comparison reads integers on both sides: an order, or an equality
@@ -821,7 +824,8 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
     | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne =>
       simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | BoolLit _ | IntLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _
-  | Before _ | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _ =>
+  | Before _ | DerivedRef _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
+  | ElementsOf _ _ _ _ _ _ _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
   | Choice _ _ _ _ _ _ =>

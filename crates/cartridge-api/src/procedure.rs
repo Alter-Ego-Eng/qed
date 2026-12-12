@@ -142,6 +142,9 @@ pub fn lower(e: &Expr) -> Value {
         }
         // The bounded view refuses optional values (`Construct::OptionalValue`).
         Expr::Presence { .. } => unreachable!("optional values are refused before lowering"),
+        Expr::ElementsOf { list, .. } => {
+            unreachable!("the list {list} of another object is refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -397,7 +400,10 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     let mut look = |e: &Expr, element: &str| {
         if found.is_none()
             && qed_model::expr::any(e, &|x| {
-                matches!(x, Expr::Member { .. } | Expr::Presence { .. })
+                matches!(
+                    x,
+                    Expr::Member { .. } | Expr::Presence { .. } | Expr::ElementsOf { .. }
+                )
             })
         {
             found = Some(element.to_string());

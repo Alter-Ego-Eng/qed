@@ -1705,6 +1705,102 @@ impl Resolver {
         Some(query)
     }
 
+    /// The class of an object read by `the X of …`: an element of a list of
+    /// objects in a quantifier, or an attribute of a class type; references
+    /// are not followed.
+    fn object_class(&self, scope: &Scope<'_>, name: &Name, object: &Expr) -> Result<String, Error> {
+        let ty = match object {
+            Expr::ParamRef { name } => scope
+                .params
+                .iter()
+                .find(|p| &p.name == name)
+                .map(|p| p.r#type.clone()),
+            Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
+                .model
+                .classes
+                .iter()
+                .flat_map(|c| &c.attrs)
+                .find(|a| &a.id == attr)
+                .map(crate::expr::read_type),
+            _ => None,
+        };
+        if let Some(r) = references(object, scope) {
+            return Err(Error::at(
+                name.pos,
+                format!(
+                    "\"the {} of …\" follows {r}, a reference: a reference reads as the identifier of the object it names (compare it with \"the id of …\"); following it is navigation through associations, not generated yet",
+                    name.words.join(" ")
+                ),
+            ));
+        }
+        match ty {
+            Some(crate::ir::TypeRef::ClassTypeRef { target }) => Ok(target),
+            _ => Err(Error::at(
+                name.pos,
+                format!(
+                    "\"the {} of …\" reads an attribute of an object: what follows \"of\" is not one (only an element of a list of objects, or an attribute whose type is a class, has attributes)",
+                    name.words.join(" ")
+                ),
+            )),
+        }
+    }
+
+    /// `for each end of the ends of the association, …`: the variable, the
+    /// list attribute of the object's class, the object and the condition.
+    fn quantified_of(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        list: &Name,
+        object: &syntax::Expr,
+        body: &syntax::Expr,
+    ) -> Result<(String, String, Expr, Expr), Error> {
+        let object = self.expr(scope, object)?;
+        let target = self.object_class(scope, list, &object)?;
+        let class = self.classes.get(&target).copied();
+        let n = self.name(list)?;
+        let attr = self
+            .find_attr(scope.model, class, &n)
+            .filter(|a| a.multiplicity.upper != Some(1))
+            .ok_or_else(|| {
+                Error::at(
+                    list.pos,
+                    format!("{target} has no list \"{}\"", list.words.join(" ")),
+                )
+                .about(
+                    list.words.join(" "),
+                    self.attr_names(scope.model, class, true),
+                )
+            })?;
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the element another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: crate::expr::read_type(attr),
+            range: attr.range.clone(),
+            length: attr.length,
+            capacity: None,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+        };
+        Ok((v, attr.id.clone(), object, self.expr(&inner, body)?))
+    }
+
     fn quantified(
         &self,
         scope: &Scope<'_>,
@@ -1859,41 +1955,7 @@ impl Resolver {
             S::Member(name, object) => {
                 let n = self.name(name)?;
                 let object = self.expr(scope, object)?;
-                // The class of the object: an element of a list of objects in
-                // a quantifier, or an attribute of a class type.
-                let ty = match &object {
-                    Expr::ParamRef { name } => scope
-                        .params
-                        .iter()
-                        .find(|p| &p.name == name)
-                        .map(|p| p.r#type.clone()),
-                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
-                        .model
-                        .classes
-                        .iter()
-                        .flat_map(|c| &c.attrs)
-                        .find(|a| &a.id == attr)
-                        .map(crate::expr::read_type),
-                    _ => None,
-                };
-                if let Some(r) = references(&object, scope) {
-                    return Err(Error::at(
-                        name.pos,
-                        format!(
-                            "\"the {} of …\" follows {r}, a reference: a reference reads as the identifier of the object it names (compare it with \"the id of …\"); following it is navigation through associations, not generated yet",
-                            name.words.join(" ")
-                        ),
-                    ));
-                }
-                let Some(crate::ir::TypeRef::ClassTypeRef { target }) = ty else {
-                    return Err(Error::at(
-                        name.pos,
-                        format!(
-                            "\"the {} of …\" reads an attribute of an object: what follows \"of\" is not one (only an element of a list of objects, or an attribute whose type is a class, has attributes)",
-                            name.words.join(" ")
-                        ),
-                    ));
-                };
+                let target = self.object_class(scope, name, &object)?;
                 let class = self.classes.get(&target).copied();
                 let Some(attr) = self.find_attr(scope.model, class, &n) else {
                     return Err(Error::at(
@@ -1983,6 +2045,17 @@ impl Resolver {
                 Expr::Contains {
                     text: Box::new(text),
                     part: Box::new(part),
+                }
+            }
+            S::ElementsOf(all, var, list, object, body) => {
+                let (var, list, object, body) =
+                    self.quantified_of(scope, var, list, object, body)?;
+                Expr::ElementsOf {
+                    all: *all,
+                    var,
+                    object: Box::new(object),
+                    list,
+                    body: Box::new(body),
                 }
             }
             S::Exists(var, list, body) => {

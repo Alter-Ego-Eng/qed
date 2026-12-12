@@ -627,6 +627,17 @@ pub enum Expr {
         value: Box<Expr>,
         present: bool,
     },
+    /// `for each end of the ends of the association, …` (all true) and `there is
+    /// an end of the ends of the association such that …` (all false): a
+    /// quantifier over a list of another object, the object an element or an
+    /// attribute of a class type.
+    ElementsOf {
+        all: bool,
+        var: String,
+        object: Box<Expr>,
+        list: Id,
+        body: Box<Expr>,
+    },
 }
 
 /// A gate finding, phrased with model words.

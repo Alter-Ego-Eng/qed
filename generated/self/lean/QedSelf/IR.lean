@@ -455,6 +455,11 @@ inductive Expr where
   /-- `the upper of the multiplicity is absent` (present false), `… is present`
     (present true): whether an optional value is given. -/
   | Presence (value : Expr) (present : Bool)
+  /-- `for each end of the ends of the association, …` (all true) and `there is
+    an end of the ends of the association such that …` (all false): a
+    quantifier over a list of another object, the object an element or an
+    attribute of a class type. -/
+  | ElementsOf (all : Bool) (var : String) (object : Expr) (list : Id) (body : Expr)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -479,6 +484,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Extreme list extremum empty => .obj #[("Extreme", .obj #[("list", toJson list), ("extremum", toJson extremum), ("empty", toJson empty)])]
   | .Member object attr => .obj #[("Member", .obj #[("object", Expr.toJsonImpl object), ("attr", toJson attr)])]
   | .Presence value present => .obj #[("Presence", .obj #[("value", Expr.toJsonImpl value), ("present", toJson present)])]
+  | .ElementsOf all var object list body => .obj #[("ElementsOf", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -506,6 +512,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Extreme" => return .Extreme (← body.getWith fromJson? "list") (← body.getWith fromJson? "extremum") (← body.getWith fromJson? "empty")
   | "Member" => return .Member (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "attr")
   | "Presence" => return .Presence (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "present")
+  | "ElementsOf" => return .ElementsOf (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -1187,6 +1194,16 @@ def Model.aSuperclassIsAClass (x : Model) («class» : Class) : Prop :=
 
 instance (x : Model) («class» : Class) : Decidable (Model.aSuperclassIsAClass x «class») := by
   unfold Model.aSuperclassIsAClass; infer_instance
+
+/-- Rule "association ends name classes": for each association of the associations, for each end of the ends of the association, there is a class of the classes such that the id of the class is equal to the participant of the end.
+
+  Each end of an association is played by a class of the model (catalogue
+  entry S.AssociationEnd). -/
+def Model.associationEndsNameClasses (x : Model) (_ : Association) («end» : AssociationEnd) : Prop :=
+  (∃ «class» ∈ x.classes.toList, («class».id = «end».participant))
+
+instance (x : Model) (association : Association) («end» : AssociationEnd) : Decidable (Model.associationEndsNameClasses x association «end») := by
+  unfold Model.associationEndsNameClasses; infer_instance
 
 /-- Rule "a multiplicity is a range": the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
 

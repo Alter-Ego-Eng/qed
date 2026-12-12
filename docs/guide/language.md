@@ -305,9 +305,27 @@ Rule "short delays" for a Machine:
   for each transition of the transitions, the milliseconds of the delay of the transition is at most 500.
 ```
 
+A list of a contained object is quantified the same way, naming the object
+after the list:
+
+```tuml
+Model Charts, version 1.
+
+A State has:
+  - final: boolean
+
+A Machine has:
+  - states: list of State
+
+A Chart has:
+  - machines: list of Machine
+
+Rule "every machine can finish" for a Chart:
+  for each machine of the machines, there is a state of the states of the machine such that the final of the state is equal to true.
+```
+
 The gate checks that the attribute exists on the object's class (or a
-superclass) and types it; lists of a contained object (`the states of the
-machine`) are not read yet. A reference (`source: reference to State`) reads
+superclass) and types it. A reference (`source: reference to State`) reads
 as the identifier of the object it names: `the source of the transition is
 equal to the id of the state`. It is not followed (`the final of the source of
 the transition` is refused): that is navigation through associations. qed's own metamodels are written this way, and

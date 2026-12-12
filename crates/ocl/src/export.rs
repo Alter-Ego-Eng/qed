@@ -472,5 +472,18 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
             last_segment(list),
             expr(body, pre)?
         ),
+        Expr::ElementsOf {
+            all,
+            var,
+            object,
+            list,
+            body,
+        } => format!(
+            "{}.{}->{}({var} | {})",
+            atom(object, pre)?,
+            last_segment(list),
+            if *all { "forAll" } else { "exists" },
+            expr(body, pre)?
+        ),
     })
 }

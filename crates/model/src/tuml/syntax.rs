@@ -416,6 +416,9 @@ pub enum Expr {
     Exists(Name, Name, Box<Expr>),
     /// `for each VAR of the LIST, CONDITION`.
     ForAll(Name, Name, Box<Expr>),
+    /// `for each end of the ends of the association, …` (true) or `there is
+    /// an end of the ends of the association such that …` (false).
+    ElementsOf(bool, Name, Name, Box<Expr>, Box<Expr>),
     /// `(VALUE if CONDITION, otherwise VALUE)`: the condition, the chosen
     /// value, the other.
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
@@ -2073,6 +2076,19 @@ impl<'t> Parser<'t> {
         Ok(Name { words, pos })
     }
 
+    /// `the ends of the association`: a list name that ends in `of`, then
+    /// the object whose list it is.
+    fn list_object(&mut self, list: &mut Name) -> Result<Option<Expr>, Error> {
+        if list.words.len() > 1
+            && list.words.last().is_some_and(|w| w == "of")
+            && self.is_word("the")
+        {
+            list.words.pop();
+            return Ok(Some(self.factor()?));
+        }
+        Ok(None)
+    }
+
     fn clause(&mut self) -> Result<Expr, Error> {
         if self.is_word("there") && self.is_word_at(1, "is") {
             self.bump();
@@ -2081,11 +2097,15 @@ impl<'t> Parser<'t> {
             let var = self.element_name()?;
             self.word("of")?;
             self.word("the")?;
-            let list = self.name("a list attribute name")?;
+            let mut list = self.name("a list attribute name")?;
+            let object = self.list_object(&mut list)?;
             self.word("such")?;
             self.word("that")?;
             let body = self.condition()?;
-            return Ok(Expr::Exists(var, list, Box::new(body)));
+            return Ok(match object {
+                Some(o) => Expr::ElementsOf(false, var, list, Box::new(o), Box::new(body)),
+                None => Expr::Exists(var, list, Box::new(body)),
+            });
         }
         if self.is_word("for") && self.is_word_at(1, "each") {
             self.bump();
@@ -2093,10 +2113,14 @@ impl<'t> Parser<'t> {
             let var = self.element_name()?;
             self.word("of")?;
             self.word("the")?;
-            let list = self.name("a list attribute name")?;
+            let mut list = self.name("a list attribute name")?;
+            let object = self.list_object(&mut list)?;
             self.punct(Tok::Comma)?;
             let body = self.condition()?;
-            return Ok(Expr::ForAll(var, list, Box::new(body)));
+            return Ok(match object {
+                Some(o) => Expr::ElementsOf(true, var, list, Box::new(o), Box::new(body)),
+                None => Expr::ForAll(var, list, Box::new(body)),
+            });
         }
         if self.eat_word("not") {
             self.punct(Tok::LParen)?;

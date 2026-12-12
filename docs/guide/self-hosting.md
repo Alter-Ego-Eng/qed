@@ -84,12 +84,16 @@ transition as an argument, so that the gate reports each failing transition.
 The gate's checker uses the proposition as its specification: `require`
 makes the decidable check and proves it sound, and the checker keeps the
 message and hint of its catalogue entry, which name the element and say how
-to repair it. Eleven checks of the gates are written this way so far:
+to repair it. Twelve checks of the gates are written this way so far:
 `SM.Initial`, `SM.Endpoints`, `SM.FinalNoExit`, `S.AssociationEnds`,
-`S.Multiplicity`, `S.Superclass` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
+`S.Multiplicity`, `S.Superclass`, `S.AssociationEnd` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
 `P.PrimaryKey`, `P.Replicas`, `P.Column` (rules of `psm.tuml`, the platform
 gate). An optional value is an `Option` in Lean: `is absent` is `isNone`, and
-a comparison that reads it is `Option.any`, true only when it is present. The gate fixtures and the gate benchmark give
+a comparison that reads it is `Option.any`, true only when it is present.
+A rule on the model's root reaches every element: `for each association of
+the associations, for each end of the ends of the association, …` becomes a
+proposition over the model, an association and an end, so that the gate
+reports each end. The gate fixtures and the gate benchmark give
 the same results as with the hand-written propositions.
 
 A metamodel's rules pass the same gate as any model's, including
