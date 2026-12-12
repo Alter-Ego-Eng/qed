@@ -90,7 +90,7 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
             })
         }
         Expr::AttrRef { attr: a } | Expr::Before { attr: a } | Expr::Member { attr: a, .. } => {
-            Some(attr(a)?.r#type.clone())
+            Some(read_type(attr(a)?))
         }
         Expr::Sum { list } | Expr::Extreme { list, .. } => Some(attr(list)?.r#type.clone()),
         Expr::ParamRef { .. } => None,
@@ -122,5 +122,18 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         Expr::Choice { chosen, other, .. } => {
             type_of(model, chosen).or_else(|| type_of(model, other))
         }
+    }
+}
+
+/// The type of an attribute's value as a condition reads it: a reference
+/// (`reference to State`) reads as the identifier of the object it names;
+/// following it is navigation through associations (roadmap, step 28d).
+pub fn read_type(a: &crate::ir::Attribute) -> crate::ir::TypeRef {
+    if a.kind == crate::ir::AttrKind::Ref {
+        crate::ir::TypeRef::PrimTypeRef {
+            prim: crate::ir::PrimType::Id,
+        }
+    } else {
+        a.r#type.clone()
     }
 }

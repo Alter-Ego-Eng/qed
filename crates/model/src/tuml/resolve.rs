@@ -1728,7 +1728,7 @@ impl Resolver {
         let mut params = scope.params.to_vec();
         params.push(Parameter {
             name: v.clone(),
-            r#type: attr.r#type.clone(),
+            r#type: crate::expr::read_type(attr),
             range: attr.range.clone(),
             length: attr.length,
             capacity: None,
@@ -1873,9 +1873,18 @@ impl Resolver {
                         .iter()
                         .flat_map(|c| &c.attrs)
                         .find(|a| &a.id == attr)
-                        .map(|a| a.r#type.clone()),
+                        .map(crate::expr::read_type),
                     _ => None,
                 };
+                if let Some(r) = references(&object, scope) {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"the {} of …\" follows {r}, a reference: a reference reads as the identifier of the object it names (compare it with \"the id of …\"); following it is navigation through associations, not generated yet",
+                            name.words.join(" ")
+                        ),
+                    ));
+                }
                 let Some(crate::ir::TypeRef::ClassTypeRef { target }) = ty else {
                     return Err(Error::at(
                         name.pos,
@@ -2032,5 +2041,24 @@ fn number(text: &str, negative: bool, pos: Pos) -> Result<Expr, Error> {
         Ok(Expr::IntLit {
             value: if negative { -v } else { v },
         })
+    }
+}
+
+/// The reference an object expression reads, if it is one: an attribute
+/// declared `reference to`, or an element of a list of references.
+fn references(object: &Expr, scope: &Scope<'_>) -> Option<String> {
+    let attr = |id: &str| {
+        scope
+            .model
+            .classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .find(|a| a.id == id)
+    };
+    match object {
+        Expr::AttrRef { attr: a } | Expr::Member { attr: a, .. } => attr(a)
+            .filter(|a| a.kind == crate::ir::AttrKind::Ref)
+            .map(|a| format!("the {}", words(&a.name))),
+        _ => None,
     }
 }

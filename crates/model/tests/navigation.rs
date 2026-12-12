@@ -64,3 +64,16 @@ fn a_list_of_another_object_is_refused_for_now() {
     let e = tuml::parse(text).unwrap_err().to_string();
     assert!(e.contains("is a list"), "{e}");
 }
+
+#[test]
+fn a_reference_reads_as_an_identifier_and_is_not_followed() {
+    let text = "Model M, version 1.\n\nA State has:\n  - id: identifier\n  - final: boolean\n\nA Machine has:\n  - initial: reference to State\n  - states: list of State\n\nRule \"r\" for a Machine:\n  RULE\n";
+    let ok = text.replace(
+        "RULE",
+        "there is a state of the states such that the id of the state is equal to the initial.",
+    );
+    tuml::parse(&ok).unwrap();
+    let followed = text.replace("RULE", "the final of the initial is equal to false.");
+    let e = tuml::parse(&followed).unwrap_err().to_string();
+    assert!(e.contains("follows the initial, a reference"), "{e}");
+}

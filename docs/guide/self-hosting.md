@@ -51,7 +51,44 @@ words of [`model/targets/lean.tuml`](../../model/targets/lean.tuml).
 | --- | --- |
 | S1 | The IR and the PSM: Rust types and Lean structures (working) |
 | S2 | The harness loop, modeled as a state machine |
-| S3 | Grammars and check rules |
+| S3 | Grammars and check rules (started: the first rules of the gate) |
+
+## Rules of the metamodel become the gate's checks
+
+A rule of `model/self/qed.tuml` is written like any rule of a model, reading
+the attributes of the objects a class contains ([Attributes of contained
+objects](language.md#attributes-of-contained-objects)):
+
+```tuml
+Model Machines, version 1.
+
+A State has:
+  - id: identifier
+  - final: boolean
+
+A Transition has:
+  - source: reference to State
+
+A StateMachine has:
+  - states: list of State
+  - transitions: list of Transition
+
+Rule "no exit from a final state" for a StateMachine:
+  for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+```
+
+The self cartridge turns each rule into a Lean proposition over the generated
+structures, with its decidability (`generated/self/lean/QedSelf/IR.lean`,
+section *Rules*). A rule `for each transition of the transitions, …` takes the
+transition as an argument, so that the gate reports each failing transition.
+The gate's checker uses the proposition as its specification: `require`
+makes the decidable check and proves it sound, and the checker keeps the
+message and hint of its catalogue entry, which name the element and say how
+to repair it. Two checks of the gate are written this way so far
+(`SM.Endpoints`, `SM.FinalNoExit`); the gate fixtures and the gate benchmark
+give the same results as with the hand-written propositions. A reference
+(`reference to State`) reads as the identifier of the state, as in the
+generated IR.
 
 ## Transformations written in qed
 
@@ -69,4 +106,6 @@ collections and text. The bounded action language (comparisons, arithmetic,
 `set … to …`) cannot express them, by design. Stage S2 needs operations,
 collections and quantifiers in the language. Stage S3 needs grammars and rules
 as model data. Until then, those parts are hand-written Rust and Lean that
-compile against the generated IR.
+compile against the generated IR; the structural checks move to rules one by
+one (roadmap, step 28c), as the language gains what they need (optional
+values, `the X of the Y` through references, reachability).

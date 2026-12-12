@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Rules of qed's metamodel generate the gate's propositions (28b): the self
+  cartridge turns each rule of `model/self/*.tuml` into a decidable Lean
+  proposition over the generated structures (per element for `for each`
+  rules). `SM.Endpoints` and `SM.FinalNoExit` now check the rules "transition
+  ends are states" and "no exit from a final state" of `qed.tuml`; the gate
+  fixtures and the gate benchmark give identical results. A reference
+  (`reference to State`) reads as the identifier of the object it names, and
+  is not followed.
 - Navigation down through containment (28a): `the source of the transition`,
   `the milliseconds of the delay of the transition`, on elements named in
   quantifiers over lists of objects and on attributes of a class type

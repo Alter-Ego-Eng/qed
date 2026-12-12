@@ -39,10 +39,15 @@ structure Ctx where
   the Y` reads on an object of that class (navigation, step 28a). -/
   members : List (Id × List Attribute) := []
 
+/-- The type of an attribute's value as a condition reads it: a reference
+(`reference to State`) reads as the identifier of the object it names. -/
+def readType (x : Attribute) : TypeRef :=
+  if x.kind = .Ref then .PrimTypeRef .Id else x.type
+
 /-- Only single-valued attributes can be used in expressions. -/
 def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
   match Γ.attrs.find? (·.id == a) with
-  | some x => if x.multiplicity.upper = some 1 then some x.type else none
+  | some x => if x.multiplicity.upper = some 1 then some (readType x) else none
   | none => none
 
 /-- `the X of the Y`: a single-valued attribute of an object of class `c`. -/
@@ -50,7 +55,7 @@ def Ctx.member (Γ : Ctx) (c a : Id) : Option TypeRef :=
   match Γ.members.find? (·.1 == c) with
   | some p =>
     match p.2.find? (·.id == a) with
-    | some x => if x.multiplicity.upper = some 1 then some x.type else none
+    | some x => if x.multiplicity.upper = some 1 then some (readType x) else none
     | none => none
   | none => none
 
@@ -69,7 +74,7 @@ def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
 /-- An element of a list, named in a quantifier's condition like a parameter,
 with the list's type, range and length. -/
 def elemParam (x : Attribute) (v : String) : Parameter :=
-  { name := v, type := x.type, range := x.range, length := x.length, capacity := none }
+  { name := v, type := readType x, range := x.range, length := x.length, capacity := none }
 
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=

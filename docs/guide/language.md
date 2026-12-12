@@ -280,7 +280,10 @@ Rule "short delays" for a Machine:
 
 The gate checks that the attribute exists on the object's class (or a
 superclass) and types it; lists of a contained object (`the states of the
-machine`) are not read yet. qed's own metamodels are written this way, and
+machine`) are not read yet. A reference (`source: reference to State`) reads
+as the identifier of the object it names: `the source of the transition is
+equal to the id of the state`. It is not followed (`the final of the source of
+the transition` is refused): that is navigation through associations. qed's own metamodels are written this way, and
 their rules are meant to generate the gate's structural checks (roadmap,
 step 28). Services and fixed-size targets do not generate these rules yet:
 the generators refuse them with that reason.

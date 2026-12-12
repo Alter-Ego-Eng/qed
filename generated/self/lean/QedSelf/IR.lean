@@ -1172,4 +1172,25 @@ instance : FromJson Diagnostic where
       message := (← j.getWith fromJson? "message"),
       hint := (← j.getWith (Json.toOption fromJson?) "hint") }
 
+/-! ## Rules -/
+
+/-- Rule "transition ends are states": for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
+
+  A transition leaves a state of the machine and enters one (catalogue entry
+  SM.Endpoints). -/
+def StateMachine.transitionEndsAreStates (x : StateMachine) (transition : Transition) : Prop :=
+  ((∃ state ∈ x.states.toList, (state.id = transition.source)) ∧ (∃ state ∈ x.states.toList, (state.id = transition.target)))
+
+instance (x : StateMachine) (transition : Transition) : Decidable (StateMachine.transitionEndsAreStates x transition) := by
+  unfold StateMachine.transitionEndsAreStates; infer_instance
+
+/-- Rule "no exit from a final state": for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+
+  Nothing leaves a final state (catalogue entry SM.FinalNoExit). -/
+def StateMachine.noExitFromAFinalState (x : StateMachine) (transition : Transition) : Prop :=
+  (∀ state ∈ x.states.toList, ((state.id ≠ transition.source) ∨ (state.final = false)))
+
+instance (x : StateMachine) (transition : Transition) : Decidable (StateMachine.noExitFromAFinalState x transition) := by
+  unfold StateMachine.noExitFromAFinalState; infer_instance
+
 end Qed.IR

@@ -19,22 +19,18 @@ inductive Reachable (sm : StateMachine) : Id → Prop
   | step (t : Transition) : t ∈ sm.transitions.toList →
       Reachable sm t.source → Reachable sm t.target
 
-def EndpointsOk (sm : StateMachine) (t : Transition) : Prop :=
-  t.source ∈ stateIds sm ∧ t.target ∈ stateIds sm
+/-- Generated from the rule "transition ends are states" of
+`model/self/qed.tuml`. -/
+abbrev EndpointsOk := StateMachine.transitionEndsAreStates
 
-def NoExitFromFinal (sm : StateMachine) (t : Transition) : Prop :=
-  ∀ s ∈ sm.states.toList, s.id = t.source → s.final = false
+/-- Generated from the rule "no exit from a final state" of
+`model/self/qed.tuml`. -/
+abbrev NoExitFromFinal := StateMachine.noExitFromAFinalState
 
 /-- An unguarded transition has no rival with the same source and event. -/
 def Deterministic (sm : StateMachine) (t : Transition) : Prop :=
   t.guard = none → ∀ u ∈ sm.transitions.toList,
     u.id ≠ t.id → u.source = t.source → u.event.name = t.event.name → u.guard ≠ none
-
-instance (sm : StateMachine) (t : Transition) : Decidable (EndpointsOk sm t) := by
-  unfold EndpointsOk; infer_instance
-
-instance (sm : StateMachine) (t : Transition) : Decidable (NoExitFromFinal sm t) := by
-  unfold NoExitFromFinal; infer_instance
 
 instance (sm : StateMachine) (t : Transition) : Decidable (Deterministic sm t) := by
   unfold Deterministic; infer_instance

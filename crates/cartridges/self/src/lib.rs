@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input};
-use qed_model::ir::{AttrKind, Attribute, Class, Enum, Model, PrimType, TypeRef};
+use qed_model::ir::{AttrKind, Attribute, Class, Enum, Expr, Model, PrimType, TypeRef};
 
 pub struct SelfCartridge;
 
@@ -367,9 +367,179 @@ impl<'m> Meta<'m> {
                 s.push_str(&self.lean_structure_codec(c));
             }
         }
+        s.push_str(&self.lean_rules()?);
         s.push_str(&format!("\nend Qed.{module}\n"));
         Ok(s)
     }
+
+    /// The rules of the metamodel as decidable propositions over its
+    /// structures (roadmap, step 28b). A rule `for each V of the L, …` takes
+    /// the element as a second argument, so that a check reports each
+    /// failing element; `require` turns any of them into a checker with its
+    /// soundness proof, and the gate's checkers keep their own messages.
+    fn lean_rules(&self) -> Result<String, CartridgeError> {
+        let mut s = String::new();
+        for c in &self.model.classes {
+            for r in &c.invariants {
+                if s.is_empty() {
+                    s.push_str("\n/-! ## Rules -/\n");
+                }
+                if c.r#abstract || self.is_variant(c) {
+                    return Err(unsupported(
+                        &r.id,
+                        "a rule of an abstract class or of a kind of one (only of a structure, for now)",
+                    ));
+                }
+                let sentence = qed_model::tuml::condition_text(&r.expr)
+                    .map_err(|e| unsupported(&r.id, &e.to_string()))?;
+                let mut doc = format!(
+                    "Rule \"{}\": {sentence}.",
+                    qed_model::tuml::names::words(&r.name)
+                );
+                if let Some(d) = &r.description {
+                    doc.push_str("\n\n");
+                    doc.push_str(d);
+                }
+                s.push('\n');
+                s.push_str(&lean_doc(&Some(doc), ""));
+                let name = format!("{}.{}", c.name, lean_ident(&last(&r.id)));
+                let (params, body) = match &r.expr {
+                    Expr::ForAll { var, list, body } => {
+                        let a = self.list_attr(c, list, &r.id)?;
+                        let v = lean_ident(var);
+                        (
+                            format!("(x : {}) ({v} : {})", c.name, base_type(a, false)),
+                            self.lean_expr(c, body, &r.id)?,
+                        )
+                    }
+                    e => (format!("(x : {})", c.name), self.lean_expr(c, e, &r.id)?),
+                };
+                let args: String = params
+                    .split(") (")
+                    .map(|p| p.trim_start_matches('(').split(' ').next().unwrap_or(""))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                s.push_str(&format!("def {name} {params} : Prop :=\n  {body}\n\n"));
+                s.push_str(&format!(
+                    "instance {params} : Decidable ({name} {args}) := by\n  unfold {name}; infer_instance\n"
+                ));
+            }
+        }
+        Ok(s)
+    }
+
+    fn list_attr(
+        &self,
+        c: &'m Class,
+        list: &str,
+        rule: &str,
+    ) -> Result<&'m Attribute, CartridgeError> {
+        self.fields(c)
+            .into_iter()
+            .find(|a| a.id == list && a.multiplicity.upper.is_none())
+            .ok_or_else(|| {
+                unsupported(
+                    rule,
+                    "a quantifier over a list that is not one of the class's own",
+                )
+            })
+    }
+
+    /// An attribute read through `the X of the Y`, by id; optional values
+    /// have no comparison in the generated propositions yet.
+    fn member_attr(&self, id: &str, rule: &str) -> Result<&'m Attribute, CartridgeError> {
+        let a = self
+            .model
+            .classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .find(|a| a.id == id)
+            .ok_or_else(|| unsupported(rule, "an attribute that is not in the metamodel"))?;
+        if a.multiplicity.lower != 1 || a.multiplicity.upper != Some(1) {
+            return Err(unsupported(
+                rule,
+                &format!(
+                    "{}: an optional value or a list is not read by generated rules yet",
+                    a.id
+                ),
+            ));
+        }
+        Ok(a)
+    }
+
+    /// A condition or value as a Lean term over the object `x`; every
+    /// compound term is in parentheses.
+    fn lean_expr(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
+        use qed_model::ir::{BinaryOp as B, UnaryOp as U};
+        let go = |e: &Expr| self.lean_expr(c, e, rule);
+        Ok(match e {
+            Expr::BoolLit { value } => value.to_string(),
+            Expr::IntLit { value } => format!("({value} : Int)"),
+            Expr::StringLit { value } => lean_string(value),
+            Expr::ParamRef { name } => lean_ident(name),
+            Expr::AttrRef { attr } => {
+                let a = self.member_attr(attr, rule)?;
+                format!("x.{}", lean_ident(&a.name))
+            }
+            Expr::Member { object, attr } => {
+                let a = self.member_attr(attr, rule)?;
+                format!("{}.{}", go(object)?, lean_ident(&a.name))
+            }
+            Expr::Count { list } => {
+                let a = self.list_attr(c, list, rule)?;
+                format!("(x.{}.size : Int)", lean_ident(&a.name))
+            }
+            Expr::Unary {
+                op: U::Not,
+                operand,
+            } => format!("(¬ {})", go(operand)?),
+            Expr::Unary {
+                op: U::Neg,
+                operand,
+            } => format!("(- {})", go(operand)?),
+            Expr::Binary { op, lhs, rhs } => {
+                let o = match op {
+                    B::Add => "+",
+                    B::Sub => "-",
+                    B::Mul => "*",
+                    B::Eq => "=",
+                    B::Ne => "≠",
+                    B::Lt => "<",
+                    B::Le => "≤",
+                    B::Gt => ">",
+                    B::Ge => "≥",
+                    B::And => "∧",
+                    B::Or => "∨",
+                };
+                format!("({} {o} {})", go(lhs)?, go(rhs)?)
+            }
+            Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
+                let a = self.list_attr(c, list, rule)?;
+                let q = if matches!(e, Expr::ForAll { .. }) {
+                    "∀"
+                } else {
+                    "∃"
+                };
+                format!(
+                    "({q} {} ∈ x.{}.toList, {})",
+                    lean_ident(var),
+                    lean_ident(&a.name),
+                    go(body)?
+                )
+            }
+            _ => {
+                return Err(unsupported(
+                    rule,
+                    "a value that generated rules do not translate yet (attributes, elements of lists, comparisons, and, or, not, counts)",
+                ));
+            }
+        })
+    }
+}
+
+/// The last segment of a qualified id: `StateMachine.transitionEndsAreStates`.
+fn last(id: &str) -> String {
+    id.rsplit('.').next().unwrap_or(id).to_string()
 }
 
 impl Meta<'_> {

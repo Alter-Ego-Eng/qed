@@ -1,21 +1,23 @@
 Model Machines, version 1.
 > A small metamodel of state machines, with rules that read the attributes of
-> the objects it contains (navigation down through containment, step 28a).
+> the objects it contains (navigation down through containment, step 28a). A
+> reference (`reference to State`) reads as the identifier of the state it
+> names.
 
 A State has:
   - id: identifier
   - final: boolean
 
 A Transition has:
-  - source: identifier
-  - target: identifier
+  - source: reference to State
+  - target: reference to State
   - delay: Delay
 
 A Delay has:
   - milliseconds: integer from 0 to 1000
 
 A Machine has:
-  - initial: identifier
+  - initial: reference to State
   - states: list of State
   - transitions: list of Transition
 

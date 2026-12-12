@@ -78,6 +78,10 @@ failing `X`, not the owner. The message and hint stay hand-written next to
 the catalogue entry (they quote the element, which is why repairs work, and
 the gate benchmark measures them).
 
+Done on 2026-12-12: 28a; the Lean side of 28b (propositions with their
+decidability, used by `SM.Endpoints` and `SM.FinalNoExit`). The Rust checks
+follow when a Rust check consumes them.
+
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language
 and platform gates) move one by one to rules, each change checked by the

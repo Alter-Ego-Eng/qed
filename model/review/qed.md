@@ -682,6 +682,17 @@ Attributes:
 
 - **description**: optional text
 
+Rules:
+
+- **transition ends are states**: for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
+
+  A transition leaves a state of the machine and enters one (catalogue entry
+  SM.Endpoints).
+
+- **no exit from a final state**: for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+
+  Nothing leaves a final state (catalogue entry SM.FinalNoExit).
+
 ## State
 
 *Class.*
