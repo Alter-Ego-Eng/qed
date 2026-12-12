@@ -90,8 +90,9 @@ flowchart LR
    them back to back on the code. It gives the shortest sequence of events
    where the code and the model disagree.
 
-More: [How qed works](docs/overview.md), [the language](docs/guide/language.md),
-[architecture](docs/guide/architecture.md).
+More: [a change, step by step](docs/guide/walkthrough.md) (a request to
+checked C and Rust in four rounds), [how qed works](docs/overview.md),
+[the language](docs/guide/language.md), [architecture](docs/guide/architecture.md).
 
 ## The Lean gate
 
@@ -294,6 +295,22 @@ point: regenerating gives the committed files byte for byte. The first
 model transformation qed runs is written in qed and interpreted. The Lean
 kernel and proofs stay hand-written: they are the trust anchor ([self-hosting](docs/guide/self-hosting.md)).
 
+## Extending qed
+
+New targets, rules and domains plug in without changing what exists:
+
+- **a gate rule** is a Lean file with a property, a checker and a theorem
+  that an empty report means the property holds;
+- **a target language** is a target model (storage types, reserved words,
+  statuses, refused constructs), checked by its own Lean gate and read by
+  generators and translators alike;
+- **a generator** is a Rust crate implementing one trait, a pure function
+  from the model to files, listed in a profile;
+- **a domain** (systems models, electronics, civil engineering) is a
+  profile, its rules and its generators together.
+
+See [Extending qed](docs/guide/extending.md).
+
 ## Numbers
 
 All measured by scripts in this repository, without an LLM unless stated.
@@ -313,6 +330,18 @@ Details and raw results: [benchmarks at a glance](docs/benchmarks/summary.md).
 The translation and VerilogEval rows show what qed covers today, which is
 still a small part of real code. All results are published as measured,
 with the development/held-out split stated.
+
+## Determinism and supply chain
+
+The same model, profile and generator version give the same bytes, and CI
+checks it: every committed output is regenerated and compared, qed
+regenerates itself byte for byte, and recorded LLM sessions replay exactly
+without calling an LLM. Toolchains are pinned (`Cargo.lock`,
+`lean-toolchain`). Generated embedded code depends only on `<stdint.h>`,
+`<stdbool.h>` and `<stddef.h>`; the `no_std` Rust crate has no
+dependencies; the WebAssembly component imports nothing. Releases ship
+`qed` with its compiled gate and SHA-256 checksums
+([packaging](docs/packaging.md#determinism-and-supply-chain)).
 
 ## Standards and limits
 

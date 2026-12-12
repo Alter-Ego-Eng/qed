@@ -184,5 +184,5 @@ No step needs an LLM, and none calls one unless asked (`qed change`).
 | From code: structure lift of eight languages (ranking, outline, impact); edits of generated code lifted into patches; `qed conform` on edited C | Models recovered concept by concept |
 | Translation of hand-written C and Python state machines to models, C and Rust, with conformance on the source | Calls to methods of `self`, local variables, `int` states |
 
-The [roadmap](roadmap.md) has the plan step by step, and the
+[A change, step by step](guide/walkthrough.md) follows one change from request to checked code; [Extending qed](guide/extending.md) shows how targets, rules and domains are added; [packaging](packaging.md#determinism-and-supply-chain) lists what keeps outputs reproducible. The [roadmap](roadmap.md) has the plan step by step, and the
 [benchmarks](benchmarks/summary.md) have the measured results.

@@ -55,7 +55,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   translation of existing code and self-hosting. New pages: *How qed
   works* (`docs/overview.md`, with what works today) and *Benchmarks at a
   glance* (`docs/benchmarks/summary.md`); sections on qed as a harness, seeing and
-  reviewing the model, and standards and limits.
+  reviewing the model, and standards and limits; a worked change from
+  request to checked C and Rust (`docs/guide/walkthrough.md`), *Extending
+  qed* (`docs/guide/extending.md`), and determinism and supply chain
+  (`docs/packaging.md`).
 - `qed translate` on Python reads calls made as statements whose value is
   not used, on something other than `self` (`log.debug(...)`, `print(...)`):
   each is an assumption that it does not change the object, checked by

@@ -8,6 +8,7 @@
 
 - [Installation](install.md)
 - [Tutorial: your first model](tutorial/01-first-model.md)
+- [A change, step by step](guide/walkthrough.md)
 
 # User guide
 
@@ -32,6 +33,7 @@
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)
 - [Self-hosting](guide/self-hosting.md)
+- [Extending qed](guide/extending.md)
 
 # Reference
 

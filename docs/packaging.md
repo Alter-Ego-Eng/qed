@@ -32,6 +32,23 @@ Releases are reproducible from the tag: `Cargo.lock` and
 `lean/lean-toolchain` pin the Rust dependencies and the Lean toolchain, and
 the generated code is committed and checked as a fixed point.
 
+## Determinism and supply chain
+
+What qed produces can be reproduced, and what it depends on is small and
+pinned:
+
+| Property | How it is kept |
+| --- | --- |
+| Same model, profile and generator version give the same bytes | cartridges are pure functions into an in-memory emitter (no clock, file or network access); CI regenerates every example model on every profile and compares with the committed files (`qed gen PROFILE --check`) |
+| qed reproduces itself | `qed gen self --check`: the IR and metamodels regenerate byte for byte (fixed point) |
+| Rust and Lean read the IR alike | every fixture decodes and re-encodes to identical bytes on both sides (`scripts/check-ir-agreement.sh`) |
+| LLM sessions are reproducible | recorded sessions replay byte for byte in CI, without calling an LLM (`scripts/check-sessions.sh`); benchmark results are diffed against the committed ones |
+| Toolchains are pinned | `Cargo.lock` for Rust, `lean/lean-toolchain` for Lean; the gate has no dependency beyond Lean's core library |
+| Releases are checked and signed off | archives with SHA-256 checksums; each packaged `qed` is run against its packaged gate; the release is a draft until a maintainer publishes it |
+| Generated code depends on little | embedded C: `<stdint.h>`, `<stdbool.h>`, `<stddef.h>`, no dynamic memory; the `no_std` Rust crate: no dependencies; the WebAssembly component imports nothing; services: their `Cargo.toml` lists every dependency, and none is qed |
+| Third-party code is never run outside a sandbox | the translation benchmark runs downloaded code only on a disposable runner, as an unprivileged user with no network or secrets ([translation](benchmarks/translate.md#sandbox)) |
+| No LLM is called unless asked | only `qed change --claude` or `--command` calls one; tests and CI never do |
+
 ## Names on crates.io
 
 `qed` is taken: it is a compile-time assertion crate, last updated in 2023.
