@@ -50,13 +50,13 @@ The syntax is in the [language guide](language.md#requirements).
 
 | Rule | Checks |
 | --- | --- |
-| `T.Element` | every element a requirement names exists |
-| `T.Order` | a requirement refines only requirements written before it: refinement has no cycles |
-| `T.Unique`, `T.Name` | names are unique and safe to print in comments and reports |
-| `T.Unmet` (warning) | some element meets the requirement, or some requirement details it |
+| `RQ.Element` | every element a requirement names exists |
+| `RQ.Order` | a requirement refines only requirements written before it: refinement has no cycles |
+| `RQ.Unique`, `RQ.Name` | names are unique and safe to print in comments and reports |
+| `RQ.Unmet` (warning) | some element meets the requirement, or some requirement details it |
 
 Each rule is a Lean checker proved sound against its specification
-(`lean/Qed/Gate/Requirements.lean`). `T.Unmet` is a warning, so a
+(`lean/Qed/Gate/Requirements.lean`). `RQ.Unmet` is a warning, so a
 requirement can be written before the model meets it; a project that wants
 full coverage before a release treats the warning as an error.
 
@@ -73,8 +73,8 @@ model/domain/pump.tuml:58:11: error: requirement "SRS-1 never more than programm
 
 | From | To | How |
 | --- | --- | --- |
-| system requirement | software requirement | `refining`, checked by `T.Order`; the documentation page lists what details each one |
-| requirement | model elements | the items, checked by `T.Element` |
+| system requirement | software requirement | `refining`, checked by `RQ.Order`; the documentation page lists what details each one |
+| requirement | model elements | the items, checked by `RQ.Element` |
 | model element | generated code | every generated branch is commented with its element's identifier; `qed trace` maps a line of code back |
 | generated code | requirement | `qed trace` names the requirements the element meets |
 | requirement | tests | `qed conform` reports, per requirement, how many of its transitions the tests fired |

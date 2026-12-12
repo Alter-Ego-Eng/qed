@@ -8,6 +8,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.StateMachines
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
 /-! ## Specifications -/
@@ -77,30 +78,30 @@ theorem closure_sound (sm : StateMachine) :
 
 def initialExists (sm : StateMachine) : Option Diagnostic :=
   require (sm.initial ∈ stateIds sm)
-    (err sm.id "SM.Initial" s!"the initial state {sm.initial} is not a state of {sm.name}"
+    (err sm.id ModelRule.SMInitial s!"the initial state {sm.initial} is not a state of {sm.name}"
       "mark one of the listed states as (initial)")
 
 def endpoints (p : StateMachine × Transition) : Option Diagnostic :=
   require (EndpointsOk p.1 p.2)
-    (err p.2.id "SM.Endpoints" s!"{sentence p.2} uses a state that is not in the states line"
+    (err p.2.id ModelRule.SMEndpoints s!"{sentence p.2} uses a state that is not in the states line"
       "add the state to the states line, or fix the state name")
 
 /-- Silent while the initial state is missing: `SM.Initial` is the root cause. -/
 def reachable (p : StateMachine × State) : Option Diagnostic :=
   if p.1.initial ∉ stateIds p.1 then none
   else if p.2.id ∈ reachableIds p.1 then none
-  else some (err p.2.id "SM.Reachable"
+  else some (err p.2.id ModelRule.SMReachable
     s!"state {p.2.name} cannot be reached from the initial state"
     s!"add a transition that ends in {p.2.name}, or remove the state")
 
 def noExitFromFinal (p : StateMachine × Transition) : Option Diagnostic :=
   require (NoExitFromFinal p.1 p.2)
-    (err p.2.id "SM.FinalNoExit" s!"{sentence p.2} leaves the final state {lastSegment p.2.source}"
+    (err p.2.id ModelRule.SMFinalNoExit s!"{sentence p.2} leaves the final state {lastSegment p.2.source}"
       "remove the transition, or make its source state not final")
 
 def deterministic (p : StateMachine × Transition) : Option Diagnostic :=
   require (Deterministic p.1 p.2)
-    (err p.2.id "SM.Deterministic"
+    (err p.2.id ModelRule.SMDeterministic
       s!"{sentence p.2} has no \"if\" condition, but another transition from {lastSegment p.2.source} on {p.2.event.name} competes with it"
       "add an \"if\" condition to one of them, or merge them")
 

@@ -8,6 +8,7 @@ pass (no early exit), so an LLM or a person gets every problem at once.
 per-element check said `none` for every element.
 -/
 import Qed.IR
+import QedSelf.Diagnostics
 
 namespace Qed
 open Qed.IR
@@ -49,8 +50,46 @@ def words (name : String) : String :=
 def sentence (t : Transition) : String :=
   s!"\"on {t.event.name}, {lastSegment t.source} becomes {lastSegment t.target}\""
 
+/-- A rule's name as reports write it: the catalogue's `SMReachable` is
+`SM.Reachable` (the family is the leading capitals but the last). -/
+def dotted (name : String) : String :=
+  let l := name.toList
+  let k := (l.takeWhile Char.isUpper).length - 1
+  String.ofList (l.take k) ++ "." ++ String.ofList (l.drop k)
+
+/-- The rules of the catalogue (`model/self/diagnostics.tuml`, generated
+into `QedSelf.Diagnostics`): a diagnostic names one of them, never free
+text, so a misspelled rule does not compile. -/
+class Rule (α : Type) where
+  name : α → String
+
+def Rule.code {α : Type} [Rule α] (r : α) : String := dotted (Rule.name r)
+
+open Qed.Diagnostics in
+instance : Rule ModelRule := ⟨ModelRule.name⟩
+open Qed.Diagnostics in
+instance : Rule PlatformRule := ⟨PlatformRule.name⟩
+open Qed.Diagnostics in
+instance : Rule TargetRule := ⟨TargetRule.name⟩
+open Qed.Diagnostics in
+instance : Rule ViewRule := ⟨ViewRule.name⟩
+open Qed.Diagnostics in
+instance : Rule TraceRule := ⟨TraceRule.name⟩
+open Qed.Diagnostics in
+instance : Rule ProcedureRule := ⟨ProcedureRule.name⟩
+open Qed.Diagnostics in
+instance : Rule LanguageRule := ⟨LanguageRule.name⟩
+open Qed.Diagnostics in
+instance : Rule AssemblyRule := ⟨AssemblyRule.name⟩
+
 /-- An error diagnostic with a fix hint. -/
-def err (element rule message hint : String) : Diagnostic :=
-  { element, rule, severity := .Error, message, hint := some hint }
+def err {α : Type} [Rule α] (element : String) (rule : α) (message hint : String) :
+    Diagnostic :=
+  { element, rule := Rule.code rule, severity := .Error, message, hint := some hint }
+
+/-- A warning: a finding proved true that does not make the model fail. -/
+def warn {α : Type} [Rule α] (element : String) (rule : α) (message hint : String) :
+    Diagnostic :=
+  { element, rule := Rule.code rule, severity := .Warning, message, hint := some hint }
 
 end Qed

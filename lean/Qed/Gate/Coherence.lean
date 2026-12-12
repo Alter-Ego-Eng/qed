@@ -20,6 +20,7 @@ import Qed.Gate.Exclusive
 import Qed.Gate.StateMachine
 
 namespace Qed.Coherence
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Ranges Qed.Exclusive Qed.Expressions Qed.StateMachines
 
 /-! ## Conditions that cannot hold -/
@@ -129,7 +130,7 @@ def Spec (m : Model) : Prop := ∀ p ∈ classInvariants m, InitialOk m p
 
 def initialRule (m : Model) (p : Class × Invariant) : Option Diagnostic :=
   require (InitialOk m p)
-    (err p.2.id "R.InitialRule"
+    (err p.2.id ModelRule.RInitialRule
       s!"a new {p.1.name} breaks the rule \"{words p.2.name}\": its initial values do not meet it"
       "change an initial value so that the rule holds, or change the rule")
 
@@ -140,14 +141,11 @@ theorem sound (m : Model) (h : check m = []) : Spec m :=
 
 /-! ## Warnings -/
 
-def warn (element rule message hint : String) : Diagnostic :=
-  { element, rule, severity := .Warning, message, hint := some hint }
-
 def ruleBounds (m : Model) (c : Class) : Bounds := ctxBounds (classCtx m c [])
 
 def ruleNever (m : Model) (p : Class × Invariant) : Option Diagnostic :=
   if impossible (ruleBounds m p.1) p.2.expr then
-    some (warn p.2.id "R.Never"
+    some (warn p.2.id ModelRule.RNever
       s!"the rule \"{words p.2.name}\" cannot hold for values within their ranges: no {p.1.name} can meet it"
       "compare with numbers inside the ranges, or widen a range")
   else none
@@ -168,7 +166,7 @@ def transitionNever (m : Model) (p : Class × Transition) : Option Diagnostic :=
   match p.2.guard with
   | some g =>
     if impossible (transitionBounds m p) g then
-      some (warn p.2.id "SM.Never"
+      some (warn p.2.id ModelRule.SMNever
         s!"{sentence p.2} never happens: its condition cannot hold for values within their ranges"
         "compare with numbers inside the ranges, or remove the transition")
     else none
@@ -198,7 +196,7 @@ def exits (sm : StateMachine) (s : Id) : Bool :=
 
 def stuck (p : StateMachine × State) : Option Diagnostic :=
   if p.2.id ∈ reachableIds p.1 ∧ p.2.final = false ∧ exits p.1 p.2.id = false then
-    some (warn p.2.id "SM.Stuck"
+    some (warn p.2.id ModelRule.SMStuck
       s!"state {p.2.name} has no transition out and is not final: an object that reaches it stays there"
       s!"mark {p.2.name} (final), or add a transition from it")
   else none
@@ -250,7 +248,7 @@ def progress (p : StateMachine × State) : Option Diagnostic :=
   if finalIds p.1 ≠ [] ∧ Closed p.1 (finishing p.1) ∧ p.2.id ∈ reachableIds p.1
       ∧ p.2.id ∉ finishing p.1
       ∧ exits p.1 p.2.id = true then
-    some (warn p.2.id "SM.Progress"
+    some (warn p.2.id ModelRule.SMProgress
       s!"no final state can be reached from state {p.2.name}: an object that reaches it never ends"
       s!"add a transition from {p.2.name}, or from a state it leads to, toward a final state")
   else none

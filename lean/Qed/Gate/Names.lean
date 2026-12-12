@@ -8,6 +8,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.Names
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
 /-- Type, value, state, state machine and association names: `Order`, `EUR`. -/
@@ -52,7 +53,7 @@ def Spec (m : Model) : Prop := ∀ n ∈ named m, ValidName n
 
 def nameOk (n : Named) : Option Diagnostic :=
   require (ValidName n)
-    (err n.id "S.Identifier"
+    (err n.id ModelRule.SIdentifier
       s!"the name \"{n.name}\" is not an identifier"
       (if n.upper then "use a capital letter followed by letters and digits, such as Order"
        else "use lowercase words, such as item count"))

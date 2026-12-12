@@ -21,9 +21,65 @@ pub enum SqlType {
     Boolean,
 }
 
+impl SqlType {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 5] = [
+        Self::Uuid,
+        Self::Text,
+        Self::BigInt,
+        Self::Numeric,
+        Self::Boolean,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Uuid => "Uuid",
+            Self::Text => "Text",
+            Self::BigInt => "BigInt",
+            Self::Numeric => "Numeric",
+            Self::Boolean => "Boolean",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Uuid => "",
+            Self::Text => "",
+            Self::BigInt => "",
+            Self::Numeric => "Exact decimal, without a fixed precision.",
+            Self::Boolean => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum DatabaseEngine {
     Postgres,
+}
+
+impl DatabaseEngine {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 1] = [
+        Self::Postgres,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Postgres => "Postgres",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Postgres => "",
+        }
+    }
 }
 
 /// What an API operation does.
@@ -43,12 +99,88 @@ pub enum OperationKind {
     Query,
 }
 
+impl OperationKind {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 8] = [
+        Self::Health,
+        Self::List,
+        Self::Create,
+        Self::Read,
+        Self::Update,
+        Self::Delete,
+        Self::Event,
+        Self::Query,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Health => "Health",
+            Self::List => "List",
+            Self::Create => "Create",
+            Self::Read => "Read",
+            Self::Update => "Update",
+            Self::Delete => "Delete",
+            Self::Event => "Event",
+            Self::Query => "Query",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Health => "Liveness: the only operation that needs no authentication.",
+            Self::List => "",
+            Self::Create => "",
+            Self::Read => "",
+            Self::Update => "",
+            Self::Delete => "",
+            Self::Event => "Fires an event of the resource's state machine.",
+            Self::Query => {
+                "Answers a query of the model (its source): the stored objects that\nmeet its condition, or the elements of a list of one object."
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum HttpMethod {
     Get,
     Post,
     Patch,
     Delete,
+}
+
+impl HttpMethod {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 4] = [
+        Self::Get,
+        Self::Post,
+        Self::Patch,
+        Self::Delete,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Get => "Get",
+            Self::Post => "Post",
+            Self::Patch => "Patch",
+            Self::Delete => "Delete",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Get => "",
+            Self::Post => "",
+            Self::Patch => "",
+            Self::Delete => "",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -59,11 +191,61 @@ pub enum AuthKind {
     Oidc,
 }
 
+impl AuthKind {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::StaticToken,
+        Self::Oidc,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::StaticToken => "StaticToken",
+            Self::Oidc => "Oidc",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::StaticToken => "A bearer token from a secret; for a developer machine.",
+            Self::Oidc => "OpenID Connect bearer tokens, checked against the issuer.",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum NetworkPolicy {
     Open,
     /// Only declared connections between components are allowed.
     DefaultDeny,
+}
+
+impl NetworkPolicy {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Open,
+        Self::DefaultDeny,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Open => "Open",
+            Self::DefaultDeny => "DefaultDeny",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Open => "",
+            Self::DefaultDeny => "Only declared connections between components are allowed.",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -74,15 +256,87 @@ pub enum SecretSource {
     External,
 }
 
+impl SecretSource {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Generated,
+        Self::External,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Generated => "Generated",
+            Self::External => "External",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Generated => "Created on the machine at first start; never committed.",
+            Self::External => "Provided by the operator, for example from a secret manager.",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Exporter {
     Otlp,
     Off,
 }
 
+impl Exporter {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Otlp,
+        Self::Off,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Otlp => "Otlp",
+            Self::Off => "Off",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Otlp => "",
+            Self::Off => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum LogFormat {
     JsonStdout,
+}
+
+impl LogFormat {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 1] = [
+        Self::JsonStdout,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::JsonStdout => "JsonStdout",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::JsonStdout => "",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -91,11 +345,64 @@ pub enum DeployTarget {
     Kubernetes,
 }
 
+impl DeployTarget {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Compose,
+        Self::Kubernetes,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Compose => "Compose",
+            Self::Kubernetes => "Kubernetes",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Compose => "",
+            Self::Kubernetes => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum ComponentKind {
     Service,
     Database,
     Collector,
+}
+
+impl ComponentKind {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::Service,
+        Self::Database,
+        Self::Collector,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Service => "Service",
+            Self::Database => "Database",
+            Self::Collector => "Collector",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Service => "",
+            Self::Database => "",
+            Self::Collector => "",
+        }
+    }
 }
 
 /// The whole PSM of one domain model for one profile.

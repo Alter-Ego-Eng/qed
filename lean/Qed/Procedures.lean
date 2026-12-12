@@ -20,6 +20,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.Procedures
+open Qed.Diagnostics (ProcedureRule)
 open Qed Qed.IR
 open Qed.Procedure (Value Branch Procedure Machine Procedures Argument Bounds Write Update
   Invocation Operator)
@@ -152,15 +153,15 @@ def differs (got want : Procedure) : Option (String × String) :=
 
 def machineDiagnostics (got want : Machine) : List Diagnostic :=
   if got.«class» != want.«class» || got.machine != want.machine then
-    [err got.«class» "P.Refines" s!"the procedures of {got.«class»} are not those of {want.«class»}"
+    [err got.«class» ProcedureRule.PRefines s!"the procedures of {got.«class»} are not those of {want.«class»}"
       "regenerate the procedures from the model"]
   else if got.procedures.size != want.procedures.size then
-    [err want.machine "P.Refines"
+    [err want.machine ProcedureRule.PRefines
       s!"{got.procedures.size} procedures instead of {want.procedures.size}, one per event"
       "regenerate the procedures from the model"]
   else (got.procedures.toList.zip want.procedures.toList).filterMap fun (g, w) =>
     (differs g w).map fun (what, detail) =>
-      err s!"{want.machine}.{w.event}" "P.Refines"
+      err s!"{want.machine}.{w.event}" ProcedureRule.PRefines
         s!"the procedure of {w.event} disagrees with the model on {what}{if detail.isEmpty then "" else s!": {detail}"}"
         "the transformation from the bounded view to procedures disagrees with the model"
 
@@ -168,7 +169,7 @@ def machineDiagnostics (got want : Machine) : List Diagnostic :=
 header differs: never nothing. -/
 def orWhole (model : String) (found : List Diagnostic) : List Diagnostic :=
   if found.isEmpty then
-    [err model "P.Refines" "the procedures differ from the model's"
+    [err model ProcedureRule.PRefines "the procedures differ from the model's"
       "regenerate the procedures from the model"]
   else found
 
@@ -184,7 +185,7 @@ theorem orWhole_ne_nil (model : String) (found : List Diagnostic) : orWhole mode
 /-- Every difference between the procedures and those the model gives. -/
 def differences (v : Qed.Bounded.View) (p want : Procedures) : List Diagnostic :=
   if p.machines.size != want.machines.size then
-    [err v.model "P.Refines"
+    [err v.model ProcedureRule.PRefines
       s!"{p.machines.size} machines instead of {want.machines.size}"
       "regenerate the procedures from the model"]
   else (p.machines.toList.zip want.machines.toList).flatMap fun (g, w) =>

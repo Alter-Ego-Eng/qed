@@ -16,6 +16,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.TargetGate
+open Qed.Diagnostics (TargetRule)
 open Qed Qed.Target
 open Qed.IR (Diagnostic)
 
@@ -43,7 +44,7 @@ instance (ty : StorageType) : Decidable (TypeOk ty) := by unfold TypeOk; infer_i
 
 def typeOk (t : Target) (ty : StorageType) : Option Diagnostic :=
   require (TypeOk ty)
-    (err (at_ t ty.name) "T.TypeRange"
+    (err (at_ t ty.name) TargetRule.TTypeRange
       s!"{ty.name} is stated to hold {ty.min} to {ty.max}, which is not what \
         {if ty.signed then "signed" else "unsigned"} {ty.bits} bits hold \
         ({bitsMin ty.signed ty.bits.toNat} to {bitsMax ty.signed ty.bits.toNat})"
@@ -62,7 +63,7 @@ instance (t : Target) : Decidable (CoversOk t) := by unfold CoversOk; infer_inst
 
 def coversOk (t : Target) : Option Diagnostic :=
   require (CoversOk t)
-    (err t.name "T.Covers"
+    (err t.name TargetRule.TCovers
       "no type holds every 32-bit integer, so some ranges the gate accepts have no type"
       "add a type that holds -2147483648 to 2147483647, last")
 
@@ -74,7 +75,7 @@ instance (t : Target) : Decidable (ExactOk t) := by unfold ExactOk; infer_instan
 
 def exactOk (t : Target) : Option Diagnostic :=
   require (ExactOk t)
-    (err t.name "T.Exact"
+    (err t.name TargetRule.TExact
       "integers are not stored in the first type that holds them, yet types are listed"
       "remove the types, or store integers in the first type that holds them")
 
@@ -96,12 +97,12 @@ def words (t : Target) : List String := (statuses t).map (·.name) ++ reserved t
 
 def uniqueTypeOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (typeNames t) n)
-    (err (at_ t n) "T.Unique" s!"the type {n} is listed more than once"
+    (err (at_ t n) TargetRule.TUnique s!"the type {n} is listed more than once"
       "list each type once")
 
 def uniqueWordOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (words t) n)
-    (err (at_ t n) "T.Unique" s!"{n} is declared more than once as a status or reserved word"
+    (err (at_ t n) TargetRule.TUnique s!"{n} is declared more than once as a status or reserved word"
       "statuses and reserved words share one namespace: keep one declaration")
 
 /-! ## T.Escape: a reserved word used as a name is escaped, and stays unique
@@ -121,7 +122,7 @@ instance (t : Target) : Decidable (EscapeOk t) := by unfold EscapeOk; infer_inst
 
 def escapeOk (t : Target) : Option Diagnostic :=
   require (EscapeOk t)
-    (err t.name "T.Escape"
+    (err t.name TargetRule.TEscape
       "a reserved word must be escaped with a non-empty prefix or suffix, \
         and an escaped word must not be reserved itself"
       "write the reserved words \"written with the prefix ...\" or \"... the suffix ...\"")
@@ -153,7 +154,7 @@ def outcomeWords : Outcome → String
 
 def outcomeOk (t : Target) (o : Outcome) : Option Diagnostic :=
   require (OutcomeOk t o)
-    (err t.name "T.Outcomes"
+    (err t.name TargetRule.TOutcomes
       s!"the outcome \"{outcomeWords o}\" needs exactly one status (a target with statuses \
         has out of range, not allowed, refused and rule broken; the others are optional)"
       "list one status per outcome")
@@ -199,7 +200,7 @@ def constructWords : Construct → String
 
 def refusesOk (t : Target) (c : Construct) : Option Diagnostic :=
   require (RefusesOk t c)
-    (err t.name "T.Refuses"
+    (err t.name TargetRule.TRefuses
       s!"\"{constructWords c}\" must be refused exactly once (integers without a range \
         and ranges wider than 32 bits are always refused; the others at most once)"
       "state it once under \"Refused:\"")
@@ -235,7 +236,7 @@ def rewriteWords : Rewrite → String
 
 def emulationOk (t : Target) (r : Rewrite) : Option Diagnostic :=
   require (EmulationOk t r)
-    (err t.name "T.Emulation"
+    (err t.name TargetRule.TEmulation
       s!"\"{rewriteWords r}\" is stated more than once, or what it needs does not hold \
         (lists unrolled: lists with a maximum are not refused, lists without one are; \
         quantifiers as loops: lists without a maximum are refused)"
@@ -266,7 +267,7 @@ instance (f : LanguageFact) : Decidable (FactOk f) := by unfold FactOk; infer_in
 
 def factOk (t : Target) (f : LanguageFact) : Option Diagnostic :=
   require (FactOk f)
-    (err t.name "T.Fact"
+    (err t.name TargetRule.TFact
       s!"a language fact states {(keys f).length} things ({", ".intercalate (keys f)}): each states one"
       "write one fact per line under \"Language:\"")
 
@@ -276,7 +277,7 @@ instance (t : Target) (k : String) : Decidable (OnceKey t k) := by unfold OnceKe
 
 def onceKeyOk (t : Target) (k : String) : Option Diagnostic :=
   require (OnceKey t k)
-    (err t.name "T.Fact" s!"the {k} is stated more than once"
+    (err t.name TargetRule.TFact s!"the {k} is stated more than once"
       "keep one fact about it")
 
 /-! ## T.Overflow: overflow cannot happen exactly when integers are unbounded
@@ -294,7 +295,7 @@ instance (t : Target) (o : Overflow) : Decidable (OverflowOk t o) := by
 
 def overflowOk (t : Target) (o : Overflow) : Option Diagnostic :=
   require (OverflowOk t o)
-    (err t.name "T.Overflow"
+    (err t.name TargetRule.TOverflow
       (if t.storage = .Unbounded then
         "integers are stored as unbounded integers, so overflow cannot happen"
       else "integers have a fixed width, so a calculation can leave its type: overflow can happen")
@@ -312,7 +313,7 @@ def allNames (t : Target) : List String := typeNames t ++ spellings t
 
 def spellingOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (allNames t) n)
-    (err (at_ t n) "T.Spelling"
+    (err (at_ t n) TargetRule.TSpelling
       s!"{n} names more than one type, or one type twice"
       "keep each name, and each other spelling, on one type")
 
@@ -365,7 +366,7 @@ def idiomWords : Idiom → String
 
 def idiomOk (t : Target) (i : Idiom) : Option Diagnostic :=
   require (IdiomOk t i)
-    (err t.name "T.Idiom"
+    (err t.name TargetRule.TIdiom
       s!"\"{idiomWords i}\" is listed more than once, or the same construct is also \
         rewritten (quantifiers as loops, lists unrolled)"
       "list the idiom once under \"Idioms:\", and keep one form for each construct")

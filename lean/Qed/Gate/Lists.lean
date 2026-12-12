@@ -20,6 +20,7 @@ import Qed.Gate.Expressions
 import Qed.Gate.Ranges
 
 namespace Qed.Lists
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions Qed.Ranges
 
 /-! ## Where the rules apply -/
@@ -83,10 +84,10 @@ def Spec (m : Model) : Prop :=
 def lengthCheck (element what : String) (t : TypeRef) (n : Int) : Option Diagnostic :=
   if LengthOk t n then none
   else if t = textT then
-    some (err element "R.Length" s!"{what} has a length of {num n} characters, but a text holds at least 1"
+    some (err element ModelRule.RLength s!"{what} has a length of {num n} characters, but a text holds at least 1"
       "write \"text of at most N characters\" with N at least 1")
   else
-    some (err element "R.Length" s!"{what} has a length but is not a text"
+    some (err element ModelRule.RLength s!"{what} has a length but is not a text"
       "only texts have lengths: remove \"of at most ... characters\"")
 
 def attrLengthOk (a : Attribute) : Option Diagnostic :=
@@ -102,22 +103,22 @@ def paramLengthOk (q : Transition × Parameter) : Option Diagnostic :=
 def updateCheck (Γ : Ctx) (owner : Id) (u : ListUpdate) : Option Diagnostic :=
   let what := s!"the {words (lastSegment u.target)}"
   match Γ.listAttr u.target with
-  | none => some (err owner "E.UpdateTarget" s!"{u.target} is not a list attribute of this class"
+  | none => some (err owner ModelRule.EUpdateTarget s!"{u.target} is not a list attribute of this class"
       "add to or clear an attribute declared as \"list of at most N ...\"")
   | some x =>
     match u.op, u.value with
     | .Append, some v =>
       match infer Γ v with
-      | none => some (err owner "E.UpdateType" s!"the value added to {what} is ill-typed: {why Γ v}"
+      | none => some (err owner ModelRule.EUpdateType s!"the value added to {what} is ill-typed: {why Γ v}"
           "fix the value expression")
       | some σ =>
         if Assignable x.type σ then none
-        else some (err owner "E.UpdateType" s!"cannot add a {typeName σ} to {what} (a list of {typeName x.type})"
+        else some (err owner ModelRule.EUpdateType s!"cannot add a {typeName σ} to {what} (a list of {typeName x.type})"
           s!"add a value of type {typeName x.type}")
     | .Clear, none => none
-    | .Append, none => some (err owner "E.UpdateType" s!"nothing is added to {what}"
+    | .Append, none => some (err owner ModelRule.EUpdateType s!"nothing is added to {what}"
         "write \"add VALUE to the LIST\"")
-    | .Clear, some _ => some (err owner "E.UpdateType" s!"clearing {what} takes no value"
+    | .Clear, some _ => some (err owner ModelRule.EUpdateType s!"clearing {what} takes no value"
         "write \"clear the LIST\"")
 
 def updateOk (m : Model) (q : Class × Transition × ListUpdate) : Option Diagnostic :=
@@ -128,10 +129,10 @@ def fullCheck (Γ : Ctx) (t : Transition) (u : ListUpdate) (n : Int) : Option Di
   match (refineOpt (ctxBounds Γ) t.guard).count u.target with
   | some i =>
     if i.hi + adds t u.target ≤ n then none
-    else some (err t.id "R.ListFull"
+    else some (err t.id ModelRule.RListFull
       s!"{if adds t u.target = 1 then "adding a value" else s!"adding {adds t u.target} values"} to {what} may exceed its maximum of {n} values: it may already hold {num i.hi}"
       s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
-  | none => some (err t.id "R.ListFull" s!"cannot show that {what} has room for one more value"
+  | none => some (err t.id ModelRule.RListFull s!"cannot show that {what} has room for one more value"
       s!"add a condition such as \"if the number of the {words (lastSegment u.target)} is less than {n}\"")
 
 def fullOk (m : Model) (q : Class × Transition × ListUpdate) : Option Diagnostic :=
@@ -163,10 +164,10 @@ def textCheck (Γ : Ctx) (t : Transition) (a : Assignment) (n : Int) : Option Di
   match lengthBound (refineOpt (ctxBounds Γ) t.guard) a.value with
   | some i =>
     if i.hi ≤ n then none
-    else some (err t.id "R.TextLength"
+    else some (err t.id ModelRule.RTextLength
       s!"{what} holds at most {num n} characters, but the text set to it may have {num i.hi}"
       "set a text with a stated length no longer than the attribute's, or a shorter literal")
-  | none => some (err t.id "R.TextLength"
+  | none => some (err t.id ModelRule.RTextLength
       s!"cannot show that the text set to {what} fits its {num n} characters"
       "set a text parameter or attribute with a stated length (\"text of at most N characters\")")
 
@@ -180,7 +181,7 @@ def initialTextOk (a : Attribute) : Option Diagnostic :=
   match a.length, a.initial with
   | some n, some (.StringLit s) =>
     if (s.length : Int) ≤ n then none
-    else some (err a.id "R.TextLength"
+    else some (err a.id ModelRule.RTextLength
       s!"the initial value of the {words a.name} has {s.length} characters, more than its {num n}"
       "choose a shorter initial text")
   | _, _ => none

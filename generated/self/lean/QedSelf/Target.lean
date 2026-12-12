@@ -32,6 +32,22 @@ instance : FromJson Storage where
     | .str "Unbounded" => .ok .Unbounded
     | _ => .error "expected a Storage"
 
+/-- Every value, in the order of the model. -/
+def Storage.all : _root_.List Storage :=
+  [.FirstType, .ExactWidth, .Unbounded]
+
+/-- The value's name in the model. -/
+def Storage.name : Storage → _root_.String
+  | .FirstType => "FirstType"
+  | .ExactWidth => "ExactWidth"
+  | .Unbounded => "Unbounded"
+
+/-- The value's description in the model (empty if it has none). -/
+def Storage.description : Storage → _root_.String
+  | .FirstType => ""
+  | .ExactWidth => ""
+  | .Unbounded => ""
+
 /-- A construct of a model that a fixed-size target may be unable to store. -/
 inductive Construct where
   | UnrangedInteger
@@ -82,6 +98,42 @@ instance : FromJson Construct where
     | .str "Bridge" => .ok .Bridge
     | _ => .error "expected a Construct"
 
+/-- Every value, in the order of the model. -/
+def Construct.all : _root_.List Construct :=
+  [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier, .Reference, .OptionalValue, .SeveralValues, .Association, .Hierarchy, .UnboundedList, .Bridge]
+
+/-- The value's name in the model. -/
+def Construct.name : Construct → _root_.String
+  | .UnrangedInteger => "UnrangedInteger"
+  | .WideRange => "WideRange"
+  | .MissingInitialValue => "MissingInitialValue"
+  | .Decimal => "Decimal"
+  | .Text => "Text"
+  | .Identifier => "Identifier"
+  | .Reference => "Reference"
+  | .OptionalValue => "OptionalValue"
+  | .SeveralValues => "SeveralValues"
+  | .Association => "Association"
+  | .Hierarchy => "Hierarchy"
+  | .UnboundedList => "UnboundedList"
+  | .Bridge => "Bridge"
+
+/-- The value's description in the model (empty if it has none). -/
+def Construct.description : Construct → _root_.String
+  | .UnrangedInteger => ""
+  | .WideRange => ""
+  | .MissingInitialValue => ""
+  | .Decimal => ""
+  | .Text => ""
+  | .Identifier => ""
+  | .Reference => ""
+  | .OptionalValue => ""
+  | .SeveralValues => ""
+  | .Association => ""
+  | .Hierarchy => ""
+  | .UnboundedList => ""
+  | .Bridge => ""
+
 inductive Outcome where
   | Ok
   | InvalidArgument
@@ -110,6 +162,28 @@ instance : FromJson Outcome where
     | .str "RuleBroken" => .ok .RuleBroken
     | _ => .error "expected a Outcome"
 
+/-- Every value, in the order of the model. -/
+def Outcome.all : _root_.List Outcome :=
+  [.Ok, .InvalidArgument, .OutOfRange, .NotAllowed, .Refused, .RuleBroken]
+
+/-- The value's name in the model. -/
+def Outcome.name : Outcome → _root_.String
+  | .Ok => "Ok"
+  | .InvalidArgument => "InvalidArgument"
+  | .OutOfRange => "OutOfRange"
+  | .NotAllowed => "NotAllowed"
+  | .Refused => "Refused"
+  | .RuleBroken => "RuleBroken"
+
+/-- The value's description in the model (empty if it has none). -/
+def Outcome.description : Outcome → _root_.String
+  | .Ok => ""
+  | .InvalidArgument => ""
+  | .OutOfRange => ""
+  | .NotAllowed => ""
+  | .Refused => ""
+  | .RuleBroken => ""
+
 /-- A rewrite between procedures that emulates what the target language
   lacks (step 21d). -/
 inductive Rewrite where
@@ -128,6 +202,20 @@ instance : FromJson Rewrite where
     | .str "QuantifiersAsLoops" => .ok .QuantifiersAsLoops
     | _ => .error "expected a Rewrite"
 
+/-- Every value, in the order of the model. -/
+def Rewrite.all : _root_.List Rewrite :=
+  [.UnrolledLists, .QuantifiersAsLoops]
+
+/-- The value's name in the model. -/
+def Rewrite.name : Rewrite → _root_.String
+  | .UnrolledLists => "UnrolledLists"
+  | .QuantifiersAsLoops => "QuantifiersAsLoops"
+
+/-- The value's description in the model (empty if it has none). -/
+def Rewrite.description : Rewrite → _root_.String
+  | .UnrolledLists => ""
+  | .QuantifiersAsLoops => ""
+
 /-- Whether the language checks the types of values before the program runs. -/
 inductive Typing where
   | Static
@@ -144,6 +232,20 @@ instance : FromJson Typing where
     | .str "Static" => .ok .Static
     | .str "Dynamic" => .ok .Dynamic
     | _ => .error "expected a Typing"
+
+/-- Every value, in the order of the model. -/
+def Typing.all : _root_.List Typing :=
+  [.Static, .Dynamic]
+
+/-- The value's name in the model. -/
+def Typing.name : Typing → _root_.String
+  | .Static => "Static"
+  | .Dynamic => "Dynamic"
+
+/-- The value's description in the model (empty if it has none). -/
+def Typing.description : Typing → _root_.String
+  | .Static => ""
+  | .Dynamic => ""
 
 /-- How the language says that a value is absent: never, by a null pointer,
   by an optional type, or by a null that any value may be. -/
@@ -168,6 +270,24 @@ instance : FromJson Absence where
     | .str "OptionalTypes" => .ok .OptionalTypes
     | .str "NullEverywhere" => .ok .NullEverywhere
     | _ => .error "expected a Absence"
+
+/-- Every value, in the order of the model. -/
+def Absence.all : _root_.List Absence :=
+  [.NoAbsence, .NullPointers, .OptionalTypes, .NullEverywhere]
+
+/-- The value's name in the model. -/
+def Absence.name : Absence → _root_.String
+  | .NoAbsence => "NoAbsence"
+  | .NullPointers => "NullPointers"
+  | .OptionalTypes => "OptionalTypes"
+  | .NullEverywhere => "NullEverywhere"
+
+/-- The value's description in the model (empty if it has none). -/
+def Absence.description : Absence → _root_.String
+  | .NoAbsence => ""
+  | .NullPointers => ""
+  | .OptionalTypes => ""
+  | .NullEverywhere => ""
 
 /-- What happens when a calculation leaves the range of its integer type. -/
 inductive Overflow where
@@ -195,6 +315,26 @@ instance : FromJson Overflow where
     | .str "Impossible" => .ok .Impossible
     | _ => .error "expected a Overflow"
 
+/-- Every value, in the order of the model. -/
+def Overflow.all : _root_.List Overflow :=
+  [.Wraps, .Undefined, .Traps, .Saturates, .Impossible]
+
+/-- The value's name in the model. -/
+def Overflow.name : Overflow → _root_.String
+  | .Wraps => "Wraps"
+  | .Undefined => "Undefined"
+  | .Traps => "Traps"
+  | .Saturates => "Saturates"
+  | .Impossible => "Impossible"
+
+/-- The value's description in the model (empty if it has none). -/
+def Overflow.description : Overflow → _root_.String
+  | .Wraps => ""
+  | .Undefined => ""
+  | .Traps => ""
+  | .Saturates => ""
+  | .Impossible => ""
+
 /-- How the language reports that an operation failed. -/
 inductive ErrorStyle where
   | StatusCodes
@@ -217,6 +357,24 @@ instance : FromJson ErrorStyle where
     | .str "Exceptions" => .ok .Exceptions
     | .str "Panics" => .ok .Panics
     | _ => .error "expected a ErrorStyle"
+
+/-- Every value, in the order of the model. -/
+def ErrorStyle.all : _root_.List ErrorStyle :=
+  [.StatusCodes, .ResultTypes, .Exceptions, .Panics]
+
+/-- The value's name in the model. -/
+def ErrorStyle.name : ErrorStyle → _root_.String
+  | .StatusCodes => "StatusCodes"
+  | .ResultTypes => "ResultTypes"
+  | .Exceptions => "Exceptions"
+  | .Panics => "Panics"
+
+/-- The value's description in the model (empty if it has none). -/
+def ErrorStyle.description : ErrorStyle → _root_.String
+  | .StatusCodes => ""
+  | .ResultTypes => ""
+  | .Exceptions => ""
+  | .Panics => ""
 
 /-- A construct of a language with a known meaning in model terms (step
   20c): generators write it for that meaning, lifters read it as that
@@ -242,6 +400,24 @@ instance : FromJson Idiom where
     | .str "IteratorQuantifiers" => .ok .IteratorQuantifiers
     | .str "IteratorSums" => .ok .IteratorSums
     | _ => .error "expected a Idiom"
+
+/-- Every value, in the order of the model. -/
+def Idiom.all : _root_.List Idiom :=
+  [.CompoundAssignments, .NamedConstants, .IteratorQuantifiers, .IteratorSums]
+
+/-- The value's name in the model. -/
+def Idiom.name : Idiom → _root_.String
+  | .CompoundAssignments => "CompoundAssignments"
+  | .NamedConstants => "NamedConstants"
+  | .IteratorQuantifiers => "IteratorQuantifiers"
+  | .IteratorSums => "IteratorSums"
+
+/-- The value's description in the model (empty if it has none). -/
+def Idiom.description : Idiom → _root_.String
+  | .CompoundAssignments => ""
+  | .NamedConstants => ""
+  | .IteratorQuantifiers => ""
+  | .IteratorSums => ""
 
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where

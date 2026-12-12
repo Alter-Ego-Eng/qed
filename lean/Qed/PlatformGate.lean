@@ -11,6 +11,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.PlatformGate
+open Qed.Diagnostics (PlatformRule)
 open Qed Qed.Psm
 open Qed.IR (Diagnostic)
 
@@ -24,7 +25,7 @@ def operations (p : Platform) : List Operation := p.api.operations.toList
 
 def authOk (op : Operation) : Option Diagnostic :=
   require (AuthOk op)
-    (err op.id "P.Auth"
+    (err op.id PlatformRule.PAuth
       s!"operation {op.id} ({op.path}) can be called without authentication"
       "authenticate every operation except the health check")
 
@@ -40,7 +41,7 @@ instance (p : Platform) (op : Operation) : Decidable (RouteOk p op) := by
 
 def routeOk (p : Platform) (op : Operation) : Option Diagnostic :=
   require (RouteOk p op)
-    (err op.id "P.Route"
+    (err op.id PlatformRule.PRoute
       s!"another operation also answers {op.path} with the same method"
       "give each operation its own method and path")
 
@@ -52,7 +53,7 @@ instance (p : Platform) : Decidable (TlsOk p) := by unfold TlsOk; infer_instance
 
 def tlsOk (p : Platform) : Option Diagnostic :=
   require (TlsOk p)
-    (err p.name "P.Tls"
+    (err p.name PlatformRule.PTls
       "the service is deployed on Kubernetes without TLS"
       "set tls = true in the profile's [security] section")
 
@@ -66,7 +67,7 @@ instance (t : Table) : Decidable (KeyOk t) := by unfold KeyOk; infer_instance
 
 def keyOk (t : Table) : Option Diagnostic :=
   require (KeyOk t)
-    (err t.id "P.PrimaryKey" s!"table {t.name} has no primary key"
+    (err t.id PlatformRule.PPrimaryKey s!"table {t.name} has no primary key"
       "mark at least one column as part of the primary key")
 
 /-! ## P.Column: arrays and lengths are well formed -/
@@ -85,7 +86,7 @@ instance (c : Column) : Decidable (ColumnOk c) := by
 
 def columnOk (c : Column) : Option Diagnostic :=
   require (ColumnOk c)
-    (err c.id "P.Column" s!"column {c.name}: an array holds at least 2 values and is not a key, and a length is on a text column and at least 1"
+    (err c.id PlatformRule.PColumn s!"column {c.name}: an array holds at least 2 values and is not a key, and a length is on a text column and at least 1"
       "state the list's maximum (at least 2) and the text's length (at least 1) in the domain model")
 
 /-! ## P.ForeignKey: every foreign key joins existing columns and tables -/
@@ -103,7 +104,7 @@ instance (p : Platform) (tf : Table × ForeignKey) : Decidable (FkOk p tf) := by
 
 def fkOk (p : Platform) (tf : Table × ForeignKey) : Option Diagnostic :=
   require (FkOk p tf)
-    (err tf.2.id "P.ForeignKey"
+    (err tf.2.id PlatformRule.PForeignKey
       s!"the foreign key {tf.2.id} refers to a table or column that does not exist"
       "refer to an existing table, from an existing column")
 
@@ -122,7 +123,7 @@ instance (p : Platform) (cs : Component × Setting) : Decidable (SecretRefOk p c
 
 def secretRefOk (p : Platform) (cs : Component × Setting) : Option Diagnostic :=
   require (SecretRefOk p cs)
-    (err s!"{cs.1.name}.{cs.2.name}" "P.SecretRef"
+    (err s!"{cs.1.name}.{cs.2.name}" PlatformRule.PSecretRef
       s!"setting {cs.2.name} of {cs.1.name} refers to a secret that is not declared"
       "declare the secret in the security section, or fix its name")
 
@@ -139,7 +140,7 @@ instance (cs : Component × Setting) : Decidable (SecretValueOk cs) := by
 
 def secretValueOk (cs : Component × Setting) : Option Diagnostic :=
   require (SecretValueOk cs)
-    (err s!"{cs.1.name}.{cs.2.name}" "P.SecretValue"
+    (err s!"{cs.1.name}.{cs.2.name}" PlatformRule.PSecretValue
       s!"setting {cs.2.name} of {cs.1.name} holds a credential as a plain value"
       "refer to a secret instead of writing its value")
 
@@ -152,7 +153,7 @@ instance (p : Platform) : Decidable (ScalingOk p) := by unfold ScalingOk; infer_
 
 def scalingOk (p : Platform) : Option Diagnostic :=
   require (ScalingOk p)
-    (err p.name "P.Replicas"
+    (err p.name PlatformRule.PReplicas
       s!"replicas {p.scaling.minReplicas} to {p.scaling.maxReplicas} are not a valid range"
       "use 1 <= min_replicas <= max_replicas")
 
@@ -164,7 +165,7 @@ instance (p : Platform) (c : Component) : Decidable (ReplicasOk p c) := by
 
 def replicasOk (p : Platform) (c : Component) : Option Diagnostic :=
   require (ReplicasOk p c)
-    (err c.name "P.Replicas"
+    (err c.name PlatformRule.PReplicas
       s!"{c.name} runs {c.replicas} replicas, outside {p.scaling.minReplicas} to {p.scaling.maxReplicas}"
       "start the service within the scaling bounds")
 

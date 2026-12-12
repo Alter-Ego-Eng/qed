@@ -10,6 +10,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.Expressions
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
 /-! ## Types and contexts -/
@@ -356,7 +357,7 @@ def describe (Γ : Ctx) (e : Expr) (expected : TypeRef) : String :=
 
 def invariantCheck (Γ : Ctx) (i : Invariant) : Option Diagnostic :=
   if infer Γ i.expr = some boolT then none
-  else some (err i.id "E.RuleType" s!"rule \"{words i.name}\" is not a true/false condition: {describe Γ i.expr boolT}"
+  else some (err i.id ModelRule.ERuleType s!"rule \"{words i.name}\" is not a true/false condition: {describe Γ i.expr boolT}"
     "compare values with \"is equal to\", \"is at least\", ... and combine conditions with \"and\"/\"or\"")
 
 def invariantOk (m : Model) (p : Class × Invariant) : Option Diagnostic :=
@@ -368,18 +369,18 @@ def guardOk (m : Model) (p : Class × Transition) : Option Diagnostic :=
   | some g =>
     let Γ := transitionCtx m p
     if infer Γ g = some boolT then none
-    else some (err p.2.id "E.GuardType" s!"the condition after \"if\" is not a true/false condition: {describe Γ g boolT}"
+    else some (err p.2.id ModelRule.EGuardType s!"the condition after \"if\" is not a true/false condition: {describe Γ g boolT}"
       "write a comparison such as \"the item count is greater than 0\"")
 
 def assignCheck (Γ : Ctx) (owner : Id) (a : Assignment) : Option Diagnostic :=
   match Γ.attrType a.target, infer Γ a.value with
   | some τ, some σ =>
     if Assignable τ σ then none
-    else some (err owner "E.AssignType" s!"cannot set the {words (lastSegment a.target)} ({typeName τ}) to a {typeName σ}"
+    else some (err owner ModelRule.EAssignType s!"cannot set the {words (lastSegment a.target)} ({typeName τ}) to a {typeName σ}"
       s!"use a {typeName τ} value")
-  | none, _ => some (err owner "E.AssignTarget" s!"{a.target} is not a single-valued attribute of this class"
+  | none, _ => some (err owner ModelRule.EAssignTarget s!"{a.target} is not a single-valued attribute of this class"
       "set an attribute of the class that owns the state machine")
-  | some _, none => some (err owner "E.AssignType" s!"the value set to the {words (lastSegment a.target)} is ill-typed: {why Γ a.value}"
+  | some _, none => some (err owner ModelRule.EAssignType s!"the value set to the {words (lastSegment a.target)} is ill-typed: {why Γ a.value}"
       "fix the value expression")
 
 def assignOk (m : Model) (q : Class × Transition × Assignment) : Option Diagnostic :=

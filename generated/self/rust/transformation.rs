@@ -20,6 +20,43 @@ pub enum Relation {
     AtMost,
 }
 
+impl Relation {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 6] = [
+        Self::Equal,
+        Self::NotEqual,
+        Self::Less,
+        Self::Greater,
+        Self::AtLeast,
+        Self::AtMost,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Equal => "Equal",
+            Self::NotEqual => "NotEqual",
+            Self::Less => "Less",
+            Self::Greater => "Greater",
+            Self::AtLeast => "AtLeast",
+            Self::AtMost => "AtMost",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Equal => "",
+            Self::NotEqual => "",
+            Self::Less => "",
+            Self::Greater => "",
+            Self::AtLeast => "",
+            Self::AtMost => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Transformation {

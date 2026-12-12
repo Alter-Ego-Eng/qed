@@ -28,6 +28,64 @@ pub enum Operator {
     Or,
 }
 
+impl Operator {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 13] = [
+        Self::Not,
+        Self::Neg,
+        Self::Add,
+        Self::Sub,
+        Self::Mul,
+        Self::Eq,
+        Self::Ne,
+        Self::Lt,
+        Self::Le,
+        Self::Gt,
+        Self::Ge,
+        Self::And,
+        Self::Or,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Not => "Not",
+            Self::Neg => "Neg",
+            Self::Add => "Add",
+            Self::Sub => "Sub",
+            Self::Mul => "Mul",
+            Self::Eq => "Eq",
+            Self::Ne => "Ne",
+            Self::Lt => "Lt",
+            Self::Le => "Le",
+            Self::Gt => "Gt",
+            Self::Ge => "Ge",
+            Self::And => "And",
+            Self::Or => "Or",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Not => "",
+            Self::Neg => "",
+            Self::Add => "",
+            Self::Sub => "",
+            Self::Mul => "",
+            Self::Eq => "",
+            Self::Ne => "",
+            Self::Lt => "",
+            Self::Le => "",
+            Self::Gt => "",
+            Self::Ge => "",
+            Self::And => "",
+            Self::Or => "",
+        }
+    }
+}
+
 /// What a loop over a list computes: whether some element meets the
 /// condition, whether every one does, or the sum of the elements.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -35,6 +93,34 @@ pub enum Fold {
     Any,
     Every,
     Sum,
+}
+
+impl Fold {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::Any,
+        Self::Every,
+        Self::Sum,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Any => "Any",
+            Self::Every => "Every",
+            Self::Sum => "Sum",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Any => "",
+            Self::Every => "",
+            Self::Sum => "",
+        }
+    }
 }
 
 /// The procedures of one model for one target.

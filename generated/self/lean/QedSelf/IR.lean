@@ -38,6 +38,26 @@ instance : FromJson PrimType where
     | .str "Id" => .ok .Id
     | _ => .error "expected a PrimType"
 
+/-- Every value, in the order of the model. -/
+def PrimType.all : _root_.List PrimType :=
+  [.Bool, .Int, .Decimal, .String, .Id]
+
+/-- The value's name in the model. -/
+def PrimType.name : PrimType → _root_.String
+  | .Bool => "Bool"
+  | .Int => "Int"
+  | .Decimal => "Decimal"
+  | .String => "String"
+  | .Id => "Id"
+
+/-- The value's description in the model (empty if it has none). -/
+def PrimType.description : PrimType → _root_.String
+  | .Bool => ""
+  | .Int => ""
+  | .Decimal => ""
+  | .String => ""
+  | .Id => ""
+
 inductive AttrKind where
   | Value
   | Ref
@@ -54,6 +74,20 @@ instance : FromJson AttrKind where
     | .str "Ref" => .ok .Ref
     | _ => .error "expected a AttrKind"
 
+/-- Every value, in the order of the model. -/
+def AttrKind.all : _root_.List AttrKind :=
+  [.Value, .Ref]
+
+/-- The value's name in the model. -/
+def AttrKind.name : AttrKind → _root_.String
+  | .Value => "Value"
+  | .Ref => "Ref"
+
+/-- The value's description in the model (empty if it has none). -/
+def AttrKind.description : AttrKind → _root_.String
+  | .Value => ""
+  | .Ref => ""
+
 inductive UnaryOp where
   | Not
   | Neg
@@ -69,6 +103,20 @@ instance : FromJson UnaryOp where
     | .str "Not" => .ok .Not
     | .str "Neg" => .ok .Neg
     | _ => .error "expected a UnaryOp"
+
+/-- Every value, in the order of the model. -/
+def UnaryOp.all : _root_.List UnaryOp :=
+  [.Not, .Neg]
+
+/-- The value's name in the model. -/
+def UnaryOp.name : UnaryOp → _root_.String
+  | .Not => "Not"
+  | .Neg => "Neg"
+
+/-- The value's description in the model (empty if it has none). -/
+def UnaryOp.description : UnaryOp → _root_.String
+  | .Not => ""
+  | .Neg => ""
 
 inductive BinaryOp where
   | Add
@@ -113,6 +161,38 @@ instance : FromJson BinaryOp where
     | .str "Or" => .ok .Or
     | _ => .error "expected a BinaryOp"
 
+/-- Every value, in the order of the model. -/
+def BinaryOp.all : _root_.List BinaryOp :=
+  [.Add, .Sub, .Mul, .Eq, .Ne, .Lt, .Le, .Gt, .Ge, .And, .Or]
+
+/-- The value's name in the model. -/
+def BinaryOp.name : BinaryOp → _root_.String
+  | .Add => "Add"
+  | .Sub => "Sub"
+  | .Mul => "Mul"
+  | .Eq => "Eq"
+  | .Ne => "Ne"
+  | .Lt => "Lt"
+  | .Le => "Le"
+  | .Gt => "Gt"
+  | .Ge => "Ge"
+  | .And => "And"
+  | .Or => "Or"
+
+/-- The value's description in the model (empty if it has none). -/
+def BinaryOp.description : BinaryOp → _root_.String
+  | .Add => ""
+  | .Sub => ""
+  | .Mul => ""
+  | .Eq => ""
+  | .Ne => ""
+  | .Lt => ""
+  | .Le => ""
+  | .Gt => ""
+  | .Ge => ""
+  | .And => ""
+  | .Or => ""
+
 inductive Severity where
   | Error
   | Warning
@@ -128,6 +208,20 @@ instance : FromJson Severity where
     | .str "Error" => .ok .Error
     | .str "Warning" => .ok .Warning
     | _ => .error "expected a Severity"
+
+/-- Every value, in the order of the model. -/
+def Severity.all : _root_.List Severity :=
+  [.Error, .Warning]
+
+/-- The value's name in the model. -/
+def Severity.name : Severity → _root_.String
+  | .Error => "Error"
+  | .Warning => "Warning"
+
+/-- The value's description in the model (empty if it has none). -/
+def Severity.description : Severity → _root_.String
+  | .Error => ""
+  | .Warning => ""
 
 inductive ListOp where
   | Append
@@ -145,6 +239,20 @@ instance : FromJson ListOp where
     | .str "Clear" => .ok .Clear
     | _ => .error "expected a ListOp"
 
+/-- Every value, in the order of the model. -/
+def ListOp.all : _root_.List ListOp :=
+  [.Append, .Clear]
+
+/-- The value's name in the model. -/
+def ListOp.name : ListOp → _root_.String
+  | .Append => "Append"
+  | .Clear => "Clear"
+
+/-- The value's description in the model (empty if it has none). -/
+def ListOp.description : ListOp → _root_.String
+  | .Append => ""
+  | .Clear => ""
+
 /-- What an element defined in code is, at the structure level. -/
 inductive CodeKind where
   | «Type»
@@ -161,6 +269,20 @@ instance : FromJson CodeKind where
     | .str "Type" => .ok .«Type»
     | .str "Operation" => .ok .Operation
     | _ => .error "expected a CodeKind"
+
+/-- Every value, in the order of the model. -/
+def CodeKind.all : _root_.List CodeKind :=
+  [.«Type», .Operation]
+
+/-- The value's name in the model. -/
+def CodeKind.name : CodeKind → _root_.String
+  | .«Type» => "Type"
+  | .Operation => "Operation"
+
+/-- The value's description in the model (empty if it has none). -/
+def CodeKind.description : CodeKind → _root_.String
+  | .«Type» => ""
+  | .Operation => ""
 
 structure EnumLiteral where
   id : Id

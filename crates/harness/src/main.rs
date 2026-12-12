@@ -203,6 +203,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         ["language", rest @ ..] => language(rest),
+        ["rules", rest @ ..] => rules(rest),
         ["render", file] => render_page(file),
         ["lower", file, "--profile", profile] => lower(file, profile, "json"),
         ["lower", file, "--profile", profile, "--format", format] => lower(file, profile, format),
@@ -1151,6 +1152,75 @@ fn language(args: &[&str]) -> Result<()> {
         "editor" => print!("{}", qed_model::grammar::editor_settings(&language)),
         other => {
             return Err(format!("unknown format {other:?}: use json, textmate or editor").into());
+        }
+    }
+    Ok(())
+}
+
+/// `qed rules`: the catalogue of rules (`model/self/diagnostics.tuml`), as
+/// text, JSON or Markdown; `--docs FILE [--check]` rewrites (or checks) the
+/// tables of a document between `<!-- qed rules LIST -->` markers.
+fn rules(args: &[&str]) -> Result<()> {
+    let (mut format, mut docs, mut check) = ("text", None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--format" => format = it.next().ok_or("--format needs a value")?,
+            "--docs" => docs = Some(*it.next().ok_or("--docs needs a file")?),
+            "--check" => check = true,
+            other => return Err(format!("unexpected argument {other:?}").into()),
+        }
+    }
+    use qed_model::rules;
+    if let Some(file) = docs {
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let updated = rules::update_docs(&text).map_err(|e| format!("{file}: {e}"))?;
+        if check {
+            if updated != text {
+                return Err(format!(
+                    "{file}: the tables of rules differ from model/self/diagnostics.tuml; run `qed rules --docs {file}`"
+                )
+                .into());
+            }
+        } else if updated != text {
+            std::fs::write(file, updated).map_err(|e| format!("{file}: {e}"))?;
+            eprintln!("qed: rewrote the tables of rules in {file}");
+        }
+        return Ok(());
+    }
+    let all = rules::all();
+    match format {
+        "text" => {
+            for e in &all {
+                let kind = if e.warning { "warning" } else { "error" };
+                println!(
+                    "{:<18} {kind:<7} {}: {}",
+                    e.code, e.element, e.specification
+                );
+            }
+        }
+        "json" => {
+            let rows: Vec<_> = all
+                .iter()
+                .map(|e| {
+                    serde_json::json!({
+                        "list": e.list, "rule": e.code, "element": e.element,
+                        "severity": if e.warning { "Warning" } else { "Error" },
+                        "specification": e.specification,
+                    })
+                })
+                .collect();
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        "markdown" => {
+            let mut lists: Vec<&str> = all.iter().map(|e| e.list).collect();
+            lists.dedup();
+            for list in lists {
+                println!("### {list}\n\n{}", rules::markdown(list));
+            }
+        }
+        other => {
+            return Err(format!("unknown format {other:?}: use text, json or markdown").into());
         }
     }
     Ok(())

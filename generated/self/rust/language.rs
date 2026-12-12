@@ -22,12 +22,71 @@ pub enum Role {
     Value,
 }
 
+impl Role {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 4] = [
+        Self::Opener,
+        Self::Connector,
+        Self::TypeWord,
+        Self::Value,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Opener => "Opener",
+            Self::Connector => "Connector",
+            Self::TypeWord => "TypeWord",
+            Self::Value => "Value",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Opener => "",
+            Self::Connector => "",
+            Self::TypeWord => "",
+            Self::Value => "",
+        }
+    }
+}
+
 /// The kind of text a word is used in: models, patches, or target models.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Grammar {
     ModelText,
     PatchText,
     TargetText,
+}
+
+impl Grammar {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::ModelText,
+        Self::PatchText,
+        Self::TargetText,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::ModelText => "ModelText",
+            Self::PatchText => "PatchText",
+            Self::TargetText => "TargetText",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::ModelText => "",
+            Self::PatchText => "",
+            Self::TargetText => "",
+        }
+    }
 }
 
 /// The language: its words, and how editors recognise its files.

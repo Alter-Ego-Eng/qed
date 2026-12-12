@@ -45,9 +45,15 @@ pub mod trace;
 #[path = "../../../generated/self/rust/transformation.rs"]
 pub mod transformation;
 
+/// The catalogue of qed's rules, generated from
+/// `model/self/diagnostics.tuml`; read through [`rules`].
+#[path = "../../../generated/self/rust/diagnostics.rs"]
+pub mod diagnostics;
+
 pub mod canonical;
 pub mod expr;
 pub mod grammar;
+pub mod rules;
 pub mod tuml;
 
 /// Version of the IR exchange format, stored in `Model::ir_version`.

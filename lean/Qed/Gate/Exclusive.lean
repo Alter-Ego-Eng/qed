@@ -15,6 +15,7 @@ other for reasons it does not see. It is a warning (`SM.Exclusive`), outside
 import Qed.Gate.Ranges
 
 namespace Qed.Exclusive
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Ranges
 
 /-- The parts of a condition joined by `and`. -/
@@ -305,7 +306,7 @@ def parts : Option Expr → Nat
 more likely to be missing one), `u` if they have as many. -/
 def warning (t u : Transition) : Diagnostic :=
   let (w, other) := if parts t.guard < parts u.guard then (t, u) else (u, t)
-  { element := w.id, rule := "SM.Exclusive", severity := .Warning,
+  { element := w.id, rule := Rule.code ModelRule.SMExclusive, severity := .Warning,
     message := s!"{sentence w} and {sentence other} may both be able to happen: no part of one condition is shown to exclude a part of the other",
     hint := some "add to one condition the opposite of a part of the other (\"the remaining is greater than 100\" against \"the remaining is at most 100\"), or compare the same value with two different values of an enumeration" }
 

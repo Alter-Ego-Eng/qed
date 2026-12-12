@@ -33,6 +33,7 @@ import Qed.Gate.Lists
 import Qed.Gate.Bridges
 
 namespace Qed.Library
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions Qed.Ranges Qed.Lists Qed.Bridges
 
 /-! ## Semantics -/
@@ -138,7 +139,7 @@ def opWhat (o : Operation) : String := words o.name
 
 def paramOk (q : Operation × Parameter) : Option Diagnostic :=
   if q.2.capacity = none then none
-  else some (err q.1.id "L.Body"
+  else some (err q.1.id ModelRule.LBody
     s!"the parameter {words q.2.name} of {opWhat q.1} is a list: a body works on single values"
     "make it a bridge (a contract without a body), bound to a library")
 
@@ -149,10 +150,10 @@ def conditionOk (s : CaseSite) : Option Diagnostic :=
     match infer s.ctx g with
     | some t =>
       if t = boolT then none
-      else some (err s.op.id "L.Body"
+      else some (err s.op.id ModelRule.LBody
         s!"a condition of {opWhat s.op} is not a condition: {describe s.ctx g boolT}"
         "write a condition, such as \"the value is less than 0\"")
-    | none => some (err s.op.id "L.Body"
+    | none => some (err s.op.id ModelRule.LBody
         s!"a condition of {opWhat s.op} is ill-typed: {why s.ctx g}"
         "a body sees only the operation's parameters")
 
@@ -163,28 +164,28 @@ def resultTypeOk (s : CaseSite) : Option Diagnostic :=
     match infer s.ctx e with
     | some σ =>
       if Assignable s.op.result.type σ then none
-      else some (err s.op.id "L.Body"
+      else some (err s.op.id ModelRule.LBody
         s!"a case of {opWhat s.op} gives a value of the wrong type: {describe s.ctx e s.op.result.type}"
         s!"give a value of type {typeName s.op.result.type}")
-    | none => some (err s.op.id "L.Body"
+    | none => some (err s.op.id ModelRule.LBody
         s!"a case of {opWhat s.op} is ill-typed: {why s.ctx e}"
         "a body sees only the operation's parameters")
 
 def refusalOk (s : CaseSite) : Option Diagnostic :=
   if s.case.result = none → s.op.refuses = true then none
-  else some (err s.op.id "L.Body"
+  else some (err s.op.id ModelRule.LBody
     s!"{opWhat s.op} refuses in a case, but its contract never refuses"
     "add \"or refuses\" to the contract, or give a value")
 
 def lastOk (o : Operation) : Option Diagnostic :=
   if OptAll (fun c => c.condition = none) o.cases.toList.getLast? then none
-  else some (err o.id "L.Cover"
+  else some (err o.id ModelRule.LCover
     s!"the last case of {opWhat o} has a condition: when no condition holds, the operation gives nothing"
     "end with a case \"otherwise\"")
 
 def earlyOk (o : Operation) : Option Diagnostic :=
   if ∀ c ∈ o.cases.toList.dropLast, c.condition.isSome then none
-  else some (err o.id "L.Cover"
+  else some (err o.id ModelRule.LCover
     s!"a case of {opWhat o} before the last says \"otherwise\": the cases after it are never reached"
     "move the \"otherwise\" case to the end")
 
@@ -199,12 +200,12 @@ def intMeetsOk (s : CaseSite) : Option Diagnostic :=
   match s.op.result.range, s.case.result with
   | some r, some e =>
     match bound (refineOpt s.bounds s.case.condition) e with
-    | none => some (err s.op.id "L.Meets"
+    | none => some (err s.op.id ModelRule.LMeets
         s!"cannot show that {caseWhat s} gives a value {rangeText r}: it uses a number without a range"
         "give a range to every parameter the value uses")
     | some i =>
       if i.within (ofRange r) then none
-      else some (err s.op.id "L.Meets"
+      else some (err s.op.id ModelRule.LMeets
         s!"{caseWhat s} may give anything from {num i.lo} to {num i.hi}, but the contract promises {rangeText r}"
         "add a case for the values outside, before it, or widen the contract's range")
   | _, _ => none
@@ -215,10 +216,10 @@ def textMeetsOk (s : CaseSite) : Option Diagnostic :=
     match lengthBound (refineOpt s.bounds s.case.condition) e with
     | some i =>
       if i.hi ≤ n then none
-      else some (err s.op.id "L.Meets"
+      else some (err s.op.id ModelRule.LMeets
         s!"{caseWhat s} may give {num i.hi} characters, but the contract promises at most {num n}"
         "give a shorter text, or widen the contract's length")
-    | none => some (err s.op.id "L.Meets"
+    | none => some (err s.op.id ModelRule.LMeets
         s!"cannot show that {caseWhat s} gives at most {num n} characters"
         "give a text literal, or a text parameter with a stated length")
   | _, _ => none

@@ -7,6 +7,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.Structure
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
 /-! ## Specifications -/
@@ -40,30 +41,30 @@ def Spec (m : Model) : Prop :=
 
 def uniqueId (m : Model) (x : Id) : Option Diagnostic :=
   require ((allIds m).count x = 1)
-    (err x "S.UniqueId" s!"the id {x} is used by more than one element"
+    (err x ModelRule.SUniqueId s!"the id {x} is used by more than one element"
       "rename one of the elements")
 
 def superclassResolves (m : Model) (c : Class) : Option Diagnostic :=
   require (∀ s, c.superclass = some s → s ∈ classIds m)
-    (err c.id "S.Superclass" s!"{c.name} is a kind of {c.superclass.getD "?"}, which is not a class"
+    (err c.id ModelRule.SSuperclass s!"{c.name} is a kind of {c.superclass.getD "?"}, which is not a class"
       "declare that class, or fix the name after \"is a kind of\"")
 
 def attributeOk (m : Model) (a : Attribute) : Option Diagnostic :=
-  match require (TypeRefResolves m a.type) (err a.id "S.TypeResolves"
+  match require (TypeRefResolves m a.type) (err a.id ModelRule.STypeResolves
       s!"the type of {words a.name} is not a declared enumeration or class"
       "declare the type, or use text, integer, decimal, boolean or identifier") with
   | some d => some d
-  | none => require (MultiplicityOk a.multiplicity) (err a.id "S.Multiplicity"
+  | none => require (MultiplicityOk a.multiplicity) (err a.id ModelRule.SMultiplicity
       s!"{words a.name} has an invalid multiplicity" "use exactly one, optional, list of, or one or more")
 
 def associationEnds (x : Association) : Option Diagnostic :=
   require (2 ≤ x.ends.size)
-    (err x.id "S.AssociationEnds" s!"association {x.name} has fewer than two ends"
+    (err x.id ModelRule.SAssociationEnds s!"association {x.name} has fewer than two ends"
       "give the association at least two ends")
 
 def endOk (m : Model) (e : AssociationEnd) : Option Diagnostic :=
   require (e.participant ∈ classIds m ∧ MultiplicityOk e.multiplicity)
-    (err e.id "S.AssociationEnd" s!"end {e.id} refers to {e.participant}, which is not a class, or has an invalid multiplicity"
+    (err e.id ModelRule.SAssociationEnd s!"end {e.id} refers to {e.participant}, which is not a class, or has an invalid multiplicity"
       "use a declared class and a valid multiplicity")
 
 def check (m : Model) : List Diagnostic :=

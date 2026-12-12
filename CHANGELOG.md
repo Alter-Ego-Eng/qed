@@ -7,13 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Self-hosting: the catalogue of rules, `model/self/diagnostics.tuml` (91
+  rules, one enumeration per gate). The Lean gates name rules through it, so
+  a misspelled rule no longer compiles; `qed rules` prints it and rewrites the
+  tables of `docs/reference/diagnostics.md` (`--docs FILE [--check]`, in CI);
+  Rust code matches catalogue values (`ModelRule::from_code`). The `self`
+  cartridge generates, for every enumeration, its values, names and
+  descriptions in Rust and Lean. The requirement rules are now `RQ.Name`,
+  `RQ.Unique`, `RQ.Element`, `RQ.Order` and `RQ.Unmet` (the target gate
+  already had `T.Unique`).
 - Requirements as model elements (roadmap step 26, [Requirements and
   traceability](docs/guide/requirements.md)): `Requirement "SRS-1 …" for a
   Pump, refining "SYS-1 …":` with its words as description and the elements
   that meet it; patches add, replace (`Replace:`) and remove (`Remove
   requirement "…".`) them, and a patch that removes an element a requirement
-  names is refused. Lean gate rules `T.Element`, `T.Order`, `T.Unique`,
-  `T.Name` (proved sound) and the warning `T.Unmet`. The documentation page
+  names is refused. Lean gate rules `RQ.Element`, `RQ.Order`, `RQ.Unique`,
+  `RQ.Name` (proved sound) and the warning `RQ.Unmet`. The documentation page
   has a section per requirement and a traceability table; the review page
   lists the requirements to check again; `qed trace` names the requirements
   a line of generated code meets; `qed conform` reports, per requirement,

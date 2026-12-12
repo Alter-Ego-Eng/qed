@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input};
-use qed_model::ir::{AttrKind, Attribute, Class, Model, PrimType, TypeRef};
+use qed_model::ir::{AttrKind, Attribute, Class, Enum, Model, PrimType, TypeRef};
 
 pub struct SelfCartridge;
 
@@ -142,6 +142,7 @@ impl<'m> Meta<'m> {
                 s.push_str(&format!("    {},\n", l.name));
             }
             s.push_str("}\n");
+            s.push_str(&rust_catalogue(e));
         }
         for c in &self.model.classes {
             if self.is_variant(c) {
@@ -334,6 +335,7 @@ impl<'m> Meta<'m> {
                 ));
             }
             s.push_str(&format!("    | _ => .error \"expected a {}\"\n", e.name));
+            s.push_str(&lean_catalogue(e));
         }
         for c in self.lean_order()? {
             s.push('\n');
@@ -532,6 +534,92 @@ fn lean_dec(a: &Attribute, rec: Option<&str>) -> String {
         (0, Some(1)) => format!("(Json.toOption {f})"),
         _ => f,
     }
+}
+
+/// Every value of an enumeration, its name and its description, so that a
+/// model listing things (the rules of `model/self/diagnostics.tuml`) is
+/// read as data: `ALL`, `name`, `description`.
+fn rust_catalogue(e: &Enum) -> String {
+    // One value per line, whatever rustfmt would choose for the width.
+    let mut s = format!(
+        "\nimpl {} {{\n    /// Every value, in the order of the model.\n    #[rustfmt::skip]\n    pub const ALL: [Self; {}] = [\n",
+        e.name,
+        e.literals.len()
+    );
+    for l in &e.literals {
+        s.push_str(&format!("        Self::{},\n", l.name));
+    }
+    s.push_str("    ];\n");
+    s.push_str("\n    /// The value's name in the model.\n    pub fn name(&self) -> &'static str {\n        match self {\n");
+    for l in &e.literals {
+        s.push_str(&format!(
+            "            Self::{} => \"{}\",\n",
+            l.name, l.name
+        ));
+    }
+    s.push_str("        }\n    }\n\n    /// The value's description in the model (empty if it has none).\n    pub fn description(&self) -> &'static str {\n        match self {\n");
+    for l in &e.literals {
+        let text = format!("{:?}", l.description.as_deref().unwrap_or(""));
+        let arm = format!("            Self::{} => {text},", l.name);
+        // rustfmt (style 2024) puts an arm longer than 100 columns in a block.
+        if arm.chars().count() > 100 {
+            s.push_str(&format!(
+                "            Self::{} => {{\n                {text}\n            }}\n",
+                l.name
+            ));
+        } else {
+            s.push_str(&arm);
+            s.push('\n');
+        }
+    }
+    s.push_str("        }\n    }\n}\n");
+    s
+}
+
+/// The Lean counterpart of [`rust_catalogue`]: `all`, `name`, `description`.
+fn lean_catalogue(e: &Enum) -> String {
+    let n = &e.name;
+    let mut s = format!(
+        "\n/-- Every value, in the order of the model. -/\ndef {n}.all : _root_.List {n} :=\n  ["
+    );
+    let values: Vec<String> = e
+        .literals
+        .iter()
+        .map(|l| format!(".{}", lean_ident(&l.name)))
+        .collect();
+    s.push_str(&values.join(", "));
+    s.push_str(&format!(
+        "]\n\n/-- The value's name in the model. -/\ndef {n}.name : {n} → _root_.String\n"
+    ));
+    for l in &e.literals {
+        s.push_str(&format!("  | .{} => \"{}\"\n", lean_ident(&l.name), l.name));
+    }
+    s.push_str(&format!(
+        "\n/-- The value's description in the model (empty if it has none). -/\ndef {n}.description : {n} → _root_.String\n"
+    ));
+    for l in &e.literals {
+        s.push_str(&format!(
+            "  | .{} => {}\n",
+            lean_ident(&l.name),
+            lean_string(l.description.as_deref().unwrap_or(""))
+        ));
+    }
+    s
+}
+
+/// A Lean string literal.
+fn lean_string(t: &str) -> String {
+    let mut s = String::from("\"");
+    for c in t.chars() {
+        match c {
+            '\\' => s.push_str("\\\\"),
+            '"' => s.push_str("\\\""),
+            '\n' => s.push_str("\\n"),
+            c => s.push(c),
+        }
+    }
+    s.push('"');
+    s
 }
 
 fn rust_doc(text: &Option<String>, indent: &str) -> String {

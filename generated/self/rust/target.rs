@@ -17,6 +17,34 @@ pub enum Storage {
     Unbounded,
 }
 
+impl Storage {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::FirstType,
+        Self::ExactWidth,
+        Self::Unbounded,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::FirstType => "FirstType",
+            Self::ExactWidth => "ExactWidth",
+            Self::Unbounded => "Unbounded",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::FirstType => "",
+            Self::ExactWidth => "",
+            Self::Unbounded => "",
+        }
+    }
+}
+
 /// A construct of a model that a fixed-size target may be unable to store.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Construct {
@@ -35,6 +63,64 @@ pub enum Construct {
     Bridge,
 }
 
+impl Construct {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 13] = [
+        Self::UnrangedInteger,
+        Self::WideRange,
+        Self::MissingInitialValue,
+        Self::Decimal,
+        Self::Text,
+        Self::Identifier,
+        Self::Reference,
+        Self::OptionalValue,
+        Self::SeveralValues,
+        Self::Association,
+        Self::Hierarchy,
+        Self::UnboundedList,
+        Self::Bridge,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::UnrangedInteger => "UnrangedInteger",
+            Self::WideRange => "WideRange",
+            Self::MissingInitialValue => "MissingInitialValue",
+            Self::Decimal => "Decimal",
+            Self::Text => "Text",
+            Self::Identifier => "Identifier",
+            Self::Reference => "Reference",
+            Self::OptionalValue => "OptionalValue",
+            Self::SeveralValues => "SeveralValues",
+            Self::Association => "Association",
+            Self::Hierarchy => "Hierarchy",
+            Self::UnboundedList => "UnboundedList",
+            Self::Bridge => "Bridge",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::UnrangedInteger => "",
+            Self::WideRange => "",
+            Self::MissingInitialValue => "",
+            Self::Decimal => "",
+            Self::Text => "",
+            Self::Identifier => "",
+            Self::Reference => "",
+            Self::OptionalValue => "",
+            Self::SeveralValues => "",
+            Self::Association => "",
+            Self::Hierarchy => "",
+            Self::UnboundedList => "",
+            Self::Bridge => "",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Outcome {
     Ok,
@@ -45,6 +131,43 @@ pub enum Outcome {
     RuleBroken,
 }
 
+impl Outcome {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 6] = [
+        Self::Ok,
+        Self::InvalidArgument,
+        Self::OutOfRange,
+        Self::NotAllowed,
+        Self::Refused,
+        Self::RuleBroken,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Ok => "Ok",
+            Self::InvalidArgument => "InvalidArgument",
+            Self::OutOfRange => "OutOfRange",
+            Self::NotAllowed => "NotAllowed",
+            Self::Refused => "Refused",
+            Self::RuleBroken => "RuleBroken",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Ok => "",
+            Self::InvalidArgument => "",
+            Self::OutOfRange => "",
+            Self::NotAllowed => "",
+            Self::Refused => "",
+            Self::RuleBroken => "",
+        }
+    }
+}
+
 /// A rewrite between procedures that emulates what the target language
 /// lacks (step 21d).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -53,11 +176,61 @@ pub enum Rewrite {
     QuantifiersAsLoops,
 }
 
+impl Rewrite {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::UnrolledLists,
+        Self::QuantifiersAsLoops,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::UnrolledLists => "UnrolledLists",
+            Self::QuantifiersAsLoops => "QuantifiersAsLoops",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::UnrolledLists => "",
+            Self::QuantifiersAsLoops => "",
+        }
+    }
+}
+
 /// Whether the language checks the types of values before the program runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Typing {
     Static,
     Dynamic,
+}
+
+impl Typing {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Static,
+        Self::Dynamic,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Static => "Static",
+            Self::Dynamic => "Dynamic",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Static => "",
+            Self::Dynamic => "",
+        }
+    }
 }
 
 /// How the language says that a value is absent: never, by a null pointer,
@@ -70,6 +243,37 @@ pub enum Absence {
     NullEverywhere,
 }
 
+impl Absence {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 4] = [
+        Self::NoAbsence,
+        Self::NullPointers,
+        Self::OptionalTypes,
+        Self::NullEverywhere,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::NoAbsence => "NoAbsence",
+            Self::NullPointers => "NullPointers",
+            Self::OptionalTypes => "OptionalTypes",
+            Self::NullEverywhere => "NullEverywhere",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::NoAbsence => "",
+            Self::NullPointers => "",
+            Self::OptionalTypes => "",
+            Self::NullEverywhere => "",
+        }
+    }
+}
+
 /// What happens when a calculation leaves the range of its integer type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Overflow {
@@ -78,6 +282,40 @@ pub enum Overflow {
     Traps,
     Saturates,
     Impossible,
+}
+
+impl Overflow {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 5] = [
+        Self::Wraps,
+        Self::Undefined,
+        Self::Traps,
+        Self::Saturates,
+        Self::Impossible,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Wraps => "Wraps",
+            Self::Undefined => "Undefined",
+            Self::Traps => "Traps",
+            Self::Saturates => "Saturates",
+            Self::Impossible => "Impossible",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Wraps => "",
+            Self::Undefined => "",
+            Self::Traps => "",
+            Self::Saturates => "",
+            Self::Impossible => "",
+        }
+    }
 }
 
 /// How the language reports that an operation failed.
@@ -89,6 +327,37 @@ pub enum ErrorStyle {
     Panics,
 }
 
+impl ErrorStyle {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 4] = [
+        Self::StatusCodes,
+        Self::ResultTypes,
+        Self::Exceptions,
+        Self::Panics,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::StatusCodes => "StatusCodes",
+            Self::ResultTypes => "ResultTypes",
+            Self::Exceptions => "Exceptions",
+            Self::Panics => "Panics",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::StatusCodes => "",
+            Self::ResultTypes => "",
+            Self::Exceptions => "",
+            Self::Panics => "",
+        }
+    }
+}
+
 /// A construct of a language with a known meaning in model terms (step
 /// 20c): generators write it for that meaning, lifters read it as that
 /// meaning.
@@ -98,6 +367,37 @@ pub enum Idiom {
     NamedConstants,
     IteratorQuantifiers,
     IteratorSums,
+}
+
+impl Idiom {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 4] = [
+        Self::CompoundAssignments,
+        Self::NamedConstants,
+        Self::IteratorQuantifiers,
+        Self::IteratorSums,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::CompoundAssignments => "CompoundAssignments",
+            Self::NamedConstants => "NamedConstants",
+            Self::IteratorQuantifiers => "IteratorQuantifiers",
+            Self::IteratorSums => "IteratorSums",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::CompoundAssignments => "",
+            Self::NamedConstants => "",
+            Self::IteratorQuantifiers => "",
+            Self::IteratorSums => "",
+        }
+    }
 }
 
 /// The conventions of one target language.

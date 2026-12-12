@@ -40,6 +40,26 @@ instance : FromJson SqlType where
     | .str "Boolean" => .ok .Boolean
     | _ => .error "expected a SqlType"
 
+/-- Every value, in the order of the model. -/
+def SqlType.all : _root_.List SqlType :=
+  [.Uuid, .Text, .BigInt, .Numeric, .Boolean]
+
+/-- The value's name in the model. -/
+def SqlType.name : SqlType → _root_.String
+  | .Uuid => "Uuid"
+  | .Text => "Text"
+  | .BigInt => "BigInt"
+  | .Numeric => "Numeric"
+  | .Boolean => "Boolean"
+
+/-- The value's description in the model (empty if it has none). -/
+def SqlType.description : SqlType → _root_.String
+  | .Uuid => ""
+  | .Text => ""
+  | .BigInt => ""
+  | .Numeric => "Exact decimal, without a fixed precision."
+  | .Boolean => ""
+
 inductive DatabaseEngine where
   | Postgres
   deriving Repr, BEq, DecidableEq, Inhabited
@@ -52,6 +72,18 @@ instance : FromJson DatabaseEngine where
   fromJson?
     | .str "Postgres" => .ok .Postgres
     | _ => .error "expected a DatabaseEngine"
+
+/-- Every value, in the order of the model. -/
+def DatabaseEngine.all : _root_.List DatabaseEngine :=
+  [.Postgres]
+
+/-- The value's name in the model. -/
+def DatabaseEngine.name : DatabaseEngine → _root_.String
+  | .Postgres => "Postgres"
+
+/-- The value's description in the model (empty if it has none). -/
+def DatabaseEngine.description : DatabaseEngine → _root_.String
+  | .Postgres => ""
 
 /-- What an API operation does. -/
 inductive OperationKind where
@@ -92,6 +124,32 @@ instance : FromJson OperationKind where
     | .str "Query" => .ok .Query
     | _ => .error "expected a OperationKind"
 
+/-- Every value, in the order of the model. -/
+def OperationKind.all : _root_.List OperationKind :=
+  [.Health, .List, .Create, .Read, .Update, .Delete, .Event, .Query]
+
+/-- The value's name in the model. -/
+def OperationKind.name : OperationKind → _root_.String
+  | .Health => "Health"
+  | .List => "List"
+  | .Create => "Create"
+  | .Read => "Read"
+  | .Update => "Update"
+  | .Delete => "Delete"
+  | .Event => "Event"
+  | .Query => "Query"
+
+/-- The value's description in the model (empty if it has none). -/
+def OperationKind.description : OperationKind → _root_.String
+  | .Health => "Liveness: the only operation that needs no authentication."
+  | .List => ""
+  | .Create => ""
+  | .Read => ""
+  | .Update => ""
+  | .Delete => ""
+  | .Event => "Fires an event of the resource's state machine."
+  | .Query => "Answers a query of the model (its source): the stored objects that\nmeet its condition, or the elements of a list of one object."
+
 inductive HttpMethod where
   | Get
   | Post
@@ -114,6 +172,24 @@ instance : FromJson HttpMethod where
     | .str "Delete" => .ok .Delete
     | _ => .error "expected a HttpMethod"
 
+/-- Every value, in the order of the model. -/
+def HttpMethod.all : _root_.List HttpMethod :=
+  [.Get, .Post, .Patch, .Delete]
+
+/-- The value's name in the model. -/
+def HttpMethod.name : HttpMethod → _root_.String
+  | .Get => "Get"
+  | .Post => "Post"
+  | .Patch => "Patch"
+  | .Delete => "Delete"
+
+/-- The value's description in the model (empty if it has none). -/
+def HttpMethod.description : HttpMethod → _root_.String
+  | .Get => ""
+  | .Post => ""
+  | .Patch => ""
+  | .Delete => ""
+
 inductive AuthKind where
   /-- A bearer token from a secret; for a developer machine. -/
   | StaticToken
@@ -132,6 +208,20 @@ instance : FromJson AuthKind where
     | .str "Oidc" => .ok .Oidc
     | _ => .error "expected a AuthKind"
 
+/-- Every value, in the order of the model. -/
+def AuthKind.all : _root_.List AuthKind :=
+  [.StaticToken, .Oidc]
+
+/-- The value's name in the model. -/
+def AuthKind.name : AuthKind → _root_.String
+  | .StaticToken => "StaticToken"
+  | .Oidc => "Oidc"
+
+/-- The value's description in the model (empty if it has none). -/
+def AuthKind.description : AuthKind → _root_.String
+  | .StaticToken => "A bearer token from a secret; for a developer machine."
+  | .Oidc => "OpenID Connect bearer tokens, checked against the issuer."
+
 inductive NetworkPolicy where
   | Open
   /-- Only declared connections between components are allowed. -/
@@ -148,6 +238,20 @@ instance : FromJson NetworkPolicy where
     | .str "Open" => .ok .Open
     | .str "DefaultDeny" => .ok .DefaultDeny
     | _ => .error "expected a NetworkPolicy"
+
+/-- Every value, in the order of the model. -/
+def NetworkPolicy.all : _root_.List NetworkPolicy :=
+  [.Open, .DefaultDeny]
+
+/-- The value's name in the model. -/
+def NetworkPolicy.name : NetworkPolicy → _root_.String
+  | .Open => "Open"
+  | .DefaultDeny => "DefaultDeny"
+
+/-- The value's description in the model (empty if it has none). -/
+def NetworkPolicy.description : NetworkPolicy → _root_.String
+  | .Open => ""
+  | .DefaultDeny => "Only declared connections between components are allowed."
 
 inductive SecretSource where
   /-- Created on the machine at first start; never committed. -/
@@ -167,6 +271,20 @@ instance : FromJson SecretSource where
     | .str "External" => .ok .External
     | _ => .error "expected a SecretSource"
 
+/-- Every value, in the order of the model. -/
+def SecretSource.all : _root_.List SecretSource :=
+  [.Generated, .External]
+
+/-- The value's name in the model. -/
+def SecretSource.name : SecretSource → _root_.String
+  | .Generated => "Generated"
+  | .External => "External"
+
+/-- The value's description in the model (empty if it has none). -/
+def SecretSource.description : SecretSource → _root_.String
+  | .Generated => "Created on the machine at first start; never committed."
+  | .External => "Provided by the operator, for example from a secret manager."
+
 inductive Exporter where
   | Otlp
   | Off
@@ -183,6 +301,20 @@ instance : FromJson Exporter where
     | .str "Off" => .ok .Off
     | _ => .error "expected a Exporter"
 
+/-- Every value, in the order of the model. -/
+def Exporter.all : _root_.List Exporter :=
+  [.Otlp, .Off]
+
+/-- The value's name in the model. -/
+def Exporter.name : Exporter → _root_.String
+  | .Otlp => "Otlp"
+  | .Off => "Off"
+
+/-- The value's description in the model (empty if it has none). -/
+def Exporter.description : Exporter → _root_.String
+  | .Otlp => ""
+  | .Off => ""
+
 inductive LogFormat where
   | JsonStdout
   deriving Repr, BEq, DecidableEq, Inhabited
@@ -195,6 +327,18 @@ instance : FromJson LogFormat where
   fromJson?
     | .str "JsonStdout" => .ok .JsonStdout
     | _ => .error "expected a LogFormat"
+
+/-- Every value, in the order of the model. -/
+def LogFormat.all : _root_.List LogFormat :=
+  [.JsonStdout]
+
+/-- The value's name in the model. -/
+def LogFormat.name : LogFormat → _root_.String
+  | .JsonStdout => "JsonStdout"
+
+/-- The value's description in the model (empty if it has none). -/
+def LogFormat.description : LogFormat → _root_.String
+  | .JsonStdout => ""
 
 inductive DeployTarget where
   | Compose
@@ -211,6 +355,20 @@ instance : FromJson DeployTarget where
     | .str "Compose" => .ok .Compose
     | .str "Kubernetes" => .ok .Kubernetes
     | _ => .error "expected a DeployTarget"
+
+/-- Every value, in the order of the model. -/
+def DeployTarget.all : _root_.List DeployTarget :=
+  [.Compose, .Kubernetes]
+
+/-- The value's name in the model. -/
+def DeployTarget.name : DeployTarget → _root_.String
+  | .Compose => "Compose"
+  | .Kubernetes => "Kubernetes"
+
+/-- The value's description in the model (empty if it has none). -/
+def DeployTarget.description : DeployTarget → _root_.String
+  | .Compose => ""
+  | .Kubernetes => ""
 
 inductive ComponentKind where
   | Service
@@ -230,6 +388,22 @@ instance : FromJson ComponentKind where
     | .str "Database" => .ok .Database
     | .str "Collector" => .ok .Collector
     | _ => .error "expected a ComponentKind"
+
+/-- Every value, in the order of the model. -/
+def ComponentKind.all : _root_.List ComponentKind :=
+  [.Service, .Database, .Collector]
+
+/-- The value's name in the model. -/
+def ComponentKind.name : ComponentKind → _root_.String
+  | .Service => "Service"
+  | .Database => "Database"
+  | .Collector => "Collector"
+
+/-- The value's description in the model (empty if it has none). -/
+def ComponentKind.description : ComponentKind → _root_.String
+  | .Service => ""
+  | .Database => ""
+  | .Collector => ""
 
 structure Column where
   id : Id

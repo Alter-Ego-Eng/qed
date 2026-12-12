@@ -33,6 +33,7 @@ import Qed.Gate.Ranges
 import Qed.Gate.Lists
 
 namespace Qed.Bridges
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions Qed.Ranges Qed.Lists
 
 /-! ## Optional values in specifications -/
@@ -216,21 +217,21 @@ def boundedOk (q : Operation × Parameter) : Option Diagnostic :=
       else
         (s!"{what} has an empty range, or a range or length on the wrong type",
           "give ranges to integers (MIN at most MAX) and lengths to texts")
-    some (err q.1.id "B.Contract" s!"{msg}: a contract states the bounds of what it takes and gives" hint)
+    some (err q.1.id ModelRule.BContract s!"{msg}: a contract states the bounds of what it takes and gives" hint)
 
 def resultOneOk (o : Operation) : Option Diagnostic :=
   if o.result.capacity = none then none
-  else some (err o.id "B.Contract" s!"the result of {words o.name} is a list"
+  else some (err o.id ModelRule.BContract s!"the result of {words o.name} is a list"
     "an operation gives one value")
 
 def eventParamOk (q : Transition × Parameter) : Option Diagnostic :=
   if q.2.capacity = none then none
-  else some (err q.1.id "B.Contract" s!"the parameter {words q.2.name} of an event is a list"
+  else some (err q.1.id ModelRule.BContract s!"the parameter {words q.2.name} of an event is a list"
     "events take single values; pass lists to operations")
 
 def opFoundOk (m : Model) (q : Class × Transition × Call) : Option Diagnostic :=
   if (opOf m q.2.2.operation).isSome then none
-  else some (err q.2.1.id "B.Call" s!"there is no operation {words q.2.2.operation}"
+  else some (err q.2.1.id ModelRule.BCall s!"there is no operation {words q.2.2.operation}"
     "declare it with \"Operation NAME with ... gives ...\"")
 
 def targetOk (s : CallSite) : Option Diagnostic :=
@@ -238,28 +239,28 @@ def targetOk (s : CallSite) : Option Diagnostic :=
   else
     let what := s!"the {words (lastSegment s.call.target)}"
     if (setTargets s.trans).count s.call.target = 1 then
-      some (err s.trans.id "B.Call"
+      some (err s.trans.id ModelRule.BCall
         s!"{what} cannot hold the result of {words s.op.name} ({typeName s.op.result.type})"
         "set an attribute of the result's type")
     else
-      some (err s.trans.id "B.Call" s!"{what} is set more than once by this transition"
+      some (err s.trans.id ModelRule.BCall s!"{what} is set more than once by this transition"
         "set each attribute once")
 
 def values (n : Nat) : String := if n = 1 then "1 value" else s!"{n} values"
 
 def arityOk (s : CallSite) : Option Diagnostic :=
   if s.call.args.size = s.op.params.size then none
-  else some (err s.trans.id "B.Call"
+  else some (err s.trans.id ModelRule.BCall
     s!"{words s.op.name} takes {values s.op.params.size}, but the call passes {s.call.args.size}"
     "pass one value per parameter, in order: \"with (A, B)\"")
 
 def refusalOk (s : CallSite) : Option Diagnostic :=
   if s.call.refuse = s.op.refuses then none
   else if s.op.refuses then
-    some (err s.trans.id "B.Refusal" s!"{words s.op.name} may refuse, and the call does not say what then"
+    some (err s.trans.id ModelRule.BRefusal s!"{words s.op.name} may refuse, and the call does not say what then"
       "end the call with \"or refuse\": the event is then refused")
   else
-    some (err s.trans.id "B.Refusal" s!"{words s.op.name} never refuses"
+    some (err s.trans.id ModelRule.BRefusal s!"{words s.op.name} never refuses"
       "remove \"or refuse\"")
 
 def postOk (s : CallSite) : Option Diagnostic :=
@@ -274,7 +275,7 @@ def postOk (s : CallSite) : Option Diagnostic :=
       | some r, _ => s!"holds values {rangeText r}"
       | none, some n => s!"holds at most {num n} characters"
       | none, none => "has no bounds"
-    some (err s.trans.id "B.Post"
+    some (err s.trans.id ModelRule.BPost
       s!"{words s.op.name} may give {gives}, but {what} {holds}"
       s!"widen the range or length of {what}, or narrow the result of {words s.op.name}")
 
@@ -286,22 +287,22 @@ def argTypeOk (a : ArgSite) : Option Diagnostic :=
   | some _ => none
   | none =>
     match infer a.site.ctx a.arg with
-    | none => some (err a.site.trans.id "B.Call" s!"{argWhat a} is ill-typed: {why a.site.ctx a.arg}"
+    | none => some (err a.site.trans.id ModelRule.BCall s!"{argWhat a} is ill-typed: {why a.site.ctx a.arg}"
         "fix the value expression")
     | some σ =>
       if Assignable a.param.type σ then none
-      else some (err a.site.trans.id "B.Call"
+      else some (err a.site.trans.id ModelRule.BCall
         s!"{argWhat a} is a {typeName σ}, but {words a.param.name} is a {typeName a.param.type}"
         s!"pass a value of type {typeName a.param.type}")
 
 def argRangeCheck (a : ArgSite) (r : Range) : Option Diagnostic :=
   match bound (refineOpt (ctxBounds a.site.ctx) a.site.trans.guard) a.arg with
-  | none => some (err a.site.trans.id "B.Pre"
+  | none => some (err a.site.trans.id ModelRule.BPre
       s!"cannot show that {argWhat a} is within the parameter's range ({rangeText r}): the value uses a number without a range"
       "give a range to every integer attribute and parameter the value uses")
   | some i =>
     if i.within (ofRange r) then none
-    else some (err a.site.trans.id "B.Pre"
+    else some (err a.site.trans.id ModelRule.BPre
       s!"{argWhat a} may be anything from {num i.lo} to {num i.hi}, outside the parameter's range ({rangeText r})"
       "add a condition such as \"if the ... is less than ...\", or narrow a range")
 
@@ -314,10 +315,10 @@ def argLengthCheck (a : ArgSite) (n : Int) : Option Diagnostic :=
   match lengthBound (refineOpt (ctxBounds a.site.ctx) a.site.trans.guard) a.arg with
   | some i =>
     if i.hi ≤ n then none
-    else some (err a.site.trans.id "B.Pre"
+    else some (err a.site.trans.id ModelRule.BPre
       s!"{argWhat a} may have {num i.hi} characters, more than its {num n}"
       "pass a text with a stated length no longer than the parameter's")
-  | none => some (err a.site.trans.id "B.Pre"
+  | none => some (err a.site.trans.id ModelRule.BPre
       s!"cannot show that {argWhat a} fits its {num n} characters"
       "pass a text attribute or parameter with a stated length (\"text of at most N characters\")")
 
@@ -342,7 +343,7 @@ def argListOk (a : ArgSite) : Option Diagnostic :=
               | some r => s!" {rangeText r}" | none => ""}) does not fit: {want}"
           | none => s!"the {words (lastSegment x)} is not a list attribute: {want}"
         | _ => s!"{argWhat a} is not a list attribute: {want}"
-      some (err a.site.trans.id "B.Pre" msg
+      some (err a.site.trans.id ModelRule.BPre msg
         s!"pass \"the L\" for a list attribute declared as \"list of at most N {typeName a.param.type}\" that fits")
 
 def check (m : Model) : List Diagnostic :=

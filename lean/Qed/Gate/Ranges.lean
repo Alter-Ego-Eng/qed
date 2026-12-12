@@ -17,6 +17,7 @@ import Qed.Model
 import Qed.Gate.Expressions
 
 namespace Qed.Ranges
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions
 
 /-! ## Intervals -/
@@ -907,10 +908,10 @@ def rangeText (r : Range) : String := s!"from {num r.min} to {num r.max}"
 def wellFormedCheck (element what : String) (t : TypeRef) (r : Range) : Option Diagnostic :=
   if WellFormed t r then none
   else if t = intT then
-    some (err element "R.RangeEmpty" s!"the range of {what} ({rangeText r}) is empty"
+    some (err element ModelRule.RRangeEmpty s!"the range of {what} ({rangeText r}) is empty"
       "write the smaller bound first")
   else
-    some (err element "R.RangeType" s!"{what} has a range but is not an integer"
+    some (err element ModelRule.RRangeType s!"{what} has a range but is not an integer"
       "only integers have ranges: remove it, or make the type integer")
 
 def rangeOk (a : Attribute) : Option Diagnostic :=
@@ -926,25 +927,25 @@ def paramRangeOk (q : Transition × Parameter) : Option Diagnostic :=
 def initialCheck (m : Model) (a : Attribute) (e : Expr) : Option Diagnostic :=
   let what := s!"the {words a.name}"
   if ¬ IsLiteral e then
-    some (err a.id "R.InitialType" s!"the initial value of {what} is not a literal"
+    some (err a.id ModelRule.RInitialType s!"the initial value of {what} is not a literal"
       "write a number, text in quotes, true, false or an enumeration value")
   else if a.multiplicity.upper ≠ some 1 then
-    some (err a.id "R.InitialType" s!"{what} holds several values and cannot have an initial value"
+    some (err a.id ModelRule.RInitialType s!"{what} holds several values and cannot have an initial value"
       "remove \"initially ...\"")
   else
     match infer (literalCtx m) e with
-    | none => some (err a.id "R.InitialType" s!"the initial value of {what} is not a known value"
+    | none => some (err a.id ModelRule.RInitialType s!"the initial value of {what} is not a known value"
         "use a value of the attribute's type")
     | some σ =>
       if ¬ Assignable a.type σ then
-        some (err a.id "R.InitialType" s!"the initial value of {what} has type {typeName σ}, not {typeName a.type}"
+        some (err a.id ModelRule.RInitialType s!"the initial value of {what} has type {typeName σ}, not {typeName a.type}"
           s!"use a value of type {typeName a.type}")
       else
         match a.range with
         | none => none
         | some r =>
           if LiteralIn r e then none
-          else some (err a.id "R.InitialRange" s!"the initial value of {what} is outside its range ({rangeText r})"
+          else some (err a.id ModelRule.RInitialRange s!"the initial value of {what} is outside its range ({rangeText r})"
             "choose an initial value within the range")
 
 def initialOk (m : Model) (a : Attribute) : Option Diagnostic :=
@@ -956,12 +957,12 @@ def initialOk (m : Model) (a : Attribute) : Option Diagnostic :=
 def effectCheck (what : String) (Γ : Ctx) (t : Transition) (a : Assignment) (r : Range) :
     Option Diagnostic :=
   match bound (refineOpt (ctxBounds Γ) t.guard) a.value with
-  | none => some (err t.id "R.EffectRange"
+  | none => some (err t.id ModelRule.REffectRange
       s!"cannot show that {what} stays within its range ({rangeText r}): the value uses a number without a range"
       "give a range to every integer attribute and parameter the value uses")
   | some i =>
     if i.within (ofRange r) then none
-    else some (err t.id "R.EffectRange"
+    else some (err t.id ModelRule.REffectRange
       s!"{what} may become anything from {num i.lo} to {num i.hi}, outside its range ({rangeText r})"
       "add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter")
 
@@ -980,11 +981,11 @@ def fitsInt32 (B : Bounds) (n : Expr) : Bool :=
 def overflowDiag (element : Id) (n : Expr) (i : Iv) : Diagnostic :=
   match n with
   | .Count _ | .Sum _ | .Length _ =>
-    err element "R.Aggregate"
+    err element ModelRule.RAggregate
       s!"a count, sum or length may reach {num i.lo} to {num i.hi}, beyond 32-bit integers (from negative 2147483648 to 2147483647)"
       "lower the list's maximum (\"list of at most N\"), the range of its elements, or the text's length"
   | _ =>
-    err element "R.Overflow"
+    err element ModelRule.ROverflow
       s!"a calculation may reach {num i.lo} to {num i.hi}, beyond 32-bit integers (from negative 2147483648 to 2147483647)"
       "narrow the ranges of the values it uses, or split the calculation"
 

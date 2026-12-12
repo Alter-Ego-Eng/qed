@@ -19,6 +19,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.AssemblyGate
+open Qed.Diagnostics (AssemblyRule)
 open Qed Qed.IR
 
 def names (ms : List Model) : List String := ms.map (·.name)
@@ -51,12 +52,12 @@ def Spec (ms : List Model) : Prop :=
 
 def uniqueOk (ms : List Model) (m : Model) : Option Diagnostic :=
   require (UniqueOk ms m)
-    (err m.name "A.Unique" s!"more than one model is named {m.name}"
+    (err m.name AssemblyRule.AUnique s!"more than one model is named {m.name}"
       "rename one of the models")
 
 def usesOk (ms : List Model) (p : Model × String) : Option Diagnostic :=
   require (UsesOk ms p)
-    (err p.1.name "A.Uses"
+    (err p.1.name AssemblyRule.AUses
       (if p.2 = p.1.name then s!"{p.1.name} uses itself"
        else s!"{p.1.name} uses {p.2}, which is not a model of the assembly")
       (if p.2 = p.1.name then s!"remove {p.2} from the uses of {p.1.name}"
@@ -64,7 +65,7 @@ def usesOk (ms : List Model) (p : Model × String) : Option Diagnostic :=
 
 def libraryOk (ms : List Model) (p : Model × String) : Option Diagnostic :=
   require (LibraryOk ms p)
-    (err p.1.name "A.Library" s!"{p.1.name} uses the library {p.2}, which is a model of the assembly"
+    (err p.1.name AssemblyRule.ALibrary s!"{p.1.name} uses the library {p.2}, which is a model of the assembly"
       s!"write \"uses {p.2}\" instead of \"the library {p.2}\"")
 
 def check (ms : List Model) : List Diagnostic :=
@@ -186,7 +187,7 @@ def cycleWarning (t : Tangle) : Diagnostic :=
   let more := if t.members.length > 12 then s!" and {t.members.length - 12} more" else ""
   let others := if t.members.length ≤ 1 then ""
     else s!"; {t.members.length + 1} models depend on each other: {String.intercalate ", " (t.name :: shown)}{more}"
-  { element := t.name, rule := "A.Cycle", severity := .Warning,
+  { element := t.name, rule := Rule.code AssemblyRule.ACycle, severity := .Warning,
     message := t.name ++ " depends on itself: " ++ String.intercalate " → " t.cycle ++ others
       ++ ". Such modules cannot be understood, tested or replaced one at a time",
     hint := some "move what they share into a model they both use, or make one use a contract (an operation defined in code) instead of the other" }

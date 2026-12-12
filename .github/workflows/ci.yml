@@ -79,6 +79,8 @@ jobs:
           python3 scripts/check-grammar.py target/debug/qed
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
+      - name: The reference's tables of rules are the catalogue (model/self/diagnostics.tuml)
+        run: target/debug/qed rules --docs docs/reference/diagnostics.md --check
       - name: Generated code is up to date (services, deployments, embedded, hardware, wasm)
         run: |
           target/debug/qed gen local --model model/domain/shop.tuml --check

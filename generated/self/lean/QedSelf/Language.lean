@@ -39,6 +39,24 @@ instance : FromJson Role where
     | .str "Value" => .ok .Value
     | _ => .error "expected a Role"
 
+/-- Every value, in the order of the model. -/
+def Role.all : _root_.List Role :=
+  [.Opener, .Connector, .TypeWord, .Value]
+
+/-- The value's name in the model. -/
+def Role.name : Role → _root_.String
+  | .Opener => "Opener"
+  | .Connector => "Connector"
+  | .TypeWord => "TypeWord"
+  | .Value => "Value"
+
+/-- The value's description in the model (empty if it has none). -/
+def Role.description : Role → _root_.String
+  | .Opener => ""
+  | .Connector => ""
+  | .TypeWord => ""
+  | .Value => ""
+
 /-- The kind of text a word is used in: models, patches, or target models. -/
 inductive Grammar where
   | ModelText
@@ -58,6 +76,22 @@ instance : FromJson Grammar where
     | .str "PatchText" => .ok .PatchText
     | .str "TargetText" => .ok .TargetText
     | _ => .error "expected a Grammar"
+
+/-- Every value, in the order of the model. -/
+def Grammar.all : _root_.List Grammar :=
+  [.ModelText, .PatchText, .TargetText]
+
+/-- The value's name in the model. -/
+def Grammar.name : Grammar → _root_.String
+  | .ModelText => "ModelText"
+  | .PatchText => "PatchText"
+  | .TargetText => "TargetText"
+
+/-- The value's description in the model (empty if it has none). -/
+def Grammar.description : Grammar → _root_.String
+  | .ModelText => ""
+  | .PatchText => ""
+  | .TargetText => ""
 
 /-- A word of the language. -/
 structure Word where

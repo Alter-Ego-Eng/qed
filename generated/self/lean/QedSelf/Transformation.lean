@@ -41,6 +41,28 @@ instance : FromJson Relation where
     | .str "AtMost" => .ok .AtMost
     | _ => .error "expected a Relation"
 
+/-- Every value, in the order of the model. -/
+def Relation.all : _root_.List Relation :=
+  [.Equal, .NotEqual, .Less, .Greater, .AtLeast, .AtMost]
+
+/-- The value's name in the model. -/
+def Relation.name : Relation → _root_.String
+  | .Equal => "Equal"
+  | .NotEqual => "NotEqual"
+  | .Less => "Less"
+  | .Greater => "Greater"
+  | .AtLeast => "AtLeast"
+  | .AtMost => "AtMost"
+
+/-- The value's description in the model (empty if it has none). -/
+def Relation.description : Relation → _root_.String
+  | .Equal => ""
+  | .NotEqual => ""
+  | .Less => ""
+  | .Greater => ""
+  | .AtLeast => ""
+  | .AtMost => ""
+
 /-- A value: an object, a list, a number, a text or a truth value. Conditions
   are terms whose value is a truth value (`whether ...` writes one where a
   value is expected). -/

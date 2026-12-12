@@ -18,6 +18,7 @@ value with itself, and the condition's own parts. `proves_sound` proves it.
 import Qed.Gate.Exclusive
 
 namespace Qed.Post
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions Qed.Ranges
 
 /-! ## The state after a transition (semantics) -/
@@ -816,15 +817,15 @@ def postCheck (m : Model) (q : Class × Transition × Expr) : Option Diagnostic 
   let t := q.2.1
   if infer (postCtx m (q.1, t)) q.2.2 = some boolT then
     match wp t q.2.2 with
-    | none => some (err t.id "P.Unsupported"
+    | none => some (err t.id ModelRule.PUnsupported
         "the postcondition reads an attribute that an operation's result sets, a list the transition changes more than once, or a list through \"there is\" or \"for each\": the gate cannot prove it"
         "state the postcondition on the other attributes, or remove it")
     | some e =>
       if proves (refineOpt (ctxBounds (transitionCtx m (q.1, t))) t.guard) (facts t.guard) e then none
-      else some (err t.id "P.Unproved"
+      else some (err t.id ModelRule.PUnproved
         "the gate cannot prove the postcondition from the condition, the effects and the ranges"
         "check the effects against it, or add to the condition (\"if …\") what it needs; the gate proves sums and differences over the ranges")
-  else some (err t.id "P.Type"
+  else some (err t.id ModelRule.PType
     "the postcondition is not a true/false condition on the attributes, the event's parameters and the values before the event"
     "write a condition such as \"afterwards the delivered is at most 5000\"")
 

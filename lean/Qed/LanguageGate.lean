@@ -18,6 +18,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.LanguageGate
+open Qed.Diagnostics (LanguageRule)
 open Qed Qed.Language
 open Qed.IR (Diagnostic PrimType)
 
@@ -36,7 +37,7 @@ def at_ (l : Language) (w : String) : String := s!"{l.name}.{w}"
 
 def uniqueOk (l : Language) (s : String) : Option Diagnostic :=
   require (once (spellings l) s)
-    (err (at_ l s) "L.Unique" s!"the word {s} is listed more than once"
+    (err (at_ l s) LanguageRule.LUnique s!"the word {s} is listed more than once"
       "list each word once, with one role")
 
 /-! ## L.Spelling: one canonical spelling; openers and only openers capitalised -/
@@ -51,7 +52,7 @@ instance (w : Word) : Decidable (SpellingOk w) := by unfold SpellingOk; infer_in
 
 def spellingOk (l : Language) (w : Word) : Option Diagnostic :=
   require (SpellingOk w)
-    (err (at_ l w.spelling) "L.Spelling"
+    (err (at_ l w.spelling) LanguageRule.LSpelling
       s!"the word \"{w.spelling}\" is not spelled canonically: a word is letters and digits, \
         starting with a letter, capitalised exactly when it opens a declaration or operation"
       "spell the word in lower case, or make it an opener")
@@ -67,7 +68,7 @@ instance (w : Word) : Decidable (GrammarsOk w) := by unfold GrammarsOk; infer_in
 
 def grammarsOk (l : Language) (w : Word) : Option Diagnostic :=
   require (GrammarsOk w)
-    (err (at_ l w.spelling) "L.Grammars"
+    (err (at_ l w.spelling) LanguageRule.LGrammars
       s!"the word {w.spelling} must be used in at least one kind of text, each listed once"
       "list the kinds of text (models, patches, targets) that use the word, once each")
 
@@ -95,7 +96,7 @@ instance (xs expected : List String) : Decidable (Exactly xs expected) := by
 
 def typesOk (l : Language) : Option Diagnostic :=
   require (Exactly (withRole l .TypeWord) (allPrims.map primWord))
-    (err l.name "L.Types"
+    (err l.name LanguageRule.LTypes
       s!"the type words are {withRole l .TypeWord}, but the built-in types of the IR are \
         {allPrims.map primWord}"
       "give each built-in type of the IR exactly one type word")
@@ -104,7 +105,7 @@ def valueWords : List String := ["true", "false"]
 
 def valuesOk (l : Language) : Option Diagnostic :=
   require (Exactly (withRole l .Value) valueWords)
-    (err l.name "L.Values"
+    (err l.name LanguageRule.LValues
       s!"the value words are {withRole l .Value}, not exactly true and false"
       "the boolean values are written true and false")
 

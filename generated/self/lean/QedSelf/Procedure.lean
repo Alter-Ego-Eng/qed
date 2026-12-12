@@ -63,6 +63,42 @@ instance : FromJson Operator where
     | .str "Or" => .ok .Or
     | _ => .error "expected a Operator"
 
+/-- Every value, in the order of the model. -/
+def Operator.all : _root_.List Operator :=
+  [.Not, .Neg, .Add, .Sub, .Mul, .Eq, .Ne, .Lt, .Le, .Gt, .Ge, .And, .Or]
+
+/-- The value's name in the model. -/
+def Operator.name : Operator → _root_.String
+  | .Not => "Not"
+  | .Neg => "Neg"
+  | .Add => "Add"
+  | .Sub => "Sub"
+  | .Mul => "Mul"
+  | .Eq => "Eq"
+  | .Ne => "Ne"
+  | .Lt => "Lt"
+  | .Le => "Le"
+  | .Gt => "Gt"
+  | .Ge => "Ge"
+  | .And => "And"
+  | .Or => "Or"
+
+/-- The value's description in the model (empty if it has none). -/
+def Operator.description : Operator → _root_.String
+  | .Not => ""
+  | .Neg => ""
+  | .Add => ""
+  | .Sub => ""
+  | .Mul => ""
+  | .Eq => ""
+  | .Ne => ""
+  | .Lt => ""
+  | .Le => ""
+  | .Gt => ""
+  | .Ge => ""
+  | .And => ""
+  | .Or => ""
+
 /-- What a loop over a list computes: whether some element meets the
   condition, whether every one does, or the sum of the elements. -/
 inductive Fold where
@@ -83,6 +119,22 @@ instance : FromJson Fold where
     | .str "Every" => .ok .Every
     | .str "Sum" => .ok .Sum
     | _ => .error "expected a Fold"
+
+/-- Every value, in the order of the model. -/
+def Fold.all : _root_.List Fold :=
+  [.Any, .Every, .Sum]
+
+/-- The value's name in the model. -/
+def Fold.name : Fold → _root_.String
+  | .Any => "Any"
+  | .Every => "Every"
+  | .Sum => "Sum"
+
+/-- The value's description in the model (empty if it has none). -/
+def Fold.description : Fold → _root_.String
+  | .Any => ""
+  | .Every => ""
+  | .Sum => ""
 
 /-- Inclusive bounds of an integer. -/
 structure Bounds where

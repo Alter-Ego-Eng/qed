@@ -23,6 +23,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.ViewGate
+open Qed.Diagnostics (ViewRule)
 open Qed Qed.IR
 open Qed.Bounded (View BoundedClass Param Kind BoundedOperation)
 
@@ -99,40 +100,40 @@ def fix : String := "regenerate the view from the model (`qed view`)"
 
 def classDiagnostics (got : BoundedClass) (want : Option BoundedClass) (c : Class) : List Diagnostic :=
   match want with
-  | none => [err c.id "B.Faithful"
+  | none => [err c.id ViewRule.BFaithful
       s!"the class {c.name} has no bounded form, yet the view gives one" fix]
   | some w =>
     if got.«class» != w.«class» then
-      [err c.id "B.Faithful" s!"the view gives {got.«class»} where the model has {w.«class»}" fix]
+      [err c.id ViewRule.BFaithful s!"the view gives {got.«class»} where the model has {w.«class»}" fix]
     else
       (if got.values != w.values then
-        [err c.id "B.Faithful" s!"the values of {c.name} differ from its attributes" fix] else []) ++
+        [err c.id ViewRule.BFaithful s!"the values of {c.name} differ from its attributes" fix] else []) ++
       (if got.machine != w.machine then
-        [err c.id "B.Faithful" s!"the machine of {c.name} differs from the model's" fix] else []) ++
+        [err c.id ViewRule.BFaithful s!"the machine of {c.name} differs from the model's" fix] else []) ++
       (if got.events.map (·.name) != w.events.map (·.name) then
-        [err c.id "B.Faithful"
+        [err c.id ViewRule.BFaithful
           s!"the events of {c.name} are {got.events.toList.map (·.name)}, the model's {w.events.toList.map (·.name)}" fix]
        else (got.events.toList.zip w.events.toList).filterMap fun (g, e) =>
         if g == e then none
-        else some (err s!"{c.id}.{e.name}" "B.Faithful"
+        else some (err s!"{c.id}.{e.name}" ViewRule.BFaithful
           s!"the event {e.name} of {c.name} differs from the model: {if g.transitions != e.transitions then "its transitions" else "its parameters"}" fix))
 
 /-- The differences between a view and the model's. -/
 def differences (v : View) (m : Model) : List Diagnostic :=
-  (if v.model != m.name then [err v.model "B.Faithful" s!"the view is of {v.model}, not {m.name}" fix]
+  (if v.model != m.name then [err v.model ViewRule.BFaithful s!"the view is of {v.model}, not {m.name}" fix]
    else []) ++
   (if !m.associations.isEmpty then
-    [err m.name "B.Faithful" "a model with associations has no bounded view" fix] else []) ++
+    [err m.name ViewRule.BFaithful "a model with associations has no bounded view" fix] else []) ++
   (if v.classes.size != m.classes.size then
-    [err m.name "B.Faithful" s!"{v.classes.size} classes instead of {m.classes.size}" fix]
+    [err m.name ViewRule.BFaithful s!"{v.classes.size} classes instead of {m.classes.size}" fix]
    else (v.classes.toList.zip m.classes.toList).flatMap fun (g, c) =>
     classDiagnostics g (boundedClass c) c) ++
   (if v.operations.toList.map some != m.operations.toList.map operation then
-    [err m.name "B.Faithful" "the operations differ from the model's" fix] else [])
+    [err m.name ViewRule.BFaithful "the operations differ from the model's" fix] else [])
 
 /-- The differences, or one diagnostic for the whole: never nothing. -/
 def orWhole (model : String) (found : List Diagnostic) : List Diagnostic :=
-  if found.isEmpty then [err model "B.Faithful" "the view differs from the model's" fix] else found
+  if found.isEmpty then [err model ViewRule.BFaithful "the view differs from the model's" fix] else found
 
 theorem orWhole_ne_nil (model : String) (found : List Diagnostic) : orWhole model found ≠ [] := by
   unfold orWhole

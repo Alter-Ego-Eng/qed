@@ -17,7 +17,7 @@ Core architectural principles:
 
 ## Repository Layout (Target Structure)
 
-- `model/domain/` — Canonical domain PIMs (`.tuml`). `model/self/qed.tuml` — qed's own metamodel (source of the generated IR); `psm.tuml`, `target.tuml`, `bounded.tuml` (the bounded view of fixed-size cartridges; `qed view`), `language.tuml` (the words of the language and their roles; `qed language`, editor support generated from it) likewise.
+- `model/domain/` — Canonical domain PIMs (`.tuml`). `model/self/qed.tuml` — qed's own metamodel (source of the generated IR); `psm.tuml`, `target.tuml`, `bounded.tuml` (the bounded view of fixed-size cartridges; `qed view`), `language.tuml` (the words of the language and their roles; `qed language`, editor support generated from it), `diagnostics.tuml` (the catalogue of every rule the gates report; the Lean gates name rules through it, `qed rules`) likewise.
 - `model/targets/` — Target models (`Target C, version 1.`): storage types, reserved words, statuses and refused constructs per target language (C, Rust, SystemVerilog, WIT, Lean; Python as a source language, read by `qed translate`), checked by `lean/Qed/TargetGate.lean` and read by cartridges via `cartridge-api/src/targets.rs`. Never hard-code such tables in a cartridge.
 - `model/grammar/`, `model/patches/`, `model/fixtures/` (canonical IR JSON shared by Rust and Lean tests), `model/review/` (Mermaid diagrams and visual diffs).
 - `lean/` — Lake project: `Qed/Spec` (Props), `Qed/Check` (decidable checkers), `Qed/Sound` (soundness proofs), `Main.lean` (`qed-check`). No Mathlib; `sorry` fails the build.

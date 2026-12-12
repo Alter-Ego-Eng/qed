@@ -4,21 +4,22 @@ elements that meet it and to the requirements it details (a software
 requirement refining a system requirement).
 
 Errors (part of the gate's specification):
-- `T.Name`: a requirement's name is letters, digits, hyphens and single
+- `RQ.Name`: a requirement's name is letters, digits, hyphens and single
   spaces, so it can reach comments and reports in generated code safely.
 - `T.Unique`: no two requirements share a name.
-- `T.Element`: every element a requirement names exists in the model.
-- `T.Order`: a requirement refines only requirements written before it, so
+- `RQ.Element`: every element a requirement names exists in the model.
+- `RQ.Order`: a requirement refines only requirements written before it, so
   refinement never goes round in a circle.
 
 Warning (advice, not part of the specification, so requirements can be
 written before the model meets them):
-- `T.Unmet`: no element meets the requirement and no requirement details it.
+- `RQ.Unmet`: no element meets the requirement and no requirement details it.
 -/
 import Qed.Report
 import Qed.Model
 
 namespace Qed.Requirements
+open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR
 
 /-- The identifiers of every element a requirement may name. -/
@@ -66,19 +67,19 @@ def Spec (m : Model) : Prop :=
 
 def nameOk (r : Requirement) : Option Diagnostic :=
   require (ValidName r.name)
-    (err r.id "T.Name"
+    (err r.id ModelRule.RQName
       s!"the requirement name \"{r.name}\" is not words of letters, digits and hyphens"
       "name it with words such as \"SRS-12 never overdose\"")
 
 def uniqueOk (p : List Requirement × Requirement) : Option Diagnostic :=
   require (p.2.id ∉ p.1.map (·.id))
-    (err p.2.id "T.Unique"
+    (err p.2.id ModelRule.RQUnique
       s!"there are two requirements \"{p.2.name}\""
       "give each requirement its own name")
 
 def elementOk (m : Model) (x : Requirement × Id) : Option Diagnostic :=
   require (x.2 ∈ elementIds m)
-    (err x.1.id "T.Element"
+    (err x.1.id ModelRule.RQElement
       s!"requirement \"{x.1.name}\" is met by \"{x.2}\", which is not an element of the model"
       "name an element that exists, or remove the item")
 
@@ -88,7 +89,7 @@ def label (id : Id) : String :=
 
 def orderOk (x : List Requirement × Requirement × Id) : Option Diagnostic :=
   require (x.2.2 ∈ x.1.map (·.id))
-    (err x.2.1.id "T.Order"
+    (err x.2.1.id ModelRule.RQOrder
       s!"requirement \"{x.2.1.name}\" refines \"{label x.2.2}\", which is not written before it"
       "write the requirement it refines before it (and never refine in a circle)")
 
@@ -131,9 +132,6 @@ theorem earlier_prefix (m : Model) (p : List Requirement × Requirement) (hp : p
 
 /-! ## Warnings -/
 
-def warn (element rule message hint : String) : Diagnostic :=
-  { element, rule, severity := .Warning, message, hint := some hint }
-
 /-- Some element meets the requirement, or some requirement details it. -/
 def Met (m : Model) (r : Requirement) : Prop :=
   r.satisfiedBy.toList ≠ [] ∨ ∃ c ∈ m.requirements.toList, r.id ∈ c.refines.toList
@@ -142,7 +140,7 @@ instance (m : Model) (r : Requirement) : Decidable (Met m r) := by unfold Met; i
 
 def unmet (m : Model) (r : Requirement) : Option Diagnostic :=
   if Met m r then none
-  else some (warn r.id "T.Unmet"
+  else some (warn r.id ModelRule.RQUnmet
     s!"no element of the model meets requirement \"{r.name}\", and no requirement details it"
     "end its first line with \":\" and list the elements that meet it, or write a requirement that refines it")
 

@@ -14,6 +14,7 @@ import Qed.Gate.Expressions
 import Qed.Gate.Ranges
 
 namespace Qed.Queries
+open Qed.Diagnostics (ModelRule)
 open Qed.IR Qed.Expressions
 
 /-- The context a query's condition is read in, when its source exists. -/
@@ -51,7 +52,7 @@ def paramOk (q : Query × Parameter) : Option Diagnostic :=
 
 def queryOk (m : Model) (q : Query) : Option Diagnostic :=
   match ctx m q with
-  | none => some (err q.id "Q.Source"
+  | none => some (err q.id ModelRule.QSource
       s!"query \"{words q.name}\" selects nothing that exists: a finder names a class, a query for a class one of its lists"
       "write \"each Order\" for the stored objects of a class, or \"each reading of the readings\" for a list of the class the query is for")
   | some Γ =>
@@ -60,10 +61,10 @@ def queryOk (m : Model) (q : Query) : Option Diagnostic :=
       | none => none
       | some g =>
         if infer Γ g = some boolT then none
-        else some (err q.id "Q.Type"
+        else some (err q.id ModelRule.QType
           s!"the condition of query \"{words q.name}\" is not a true/false condition: {describe Γ g boolT}"
           "write a comparison such as \"the total is at least the minimum\"")
-    else some (err q.id "Q.Projection"
+    else some (err q.id ModelRule.QProjection
       s!"query \"{words q.name}\" gives an attribute the selected objects do not have as a single value"
       "name a single-valued attribute of the class the query selects")
 

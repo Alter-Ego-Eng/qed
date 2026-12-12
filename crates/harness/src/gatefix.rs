@@ -8,6 +8,7 @@
 use qed_model::ir::{
     Attribute, BinaryOp, Class, Diagnostic, Expr, ListOp, Model, Parameter, Range, Severity,
 };
+use qed_model::rules::ModelRule;
 use qed_model::tuml::names::{last_segment, words};
 
 /// The diagnostics with concrete hints where one can be computed.
@@ -16,8 +17,9 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
         // A problem that only follows from an empty range: fixing the range
         // fixes it; any other change here (such as a condition no value
         // meets) would be wrong.
-        if d.rule != "R.RangeEmpty"
-            && !(d.rule == "B.Contract" && d.message.contains("empty range"))
+        let rule = ModelRule::from_code(&d.rule);
+        if rule != Some(ModelRule::RRangeEmpty)
+            && !(rule == Some(ModelRule::BContract) && d.message.contains("empty range"))
             && let Some((a, b)) = empty_range(&d.message)
         {
             d.hint = Some(format!(
@@ -25,16 +27,16 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
             ));
             continue;
         }
-        let better = match d.rule.as_str() {
-            "R.EffectRange" => effect_range(model, &d.element, &d.message),
-            "R.RangeEmpty" => range_empty(model, &d.element, &d.message),
-            "B.Contract" if d.message.contains("empty range") => {
+        let better = match rule {
+            Some(ModelRule::REffectRange) => effect_range(model, &d.element, &d.message),
+            Some(ModelRule::RRangeEmpty) => range_empty(model, &d.element, &d.message),
+            Some(ModelRule::BContract) if d.message.contains("empty range") => {
                 range_empty(model, &d.element, &d.message)
             }
-            "R.InitialRange" => initial_range(model, &d.element),
-            "R.InitialRule" => initial_rule(model, &d.element),
-            "SM.Exclusive" => exclusive(model, &d.element, &d.message),
-            "SM.Reachable" => reachable(model, &d.element),
+            Some(ModelRule::RInitialRange) => initial_range(model, &d.element),
+            Some(ModelRule::RInitialRule) => initial_rule(model, &d.element),
+            Some(ModelRule::SMExclusive) => exclusive(model, &d.element, &d.message),
+            Some(ModelRule::SMReachable) => reachable(model, &d.element),
             _ => None,
         };
         if let Some(h) = better {
@@ -50,7 +52,7 @@ pub fn concrete(model: &Model, diagnostics: &mut [Diagnostic]) {
         .map(|d| (d.element.clone(), d.rule.clone()))
         .collect();
     for d in diagnostics.iter_mut() {
-        if d.rule != "P.Unproved" {
+        if ModelRule::from_code(&d.rule) != Some(ModelRule::PUnproved) {
             continue;
         }
         // The condition the postcondition needs, when it can be computed,

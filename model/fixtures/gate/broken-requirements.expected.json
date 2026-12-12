@@ -3,28 +3,28 @@
     "element": "requirement.bad*/name",
     "hint": "name it with words such as \"SRS-12 never overdose\"",
     "message": "the requirement name \"bad*/name\" is not words of letters, digits and hyphens",
-    "rule": "T.Name",
+    "rule": "RQ.Name",
     "severity": "Error"
   },
   {
     "element": "requirement.SRS-2 level kept",
     "hint": "give each requirement its own name",
     "message": "there are two requirements \"SRS-2 level kept\"",
-    "rule": "T.Unique",
+    "rule": "RQ.Unique",
     "severity": "Error"
   },
   {
     "element": "requirement.SRS-2 level kept",
     "hint": "name an element that exists, or remove the item",
     "message": "requirement \"SRS-2 level kept\" is met by \"Tank.ghost\", which is not an element of the model",
-    "rule": "T.Element",
+    "rule": "RQ.Element",
     "severity": "Error"
   },
   {
     "element": "requirement.SYS-0 early",
     "hint": "write the requirement it refines before it (and never refine in a circle)",
     "message": "requirement \"SYS-0 early\" refines \"SYS-1 safe tank\", which is not written before it",
-    "rule": "T.Order",
+    "rule": "RQ.Order",
     "severity": "Error"
   },
   {
@@ -38,7 +38,7 @@
     "element": "requirement.SYS-0 early",
     "hint": "end its first line with \":\" and list the elements that meet it, or write a requirement that refines it",
     "message": "no element of the model meets requirement \"SYS-0 early\", and no requirement details it",
-    "rule": "T.Unmet",
+    "rule": "RQ.Unmet",
     "severity": "Warning"
   }
 ]

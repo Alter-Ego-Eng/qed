@@ -23,6 +23,17 @@ computes them from the grammar, the Lean language gate checks them
 (`qed language --check`), and the editor support is generated from them
 (`--format textmate` for syntax colouring, `--format editor` for the editor
 settings).
+The catalogue of rules,
+[`model/self/diagnostics.tuml`](../../model/self/diagnostics.tuml), lists
+every rule a gate or check reports, one enumeration per gate, each value
+described by its element and what it requires. Every enumeration of a self
+model is generated with its values, names and descriptions (`ALL`, `name`,
+`description` in Rust; `all`, `name`, `description` in Lean), so the Lean
+gates name rules through the catalogue (`err id ModelRule.SMReachable …`):
+a misspelled rule no longer compiles, Rust code that reacts to a rule
+matches the catalogue value (`ModelRule::from_code`), and the tables of the
+[diagnostics reference](../reference/diagnostics.md) are rewritten from it
+(`qed rules --docs FILE`, checked by CI with `--check`).
 Lean names that are Lean keywords are escaped (`«class»`) with the reserved
 words of [`model/targets/lean.tuml`](../../model/targets/lean.tuml).
 

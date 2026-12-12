@@ -33,6 +33,20 @@ instance : FromJson Results where
     | .str "Nothing" => .ok .Nothing
     | _ => .error "expected a Results"
 
+/-- Every value, in the order of the model. -/
+def Results.all : _root_.List Results :=
+  [.Truth, .Nothing]
+
+/-- The value's name in the model. -/
+def Results.name : Results → _root_.String
+  | .Truth => "Truth"
+  | .Nothing => "Nothing"
+
+/-- The value's description in the model (empty if it has none). -/
+def Results.description : Results → _root_.String
+  | .Truth => ""
+  | .Nothing => ""
+
 /-- A state of the model and the enumeration constant of the C for it. -/
 structure StateBinding where
   state : String

@@ -15,6 +15,7 @@ import Qed.Report
 import Qed.Model
 
 namespace Qed.TraceGate
+open Qed.Diagnostics (TraceRule)
 open Qed Qed.IR
 open Qed.Trace (Trace TracedFile Span)
 
@@ -49,21 +50,21 @@ def Spec (t : Trace) (m : Model) : Prop :=
     ∧ (∀ q ∈ pairs t, OrderOk q)
 
 def modelOk (t : Trace) (m : Model) : Option Diagnostic :=
-  require (ModelOk t m) (err t.model "X.Model" s!"the trace is of {t.model}, not of {m.name}"
+  require (ModelOk t m) (err t.model TraceRule.XModel s!"the trace is of {t.model}, not of {m.name}"
     "trace the files generated from this model")
 
 def elementOk (m : Model) (p : TracedFile × Span) : Option Diagnostic :=
-  require (ElementOk m p) (err (place p.1 p.2) "X.Element"
+  require (ElementOk m p) (err (place p.1 p.2) TraceRule.XElement
     s!"lines {p.2.first} to {p.2.last} of {p.1.path} are traced to {p.2.element}, which is not an element of {m.name}"
     "regenerate the files from the model, or trace them with the model they come from")
 
 def linesOk (p : TracedFile × Span) : Option Diagnostic :=
-  require (LinesOk p) (err (place p.1 p.2) "X.Lines"
+  require (LinesOk p) (err (place p.1 p.2) TraceRule.XLines
     s!"the span from line {p.2.first} to line {p.2.last} of {p.1.path} has no lines"
     "a span runs from its first line to its last, counted from 1")
 
 def orderOk (q : TracedFile × Span × Span) : Option Diagnostic :=
-  require (OrderOk q) (err (place q.1 q.2.2) "X.Order"
+  require (OrderOk q) (err (place q.1 q.2.2) TraceRule.XOrder
     s!"line {q.2.2.first} of {q.1.path} is traced twice, or out of order: to {q.2.1.element} and to {q.2.2.element}"
     "each line of a generated file comes from one element at most")
 

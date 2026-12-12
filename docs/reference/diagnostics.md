@@ -164,6 +164,12 @@ warning is never a doubt. What the checks cannot show is not reported.
 
 ## Rules
 
+The tables of rules on this page are generated from the catalogue,
+[`model/self/diagnostics.tuml`](../../model/self/diagnostics.tuml)
+(`qed rules --docs docs/reference/diagnostics.md`): change a rule there, by a
+patch, never in a table. `qed rules` prints the catalogue.
+
+<!-- qed rules ModelRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `S.Identifier` | any named element | the name is an identifier: `Order` (capital, letters and digits) or `itemCount` (lowercase first) |
@@ -212,13 +218,14 @@ warning is never a doubt. What the checks cannot show is not reported.
 | `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
 | `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
 | `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |
-| `T.Name` | requirement | the name is words of letters, digits and hyphens separated by single spaces (`SRS-12 never overdose`), so it reaches comments and reports safely |
-| `T.Unique` | requirement | no two requirements share a name |
-| `T.Element` | requirement | every element the requirement names exists in the model |
-| `T.Order` | requirement | a requirement refines only requirements written before it, so refinement never goes round in a circle |
-| `T.Unmet` (warning) | requirement | some element meets the requirement, or some requirement refines it (`Qed.Requirements.advice_sound`). A warning, so requirements can be written before the model meets them |
+| `RQ.Name` | requirement | the name is words of letters, digits and hyphens separated by single spaces (`SRS-12 never overdose`), so it reaches comments and reports safely |
+| `RQ.Unique` | requirement | no two requirements share a name |
+| `RQ.Element` | requirement | every element the requirement names exists in the model |
+| `RQ.Order` | requirement | a requirement refines only requirements written before it, so refinement never goes round in a circle |
+| `RQ.Unmet` (warning) | requirement | some element meets the requirement, or some requirement refines it (`Qed.Requirements.advice_sound`). A warning, so requirements can be written before the model meets them |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
+<!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):
 
@@ -256,6 +263,7 @@ has a range, and the embedded cartridge refuses integers without ranges.
 profile. The specifications, checkers and the theorem
 `Qed.PlatformGate.platform_gate_sound` are in `lean/Qed/PlatformGate.lean`.
 
+<!-- qed rules PlatformRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `P.Auth` | operation | every operation except the health check requires authentication |
@@ -267,6 +275,7 @@ profile. The specifications, checkers and the theorem
 | `P.Column` | column | an array column (a bounded list) holds at least 2 values and is not part of a key; a length is on a text column and at least 1 |
 | `P.ForeignKey` | foreign key | it joins an existing column to an existing table |
 | `P.Replicas` | platform, service | `1 <= min <= max`, and the service starts within these bounds |
+<!-- end qed rules -->
 
 Golden diagnostics: `model/fixtures/platform/`.
 
@@ -277,6 +286,7 @@ Golden diagnostics: `model/fixtures/platform/`.
 `choose_sound` and `choose_total` are in `lean/Qed/TargetGate.lean`; see
 [Target models](../guide/targets.md).
 
+<!-- qed rules TargetRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `T.TypeRange` | type | its stated range is exactly what its bits hold |
@@ -291,6 +301,7 @@ Golden diagnostics: `model/fixtures/platform/`.
 | `T.Overflow` | target | overflow `cannot happen` exactly when integers are stored as unbounded integers; fixed-width targets say what happens instead |
 | `T.Idiom` | target | an idiom under `Idioms:` is listed once, and a construct written by an idiom is not also rewritten: quantifiers or sums as iterators exclude quantifiers as loops and lists unrolled |
 | `T.Spelling` | target type | a type's other spellings (`also written …`) name that type only: no name or spelling is listed twice |
+<!-- end qed rules -->
 
 Golden diagnostics: `model/fixtures/targets/`.
 
@@ -302,9 +313,11 @@ from the model (`lean/Qed/ViewGate.lean`, `Qed.ViewGate.sound`).
 `scripts/check-gate.sh` runs it on every model a fixed-size target accepts,
 and on wrong views, which it must refuse.
 
+<!-- qed rules ViewRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `B.Faithful` | class, event | the view is exactly `Qed.ViewGate.viewOf` of the model: the classes in order, their values (kind, range, capacity), machine and events (each name once, in the order it first appears, with all its transitions in the machine's order and their shared parameters), and the operations |
+<!-- end qed rules -->
 
 ## Trace gate
 
@@ -312,12 +325,14 @@ and on wrong views, which it must refuse.
 directory (`qed trace MODEL --dir DIR`, `model/self/trace.tuml`) against its
 model (`lean/Qed/TraceGate.lean`, `Qed.TraceGate.trace_gate_sound`).
 
+<!-- qed rules TraceRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `X.Model` | trace | the trace is of this model |
 | `X.Element` | span | the element it names is an element of the model (or the model, an operation, a query, a declared code element) |
 | `X.Lines` | span | it runs from its first line, at least 1, to its last |
 | `X.Order` | span | it starts after the previous span of its file ends: each line has one element at most |
+<!-- end qed rules -->
 
 ## Procedure gate
 
@@ -328,9 +343,11 @@ procedures qed makes from a model (`qed view MODEL --target T --procedures
 `scripts/check-gate.sh` runs it on every model a fixed-size target accepts,
 and on wrong procedures, which it must refuse.
 
+<!-- qed rules ProcedureRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `P.Refines` | procedure | the procedures made from a model (before the target's rewrites) are exactly those `Qed.Procedures.ofView` makes from its bounded view: arguments, branches in order and their content, refused states, whether a call refuses |
+<!-- end qed rules -->
 
 ## Language gate
 
@@ -338,6 +355,7 @@ and on wrong procedures, which it must refuse.
 (`model/self/language.tuml`, computed from the grammar), from which editor
 support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 
+<!-- qed rules LanguageRule -->
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `L.Unique` | word | listed once |
@@ -345,6 +363,7 @@ support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 | `L.Grammars` | word | used in at least one kind of text (models, patches, target models), each listed once |
 | `L.Types` | language | the type words are exactly the IR's built-in types, one each |
 | `L.Values` | language | the value words are exactly `true` and `false` |
+<!-- end qed rules -->
 
 ## Assembly gate
 
@@ -353,22 +372,26 @@ gate (`lean/Qed/AssemblyGate.lean`, `qed-check --assembly MODELS.json`) on
 all of them together. `assembly_gate_sound`: no error means its `Spec`.
 Each diagnostic names a model and points at its header.
 
-| Rule | Element | Requirement |
+<!-- qed rules AssemblyRule -->
+| Rule | Element | Specification |
 | --- | --- | --- |
 | `A.Unique` | model | no other model of the assembly has its name |
 | `A.Uses` | model | each model it uses is another model of the assembly |
 | `A.Library` | model | none of its libraries is a model of the assembly (write `uses X`) |
 | `A.Cycle` (warning) | model | the model does not depend on itself through `uses`. Reported once per tangle (models that all depend on each other), on its first model by name, with one cycle and the members. The search is not trusted: each cycle is checked edge by edge before it is reported (`advice_sound`: a warning's model depends on itself) |
+<!-- end qed rules -->
 
 ## Code checks
 
 `qed lift DIR --check` reports, as warnings, what the structure level of a
 codebase shows (`crates/lift/src/check.rs`):
 
-| Rule | Element | Finding |
+<!-- qed rules CodeRule -->
+| Rule | Element | Specification |
 | --- | --- | --- |
 | `C.Import` | Python module or function | an import of one of the codebase's own modules names nothing in it (not a module, class, function or value it binds, and nothing on disk) |
 | `C.Undefined` | C or C++ function | declared in a header, defined nowhere in the C and C++ code read; the message says how many concepts use it |
+<!-- end qed rules -->
 
 ## Generators in the same report
 

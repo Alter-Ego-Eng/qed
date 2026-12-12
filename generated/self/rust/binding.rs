@@ -20,6 +20,31 @@ pub enum Results {
     Nothing,
 }
 
+impl Results {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Truth,
+        Self::Nothing,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Truth => "Truth",
+            Self::Nothing => "Nothing",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Truth => "",
+            Self::Nothing => "",
+        }
+    }
+}
+
 /// How a model lifted from hand-written code maps onto that code: C
 /// (step 20a) or Python (step 20d). It names the type that holds an
 /// object (a C structure, a Python class), the function that starts it
