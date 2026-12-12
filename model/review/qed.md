@@ -223,6 +223,7 @@ classDiagram
     satisfied by: list of text
     description: optional text
   }
+  class Choice
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -313,6 +314,10 @@ classDiagram
   Query --> "0..1" Attribute : projection
   Requirement --> "0..1" Class : context
   Requirement --> "*" Requirement : refines
+  Expr <|-- Choice
+  Choice *-- "1" Expr : condition
+  Choice *-- "1" Expr : chosen
+  Choice *-- "1" Expr : other
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
@@ -328,6 +333,7 @@ classDiagram
   click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
   click Query href "#query" "A question about the objects of the model, answered without changing"
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
+  click Choice href "#choice" "A conditional value (#96;(5 if the total is less than 50, otherwise 0)#96;):"
 ```
 
 ## PrimType
@@ -1085,4 +1091,18 @@ Attributes:
   The requirements it details.
 
 - **description**: optional text
+
+## Choice
+
+*Class, a kind of [Expr](#expr).*
+
+A conditional value (`(5 if the total is less than 50, otherwise 0)`):
+the chosen value when the condition holds, else the other. Both have
+the same type.
+
+Attributes:
+
+- **condition**: Expr
+- **chosen**: Expr
+- **other**: Expr
 

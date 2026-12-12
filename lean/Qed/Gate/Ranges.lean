@@ -184,6 +184,11 @@ def eval : Env → Expr → Option Val
     (ρ.list a).map fun xs => .bool (xs.any fun x => eval (ρ.bind v x) b == some (.bool true))
   | ρ, .ForAll v a b =>
     (ρ.list a).map fun xs => .bool (xs.all fun x => eval (ρ.bind v x) b == some (.bool true))
+  | ρ, .Choice c a b =>
+    match eval ρ c with
+    | some (.bool true) => eval ρ a
+    | some (.bool false) => eval ρ b
+    | _ => none
 
 theorem binop_int {op : BinaryOp} {a b : Option Val} {v : Int}
     (h : binop op a b = some (.int v)) :
@@ -280,6 +285,234 @@ def lengthBound (B : Bounds) : Expr → Option Iv
   | .StringLit s => some ⟨s.length, s.length⟩
   | _ => none
 
+/-! ## Facts from a condition -/
+
+/-- Narrow an interval by `v op k` (the variable on the left). -/
+def narrow (op : BinaryOp) (k : Int) (i : Iv) : Iv :=
+  match op with
+  | .Lt => ⟨i.lo, min i.hi (k - 1)⟩
+  | .Le => ⟨i.lo, min i.hi k⟩
+  | .Gt => ⟨max i.lo (k + 1), i.hi⟩
+  | .Ge => ⟨max i.lo k, i.hi⟩
+  | .Eq => ⟨max i.lo k, min i.hi k⟩
+  | _ => i
+
+/-- `k op v` is `v (flip op) k`. -/
+def flip : BinaryOp → BinaryOp
+  | .Lt => .Gt
+  | .Le => .Ge
+  | .Gt => .Lt
+  | .Ge => .Le
+  | op => op
+
+def Comparison (op : BinaryOp) : Prop := op = .Lt ∨ op = .Le ∨ op = .Gt ∨ op = .Ge ∨ op = .Eq
+
+instance (op : BinaryOp) : Decidable (Comparison op) := by unfold Comparison; infer_instance
+
+theorem narrow_sound {op : BinaryOp} {x k : Int} {i : Iv} (hi : i.has x)
+    (h : intOp op x k = some (.bool true)) : (narrow op k i).has x := by
+  unfold Iv.has at *
+  cases op <;> simp [intOp, narrow] at h ⊢ <;> omega
+
+theorem flip_sound {op : BinaryOp} {x k : Int} (h : intOp op k x = some (.bool true)) :
+    intOp (flip op) x k = some (.bool true) := by
+  cases op <;> simp [intOp, flip] at h ⊢ <;> omega
+
+def setAttr (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
+  { B with attr := fun x => if x = a then (B.attr a).map f else B.attr x }
+
+def setParam (B : Bounds) (p : String) (f : Iv → Iv) : Bounds :=
+  { B with param := fun x => if x = p then (B.param p).map f else B.param x }
+
+def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
+  { B with count := fun x => if x = a then (B.count a).map f else B.count x }
+
+theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
+    (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
+  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  intro x i v hx hv
+  simp only [setAttr] at hx
+  split at hx
+  next he =>
+    subst he
+    simp only [Option.map_eq_some_iff] at hx
+    obtain ⟨j, hj, rfl⟩ := hx
+    exact hf j v hv (hB.attr x j v hj hv)
+  next => exact hB.attr x i v hx hv
+
+theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
+    (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
+    Fits (setParam B p f) ρ := by
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  intro x i v hx hv
+  simp only [setParam] at hx
+  split at hx
+  next he =>
+    subst he
+    simp only [Option.map_eq_some_iff] at hx
+    obtain ⟨j, hj, rfl⟩ := hx
+    exact hf j v hv (hB.param x j v hj hv)
+  next => exact hB.param x i v hx hv
+
+theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
+    (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
+    Fits (setCount B a f) ρ := by
+  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  intro x i xs hx hxs
+  simp only [setCount] at hx
+  split at hx
+  next he =>
+    subst he
+    simp only [Option.map_eq_some_iff] at hx
+    obtain ⟨j, hj, rfl⟩ := hx
+    exact hf j xs hxs (hB.count x j xs hj hxs)
+  next => exact hB.count x i xs hx hxs
+
+/-- `v op k` is false exactly when `v (negOp op) k` is true. -/
+def negOp : BinaryOp → Option BinaryOp
+  | .Lt => some .Ge
+  | .Le => some .Gt
+  | .Gt => some .Le
+  | .Ge => some .Lt
+  | _ => none
+
+theorem negOp_sound {op n : BinaryOp} (hn : negOp op = some n) {a b : Option Val}
+    (h : binop op a b = some (.bool false)) : binop n a b = some (.bool true) := by
+  match a, b with
+  | some (.int x), some (.int y) =>
+    cases op <;> cases hn <;> simp only [binop, intOp, Option.some.injEq, Val.bool.injEq,
+      decide_eq_false_iff_not, decide_eq_true_eq] at h ⊢ <;> omega
+  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp [binop, boolOp] at h
+  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+theorem binop_or_false {a b : Option Val} (h : binop .Or a b = some (.bool false)) :
+    a = some (.bool false) ∧ b = some (.bool false) := by
+  match a, b with
+  | some (.bool x), some (.bool y) =>
+    cases x <;> cases y <;> simp [binop, boolOp] at h ⊢
+  | some (.int x), some (.int y) => simp [binop, intOp] at h
+  | some (.text x), some (.text y) => simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+/-- One comparison of a variable or a count with a number: what a
+conditional value's condition establishes for its branches (the facts
+about whole calculations, which need `bound`, are left out). -/
+def simpleFact (B : Bounds) (op : BinaryOp) : Expr → Expr → Bounds
+  | .AttrRef a, .IntLit k => setAttr B a (narrow op k)
+  | .ParamRef p, .IntLit k => setParam B p (narrow op k)
+  | .IntLit k, .AttrRef a => setAttr B a (narrow (flip op) k)
+  | .IntLit k, .ParamRef p => setParam B p (narrow (flip op) k)
+  | .Count a, .IntLit k => setCount B a (narrow op k)
+  | .IntLit k, .Count a => setCount B a (narrow (flip op) k)
+  | _, _ => B
+
+theorem simpleFact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fits B ρ)
+    (h : binop op (eval ρ l) (eval ρ r) = some (.bool true)) : Fits (simpleFact B op l r) ρ := by
+  unfold simpleFact
+  split
+  next a k =>
+    obtain ⟨x, hx, ht⟩ := binop_intR (k := k) h
+    exact setAttr_sound hB fun i v hv hi => by
+      simp only [eval] at hx; rw [hx] at hv; cases hv; exact narrow_sound hi ht
+  next p k =>
+    obtain ⟨x, hx, ht⟩ := binop_intR (k := k) h
+    exact setParam_sound hB fun i v hv hi => by
+      simp only [eval] at hx; rw [hx] at hv; cases hv; exact narrow_sound hi ht
+  next k a =>
+    obtain ⟨y, hy, ht⟩ := binop_intL (k := k) h
+    exact setAttr_sound hB fun i v hv hi => by
+      simp only [eval] at hy; rw [hy] at hv; cases hv; exact narrow_sound hi (flip_sound ht)
+  next k p =>
+    obtain ⟨y, hy, ht⟩ := binop_intL (k := k) h
+    exact setParam_sound hB fun i v hv hi => by
+      simp only [eval] at hy; rw [hy] at hv; cases hv; exact narrow_sound hi (flip_sound ht)
+  next a k =>
+    obtain ⟨x, hx, ht⟩ := binop_intR (k := k) h
+    exact setCount_sound hB fun i xs hxs hi => by
+      simp only [eval, hxs, Option.map_some, Option.some.injEq, Val.int.injEq] at hx
+      subst hx; exact narrow_sound hi ht
+  next k a =>
+    obtain ⟨y, hy, ht⟩ := binop_intL (k := k) h
+    exact setCount_sound hB fun i xs hxs hi => by
+      simp only [eval, hxs, Option.map_some, Option.some.injEq, Val.int.injEq] at hy
+      subst hy; exact narrow_sound hi (flip_sound ht)
+  next => exact hB
+
+/-- What a true condition establishes, through `and`, with `simpleFact`. -/
+def assume (B : Bounds) : Expr → Bounds
+  | .Binary .And l r => assume (assume B l) r
+  | .Binary op l r => if Comparison op then simpleFact B op l r else B
+  | _ => B
+
+/-- What a false condition establishes, through `or`, with `simpleFact`. -/
+def assumeNot (B : Bounds) : Expr → Bounds
+  | .Binary .Or l r => assumeNot (assumeNot B l) r
+  | .Binary op l r =>
+    match negOp op with
+    | some n => simpleFact B n l r
+    | none => B
+  | _ => B
+
+theorem assume_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
+    eval ρ g = some (.bool true) → Fits (assume B g) ρ := by
+  intro g
+  induction g with
+  | Binary op l r ihl ihr =>
+    intro B hB hg
+    cases op with
+    | And =>
+      simp only [eval] at hg
+      obtain ⟨hl, hr⟩ := binop_and hg
+      exact ihr _ (ihl B hB hl) hr
+    | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne | Or =>
+      simp only [assume]
+      split
+      · exact simpleFact_sound hB hg
+      · exact hB
+  | _ => intro B hB _; simp only [assume]; exact hB
+
+theorem assumeNot_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
+    eval ρ g = some (.bool false) → Fits (assumeNot B g) ρ := by
+  intro g
+  induction g with
+  | Binary op l r ihl ihr =>
+    intro B hB hg
+    cases op with
+    | Or =>
+      simp only [eval] at hg
+      obtain ⟨hl, hr⟩ := binop_or_false hg
+      exact ihr _ (ihl B hB hl) hr
+    | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne | And =>
+      simp only [assumeNot]
+      split
+      next n hn =>
+        simp only [eval] at hg
+        exact simpleFact_sound hB (negOp_sound hn hg)
+      next => exact hB
+  | _ => intro B hB _; simp only [assumeNot]; exact hB
+
+/-- The smallest interval holding both. -/
+def hullIv (i j : Iv) : Iv := ⟨min i.lo j.lo, max i.hi j.hi⟩
+
 /-- Both intervals hold. -/
 def meet (i j : Iv) : Iv := ⟨max i.lo j.lo, min i.hi j.hi⟩
 
@@ -302,6 +535,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Count a => B.count a
   | .Sum a => lift2 sumIv (B.count a) (B.elem a)
   | .Length e => lengthBound B e
+  | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | _ => none
 
 theorem lift2_some {f : Iv → Iv → Iv} {a b : Option Iv} {i : Iv} (h : lift2 f a b = some i) :
@@ -356,7 +590,7 @@ theorem known_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {base : 
 theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     ∀ (e : Expr) (i : Iv) (v : Int), bound B e = some i → eval ρ e = some (.int v) → i.has v := by
   intro e
-  induction e with
+  induction e generalizing B with
   | IntLit k =>
     intro i v hb he
     simp only [bound, Option.some.injEq] at hb
@@ -404,11 +638,24 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         subst hb; subst hs
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
-      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ =>
+      | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ | Choice _ _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
     intro i v hb _; simp [bound] at hb
+  | Choice c a b _ iha ihb =>
+    intro i v hb he
+    simp only [bound] at hb
+    obtain ⟨x, y, hx, hy, rfl⟩ := lift2_some hb
+    simp only [eval] at he
+    split at he
+    next hc =>
+      have := iha (assume_sound c B hB hc) x v hx he
+      unfold hullIv Iv.has at *; simp only at *; omega
+    next hc =>
+      have := ihb (assumeNot_sound c B hB hc) y v hy he
+      unfold hullIv Iv.has at *; simp only at *; omega
+    next => cases he
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | Before _ =>
     intro i v hb _; simp [bound] at hb
   | Unary op e ih =>
@@ -423,7 +670,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       next w hw =>
         simp only [Option.some.injEq, Val.int.injEq] at he
         subst he
-        have := ih j w hj hw
+        have := ih hB j w hj hw
         unfold negIv Iv.has at *; simp only at *
         omega
       next => cases he
@@ -438,14 +685,14 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       refine known_sound hB he0 (fun j hj => ?_) hb
       obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
-      have := ihl a x ha hx; have := ihr b y hb' hy
+      have := ihl hB a x ha hx; have := ihr hB b y hb' hy
       subst hop; unfold addIv Iv.has at *; simp only at *; omega
     | Sub =>
       simp only [bound] at hb
       refine known_sound hB he0 (fun j hj => ?_) hb
       obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
-      have := ihl a x ha hx; have := ihr b y hb' hy
+      have := ihl hB a x ha hx; have := ihr hB b y hb' hy
       subst hop; unfold subIv Iv.has at *; simp only at *; omega
     | Mul =>
       simp only [bound] at hb
@@ -453,50 +700,8 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       obtain ⟨a, b, ha, hb', rfl⟩ := lift2_some hj
       simp only [intOp, Option.some.injEq, Val.int.injEq] at hop
       subst hop
-      exact mulIv_sound (ihl a x ha hx) (ihr b y hb' hy)
+      exact mulIv_sound (ihl hB a x ha hx) (ihr hB b y hb' hy)
     | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp [bound] at hb
-
-/-! ## Facts from a condition -/
-
-/-- Narrow an interval by `v op k` (the variable on the left). -/
-def narrow (op : BinaryOp) (k : Int) (i : Iv) : Iv :=
-  match op with
-  | .Lt => ⟨i.lo, min i.hi (k - 1)⟩
-  | .Le => ⟨i.lo, min i.hi k⟩
-  | .Gt => ⟨max i.lo (k + 1), i.hi⟩
-  | .Ge => ⟨max i.lo k, i.hi⟩
-  | .Eq => ⟨max i.lo k, min i.hi k⟩
-  | _ => i
-
-/-- `k op v` is `v (flip op) k`. -/
-def flip : BinaryOp → BinaryOp
-  | .Lt => .Gt
-  | .Le => .Ge
-  | .Gt => .Lt
-  | .Ge => .Le
-  | op => op
-
-def Comparison (op : BinaryOp) : Prop := op = .Lt ∨ op = .Le ∨ op = .Gt ∨ op = .Ge ∨ op = .Eq
-
-instance (op : BinaryOp) : Decidable (Comparison op) := by unfold Comparison; infer_instance
-
-theorem narrow_sound {op : BinaryOp} {x k : Int} {i : Iv} (hi : i.has x)
-    (h : intOp op x k = some (.bool true)) : (narrow op k i).has x := by
-  unfold Iv.has at *
-  cases op <;> simp [intOp, narrow] at h ⊢ <;> omega
-
-theorem flip_sound {op : BinaryOp} {x k : Int} (h : intOp op k x = some (.bool true)) :
-    intOp (flip op) x k = some (.bool true) := by
-  cases op <;> simp [intOp, flip] at h ⊢ <;> omega
-
-def setAttr (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
-  { B with attr := fun x => if x = a then (B.attr a).map f else B.attr x }
-
-def setParam (B : Bounds) (p : String) (f : Iv → Iv) : Bounds :=
-  { B with param := fun x => if x = p then (B.param p).map f else B.param x }
-
-def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
-  { B with count := fun x => if x = a then (B.count a).map f else B.count x }
 
 /-- Record that `e` lies in `f` of its current interval. -/
 def addFact (B : Bounds) (e : Expr) (f : Iv → Iv) : Bounds :=
@@ -527,47 +732,6 @@ def refine (B : Bounds) : Expr → Bounds
   | .Binary .And l r => refine (refine B l) r
   | .Binary op l r => if Comparison op then fact B op l r else B
   | _ => B
-
-theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
-    (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
-  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
-  intro x i v hx hv
-  simp only [setAttr] at hx
-  split at hx
-  next he =>
-    subst he
-    simp only [Option.map_eq_some_iff] at hx
-    obtain ⟨j, hj, rfl⟩ := hx
-    exact hf j v hv (hB.attr x j v hj hv)
-  next => exact hB.attr x i v hx hv
-
-theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
-    (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
-    Fits (setParam B p f) ρ := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
-  intro x i v hx hv
-  simp only [setParam] at hx
-  split at hx
-  next he =>
-    subst he
-    simp only [Option.map_eq_some_iff] at hx
-    obtain ⟨j, hj, rfl⟩ := hx
-    exact hf j v hv (hB.param x j v hj hv)
-  next => exact hB.param x i v hx hv
-
-theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
-    (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
-    Fits (setCount B a f) ρ := by
-  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs⟩
-  intro x i xs hx hxs
-  simp only [setCount] at hx
-  split at hx
-  next he =>
-    subst he
-    simp only [Option.map_eq_some_iff] at hx
-    obtain ⟨j, hj, rfl⟩ := hx
-    exact hf j xs hxs (hB.count x j xs hj hxs)
-  next => exact hB.count x i xs hx hxs
 
 theorem addFact_sound {B : Bounds} {ρ : Env} {e : Expr} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, i.has v → eval ρ e = some (.int v) → (f i).has v) : Fits (addFact B e f) ρ := by
@@ -645,51 +809,6 @@ theorem refine_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
   | _ => intro B hB _; simp only [refine]; exact hB
 
 /-! ## What a false condition establishes -/
-
-/-- `v op k` is false exactly when `v (negOp op) k` is true. -/
-def negOp : BinaryOp → Option BinaryOp
-  | .Lt => some .Ge
-  | .Le => some .Gt
-  | .Gt => some .Le
-  | .Ge => some .Lt
-  | _ => none
-
-theorem negOp_sound {op n : BinaryOp} (hn : negOp op = some n) {a b : Option Val}
-    (h : binop op a b = some (.bool false)) : binop n a b = some (.bool true) := by
-  match a, b with
-  | some (.int x), some (.int y) =>
-    cases op <;> cases hn <;> simp only [binop, intOp, Option.some.injEq, Val.bool.injEq,
-      decide_eq_false_iff_not, decide_eq_true_eq] at h ⊢ <;> omega
-  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp [binop, boolOp] at h
-  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
-  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
-  | none, _ => simp [binop] at h
-  | some (.int _), none | some (.bool _), none | some (.text _), none
-  | some (.enum _), none => simp [binop] at h
-  | some (.int _), some (.bool _) | some (.int _), some (.text _)
-  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
-  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
-  | some (.text _), some (.int _) | some (.text _), some (.bool _)
-  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
-  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
-
-theorem binop_or_false {a b : Option Val} (h : binop .Or a b = some (.bool false)) :
-    a = some (.bool false) ∧ b = some (.bool false) := by
-  match a, b with
-  | some (.bool x), some (.bool y) =>
-    cases x <;> cases y <;> simp [binop, boolOp] at h ⊢
-  | some (.int x), some (.int y) => simp [binop, intOp] at h
-  | some (.text x), some (.text y) => simp [binop, otherOp] at h
-  | some (.enum x), some (.enum y) => simp [binop, otherOp] at h
-  | none, _ => simp [binop] at h
-  | some (.int _), none | some (.bool _), none | some (.text _), none
-  | some (.enum _), none => simp [binop] at h
-  | some (.int _), some (.bool _) | some (.int _), some (.text _)
-  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
-  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
-  | some (.text _), some (.int _) | some (.text _), some (.bool _)
-  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
-  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
 
 /-- Narrow the bounds by what a false condition establishes: its negated
 comparisons of an attribute or parameter with a number, through `or`. -/
@@ -798,6 +917,7 @@ def arithTerms : Expr → List Expr
   | .Count a => [.Count a]
   | .Sum a => [.Sum a]
   | .Length e => [.Length e]
+  | .Choice c a b => arithTerms c ++ arithTerms a ++ arithTerms b
   | _ => []
 
 /-- The bounds a quantifier's condition sees: its element is named like a
@@ -816,6 +936,7 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Length e => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r
   | .Contains l r => bodies B l ++ bodies B r
+  | .Choice c a b => bodies B c ++ bodies B a ++ bodies B b
   | _ => []
 
 /-- An expression that runs: a rule, a condition or a value set by an effect,

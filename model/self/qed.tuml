@@ -361,3 +361,11 @@ A Requirement has:
   - refines: list of references to Requirement
     > The requirements it details.
   - description: optional text
+
+A Choice is a kind of Expr and has:
+> A conditional value (`(5 if the total is less than 50, otherwise 0)`):
+> the chosen value when the condition holds, else the other. Both have
+> the same type.
+  - condition: Expr
+  - chosen: Expr
+  - other: Expr

@@ -62,12 +62,14 @@ def lower : Expr → Value
   | .Exists v l b => .Exists v l (lower b)
   | .ForAll v l b => .ForAll v l (lower b)
   | .Before a => .Earlier a
+  | .Choice c a b => .Choice (lower c) (lower a) (lower b)
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
   | .ParamRef q => q == p
   | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x => names p x
   | .Binary _ l r | .Contains l r => names p l || names p r
+  | .Choice c a b => names p c || names p a || names p b
   | _ => false
 
 /-! ## Branches, procedures, machines -/

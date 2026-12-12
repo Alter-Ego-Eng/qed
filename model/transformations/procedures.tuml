@@ -121,3 +121,8 @@ Make a ForAll from a ForAll:
   - variable: the var of the for all
   - list: the list of the for all
   - condition: a Value from the body of the for all
+
+Make a Choice from a Choice:
+  - condition: a Value from the condition of the choice
+  - chosen: a Value from the chosen of the choice
+  - other: a Value from the other of the choice

@@ -102,6 +102,10 @@ def wp (t : Transition) : Expr → Option Expr
     | _, _ => none
   | .Exists _ _ _ => none
   | .ForAll _ _ _ => none
+  | .Choice c a b =>
+    match wp t c, wp t a, wp t b with
+    | some c', some a', some b' => some (.Choice c' a' b')
+    | _, _, _ => none
   | .BoolLit b => some (.BoolLit b)
   | .IntLit v => some (.IntLit v)
   | .DecimalLit d => some (.DecimalLit d)
@@ -251,6 +255,18 @@ theorem wp_sound (ρ : Env) (t : Transition) :
     next => cases h
   | Exists _ _ _ _ => intro q h; simp [wp] at h
   | ForAll _ _ _ _ => intro q h; simp [wp] at h
+  | Choice c a b ihc iha ihb =>
+    intro q h w hw
+    simp only [wp] at h
+    split at h
+    next c' a' b' hc ha hb =>
+      cases h
+      simp only [eval] at hw
+      split at hw
+      next hcv => simp only [eval, ihc c' hc _ hcv]; exact iha a' ha w hw
+      next hcv => simp only [eval, ihc c' hc _ hcv]; exact ihb b' hb w hw
+      next => cases hw
+    next => cases h
   | BoolLit _ => intro q h w hw; simp only [wp, Option.some.injEq] at h; subst h; exact hw
   | IntLit _ => intro q h w hw; simp only [wp, Option.some.injEq] at h; subst h; exact hw
   | DecimalLit _ => intro q h w hw; simp only [wp, Option.some.injEq] at h; subst h; exact hw
@@ -455,7 +471,7 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
   | Count _ | Sum _ =>
     intro v h; simp only [lin]; exact atom_sound h
-  | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
+  | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
 
 /-! ## Intervals of linear forms -/
@@ -575,7 +591,7 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     | Mul => exact binop_arith (Or.inr (Or.inr rfl)) h
     | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp [isInt] at hi
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
-  | Contains _ _ | Exists _ _ _ | ForAll _ _ _ => simp [isInt] at hi
+  | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ => simp [isInt] at hi
 
 /-- The comparison reads integers on both sides: an order, or an equality
 with an integer calculation on one side. -/
@@ -782,7 +798,8 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
   | BoolLit _ | IntLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _
   | Before _ | Count _ | Sum _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
-  | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
+  | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
+  | Choice _ _ _ _ _ _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
 
 /-! ## Specification -/

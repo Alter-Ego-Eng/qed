@@ -757,6 +757,36 @@
             "Before"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A conditional value (`(5 if the total is less than 50, otherwise 0)`):\nthe chosen value when the condition holds, else the other. Both have\nthe same type.",
+          "properties": {
+            "Choice": {
+              "additionalProperties": false,
+              "properties": {
+                "chosen": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "condition": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "other": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "condition",
+                "chosen",
+                "other"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Choice"
+          ],
+          "type": "object"
         }
       ]
     },

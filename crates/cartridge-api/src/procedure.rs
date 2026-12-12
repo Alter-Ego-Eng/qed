@@ -165,6 +165,15 @@ pub fn lower(e: &Expr) -> Value {
             list: list.clone(),
             condition: b(body),
         },
+        Expr::Choice {
+            condition,
+            chosen,
+            other,
+        } => Value::Choice {
+            condition: b(condition),
+            chosen: b(chosen),
+            other: b(other),
+        },
     }
 }
 

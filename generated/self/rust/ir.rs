@@ -551,6 +551,14 @@ pub enum Expr {
     Before {
         attr: Id,
     },
+    /// A conditional value (`(5 if the total is less than 50, otherwise 0)`):
+    /// the chosen value when the condition holds, else the other. Both have
+    /// the same type.
+    Choice {
+        condition: Box<Expr>,
+        chosen: Box<Expr>,
+        other: Box<Expr>,
+    },
 }
 
 /// A gate finding, phrased with model words.

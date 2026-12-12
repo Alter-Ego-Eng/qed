@@ -30,7 +30,7 @@ An Overflow is one of: Wraps, Undefined, Traps, Saturates, Impossible.
 An ErrorStyle is one of: StatusCodes, ResultTypes, Exceptions, Panics.
 > How the language reports that an operation failed.
 
-An Idiom is one of: CompoundAssignments, NamedConstants, IteratorQuantifiers, IteratorSums.
+An Idiom is one of: CompoundAssignments, NamedConstants, IteratorQuantifiers, IteratorSums, Selections.
 > A construct of a language with a known meaning in model terms (step
 > 20c): generators write it for that meaning, lifters read it as that
 > meaning.

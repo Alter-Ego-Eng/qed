@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Conditional values: `(5 if the amount is less than 5, 2 if the amount is
+  less than 15, otherwise 0)`, written in parentheses, the first case whose
+  condition holds giving the value. The gate types them and narrows each
+  case by its condition, so a saturating effect (`(the level minus the amount
+  if the level is at least 20, otherwise 0)`) is shown to stay in range
+  (proved with the rest of the gate). Generated as `?:` in C and
+  SystemVerilog, `core::hint::select_unpredictable` in Rust (new idiom
+  `choices as selections` of the Rust target model; generated Rust then needs
+  Rust 1.88), `CASE WHEN` in SQL; OCL `if … then …
+  else … endif` is exported and imported as one. Roadmap step 27.
 - Self-hosting: the catalogue of rules, `model/self/diagnostics.tuml` (91
   rules, one enumeration per gate). The Lean gates name rules through it, so
   a misspelled rule no longer compiles; `qed rules` prints it and rewrites the

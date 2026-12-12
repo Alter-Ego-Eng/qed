@@ -412,6 +412,16 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         Expr::Contains { text, part } => {
             format!("({}.indexOf({}) > 0)", atom(text, pre)?, expr(part, pre)?)
         }
+        Expr::Choice {
+            condition,
+            chosen,
+            other,
+        } => format!(
+            "(if {} then {} else {} endif)",
+            expr(condition, pre)?,
+            expr(chosen, pre)?,
+            expr(other, pre)?
+        ),
         Expr::Exists { var, list, body } => format!(
             "self.{}{at}->exists({var} | {})",
             last_segment(list),

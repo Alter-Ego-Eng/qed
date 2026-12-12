@@ -1,0 +1,294 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Tank.fee",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "fee",
+          "range": {
+            "max": 10,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Tank",
+      "invariants": [],
+      "name": "Tank",
+      "statemachine": {
+        "description": null,
+        "id": "Tank.Use",
+        "initial": "Tank.Use.Open",
+        "name": "Use",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Use.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Tank.level",
+                "value": {
+                  "Choice": {
+                    "chosen": {
+                      "Binary": {
+                        "lhs": {
+                          "AttrRef": {
+                            "attr": "Tank.level"
+                          }
+                        },
+                        "op": "Sub",
+                        "rhs": {
+                          "ParamRef": {
+                            "name": "amount"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "Binary": {
+                        "lhs": {
+                          "AttrRef": {
+                            "attr": "Tank.level"
+                          }
+                        },
+                        "op": "Ge",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 10
+                          }
+                        }
+                      }
+                    },
+                    "other": {
+                      "IntLit": {
+                        "value": 0
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "drain",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "amount",
+                  "range": {
+                    "max": 20,
+                    "min": 1
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Tank.Use[Open->Open on drain]",
+            "source": "Tank.Use.Open",
+            "target": "Tank.Use.Open",
+            "updates": []
+          },
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Tank.level",
+                "value": {
+                  "Choice": {
+                    "chosen": {
+                      "Binary": {
+                        "lhs": {
+                          "AttrRef": {
+                            "attr": "Tank.level"
+                          }
+                        },
+                        "op": "Add",
+                        "rhs": {
+                          "ParamRef": {
+                            "name": "amount"
+                          }
+                        }
+                      }
+                    },
+                    "condition": {
+                      "Binary": {
+                        "lhs": {
+                          "AttrRef": {
+                            "attr": "Tank.level"
+                          }
+                        },
+                        "op": "Le",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 80
+                          }
+                        }
+                      }
+                    },
+                    "other": {
+                      "IntLit": {
+                        "value": 100
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "target": "Tank.fee",
+                "value": {
+                  "Choice": {
+                    "chosen": {
+                      "IntLit": {
+                        "value": 5
+                      }
+                    },
+                    "condition": {
+                      "Binary": {
+                        "lhs": {
+                          "ParamRef": {
+                            "name": "amount"
+                          }
+                        },
+                        "op": "Lt",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 5
+                          }
+                        }
+                      }
+                    },
+                    "other": {
+                      "Choice": {
+                        "chosen": {
+                          "IntLit": {
+                            "value": 2
+                          }
+                        },
+                        "condition": {
+                          "Binary": {
+                            "lhs": {
+                              "ParamRef": {
+                                "name": "amount"
+                              }
+                            },
+                            "op": "Lt",
+                            "rhs": {
+                              "IntLit": {
+                                "value": 15
+                              }
+                            }
+                          }
+                        },
+                        "other": {
+                          "IntLit": {
+                            "value": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "fill",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "amount",
+                  "range": {
+                    "max": 20,
+                    "min": 1
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": null,
+            "id": "Tank.Use[Open->Open on fill]",
+            "source": "Tank.Use.Open",
+            "target": "Tank.Use.Open",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Conditional values: each case's condition narrows the values it reads, so\nthe gate shows that a saturating effect stays within its range.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Tank",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

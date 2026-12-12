@@ -236,6 +236,16 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
             );
         }
         E::Before { .. } => return Err("a finder has no value from before".to_string()),
+        E::Choice {
+            condition: c,
+            chosen,
+            other,
+        } => format!(
+            "(CASE WHEN {} THEN {} ELSE {} END)",
+            condition(c, scope)?,
+            condition(chosen, scope)?,
+            condition(other, scope)?
+        ),
     })
 }
 

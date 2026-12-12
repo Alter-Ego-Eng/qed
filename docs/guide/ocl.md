@@ -117,5 +117,8 @@ The rest of OCL is outside the subset:
 
 `qed import --ocl` refuses each of these, naming the construct and why. Some
 may be added later, each only when it keeps expressions two-valued and total:
-- `let`, as a named value;
-- `if … then … else … endif` in values, as library operations already have it.
+- `let`, as a named value.
+
+`if … then … else … endif` is read as a [conditional
+value](language.md#conditional-values) (`(A if C, otherwise B)`), and
+exported as one.

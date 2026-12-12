@@ -367,16 +367,18 @@ pub enum Idiom {
     NamedConstants,
     IteratorQuantifiers,
     IteratorSums,
+    Selections,
 }
 
 impl Idiom {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::CompoundAssignments,
         Self::NamedConstants,
         Self::IteratorQuantifiers,
         Self::IteratorSums,
+        Self::Selections,
     ];
 
     /// The value's name in the model.
@@ -386,6 +388,7 @@ impl Idiom {
             Self::NamedConstants => "NamedConstants",
             Self::IteratorQuantifiers => "IteratorQuantifiers",
             Self::IteratorSums => "IteratorSums",
+            Self::Selections => "Selections",
         }
     }
 
@@ -396,6 +399,7 @@ impl Idiom {
             Self::NamedConstants => "",
             Self::IteratorQuantifiers => "",
             Self::IteratorSums => "",
+            Self::Selections => "",
         }
     }
 }

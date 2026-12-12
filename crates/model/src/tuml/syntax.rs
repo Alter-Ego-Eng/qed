@@ -393,6 +393,9 @@ pub enum Expr {
     Exists(Name, Name, Box<Expr>),
     /// `for each VAR of the LIST, CONDITION`.
     ForAll(Name, Name, Box<Expr>),
+    /// `(VALUE if CONDITION, otherwise VALUE)`: the condition, the chosen
+    /// value, the other.
+    Choice(Box<Expr>, Box<Expr>, Box<Expr>),
 }
 
 pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
@@ -2108,6 +2111,8 @@ impl<'t> Parser<'t> {
             Tok::LParen => {
                 self.bump();
                 let e = self.value()?;
+                self.probe(self.i, Expected::Word("if".into()));
+                let e = if self.is_word("if") { self.choice(e)? } else { e };
                 self.punct(Tok::RParen)?;
                 Ok(e)
             }
@@ -2158,6 +2163,33 @@ impl<'t> Parser<'t> {
                 self.error("a value (a number, text in quotes, true, false, an enumeration value or \"the …\")")
             }
         }
+    }
+
+    /// After `(VALUE`: `if CONDITION, VALUE if CONDITION, …, otherwise
+    /// VALUE`, the cases in order (the first whose condition holds gives the
+    /// value); the closing `)` is left to the caller.
+    fn choice(&mut self, chosen: Expr) -> Result<Expr, Error> {
+        self.word("if")?;
+        let condition = self.condition()?;
+        if self.at(&Tok::RParen) {
+            return Err(Error::at(
+                self.pos(),
+                "expected \", otherwise …\": a conditional value ends with the value it takes when no condition holds",
+            ));
+        }
+        self.punct(Tok::Comma)?;
+        self.probe(self.i, Expected::Word("otherwise".into()));
+        let other = if self.eat_word("otherwise") {
+            self.value()?
+        } else {
+            let next = self.value()?;
+            self.choice(next)?
+        };
+        Ok(Expr::Choice(
+            Box::new(condition),
+            Box::new(chosen),
+            Box::new(other),
+        ))
     }
 
     /// Notes the words that may start a value, for completion; returns `w`.

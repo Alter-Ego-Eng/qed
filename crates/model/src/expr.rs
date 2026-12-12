@@ -21,6 +21,11 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
         Expr::Contains { text, part } => vec![text, part],
         Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
+        Expr::Choice {
+            condition,
+            chosen,
+            other,
+        } => vec![condition, chosen, other],
     }
 }
 

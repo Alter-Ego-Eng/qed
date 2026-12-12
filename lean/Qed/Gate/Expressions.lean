@@ -113,6 +113,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `for each V of the LIST, BODY`. -/
   | forAll {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
       Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.ForAll v a b) boolT
+  /-- `(A if C, otherwise B)`: a condition, and two values of one type. -/
+  | choice {Γ : Ctx} {c a b : Expr} {t : TypeRef} :
+      HasType Γ c boolT → HasType Γ a t → HasType Γ b t → HasType Γ (.Choice c a b) t
 
 /-! ## Type inference (checker) -/
 
@@ -168,6 +171,10 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .ForAll v a b =>
     match Γ.listAttr a with
     | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
+    | none => none
+  | Γ, .Choice c a b =>
+    match infer Γ a with
+    | some t => if infer Γ c = some boolT ∧ infer Γ b = some t then some t else none
     | none => none
 
 theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
@@ -261,6 +268,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     next x hx =>
       split at h
       next hb => cases h; exact .forAll hx (ih _ _ hb)
+      next => cases h
+    next => cases h
+  | Choice c a b ihc iha ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next u hu =>
+      split at h
+      next hk => cases h; exact .choice (ihc _ _ hk.1) (iha _ _ hu) (ihb _ _ hk.2)
       next => cases h
     next => cases h
 

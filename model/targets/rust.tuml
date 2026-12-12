@@ -71,3 +71,8 @@ Idioms:
   - sums as iterators
     > `the sum of the L` is `l.iter().sum::<i64>()`: the values are within
     > their ranges and the list within its maximum, so the sum fits 64 bits.
+  - choices as selections
+    > `(A if C, otherwise B)` is `core::hint::select_unpredictable(C, A, B)`:
+    > both values are computed, without a branch, and the gate shows that
+    > every value either case computes fits 32 bits, so the result is the
+    > chosen value. Needs Rust 1.88.

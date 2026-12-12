@@ -1948,7 +1948,25 @@ impl<'a> Gen<'a> {
                 );
                 (format!("{name}({})", pointer(obj)), CTy::Int, true)
             }
-            Value::Element { .. } | Value::Choice { .. } => {
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                let k = self.expr(c, params, element, condition, obj)?;
+                let a = self.expr(c, params, element, chosen, obj)?;
+                let b = self.expr(c, params, element, other, obj)?;
+                if a.1 != b.1 {
+                    return Err(unsupported(element, "a choice between values of two types"));
+                }
+                let ty = a.1.clone();
+                (
+                    format!("({} ? {} : {})", operand(k), operand(a), operand(b)),
+                    ty,
+                    true,
+                )
+            }
+            Value::Element { .. } => {
                 return Err(unsupported(element, "lists are not unrolled on C targets"));
             }
             Value::Loop {

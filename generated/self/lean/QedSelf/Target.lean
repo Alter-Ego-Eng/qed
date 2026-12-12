@@ -384,6 +384,7 @@ inductive Idiom where
   | NamedConstants
   | IteratorQuantifiers
   | IteratorSums
+  | Selections
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Idiom where
@@ -392,6 +393,7 @@ instance : ToJson Idiom where
     | .NamedConstants => .str "NamedConstants"
     | .IteratorQuantifiers => .str "IteratorQuantifiers"
     | .IteratorSums => .str "IteratorSums"
+    | .Selections => .str "Selections"
 
 instance : FromJson Idiom where
   fromJson?
@@ -399,11 +401,12 @@ instance : FromJson Idiom where
     | .str "NamedConstants" => .ok .NamedConstants
     | .str "IteratorQuantifiers" => .ok .IteratorQuantifiers
     | .str "IteratorSums" => .ok .IteratorSums
+    | .str "Selections" => .ok .Selections
     | _ => .error "expected a Idiom"
 
 /-- Every value, in the order of the model. -/
 def Idiom.all : _root_.List Idiom :=
-  [.CompoundAssignments, .NamedConstants, .IteratorQuantifiers, .IteratorSums]
+  [.CompoundAssignments, .NamedConstants, .IteratorQuantifiers, .IteratorSums, .Selections]
 
 /-- The value's name in the model. -/
 def Idiom.name : Idiom → _root_.String
@@ -411,6 +414,7 @@ def Idiom.name : Idiom → _root_.String
   | .NamedConstants => "NamedConstants"
   | .IteratorQuantifiers => "IteratorQuantifiers"
   | .IteratorSums => "IteratorSums"
+  | .Selections => "Selections"
 
 /-- The value's description in the model (empty if it has none). -/
 def Idiom.description : Idiom → _root_.String
@@ -418,6 +422,7 @@ def Idiom.description : Idiom → _root_.String
   | .NamedConstants => ""
   | .IteratorQuantifiers => ""
   | .IteratorSums => ""
+  | .Selections => ""
 
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where

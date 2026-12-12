@@ -404,6 +404,10 @@ inductive Expr where
   /-- The value of an attribute before the event (`the delivered before the
     event`), OCL's `@pre`: only in a postcondition. -/
   | Before (attr : Id)
+  /-- A conditional value (`(5 if the total is less than 50, otherwise 0)`):
+    the chosen value when the condition holds, else the other. Both have
+    the same type. -/
+  | Choice (condition : Expr) (chosen : Expr) (other : Expr)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -423,6 +427,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Exists var list body => .obj #[("Exists", .obj #[("var", toJson var), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .ForAll var list body => .obj #[("ForAll", .obj #[("var", toJson var), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .Before attr => .obj #[("Before", .obj #[("attr", toJson attr)])]
+  | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Expr.toJsonImpl condition), ("chosen", Expr.toJsonImpl chosen), ("other", Expr.toJsonImpl other)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -445,6 +450,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Exists" => return .Exists (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "ForAll" => return .ForAll (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "Before" => return .Before (← body.getWith fromJson? "attr")
+  | "Choice" => return .Choice (← body.getWith Expr.fromJsonImpl "condition") (← body.getWith Expr.fromJsonImpl "chosen") (← body.getWith Expr.fromJsonImpl "other")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

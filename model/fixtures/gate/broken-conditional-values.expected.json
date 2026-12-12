@@ -1,0 +1,9 @@
+[
+  {
+    "element": "Tank.Use[Open->Open on drain]",
+    "hint": "add a condition such as \"if the ... is less than ...\", or narrow the range of a parameter",
+    "message": "the level may become anything from negative 10 to 99, outside its range (from 0 to 100)",
+    "rule": "R.EffectRange",
+    "severity": "Error"
+  }
+]

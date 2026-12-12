@@ -687,11 +687,12 @@ const CONSTRUCTS: [(Construct, &str); 13] = [
 ];
 
 /// The idioms a language may have, in words.
-pub const IDIOMS: [(Idiom, &str); 4] = [
+pub const IDIOMS: [(Idiom, &str); 5] = [
     (Idiom::CompoundAssignments, "compound assignments"),
     (Idiom::NamedConstants, "named constants"),
     (Idiom::IteratorQuantifiers, "quantifiers as iterators"),
     (Idiom::IteratorSums, "sums as iterators"),
+    (Idiom::Selections, "choices as selections"),
 ];
 
 /// An idiom in words, as target models write it.

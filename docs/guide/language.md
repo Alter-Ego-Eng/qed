@@ -262,6 +262,7 @@ Rule "small orders" for an Order:
 | `the item count` | an attribute, or a parameter of the event |
 | `the number of the L`, `the sum of the L`, `the length of T`, `T contains U` | lists and texts (see [Bounded lists and texts](#bounded-lists-and-texts)) |
 | `EUR`, `12`, `2.50`, `"text"`, `true`, `false` | literals |
+| `(A if C, B if D, otherwise E)` | a [conditional value](#conditional-values) |
 
 Rule names are lowercase words in quotes.
 
@@ -300,6 +301,40 @@ A transition is: `on <event> [with <parameter> (<type> [from MIN to MAX]) and �
 and …]`. Exactly one state is `(initial)`. Lists also take `add <value> to the
 <list>` and `clear the <list>`. The effects all read the values from before the
 event.
+
+### Conditional values
+
+A value can depend on a condition. It is written in parentheses, its cases
+in order, and ends with the value it takes when no condition holds:
+
+```tuml
+Model Tank, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+  - fee: integer from 0 to 10, initially 0
+
+State machine Use for a Tank:
+  - states: Open (initial)
+  - on drain with amount (integer from 1 to 20), Open becomes Open, then set the level to (the level minus the amount if the level is at least 20, otherwise 0)
+  - on fill with amount (integer from 1 to 20), Open becomes Open, then set the fee to (5 if the amount is less than 5, 2 if the amount is less than 15, otherwise 0)
+```
+
+The first case whose condition holds gives the value. The parentheses keep
+its `if` and its commas apart from a transition's condition and effects.
+Both values of a case have the same type.
+
+The gate reads each case knowing its condition: in `drain`, the level is at
+least 20 where it subtracts the amount (at most 20), and the result is never
+below 0. Written with `if the level is at least 10`, the gate refuses it:
+`the level may become anything from negative 10 to 99, outside its range`.
+
+On each target a conditional value becomes that target's own form: `?:` in C
+and SystemVerilog, `core::hint::select_unpredictable` in Rust (the idiom
+`choices as selections` of the [Rust target model](targets.md): both values
+computed, without a branch, which the gate allows because it checks every
+value each case computes), `CASE WHEN` in SQL, and `if … then … else … endif`
+in OCL (`qed export --ocl`; `qed import --ocl` reads it back).
 
 ### Postconditions
 

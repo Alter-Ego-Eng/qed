@@ -123,9 +123,12 @@ Refused:
   model terms, each with that meaning as its description. Generators write
   them natively only when they are listed; lifters read them only when they
   are listed. The catalogue has `compound assignments` and `named constants`
-  (read by the C lifter), and `quantifiers as iterators` and `sums as
+  (read by the C lifter), `quantifiers as iterators` and `sums as
   iterators` (written by the Rust printer, which refuses quantifiers and sums
-  when they are missing, since Rust targets have no emulation for them):
+  when they are missing, since Rust targets have no emulation for them), and
+  `choices as selections` ([conditional values](language.md#conditional-values)
+  as `core::hint::select_unpredictable`, written by the Rust printers, which
+  refuse conditional values without it):
 
   ```text
   Idioms:

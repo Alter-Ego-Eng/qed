@@ -974,7 +974,19 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("the sum of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
-                seq(vec![lit("("), r("value"), lit(")")]),
+                seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),
+            ]),
+        ),
+        // A conditional value: `(5 if …, 2 if …, otherwise 0)`.
+        (
+            "cases",
+            seq(vec![
+                lit("if"),
+                r("condition"),
+                lit(","),
+                star(seq(vec![r("value"), lit("if"), r("condition"), lit(",")])),
+                lit("otherwise"),
+                r("value"),
             ]),
         ),
         ("name", plus(r("LOWER"))),

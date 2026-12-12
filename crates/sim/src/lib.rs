@@ -988,6 +988,16 @@ impl<'a> Sim<'a> {
                 }
                 Val::Bool(!exists)
             }
+            // Only the branch taken is read, as C's `?:` does.
+            Expr::Choice {
+                condition,
+                chosen,
+                other,
+            } => match self.eval(obj, scope, condition)? {
+                Val::Bool(true) => self.eval(obj, scope, chosen)?,
+                Val::Bool(false) => self.eval(obj, scope, other)?,
+                _ => return None,
+            },
             Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

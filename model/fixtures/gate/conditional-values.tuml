@@ -1,0 +1,12 @@
+Model Tank, version 1.
+> Conditional values: each case's condition narrows the values it reads, so
+> the gate shows that a saturating effect stays within its range.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+  - fee: integer from 0 to 10, initially 0
+
+State machine Use for a Tank:
+  - states: Open (initial)
+  - on drain with amount (integer from 1 to 20), Open becomes Open, then set the level to (the level minus the amount if the level is at least 20, otherwise 0)
+  - on fill with amount (integer from 1 to 20), Open becomes Open, then set the level to (the level plus the amount if the level is at most 80, otherwise 100) and set the fee to (5 if the amount is less than 5, 2 if the amount is less than 15, otherwise 0)

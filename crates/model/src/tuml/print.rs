@@ -857,6 +857,26 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             ),
             2,
         ),
+        Expr::Choice { .. } => {
+            // A chain of cases: `(A if C, B if D, otherwise E)`.
+            let mut parts = Vec::new();
+            let mut e = e;
+            while let Expr::Choice {
+                condition: c,
+                chosen,
+                other,
+            } = e
+            {
+                parts.push(format!(
+                    "{} if {}",
+                    value(element, chosen, 0)?,
+                    condition(element, c)?
+                ));
+                e = other;
+            }
+            parts.push(format!("otherwise {}", value(element, e, 0)?));
+            (format!("({})", parts.join(", ")), 3)
+        }
         _ => return err(element, "a condition cannot be used as a value"),
     };
     Ok(if prec < min {

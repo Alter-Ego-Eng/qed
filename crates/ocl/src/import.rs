@@ -317,10 +317,33 @@ impl Scope<'_> {
                     operand: Box::new(self.expr(other)?),
                 },
             },
-            X::If(..) => {
-                return self.refuse(
-                    "if … then … else … endif: conditional values exist only as the cases of library operations",
-                );
+            X::If(c, a, b) => {
+                let (chosen, other) = (self.expr(a)?, self.expr(b)?);
+                // qed chooses between values; between conditions, `and`
+                // and `or` say it.
+                let condition = |e: &Expr| {
+                    matches!(
+                        e,
+                        Expr::BoolLit { .. }
+                            | Expr::Unary {
+                                op: UnaryOp::Not,
+                                ..
+                            }
+                            | Expr::Contains { .. }
+                            | Expr::Exists { .. }
+                            | Expr::ForAll { .. }
+                    ) || matches!(e, Expr::Binary { op, .. } if !matches!(op, BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul))
+                };
+                if condition(&chosen) || condition(&other) {
+                    return self.refuse(
+                        "if … then … else … endif between conditions: qed chooses between values; write it with and, or",
+                    );
+                }
+                Expr::Choice {
+                    condition: Box::new(self.expr(c)?),
+                    chosen: Box::new(chosen),
+                    other: Box::new(other),
+                }
             }
             X::Collection(k, _) => {
                 return self.refuse(format!(

@@ -140,8 +140,8 @@ def OutcomeOk (t : Target) (o : Outcome) : Prop :=
 instance (t : Target) (o : Outcome) : Decidable (OutcomeOk t o) := by
   unfold OutcomeOk; infer_instance
 
-def allOutcomes : List Outcome :=
-  [.Ok, .InvalidArgument, .OutOfRange, .NotAllowed, .Refused, .RuleBroken]
+/-- Every outcome, as `model/self/target.tuml` lists them (generated). -/
+def allOutcomes : List Outcome := Outcome.all
 
 /-- An outcome as the target model writes it. -/
 def outcomeWords : Outcome → String
@@ -211,7 +211,7 @@ A target that unrolls lists (step 21d) stores a list of at most N as N
 values and a count: it must accept lists with a maximum (not refuse
 "several values") and refuse lists without one, which have no N. -/
 
-def allRewrites : List Rewrite := [.UnrolledLists, .QuantifiersAsLoops]
+def allRewrites : List Rewrite := Rewrite.all
 
 def emulated (t : Target) : List Rewrite := t.emulations.toList.map (·.rewrite)
 
@@ -341,8 +341,8 @@ writes quantifiers or sums as iterators does not also rewrite them as loops
 or unroll its lists, which would give the printer two forms of one
 construct. -/
 
-def allIdioms : List Idiom :=
-  [.CompoundAssignments, .NamedConstants, .IteratorQuantifiers, .IteratorSums]
+/-- Every idiom, as `model/self/target.tuml` lists them (generated). -/
+def allIdioms : List Idiom := Idiom.all
 
 def idioms (t : Target) : List Idiom := t.idioms.toList.map (·.idiom)
 
@@ -363,6 +363,7 @@ def idiomWords : Idiom → String
   | .NamedConstants => "named constants"
   | .IteratorQuantifiers => "quantifiers as iterators"
   | .IteratorSums => "sums as iterators"
+  | .Selections => "choices as selections"
 
 def idiomOk (t : Target) (i : Idiom) : Option Diagnostic :=
   require (IdiomOk t i)

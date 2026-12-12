@@ -133,7 +133,7 @@ pub fn value(element: &str, v: &Value, scope: &dyn Scope) -> Result<(String, Ty)
 
 /// The Rust language model lists the idiom (step 20c): the printer writes
 /// a construct natively only for the meaning its catalogue states.
-fn idiom(element: &str, i: Idiom) -> Result<(), CartridgeError> {
+pub fn idiom(element: &str, i: Idiom) -> Result<(), CartridgeError> {
     idiom_in(crate::targets::rust(), element, i)
 }
 
@@ -290,7 +290,31 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 Ty::Bool,
             )
         }
-        Value::Element { .. } | Value::Choice { .. } | Value::Loop { .. } => {
+        Value::Choice {
+            condition,
+            chosen,
+            other,
+        } => {
+            let k = translate(element, condition, scope)?;
+            let a = translate(element, chosen, scope)?;
+            let b = translate(element, other, scope)?;
+            if a.ty != b.ty {
+                return Err(unsupported(
+                    element,
+                    "a choice between values of two types".to_string(),
+                ));
+            }
+            // An `if` expression binds loosest: in parentheses as an operand.
+            idiom(element, Idiom::Selections)?;
+            atom(
+                format!(
+                    "core::hint::select_unpredictable({}, {}, {})",
+                    k.text, a.text, b.text
+                ),
+                a.ty,
+            )
+        }
+        Value::Element { .. } | Value::Loop { .. } => {
             return Err(unsupported(
                 element,
                 "Rust targets read lists with iterators: they are not unrolled or written as loops"

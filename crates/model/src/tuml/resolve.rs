@@ -1757,6 +1757,21 @@ impl Resolver {
                     body: Box::new(body),
                 }
             }
+            S::Choice(c, a, b) => {
+                // In the order they are written: the chosen value, its
+                // condition, the other value.
+                let (chosen, condition) = match self.both(self.expr(scope, a), self.expr(scope, c))
+                {
+                    Ok(p) => (Ok(p.0), p.1),
+                    Err(e) => (Err(e), Expr::BoolLit { value: true }),
+                };
+                let (chosen, other) = self.both(chosen, self.expr(scope, b))?;
+                Expr::Choice {
+                    condition: Box::new(condition),
+                    chosen: Box::new(chosen),
+                    other: Box::new(other),
+                }
+            }
             S::Binary(op, l, r) => {
                 let (lhs, rhs) = self.both(self.expr(scope, l), self.expr(scope, r))?;
                 Expr::Binary {

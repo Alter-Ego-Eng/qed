@@ -27,10 +27,11 @@ use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, w
 use qed_cartridge_api::procedure::{
     self, Branch, Invocation, Machine, Operator, Procedure, Value, lower,
 };
-use qed_cartridge_api::rust::{ident, pascal, snake};
+use qed_cartridge_api::rust::{ident, idiom, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{Expr, Model, Parameter};
+use qed_model::target::Idiom;
 
 pub struct RustNoStd;
 
@@ -1759,7 +1760,29 @@ impl<'a> Core<'a> {
                     "text is not supported on no_std targets",
                 ));
             }
-            Value::Element { .. } | Value::Choice { .. } | Value::Loop { .. } => {
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                let k = self.expr(c, e, element, condition, obj)?;
+                let a = self.expr(c, e, element, chosen, obj)?;
+                let b = self.expr(c, e, element, other, obj)?;
+                if a.1 != b.1 {
+                    return Err(unsupported(element, "a choice between values of two types"));
+                }
+                // An `if` expression binds loosest: in parentheses as an operand.
+                idiom(element, Idiom::Selections)?;
+                (
+                    format!(
+                        "core::hint::select_unpredictable({}, {}, {})",
+                        k.0, a.0, b.0
+                    ),
+                    a.1,
+                    ATOM,
+                )
+            }
+            Value::Element { .. } | Value::Loop { .. } => {
                 return Err(unsupported(
                     element,
                     "no_std targets read lists with iterators: they are not unrolled or written as loops",

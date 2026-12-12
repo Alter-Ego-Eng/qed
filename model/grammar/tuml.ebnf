@@ -183,7 +183,12 @@ factor        = NUMBER | STRING | "true" | "false"
                                                 (* an attribute, or a parameter of the event;
                                                    "before the event": in a postcondition, the
                                                    value before the event *)
-              | "(" value ")" ;
+              | "(" value [ cases ] ")" ;
+(* A conditional value: the first case whose condition holds gives the value,
+   e.g. (5 if the total is less than 50, 2 if the total is less than 200,
+   otherwise 0). Always in parentheses, so its "if" and its commas never
+   meet a guard's or an effect's. *)
+cases         = "if" condition "," { value "if" condition "," } "otherwise" value ;
 
 (* ---------------------------------------------------------------------------
    Patches (.tpatch): changes to one model, in the same language.

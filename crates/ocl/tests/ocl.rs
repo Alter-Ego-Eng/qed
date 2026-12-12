@@ -105,7 +105,7 @@ fn ocl_outside_the_subset_is_refused_with_the_reason() {
         ("inv a: self.rate > 0 xor self.delivered > 0", "xor"),
         (
             "inv a: if self.rate > 0 then true else false endif",
-            "library operations",
+            "qed chooses between values",
         ),
         (
             "inv a: Pump.allInstances()->size() > 0",

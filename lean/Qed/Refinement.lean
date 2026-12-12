@@ -84,6 +84,12 @@ def length : Option Val → Option Val
   | some (.text s) => some (.int s.length)
   | _ => none
 
+/-- A conditional value: the chosen one when the condition holds. -/
+def choose : Option Val → Option Val → Option Val → Option Val
+  | some (.bool true), a, _ => a
+  | some (.bool false), _, b => b
+  | _, _, _ => none
+
 def contains : Option Val → Option Val → Option Val
   | some (.text s), some (.text p) => some (.bool ((s.splitOn p).length > 1))
   | _, _ => none
@@ -115,6 +121,8 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
     | some (.list xs) => some (.bool (xs.attach.all fun x => isTrue (evalE now before ((v, x.1) :: env) b)))
     | _ => none
   | .Before a => before.bind (·.get a)
+  | .Choice c a b =>
+    choose (evalE now before env c) (evalE now before env a) (evalE now before env b)
 
 /-- A value of a procedure, read the same way. Values only rewrites make
 (positions, choices, loops) are outside this semantics. -/
@@ -141,7 +149,9 @@ def evalV (now : Obj) (before : Option Obj) (env : Env) : Value → Option Val
     | some (.list xs) => some (.bool (xs.attach.all fun x => isTrue (evalV now before ((v, x.1) :: env) b)))
     | _ => none
   | .Earlier a => before.bind (·.get a)
-  | .Element .. | .Choice .. | .Loop .. => none
+  | .Choice c a b =>
+    choose (evalV now before env c) (evalV now before env a) (evalV now before env b)
+  | .Element .. | .Loop .. => none
 
 /-- Lowering keeps the meaning of every expression. -/
 theorem evalV_lower (now : Obj) (before : Option Obj) :
@@ -154,6 +164,7 @@ theorem evalV_lower (now : Obj) (before : Option Obj) :
   | Contains t p iht ihp => intro env; simp only [lower, evalV, evalE, iht, ihp]
   | Exists v l b ih => intro env; simp only [lower, evalV, evalE, ih]
   | ForAll v l b ih => intro env; simp only [lower, evalV, evalE, ih]
+  | Choice c a b ihc iha ihb => intro env; simp only [lower, evalV, evalE, ihc, iha, ihb]
   | _ => intro env; rfl
 
 /-! ## What an event does -/

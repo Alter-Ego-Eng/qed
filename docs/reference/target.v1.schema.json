@@ -62,7 +62,8 @@
         "CompoundAssignments",
         "NamedConstants",
         "IteratorQuantifiers",
-        "IteratorSums"
+        "IteratorSums",
+        "Selections"
       ],
       "type": "string"
     },
