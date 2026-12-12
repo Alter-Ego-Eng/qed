@@ -68,7 +68,7 @@ same page.
 | Model | Least bits | Least bytes | C state (Cortex-M4) | Rust state | Flip-flops | C `.text` M4 | Rust `.text` M4 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | pump | 46 | 9 | 10 | 10 | 49 | 984 | 992 |
-| sampler | 110 | 23 | 24 | 24 | — | 668 | 700 |
+| sampler | 120 | 25 | 26 | 26 | 113 | 842 | 846 |
 | probe | 98 | 18 | 18 | 20 | — | 726 | 524 |
 
 The circuit holds the fewest bits plus 3 (the status of the last event).
