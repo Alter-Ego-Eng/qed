@@ -116,9 +116,10 @@ The model is text; everything graphical is generated from it.
 | Editor | `qed lsp` (VS Code, Neovim, Helix) | errors as you type, the gate on save, completion from the grammar, quick fixes, hover, outline |
 | Generated code to model | `qed trace` | the model line behind a compiler, MISRA or Verilator finding |
 
-Diagrams are read-only projections: a change is always a patch, so it is
-checked by the gate and has a review page ([Diagrams and
-review](guide/review.md)).
+Diagrams are read-only projections today: a change is always a patch, so
+it is checked by the gate and has a review page. Editing from the diagrams
+is planned the same way, each gesture producing a patch ([roadmap](roadmap.md), step 25). See [Diagrams and
+review](guide/review.md).
 
 ## qed as a harness
 
@@ -172,7 +173,7 @@ No step needs an LLM, and none calls one unless asked (`qed change`).
 | Patches in the same language; grammars for constrained decoding; every reading problem at once, machine-applicable fixes (`qed fix`) | Compiler and MISRA findings mapped back to the model |
 | Canonical IR JSON, identical in Rust and Lean, with a published [JSON Schema](reference/ir.v1.schema.json) | |
 | Lean gate: structure, state machines, ranges, overflow, postconditions, contracts, queries; [proved sound](reference/diagnostics.md); concrete hints | |
-| Diagrams, documentation pages and review diffs with hazards and impact | |
+| Diagrams, documentation pages and review diffs with hazards and impact | Visual model modification: diagram gestures turned into gated patches (roadmap step 25) |
 | Lowering for `local` and `cloud`, checked by a Lean platform gate (security by design); transformations written in qed | |
 | Self-hosting: qed regenerates its IR and eight other metamodels byte for byte | Behaviour of qed itself as models |
 | Generated services: Rust (axum) with PostgreSQL, OIDC or token auth, OpenTelemetry; Docker Compose and Kubernetes; tested end to end | |

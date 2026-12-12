@@ -224,8 +224,10 @@ stateDiagram-v2
 - **Back to the model**: `qed trace` maps a compiler, clippy, cppcheck or
   Verilator finding in generated code to the model line it comes from.
 
-Editing stays textual: diagrams are read, not edited
-([Diagrams and review](docs/guide/review.md), [Editors](docs/guide/editors.md)).
+Editing is textual today: diagrams are read, not edited. Editing from the
+diagrams is planned, each gesture producing a patch that the gate checks
+([roadmap](docs/roadmap.md), step 25). See [Diagrams and
+review](docs/guide/review.md) and [Editors](docs/guide/editors.md).
 
 ## People and agents on one codebase
 

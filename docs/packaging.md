@@ -32,6 +32,44 @@ Releases are reproducible from the tag: `Cargo.lock` and
 `lean/lean-toolchain` pin the Rust dependencies and the Lean toolchain, and
 the generated code is committed and checked as a fixed point.
 
+## The VS Code extension
+
+CI builds the installable package on every push (artifact `qed-vscode`).
+It needs `qed` on `PATH` (or the `qed.path` setting); the gate is found as
+`qed` finds it.
+
+Install it locally from a checkout:
+
+```sh
+cargo build --release -p qed-cli && export PATH="$PWD/target/release:$PATH"
+(cd lean && lake build qed-check)
+cd editors/vscode && npm ci && npx @vscode/vsce package
+code --install-extension qed-0.0.1.vsix
+```
+
+Publishing is done by a maintainer, once:
+
+1. Create a publisher at <https://marketplace.visualstudio.com/manage>
+   (sign in with a Microsoft account); its ID is permanent.
+2. Create a personal access token in Azure DevOps
+   (<https://dev.azure.com>, *User settings → Personal access tokens*):
+   organisation *All accessible organizations*, scope *Marketplace →
+   Manage*. Keep it out of the repository.
+3. Set `"publisher"` in `editors/vscode/package.json` to the publisher's ID,
+   and raise `"version"` for every later publication (the Marketplace
+   refuses a version twice).
+4. From `editors/vscode`: `npx @vscode/vsce login PUBLISHER` (paste the
+   token), then `npx @vscode/vsce publish` (add `--pre-release` while qed is
+   pre-alpha). `vsce publish --packagePath qed-X.Y.Z.vsix` publishes the
+   package CI built.
+5. For VSCodium, Cursor and other editors that use Open VSX: create a
+   namespace and a token at <https://open-vsx.org>, then
+   `npx ovsx create-namespace PUBLISHER -p TOKEN` once and
+   `npx ovsx publish qed-X.Y.Z.vsix -p TOKEN`.
+
+Publish the extension together with a `qed` release (or after one):
+without the `qed` command it shows syntax colouring only.
+
 ## Determinism and supply chain
 
 What qed produces can be reproduced, and what it depends on is small and

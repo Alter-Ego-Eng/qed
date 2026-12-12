@@ -59,6 +59,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   request to checked C and Rust (`docs/guide/walkthrough.md`), *Extending
   qed* (`docs/guide/extending.md`), and determinism and supply chain
   (`docs/packaging.md`).
+- Roadmap step 25: visual model modification, diagram gestures turned into
+  patches checked by the gate, layout kept outside the model.
 - `qed translate` on Python reads calls made as statements whose value is
   not used, on something other than `self` (`log.debug(...)`, `print(...)`):
   each is an assumption that it does not change the object, checked by

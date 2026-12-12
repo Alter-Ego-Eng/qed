@@ -165,6 +165,8 @@ that qed can fill:
 
 - 2026-12-12 (translation, step 20e second round): a lifted model leaves out the states that no transition read reaches. Reason: when events are set aside, the states only they reach made the gate refuse (`SM.Reachable`, 6 of 7 lifted files), though the part read is sound: the derived tests start from the initial state and drive only the events read, so the code is never in those states while tested. The report lists them as outside the model. Calls whose value is unused and that do not reach `self` are assumptions (the call does not change the object) that conformance checks, not refusals: the same rule as everything else the lift assumes.
 
+- 2026-12-12 (visual model modification, roadmap step 25, requested by the maintainer): diagram edits produce patches, never text edits, and layout lives in a sidecar file outside the model. Reason: one change path (grammar, gate, review page) for people typing, people drawing and agents; the model's diffs stay about meaning, not positions. Experiment: time and errors for a domain expert making the same change by diagram, by text, and by asking an agent.
+
 ## Experiments to run
 
 - token counts: the `.tuml` model versus the generated code, per cartridge
