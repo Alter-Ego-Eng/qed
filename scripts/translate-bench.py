@@ -11,8 +11,9 @@ run `qed translate`, and sort the outcome:
   Rust agree on every test;
 - `differs`: lifted and gated, but a conformance run differs or could not
   run (which side, and why, is recorded);
-- `unrunnable`: lifted and gated, but the source cannot run where the
-  benchmark runs (a module it imports is not installed);
+- `unrunnable`: lifted and gated, but the source cannot be imported where
+  the benchmark runs (a module it imports is not installed, or is a sibling
+  in its repository, which is not fetched);
 - `gate`: lifted, but the gate refuses the model;
 - `refused`: the lifter refuses the file, with the reason sorted into the
   categories below (the first that matches the message).
@@ -168,7 +169,7 @@ def run(f, qed):
         elif "does not pass the gate" in text:
             rules = sorted(set(re.findall(r"error\[([A-Za-z]+\.[A-Za-z]+)\]", p.stdout + p.stderr)))
             entry.update(outcome="gate", rules=rules)
-        elif "No module named" in sides.get("source", ""):
+        elif re.search(r"No module named|ImportError", sides.get("source", "")):
             entry["outcome"] = "unrunnable"
             entry["reason"] = sides["source"][-200:]
         else:

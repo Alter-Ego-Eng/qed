@@ -49,6 +49,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- The README pitches qed from measured facts, with diagrams of how people,
+  LLMs, the model and the code interact, the Lean gate's diagnostics on an
+  example, use with or without an LLM, several agents on one codebase,
+  translation of existing code and self-hosting. New pages: *How qed
+  works* (`docs/overview.md`, with what works today) and *Benchmarks at a
+  glance* (`docs/benchmarks/summary.md`).
 - `qed translate` on Python reads calls made as statements whose value is
   not used, on something other than `self` (`log.debug(...)`, `print(...)`):
   each is an assumption that it does not change the object, checked by

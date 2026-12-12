@@ -2,6 +2,8 @@
 
 [Introduction](README.md)
 
+- [How qed works](overview.md)
+
 # Getting started
 
 - [Installation](install.md)
@@ -25,7 +27,7 @@
 - [Model transformations](guide/transformations.md)
 - [qed and OCL](guide/ocl.md)
 - [Existing code](guide/existing-code.md)
-- [Translating hand-written C](guide/translation.md)
+- [Translating hand-written C and Python](guide/translation.md)
 - [Command line](guide/cli.md)
 - [Architecture](guide/architecture.md)
 - [Engineering domains and profiles](guide/domains.md)
@@ -42,7 +44,8 @@
 - [Roadmap](roadmap.md)
 - [Testing](testing.md)
 - [Packaging and releases](packaging.md)
-- [Benchmarks](benchmarks/plan.md)
+- [Benchmarks at a glance](benchmarks/summary.md)
+- [Benchmarks: plan](benchmarks/plan.md)
   - [Fault injection](benchmarks/faults.md)
   - [Speed](benchmarks/speed.md)
   - [Resources of the generated code](benchmarks/resources.md)

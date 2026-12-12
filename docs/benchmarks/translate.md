@@ -38,7 +38,8 @@ Actions: the `translate-bench` workflow (see Sandbox below).
   conformance, a gated file is *accepted* (the source, the generated C
   and the generated Rust agree with the model on every test), *differs*
   (one of them does not, or could not run), or *unrunnable* (the source
-  imports a module the sandbox does not have).
+  imports a module the sandbox does not have, often a sibling module of its
+  repository, which the benchmark does not fetch).
 
 ## Results
 
