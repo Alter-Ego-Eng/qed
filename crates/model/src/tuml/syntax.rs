@@ -172,6 +172,8 @@ pub enum TraceItem {
     /// `on dose, Running becomes Running`.
     Transition {
         event: Name,
+        /// `after 30 seconds, …`: the milliseconds of a timed transition.
+        after: Option<i64>,
         source: Ident,
         target: Ident,
         pos: Pos,
@@ -263,6 +265,8 @@ pub enum MachineItem {
     /// A transition, written as in the model without condition and effects.
     Transition {
         event: Name,
+        /// `after 30 seconds, …`: the milliseconds of a timed transition.
+        after: Option<i64>,
         source: Ident,
         target: Ident,
         pos: Pos,
@@ -337,6 +341,9 @@ pub struct StateDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransitionDecl {
     pub event: Name,
+    /// `after 30 seconds, …`: a timed transition, its milliseconds; its
+    /// event is `time passes`.
+    pub after: Option<i64>,
     pub params: Vec<ParamDecl>,
     pub source: Ident,
     pub target: Ident,
@@ -964,14 +971,14 @@ impl<'t> Parser<'t> {
             return Ok(MachineItem::State(self.upper("a state name")?));
         }
         let pos = self.pos();
-        self.word("on")?;
-        let event = self.name("an event name")?;
+        let (event, after) = self.trigger()?;
         self.punct(Tok::Comma)?;
         let source = self.upper("a state name")?;
         self.word("becomes")?;
         let target = self.upper("a state name")?;
         Ok(MachineItem::Transition {
             event,
+            after,
             source,
             target,
             pos,
@@ -1120,16 +1127,16 @@ impl<'t> Parser<'t> {
         if self.eat_word("state") {
             return Ok(TraceItem::State(self.upper("a state name")?));
         }
-        if self.is_word("on") {
+        if self.is_word("on") || self.is_word("after") {
             let pos = self.pos();
-            self.bump();
-            let event = self.name("an event name")?;
+            let (event, after) = self.trigger()?;
             self.punct(Tok::Comma)?;
             let source = self.upper("a state name")?;
             self.word("becomes")?;
             let target = self.upper("a state name")?;
             return Ok(TraceItem::Transition {
                 event,
+                after,
                 source,
                 target,
                 pos,
@@ -1815,13 +1822,67 @@ impl<'t> Parser<'t> {
         })
     }
 
+    /// `on EVENT` or `after N UNIT` (a timed transition, whose event is
+    /// `time passes`): the event and, for a timed transition, its milliseconds.
+    fn trigger(&mut self) -> Result<(Name, Option<i64>), Error> {
+        if self.is_word("after") {
+            let pos = self.pos();
+            self.bump();
+            let n: i64 = match self.peek().clone() {
+                Tok::Number(n) if !n.contains('.') => {
+                    self.bump();
+                    n.parse()
+                        .map_err(|_| Error::at(pos, "this duration is too long"))?
+                }
+                _ => {
+                    return self.error("a whole number of milliseconds, seconds, minutes or hours");
+                }
+            };
+            let unit_pos = self.pos();
+            let unit = match self.peek().clone() {
+                Tok::Word(w) => w,
+                _ => return self.error("a unit: milliseconds, seconds, minutes or hours"),
+            };
+            let Some(ms) = super::names::unit_ms(&unit, n) else {
+                return Err(Error::at(
+                    unit_pos,
+                    format!(
+                        "expected a unit (\"{}\"), found \"{unit}\"",
+                        if n == 1 {
+                            "millisecond\", \"second\", \"minute\" or \"hour"
+                        } else {
+                            "milliseconds\", \"seconds\", \"minutes\" or \"hours"
+                        }
+                    ),
+                ));
+            };
+            self.bump();
+            if n < 1 {
+                return Err(Error::at(
+                    pos,
+                    "a timed transition waits at least 1 millisecond",
+                ));
+            }
+            let ms =
+                ms.ok_or_else(|| Error::at(pos, "a timed transition waits at most 100 hours"))?;
+            return Ok((
+                Name {
+                    words: vec!["time".to_string(), "passes".to_string()],
+                    pos,
+                },
+                Some(ms),
+            ));
+        }
+        self.word("on")?;
+        Ok((self.name("an event name")?, None))
+    }
+
     fn transition(&mut self) -> Result<TransitionDecl, Error> {
         let pos = self.pos();
         self.punct(Tok::Dash)?;
-        self.word("on")?;
-        let event = self.name("an event name")?;
+        let (event, after) = self.trigger()?;
         let mut params = Vec::new();
-        if self.eat_word("with") {
+        if after.is_none() && self.eat_word("with") {
             loop {
                 let p = self.name("a parameter name")?;
                 self.punct(Tok::LParen)?;
@@ -1885,6 +1946,7 @@ impl<'t> Parser<'t> {
         }
         Ok(TransitionDecl {
             event,
+            after,
             params,
             source,
             target,

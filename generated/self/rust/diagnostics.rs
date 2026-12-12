@@ -239,12 +239,16 @@ pub enum ModelRule {
     /// Element: derived value.
     /// the value of a derived value is well typed
     EDerivedType,
+    /// Element: transition.
+    /// a timed transition reaches the gate lowered: qed gives its class a
+    /// `time in state` attribute and a `time passes` event first
+    SMTimed,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -300,6 +304,7 @@ impl ModelRule {
         Self::EUpdateType,
         Self::EDerivedOrder,
         Self::EDerivedType,
+        Self::SMTimed,
     ];
 
     /// The value's name in the model.
@@ -360,6 +365,7 @@ impl ModelRule {
             Self::EUpdateType => "EUpdateType",
             Self::EDerivedOrder => "EDerivedOrder",
             Self::EDerivedType => "EDerivedType",
+            Self::SMTimed => "SMTimed",
         }
     }
 
@@ -516,6 +522,9 @@ impl ModelRule {
             }
             Self::EDerivedType => {
                 "Element: derived value.\nthe value of a derived value is well typed"
+            }
+            Self::SMTimed => {
+                "Element: transition.\na timed transition reaches the gate lowered: qed gives its class a\n`time in state` attribute and a `time passes` event first"
             }
         }
     }

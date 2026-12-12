@@ -585,6 +585,9 @@ fn operation_head(o: &Operation, end: &str) -> String {
 }
 
 fn event_text(t: &Transition) -> String {
+    if let Some(ms) = t.after {
+        return format!("after {}", super::names::duration_words(ms));
+    }
     let mut s = words(&t.event.name);
     if !t.event.params.is_empty() {
         let ps: Vec<String> = t
@@ -653,8 +656,9 @@ fn guard_and_effects(t: &Transition) -> Result<String> {
 
 /// A transition line without its dash, e.g. `on place, Draft becomes Placed`.
 fn transition_line(t: &Transition) -> Result<String> {
+    let on = if t.after.is_some() { "" } else { "on " };
     Ok(format!(
-        "on {}, {} becomes {}{}",
+        "{on}{}, {} becomes {}{}",
         event_text(t),
         last_segment(&t.source),
         last_segment(&t.target),

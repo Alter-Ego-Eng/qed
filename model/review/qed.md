@@ -136,6 +136,7 @@ classDiagram
   class Transition {
     id: identifier
     description: optional text
+    after: optional integer
   }
   class Event {
     name: text
@@ -707,6 +708,14 @@ Attributes:
   boolean condition on the values after the event, which may read the
   values from before it (`the delivered before the event`). The gate
   proves it from the condition and the effects.
+
+- **after**: optional integer
+
+  A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
+  milliseconds spent in the source state before it happens; its event
+  is `time passes`. qed lowers it before the gate and the generators
+  read the model: a `time in state` attribute and a `time passes with
+  elapsed` event.
 
 ## Event
 

@@ -32,7 +32,7 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     let model_file = model_file.ok_or("qed conform DIR --model MODEL")?;
     let text = std::fs::read_to_string(model_file)?;
     let model = tuml::parse(&text).map_err(|e| format!("{model_file}: {e}"))?;
-    let model = qed_model::derived::expand(&model);
+    let model = qed_model::lowering::lower(&model);
     let sims = Sim::classes(&model)?;
     if sims.is_empty() {
         return Err(format!("{model_file}: no class has a state machine").into());

@@ -263,16 +263,99 @@ theorem atomsApart_sound {ρ : Env} {c1 c2 : Expr} (h : atomsApart c1 c2 = true)
     next => cases h
   · exact quantApart_sound h h1 h2
 
+/-! ## A part `not (D₁ or … or Dₖ)` against a condition containing a `Dᵢ`
+
+`… and not (A or B)` excludes any condition that has all the parts of `A`
+(or of `B`): the form of "the first that applies", as timed transitions are
+lowered (`qed_model::time`). -/
+
+/-- The parts of a condition joined by `or`. -/
+def disjuncts : Expr → List Expr
+  | .Binary .Or l r => disjuncts l ++ disjuncts r
+  | e => [e]
+
+theorem disjuncts_false {ρ : Env} : ∀ (d : Expr), eval ρ d = some (.bool false) →
+    ∀ D ∈ disjuncts d, eval ρ D = some (.bool false) := by
+  intro d
+  induction d with
+  | Binary op l r ihl ihr =>
+    intro hd D hD
+    cases op with
+    | Or =>
+      simp only [eval] at hd
+      obtain ⟨hl, hr⟩ := binop_or_false hd
+      simp only [disjuncts, List.mem_append] at hD
+      rcases hD with hD | hD
+      · exact ihl hl D hD
+      · exact ihr hr D hD
+    | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne | And =>
+      simp only [disjuncts, List.mem_singleton] at hD; subst hD; exact hd
+  | _ => intro hd D hD; simp only [disjuncts, List.mem_singleton] at hD; subst hD; exact hd
+
+theorem conjuncts_all_true {ρ : Env} : ∀ (g : Expr),
+    (∀ c ∈ conjuncts g, eval ρ c = some (.bool true)) → eval ρ g = some (.bool true) := by
+  intro g
+  induction g with
+  | Binary op l r ihl ihr =>
+    intro h
+    cases op with
+    | And =>
+      have hl := ihl fun c hc => h c (by simp only [conjuncts, List.mem_append]; exact .inl hc)
+      have hr := ihr fun c hc => h c (by simp only [conjuncts, List.mem_append]; exact .inr hc)
+      simp only [eval, hl, hr, binop, boolOp, Bool.and_self]
+    | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne | Or =>
+      exact h _ (by simp only [conjuncts, List.mem_singleton])
+  | _ => intro h; exact h _ (by simp only [conjuncts, List.mem_singleton])
+
+/-- A part `not d` of `g1` and a disjunct of `d` all of whose parts are
+parts of `g2`. -/
+def negApart (g1 g2 : Expr) : Bool :=
+  (conjuncts g1).any fun c => match c with
+    | .Unary .Not d => (disjuncts d).any fun D =>
+        (conjuncts D).all fun x => (conjuncts g2).any fun y => decide (x = y)
+    | _ => false
+
+theorem negApart_sound {ρ : Env} {g1 g2 : Expr} (h : negApart g1 g2 = true)
+    (h1 : eval ρ g1 = some (.bool true)) (h2 : eval ρ g2 = some (.bool true)) : False := by
+  unfold negApart at h
+  simp only [List.any_eq_true] at h
+  obtain ⟨c, hc, hn⟩ := h
+  have ht := conjuncts_true g1 h1 c hc
+  split at hn
+  next d =>
+    simp only [List.any_eq_true, List.all_eq_true, decide_eq_true_eq] at hn
+    obtain ⟨D, hD, hall⟩ := hn
+    have hd : eval ρ d = some (.bool false) := by
+      simp only [eval] at ht
+      split at ht
+      next b hb =>
+        simp only [Option.some.injEq, Val.bool.injEq, Bool.not_eq_true'] at ht
+        rw [hb, ht]
+      next => cases ht
+    have hf := disjuncts_false d hd D hD
+    have htrue := conjuncts_all_true D fun x hx => by
+      obtain ⟨y, hy, hxy⟩ := hall x hx
+      subst hxy
+      exact conjuncts_true g2 h2 x hy
+    rw [hf] at htrue
+    simp at htrue
+  next => cases hn
+
 /-- Some part of each condition excludes the other. -/
 def exclusive (g1 g2 : Expr) : Bool :=
-  (conjuncts g1).any fun c1 => (conjuncts g2).any fun c2 => atomsApart c1 c2
+  ((conjuncts g1).any fun c1 => (conjuncts g2).any fun c2 => atomsApart c1 c2)
+  || negApart g1 g2 || negApart g2 g1
 
 theorem exclusive_sound {ρ : Env} {g1 g2 : Expr} (h : exclusive g1 g2 = true)
     (h1 : eval ρ g1 = some (.bool true)) (h2 : eval ρ g2 = some (.bool true)) : False := by
   unfold exclusive at h
-  simp only [List.any_eq_true] at h
-  obtain ⟨c1, hc1, c2, hc2, ha⟩ := h
-  exact atomsApart_sound ha (conjuncts_true g1 h1 c1 hc1) (conjuncts_true g2 h2 c2 hc2)
+  simp only [Bool.or_eq_true] at h
+  rcases h with (h | h) | h
+  · simp only [List.any_eq_true] at h
+    obtain ⟨c1, hc1, c2, hc2, ha⟩ := h
+    exact atomsApart_sound ha (conjuncts_true g1 h1 c1 hc1) (conjuncts_true g2 h2 c2 hc2)
+  · exact negApart_sound h h1 h2
+  · exact negApart_sound h h2 h1
 
 /-! ## Rival transitions -/
 

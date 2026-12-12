@@ -461,6 +461,12 @@ pub struct Transition {
     /// values from before it (`the delivered before the event`). The gate
     /// proves it from the condition and the effects.
     pub afterwards: Option<Expr>,
+    /// A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
+    /// milliseconds spent in the source state before it happens; its event
+    /// is `time passes`. qed lowers it before the gate and the generators
+    /// read the model: a `time in state` attribute and a `time passes with
+    /// elapsed` event.
+    pub after: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

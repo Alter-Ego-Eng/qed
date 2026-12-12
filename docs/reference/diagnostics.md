@@ -227,6 +227,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 | `E.DerivedOrder` | derived value | a derived value uses only the derived values written before it, so none depends on itself |
 | `E.DerivedType` | derived value | the value of a derived value is well typed |
+| `SM.Timed` | transition | a timed transition reaches the gate lowered: qed gives its class a `time in state` attribute and a `time passes` event first |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

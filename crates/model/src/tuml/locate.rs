@@ -76,11 +76,12 @@ pub fn positions(doc: &Document) -> SourceMap {
                     put(format!("{sm}.{}", s.name.text), s.name.pos);
                 }
                 for t in transitions {
-                    let id = format!(
-                        "{sm}[{}->{} on {}]",
-                        t.source.text,
-                        t.target.text,
-                        camel(&t.event.words)
+                    let id = super::names::transition_id(
+                        &sm,
+                        &t.source.text,
+                        &t.target.text,
+                        &camel(&t.event.words),
+                        t.after,
                     );
                     put(id, t.pos);
                 }

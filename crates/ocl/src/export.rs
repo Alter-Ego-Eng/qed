@@ -18,6 +18,18 @@ use qed_model::tuml::names::last_segment;
 
 /// The OCL text of a model's constraints.
 pub fn export(m: &Model) -> Result<String, String> {
+    if let Some(t) = m
+        .classes
+        .iter()
+        .filter_map(|c| c.statemachine.as_ref())
+        .flat_map(|sm| &sm.transitions)
+        .find(|t| t.after.is_some())
+    {
+        return Err(format!(
+            "{}: a timed transition has no OCL form (OCL has no time); export a model without them",
+            t.id
+        ));
+    }
     let mut s = format!(
         "-- OCL 2.4 constraints of the qed model {}, version {}.\n\
          -- A strict, two-valued subset of OCL: see docs/guide/ocl.md.\n\

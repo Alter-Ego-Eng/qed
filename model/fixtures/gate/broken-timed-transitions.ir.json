@@ -1,0 +1,106 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Lamp.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 10,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Lamp",
+      "invariants": [],
+      "name": "Lamp",
+      "statemachine": {
+        "description": null,
+        "id": "Lamp.Light",
+        "initial": "Lamp.Light.Off",
+        "name": "Light",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Lamp.Light.Off",
+            "name": "Off"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Lamp.Light.On",
+            "name": "On"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "press",
+              "params": []
+            },
+            "guard": null,
+            "id": "Lamp.Light[Off->On on press]",
+            "source": "Lamp.Light.Off",
+            "target": "Lamp.Light.On",
+            "updates": []
+          },
+          {
+            "after": 5000,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "timePasses",
+              "params": []
+            },
+            "guard": null,
+            "id": "Lamp.Light[On->Off after 5 seconds]",
+            "source": "Lamp.Light.On",
+            "target": "Lamp.Light.Off",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Lamp",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

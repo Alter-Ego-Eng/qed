@@ -54,7 +54,9 @@ pub mod canonical;
 pub mod derived;
 pub mod expr;
 pub mod grammar;
+pub mod lowering;
 pub mod rules;
+pub mod time;
 pub mod tuml;
 
 /// Version of the IR exchange format, stored in `Model::ir_version`.

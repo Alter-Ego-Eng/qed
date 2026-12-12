@@ -44,6 +44,65 @@ pub fn last_segment(id: &str) -> &str {
     id.rsplit('.').next().unwrap_or(id)
 }
 
+/// The event of timed transitions (`after 30 seconds, …`), as an IR name:
+/// `time passes`, with the milliseconds elapsed.
+pub const TICK: &str = "timePasses";
+
+/// The longest delay of a timed transition: 100 hours, in milliseconds.
+pub const LONGEST: i64 = 360_000_000;
+
+/// The units of durations, with their milliseconds, largest first.
+pub const UNITS: &[(&str, &str, i64)] = &[
+    ("hour", "hours", 3_600_000),
+    ("minute", "minutes", 60_000),
+    ("second", "seconds", 1000),
+    ("millisecond", "milliseconds", 1),
+];
+
+/// The milliseconds of `n` `unit` (singular exactly when `n` is 1): `None`
+/// when `unit` is not that unit's spelling, `Some(None)` when too long.
+pub fn unit_ms(unit: &str, n: i64) -> Option<Option<i64>> {
+    UNITS
+        .iter()
+        .find(|(one, many, _)| *(if n == 1 { one } else { many }) == unit)
+        .map(|(_, _, ms)| n.checked_mul(*ms).filter(|v| *v <= LONGEST))
+}
+
+/// A duration in its canonical words: the largest unit that divides it
+/// exactly (`30 seconds`, `1 minute`, `1500 milliseconds`).
+pub fn duration_words(ms: i64) -> String {
+    let (one, many, size) = UNITS
+        .iter()
+        .find(|(_, _, size)| ms % size == 0)
+        .copied()
+        .unwrap_or(("millisecond", "milliseconds", 1));
+    let n = ms / size;
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// The identifier of a transition: `Pump.Control[Idle->Running on start]`,
+/// or for a timed one `Pump.Control[Alarmed->Idle after 30 seconds]`.
+pub fn transition_id(
+    machine: &str,
+    source: &str,
+    target: &str,
+    event: &str,
+    after: Option<i64>,
+) -> String {
+    match after {
+        Some(ms) => format!("{machine}[{source}->{target} after {}]", duration_words(ms)),
+        None => format!("{machine}[{source}->{target} on {event}]"),
+    }
+}
+
+/// How a transition is introduced: `on start` or `after 30 seconds`.
+pub fn trigger_words(event: &str, after: Option<i64>) -> String {
+    match after {
+        Some(ms) => format!("after {}", duration_words(ms)),
+        None => format!("on {}", words(event)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

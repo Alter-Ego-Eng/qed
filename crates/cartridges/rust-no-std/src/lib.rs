@@ -27,7 +27,7 @@ use qed_cartridge_api::bounded::{self, BoundedClass, Event, Kind, unsupported, w
 use qed_cartridge_api::procedure::{
     self, Branch, Invocation, Machine, Operator, Procedure, Value, lower,
 };
-use qed_cartridge_api::rust::{ident, idiom, pascal, snake};
+use qed_cartridge_api::rust::{ident, idiom, int, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{Expr, Model, Parameter};
@@ -882,7 +882,7 @@ impl<'a> Core<'a> {
             return Err(unsupported(&v.attr.id, "a value without an initial value"));
         };
         Ok(match (initial, &v.kind) {
-            (Expr::IntLit { value }, Kind::IntKind { .. }) => value.to_string(),
+            (Expr::IntLit { value }, Kind::IntKind { .. }) => int(*value),
             (Expr::BoolLit { value }, Kind::BoolKind) => value.to_string(),
             (Expr::EnumLit { literal }, Kind::EnumKind { .. }) => self
                 .enum_literal(literal)
@@ -933,9 +933,9 @@ impl<'a> Core<'a> {
                 local(&v.attr.name)
             };
             let check = match (r.min > lo, r.max < hi) {
-                (true, true) => format!("({}..={}).contains(&{x})", r.min, r.max),
-                (true, false) => format!("{x} >= {}", r.min),
-                (false, true) => format!("{x} <= {}", r.max),
+                (true, true) => format!("({}..={}).contains(&{x})", int(r.min), int(r.max)),
+                (true, false) => format!("{x} >= {}", int(r.min)),
+                (false, true) => format!("{x} <= {}", int(r.max)),
                 (false, false) => continue,
             };
             let check = if v.capacity.is_some() {
@@ -1086,8 +1086,8 @@ impl<'a> Core<'a> {
             let Some(r) = &a.range else { continue };
             s.push_str(&format!(
                 "        if !({}..={}).contains(&{}) {{\n            return Err(Refusal::{});\n        }}\n",
-                r.min,
-                r.max,
+                int(r.min),
+                int(r.max),
                 local(&a.name),
                 refusal_name(Outcome::OutOfRange)
             ));
@@ -1134,7 +1134,7 @@ impl<'a> Core<'a> {
                     .ok_or_else(|| unsupported(id, format!("{} is not stored", a.attribute)))?;
                 let field = ident(&snake(&v.attr.name));
                 let value = match (&a.value, &v.kind) {
-                    (Value::Constant { value }, Kind::IntKind { .. }) => value.to_string(),
+                    (Value::Constant { value }, Kind::IntKind { .. }) => int(*value),
                     _ => {
                         let (text, vt, _) = self.expr(c, Some(e), id, &a.value, "self")?;
                         if vt != ty(&v.kind) {
@@ -1166,7 +1166,7 @@ impl<'a> Core<'a> {
                     None => s.push_str(&format!("            next.{field}.clear();\n")),
                     Some(x) => {
                         let value = match (x, &v.kind) {
-                            (Value::Constant { value }, Kind::IntKind { .. }) => value.to_string(),
+                            (Value::Constant { value }, Kind::IntKind { .. }) => int(*value),
                             _ => {
                                 let (text, vt, _) = self.expr(c, Some(e), id, x, "self")?;
                                 if vt != ty(&v.kind) {
@@ -1290,7 +1290,9 @@ impl<'a> Core<'a> {
         ));
         for (name, min, max) in &ranged {
             s.push_str(&format!(
-                "        if !({min}..={max}).contains(&{name}) {{\n            return Err(Refusal::{});\n        }}\n",
+                "        if !({}..={}).contains(&{name}) {{\n            return Err(Refusal::{});\n        }}\n",
+                qed_cartridge_api::rust::int(*min),
+                qed_cartridge_api::rust::int(*max),
                 refusal_name(Outcome::OutOfRange)
             ));
         }
@@ -1416,8 +1418,8 @@ impl<'a> Core<'a> {
                     words(&b.op.name),
                     words_num(r.min),
                     words_num(r.max),
-                    r.min,
-                    r.max,
+                    int(r.min),
+                    int(r.max),
                     refusal_name(Outcome::RuleBroken)
                 ));
                 s.push_str(&format!("            next.{field} = fit({local})?;\n"));
@@ -1600,8 +1602,8 @@ impl<'a> Core<'a> {
             }
         };
         Ok(match x {
-            Value::Constant { value } if *value < 0 => (value.to_string(), Ty::Int, UNARY),
-            Value::Constant { value } => (value.to_string(), Ty::Int, ATOM),
+            Value::Constant { value } if *value < 0 => (int(*value), Ty::Int, UNARY),
+            Value::Constant { value } => (int(*value), Ty::Int, ATOM),
             Value::Truth { value } => (value.to_string(), Ty::Bool, ATOM),
             Value::Literal { literal } => {
                 let l = self
@@ -1664,7 +1666,7 @@ impl<'a> Core<'a> {
                 // As clippy asks: `x < 50 || x > 4000` is `!(50..=4000).contains(&x)`.
                 let (inside, v, lo, hi) = range_test(op, lhs, rhs).expect("a range test");
                 let x = self.expr(c, e, element, v, obj)?;
-                let test = format!("({lo}..={hi}).contains(&{})", wrap(&x, UNARY));
+                let test = format!("({}..={}).contains(&{})", int(lo), int(hi), wrap(&x, UNARY));
                 if inside {
                     (test, Ty::Bool, ATOM)
                 } else {

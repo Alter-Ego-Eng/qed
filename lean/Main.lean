@@ -167,7 +167,7 @@ def main (args : List String) : IO UInt32 := do
     | .ok raw =>
       -- Derived values: checked for order, then expanded where used, so
       -- every rule below reads them through their uses.
-      let order := Qed.Derived.order raw
+      let order := Qed.Derived.order raw ++ Qed.Derived.untimed raw
       if !order.isEmpty then return (← emit order)
       let expanded := Json.parse (← IO.FS.readFile path) |>.map (Qed.Derived.expand raw)
       let model ← match expanded.bind fromJson? with

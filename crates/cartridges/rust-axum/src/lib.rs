@@ -35,6 +35,20 @@ impl Cartridge for RustAxum {
         &["local", "cloud"]
     }
     fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
+        // Timed transitions are lowered to a counter and a `time passes` event,
+        // which a fixed-size target's application sends from its clock; a
+        // service needs a scheduler instead (roadmap, time in state machines).
+        if let Some(c) = input
+            .model
+            .classes
+            .iter()
+            .find(|c| c.attrs.iter().any(|a| a.name == qed_model::time::COUNTER))
+        {
+            return Err(domain::unsupported(
+                &c.id,
+                "timed transitions (\"after 30 seconds, …\") are generated for embedded, hardware and WebAssembly targets; services have no clock yet",
+            ));
+        }
         let platform = input.platform()?;
         let view = View::new(input.model, platform)?;
         let o = &platform.observability;

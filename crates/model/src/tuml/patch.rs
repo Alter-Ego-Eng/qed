@@ -8,7 +8,7 @@
 
 use super::Error;
 use super::lexer::Pos;
-use super::names::camel;
+use super::names::{camel, trigger_words};
 use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TraceItem, TypeItem};
 
 pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
@@ -462,16 +462,25 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                     old_states.push(s.clone());
                 }
                 for t in transitions {
-                    let key = (camel(&t.event.words), &t.source.text, &t.target.text);
-                    if old_transitions
-                        .iter()
-                        .any(|o| (camel(&o.event.words), &o.source.text, &o.target.text) == key)
-                    {
+                    let key = (
+                        camel(&t.event.words),
+                        t.after,
+                        &t.source.text,
+                        &t.target.text,
+                    );
+                    if old_transitions.iter().any(|o| {
+                        (
+                            camel(&o.event.words),
+                            o.after,
+                            &o.source.text,
+                            &o.target.text,
+                        ) == key
+                    }) {
                         return Err(Error::at(
                             t.pos,
                             format!(
-                                "\"on {}, {} becomes {}\" already exists; use \"Replace:\" to change it",
-                                words(&t.event),
+                                "\"{}, {} becomes {}\" already exists; use \"Replace:\" to change it",
+                                trigger_words(&camel(&t.event.words), t.after),
                                 t.source.text,
                                 t.target.text
                             ),
@@ -841,19 +850,24 @@ fn remove_from_machine(decl: &mut Decl, item: &MachineItem) -> Result<(), Error>
         }
         MachineItem::Transition {
             event,
+            after,
             source,
             target,
             pos,
         } => {
-            let key = (camel(&event.words), &source.text, &target.text);
-            let Some(k) = transitions
-                .iter()
-                .position(|o| (camel(&o.event.words), &o.source.text, &o.target.text) == key)
-            else {
+            let key = (camel(&event.words), *after, &source.text, &target.text);
+            let Some(k) = transitions.iter().position(|o| {
+                (
+                    camel(&o.event.words),
+                    o.after,
+                    &o.source.text,
+                    &o.target.text,
+                ) == key
+            }) else {
                 let names = transitions.iter().map(|o| {
                     format!(
-                        "\"on {}, {} becomes {}\"",
-                        words(&o.event),
+                        "\"{}, {} becomes {}\"",
+                        trigger_words(&camel(&o.event.words), o.after),
                         o.source.text,
                         o.target.text
                     )
@@ -861,9 +875,9 @@ fn remove_from_machine(decl: &mut Decl, item: &MachineItem) -> Result<(), Error>
                 return Err(Error::at(
                     *pos,
                     format!(
-                        "{} has no transition \"on {}, {} becomes {}\"; its transitions are: {}",
+                        "{} has no transition \"{}, {} becomes {}\"; its transitions are: {}",
                         name.text,
-                        words(event),
+                        trigger_words(&camel(&event.words), *after),
                         source.text,
                         target.text,
                         list(names)

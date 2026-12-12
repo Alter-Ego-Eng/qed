@@ -236,6 +236,10 @@ A ModelRule is one of:
   - EDerivedType
     > Element: derived value.
     > the value of a derived value is well typed
+  - SMTimed
+    > Element: transition.
+    > a timed transition reaches the gate lowered: qed gives its class a
+    > `time in state` attribute and a `time passes` event first
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

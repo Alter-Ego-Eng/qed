@@ -241,6 +241,10 @@ inductive ModelRule where
   /-- Element: derived value.
     the value of a derived value is well typed -/
   | EDerivedType
+  /-- Element: transition.
+    a timed transition reaches the gate lowered: qed gives its class a
+    `time in state` attribute and a `time passes` event first -/
+  | SMTimed
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -300,6 +304,7 @@ instance : ToJson ModelRule where
     | .EUpdateType => .str "EUpdateType"
     | .EDerivedOrder => .str "EDerivedOrder"
     | .EDerivedType => .str "EDerivedType"
+    | .SMTimed => .str "SMTimed"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -358,11 +363,12 @@ instance : FromJson ModelRule where
     | .str "EUpdateType" => .ok .EUpdateType
     | .str "EDerivedOrder" => .ok .EDerivedOrder
     | .str "EDerivedType" => .ok .EDerivedType
+    | .str "SMTimed" => .ok .SMTimed
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -421,6 +427,7 @@ def ModelRule.name : ModelRule → _root_.String
   | .EUpdateType => "EUpdateType"
   | .EDerivedOrder => "EDerivedOrder"
   | .EDerivedType => "EDerivedType"
+  | .SMTimed => "SMTimed"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -479,6 +486,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .EUpdateType => "Element: transition.\n`add` adds a value of the list's element type; `clear` takes none"
   | .EDerivedOrder => "Element: derived value.\na derived value uses only the derived values written before it, so\nnone depends on itself"
   | .EDerivedType => "Element: derived value.\nthe value of a derived value is well typed"
+  | .SMTimed => "Element: transition.\na timed transition reaches the gate lowered: qed gives its class a\n`time in state` attribute and a `time passes` event first"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

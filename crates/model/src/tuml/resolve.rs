@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Error;
 use super::lexer::Pos;
-use super::names::{camel, is_valid_word, words};
+use super::names::{camel, is_valid_word, transition_id, words};
 use super::syntax::{
     self, AttrDecl, BinOp, Decl, Document, Ident, LiteralDecl, Mult, Name, ParamDecl, TypeSpec,
 };
@@ -534,6 +534,7 @@ fn written(
             },
             T::Transition {
                 event,
+                after,
                 source,
                 target,
                 ..
@@ -541,13 +542,12 @@ fn written(
         ) => transitions.iter().any(|t| {
             // The same transition, or one of the same event and source that
             // was skipped (its target may be the misspelled part).
-            let id = format!(
-                "{}.{}[{}->{} on {}]",
-                context.text,
-                name.text,
-                t.source.text,
-                t.target.text,
-                camel(&t.event.words)
+            let id = transition_id(
+                &format!("{}.{}", context.text, name.text),
+                &t.source.text,
+                &t.target.text,
+                &camel(&t.event.words),
+                t.after,
             );
             let skipped = !model
                 .classes
@@ -555,6 +555,7 @@ fn written(
                 .filter_map(|c| c.statemachine.as_ref())
                 .any(|sm| sm.transitions.iter().any(|x| x.id == id));
             let same = t.event.words == event.words
+                && t.after == *after
                 && t.source.text == source.text
                 && t.target.text == target.text;
             // A skipped transition of the same event that agrees on one end:
@@ -1008,6 +1009,22 @@ impl Resolver {
         let source = self.ok(state_id(&t.source));
         let target = self.ok(state_id(&t.target));
         let event = self.ok(self.name(&t.event));
+        if t.after.is_none() && event.as_deref() == Some(super::names::TICK) {
+            self.note(Error::at(
+                t.event.pos,
+                "\"time passes\" is the event of timed transitions (\"after 30 seconds, …\"): give this event another name",
+            ));
+        }
+        if t.after.is_some()
+            && self
+                .find_attr(model, Some(class), crate::time::COUNTER)
+                .is_some()
+        {
+            self.note(Error::at(
+                t.event.pos,
+                "a class with timed transitions keeps its time in the state in \"time in state\": rename that attribute",
+            ));
+        }
         let mut params = Vec::new();
         for decl in &t.params {
             let p = &decl.name;
@@ -1157,7 +1174,8 @@ impl Resolver {
         let (source, target, event, guard, afterwards) =
             (source?, target?, event?, guard?, afterwards?);
         Some(Transition {
-            id: format!("{sm_id}[{}->{} on {event}]", t.source.text, t.target.text),
+            id: transition_id(sm_id, &t.source.text, &t.target.text, &event, t.after),
+            after: t.after,
             source,
             target,
             event: Event {
@@ -1418,17 +1436,18 @@ impl Resolver {
             }
             T::Transition {
                 event,
+                after,
                 source,
                 target,
                 pos,
             } => {
                 let sm = machine(*pos)?;
-                let id = format!(
-                    "{}[{}->{} on {}]",
-                    sm.id,
-                    source.text,
-                    target.text,
-                    self.name(event)?
+                let id = transition_id(
+                    &sm.id,
+                    &source.text,
+                    &target.text,
+                    &self.name(event)?,
+                    *after,
                 );
                 let states: Vec<String> = sm.states.iter().map(|x| x.name.clone()).collect();
                 if sm.transitions.iter().any(|t| t.id == id) {

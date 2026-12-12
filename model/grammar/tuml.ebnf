@@ -82,10 +82,15 @@ statemachine  = "State" "machine" UPPER "for" article UPPER ":" [ description ] 
 states        = "-" "states" ":" ( state { "," state }
                                  | "-" state [ description ] { "-" state [ description ] } ) ;
 state         = UPPER [ "(" ( "initial" [ "and" "final" ] | "final" ) ")" ] ;
-transition    = "-" "on" name [ "with" parameter { "and" parameter } ] ","
+transition    = "-" ( "on" name [ "with" parameter { "and" parameter } ] | "after" duration ) ","
                 UPPER "becomes" UPPER [ "if" condition ] [ "," "then" effect { "and" effect } ]
                 [ "," "afterwards" condition ]  (* the postcondition, proved by the gate *)
                 [ description ] ;
+(* A timed transition: after a time in its source state (at most 100 hours;
+   singular unit exactly for 1); its event is "time passes". *)
+duration      = NUMBER ( "millisecond" | "milliseconds" | "second" | "seconds"
+                       | "minute" | "minutes" | "hour" | "hours" ) ;
+trigger       = "on" name | "after" duration ;
 parameter     = name "(" typename [ range ] ")" ;
 effect        = "set" "the" name "to" ( call | value )
               | "add" value "to" "the" name     (* to a list; the gate proves it has room *)
@@ -148,7 +153,7 @@ requirement   = "Requirement" STRING [ "for" article UPPER ]
                 [ "," "refining" STRING { "and" STRING } ]
                 ( "." [ description ] | ":" [ description ] trace_item { trace_item } ) ;
 trace_item    = "-" ( "Rule" STRING | "State" "machine" UPPER | "state" UPPER
-                    | "on" name "," UPPER "becomes" UPPER
+                    | trigger "," UPPER "becomes" UPPER
                     | "operation" name | "query" name
                     | "the" name                (* an attribute *)
                     | UPPER ) ;                 (* a class, enumeration or association *)
@@ -221,7 +226,7 @@ patchdecl     = enumeration | class | rule | association | bridge | query | requ
                 (* the states line may be left out when only transitions are added *)
 typeitem      = "-" ( "Rule" STRING | "the" name | "State" "machine" UPPER | UPPER | name ) ;
                 (* a rule, the state machine, an enumeration value, or an attribute *)
-machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;
+machineitem   = "-" ( "state" UPPER | trigger "," UPPER "becomes" UPPER ) ;
 
 (* Target models (model/targets/*.tuml): the conventions of a target language,
    parsed by crates/model/src/tuml/target.rs, checked by the Lean target gate

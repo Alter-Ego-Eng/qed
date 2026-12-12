@@ -46,6 +46,19 @@ def order (m : Model) : List Diagnostic :=
       here ++ go (d.id :: seen) rest
   go [] (all m)
 
+/-- `SMTimed`: timed transitions are lowered before the gate (by
+`qed_model::time::lower`, into a counter attribute and a `time passes` event whose
+transitions the gate checks like any other); one left here is refused, never
+read as an ordinary transition. -/
+def untimed (m : Model) : List Diagnostic :=
+  m.classes.toList.flatMap fun c =>
+    match c.statemachine with
+    | none => []
+    | some sm => sm.transitions.toList.filterMap fun t =>
+      t.after.map fun _ => err t.id ModelRule.SMTimed
+        "a timed transition reached the gate without being lowered"
+        "check the model with qed check, which lowers timed transitions first"
+
 /-- `EDerivedType`: on the expanded model, each value has a type. -/
 def types (m : Model) : List Diagnostic :=
   (all m).filterMap fun (c, d) =>

@@ -1,0 +1,13 @@
+Model Alarm, version 1.
+
+An Alarm has:
+  - level: integer from 0 to 100, initially 0
+  - raised count: integer from 0 to 1000, initially 0
+
+State machine Lifecycle for an Alarm:
+  - states: Quiet (initial), Raised, Silenced
+  - on measure with value (integer from 0 to 100), Quiet becomes Raised if the value is greater than 80, then set the level to the value and set the raised count to (the raised count plus 1 if the raised count is less than 1000, otherwise 1000)
+  - on silence, Raised becomes Silenced
+  - after 30 seconds, Raised becomes Quiet if the level is less than 90
+  - after 2 minutes, Raised becomes Silenced
+  - after 500 milliseconds, Silenced becomes Quiet

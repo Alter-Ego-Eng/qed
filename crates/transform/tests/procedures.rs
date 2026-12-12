@@ -47,8 +47,8 @@ fn agreement(text: &str) -> (usize, usize) {
         let Ok(model) = tuml::parse(&std::fs::read_to_string(f).unwrap()) else {
             continue;
         };
-        // Derived values are expanded before generation.
-        let model = qed_model::derived::expand(&model);
+        // The model as generators read it (derived values, timed transitions).
+        let model = qed_model::lowering::lower(&model);
         for target in [targets::c(), targets::rust()] {
             let Ok(view) = bounded::view(&model, target) else {
                 continue;

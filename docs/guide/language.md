@@ -432,6 +432,52 @@ reading of the readings such that …` against `for each reading of the
 readings, …` with the opposite comparison. Otherwise the gate warns
 (`SM.Exclusive`) and suggests the opposite part to add.
 
+### Time in state
+
+A transition may happen after a time spent in its source state instead of
+on an event:
+
+```tuml
+Model Alarm, version 1.
+
+An Alarm has:
+  - level: integer from 0 to 100, initially 0
+
+State machine Lifecycle for an Alarm:
+  - states: Quiet (initial), Raised, Silenced
+  - on measure with value (integer from 0 to 100), Quiet becomes Raised if the value is greater than 80, then set the level to the value
+  - on silence, Raised becomes Silenced
+  - after 30 seconds, Raised becomes Quiet if the level is less than 90
+  - after 2 minutes, Raised becomes Silenced
+  - after 500 milliseconds, Silenced becomes Quiet
+```
+
+A duration is a whole number of `milliseconds`, `seconds`, `minutes` or
+`hours` (the singular for 1: `after 1 minute`), at least 1 millisecond and at
+most 100 hours; `qed fmt` writes it in the largest exact unit (`after 120
+seconds` becomes `after 2 minutes`). A timed transition takes a condition and
+effects like any other, but no parameters.
+
+Entering a state, again or not, restarts its time. When several delays of a
+state have passed, the shortest one whose condition holds is taken (in the
+order written, for equal delays): above, after 2 minutes in `Raised` the
+alarm is silenced only if it has not gone quiet after 30 seconds.
+
+qed lowers timed transitions before the gate and the generators read the
+model. The class gets an attribute `time in state` (milliseconds, from 0 to
+twice the longest delay) and the state machine an event `time passes with
+elapsed (integer from 1 to the longest delay)`, which the application sends
+from its clock: a timer interrupt, a periodic task, the clock of a hardware
+design. Each timed transition becomes a `time passes` transition under its
+own name, guarded by `the time in state plus the elapsed is at least …` and
+by "no earlier one applies"; every state also accepts time passing and counts
+it, up to the longest delay. The gate then checks the lowered machine like
+any other, and the generators emit it as one more event: `alarm_time_passes(self,
+elapsed)` in C, `time_passes` in no_std Rust, `time-passes` in the WIT
+interface, the `time_passes_elapsed` input in SystemVerilog. `time passes` and `time in
+state` are therefore reserved in a machine with timed transitions. Services
+(`local`, `cloud`) have no clock yet and refuse timed transitions.
+
 ## Associations
 
 ```tuml

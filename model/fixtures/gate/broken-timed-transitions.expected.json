@@ -1,0 +1,9 @@
+[
+  {
+    "element": "Lamp.Light[On->Off after 5 seconds]",
+    "hint": "check the model with qed check, which lowers timed transitions first",
+    "message": "a timed transition reached the gate without being lowered",
+    "rule": "SM.Timed",
+    "severity": "Error"
+  }
+]

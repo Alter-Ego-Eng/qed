@@ -1247,6 +1247,14 @@
       "additionalProperties": false,
       "description": "A change of state on an event, optionally guarded, with effects.",
       "properties": {
+        "after": {
+          "description": "A timed transition (`after 30 seconds, Alarmed becomes Idle`): the\nmilliseconds spent in the source state before it happens; its event\nis `time passes`. qed lowers it before the gate and the generators\nread the model: a `time in state` attribute and a `time passes with\nelapsed` event.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "afterwards": {
           "anyOf": [
             {

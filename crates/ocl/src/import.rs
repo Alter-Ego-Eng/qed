@@ -906,6 +906,7 @@ fn import_event(
                 qed_model::tuml::names::last_segment(&source),
                 qed_model::tuml::names::last_segment(&target)
             ),
+            after: None,
             source,
             target,
             event: Event {

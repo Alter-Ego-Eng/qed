@@ -226,7 +226,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             ty: Ty::Int,
             prec: UNARY,
         },
-        Value::Constant { value } => atom(value.to_string(), Ty::Int),
+        Value::Constant { value } => atom(int(*value), Ty::Int),
         Value::Fraction { value } => atom(decimal_literal(element, value)?, Ty::Decimal),
         Value::Text { value } => atom(string(value), Ty::Text),
         Value::Literal { literal } => {
@@ -412,6 +412,24 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             }
         }
     })
+}
+
+/// An integer literal as clippy (pedantic) asks: from six digits on, its
+/// digits grouped by three (`240_000`), as `rustfmt` leaves them.
+pub fn int(v: i64) -> String {
+    let digits = v.unsigned_abs().to_string();
+    let sign = if v < 0 { "-" } else { "" };
+    if digits.len() < 6 {
+        return format!("{sign}{digits}");
+    }
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('_');
+        }
+        out.push(c);
+    }
+    format!("{sign}{out}")
 }
 
 #[cfg(test)]

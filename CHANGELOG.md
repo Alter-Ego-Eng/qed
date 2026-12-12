@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Time in state machines (27c): `- after 30 seconds, Raised becomes Quiet if …`.
+  Durations in milliseconds, seconds, minutes or hours (at most 100 hours),
+  printed in the largest exact unit; the transition keeps its identifier
+  (`Alarm.Lifecycle[Raised->Quiet after 30 seconds]`). Lowered before the gate
+  and the generators (`qed_model::time`, `qed_model::lowering`) into a
+  `time in state` counter and a `time passes with elapsed` event, the shortest
+  applicable delay first; embedded C, no_std Rust, SystemVerilog and
+  WebAssembly get it as one more event, services refuse it. The Lean gate
+  refuses an unlowered timed transition (`SM.Timed`) and proves a new
+  exclusivity pattern, `… and not (A or B)` against a condition containing
+  `A`'s parts (the first applicable transition), so the lowered rivals need no
+  warning. Generated Rust writes literals of six digits or more grouped
+  (`240_000`), as clippy asks.
+
 - Tolerant reading (roadmap 27d): common phrasings of the language's own
   (`equals`, `is greater than or equal to`, `must be`, `does not exceed`,
   `its level`, a missing `is` before a comparison) are rewritten to the

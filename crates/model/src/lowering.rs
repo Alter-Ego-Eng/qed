@@ -1,0 +1,11 @@
+//! The model as the gate, the generators and the interpreter read it: derived
+//! values expanded where used ([`crate::derived`]), then timed transitions
+//! lowered to a counter and a `time passes` event ([`crate::time`]). The canonical
+//! model keeps what was written; this form is computed, deterministically.
+
+use crate::ir::Model;
+
+/// The model with derived values expanded and timed transitions lowered.
+pub fn lower(model: &Model) -> Model {
+    crate::time::lower(&crate::derived::expand(model))
+}

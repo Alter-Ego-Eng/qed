@@ -673,6 +673,12 @@ structure Transition where
     values from before it (`the delivered before the event`). The gate
     proves it from the condition and the effects. -/
   afterwards : Option Expr
+  /-- A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
+    milliseconds spent in the source state before it happens; its event
+    is `time passes`. qed lowers it before the gate and the generators
+    read the model: a `time in state` attribute and a `time passes with
+    elapsed` event. -/
+  after : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Transition where
@@ -686,7 +692,8 @@ instance : ToJson Transition where
     ("description", (Json.ofOption toJson) x.description),
     ("updates", (Json.ofArray toJson) x.updates),
     ("calls", (Json.ofArray toJson) x.calls),
-    ("afterwards", (Json.ofOption toJson) x.afterwards)]
+    ("afterwards", (Json.ofOption toJson) x.afterwards),
+    ("after", (Json.ofOption toJson) x.after)]
 
 instance : FromJson Transition where
   fromJson? j := do
@@ -700,7 +707,8 @@ instance : FromJson Transition where
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       updates := (← j.getWith (Json.toArray fromJson?) "updates"),
       calls := (← j.getWith (Json.toArray fromJson?) "calls"),
-      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards") }
+      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards"),
+      after := (← j.getWith (Json.toOption fromJson?) "after") }
 
 /-- The behaviour of a class: states and the events that move between them. -/
 structure StateMachine where

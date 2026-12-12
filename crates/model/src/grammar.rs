@@ -545,8 +545,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("State machine"), r("UPPER")]),
                 seq(vec![lit("state"), r("UPPER")]),
                 seq(vec![
-                    lit("on"),
-                    r("name"),
+                    r("trigger"),
                     lit(","),
                     r("UPPER"),
                     lit("becomes"),
@@ -817,16 +816,38 @@ fn common_rules() -> Vec<(&'static str, G)> {
             ]),
         ),
         (
+            "trigger",
+            alt(vec![
+                seq(vec![lit("on"), r("name")]),
+                seq(vec![lit("after"), r("duration")]),
+            ]),
+        ),
+        (
+            "duration",
+            seq(vec![
+                r("NUMBER"),
+                alt(crate::tuml::names::UNITS
+                    .iter()
+                    .flat_map(|(one, many, _)| [lit(one), lit(many)])
+                    .collect()),
+            ]),
+        ),
+        (
             "transition",
             seq(vec![
                 lit("-"),
-                lit("on"),
-                r("name"),
-                opt(seq(vec![
-                    lit("with"),
-                    r("parameter"),
-                    star(seq(vec![lit("and"), r("parameter")])),
-                ])),
+                alt(vec![
+                    seq(vec![
+                        lit("on"),
+                        r("name"),
+                        opt(seq(vec![
+                            lit("with"),
+                            r("parameter"),
+                            star(seq(vec![lit("and"), r("parameter")])),
+                        ])),
+                    ]),
+                    seq(vec![lit("after"), r("duration")]),
+                ]),
                 lit(","),
                 r("UPPER"),
                 lit("becomes"),
@@ -1137,8 +1158,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 alt(vec![
                     seq(vec![lit("state"), r("UPPER")]),
                     seq(vec![
-                        lit("on"),
-                        r("name"),
+                        r("trigger"),
                         lit(","),
                         r("UPPER"),
                         lit("becomes"),
@@ -1203,8 +1223,17 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
                 .map(|s| seq(vec![lit("state"), lit(&s.name)]))
                 .collect();
             for t in &sm.transitions {
-                let mut g = vec![lit("on")];
-                g.extend(words(&t.event.name).split(' ').map(lit));
+                let mut g = Vec::new();
+                match t.after {
+                    Some(ms) => {
+                        g.push(lit("after"));
+                        g.extend(crate::tuml::names::duration_words(ms).split(' ').map(lit));
+                    }
+                    None => {
+                        g.push(lit("on"));
+                        g.extend(words(&t.event.name).split(' ').map(lit));
+                    }
+                }
                 g.extend([
                     lit(","),
                     lit(last_segment(&t.source)),
