@@ -80,7 +80,11 @@ the gate benchmark measures them).
 
 Done on 2026-12-12: 28a; the Lean side of 28b (propositions with their
 decidability, used by `SM.Endpoints` and `SM.FinalNoExit`). The Rust checks
-follow when a Rust check consumes them.
+follow when a Rust check consumes them. Limit found: `SM.Initial` ("there is
+a state of the states such that the id of the state is equal to the
+initial") is refused by `R.InitialRule`, because a new StateMachine has no
+states; metamodel classes describe parsed elements, not objects created
+empty, so their rules need a gate mode without the initial-object check.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language
