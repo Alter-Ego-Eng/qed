@@ -17,6 +17,7 @@ module sampler_tb;
     logic [9:0] limit;
     level_t level;
     logic [12:0] total;
+    logic [9:0] peak;
     sampler_sampling_t sampling;
     logic [7:0] high_readings;
     logic high_readings_out_of_range;
@@ -54,7 +55,7 @@ module sampler_tb;
         #1;
         rst = 1'b0;
         check(sampling == SAMPLER_SAMPLING_COLLECTING, "reset to Collecting");
-        check(readings_count == 0 && total == 0, "an empty window");
+        check(readings_count == 0 && total == 0 && peak == 0, "an empty window");
         check(limit == 800 && level == LEVEL_NORMAL, "reset values");
         check(high_readings == 8'b0, "an empty window selects nothing");
 
@@ -102,8 +103,10 @@ module sampler_tb;
         // 900 and 1000 are above the limit of 800.
         step(SAMPLER_EV_CHECK);
         check(sampling == SAMPLER_SAMPLING_ALARMED && level == LEVEL_ALARM, "alarm");
+        check(peak == 1000, "the peak is the largest reading, at position 4");
         step(SAMPLER_EV_RESET);
         check(sampling == SAMPLER_SAMPLING_COLLECTING && level == LEVEL_NORMAL, "reset");
+        check(peak == 0, "reset clears the peak");
         check(readings_count == 0 && total == 0 && high_readings == 8'b0, "the window is empty");
 
         // A window with no reading above the limit stays full.
@@ -112,6 +115,7 @@ module sampler_tb;
         step(SAMPLER_EV_CHECK);
         check(status == SAMPLER_OK && sampling == SAMPLER_SAMPLING_FULL, "no alarm at the limit");
         check(level == LEVEL_NORMAL, "the level stays normal");
+        check(peak == 800, "equal readings: the peak is their value");
         step(SAMPLER_EV_RESET);
         sample(5);
         check(readings_count == 1 && readings_0 == 5 && total == 5, "a new window");
