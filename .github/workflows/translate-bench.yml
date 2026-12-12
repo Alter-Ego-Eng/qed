@@ -1,0 +1,107 @@
+name: translate-bench
+
+# The translation benchmark with conformance (docs/benchmarks/translate.md):
+# `qed translate` on the open-source files of bench/translate/corpus.json,
+# running the tests derived from each lifted model on the source itself.
+# That imports the downloaded Python and compiles and runs the downloaded C:
+# code nobody has read. It runs only here, on a runner that is thrown away,
+# and never on pull requests:
+# - no secrets; the token is read-only and is given only to the step that
+#   fetches the corpus (before anything downloaded runs);
+# - the downloaded code runs as a separate user without sudo, with no
+#   network, and cannot write the checkout or the caches;
+# - each program under test may run 10 s, each compiler 60 s (crates/sim),
+#   each file 10 min (the script), the run 30 min, the job 45 min.
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: "dev, test or all (both, one result file each)"
+        default: all
+  schedule:
+    - cron: "17 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "crates/translate/**"
+      - "crates/sim/**"
+      - "bench/translate/**"
+      - "scripts/translate-bench.py"
+      - ".github/workflows/translate-bench.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translate-bench
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Lean (elan)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: lean/.lake
+          key: lake-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.lean', 'lean/lake-manifest.json') }}
+      - name: Build the Lean gate
+        working-directory: lean
+        run: lake build qed-check
+      - name: Build qed
+        run: cargo build -p qed-cli
+      - uses: actions/cache@v4
+        with:
+          path: downloads/translate
+          key: translate-corpus-${{ hashFiles('bench/translate/corpus.json') }}
+      - name: Fetch the corpus (checked against its SHA-256; nothing runs)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/translate-bench.py --split all --fetch-only
+      - name: Run the benchmark as an unprivileged user without network
+        timeout-minutes: 30
+        env:
+          SPLIT: ${{ inputs.split || 'all' }}
+        run: |
+          sudo useradd --system --no-create-home --shell /usr/sbin/nologin qedbench
+          # Read access only, along the path to the checkout and the toolchain.
+          chmod o+rx "$HOME" "$HOME/work" "$(dirname "$GITHUB_WORKSPACE")"
+          out=/tmp/qedbench-out
+          sudo install -d -o qedbench -g qedbench "$out" /tmp/qedbench-home
+          rustc_path="$(rustc --print sysroot)/bin/rustc"
+          case "$SPLIT" in all) splits="dev test" ;; dev|test) splits="$SPLIT" ;; *) echo "split: dev, test or all" >&2; exit 1 ;; esac
+          for split in $splits; do
+            sudo unshare --net -- setpriv --reuid=qedbench --regid=qedbench --clear-groups -- \
+              env -i PATH="$PATH" HOME=/tmp/qedbench-home TMPDIR=/tmp LANG=C.UTF-8 RUSTC="$rustc_path" \
+              python3 -I -B scripts/translate-bench.py --split "$split" "$out/translate-$split.json" --jobs 4
+          done
+          mkdir -p results && cp "$out"/translate-*.json results/
+      - name: Summary
+        if: always()
+        run: |
+          python3 -I - results/translate-*.json >>"$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          print("## Translation benchmark\n")
+          print("| split | language | files | outcomes |")
+          print("| --- | --- | --- | --- |")
+          for path in sys.argv[1:]:
+              doc = json.load(open(path))
+              for lang, s in sorted(doc["summary"].items()):
+                  outcomes = ", ".join(f"{k} {v}" for k, v in sorted(s["outcomes"].items()))
+                  print(f"| {doc['split']} | {lang} | {s['files']} | {outcomes} |")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: translate-bench-results
+          path: results/
+          if-no-files-found: warn

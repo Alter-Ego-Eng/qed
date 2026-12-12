@@ -5,11 +5,12 @@
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use qed_cartridge_api::rust::snake;
 use qed_model::binding::{Binding, Results};
 
+use crate::process::{COMPILE_LIMIT, RUN_LIMIT, run_within};
 use crate::{Limits, Sim, script, suite};
 
 /// A C program that reads events from stdin and prints, after each, the
@@ -160,15 +161,14 @@ pub fn compile(
     std::fs::write(&src, c).map_err(|e| e.to_string())?;
     std::fs::write(work.join("driver.c"), driver).map_err(|e| e.to_string())?;
     let exe = work.join(format!("{prefix}-driver"));
-    let out = Command::new("gcc")
-        .args(["-std=c11", "-O1", "-w", "-I"])
+    let mut gcc = Command::new("gcc");
+    gcc.args(["-std=c11", "-O1", "-w", "-I"])
         .arg(include)
         .arg(&src)
         .arg(work.join("driver.c"))
         .arg("-o")
-        .arg(&exe)
-        .output()
-        .map_err(|e| format!("cannot run gcc: {e}"))?;
+        .arg(&exe);
+    let out = run_within(gcc, None, COMPILE_LIMIT, "gcc")?;
     if !out.status.success() {
         return Err(format!(
             "the C does not compile:\n{}",
@@ -189,7 +189,7 @@ pub fn first_difference(
 /// Run every test in one process of `cmd` (a program with its arguments);
 /// the first step where the code differs.
 pub fn first_difference_of(
-    mut cmd: Command,
+    cmd: Command,
     cases: &[(String, Vec<String>)],
 ) -> Result<Option<Difference>, String> {
     let mut input = String::new();
@@ -203,19 +203,7 @@ pub fn first_difference_of(
                 .map(|(j, x)| (k, lines[..=j].to_vec(), x.clone())),
         );
     }
-    let mut child = cmd
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    // Written from a thread: the driver's output must be read meanwhile.
-    let mut stdin = child.stdin.take().ok_or("no standard input")?;
-    let writer = std::thread::spawn(move || {
-        use std::io::Write as _;
-        let _ = stdin.write_all(input.as_bytes());
-    });
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    let _ = writer.join();
+    let out = run_within(cmd, Some(input), RUN_LIMIT, "the program")?;
     let got = String::from_utf8_lossy(&out.stdout);
     let got: Vec<&str> = got.lines().collect();
     // `*` in the code's line matches any value (a field that does not hold
@@ -411,12 +399,8 @@ pub fn conform_foreign(
         if b.header != b.source {
             gcc.arg(dir.join(&b.source));
         }
-        let out = gcc
-            .arg(work.join("driver.c"))
-            .arg("-o")
-            .arg(&exe)
-            .output()
-            .map_err(|e| format!("cannot run gcc: {e}"))?;
+        gcc.arg(work.join("driver.c")).arg("-o").arg(&exe);
+        let out = run_within(gcc, None, COMPILE_LIMIT, "gcc")?;
         if !out.status.success() {
             return Err(format!(
                 "the C does not compile:\n{}",

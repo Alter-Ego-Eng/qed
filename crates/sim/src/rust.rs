@@ -13,6 +13,7 @@ use std::process::Command;
 use qed_cartridge_api::rust::{ident, pascal, snake};
 
 use crate::c::{Report, first_difference, tests};
+use crate::process::{COMPILE_LIMIT, run_within};
 use crate::{Limits, Sim};
 
 /// The crate name of a `Cargo.toml` (`pump-model` → `pump_model`).
@@ -93,14 +94,13 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, limits: Limits) -> Result<Report, Stri
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let result = (|| {
         let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
-        let lib = Command::new(&rustc)
-            .args(["--edition", "2024", "--crate-type", "rlib", "--crate-name"])
+        let mut cmd = Command::new(&rustc);
+        cmd.args(["--edition", "2024", "--crate-type", "rlib", "--crate-name"])
             .arg(&krate)
             .arg(dir.join("src").join("lib.rs"))
             .arg("--out-dir")
-            .arg(&work)
-            .output()
-            .map_err(|e| format!("cannot run rustc: {e}"))?;
+            .arg(&work);
+        let lib = run_within(cmd, None, COMPILE_LIMIT, "rustc")?;
         if !lib.status.success() {
             return Err(format!(
                 "the crate does not compile:\n{}",
@@ -110,8 +110,8 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, limits: Limits) -> Result<Report, Stri
         let src = work.join("driver.rs");
         std::fs::write(&src, driver(sim, &krate)?).map_err(|e| e.to_string())?;
         let exe = work.join("driver");
-        let out = Command::new(&rustc)
-            .args(["--edition", "2024", "-A", "warnings", "--extern"])
+        let mut cmd = Command::new(&rustc);
+        cmd.args(["--edition", "2024", "-A", "warnings", "--extern"])
             .arg(format!(
                 "{krate}={}",
                 work.join(format!("lib{krate}.rlib")).display()
@@ -120,9 +120,8 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, limits: Limits) -> Result<Report, Stri
             .arg(&work)
             .arg(&src)
             .arg("-o")
-            .arg(&exe)
-            .output()
-            .map_err(|e| format!("cannot run rustc: {e}"))?;
+            .arg(&exe);
+        let out = run_within(cmd, None, COMPILE_LIMIT, "rustc")?;
         if !out.status.success() {
             return Err(format!(
                 "the driver does not compile:\n{}",

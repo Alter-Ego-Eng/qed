@@ -5,6 +5,8 @@ hand-written code that keeps a state machine can `qed translate` lift into
 a model that passes the gate? Raw results: `results/translate-dev.json`
 and `results/translate-test.json`. To rerun:
 `scripts/translate-bench.py --split dev|test OUT.json --lift-only`.
+With conformance, which runs the downloaded code, it runs only on GitHub
+Actions: the `translate-bench` workflow (see Sandbox below).
 
 ## Protocol
 
@@ -29,8 +31,7 @@ and `results/translate-test.json`. To rerun:
 - **Mode:** `--lift-only`. The runner lifts each file and runs the gate. It
   does not run the derived tests, because that would execute the
   downloaded code (import the Python; compile and run the C). That needs a
-  disposable sandbox, such as an ephemeral CI runner, and has not been run
-  yet.
+  disposable sandbox: the `translate-bench` workflow (below).
 - **Outcomes:** *refused* (the lifter gives a reason, sorted into
   categories by the runner), *gate* (lifted, then refused by the gate),
   *gated* (lifted and passes the gate).
@@ -99,10 +100,24 @@ The six Python files that lift:
   up in 9 held-out names. Renaming in the lift, with the choice recorded,
   would remove this category.
 
+## Sandbox
+
+Conformance imports the downloaded Python and compiles and runs the
+downloaded C, code nobody has read. The `translate-bench` workflow
+(`.github/workflows/translate-bench.yml`) runs it on a GitHub-hosted runner
+that is thrown away after the job. It starts by hand, weekly, and on pushes
+to `main` that change the lifter, the simulator, the corpus or the runner;
+never on pull requests. The job has no secrets, and its token is read-only
+and given only to the step that fetches the corpus. The downloaded code
+runs as a separate user without sudo, in a network namespace with no
+network, and cannot write the checkout or the caches. Time limits: 10 s for
+each program under test and 60 s for each compiler (`qed-sim`, which also
+bounds what it reads of their output and stops whatever they start), 10
+min for each file, 30 min for the run, 45 min for the job. The results are
+an artifact of the run (`translate-bench-results`).
+
 ## Next
 
-- Run the derived tests (conformance of the source and of the generated C
-  and Rust) on the files that pass the gate, in a disposable sandbox.
 - Grow the idiom along the largest categories, tuned on the development
   split only: calls with no effect on the object (logging), local
   variables, state fields typed `int` with named constants, reserved words

@@ -6,6 +6,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- Conformance stops a program under test after 10 s and a compiler after
+  60 s, with whatever they started, and reads at most 16 MiB of their
+  output; a program that never stopped used to hang `qed conform`.
 - `qed conform` on embedded C names the object after its class, not the
   model (a model whose class has another name did not compile).
 - `qed translate` on a C file without a header no longer links the source
@@ -41,6 +44,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   (`docs/benchmarks/swe-ceiling.md`, third round).
 
 ### Added
+- The `translate-bench` workflow runs the translation benchmark with
+  conformance on a disposable GitHub runner: the downloaded code runs as an
+  unprivileged user with no network and no secrets.
 - A translation benchmark on open-source code (step 20e,
   `docs/benchmarks/translate.md`): a corpus of C and Python files in the
   state idiom chosen by GitHub code search and a syntactic filter, pinned

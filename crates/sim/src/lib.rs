@@ -18,6 +18,7 @@
 //! testing: an implementation that differs on any sequence does not conform.
 
 pub mod c;
+pub mod process;
 pub mod python;
 pub mod rust;
 

@@ -47,6 +47,12 @@ It runs five steps:
 `report.md` lists the assumptions, the choices, what stayed outside the
 model, and the conformance results.
 
+Conformance runs the source code: it imports the Python and compiles and
+runs the C. Translate only code you would run anyway, or run `qed translate`
+in a disposable sandbox; `--lift-only` lifts and gates without running
+anything. A program under test is stopped after 10 s and a compiler after
+60 s.
+
 ## What is lifted
 
 The C must use the switch-on-state idiom:
