@@ -241,6 +241,9 @@ classDiagram
     empty: integer
   }
   class Member
+  class Presence {
+    present: boolean
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -344,6 +347,8 @@ classDiagram
   Expr <|-- Member
   Member *-- "1" Expr : object
   Member --> "1" Attribute : attr
+  Expr <|-- Presence
+  Presence *-- "1" Expr : value
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
@@ -365,6 +370,7 @@ classDiagram
   click DerivedRef href "#derivedref" "#96;the excess#96;: a derived value of the object."
   click Extreme href "#extreme" "#96;the largest of the readings#96;, #96;the smallest of the readings#96;: the"
   click Member href "#member" "#96;the source of the transition#96;, #96;the lower of the multiplicity#96;: an"
+  click Presence href "#presence" "#96;the upper of the multiplicity is absent#96; (present false), #96;… is present#96;"
 ```
 
 ## PrimType
@@ -496,6 +502,12 @@ Attributes:
   What the model must meet, in words, each traced to the elements
   that satisfy it.
 
+Rules:
+
+- **a superclass is a class**: for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).
+
+  A class is a kind of a class of the model (catalogue entry S.Superclass).
+
 ## Enum
 
 *Class.*
@@ -551,6 +563,13 @@ Attributes:
 
 - **lower**: integer
 - **upper**: optional integer
+
+Rules:
+
+- **a multiplicity is a range**: the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
+
+  At least zero, and an upper bound, when there is one, of at least one and
+  not below the lower (catalogue entry S.Multiplicity).
 
 ## Range
 
@@ -1242,4 +1261,16 @@ Attributes:
 
 - **object**: Expr
 - **attr**: reference to Attribute
+
+## Presence
+
+*Class, a kind of [Expr](#expr).*
+
+`the upper of the multiplicity is absent` (present false), `… is present`
+(present true): whether an optional value is given.
+
+Attributes:
+
+- **value**: Expr
+- **present**: boolean
 

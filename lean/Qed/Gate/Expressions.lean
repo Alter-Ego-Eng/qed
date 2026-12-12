@@ -122,6 +122,10 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `the X of the Y`: an attribute of an object of a class type. -/
   | member {Γ : Ctx} {o : Expr} {c a : Id} {t : TypeRef} :
       HasType Γ o (.ClassTypeRef c) → Γ.member c a = some t → HasType Γ (.Member o a) t
+  /-- `the nickname is absent` (`… is present`): whether an optional value
+  is given. -/
+  | presence {Γ : Ctx} {v : Expr} {t : TypeRef} {p : Bool} :
+      HasType Γ v t → HasType Γ (.Presence v p) boolT
   /-- `the largest (smallest) of the LIST`, for a list of integers. -/
   | extreme {Γ : Ctx} {a : Id} {w : Extremum} {k : Int} {x : Attribute} :
       Γ.listAttr a = some x → x.type = intT → HasType Γ (.Extreme a w k) intT
@@ -185,6 +189,10 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Sum a =>
     match Γ.listAttr a with
     | some x => if x.type = intT then some intT else none
+    | none => none
+  | Γ, .Presence v _ =>
+    match infer Γ v with
+    | some _ => some boolT
     | none => none
   | Γ, .Member o a =>
     match infer Γ o with
@@ -273,6 +281,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
       split at h
       next hi => cases h; exact .sum hx hi
       next => cases h
+    next => cases h
+  | Presence v p ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next u hu => cases h; exact .presence (ih _ _ hu)
     next => cases h
   | Member o a ih =>
     intro t h

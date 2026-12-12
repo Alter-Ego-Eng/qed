@@ -1950,6 +1950,34 @@ impl Resolver {
             S::Length(text) => Expr::Length {
                 text: Box::new(self.expr(scope, text)?),
             },
+            S::Presence(v, present) => {
+                let value = self.expr(scope, v)?;
+                let optional = match &value {
+                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
+                        .model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| &a.id == attr)
+                        .is_some_and(|a| {
+                            a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)
+                        }),
+                    _ => false,
+                };
+                if !optional {
+                    return Err(Error::at(
+                        syntax_pos(v),
+                        format!(
+                            "only an optional value can be {}: declare it \"optional\", or remove the condition",
+                            if *present { "present" } else { "absent" }
+                        ),
+                    ));
+                }
+                Expr::Presence {
+                    value: Box::new(value),
+                    present: *present,
+                }
+            }
             S::Contains(text, part) => {
                 let (text, part) = self.both(self.expr(scope, text), self.expr(scope, part))?;
                 Expr::Contains {
@@ -2060,5 +2088,13 @@ fn references(object: &Expr, scope: &Scope<'_>) -> Option<String> {
             .filter(|a| a.kind == crate::ir::AttrKind::Ref)
             .map(|a| format!("the {}", words(&a.name))),
         _ => None,
+    }
+}
+
+/// The position of a value that starts with a name (`the upper of …`).
+fn syntax_pos(e: &syntax::Expr) -> Pos {
+    match e {
+        syntax::Expr::The(n) | syntax::Expr::Member(n, _) => n.pos,
+        _ => Pos::default(),
     }
 }

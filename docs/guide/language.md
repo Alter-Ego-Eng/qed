@@ -247,6 +247,33 @@ Services store lists as arrays and texts as `varchar(N)`
 a count ([embedded](embedded.md)). Hardware and WebAssembly targets, and texts
 on embedded targets, refuse them with a clear message for now.
 
+### Optional values
+
+An optional value (`nickname: optional text`) may be missing. `is present`
+and `is absent` say whether it is given; a comparison that reads it holds
+only when it is present:
+
+```tuml
+Model Contacts, version 1.
+
+A Contact has:
+  - name: text
+  - nickname: optional text
+  - age: optional integer
+  - adult: boolean, initially false
+
+Rule "adults are of age" for a Contact:
+  the adult is equal to false or (the age is present and the age is at least 18).
+
+Rule "a nickname is not the name" for a Contact:
+  the nickname is absent or the nickname is not equal to the name.
+```
+
+Only an optional value can be present or absent. In a new object, an
+optional value without an initial value is absent. Services and fixed-size
+targets do not generate these conditions yet (fixed-size targets refuse
+optional values altogether).
+
 ### Attributes of contained objects
 
 A class may hold other objects (`states: list of State`, `delay: Delay`).

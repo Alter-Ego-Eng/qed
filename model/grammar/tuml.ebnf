@@ -175,6 +175,7 @@ clause        = "there" "is" ( "a" | "an" ) name "of" "the" name "such" "that" c
                                                    "(" starts the value of a comparison *)
               | comparison ;
 comparison    = value "is" relation value
+              | value "is" ( "present" | "absent" ) (* an optional value is given or not *)
               | value "contains" value ;        (* a text contains another *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"

@@ -1022,6 +1022,7 @@ impl<'a> Sim<'a> {
             // Fixed-size objects hold no other objects.
             Expr::DerivedRef { .. }
             | Expr::Member { .. }
+            | Expr::Presence { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

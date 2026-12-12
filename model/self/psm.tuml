@@ -123,6 +123,11 @@ A Column has:
     > For a text with a length (`text of at most 80 characters`): the most
     > characters it holds.
 
+Rule "arrays and lengths are sizes" for a Column:
+  (the max elements is absent or (the max elements is at least 2 and the primary key is equal to false)) and (the max length is absent or (the max length is at least 1 and the type is equal to Text)).
+> An array holds at least two values and is not part of a key; a length is
+> on a text and at least one character (catalogue entry P.Column).
+
 A ForeignKey has:
   - id: identifier
   - column: text

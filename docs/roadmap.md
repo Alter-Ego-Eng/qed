@@ -85,9 +85,12 @@ follow when a Rust check consumes them. 28c in progress: eight checks
 `P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas`). The `R.InitialRule` limit
 met by `SM.Initial` (a new StateMachine has no states) is solved without a
 special mode: a list declared `one or more` is undecided, not empty, in a new
-object. Next, in the order the language allows them: checks that need
-optional values (`S.Multiplicity`, `P.Columns`), lists reached through an
-object (`for each end of the ends of the association`, reporting each end),
+object. Optional values done (`is present`, `is absent`; `S.Multiplicity`,
+`S.Superclass`, `P.Column`): eleven checks. A limit seen on the way: the
+gate's `and` and `or` are strict, so `false and (an undecided value)` is
+undecided rather than false; short-circuit evaluation would let
+`R.InitialRule` decide more rules. Next, in the order the language allows
+them: lists reached through an object (`for each end of the ends of the association`, reporting each end),
 the model root (`S.TypeResolves`, `S.AssociationEnd`: a reference that names
 an element of the model), and uniqueness (`S.UniqueId`, `the ids are
 distinct`). Reachability and text checks (`SM.Reachable`, names) stay

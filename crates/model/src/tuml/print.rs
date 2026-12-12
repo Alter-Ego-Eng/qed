@@ -764,6 +764,11 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
             op: UnaryOp::Not,
             operand,
         } => Ok(format!("not ({})", condition(element, operand)?)),
+        Expr::Presence { value: v, present } => Ok(format!(
+            "{} is {}",
+            value(element, v, 0)?,
+            if *present { "present" } else { "absent" }
+        )),
         Expr::Contains { text, part } => Ok(format!(
             "{} contains {}",
             value(element, text, 0)?,

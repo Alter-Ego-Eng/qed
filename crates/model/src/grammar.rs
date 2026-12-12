@@ -969,6 +969,12 @@ fn common_rules() -> Vec<(&'static str, G)> {
             "comparison",
             alt(vec![
                 seq(vec![r("value"), lit("is"), r("relation"), r("value")]),
+                // `the upper of the multiplicity is absent`: an optional value.
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    alt(vec![lit("present"), lit("absent")]),
+                ]),
                 seq(vec![r("value"), lit("contains"), r("value")]),
             ]),
         ),

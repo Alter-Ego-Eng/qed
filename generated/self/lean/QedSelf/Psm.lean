@@ -816,6 +816,16 @@ def Table.aTableHasAPrimaryKey (x : Table) : Prop :=
 instance (x : Table) : Decidable (Table.aTableHasAPrimaryKey x) := by
   unfold Table.aTableHasAPrimaryKey; infer_instance
 
+/-- Rule "arrays and lengths are sizes": (the max elements is absent or (the max elements is at least 2 and the primary key is equal to false)) and (the max length is absent or (the max length is at least 1 and the type is equal to Text)).
+
+  An array holds at least two values and is not part of a key; a length is
+  on a text and at least one character (catalogue entry P.Column). -/
+def Column.arraysAndLengthsAreSizes (x : Column) : Prop :=
+  (((x.maxElements.isNone = true) ∨ ((Option.any (fun v => decide (v ≥ (2 : Int))) x.maxElements = true) ∧ (x.primaryKey = false))) ∧ ((x.maxLength.isNone = true) ∨ ((Option.any (fun v => decide (v ≥ (1 : Int))) x.maxLength = true) ∧ (x.type = SqlType.Text))))
+
+instance (x : Column) : Decidable (Column.arraysAndLengthsAreSizes x) := by
+  unfold Column.arraysAndLengthsAreSizes; infer_instance
+
 /-- Rule "an operation is authenticated": the kind is equal to Health or the authenticated is equal to true.
 
   Only the health check answers without authentication (catalogue entry

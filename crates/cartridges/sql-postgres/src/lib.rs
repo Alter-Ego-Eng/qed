@@ -233,6 +233,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::Sum { .. }
         | E::Extreme { .. }
         | E::Member { .. }
+        | E::Presence { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(

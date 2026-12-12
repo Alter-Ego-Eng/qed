@@ -452,6 +452,9 @@ inductive Expr where
     quantifier or a single attribute of a class type (navigation down through
     containment, step 28a). -/
   | Member (object : Expr) (attr : Id)
+  /-- `the upper of the multiplicity is absent` (present false), `… is present`
+    (present true): whether an optional value is given. -/
+  | Presence (value : Expr) (present : Bool)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -475,6 +478,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .DerivedRef derived => .obj #[("DerivedRef", .obj #[("derived", toJson derived)])]
   | .Extreme list extremum empty => .obj #[("Extreme", .obj #[("list", toJson list), ("extremum", toJson extremum), ("empty", toJson empty)])]
   | .Member object attr => .obj #[("Member", .obj #[("object", Expr.toJsonImpl object), ("attr", toJson attr)])]
+  | .Presence value present => .obj #[("Presence", .obj #[("value", Expr.toJsonImpl value), ("present", toJson present)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -501,6 +505,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "DerivedRef" => return .DerivedRef (← body.getWith fromJson? "derived")
   | "Extreme" => return .Extreme (← body.getWith fromJson? "list") (← body.getWith fromJson? "extremum") (← body.getWith fromJson? "empty")
   | "Member" => return .Member (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "attr")
+  | "Presence" => return .Presence (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "present")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -1173,6 +1178,25 @@ instance : FromJson Diagnostic where
       hint := (← j.getWith (Json.toOption fromJson?) "hint") }
 
 /-! ## Rules -/
+
+/-- Rule "a superclass is a class": for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).
+
+  A class is a kind of a class of the model (catalogue entry S.Superclass). -/
+def Model.aSuperclassIsAClass (x : Model) («class» : Class) : Prop :=
+  ((«class».superclass.isNone = true) ∨ (∃ parent ∈ x.classes.toList, (Option.any (fun v => decide (parent.id = v)) «class».superclass = true)))
+
+instance (x : Model) («class» : Class) : Decidable (Model.aSuperclassIsAClass x «class») := by
+  unfold Model.aSuperclassIsAClass; infer_instance
+
+/-- Rule "a multiplicity is a range": the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
+
+  At least zero, and an upper bound, when there is one, of at least one and
+  not below the lower (catalogue entry S.Multiplicity). -/
+def Multiplicity.aMultiplicityIsARange (x : Multiplicity) : Prop :=
+  ((x.lower ≥ (0 : Int)) ∧ ((x.upper.isNone = true) ∨ ((Option.any (fun v => decide (v ≥ (1 : Int))) x.upper = true) ∧ (Option.any (fun v => decide (x.lower ≤ v)) x.upper = true))))
+
+instance (x : Multiplicity) : Decidable (Multiplicity.aMultiplicityIsARange x) := by
+  unfold Multiplicity.aMultiplicityIsARange; infer_instance
 
 /-- Rule "an association has two ends": the number of the ends is at least 2.
 

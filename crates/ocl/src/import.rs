@@ -268,6 +268,32 @@ impl Scope<'_> {
                 _ => return self.refuse(format!(".{op}() is outside qed's subset of OCL")),
             },
             X::Arrow(l, op, var, args) => match (op.as_str(), var, args.as_slice()) {
+                // `self.upper->isEmpty()`: an optional value seen as a set of
+                // zero or one value.
+                ("isEmpty" | "notEmpty", None, []) => {
+                    let value = self.expr(l)?;
+                    let optional = match &value {
+                        Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
+                            .model
+                            .classes
+                            .iter()
+                            .flat_map(|c| &c.attrs)
+                            .find(|a| &a.id == attr)
+                            .is_some_and(|a| {
+                                a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)
+                            }),
+                        _ => false,
+                    };
+                    if !optional {
+                        return self.refuse(format!(
+                            "->{op}() applies to an optional value here (lists have ->size())"
+                        ));
+                    }
+                    Expr::Presence {
+                        value: Box::new(value),
+                        present: op == "notEmpty",
+                    }
+                }
                 ("size", None, []) => Expr::Count {
                     list: self.list(l)?,
                 },

@@ -901,6 +901,32 @@
             "Member"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the upper of the multiplicity is absent` (present false), `… is present`\n(present true): whether an optional value is given.",
+          "properties": {
+            "Presence": {
+              "additionalProperties": false,
+              "properties": {
+                "present": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "value",
+                "present"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Presence"
+          ],
+          "type": "object"
         }
       ]
     },

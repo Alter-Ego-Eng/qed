@@ -140,6 +140,8 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Member { attr, .. } => {
             unreachable!("navigation to {attr} is refused before lowering")
         }
+        // The bounded view refuses optional values (`Construct::OptionalValue`).
+        Expr::Presence { .. } => unreachable!("optional values are refused before lowering"),
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -393,7 +395,11 @@ pub mod oracle {
 pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
     let mut found = None;
     let mut look = |e: &Expr, element: &str| {
-        if found.is_none() && qed_model::expr::any(e, &|x| matches!(x, Expr::Member { .. })) {
+        if found.is_none()
+            && qed_model::expr::any(e, &|x| {
+                matches!(x, Expr::Member { .. } | Expr::Presence { .. })
+            })
+        {
             found = Some(element.to_string());
         }
     };
@@ -423,7 +429,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     match found {
         Some(element) => Err(crate::CartridgeError::Unsupported {
             element,
-            reason: "reading an attribute of another object (\"the source of the transition\") is not generated for services yet".into(),
+            reason: "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet".into(),
         }),
         None => Ok(()),
     }

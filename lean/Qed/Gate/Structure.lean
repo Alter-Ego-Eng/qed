@@ -20,18 +20,12 @@ def TypeRefResolves (m : Model) : TypeRef → Prop
 instance (m : Model) (t : TypeRef) : Decidable (TypeRefResolves m t) := by
   cases t <;> unfold TypeRefResolves <;> infer_instance
 
-def MultiplicityOk (k : Multiplicity) : Prop :=
-  0 ≤ k.lower ∧ ∀ u, k.upper = some u → 1 ≤ u ∧ k.lower ≤ u
-
-instance (k : Multiplicity) : Decidable (MultiplicityOk k) := by
-  unfold MultiplicityOk
-  cases k.upper with
-  | none => exact decidable_of_iff (0 ≤ k.lower) (by simp)
-  | some v => exact decidable_of_iff (0 ≤ k.lower ∧ 1 ≤ v ∧ k.lower ≤ v) (by simp)
+/-- Generated from the rule "a multiplicity is a range" of `model/self/qed.tuml`. -/
+abbrev MultiplicityOk := Multiplicity.aMultiplicityIsARange
 
 def Spec (m : Model) : Prop :=
   (∀ x ∈ allIds m, (allIds m).count x = 1)
-  ∧ (∀ c ∈ m.classes.toList, ∀ s, c.superclass = some s → s ∈ classIds m)
+  ∧ (∀ c ∈ m.classes.toList, Model.aSuperclassIsAClass m c)
   ∧ (∀ a ∈ allAttrs m, TypeRefResolves m a.type ∧ MultiplicityOk a.multiplicity)
   ∧ (∀ x ∈ m.associations.toList, Association.anAssociationHasTwoEnds x)
   ∧ (∀ x ∈ m.associations.toList, ∀ e ∈ x.ends.toList,
@@ -45,7 +39,8 @@ def uniqueId (m : Model) (x : Id) : Option Diagnostic :=
       "rename one of the elements")
 
 def superclassResolves (m : Model) (c : Class) : Option Diagnostic :=
-  require (∀ s, c.superclass = some s → s ∈ classIds m)
+  -- Generated from the rule "a superclass is a class" of model/self/qed.tuml.
+  require (Model.aSuperclassIsAClass m c)
     (err c.id ModelRule.SSuperclass s!"{c.name} is a kind of {c.superclass.getD "?"}, which is not a class"
       "declare that class, or fix the name after \"is a kind of\"")
 

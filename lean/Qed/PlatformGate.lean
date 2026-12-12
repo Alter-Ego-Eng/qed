@@ -71,15 +71,10 @@ def keyOk (t : Table) : Option Diagnostic :=
 
 def columns (p : Platform) : List Column := (tables p).flatMap (·.columns.toList)
 
-/-- An array (a bounded list) holds at least two values and is not part of a
-key; a length is on a text and at least one character. -/
-def ColumnOk (c : Column) : Prop :=
-  (∀ n, c.maxElements = some n → 2 ≤ n ∧ c.primaryKey = false)
-  ∧ (∀ n, c.maxLength = some n → 1 ≤ n ∧ c.type = .Text)
-
-instance (c : Column) : Decidable (ColumnOk c) := by
-  unfold ColumnOk
-  cases c.maxElements <;> cases c.maxLength <;> simp <;> infer_instance
+/-- Generated from the rule "arrays and lengths are sizes" of `model/self/psm.tuml`:
+an array holds at least two values and is not part of a key; a length is on a
+text and at least one character. -/
+abbrev ColumnOk := Column.arraysAndLengthsAreSizes
 
 def columnOk (c : Column) : Option Diagnostic :=
   require (ColumnOk c)

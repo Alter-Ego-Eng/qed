@@ -119,6 +119,8 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .DerivedRef d => lookup env d
   -- Never reached either: fixed-size objects hold no other objects.
   | .Member _ a => lookup env a
+  -- Never reached either: fixed-size targets refuse optional values.
+  | .Presence _ _ => some (.bool false)
   | .Unary op x => (evalE now before env x).bind (op1 (unary op))
   | .Binary op l r => match evalE now before env l, evalE now before env r with
     | some a, some b => op2 (binary op) a b

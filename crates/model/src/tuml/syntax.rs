@@ -410,6 +410,8 @@ pub enum Expr {
     Length(Box<Expr>),
     /// `TEXT contains PART`.
     Contains(Box<Expr>, Box<Expr>),
+    /// `the upper of the multiplicity is absent` (false) or `… is present`.
+    Presence(Box<Expr>, bool),
     /// `there is a VAR of the LIST such that CONDITION`.
     Exists(Name, Name, Box<Expr>),
     /// `for each VAR of the LIST, CONDITION`.
@@ -2142,6 +2144,12 @@ impl<'t> Parser<'t> {
             return Ok(Expr::Contains(Box::new(lhs), Box::new(rhs)));
         }
         self.word("is")?;
+        if self.eat_word("present") {
+            return Ok(Expr::Presence(Box::new(lhs), true));
+        }
+        if self.eat_word("absent") {
+            return Ok(Expr::Presence(Box::new(lhs), false));
+        }
         let op = if self.eat_word("equal") {
             self.word("to")?;
             BinOp::Eq

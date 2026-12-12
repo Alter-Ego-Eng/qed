@@ -445,8 +445,8 @@ impl<'m> Meta<'m> {
             })
     }
 
-    /// An attribute read through `the X of the Y`, by id; optional values
-    /// have no comparison in the generated propositions yet.
+    /// An attribute read by a rule, by id: a single value, or an optional
+    /// one (an `Option` in Lean, read only by comparisons and presence).
     fn member_attr(&self, id: &str, rule: &str) -> Result<&'m Attribute, CartridgeError> {
         let a = self
             .model
@@ -455,23 +455,45 @@ impl<'m> Meta<'m> {
             .flat_map(|c| &c.attrs)
             .find(|a| a.id == id)
             .ok_or_else(|| unsupported(rule, "an attribute that is not in the metamodel"))?;
-        if a.multiplicity.lower != 1 || a.multiplicity.upper != Some(1) {
+        if a.multiplicity.upper != Some(1) {
             return Err(unsupported(
                 rule,
-                &format!(
-                    "{}: an optional value or a list is not read by generated rules yet",
-                    a.id
-                ),
+                &format!("{}: a list is read only by quantifiers and counts", a.id),
             ));
         }
         Ok(a)
+    }
+
+    /// Whether a value reads an optional attribute (an `Option` in Lean).
+    fn optional(&self, e: &Expr) -> bool {
+        match e {
+            Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
+                .model
+                .classes
+                .iter()
+                .flat_map(|c| &c.attrs)
+                .find(|a| &a.id == attr)
+                .is_some_and(|a| a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)),
+            _ => false,
+        }
+    }
+
+    /// A value that is not optional, as a Lean term.
+    fn lean_plain(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
+        if self.optional(e) {
+            return Err(unsupported(
+                rule,
+                "an optional value is read only by a comparison or by \"is present\" / \"is absent\"",
+            ));
+        }
+        self.lean_expr(c, e, rule)
     }
 
     /// A condition or value as a Lean term over the object `x`; every
     /// compound term is in parentheses.
     fn lean_expr(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
         use qed_model::ir::{BinaryOp as B, UnaryOp as U};
-        let go = |e: &Expr| self.lean_expr(c, e, rule);
+        let go = |e: &Expr| self.lean_plain(c, e, rule);
         Ok(match e {
             Expr::BoolLit { value } => value.to_string(),
             Expr::IntLit { value } => format!("({value} : Int)"),
@@ -503,6 +525,44 @@ impl<'m> Meta<'m> {
                 op: U::Neg,
                 operand,
             } => format!("(- {})", go(operand)?),
+            // A comparison with an optional value holds when the value is
+            // present and compares so.
+            Expr::Binary { op, lhs, rhs }
+                if !matches!(op, B::And | B::Or) && (self.optional(lhs) || self.optional(rhs)) =>
+            {
+                let o = comparison(op);
+                match (self.optional(lhs), self.optional(rhs)) {
+                    (true, false) => format!(
+                        "(Option.any (fun v => decide (v {o} {})) {} = true)",
+                        go(rhs)?,
+                        self.lean_expr(c, lhs, rule)?
+                    ),
+                    (false, true) => format!(
+                        "(Option.any (fun v => decide ({} {o} v)) {} = true)",
+                        go(lhs)?,
+                        self.lean_expr(c, rhs, rule)?
+                    ),
+                    _ => {
+                        return Err(unsupported(
+                            rule,
+                            "a comparison of two optional values (compare one of them after \"is present\")",
+                        ));
+                    }
+                }
+            }
+            Expr::Presence { value, present } => {
+                if !self.optional(value) {
+                    return Err(unsupported(
+                        rule,
+                        "presence of a value that is not optional",
+                    ));
+                }
+                format!(
+                    "({}.{} = true)",
+                    self.lean_expr(c, value, rule)?,
+                    if *present { "isSome" } else { "isNone" }
+                )
+            }
             Expr::Binary { op, lhs, rhs } => {
                 let o = match op {
                     B::Add => "+",
@@ -540,6 +600,24 @@ impl<'m> Meta<'m> {
                 ));
             }
         })
+    }
+}
+
+/// A comparison operator in Lean.
+fn comparison(op: &qed_model::ir::BinaryOp) -> &'static str {
+    use qed_model::ir::BinaryOp as B;
+    match op {
+        B::Eq => "=",
+        B::Ne => "≠",
+        B::Lt => "<",
+        B::Le => "≤",
+        B::Gt => ">",
+        B::Ge => "≥",
+        B::Add => "+",
+        B::Sub => "-",
+        B::Mul => "*",
+        B::And => "∧",
+        B::Or => "∨",
     }
 }
 

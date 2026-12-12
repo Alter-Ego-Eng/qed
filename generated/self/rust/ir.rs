@@ -621,6 +621,12 @@ pub enum Expr {
         object: Box<Expr>,
         attr: Id,
     },
+    /// `the upper of the multiplicity is absent` (present false), `… is present`
+    /// (present true): whether an optional value is given.
+    Presence {
+        value: Box<Expr>,
+        present: bool,
+    },
 }
 
 /// A gate finding, phrased with model words.

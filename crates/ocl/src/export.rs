@@ -408,6 +408,11 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
         Expr::ParamRef { name } => name.clone(),
+        Expr::Presence { value, present } => format!(
+            "{}->{}()",
+            atom(value, pre)?,
+            if *present { "notEmpty" } else { "isEmpty" }
+        ),
         Expr::Member { object, attr } => format!("{}.{}", atom(object, pre)?, last_segment(attr)),
         Expr::Before { attr } => format!("self.{}@pre", last_segment(attr)),
         Expr::DerivedRef { derived } => format!("self.{}{at}", last_segment(derived)),

@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Optional values in conditions: `the nickname is absent`, `the age is
+  present`; a comparison that reads an optional value holds only when it is
+  present (IR `Presence`; OCL `->isEmpty()` / `->notEmpty()`). The gate
+  evaluates them (a new object's optional value without an initial value is
+  absent). With them, `S.Multiplicity`, `S.Superclass` and `P.Column` come
+  from rules of qed's metamodels: eleven checks in all.
 - More gate checks come from rules of qed's metamodels (28c): `SM.Initial`
   and `S.AssociationEnds` (`qed.tuml`), `P.Auth`, `P.Tls`, `P.PrimaryKey`
   and `P.Replicas` (`psm.tuml`, the platform gate); eight in all. Generated

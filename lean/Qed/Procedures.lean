@@ -68,6 +68,8 @@ def lower : Expr → Value
   | .DerivedRef d => .Name d
   -- Never reached: fixed-size objects hold no other objects.
   | .Member _ a => .Name a
+  -- Never reached either: fixed-size targets refuse optional values.
+  | .Presence _ _ => .Truth false
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
