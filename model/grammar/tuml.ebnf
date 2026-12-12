@@ -176,6 +176,10 @@ clause        = "there" "is" ( "a" | "an" ) name "of" "the" name "such" "that" c
               | comparison ;
 comparison    = value "is" relation value
               | value "is" ( "present" | "absent" ) (* an optional value is given or not *)
+              | value "is" "reachable" "from" value "through" "the" name
+                  "from" "the" name "to" "the" name (* zero or more steps along a
+                                                   list of objects, each from one
+                                                   attribute to another *)
               | value "contains" value ;        (* a text contains another *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"

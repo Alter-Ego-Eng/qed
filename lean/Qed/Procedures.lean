@@ -71,6 +71,7 @@ def lower : Expr → Value
   -- Never reached either: fixed-size targets refuse optional values.
   | .Presence _ _ => .Truth false
   | .ElementsOf _ _ _ _ _ => .Truth false
+  | .Reachable _ _ _ _ _ => .Truth false
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

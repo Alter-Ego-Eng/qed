@@ -176,6 +176,11 @@ Rule "the initial state is a state" for a StateMachine:
 > The state a new object starts in is one of the machine's (catalogue entry
 > SM.Initial).
 
+Rule "every state is reachable" for a StateMachine:
+  for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
+> Some sequence of transitions leads from the initial state to each state
+> (catalogue entry SM.Reachable).
+
 A State has:
   - id: identifier
   - name: text
@@ -461,3 +466,13 @@ An ElementsOf is a kind of Expr and has:
   - object: Expr
   - list: reference to Attribute
   - body: Expr
+
+A Reachable is a kind of Expr and has:
+> `the id of the state is reachable from the initial through the transitions
+> from the source to the target`: the value is the origin, or the target of
+> an element of the edges whose source is reachable (zero or more steps).
+  - value: Expr
+  - origin: Expr
+  - edges: reference to Attribute
+  - source: reference to Attribute
+  - target: reference to Attribute

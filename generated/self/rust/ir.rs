@@ -638,6 +638,16 @@ pub enum Expr {
         list: Id,
         body: Box<Expr>,
     },
+    /// `the id of the state is reachable from the initial through the transitions
+    /// from the source to the target`: the value is the origin, or the target of
+    /// an element of the edges whose source is reachable (zero or more steps).
+    Reachable {
+        value: Box<Expr>,
+        origin: Box<Expr>,
+        edges: Id,
+        source: Id,
+        target: Id,
+    },
 }
 
 /// A gate finding, phrased with model words.

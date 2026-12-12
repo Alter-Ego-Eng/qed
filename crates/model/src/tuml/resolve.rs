@@ -2012,6 +2012,61 @@ impl Resolver {
             S::Length(text) => Expr::Length {
                 text: Box::new(self.expr(scope, text)?),
             },
+            S::Reachable(v, origin, edges, source, target) => {
+                let (value, origin) = self.both(self.expr(scope, v), self.expr(scope, origin))?;
+                let list = self.list_attr(scope, edges)?;
+                let element = match (&list.kind, &list.r#type) {
+                    (crate::ir::AttrKind::Value, crate::ir::TypeRef::ClassTypeRef { target }) => {
+                        target.clone()
+                    }
+                    _ => {
+                        return Err(Error::at(
+                            edges.pos,
+                            format!(
+                                "the {} are not objects: reachability goes through a list of objects, each from one of its attributes to another",
+                                edges.words.join(" ")
+                            ),
+                        ));
+                    }
+                };
+                let class = self.classes.get(&element).copied();
+                let end = |n: &Name| -> Result<&Attribute, Error> {
+                    let w = self.name(n)?;
+                    self.find_attr(scope.model, class, &w)
+                        .filter(|a| a.multiplicity.upper == Some(1))
+                        .ok_or_else(|| {
+                            Error::at(
+                                n.pos,
+                                format!(
+                                    "{element} has no single attribute \"{}\"",
+                                    n.words.join(" ")
+                                ),
+                            )
+                            .about(
+                                n.words.join(" "),
+                                self.attr_names(scope.model, class, false),
+                            )
+                        })
+                };
+                let (s, t) = (end(source)?, end(target)?);
+                if crate::expr::read_type(s) != crate::expr::read_type(t) {
+                    return Err(Error::at(
+                        target.pos,
+                        format!(
+                            "the {} and the {} of {element} have different types: an edge goes from a value to a value of the same type",
+                            source.words.join(" "),
+                            target.words.join(" ")
+                        ),
+                    ));
+                }
+                Expr::Reachable {
+                    value: Box::new(value),
+                    origin: Box::new(origin),
+                    edges: list.id.clone(),
+                    source: s.id.clone(),
+                    target: t.id.clone(),
+                }
+            }
             S::Presence(v, present) => {
                 let value = self.expr(scope, v)?;
                 let optional = match &value {

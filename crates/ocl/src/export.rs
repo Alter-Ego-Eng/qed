@@ -408,6 +408,11 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
         Expr::ParamRef { name } => name.clone(),
+        Expr::Reachable { edges, .. } => {
+            return Err(format!(
+                "reachability through {edges} has no OCL form in qed's subset (OCL's ->closure builds a collection)"
+            ));
+        }
         Expr::Presence { value, present } => format!(
             "{}->{}()",
             atom(value, pre)?,

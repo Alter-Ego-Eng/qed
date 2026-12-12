@@ -248,6 +248,7 @@ classDiagram
     all: boolean
     var: text
   }
+  class Reachable
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -357,6 +358,12 @@ classDiagram
   ElementsOf *-- "1" Expr : object
   ElementsOf --> "1" Attribute : list
   ElementsOf *-- "1" Expr : body
+  Expr <|-- Reachable
+  Reachable *-- "1" Expr : value
+  Reachable *-- "1" Expr : origin
+  Reachable --> "1" Attribute : edges
+  Reachable --> "1" Attribute : source
+  Reachable --> "1" Attribute : target
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
@@ -380,6 +387,7 @@ classDiagram
   click Member href "#member" "#96;the source of the transition#96;, #96;the lower of the multiplicity#96;: an"
   click Presence href "#presence" "#96;the upper of the multiplicity is absent#96; (present false), #96;… is present#96;"
   click ElementsOf href "#elementsof" "#96;for each end of the ends of the association, …#96; (all true) and #96;there is"
+  click Reachable href "#reachable" "#96;the id of the state is reachable from the initial through the transitions"
 ```
 
 ## PrimType
@@ -737,6 +745,11 @@ Rules:
 
   The state a new object starts in is one of the machine's (catalogue entry
   SM.Initial).
+
+- **every state is reachable**: for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
+
+  Some sequence of transitions leads from the initial state to each state
+  (catalogue entry SM.Reachable).
 
 ## State
 
@@ -1304,4 +1317,20 @@ Attributes:
 - **object**: Expr
 - **list**: reference to Attribute
 - **body**: Expr
+
+## Reachable
+
+*Class, a kind of [Expr](#expr).*
+
+`the id of the state is reachable from the initial through the transitions
+from the source to the target`: the value is the origin, or the target of
+an element of the edges whose source is reachable (zero or more steps).
+
+Attributes:
+
+- **value**: Expr
+- **origin**: Expr
+- **edges**: reference to Attribute
+- **source**: reference to Attribute
+- **target**: reference to Attribute
 

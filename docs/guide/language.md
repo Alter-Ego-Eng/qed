@@ -274,6 +274,35 @@ optional value without an initial value is absent. Services and fixed-size
 targets do not generate these conditions yet (fixed-size targets refuse
 optional values altogether).
 
+### Reachability
+
+`… is reachable from … through …` follows a list of objects as edges, each
+from one of its attributes to another, in zero or more steps:
+
+```tuml
+Model Roads, version 1.
+
+A Place has:
+  - name: identifier
+
+A Road has:
+  - start: identifier
+  - end: identifier
+
+A Map has:
+  - home: identifier
+  - places: one or more Place
+  - roads: list of Road
+
+Rule "every place can be reached" for a Map:
+  for each place of the places, the name of the place is reachable from the home through the roads from the start to the end.
+```
+
+The value, the origin and both ends of an edge have one type. The gate types
+the condition; qed's own state machines use it ("every state is
+reachable"). Services, fixed-size targets and OCL do not have it yet: the
+generators and the OCL export refuse it with that reason.
+
 ### Attributes of contained objects
 
 A class may hold other objects (`states: list of State`, `delay: Delay`).

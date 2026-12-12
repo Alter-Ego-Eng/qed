@@ -975,6 +975,19 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     lit("is"),
                     alt(vec![lit("present"), lit("absent")]),
                 ]),
+                // `… is reachable from the initial through the transitions
+                // from the source to the target`.
+                seq(vec![
+                    r("value"),
+                    phrase("is reachable from"),
+                    r("value"),
+                    phrase("through the"),
+                    r("name"),
+                    phrase("from the"),
+                    r("name"),
+                    phrase("to the"),
+                    r("name"),
+                ]),
                 seq(vec![r("value"), lit("contains"), r("value")]),
             ]),
         ),

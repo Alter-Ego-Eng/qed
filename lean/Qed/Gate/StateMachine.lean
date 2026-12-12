@@ -50,33 +50,12 @@ def Spec (m : Model) : Prop :=
   ∧ (∀ p ∈ smTransitions m, NoExitFromFinal p.1 p.2)
   ∧ (∀ p ∈ smTransitions m, Deterministic p.1 p.2)
 
-/-! ## Reachability by closure -/
+/-! ## Reachability -/
 
-def closeStep (sm : StateMachine) (S : List Id) : List Id :=
-  S ++ (sm.transitions.toList.filter (fun t => S.contains t.source)).map (·.target)
-
-def closure (sm : StateMachine) : Nat → List Id
-  | 0 => [sm.initial]
-  | n + 1 => closeStep sm (closure sm n)
-
-/-- Enough rounds: every round adds at least one state or changes nothing. -/
-def reachableIds (sm : StateMachine) : List Id := closure sm sm.states.size
-
-theorem closure_sound (sm : StateMachine) :
-    ∀ n, ∀ x ∈ closure sm n, Reachable sm x := by
-  intro n
-  induction n with
-  | zero =>
-    intro x hx
-    simp [closure] at hx
-    subst hx
-    exact .initial
-  | succ n ih =>
-    intro x hx
-    simp only [closure, closeStep, List.mem_append, List.mem_map, List.mem_filter] at hx
-    rcases hx with hx | ⟨t, ⟨ht, hs⟩, rfl⟩
-    · exact ih x hx
-    · exact .step t ht (ih t.source (List.elem_iff.mp hs))
+/-- The states reached from the initial state, by the search of `QedRules`
+(proved sound and complete there). -/
+def reachableIds (sm : StateMachine) : List Id :=
+  QedRules.reach (sm.transitions.toList.map fun t => (t.source, t.target)) sm.initial
 
 /-! ## Checker -/
 
@@ -90,11 +69,11 @@ def endpoints (p : StateMachine × Transition) : Option Diagnostic :=
     (err p.2.id ModelRule.SMEndpoints s!"{sentence p.2} uses a state that is not in the states line"
       "add the state to the states line, or fix the state name")
 
-/-- Silent while the initial state is missing: `SM.Initial` is the root cause. -/
+/-- Silent while the initial state is missing: `SM.Initial` is the root cause.
+Generated from the rule "every state is reachable" of `model/self/qed.tuml`. -/
 def reachable (p : StateMachine × State) : Option Diagnostic :=
   if p.1.initial ∉ stateIds p.1 then none
-  else if p.2.id ∈ reachableIds p.1 then none
-  else some (err p.2.id ModelRule.SMReachable
+  else require (StateMachine.everyStateIsReachable p.1 p.2) (err p.2.id ModelRule.SMReachable
     s!"state {p.2.name} cannot be reached from the initial state"
     s!"add a transition that ends in {p.2.name}, or remove the state")
 
@@ -118,12 +97,25 @@ def check (m : Model) : List Diagnostic :=
 
 /-! ## Soundness -/
 
+/-- Reaching a state through the transitions' edges is reaching it. -/
+theorem reaches_reachable {sm : StateMachine} {b : Id}
+    (h : QedRules.Reaches (sm.transitions.toList.map fun t => (t.source, t.target)) sm.initial b) :
+    Reachable sm b := by
+  induction h with
+  | refl => exact .initial
+  | step he _ ih =>
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp he
+    exact .step t ht ih
+
+theorem reachableIds_sound {sm : StateMachine} {x : Id} (h : x ∈ reachableIds sm) :
+    Reachable sm x :=
+  reaches_reachable (QedRules.reach_sound h)
+
 theorem reachable_sound {p : StateMachine × State} (hi : p.1.initial ∈ stateIds p.1)
     (h : reachable p = none) : Reachable p.1 p.2.id := by
   unfold reachable at h
-  by_cases hm : p.2.id ∈ reachableIds p.1
-  · exact closure_sound p.1 _ _ hm
-  · simp [hi, hm] at h
+  simp only [hi, not_true_eq_false, ↓reduceIte] at h
+  exact reaches_reachable (require_sound h)
 
 theorem smStates_machine {m : Model} {p : StateMachine × State} (hp : p ∈ smStates m) :
     p.1 ∈ machines m := by

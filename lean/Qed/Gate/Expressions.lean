@@ -148,6 +148,11 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | elementsOf {Γ : Ctx} {all : Bool} {v : String} {o b : Expr} {c a : Id} {x : Attribute} :
       HasType Γ o (.ClassTypeRef c) → Γ.memberList c a = some x →
       HasType (Γ.bind v x) b boolT → HasType Γ (.ElementsOf all v o a b) boolT
+  /-- `V is reachable from O through the EDGES from the S to the T`: the
+  value, the origin and both ends of an edge have one type. -/
+  | reachable {Γ : Ctx} {v o : Expr} {l s t c : Id} {x : Attribute} {ty : TypeRef} :
+      HasType Γ v ty → HasType Γ o ty → Γ.listAttr l = some x → readType x = .ClassTypeRef c →
+      Γ.member c s = some ty → Γ.member c t = some ty → HasType Γ (.Reachable v o l s t) boolT
   /-- `there is a V of the LIST such that BODY`: the body is a condition on the element. -/
   | exists_ {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
       Γ.listAttr a = some x → HasType (Γ.bind v x) b boolT → HasType Γ (.Exists v a b) boolT
@@ -219,6 +224,14 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Length e => if infer Γ e = some textT then some intT else none
   | Γ, .Contains t p =>
     if infer Γ t = some textT ∧ infer Γ p = some textT then some boolT else none
+  | Γ, .Reachable v o l s t =>
+    match infer Γ v, infer Γ o, Γ.listAttr l with
+    | some ty, some ty', some x =>
+      match readType x with
+      | .ClassTypeRef c =>
+        if ty' = ty ∧ Γ.member c s = some ty ∧ Γ.member c t = some ty then some boolT else none
+      | _ => none
+    | _, _, _ => none
   | Γ, .ElementsOf _ v o a b =>
     match infer Γ o with
     | some (.ClassTypeRef c) =>
@@ -335,6 +348,22 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next he => cases h; exact .contains (iha _ _ he.1) (ihb _ _ he.2)
+    next => cases h
+  | Reachable v o l s t ihv iho =>
+    intro ty h
+    simp only [infer] at h
+    split at h
+    next a b x hv ho hx =>
+      split at h
+      next c hc =>
+        split at h
+        next hcond =>
+          cases h
+          obtain ⟨h1, h2, h3⟩ := hcond
+          subst h1
+          exact .reachable (ihv _ _ hv) (iho _ _ ho) hx hc h2 h3
+        next => cases h
+      next => cases h
     next => cases h
   | ElementsOf all v o a b iho ihb =>
     intro t h

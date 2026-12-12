@@ -24,6 +24,7 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
         Expr::Contains { text, part } => vec![text, part],
         Expr::Presence { value, .. } => vec![value],
+        Expr::Reachable { value, origin, .. } => vec![value, origin],
         Expr::ElementsOf { object, body, .. } => vec![object, body],
         Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
         Expr::Choice {
@@ -80,7 +81,10 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
             .find(|a| a.id == id)
     };
     match e {
-        Expr::BoolLit { .. } | Expr::Contains { .. } | Expr::Presence { .. } => prim(P::Bool),
+        Expr::BoolLit { .. }
+        | Expr::Contains { .. }
+        | Expr::Presence { .. }
+        | Expr::Reachable { .. } => prim(P::Bool),
         Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. } => prim(P::Bool),
         Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),

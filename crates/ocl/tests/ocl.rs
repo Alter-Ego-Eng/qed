@@ -52,8 +52,14 @@ fn every_model_round_trips() {
             .iter()
             .filter_map(|c| c.statemachine.as_ref())
             .any(|sm| sm.transitions.iter().any(|t| t.after.is_some()));
-        if timed {
-            // OCL has no time: the export refuses, saying so.
+        let reaches = m.classes.iter().flat_map(|c| &c.invariants).any(|r| {
+            qed_model::expr::any(&r.expr, &|e| {
+                matches!(e, qed_model::ir::Expr::Reachable { .. })
+            })
+        });
+        if timed || reaches {
+            // OCL has no time, and no reachability in qed's subset: the
+            // export refuses, saying so.
             let e = qed_ocl::export(&m).unwrap_err();
             assert!(e.contains("no OCL form"), "{}: {e}", p.display());
             continue;

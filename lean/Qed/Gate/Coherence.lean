@@ -209,7 +209,7 @@ theorem stuck_sound {p : StateMachine × State} {d : Diagnostic} (h : stuck p = 
   split at h
   next hc =>
     obtain ⟨hr, hf, he⟩ := hc
-    refine ⟨closure_sound p.1 _ _ hr, hf, ?_⟩
+    refine ⟨reachableIds_sound hr, hf, ?_⟩
     intro t ht hs
     unfold exits at he
     simp only [List.any_eq_false, beq_iff_eq] at he
@@ -261,7 +261,7 @@ theorem progress_sound {p : StateMachine × State} {d : Diagnostic} (h : progres
   split at h
   next hc =>
     obtain ⟨_, hcl, hr, hn, _⟩ := hc
-    exact ⟨closure_sound p.1 _ _ hr, fun hf => hn (closed_complete hcl _ hf)⟩
+    exact ⟨reachableIds_sound hr, fun hf => hn (closed_complete hcl _ hf)⟩
   next => cases h
 
 /-- Coherence warnings, each a true finding. -/

@@ -40,6 +40,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 25 | Visual model modification: change a model from its diagrams (add, rename or remove a state, class or attribute; draw, retarget or delete a transition; edit a condition or range in place), in a VS Code panel and the Pages model explorer. Every gesture produces a patch in the patch language, not a text edit: it goes through the grammar and the gate like any other, its problems are shown on the diagram with their fixes, and it gets the same review page. Layout (positions, routing) lives in a sidecar file next to the model, never in the model, so diagram moves make no model diff and the textual form stays canonical. The diagram, the text and an agent work on one model at once through patches | planned (after step 15) |
 | 27 | A more expressive language, still deterministic and unambiguous ([The model language](guide/language.md)): conditional values `(A if C, otherwise B)` (done; each case's condition narrows the gate's ranges); derived values (`The room of a Tank is the capacity minus the level.`, done; checked by the gate through their uses); tolerant reading (27d, done: common phrasings, `its`, a missing `is`, rewritten to the canonical sentence by automatic fixes kept only when the line then reads and resolves; the table is part of the language model and checked by the Lean language gate); time in state machines (27c, done: `after 30 seconds, Raised becomes Quiet`, lowered to a counter and a `time passes` event before the gate and the generators; services have no clock yet); `the largest of`, `the smallest of` (27e, done; an empty list has the end of the range); structural recursion over abstract classes; `the first of` (planned: it has no value for an empty list, so it needs a condition the gate can see, such as `if the number of the readings is greater than 0`) and `ordered by` for queries; navigation (step 28, moved ahead on 2026-12-12, see below). Never general loops, mutable variables or text formatting. With it, qed's own models generate more of qed: the catalogue of rules (`model/self/diagnostics.tuml`, done), queries generated into Rust and Lean, structural gate checks generated from rules, qed's processes as state machines, qed's own requirements | in progress |
 | 28 | Navigation: down through containment (28a), rules of qed's metamodels generating Lean and Rust checks (28b), hand-written structural checks replaced by them (28c), through associations in services (28d); see [Navigation](#navigation-step-28-from-2026-12-12) | in progress |
+| 29 | A friendlier language: accept many spellings, store one (tolerated phrases, quantifier shortcuts, pronouns, compact comparisons, a friendlier canonical form); see [Accept many, store one](#accept-many-store-one-step-29) | planned |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -52,6 +53,38 @@ levels of detail. Planned additions:
   (done: step 26);
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
+
+## Accept many, store one (step 29)
+
+Decided on 2026-12-12 with the maintainer, after step 28. People and LLMs
+write the way that comes naturally; every variant becomes one meaning as it
+is read, and the model file, `qed fmt`, the review and the generated code
+show one form. The language stays deterministic: each variant is listed in
+the language model with its canonical form, and the Lean language gate
+checks that it is listed once, is made of words of the language, and that no
+two forms start alike, so the parser still chooses with one word of
+lookahead and never backtracks. The IR, the gate and the generators do not
+change.
+
+1. The tolerated phrases (`is greater than or equal to`, `is different
+   from`, …) are accepted directly instead of being rewritten by `qed fix`.
+2. Quantifier shortcuts: `every state is reachable`, `some transition …`,
+   `no transition …`, `each transition's source`, when the singular names
+   exactly one list of the class (otherwise an error listing the lists).
+3. Pronouns with a fixed rule: `its source` is the element of the innermost
+   `for each` or `there is`, else the object (`its level` is `the level`);
+   the review shows the expansion.
+4. Compact comparisons: `is between 1 and 10`, `is one of Open, Closed`,
+   `is positive`, `is empty`, `has no doses`.
+5. A friendlier canonical form: where a short form is unambiguous, the
+   printer prints it, so that `qed fmt` does not turn natural text into
+   pedantic text.
+
+Not planned: dropping `the` (names are several words, and their end would
+need guessing), free word order, synonyms of a model's own names (domain
+vocabulary, not language). Measured by the fault and gate benchmarks:
+first-time acceptance of naturally phrased patches, and tokens spent on
+repairs.
 
 ## Navigation (step 28, from 2026-12-12)
 
@@ -94,8 +127,10 @@ end of the ends of the association`), with rules on the model's root
 (`S.AssociationEnd`): twelve checks. Next: kinds of an abstract class
 (`S.TypeResolves`: `the type of the attribute is a class type whose target
 …`), uniqueness (`S.UniqueId`, `the ids are
-distinct`). Reachability and text checks (`SM.Reachable`, names) stay
-hand-written until the language has closures and text operations.
+distinct`). Closures done (`… is reachable from … through …`, `SM.Reachable`
+from a rule, `lean/QedRules.lean` proved once): thirteen checks. Next, text
+operations for the name checks (`S.Identifier`: a capital or a lower-case
+first letter, letters and digits only).
 
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language

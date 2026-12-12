@@ -33,6 +33,7 @@ pub const RESERVED: &[&str] = &[
     "gives",
     "otherwise",
     "before",
+    "through",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -412,6 +413,9 @@ pub enum Expr {
     Contains(Box<Expr>, Box<Expr>),
     /// `the upper of the multiplicity is absent` (false) or `… is present`.
     Presence(Box<Expr>, bool),
+    /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
+    /// the TARGET`.
+    Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
     /// `there is a VAR of the LIST such that CONDITION`.
     Exists(Name, Name, Box<Expr>),
     /// `for each VAR of the LIST, CONDITION`.
@@ -2173,6 +2177,32 @@ impl<'t> Parser<'t> {
         }
         if self.eat_word("absent") {
             return Ok(Expr::Presence(Box::new(lhs), false));
+        }
+        if self.eat_word("reachable") {
+            self.word("from")?;
+            let origin = self.value()?;
+            self.word("through")?;
+            self.word("the")?;
+            let mut edges = self.name("a list attribute name")?;
+            // `the transitions from the source`: the list's name ends before
+            // `from`.
+            if edges.words.len() > 1 && edges.words.last().is_some_and(|w| w == "from") {
+                edges.words.pop();
+            } else {
+                self.word("from")?;
+            }
+            self.word("the")?;
+            let source = self.name("the attribute an edge starts from")?;
+            self.word("to")?;
+            self.word("the")?;
+            let target = self.name("the attribute an edge leads to")?;
+            return Ok(Expr::Reachable(
+                Box::new(lhs),
+                Box::new(origin),
+                edges,
+                source,
+                target,
+            ));
         }
         let op = if self.eat_word("equal") {
             self.word("to")?;

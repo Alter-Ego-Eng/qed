@@ -2,6 +2,7 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedRules
 
 namespace Qed.IR
 
@@ -460,6 +461,10 @@ inductive Expr where
     quantifier over a list of another object, the object an element or an
     attribute of a class type. -/
   | ElementsOf (all : Bool) (var : String) (object : Expr) (list : Id) (body : Expr)
+  /-- `the id of the state is reachable from the initial through the transitions
+    from the source to the target`: the value is the origin, or the target of
+    an element of the edges whose source is reachable (zero or more steps). -/
+  | Reachable (value : Expr) (origin : Expr) (edges : Id) (source : Id) (target : Id)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -485,6 +490,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Member object attr => .obj #[("Member", .obj #[("object", Expr.toJsonImpl object), ("attr", toJson attr)])]
   | .Presence value present => .obj #[("Presence", .obj #[("value", Expr.toJsonImpl value), ("present", toJson present)])]
   | .ElementsOf all var object list body => .obj #[("ElementsOf", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
+  | .Reachable value origin edges source target => .obj #[("Reachable", .obj #[("value", Expr.toJsonImpl value), ("origin", Expr.toJsonImpl origin), ("edges", toJson edges), ("source", toJson source), ("target", toJson target)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -513,6 +519,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Member" => return .Member (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "attr")
   | "Presence" => return .Presence (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "present")
   | "ElementsOf" => return .ElementsOf (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
+  | "Reachable" => return .Reachable (← body.getWith Expr.fromJsonImpl "value") (← body.getWith Expr.fromJsonImpl "origin") (← body.getWith fromJson? "edges") (← body.getWith fromJson? "source") (← body.getWith fromJson? "target")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -1253,5 +1260,15 @@ def StateMachine.theInitialStateIsAState (x : StateMachine) : Prop :=
 
 instance (x : StateMachine) : Decidable (StateMachine.theInitialStateIsAState x) := by
   unfold StateMachine.theInitialStateIsAState; infer_instance
+
+/-- Rule "every state is reachable": for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
+
+  Some sequence of transitions leads from the initial state to each state
+  (catalogue entry SM.Reachable). -/
+def StateMachine.everyStateIsReachable (x : StateMachine) (state : State) : Prop :=
+  (QedRules.Reaches (x.transitions.toList.map fun qedEdge => (qedEdge.source, qedEdge.target)) x.initial state.id)
+
+instance (x : StateMachine) (state : State) : Decidable (StateMachine.everyStateIsReachable x state) := by
+  unfold StateMachine.everyStateIsReachable; infer_instance
 
 end Qed.IR

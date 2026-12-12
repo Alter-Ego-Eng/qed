@@ -9,6 +9,11 @@ package qed where
 lean_lib QedJson where
   roots := #[`QedJson]
 
+/-- Closures for the rules of qed's metamodels (`Reaches`, decided by a search
+proved sound and complete), with Lean's core library only. -/
+lean_lib QedRules where
+  roots := #[`QedRules]
+
 /-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"

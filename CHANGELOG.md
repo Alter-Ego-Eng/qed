@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Reachability: `the id of the state is reachable from the initial through
+  the transitions from the source to the target` (IR `Reachable`; `through`
+  is now a reserved word). The Lean library `QedRules` (hand-written, core
+  only) defines `Reaches` and decides it by a search proved sound and
+  complete. `SM.Reachable` comes from the rule "every state is reachable" of
+  `qed.tuml`, and the gate's hand-written closure is replaced by that search
+  (also for `SM.Stuck` and `SM.Progress`): thirteen gate checks from rules.
+  OCL export and the generators refuse reachability with the reason.
 - Quantifiers over a list of another object: `for each end of the ends of
   the association, …`, `there is a state of the states of the machine such
   that …` (IR `ElementsOf`; OCL `a.ends->forAll(e | …)`). Typed by the Lean

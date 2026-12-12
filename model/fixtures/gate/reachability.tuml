@@ -1,0 +1,19 @@
+Model Roads, version 1.
+> Reachability through a list of objects: a place is reachable from the home
+> through the roads, each road from its start to its end.
+
+A Place has:
+  - name: identifier
+
+A Road has:
+  - start: identifier
+  - end: identifier
+  - length: integer from 1 to 500
+
+A Map has:
+  - home: identifier
+  - places: one or more Place
+  - roads: list of Road
+
+Rule "every place can be reached" for a Map:
+  for each place of the places, the name of the place is reachable from the home through the roads from the start to the end.

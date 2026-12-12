@@ -965,6 +965,44 @@
             "ElementsOf"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the id of the state is reachable from the initial through the transitions\nfrom the source to the target`: the value is the origin, or the target of\nan element of the edges whose source is reachable (zero or more steps).",
+          "properties": {
+            "Reachable": {
+              "additionalProperties": false,
+              "properties": {
+                "edges": {
+                  "type": "string"
+                },
+                "origin": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "value",
+                "origin",
+                "edges",
+                "source",
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Reachable"
+          ],
+          "type": "object"
         }
       ]
     },

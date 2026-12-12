@@ -142,6 +142,9 @@ pub fn lower(e: &Expr) -> Value {
         }
         // The bounded view refuses optional values (`Construct::OptionalValue`).
         Expr::Presence { .. } => unreachable!("optional values are refused before lowering"),
+        Expr::Reachable { edges, .. } => {
+            unreachable!("reachability through {edges} is refused before lowering")
+        }
         Expr::ElementsOf { list, .. } => {
             unreachable!("the list {list} of another object is refused before lowering")
         }
@@ -402,7 +405,10 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             && qed_model::expr::any(e, &|x| {
                 matches!(
                     x,
-                    Expr::Member { .. } | Expr::Presence { .. } | Expr::ElementsOf { .. }
+                    Expr::Member { .. }
+                        | Expr::Presence { .. }
+                        | Expr::ElementsOf { .. }
+                        | Expr::Reachable { .. }
                 )
             })
         {

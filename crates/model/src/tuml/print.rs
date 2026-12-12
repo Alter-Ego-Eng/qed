@@ -767,6 +767,20 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
             op: UnaryOp::Not,
             operand,
         } => Ok(format!("not ({})", condition(element, operand)?)),
+        Expr::Reachable {
+            value: v,
+            origin,
+            edges,
+            source,
+            target,
+        } => Ok(format!(
+            "{} is reachable from {} through the {} from the {} to the {}",
+            value(element, v, 0)?,
+            value(element, origin, 0)?,
+            words(last_segment(edges)),
+            words(last_segment(source)),
+            words(last_segment(target))
+        )),
         Expr::Presence { value: v, present } => Ok(format!(
             "{} is {}",
             value(element, v, 0)?,
