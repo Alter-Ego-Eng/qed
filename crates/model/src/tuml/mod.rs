@@ -300,7 +300,8 @@ pub fn print(model: &Model) -> Result<String, print::PrintError> {
 
 pub use print::{
     Detail, Element, ElementKind, PrintError, attribute_type, condition_text, elements, end_line,
-    guard_condition, query_text, rule_condition, summary, transition_label, value_text,
+    guard_condition, query_text, requirement_head, requirement_text, rule_condition, summary,
+    trace_item, transition_label, value_text,
 };
 
 /// Print an IR model with descriptions in full, as a summary, or not at all.

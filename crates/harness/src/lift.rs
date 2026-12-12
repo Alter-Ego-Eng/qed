@@ -230,6 +230,7 @@ fn write_models(g: &Graph, out: &Path) -> Result<usize> {
             associations: vec![],
             operations: vec![],
             queries: Vec::new(),
+            requirements: Vec::new(),
             uses: uses.into_iter().collect(),
             libraries: libraries
                 .into_iter()

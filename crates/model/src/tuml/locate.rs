@@ -84,6 +84,7 @@ pub fn positions(doc: &Document) -> SourceMap {
             }
             Decl::Operation { name, .. } => put(camel(&name.words), name.pos),
             Decl::Query(q) => put(format!("query.{}", camel(&q.name.words)), q.name.pos),
+            Decl::Requirement(r) => put(format!("requirement.{}", r.name), r.name_pos),
             Decl::Association { name, ends, .. } => {
                 put(name.text.clone(), name.pos);
                 for e in ends {

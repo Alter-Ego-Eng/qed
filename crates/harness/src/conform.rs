@@ -10,6 +10,9 @@
 
 use std::path::Path;
 
+use std::collections::BTreeSet;
+
+use qed_model::ir::Model;
 use qed_model::tuml;
 use qed_sim::{Limits, Sim};
 
@@ -49,6 +52,7 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     };
     let prefix = qed_cartridge_api::rust::snake(&model.name);
     let mut differ = false;
+    let mut fired: BTreeSet<String> = BTreeSet::new();
     // What runs: the source through its binding, the generated `no_std`
     // Rust (DIR holds its Cargo.toml), or the generated C.
     let lang = match &binding {
@@ -66,6 +70,7 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
             None if lang == "Rust" => qed_sim::rust::conform(sim, base, Limits::default())?,
             None => qed_sim::c::conform(sim, &dir, &prefix, Limits::default())?,
         };
+        fired.extend(r.fired_ids.iter().cloned());
         println!(
             "{}: {} tests, {} steps, {}/{} transitions fired",
             sim.name(),
@@ -102,8 +107,76 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
             }
         }
     }
+    for line in coverage(&model, &fired) {
+        println!("{line}");
+    }
     if differ {
         return Err(format!("the {lang} does not conform to the model").into());
     }
     Ok(())
+}
+
+/// What the tests exercised of each requirement: the transitions of the
+/// elements that meet it that fired. Rules, values and queries are checked
+/// after every step, so a requirement they meet is checked on every step.
+pub fn coverage(model: &Model, fired: &BTreeSet<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    for r in &model.requirements {
+        let mut transitions: BTreeSet<&str> = BTreeSet::new();
+        let mut every_step = false;
+        for id in &r.satisfied_by {
+            let mut found = false;
+            for c in &model.classes {
+                let Some(sm) = &c.statemachine else { continue };
+                for t in &sm.transitions {
+                    if t.id == *id
+                        || sm.id == *id
+                        || c.id == *id
+                        || t.source == *id
+                        || t.target == *id
+                    {
+                        transitions.insert(&t.id);
+                        found = true;
+                    }
+                }
+                found |= sm.id == *id || c.id == *id || sm.states.iter().any(|x| x.id == *id);
+            }
+            if !found {
+                every_step = true;
+            }
+        }
+        let n = transitions.iter().filter(|t| fired.contains(**t)).count();
+        let mut parts = Vec::new();
+        if !transitions.is_empty() {
+            parts.push(format!(
+                "{n}/{} of its transitions fired",
+                transitions.len()
+            ));
+            let missed: Vec<String> = transitions
+                .iter()
+                .filter(|t| !fired.contains(**t))
+                .map(|t| (*t).to_string())
+                .collect();
+            if !missed.is_empty() {
+                parts.push(format!("not fired: {}", missed.join(", ")));
+            }
+        }
+        if every_step {
+            parts.push("checked after every step".into());
+        }
+        if parts.is_empty() {
+            let details = model
+                .requirements
+                .iter()
+                .filter(|c| c.refines.contains(&r.id))
+                .count();
+            parts.push(if details > 0 {
+                format!("through the {details} requirement(s) that detail it")
+            } else {
+                "nothing in the model meets it yet".into()
+            });
+        }
+        out.push(format!("requirement \"{}\": {}", r.name, parts.join("; ")));
+    }
+    out
 }

@@ -44,3 +44,44 @@ State machine Therapy for a Pump:
   - on finish, Done becomes Idle, then set the rate to 0
   - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than 50 and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
     > An extra dose given by the nurse, taken from the remaining volume. More than 50 must remain, so a bolus never ends the infusion.
+
+Requirement "SYS-1 safe delivery".
+> The pump delivers the programmed volume at the programmed rate, and
+> never more (system requirement).
+
+Requirement "SYS-2 alarms".
+> The pump stops delivering when the line is blocked or has air in it, and
+> asks for service when alarms keep coming (system requirement).
+
+Requirement "SRS-1 never more than programmed" for a Pump, refining "SYS-1 safe delivery":
+> What has been delivered and what remains never add up to more than was
+> programmed, whatever doses the motor reports (IEC 62304 software
+> requirement).
+  - Rule "never more than programmed"
+  - on tick, Running becomes Running
+  - on tick, Running becomes Done
+  - the delivered
+  - the remaining
+
+Requirement "SRS-2 rate within limits" for a Pump, refining "SYS-1 safe delivery":
+> The rate is programmed and adjusted only between 0.1 and 120 ml/h.
+  - on program, Idle becomes Programmed
+  - on adjust, Running becomes Running
+  - the rate
+
+Requirement "SRS-3 stop on alarm" for a Pump, refining "SYS-2 alarms":
+> An occlusion or air in the line stops delivery until a nurse
+> acknowledges it.
+  - on occlusion, Running becomes Alarmed
+  - on air detected, Running becomes Alarmed
+  - on acknowledge, Alarmed becomes Paused
+  - state Alarmed
+  - the alarm
+
+Requirement "SRS-4 service after repeated alarms" for a Pump, refining "SYS-2 alarms":
+> After 9 alarms since the last programming, the next one takes the pump
+> out of service.
+  - on occlusion, Running becomes OutOfService
+  - on air detected, Running becomes OutOfService
+  - state OutOfService
+  - the alarm count

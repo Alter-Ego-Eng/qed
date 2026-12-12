@@ -310,6 +310,7 @@
   "name": "Logger",
   "operations": [],
   "queries": [],
+  "requirements": [],
   "uses": [],
   "version": 1
 }

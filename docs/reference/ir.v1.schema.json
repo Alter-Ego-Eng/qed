@@ -1042,6 +1042,52 @@
       ],
       "type": "object"
     },
+    "Requirement": {
+      "additionalProperties": false,
+      "description": "A requirement in words (its description), traced to the model elements\nthat satisfy it and to the requirements it refines (as a software\nrequirement refines a system requirement). Its name is the label people\nuse for it (`SRS-12 never overdose`).",
+      "properties": {
+        "context": {
+          "description": "The class whose rules, attributes, states and transitions it names\n(`for a Pump`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "refines": {
+          "description": "The requirements it details.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "satisfiedBy": {
+          "description": "The identifiers of the elements that satisfy it: classes, attributes,\nrules, state machines, states, transitions, enumerations,\nassociations, operations, queries.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "satisfiedBy",
+        "refines"
+      ],
+      "type": "object"
+    },
     "State": {
       "additionalProperties": false,
       "properties": {
@@ -1327,6 +1373,13 @@
       },
       "type": "array"
     },
+    "requirements": {
+      "description": "What the model must meet, in words, each traced to the elements\nthat satisfy it.",
+      "items": {
+        "$ref": "#/$defs/Requirement"
+      },
+      "type": "array"
+    },
     "uses": {
       "description": "The models this one depends on (`uses Catalog and Payments`): a\nmodel is one module of an assembly of loosely coupled models, as a\ncodebase is of modules.",
       "items": {
@@ -1351,7 +1404,8 @@
     "uses",
     "libraries",
     "declared",
-    "queries"
+    "queries",
+    "requirements"
   ],
   "title": "qed IR v1",
   "type": "object"

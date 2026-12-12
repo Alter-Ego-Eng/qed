@@ -5,6 +5,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Requirements as model elements (roadmap step 26, [Requirements and
+  traceability](docs/guide/requirements.md)): `Requirement "SRS-1 …" for a
+  Pump, refining "SYS-1 …":` with its words as description and the elements
+  that meet it; patches add, replace (`Replace:`) and remove (`Remove
+  requirement "…".`) them, and a patch that removes an element a requirement
+  names is refused. Lean gate rules `T.Element`, `T.Order`, `T.Unique`,
+  `T.Name` (proved sound) and the warning `T.Unmet`. The documentation page
+  has a section per requirement and a traceability table; the review page
+  lists the requirements to check again; `qed trace` names the requirements
+  a line of generated code meets; `qed conform` reports, per requirement,
+  the transitions its tests fired. The infusion pump gains two system and
+  four software requirements (IEC 62304 style); generated code is unchanged.
+- Fixed: transitions imported from OCL had identifiers built from full state
+  identifiers.
+
 ### Fixed
 - Conformance on Python keeps the source's standard input and output apart
   from the driver's: a source that printed broke the comparison.

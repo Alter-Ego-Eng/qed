@@ -97,7 +97,7 @@ checked C and Rust in four rounds), [how qed works](docs/overview.md),
 ## The Lean gate
 
 The gate is a Lean 4 program. Each rule is a decidable checker with a
-proof that it is sound with respect to its specification: 144 theorems,
+proof that it is sound with respect to its specification: 148 theorems,
 and `sorry` fails the build. It covers structure, state machines, value
 ranges, overflow, postconditions, contracts of calls, queries, and (on the
 platform model) security. For example, this model has five errors:
@@ -223,6 +223,11 @@ stateDiagram-v2
   LSP client works (Neovim, Helix).
 - **Back to the model**: `qed trace` maps a compiler, clippy, cppcheck or
   Verilator finding in generated code to the model line it comes from.
+- **Requirements**: written in the model and traced to the elements that
+  meet them, checked by the gate, listed on the review page when a change
+  touches them, named by `qed trace` from a line of code and covered per
+  requirement by `qed conform`
+  ([Requirements and traceability](docs/guide/requirements.md)).
 
 Editing is textual today: diagrams are read, not edited. Editing from the
 diagrams is planned, each gesture producing a patch that the gate checks

@@ -435,6 +435,47 @@ quantifiers in it are refused for SQL, with the reason. Patches add and
 replace queries like other declarations, and remove them with
 `Remove query large orders.`; removing a class removes its queries.
 
+## Requirements
+
+A requirement says in words what the model must meet, and names the
+elements that meet it. Its name is the label people use for it; its words
+are its description, which it must have. A system requirement can be
+detailed by software requirements that refine it, written after it:
+
+```tuml
+Model Tank, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+
+Rule "not full" for a Tank:
+  the level is at most 100.
+
+State machine Filling for a Tank:
+  - states: Idle (initial), Full (final)
+  - on fill, Idle becomes Full
+
+Requirement "SYS-1 safe tank".
+> The tank never overflows.
+
+Requirement "SRS-2 level kept" for a Tank, refining "SYS-1 safe tank":
+> The level stays within its range.
+  - Rule "not full"
+  - the level
+  - on fill, Idle becomes Full
+```
+
+The items name a class, enumeration or association (`Tank`), an operation
+(`operation median`) or a query (`query high readings`); with `for a
+CLASS`, also that class's rules, attributes (`the level`), state machine
+(`State machine Filling`), states (`state Full`) and transitions. A patch
+adds items with `Add:` (repeating the requirement's first line), replaces a
+requirement with `Replace:`, and removes it with `Remove requirement "SYS-1
+safe tank".` A patch that removes or renames an element a requirement names
+is refused until the requirement is updated too: no change leaves a
+requirement pointing at nothing. [Requirements and
+traceability](requirements.md) shows what qed does with them.
+
 ## Bridges: operations of libraries
 
 A model can use what it does not define: a median filter of a DSP library,

@@ -13,6 +13,7 @@
 # User guide
 
 - [The model language](guide/language.md)
+- [Requirements and traceability](guide/requirements.md)
 - [Patches](guide/patches.md)
 - [The change loop](guide/change-loop.md)
 - [Editors](guide/editors.md)

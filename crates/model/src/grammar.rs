@@ -488,6 +488,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("association"),
                 r("bridge"),
                 r("query"),
+                r("requirement"),
                 r("code_element"),
             ]),
         ),
@@ -506,6 +507,54 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("selection"),
                 lit("."),
                 d(),
+            ]),
+        ),
+        (
+            "requirement",
+            seq(vec![
+                lit("Requirement"),
+                r("STRING"),
+                opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+                r("requirement_rest"),
+            ]),
+        ),
+        (
+            "requirement_rest",
+            seq(vec![
+                opt(seq(vec![
+                    lit(","),
+                    lit("refining"),
+                    r("STRING"),
+                    star(seq(vec![lit("and"), r("STRING")])),
+                ])),
+                alt(vec![
+                    seq(vec![lit("."), d()]),
+                    seq(vec![
+                        lit(":"),
+                        d(),
+                        plus(seq(vec![lit("-"), r("trace_item")])),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "trace_item",
+            alt(vec![
+                seq(vec![lit("Rule"), r("STRING")]),
+                seq(vec![phrase("State machine"), r("UPPER")]),
+                seq(vec![lit("state"), r("UPPER")]),
+                seq(vec![
+                    lit("on"),
+                    r("name"),
+                    lit(","),
+                    r("UPPER"),
+                    lit("becomes"),
+                    r("UPPER"),
+                ]),
+                seq(vec![lit("operation"), r("name")]),
+                seq(vec![lit("query"), r("name")]),
+                seq(vec![lit("the"), r("name")]),
+                r("UPPER"),
             ]),
         ),
         (
@@ -980,6 +1029,14 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
             lit("."),
         ]));
     }
+    // Only a model with requirements has requirements to remove.
+    if vocabulary.is_none_or(|m| !m.requirements.is_empty()) {
+        operations.push(seq(vec![
+            phrase("Remove requirement"),
+            r("removable_requirement"),
+            lit("."),
+        ]));
+    }
     operations.push(seq(vec![phrase("Remove from"), r("removal")]));
     let mut rules = vec![
         ("operation", alt(operations)),
@@ -993,6 +1050,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("association"),
                 r("bridge"),
                 r("query"),
+                r("requirement"),
                 r("code_element"),
             ]),
         ),
@@ -1017,12 +1075,14 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("association"),
                     r("bridge"),
                     r("query"),
+                    r("requirement"),
                     r("code_element"),
                 ]),
             ),
             ("removable", r("UPPER")),
             ("removable_operation", r("name")),
             ("removable_query", r("name")),
+            ("removable_requirement", r("STRING")),
             (
                 "removal",
                 alt(vec![
@@ -1223,6 +1283,17 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             d(),
         ]));
     }
+    let mut requirements: Vec<G> = Vec::new();
+    for q in &m.requirements {
+        let name = lit(&format!("\"{}\"", q.name));
+        requirements.push(name.clone());
+        heads.push(seq(vec![
+            lit("Requirement"),
+            name,
+            opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+            r("requirement_rest"),
+        ]));
+    }
     let mut rules = vec![
         ("replacement", alt(heads)),
         ("removable", removable),
@@ -1233,6 +1304,9 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
     }
     if !queries.is_empty() {
         rules.push(("removable_query", alt(queries)));
+    }
+    if !requirements.is_empty() {
+        rules.push(("removable_requirement", alt(requirements)));
     }
     rules
 }

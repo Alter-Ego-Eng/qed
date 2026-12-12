@@ -1,0 +1,174 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Tank",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Tank.level"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "IntLit": {
+                  "value": 100
+                }
+              }
+            }
+          },
+          "id": "Tank.notFull",
+          "name": "notFull"
+        }
+      ],
+      "name": "Tank",
+      "statemachine": {
+        "description": null,
+        "id": "Tank.Filling",
+        "initial": "Tank.Filling.Idle",
+        "name": "Filling",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Filling.Idle",
+            "name": "Idle"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Filling.Full",
+            "name": "Full"
+          }
+        ],
+        "transitions": [
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": null,
+            "id": "Tank.Filling[Idle->Full on fill]",
+            "source": "Tank.Filling.Idle",
+            "target": "Tank.Filling.Full",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Tank",
+  "operations": [],
+  "queries": [],
+  "requirements": [
+    {
+      "context": null,
+      "description": "Refines a requirement written after it.",
+      "id": "requirement.SYS-0 early",
+      "name": "SYS-0 early",
+      "refines": [
+        "requirement.SYS-1 safe tank"
+      ],
+      "satisfiedBy": []
+    },
+    {
+      "context": null,
+      "description": "The tank never overflows.",
+      "id": "requirement.SYS-1 safe tank",
+      "name": "SYS-1 safe tank",
+      "refines": [],
+      "satisfiedBy": []
+    },
+    {
+      "context": "Tank",
+      "description": "The level stays within its range.",
+      "id": "requirement.SRS-2 level kept",
+      "name": "SRS-2 level kept",
+      "refines": [
+        "requirement.SYS-1 safe tank"
+      ],
+      "satisfiedBy": [
+        "Tank.notFull",
+        "Tank.level",
+        "Tank.Filling[Idle->Full on fill]",
+        "Tank.Filling.Full",
+        "Tank.Filling",
+        "Tank",
+        "Tank.ghost"
+      ]
+    },
+    {
+      "context": null,
+      "description": "A name that could break a comment.",
+      "id": "requirement.bad*/name",
+      "name": "bad*/name",
+      "refines": [],
+      "satisfiedBy": [
+        "Tank"
+      ]
+    },
+    {
+      "context": "Tank",
+      "description": "The level stays within its range.",
+      "id": "requirement.SRS-2 level kept",
+      "name": "SRS-2 level kept",
+      "refines": [
+        "requirement.SYS-1 safe tank"
+      ],
+      "satisfiedBy": [
+        "Tank.notFull",
+        "Tank.level",
+        "Tank.Filling[Idle->Full on fill]",
+        "Tank.Filling.Full",
+        "Tank.Filling",
+        "Tank",
+        "Tank.ghost"
+      ]
+    }
+  ],
+  "uses": [],
+  "version": 1
+}

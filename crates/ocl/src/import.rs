@@ -838,7 +838,12 @@ fn import_event(
             calls.sort_by_key(|x| place(&x.target, r.calls.iter().map(|y| &y.target).collect()));
         }
         new_ts.push(Transition {
-            id: format!("{}[{}->{} on {event}]", sm.id, source, target),
+            id: format!(
+                "{}[{}->{} on {event}]",
+                sm.id,
+                qed_model::tuml::names::last_segment(&source),
+                qed_model::tuml::names::last_segment(&target)
+            ),
             source,
             target,
             event: Event {

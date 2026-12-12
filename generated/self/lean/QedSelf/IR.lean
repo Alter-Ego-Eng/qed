@@ -828,6 +828,44 @@ instance : FromJson Query where
       distinct := (← j.getWith fromJson? "distinct"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- A requirement in words (its description), traced to the model elements
+  that satisfy it and to the requirements it refines (as a software
+  requirement refines a system requirement). Its name is the label people
+  use for it (`SRS-12 never overdose`). -/
+structure Requirement where
+  id : Id
+  name : String
+  /-- The class whose rules, attributes, states and transitions it names
+    (`for a Pump`). -/
+  context : Option Id
+  /-- The identifiers of the elements that satisfy it: classes, attributes,
+    rules, state machines, states, transitions, enumerations,
+    associations, operations, queries. -/
+  satisfiedBy : Array String
+  /-- The requirements it details. -/
+  refines : Array Id
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Requirement where
+  toJson x := .obj #[
+    ("id", toJson x.id),
+    ("name", toJson x.name),
+    ("context", (Json.ofOption toJson) x.context),
+    ("satisfiedBy", (Json.ofArray toJson) x.satisfiedBy),
+    ("refines", (Json.ofArray toJson) x.refines),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson Requirement where
+  fromJson? j := do
+    return {
+      id := (← j.getWith fromJson? "id"),
+      name := (← j.getWith fromJson? "name"),
+      context := (← j.getWith (Json.toOption fromJson?) "context"),
+      satisfiedBy := (← j.getWith (Json.toArray fromJson?) "satisfiedBy"),
+      refines := (← j.getWith (Json.toArray fromJson?) "refines"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 /-- A whole model: one package of enumerations, classes and associations. -/
 structure Model where
   /-- Version of the IR format, not of the model. -/
@@ -855,6 +893,9 @@ structure Model where
   /-- Questions about the objects of the model, answered without changing
     them. -/
   queries : Array Query
+  /-- What the model must meet, in words, each traced to the elements
+    that satisfy it. -/
+  requirements : Array Requirement
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Model where
@@ -870,7 +911,8 @@ instance : ToJson Model where
     ("uses", (Json.ofArray toJson) x.uses),
     ("libraries", (Json.ofArray toJson) x.libraries),
     ("declared", (Json.ofArray toJson) x.declared),
-    ("queries", (Json.ofArray toJson) x.queries)]
+    ("queries", (Json.ofArray toJson) x.queries),
+    ("requirements", (Json.ofArray toJson) x.requirements)]
 
 instance : FromJson Model where
   fromJson? j := do
@@ -886,7 +928,8 @@ instance : FromJson Model where
       uses := (← j.getWith (Json.toArray fromJson?) "uses"),
       libraries := (← j.getWith (Json.toArray fromJson?) "libraries"),
       declared := (← j.getWith (Json.toArray fromJson?) "declared"),
-      queries := (← j.getWith (Json.toArray fromJson?) "queries") }
+      queries := (← j.getWith (Json.toArray fromJson?) "queries"),
+      requirements := (← j.getWith (Json.toArray fromJson?) "requirements") }
 
 /-- A gate finding, phrased with model words. -/
 structure Diagnostic where

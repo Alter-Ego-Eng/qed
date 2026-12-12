@@ -18,8 +18,8 @@ use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Case, Class,
     CodeElement, CodeKind, Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model,
-    Multiplicity, Operation, Parameter, PrimType, Query, Range, State, StateMachine, Transition,
-    TypeRef, UnaryOp,
+    Multiplicity, Operation, Parameter, PrimType, Query, Range, Requirement, State, StateMachine,
+    Transition, TypeRef, UnaryOp,
 };
 
 /// The identifier of an element defined in code, from its symbol alone (so
@@ -90,6 +90,7 @@ impl Resolver {
             associations: Vec::new(),
             operations: Vec::new(),
             queries: Vec::new(),
+            requirements: Vec::new(),
             uses: Vec::new(),
             libraries: Vec::new(),
             declared: Vec::new(),
@@ -377,7 +378,31 @@ impl Resolver {
                 | Decl::Class { .. }
                 | Decl::Operation { .. }
                 | Decl::Query(_)
+                | Decl::Requirement(_)
                 | Decl::Code { .. } => {}
+            }
+        }
+        // Requirements last: they name every other kind of element.
+        let names: Vec<String> = doc
+            .decls
+            .iter()
+            .filter_map(|d| match d {
+                Decl::Requirement(q) => Some(q.name.clone()),
+                _ => None,
+            })
+            .collect();
+        for decl in &doc.decls {
+            if let Decl::Requirement(q) = decl
+                && let Some(req) = r.requirement(&model, doc, &names, q)
+            {
+                if model.requirements.iter().any(|o| o.id == req.id) {
+                    r.note(Error::at(
+                        q.name_pos,
+                        format!("requirement \"{}\" is already declared", q.name),
+                    ));
+                } else {
+                    model.requirements.push(req);
+                }
             }
         }
         model
@@ -411,6 +436,83 @@ struct Scope<'m> {
     params: &'m [Parameter],
     /// In a postcondition: `the X before the event` may be read.
     post: bool,
+}
+
+/// Whether the model text declares the element an item names (which may
+/// still have been skipped because of a problem of its own).
+fn written(
+    doc: &Document,
+    model: &Model,
+    context: Option<&Ident>,
+    item: &syntax::TraceItem,
+) -> bool {
+    use syntax::TraceItem as T;
+    let Some(context) = context else {
+        return false;
+    };
+    doc.decls.iter().any(|d| match (d, item) {
+        (
+            Decl::Rule {
+                name, context: c, ..
+            },
+            T::Rule(text, _),
+        ) => c.text == context.text && name == text,
+        (Decl::StateMachine { context: c, .. }, _) if c.text != context.text => false,
+        (Decl::StateMachine { name, .. }, T::StateMachine(m)) => name.text == m.text,
+        (Decl::StateMachine { states, .. }, T::State(st)) => {
+            states.iter().any(|x| x.name.text == st.text)
+        }
+        (
+            Decl::StateMachine {
+                name, transitions, ..
+            },
+            T::Transition {
+                event,
+                source,
+                target,
+                ..
+            },
+        ) => transitions.iter().any(|t| {
+            // The same transition, or one of the same event and source that
+            // was skipped (its target may be the misspelled part).
+            let id = format!(
+                "{}.{}[{}->{} on {}]",
+                context.text,
+                name.text,
+                t.source.text,
+                t.target.text,
+                camel(&t.event.words)
+            );
+            let skipped = !model
+                .classes
+                .iter()
+                .filter_map(|c| c.statemachine.as_ref())
+                .any(|sm| sm.transitions.iter().any(|x| x.id == id));
+            t.event.words == event.words
+                && t.source.text == source.text
+                && (t.target.text == target.text || skipped)
+        }),
+        _ => false,
+    })
+}
+
+/// The first character of a text in quotes, where a correction of the
+/// text starts.
+fn inside_quotes(pos: Pos) -> Pos {
+    Pos {
+        column: pos.column + 1,
+        ..pos
+    }
+}
+
+/// Where an item of a requirement is written.
+fn item_pos(item: &syntax::TraceItem) -> Pos {
+    use syntax::TraceItem as T;
+    match item {
+        T::Element(i) | T::StateMachine(i) | T::State(i) => i.pos,
+        T::Attribute(n) | T::Operation(n) | T::Query(n) => n.pos,
+        T::Rule(_, pos) | T::Transition { pos, .. } => *pos,
+    }
 }
 
 fn multiplicity(m: Mult, max: Option<i64>) -> Multiplicity {
@@ -986,6 +1088,245 @@ impl Resolver {
                 .and_then(|s| self.classes.get(s).copied());
         }
         e
+    }
+
+    /// A requirement: what it refines and the identifiers of the elements
+    /// that meet it. `names`: every requirement of the model.
+    fn requirement(
+        &self,
+        model: &Model,
+        doc: &Document,
+        names: &[String],
+        q: &syntax::RequirementDecl,
+    ) -> Option<Requirement> {
+        if q.description.is_none() {
+            self.note(Error::at(
+                q.name_pos,
+                format!(
+                    "requirement \"{}\" says what it requires in a description (\">\") right after its first line",
+                    q.name
+                ),
+            ));
+            return None;
+        }
+        let class = match &q.context {
+            Some(c) => Some(self.ok(self.class_index(c))?),
+            None => None,
+        };
+        let mut refines: Vec<String> = Vec::new();
+        for (name, pos) in &q.refines {
+            let id = format!("requirement.{name}");
+            if !names.contains(name) {
+                self.note(
+                    Error::at(
+                        inside_quotes(*pos),
+                        format!(
+                            "requirement \"{}\" refines \"{name}\", which does not exist",
+                            q.name
+                        ),
+                    )
+                    .about(name.clone(), names.iter().cloned()),
+                );
+            } else if *name == q.name {
+                self.note(Error::at(*pos, "a requirement does not refine itself"));
+            } else if refines.contains(&id) {
+                self.note(Error::at(*pos, format!("\"{name}\" is named twice")));
+            } else {
+                refines.push(id);
+            }
+        }
+        let mut satisfied_by: Vec<String> = Vec::new();
+        for item in &q.items {
+            let traced = self.trace_item(model, class, item).map_err(|mut e| {
+                // An element written in the model but skipped because of
+                // its own problem: a follow-on, not reported again.
+                if written(doc, model, q.context.as_ref(), item) {
+                    self.quiet.borrow_mut().push(e.pos);
+                }
+                e.message = format!(
+                    "requirement \"{}\" names an element that does not exist: {} (if a change removed it, remove it from the requirement or name what meets the requirement now)",
+                    q.name, e.message
+                );
+                e
+            });
+            let Some(id) = self.ok(traced) else {
+                continue;
+            };
+            if satisfied_by.contains(&id) {
+                self.note(Error::at(
+                    item_pos(item),
+                    "this element is named twice in the requirement",
+                ));
+            } else {
+                satisfied_by.push(id);
+            }
+        }
+        Some(Requirement {
+            id: format!("requirement.{}", q.name),
+            name: q.name.clone(),
+            context: q.context.as_ref().map(|c| c.text.clone()),
+            satisfied_by,
+            refines,
+            description: q.description.clone(),
+        })
+    }
+
+    /// The identifier of the element a requirement's item names.
+    fn trace_item(
+        &self,
+        model: &Model,
+        class: Option<usize>,
+        item: &syntax::TraceItem,
+    ) -> Result<String, Error> {
+        use syntax::TraceItem as T;
+        if let T::Element(e) = item {
+            let known = self.classes.contains_key(&e.text)
+                || self.enums.contains_key(&e.text)
+                || model.associations.iter().any(|a| a.id == e.text);
+            if known {
+                return Ok(e.text.clone());
+            }
+            let mut all: Vec<String> = self.classes.keys().cloned().collect();
+            all.extend(self.enums.keys().cloned());
+            all.extend(model.associations.iter().map(|a| a.id.clone()));
+            return Err(self.missing(
+                &e.text,
+                Error::at(
+                    e.pos,
+                    format!("there is no class, enumeration or association {}", e.text),
+                )
+                .about(e.text.clone(), all),
+            ));
+        }
+        if let T::Operation(n) = item {
+            let id = self.name(n)?;
+            let mut all = model.operations.iter().map(|o| o.id.clone()).chain(
+                model
+                    .declared
+                    .iter()
+                    .filter(|d| d.kind == CodeKind::Operation)
+                    .map(|d| d.id.clone()),
+            );
+            if all.any(|o| o == id) {
+                return Ok(id);
+            }
+            let all = model.operations.iter().map(|o| words(&o.name));
+            return Err(Error::at(
+                n.pos,
+                format!("there is no operation \"{}\"", n.words.join(" ")),
+            )
+            .about(n.words.join(" "), all));
+        }
+        if let T::Query(n) = item {
+            let id = format!("query.{}", self.name(n)?);
+            if model.queries.iter().any(|q| q.id == id) {
+                return Ok(id);
+            }
+            let all = model.queries.iter().map(|q| words(&q.name));
+            return Err(Error::at(
+                n.pos,
+                format!("there is no query \"{}\"", n.words.join(" ")),
+            )
+            .about(n.words.join(" "), all));
+        }
+        let Some(idx) = class else {
+            return Err(Error::at(
+                item_pos(item),
+                "a requirement names the rules, attributes, states and transitions of the class it is for: write \"for a CLASS\" after its name",
+            ));
+        };
+        let c = &model.classes[idx];
+        let machine = |pos: Pos| {
+            c.statemachine
+                .as_ref()
+                .ok_or_else(|| Error::at(pos, format!("{} has no state machine", c.name)))
+        };
+        match item {
+            T::Attribute(n) => {
+                let name = self.name(n)?;
+                match self.find_attr(model, class, &name) {
+                    Some(a) => Ok(a.id.clone()),
+                    None => Err(self.missing_attr(
+                        model,
+                        class,
+                        &name,
+                        Error::at(
+                            n.pos,
+                            format!("{} has no attribute \"{}\"", c.name, n.words.join(" ")),
+                        )
+                        .about(n.words.join(" "), self.attr_names(model, class, false)),
+                    )),
+                }
+            }
+            T::Rule(text, pos) => {
+                let w: Vec<String> = text.split(' ').map(str::to_string).collect();
+                let id = format!("{}.{}", c.name, camel(&w));
+                if c.invariants.iter().any(|i| i.id == id) {
+                    Ok(id)
+                } else {
+                    Err(Error::at(
+                        inside_quotes(*pos),
+                        format!("{} has no rule \"{text}\"", c.name),
+                    )
+                    .about(text.clone(), c.invariants.iter().map(|i| words(&i.name))))
+                }
+            }
+            T::StateMachine(m) => {
+                let sm = machine(m.pos)?;
+                if sm.name == m.text {
+                    Ok(sm.id.clone())
+                } else {
+                    Err(Error::at(
+                        m.pos,
+                        format!(
+                            "the state machine of {} is {}, not {}",
+                            c.name, sm.name, m.text
+                        ),
+                    )
+                    .about(m.text.clone(), [sm.name.clone()]))
+                }
+            }
+            T::State(st) => {
+                let sm = machine(st.pos)?;
+                match sm.states.iter().find(|x| x.name == st.text) {
+                    Some(x) => Ok(x.id.clone()),
+                    None => Err(
+                        Error::at(st.pos, format!("{} has no state {}", sm.name, st.text))
+                            .about(st.text.clone(), sm.states.iter().map(|x| x.name.clone())),
+                    ),
+                }
+            }
+            T::Transition {
+                event,
+                source,
+                target,
+                pos,
+            } => {
+                let sm = machine(*pos)?;
+                let id = format!(
+                    "{}[{}->{} on {}]",
+                    sm.id,
+                    source.text,
+                    target.text,
+                    self.name(event)?
+                );
+                if sm.transitions.iter().any(|t| t.id == id) {
+                    Ok(id)
+                } else {
+                    Err(Error::at(
+                        *pos,
+                        format!(
+                            "{} has no transition \"on {}, {} becomes {}\"",
+                            sm.name,
+                            event.words.join(" "),
+                            source.text,
+                            target.text
+                        ),
+                    ))
+                }
+            }
+            T::Element(_) | T::Operation(_) | T::Query(_) => unreachable!("handled above"),
+        }
     }
 
     fn enum_literal(&self, id: &Ident) -> Result<Expr, Error> {

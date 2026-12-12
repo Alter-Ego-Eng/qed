@@ -127,6 +127,8 @@ pub struct Report {
     pub tests: usize,
     pub steps: usize,
     pub fired: usize,
+    /// The transitions the tests fired, by identifier.
+    pub fired_ids: std::collections::BTreeSet<String>,
     pub transitions: usize,
     pub difference: Option<Difference>,
 }
@@ -135,6 +137,7 @@ pub struct Report {
 pub struct Tests {
     pub cases: Vec<(String, Vec<String>)>,
     pub fired: usize,
+    pub fired_ids: std::collections::BTreeSet<String>,
     pub transitions: usize,
 }
 
@@ -144,6 +147,7 @@ pub fn tests(sim: &Sim<'_>, limits: Limits) -> Tests {
     Tests {
         cases: s.tests.iter().map(|t| script(sim, &names, t)).collect(),
         fired: s.fired.len(),
+        fired_ids: s.fired.clone(),
         transitions: sim.transitions().len(),
     }
 }
@@ -255,6 +259,7 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, prefix: &str, limits: Limits) -> Resul
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
         fired: t.fired,
+        fired_ids: t.fired_ids.clone(),
         transitions: t.transitions,
         difference: result?,
     })
@@ -425,6 +430,7 @@ pub fn conform_foreign(
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
         fired: t.fired,
+        fired_ids: t.fired_ids.clone(),
         transitions: t.transitions,
         difference: result?,
     })

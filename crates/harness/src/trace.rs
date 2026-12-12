@@ -183,6 +183,21 @@ pub fn coverage(text: &str, map: &SourceMap) -> (usize, usize, usize) {
     (code, traced, fine)
 }
 
+/// The requirements an element helps meet: those that name it, or an element
+/// that contains it (its class, its state machine).
+pub fn requirements_of(model: &qed_model::ir::Model, id: &str) -> Vec<String> {
+    model
+        .requirements
+        .iter()
+        .filter(|r| {
+            r.satisfied_by.iter().any(|t| {
+                id == t || id.starts_with(&format!("{t}.")) || id.starts_with(&format!("{t}["))
+            })
+        })
+        .map(|r| format!("\"{}\"", r.name))
+        .collect()
+}
+
 /// `qed trace MODEL [FILE:LINE...]`: each place, or each finding read from
 /// standard input followed by the model line it comes from.
 pub fn run(model: &str, places: &[&str]) -> Result<(), String> {
@@ -207,8 +222,14 @@ pub fn run(model: &str, places: &[&str]) -> Result<(), String> {
         let id = element_at(&generated, line, &map)?;
         let pos = map.get(&id)?;
         let source = lines.get(pos.line as usize - 1).map_or("", |l| l.trim());
+        let meets = requirements_of(&parsed, &id);
+        let meets = if meets.is_empty() {
+            String::new()
+        } else {
+            format!(" (meets {})", meets.join(", "))
+        };
         Some(format!(
-            "{model}:{}:{}: {id}: {source}",
+            "{model}:{}:{}: {id}: {source}{meets}",
             pos.line, pos.column
         ))
     };

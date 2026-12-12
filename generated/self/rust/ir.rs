@@ -94,6 +94,9 @@ pub struct Model {
     /// Questions about the objects of the model, answered without changing
     /// them.
     pub queries: Vec<Query>,
+    /// What the model must meet, in words, each traced to the elements
+    /// that satisfy it.
+    pub requirements: Vec<Requirement>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -445,5 +448,26 @@ pub struct Query {
     /// Equal answers are given once (`the distinct currency of …`), in the
     /// order they first appear.
     pub distinct: bool,
+    pub description: Option<String>,
+}
+
+/// A requirement in words (its description), traced to the model elements
+/// that satisfy it and to the requirements it refines (as a software
+/// requirement refines a system requirement). Its name is the label people
+/// use for it (`SRS-12 never overdose`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Requirement {
+    pub id: Id,
+    pub name: String,
+    /// The class whose rules, attributes, states and transitions it names
+    /// (`for a Pump`).
+    pub context: Option<Id>,
+    /// The identifiers of the elements that satisfy it: classes, attributes,
+    /// rules, state machines, states, transitions, enumerations,
+    /// associations, operations, queries.
+    pub satisfied_by: Vec<String>,
+    /// The requirements it details.
+    pub refines: Vec<Id>,
     pub description: Option<String>,
 }

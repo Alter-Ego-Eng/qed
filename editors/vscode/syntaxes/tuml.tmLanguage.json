@@ -36,7 +36,7 @@
   ],
   "repository": {
     "connector": {
-      "match": "\\b(a|absent|abstract|add|afterwards|allowed|also|an|and|any|are|argument|as|assignments|association|at|attributes|be|becomes|before|bits|broken|call|cannot|characters|class|clear|code|codes|compound|constants|contains|defined|distinct|dynamic|each|equal|errors|event|exactly|exceptions|final|first|for|from|gives|greater|happen|has|have|hierarchy|holds|if|in|initial|initially|integers|invalid|is|iterators|kind|least|length|less|libraries|library|list|lists|loops|machine|maximum|may|minus|more|most|named|negative|no|not|null|number|object|of|ok|on|one|operation|optional|or|otherwise|out|overflow|panics|plus|pointers|prefix|quantifiers|query|range|reference|references|refuse|refused|refuses|registers|result|rule|saturates|set|several|signed|state|states|static|status|stored|such|suffix|sum|sums|than|that|the|their|then|there|times|to|traps|type|types|typing|unbounded|undefined|unrolled|unsigned|uses|value|values|version|wide|wider|with|without|words|wraps|written)\\b",
+      "match": "\\b(a|absent|abstract|add|afterwards|allowed|also|an|and|any|are|argument|as|assignments|association|at|attributes|be|becomes|before|bits|broken|call|cannot|characters|class|clear|code|codes|compound|constants|contains|defined|distinct|dynamic|each|equal|errors|event|exactly|exceptions|final|first|for|from|gives|greater|happen|has|have|hierarchy|holds|if|in|initial|initially|integers|invalid|is|iterators|kind|least|length|less|libraries|library|list|lists|loops|machine|maximum|may|minus|more|most|named|negative|no|not|null|number|object|of|ok|on|one|operation|optional|or|otherwise|out|overflow|panics|plus|pointers|prefix|quantifiers|query|range|reference|references|refining|refuse|refused|refuses|registers|requirement|result|rule|saturates|set|several|signed|state|states|static|status|stored|such|suffix|sum|sums|than|that|the|their|then|there|times|to|traps|type|types|typing|unbounded|undefined|unrolled|unsigned|uses|value|values|version|wide|wider|with|without|words|wraps|written)\\b",
       "name": "keyword.other.tuml"
     },
     "description": {
@@ -52,7 +52,7 @@
       "name": "constant.numeric.tuml"
     },
     "opener": {
-      "match": "\\b(A|Add|An|Association|Emulated|Idioms|Integers|Language|Model|Operation|Patch|Query|Refused|Remove|Replace|Reserved|Rule|State|Statuses|Target)\\b",
+      "match": "\\b(A|Add|An|Association|Emulated|Idioms|Integers|Language|Model|Operation|Patch|Query|Refused|Remove|Replace|Requirement|Reserved|Rule|State|Statuses|Target)\\b",
       "name": "keyword.control.tuml"
     },
     "punctuation": {

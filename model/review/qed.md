@@ -217,12 +217,19 @@ classDiagram
     distinct: boolean
     description: optional text
   }
+  class Requirement {
+    id: identifier
+    name: text
+    satisfied by: list of text
+    description: optional text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
   Model *-- "*" Operation : operations
   Model *-- "*" CodeElement : declared
   Model *-- "*" Query : queries
+  Model *-- "*" Requirement : requirements
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -304,6 +311,8 @@ classDiagram
   Query --> "0..1" Attribute : list
   Query *-- "0..1" Expr : condition
   Query --> "0..1" Attribute : projection
+  Requirement --> "0..1" Class : context
+  Requirement --> "*" Requirement : refines
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
@@ -318,6 +327,7 @@ classDiagram
   click CodeElement href "#codeelement" "An element known only at the structure level: it exists in code, by"
   click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
   click Query href "#query" "A question about the objects of the model, answered without changing"
+  click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
 ```
 
 ## PrimType
@@ -434,6 +444,11 @@ Attributes:
 
   Questions about the objects of the model, answered without changing
   them.
+
+- **requirements**: list of Requirement
+
+  What the model must meet, in words, each traced to the elements
+  that satisfy it.
 
 ## Enum
 
@@ -1036,6 +1051,38 @@ Attributes:
 
   Equal answers are given once (`the distinct currency of …`), in the
   order they first appear.
+
+- **description**: optional text
+
+## Requirement
+
+*Class.*
+
+A requirement in words (its description), traced to the model elements
+that satisfy it and to the requirements it refines (as a software
+requirement refines a system requirement). Its name is the label people
+use for it (`SRS-12 never overdose`).
+
+Attributes:
+
+- **id**: identifier
+
+- **name**: text
+
+- **context**: optional reference to Class
+
+  The class whose rules, attributes, states and transitions it names
+  (`for a Pump`).
+
+- **satisfied by**: list of text
+
+  The identifiers of the elements that satisfy it: classes, attributes,
+  rules, state machines, states, transitions, enumerations,
+  associations, operations, queries.
+
+- **refines**: list of references to Requirement
+
+  The requirements it details.
 
 - **description**: optional text
 

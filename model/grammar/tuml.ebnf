@@ -28,7 +28,8 @@ uses          = "uses" ( UPPER { ( "," | "and" ) UPPER } [ "and" libraries ] | l
                                                  (* the models this one depends on, then libraries *)
 libraries     = "the" ( "library" | "libraries" ) UPPER { ( "," | "and" ) UPPER } ;
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
-declaration   = enumeration | class | rule | statemachine | association | bridge | query | code_element ;
+declaration   = enumeration | class | rule | statemachine | association | bridge | query | requirement
+              | code_element ;
 code_element  = ( article ( UPPER | STRING ) | "Operation" ( name | STRING ) ) "is" "defined" "in" "code" "." [ description ] ;
                                                  (* known at the structure level only; STRING: a symbol
                                                     that is not a valid name, e.g. "get_or_create" *)
@@ -126,6 +127,27 @@ query         = "Query" name [ "for" article UPPER ] [ "with" parameter { "and" 
 selection     = [ "the" [ "distinct" ] name "of" ] "each" ( UPPER | name "of" "the" name )
                 [ "such" "that" condition ] ;
 
+(* A requirement: what the model must meet, in words (its description,
+   required), traced to the elements that meet it and to the requirements it
+   refines, which are written before it.
+     Requirement "SYS-1 safe delivery".
+     > The pump never delivers more than programmed.
+     Requirement "SRS-1 never more" for a Pump, refining "SYS-1 safe delivery":
+     > What was delivered and what remains never exceed what was programmed.
+       - Rule "never more than programmed"
+       - on tick, Running becomes Running
+       - the delivered
+   The name holds words of letters, digits and hyphens. Rules, attributes,
+   state machines, states and transitions are those of the class it is for. *)
+requirement   = "Requirement" STRING [ "for" article UPPER ]
+                [ "," "refining" STRING { "and" STRING } ]
+                ( "." [ description ] | ":" [ description ] trace_item { trace_item } ) ;
+trace_item    = "-" ( "Rule" STRING | "State" "machine" UPPER | "state" UPPER
+                    | "on" name "," UPPER "becomes" UPPER
+                    | "operation" name | "query" name
+                    | "the" name                (* an attribute *)
+                    | UPPER ) ;                 (* a class, enumeration or association *)
+
 (* An association:  Association Places: - customer: Customer - orders: list of Order *)
 association   = "Association" UPPER ":" [ description ] end end { end } ;
 end           = "-" name ":" multiplicity UPPER [ description ] ;
@@ -180,10 +202,11 @@ operation     = "Add" ":" patchdecl { patchdecl }
               | "Remove" UPPER "."                                  (* a class, enumeration or association *)
               | "Remove" "operation" name "."
               | "Remove" "query" name "."
+              | "Remove" "requirement" STRING "."
               | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
               | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
                   machineitem { machineitem } ;
-patchdecl     = enumeration | class | rule | association | bridge | query | code_element
+patchdecl     = enumeration | class | rule | association | bridge | query | requirement | code_element
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)
 typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;

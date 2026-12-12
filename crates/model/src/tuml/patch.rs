@@ -7,8 +7,9 @@
 //! the same element, and replaced declarations keep their place.
 
 use super::Error;
+use super::lexer::Pos;
 use super::names::camel;
-use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TypeItem};
+use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TraceItem, TypeItem};
 
 pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
     let (doc, mut errors) = apply_all(doc, patch);
@@ -73,6 +74,12 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
                 }
                 None => note(Err(no_query(&doc, name))),
             },
+            Op::RemoveRequirement(name, pos) => match find_requirement(&doc, name) {
+                Some(i) => {
+                    doc.decls.remove(i);
+                }
+                None => note(Err(no_requirement(&doc, name, *pos))),
+            },
             Op::RemoveFromType { ty, items } => {
                 for item in items {
                     note(remove_from_type(&mut doc, ty, item));
@@ -127,6 +134,7 @@ fn kind(d: &Decl) -> &'static str {
         Decl::StateMachine { .. } => "a state machine",
         Decl::Operation { .. } => "an operation",
         Decl::Query(_) => "a query",
+        Decl::Requirement(_) => "a requirement",
         Decl::Code { .. } => "an element defined in code",
     }
 }
@@ -202,6 +210,26 @@ fn no_query(doc: &Document, q: &Name) -> Error {
         format!(
             "there is no query \"{}\" (queries: {})",
             words(q),
+            list(names)
+        ),
+    )
+}
+
+fn find_requirement(doc: &Document, name: &str) -> Option<usize> {
+    doc.decls
+        .iter()
+        .position(|d| matches!(d, Decl::Requirement(x) if x.name == name))
+}
+
+fn no_requirement(doc: &Document, name: &str, pos: Pos) -> Error {
+    let names = doc.decls.iter().filter_map(|d| match d {
+        Decl::Requirement(x) => Some(format!("\"{}\"", x.name)),
+        _ => None,
+    });
+    Error::at(
+        pos,
+        format!(
+            "there is no requirement \"{name}\" (requirements: {})",
             list(names)
         ),
     )
@@ -451,6 +479,45 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             }
             doc.decls.push(d.clone());
         }
+        Decl::Requirement(r) => match find_requirement(doc, &r.name) {
+            // `Add:` on an existing requirement adds what it refines and
+            // the elements that meet it.
+            Some(i) => {
+                let Decl::Requirement(old) = &mut doc.decls[i] else {
+                    unreachable!("found a requirement")
+                };
+                match (&old.context, &r.context) {
+                    (_, None) => {}
+                    (None, Some(c)) if old.items.is_empty() => old.context = Some(c.clone()),
+                    (Some(a), Some(b)) if a.text == b.text => {}
+                    _ => {
+                        return Err(Error::at(
+                            r.name_pos,
+                            format!(
+                                "requirement \"{}\" is for another class; use \"Replace:\" to change it",
+                                r.name
+                            ),
+                        ));
+                    }
+                }
+                for p in &r.refines {
+                    if !old.refines.iter().any(|o| o.0 == p.0) {
+                        old.refines.push(p.clone());
+                    }
+                }
+                for item in &r.items {
+                    if !old.items.iter().any(|o| same_item(o, item)) {
+                        old.items.push(item.clone());
+                    }
+                }
+                let ident = Ident {
+                    text: format!("requirement \"{}\"", r.name),
+                    pos: r.name_pos,
+                };
+                describe(&mut old.description, &r.description, &ident)?;
+            }
+            None => doc.decls.push(d.clone()),
+        },
         Decl::Query(q) => {
             if find_query(doc, &q.name).is_some() {
                 return Err(Error::at(
@@ -507,6 +574,12 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         doc.decls[i] = d.clone();
         return Ok(());
     }
+    if let Decl::Requirement(r) = d {
+        let i = find_requirement(doc, &r.name)
+            .ok_or_else(|| no_requirement(doc, &r.name, r.name_pos))?;
+        doc.decls[i] = d.clone();
+        return Ok(());
+    }
     let (found, pos, what) = match d {
         Decl::Code { name, pos, .. } => (
             doc.decls.iter().position(|e| same_code(e, d)),
@@ -551,7 +624,9 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                 format!("state machine for {}", context.text),
             )
         }
-        Decl::Operation { .. } | Decl::Query(_) => unreachable!("replaced above"),
+        Decl::Operation { .. } | Decl::Query(_) | Decl::Requirement(_) => {
+            unreachable!("replaced above")
+        }
     };
     match found {
         Some(i) => {
@@ -765,4 +840,32 @@ fn not_found_state(s: &Ident, machine: &str, names: impl Iterator<Item = String>
             list(names)
         ),
     )
+}
+
+/// Two items naming the same element, wherever they were written.
+fn same_item(a: &TraceItem, b: &TraceItem) -> bool {
+    match (a, b) {
+        (TraceItem::Element(x), TraceItem::Element(y))
+        | (TraceItem::StateMachine(x), TraceItem::StateMachine(y))
+        | (TraceItem::State(x), TraceItem::State(y)) => x.text == y.text,
+        (TraceItem::Attribute(x), TraceItem::Attribute(y))
+        | (TraceItem::Operation(x), TraceItem::Operation(y))
+        | (TraceItem::Query(x), TraceItem::Query(y)) => x.words == y.words,
+        (TraceItem::Rule(x, _), TraceItem::Rule(y, _)) => x == y,
+        (
+            TraceItem::Transition {
+                event: e1,
+                source: s1,
+                target: t1,
+                ..
+            },
+            TraceItem::Transition {
+                event: e2,
+                source: s2,
+                target: t2,
+                ..
+            },
+        ) => e1.words == e2.words && s1.text == s2.text && t1.text == t2.text,
+        _ => false,
+    }
 }

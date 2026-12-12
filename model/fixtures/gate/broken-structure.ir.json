@@ -429,6 +429,7 @@
   "name": "BrokenStructure",
   "operations": [],
   "queries": [],
+  "requirements": [],
   "uses": [],
   "version": 1
 }

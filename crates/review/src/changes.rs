@@ -446,10 +446,16 @@ mod tests {
     use super::*;
     use qed_model::tuml;
 
-    const PUMP: &str = include_str!("../../../model/domain/pump.tuml");
+    /// The pump without its requirements: these tests edit its text, and
+    /// the requirements would name what they rename or remove.
+    static PUMP: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let text = include_str!("../../../model/domain/pump.tuml");
+        let end = text.find("\nRequirement ").map_or(text.len(), |i| i + 1);
+        text[..end].to_string()
+    });
 
     fn set(new: &str) -> Vec<Item> {
-        change_set(&tuml::parse(PUMP).unwrap(), &tuml::parse(new).unwrap()).unwrap()
+        change_set(&tuml::parse(&PUMP).unwrap(), &tuml::parse(new).unwrap()).unwrap()
     }
 
     #[test]

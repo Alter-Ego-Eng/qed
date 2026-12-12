@@ -235,7 +235,13 @@ pub fn review(old: &Model, new: &Model, color: bool, max: usize) -> Result<Strin
 mod tests {
     use super::*;
 
-    const PUMP: &str = include_str!("../../../model/domain/pump.tuml");
+    /// The pump without its requirements: these tests edit its text, and
+    /// the requirements would name what they rename or remove.
+    static PUMP: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let text = include_str!("../../../model/domain/pump.tuml");
+        let end = text.find("\nRequirement ").map_or(text.len(), |i| i + 1);
+        text[..end].to_string()
+    });
 
     #[test]
     fn plain_review_of_a_rename_and_a_range() {
@@ -244,7 +250,7 @@ mod tests {
             "rate: integer from 0 to 1500",
         );
         let r = review(
-            &tuml::parse(PUMP).unwrap(),
+            &tuml::parse(&PUMP).unwrap(),
             &tuml::parse(&new).unwrap(),
             false,
             100,
@@ -270,7 +276,7 @@ mod tests {
     #[test]
     fn colours_only_when_asked() {
         let new = PUMP.replace("Programmed", "Ready");
-        let (o, n) = (tuml::parse(PUMP).unwrap(), tuml::parse(&new).unwrap());
+        let (o, n) = (tuml::parse(&PUMP).unwrap(), tuml::parse(&new).unwrap());
         assert!(!review(&o, &n, false, 100).unwrap().contains('\x1b'));
         assert!(review(&o, &n, true, 100).unwrap().contains("\x1b[34m"));
     }

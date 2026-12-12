@@ -167,6 +167,7 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
         fired: t.fired,
+        fired_ids: t.fired_ids.clone(),
         transitions: t.transitions,
         difference: result?,
     })

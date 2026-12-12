@@ -170,7 +170,8 @@ def main (args : List String) : IO UInt32 := do
       -- never both can happen. `Qed.Coherence`: each of its warnings is a
       -- true finding (`ruleNever_sound`, `transitionNever_sound`,
       -- `stuck_sound`, `progress_sound`).
-      emit (Qed.gate model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model)
+      emit (Qed.gate model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model
+        ++ Qed.Requirements.advice model)
   | _ =>
     IO.eprintln usage
     return 2

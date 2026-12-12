@@ -6,9 +6,9 @@ use std::fmt;
 
 use super::names::{last_segment, words};
 use crate::ir::{
-    AssociationEnd, AttrKind, Attribute, BinaryOp, Case, Class, Expr, Invariant, ListOp, Model,
-    Multiplicity, Operation, Parameter, PrimType, Query, Range, State, StateMachine, Transition,
-    TypeRef, UnaryOp,
+    AssociationEnd, AttrKind, Attribute, BinaryOp, Case, Class, CodeKind, Expr, Invariant, ListOp,
+    Model, Multiplicity, Operation, Parameter, PrimType, Query, Range, Requirement, State,
+    StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
@@ -234,7 +234,97 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         desc(&mut s, &q.description, "", detail);
         blocks.push(s);
     }
+    for r in &model.requirements {
+        let mut s = format!("{}\n", requirement_head(r));
+        desc(&mut s, &r.description, "", detail);
+        for id in &r.satisfied_by {
+            s.push_str(&format!("  - {}\n", trace_item(model, r, id)?));
+        }
+        blocks.push(s);
+    }
     Ok(blocks.join("\n"))
+}
+
+/// `Requirement "NAME" [for a CLASS][, refining "P" and "Q"]` then `:` when
+/// elements meet it, `.` when none does yet.
+pub fn requirement_head(r: &Requirement) -> String {
+    let mut s = format!("Requirement \"{}\"", r.name);
+    if let Some(c) = &r.context {
+        s.push_str(&format!(" for {} {c}", article(c, false)));
+    }
+    if !r.refines.is_empty() {
+        let names: Vec<String> = r
+            .refines
+            .iter()
+            .map(|p| format!("\"{}\"", p.strip_prefix("requirement.").unwrap_or(p)))
+            .collect();
+        s.push_str(&format!(", refining {}", names.join(" and ")));
+    }
+    s.push(if r.satisfied_by.is_empty() { '.' } else { ':' });
+    s
+}
+
+/// An element that meets a requirement, as the requirement names it.
+pub fn trace_item(model: &Model, r: &Requirement, id: &str) -> Result<String> {
+    if model.classes.iter().any(|c| c.id == id)
+        || model.enums.iter().any(|e| e.id == id)
+        || model.associations.iter().any(|a| a.id == id)
+    {
+        return Ok(id.to_string());
+    }
+    if let Some(o) = model.operations.iter().find(|o| o.id == id) {
+        return Ok(format!("operation {}", words(&o.name)));
+    }
+    if let Some(d) = model
+        .declared
+        .iter()
+        .find(|d| d.id == id && d.kind == CodeKind::Operation)
+    {
+        return Ok(format!("operation {}", words(&d.name)));
+    }
+    if let Some(q) = model.queries.iter().find(|q| q.id == id) {
+        return Ok(format!("query {}", words(&q.name)));
+    }
+    if let Some(c) = r
+        .context
+        .as_ref()
+        .and_then(|n| model.classes.iter().find(|c| &c.name == n))
+    {
+        if let Some(i) = c.invariants.iter().find(|i| i.id == id) {
+            return Ok(format!("Rule \"{}\"", words(&i.name)));
+        }
+        if let Some(sm) = &c.statemachine {
+            if sm.id == id {
+                return Ok(format!("State machine {}", sm.name));
+            }
+            if let Some(st) = sm.states.iter().find(|x| x.id == id) {
+                return Ok(format!("state {}", st.name));
+            }
+            if let Some(t) = sm.transitions.iter().find(|t| t.id == id) {
+                return Ok(format!(
+                    "on {}, {} becomes {}",
+                    words(&t.event.name),
+                    last_segment(&t.source),
+                    last_segment(&t.target)
+                ));
+            }
+        }
+        // Inherited attributes are named from the class too.
+        let mut cur = Some(c);
+        while let Some(k) = cur {
+            if let Some(a) = k.attrs.iter().find(|a| a.id == id) {
+                return Ok(format!("the {}", words(&a.name)));
+            }
+            cur = k
+                .superclass
+                .as_ref()
+                .and_then(|s| model.classes.iter().find(|x| &x.name == s));
+        }
+    }
+    err(
+        &r.id,
+        format!("\"{id}\" is not an element this requirement can name"),
+    )
 }
 
 /// A query as written: its head, then its result on the next line.
@@ -817,6 +907,7 @@ pub enum ElementKind {
     End,
     Operation,
     Query,
+    Requirement,
     /// An element defined in code, known at the structure level.
     Code,
 }
@@ -838,6 +929,7 @@ impl ElementKind {
             ElementKind::End => "association end",
             ElementKind::Operation => "operation",
             ElementKind::Query => "query",
+            ElementKind::Requirement => "requirement",
             ElementKind::Code => "element defined in code",
         }
     }
@@ -983,5 +1075,24 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
             &q.description,
         );
     }
+    for r in &model.requirements {
+        push(
+            &r.id,
+            &r.id,
+            ElementKind::Requirement,
+            requirement_text(model, r)?,
+            &r.description,
+        );
+    }
     Ok(out)
+}
+
+/// A requirement as written, without its description: its head, then the
+/// elements that meet it, one per line.
+pub fn requirement_text(model: &Model, r: &Requirement) -> Result<String> {
+    let mut s = requirement_head(r);
+    for id in &r.satisfied_by {
+        s.push_str(&format!("\n  - {}", trace_item(model, r, id)?));
+    }
+    Ok(s)
 }

@@ -131,6 +131,48 @@ pub enum Decl {
         cases: Vec<CaseDecl>,
     },
     Query(Box<QueryDecl>),
+    Requirement(Box<RequirementDecl>),
+}
+
+/// `Requirement "NAME" [for a CLASS][, refining "P" and …]:` then the model
+/// elements that meet it, one per line; `.` when nothing meets it yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequirementDecl {
+    pub name: String,
+    pub name_pos: Pos,
+    /// `for a Pump`: the class whose rules, attributes, states and
+    /// transitions the items name.
+    pub context: Option<Ident>,
+    /// `refining "safe infusion"`: the requirements this one details.
+    pub refines: Vec<(String, Pos)>,
+    pub items: Vec<TraceItem>,
+    pub description: Option<String>,
+}
+
+/// A model element that meets a requirement, as a requirement names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TraceItem {
+    /// `Pump`: a class, an enumeration or an association.
+    Element(Ident),
+    /// `the delivered`: an attribute of the requirement's class.
+    Attribute(Name),
+    /// `Rule "within limit"`.
+    Rule(String, Pos),
+    /// `State machine Infusion`.
+    StateMachine(Ident),
+    /// `state Alarm`.
+    State(Ident),
+    /// `on dose, Running becomes Running`.
+    Transition {
+        event: Name,
+        source: Ident,
+        target: Ident,
+        pos: Pos,
+    },
+    /// `operation median`.
+    Operation(Name),
+    /// `query high readings`.
+    Query(Name),
 }
 
 /// `Query NAME [for a CLASS] [with P (T) and …]: RESULT.`: a question about
@@ -185,6 +227,8 @@ pub enum Op {
     RemoveOperation(Name),
     /// `Remove query large orders.`
     RemoveQuery(Name),
+    /// `Remove requirement "never overdose".`
+    RemoveRequirement(String, Pos),
     /// `Remove from an Order:` / `Remove from a Currency:` followed by items.
     RemoveFromType { ty: Ident, items: Vec<TypeItem> },
     /// `Remove from state machine Lifecycle for an Order:` followed by items.
@@ -794,6 +838,7 @@ impl<'t> Parser<'t> {
             "Association",
             "Operation",
             "Query",
+            "Requirement",
         ]
         .iter()
         .any(|w| self.is_word(w))
@@ -827,6 +872,12 @@ impl<'t> Parser<'t> {
             let name = self.name("a query name")?;
             self.punct(Tok::Period)?;
             return Ok(Op::RemoveQuery(name));
+        }
+        if self.eat_word("requirement") {
+            let pos = self.pos();
+            let name = self.requirement_name()?;
+            self.punct(Tok::Period)?;
+            return Ok(Op::RemoveRequirement(name, pos));
         }
         if !self.eat_word("from") {
             let name = self.upper("the name of a class, enumeration or association")?;
@@ -930,11 +981,141 @@ impl<'t> Parser<'t> {
             self.operation_decl()
         } else if self.is_word("Query") {
             self.query()
+        } else if self.is_word("Requirement") {
+            self.requirement()
         } else {
             self.error(
-                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\" or \"Query\")",
+                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\", \"Query\" or \"Requirement\")",
             )
         }
+    }
+
+    /// The name of a requirement in quotes: words of letters, digits and
+    /// hyphens separated by single spaces (`"SRS-12 never overdose"`).
+    fn requirement_name(&mut self) -> Result<String, Error> {
+        let pos = self.pos();
+        let name = match self.peek().clone() {
+            Tok::Str(s) => {
+                self.bump();
+                s
+            }
+            _ => return self.error("the requirement name in quotes"),
+        };
+        let ok = !name.is_empty()
+            && name.split(' ').all(|w| {
+                w.starts_with(|c: char| c.is_ascii_alphanumeric())
+                    && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            });
+        if !ok {
+            return Err(Error::at(
+                pos,
+                "a requirement name is words of letters, digits and hyphens separated by single spaces",
+            ));
+        }
+        Ok(name)
+    }
+
+    /// `Requirement "NAME" [for a CLASS][, refining "P" and "Q"]` then `.`,
+    /// or `:` and the elements that meet it.
+    fn requirement(&mut self) -> Result<Decl, Error> {
+        self.word("Requirement")?;
+        let name_pos = self.pos();
+        let name = self.requirement_name()?;
+        let context = if self.eat_word("for") {
+            self.lower_article()?;
+            Some(self.upper("a class name")?)
+        } else {
+            None
+        };
+        let mut refines = Vec::new();
+        if self.at(&Tok::Comma) {
+            self.bump();
+            self.word("refining")?;
+            loop {
+                let pos = self.pos();
+                refines.push((self.requirement_name()?, pos));
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
+        let mut items = Vec::new();
+        let description;
+        if self.at(&Tok::Period) {
+            self.bump();
+            description = self.description();
+        } else {
+            self.punct(Tok::Colon)?;
+            description = self.description();
+            loop {
+                self.punct(Tok::Dash)?;
+                items.push(self.trace_item()?);
+                if !self.at(&Tok::Dash) {
+                    break;
+                }
+            }
+        }
+        Ok(Decl::Requirement(Box::new(RequirementDecl {
+            name,
+            name_pos,
+            context,
+            refines,
+            items,
+            description,
+        })))
+    }
+
+    fn trace_item(&mut self) -> Result<TraceItem, Error> {
+        if self.eat_word("Rule") {
+            let pos = self.pos();
+            return match self.peek().clone() {
+                Tok::Str(s) => {
+                    self.bump();
+                    Ok(TraceItem::Rule(s, pos))
+                }
+                _ => self.error("the rule name in quotes"),
+            };
+        }
+        if self.is_word("State") && self.is_word_at(1, "machine") {
+            self.bump();
+            self.bump();
+            return Ok(TraceItem::StateMachine(self.upper("a state machine name")?));
+        }
+        if self.eat_word("state") {
+            return Ok(TraceItem::State(self.upper("a state name")?));
+        }
+        if self.is_word("on") {
+            let pos = self.pos();
+            self.bump();
+            let event = self.name("an event name")?;
+            self.punct(Tok::Comma)?;
+            let source = self.upper("a state name")?;
+            self.word("becomes")?;
+            let target = self.upper("a state name")?;
+            return Ok(TraceItem::Transition {
+                event,
+                source,
+                target,
+                pos,
+            });
+        }
+        if self.eat_word("operation") {
+            return Ok(TraceItem::Operation(self.name("an operation name")?));
+        }
+        if self.eat_word("query") {
+            return Ok(TraceItem::Query(self.name("a query name")?));
+        }
+        if self.eat_word("the") {
+            return Ok(TraceItem::Attribute(self.name("an attribute name")?));
+        }
+        if matches!(self.peek(), Tok::Word(w) if is_upper(w)) {
+            return Ok(TraceItem::Element(
+                self.upper("a class, enumeration or association")?,
+            ));
+        }
+        self.error(
+            "an element that meets the requirement (a class, \"the\" attribute, \"Rule\", \"State machine\", \"state\", \"on\" event, \"operation\" or \"query\")",
+        )
     }
 
     /// Lowercase words up to `of` (not included): a name in a query's result.

@@ -428,6 +428,7 @@
   "name": "BrokenShop",
   "operations": [],
   "queries": [],
+  "requirements": [],
   "uses": [],
   "version": 1
 }

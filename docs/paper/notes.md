@@ -167,6 +167,8 @@ that qed can fill:
 
 - 2026-12-12 (visual model modification, roadmap step 25, requested by the maintainer): diagram edits produce patches, never text edits, and layout lives in a sidecar file outside the model. Reason: one change path (grammar, gate, review page) for people typing, people drawing and agents; the model's diffs stay about meaning, not positions. Experiment: time and errors for a domain expert making the same change by diagram, by text, and by asking an agent.
 
+- 2026-12-12 (requirements traceability, roadmap step 26, approved by the maintainer): requirements are written in the model, not imported first; refinement must point backwards in the file (`T.Order`), which makes cycles impossible without a graph search; an unmet requirement is a warning, not an error, so requirements can be written before the design; a patch that removes an element a requirement names is refused rather than silently dropping the link. Reason: the trace chain requirement → model → code → test is then kept by the same gate and review as the model itself. Experiment: seed changes that break a requirement's intent (weaken a rule that meets it) and measure whether reviewers catch them more often with the "Requirements to check again" list than with the hazards alone.
+
 ## Experiments to run
 
 - token counts: the `.tuml` model versus the generated code, per cartridge

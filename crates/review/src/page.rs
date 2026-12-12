@@ -176,6 +176,7 @@ pub fn document(model: &Model) -> Result<String, PrintError> {
         }
         list(&mut s, &items);
     }
+    requirements(&mut s, model)?;
     if !model.queries.is_empty() {
         s.push_str("## Queries\n\n");
         let mut items: Vec<Item> = Vec::new();
@@ -193,6 +194,146 @@ pub fn document(model: &Model) -> Result<String, PrintError> {
         s.pop();
     }
     Ok(s)
+}
+
+/// The requirements of a model: each with its words, what it refines and
+/// the elements that meet it, then a traceability table.
+fn requirements(s: &mut String, model: &Model) -> Result<(), PrintError> {
+    if model.requirements.is_empty() {
+        return Ok(());
+    }
+    s.push_str("## Requirements\n\n");
+    for r in &model.requirements {
+        s.push_str(&format!("### {}\n\n", md(&r.name)));
+        let mut facts: Vec<String> = Vec::new();
+        if let Some(c) = &r.context {
+            facts.push(format!("For [{c}](#{}).", mermaid::anchor(c)));
+        }
+        if !r.refines.is_empty() {
+            let names: Vec<String> = r.refines.iter().map(|p| md(&label(p))).collect();
+            facts.push(format!("Refines {}.", names.join(", ")));
+        }
+        let details: Vec<String> = model
+            .requirements
+            .iter()
+            .filter(|c| c.refines.contains(&r.id))
+            .map(|c| md(&c.name))
+            .collect();
+        if !details.is_empty() {
+            facts.push(format!("Detailed by {}.", details.join(", ")));
+        }
+        if !facts.is_empty() {
+            s.push_str(&format!("*{}*\n\n", facts.join(" ")));
+        }
+        description(s, &r.description, 3);
+        if r.satisfied_by.is_empty() {
+            if details.is_empty() {
+                s.push_str("⚠️ No element of the model meets it yet.\n\n");
+            }
+        } else {
+            s.push_str("Met by:\n\n");
+            for id in &r.satisfied_by {
+                s.push_str(&format!("- {}\n", md(&tuml::trace_item(model, r, id)?)));
+            }
+            s.push('\n');
+        }
+    }
+    s.push_str("### Traceability\n\n| Requirement | Refines | Met by |\n| --- | --- | --- |\n");
+    for r in &model.requirements {
+        let refines: Vec<String> = r.refines.iter().map(|p| md(&label(p))).collect();
+        let met: Vec<String> = r
+            .satisfied_by
+            .iter()
+            .map(|id| tuml::trace_item(model, r, id).map(|t| md(&t)))
+            .collect::<Result<_, _>>()?;
+        s.push_str(&format!(
+            "| {} | {} | {} |\n",
+            md(&r.name),
+            if refines.is_empty() {
+                "—".into()
+            } else {
+                refines.join("<br>")
+            },
+            if met.is_empty() {
+                "—".into()
+            } else {
+                met.join("<br>")
+            }
+        ));
+    }
+    s.push('\n');
+    Ok(())
+}
+
+/// A requirement's name from its identifier.
+fn label(id: &str) -> String {
+    id.strip_prefix("requirement.").unwrap_or(id).to_string()
+}
+
+/// Whether a change to element `changed` (of top-level owner `owner`)
+/// touches `traced`, an element a requirement names: the element itself, or
+/// a part of it (an attribute of a traced class, a transition of a traced
+/// state machine).
+fn touches(traced: &str, changed: &str, owner: &str) -> bool {
+    changed == traced
+        || owner == traced
+        || changed.starts_with(&format!("{traced}."))
+        || changed.starts_with(&format!("{traced}["))
+}
+
+/// The requirements a change affects, each with the changed elements that
+/// meet it: requirements met by a changed element, and changed requirements.
+fn affected(old: &Model, new: &Model, changes: &[Change]) -> Vec<(String, Vec<String>)> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for r in new.requirements.iter().chain(&old.requirements) {
+        if out.iter().any(|(n, _)| *n == r.name) {
+            continue;
+        }
+        let mut why: Vec<String> = Vec::new();
+        for c in changes {
+            let e = c.element();
+            if e.kind == ElementKind::Requirement {
+                if e.id == r.id {
+                    why.push("the requirement itself".into());
+                }
+                continue;
+            }
+            // The element itself when the requirement names it, otherwise
+            // the closest element named that contains it.
+            let direct = r.satisfied_by.iter().find(|t| **t == e.id);
+            let mut whole: Vec<&String> = r
+                .satisfied_by
+                .iter()
+                .filter(|t| touches(t, &e.id, &e.owner))
+                .collect();
+            whole.sort_by_key(|t| std::cmp::Reverse(t.len()));
+            if let Some(t) = direct.or(whole.first().copied()) {
+                let named = tuml::trace_item(new, r, t)
+                    .or_else(|_| tuml::trace_item(old, r, t))
+                    .unwrap_or_else(|_| t.clone());
+                let what = if e.id == *t {
+                    named
+                } else {
+                    format!("{named} (its {} {})", e.kind.words(), first_line(&e.text))
+                };
+                if !why.contains(&what) {
+                    why.push(what);
+                }
+            }
+        }
+        if !why.is_empty() {
+            out.push((r.name.clone(), why));
+        }
+    }
+    out
+}
+
+fn first_line(text: &str) -> String {
+    text.lines()
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(':')
+        .to_string()
 }
 
 fn element_text(model: &Model, id: &str) -> Result<String, PrintError> {
@@ -214,6 +355,7 @@ fn section(kind: ElementKind) -> u8 {
         | ElementKind::Association
         | ElementKind::Operation
         | ElementKind::Query
+        | ElementKind::Requirement
         | ElementKind::Code => 0,
         ElementKind::Literal | ElementKind::Attribute | ElementKind::End => 1,
         ElementKind::Rule => 2,
@@ -488,6 +630,13 @@ pub fn review(old: &Model, new: &Model) -> Result<String, PrintError> {
         .map(|k| &items[k])
     {
         s.push_str(&format!("- {} {}\n", icon(i.kind), md(&i.sentence)));
+    }
+    let touched = affected(old, new, &changes);
+    if !touched.is_empty() {
+        s.push_str("\n**Requirements to check again:**\n\n");
+        for (name, why) in &touched {
+            s.push_str(&format!("- **{}**: {}\n", md(name), md(&why.join("; "))));
+        }
     }
     s.push_str("\n## Changes\n\n");
     // Group by owner, in order of first appearance.

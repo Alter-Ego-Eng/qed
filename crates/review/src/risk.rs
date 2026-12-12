@@ -736,10 +736,16 @@ mod tests {
     use crate::changes::change_set;
     use qed_model::tuml;
 
-    const PUMP: &str = include_str!("../../../model/domain/pump.tuml");
+    /// The pump without its requirements: these tests edit its text, and
+    /// the requirements would name what they rename or remove.
+    static PUMP: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let text = include_str!("../../../model/domain/pump.tuml");
+        let end = text.find("\nRequirement ").map_or(text.len(), |i| i + 1);
+        text[..end].to_string()
+    });
 
     fn of(new: &str) -> Vec<Hazard> {
-        let (o, n) = (tuml::parse(PUMP).unwrap(), tuml::parse(new).unwrap());
+        let (o, n) = (tuml::parse(&PUMP).unwrap(), tuml::parse(new).unwrap());
         hazards(&o, &n, &change_set(&o, &n).unwrap()).unwrap()
     }
 
@@ -825,7 +831,7 @@ mod tests {
     fn hazards_say_what_changed_in_a_condition_or_a_target() {
         let says = |from: &str, to: &str| -> Vec<String> {
             let new = PUMP.replacen(from, to, 1);
-            assert_ne!(new, PUMP, "{from}");
+            assert_ne!(new, *PUMP, "{from}");
             of(&new).into_iter().map(|h| h.sentence).collect()
         };
         assert_eq!(

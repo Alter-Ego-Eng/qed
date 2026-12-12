@@ -212,6 +212,11 @@ warning is never a doubt. What the checks cannot show is not reported.
 | `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
 | `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
 | `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |
+| `T.Name` | requirement | the name is words of letters, digits and hyphens separated by single spaces (`SRS-12 never overdose`), so it reaches comments and reports safely |
+| `T.Unique` | requirement | no two requirements share a name |
+| `T.Element` | requirement | every element the requirement names exists in the model |
+| `T.Order` | requirement | a requirement refines only requirements written before it, so refinement never goes round in a circle |
+| `T.Unmet` (warning) | requirement | some element meets the requirement, or some requirement refines it (`Qed.Requirements.advice_sound`). A warning, so requirements can be written before the model meets them |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
 
