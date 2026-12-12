@@ -28,6 +28,17 @@ fn temp(name: &str) -> PathBuf {
     d
 }
 
+/// The translation runs the gate; CI reruns these tests after the Lean build.
+fn gate_missing() -> bool {
+    let missing = !Path::new(ROOT)
+        .join("lean/.lake/build/bin/qed-check")
+        .exists();
+    if missing {
+        eprintln!("the Lean gate is not built: skipped");
+    }
+    missing
+}
+
 #[test]
 fn hand_written_c_is_translated_and_wrong_lifts_are_caught() {
     if Command::new("gcc").arg("--version").output().is_err() {
@@ -296,6 +307,9 @@ fn hand_written_python_is_translated_to_rust_and_defects_are_caught() {
 /// against the source.
 #[test]
 fn what_python_keeps_outside_the_model_is_listed() {
+    if gate_missing() {
+        return;
+    }
     let dir = temp("outside");
     std::fs::write(
         dir.join("light.py"),
@@ -368,6 +382,9 @@ class Settings:
 /// names; states no event read reaches stay outside the model.
 #[test]
 fn python_calls_reserved_words_and_unreached_states() {
+    if gate_missing() {
+        return;
+    }
     let dir = temp("calls");
     std::fs::write(
         dir.join("pump.py"),
@@ -442,6 +459,9 @@ class Pump:
 /// aside: the rest is translated and checked.
 #[test]
 fn c_without_a_starting_function_or_a_header_is_translated() {
+    if gate_missing() {
+        return;
+    }
     let dir = temp("zeroed");
     std::fs::write(dir.join("toggle.c"), TOGGLE).unwrap();
     let (ok, text) = qed(&[
