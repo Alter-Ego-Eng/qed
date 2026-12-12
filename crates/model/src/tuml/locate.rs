@@ -60,6 +60,9 @@ pub fn positions(doc: &Document) -> SourceMap {
                 let words: Vec<String> = name.split(' ').map(str::to_string).collect();
                 put(format!("{}.{}", context.text, camel(&words)), *name_pos);
             }
+            Decl::Derived { name, context, .. } => {
+                put(format!("{}.{}", context.text, camel(&name.words)), name.pos);
+            }
             Decl::StateMachine {
                 name,
                 context,

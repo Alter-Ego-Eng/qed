@@ -106,6 +106,8 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .EnumLit l => some (.lit l)
   | .AttrRef a => now.get a
   | .ParamRef p => lookup env p
+  -- Never reached: the gate reads models with derived values expanded.
+  | .DerivedRef d => lookup env d
   | .Unary op x => (evalE now before env x).bind (op1 (unary op))
   | .Binary op l r => match evalE now before env l, evalE now before env r with
     | some a, some b => op2 (binary op) a b

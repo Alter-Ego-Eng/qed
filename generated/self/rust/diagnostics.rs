@@ -232,12 +232,19 @@ pub enum ModelRule {
     /// Element: transition.
     /// `add` adds a value of the list's element type; `clear` takes none
     EUpdateType,
+    /// Element: derived value.
+    /// a derived value uses only the derived values written before it, so
+    /// none depends on itself
+    EDerivedOrder,
+    /// Element: derived value.
+    /// the value of a derived value is well typed
+    EDerivedType,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 53] = [
+    pub const ALL: [Self; 55] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -291,6 +298,8 @@ impl ModelRule {
         Self::RQUnmet,
         Self::EUpdateTarget,
         Self::EUpdateType,
+        Self::EDerivedOrder,
+        Self::EDerivedType,
     ];
 
     /// The value's name in the model.
@@ -349,6 +358,8 @@ impl ModelRule {
             Self::RQUnmet => "RQUnmet",
             Self::EUpdateTarget => "EUpdateTarget",
             Self::EUpdateType => "EUpdateType",
+            Self::EDerivedOrder => "EDerivedOrder",
+            Self::EDerivedType => "EDerivedType",
         }
     }
 
@@ -499,6 +510,12 @@ impl ModelRule {
             }
             Self::EUpdateType => {
                 "Element: transition.\n`add` adds a value of the list's element type; `clear` takes none"
+            }
+            Self::EDerivedOrder => {
+                "Element: derived value.\na derived value uses only the derived values written before it, so\nnone depends on itself"
+            }
+            Self::EDerivedType => {
+                "Element: derived value.\nthe value of a derived value is well typed"
             }
         }
     }

@@ -1,0 +1,223 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Tank.capacity",
+          "initial": {
+            "IntLit": {
+              "value": 100
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "capacity",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [
+        {
+          "description": null,
+          "id": "Tank.doubleRoom",
+          "name": "doubleRoom",
+          "value": {
+            "Binary": {
+              "lhs": {
+                "DerivedRef": {
+                  "derived": "Tank.room"
+                }
+              },
+              "op": "Mul",
+              "rhs": {
+                "IntLit": {
+                  "value": 2
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "What can still be poured in.",
+          "id": "Tank.room",
+          "name": "room",
+          "value": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Tank.capacity"
+                }
+              },
+              "op": "Sub",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Tank.level"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Tank",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "DerivedRef": {
+                  "derived": "Tank.room"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 0
+                }
+              }
+            }
+          },
+          "id": "Tank.roomIsNeverNegative",
+          "name": "roomIsNeverNegative"
+        }
+      ],
+      "name": "Tank",
+      "statemachine": {
+        "description": null,
+        "id": "Tank.Filling",
+        "initial": "Tank.Filling.Open",
+        "name": "Filling",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Tank.Filling.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Tank.level",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Tank.level"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 10
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "fill",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Binary": {
+                    "lhs": {
+                      "DerivedRef": {
+                        "derived": "Tank.room"
+                      }
+                    },
+                    "op": "Ge",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 10
+                      }
+                    }
+                  }
+                },
+                "op": "And",
+                "rhs": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Tank.level"
+                      }
+                    },
+                    "op": "Le",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 90
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "id": "Tank.Filling[Open->Open on fill]",
+            "source": "Tank.Filling.Open",
+            "target": "Tank.Filling.Open",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Tank",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

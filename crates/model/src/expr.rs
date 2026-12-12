@@ -14,6 +14,7 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         | Expr::AttrRef { .. }
         | Expr::ParamRef { .. }
         | Expr::Before { .. }
+        | Expr::DerivedRef { .. }
         | Expr::Count { .. }
         | Expr::Sum { .. } => Vec::new(),
         Expr::Unary { operand, .. } => vec![operand],
@@ -56,5 +57,65 @@ fn collect_lists<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
     }
     for c in children(e) {
         collect_lists(c, out);
+    }
+}
+
+/// The type of an expression of a class (its attributes, its derived values
+/// and the model's enumeration values), or `None` when it has none
+/// there: what a printer needs to name a derived value's type. The Lean gate
+/// is the judge of typing; this follows its rules for well-typed values.
+pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef> {
+    use crate::ir::{BinaryOp as B, PrimType as P, TypeRef as T, UnaryOp as U};
+    let prim = |prim| Some(T::PrimTypeRef { prim });
+    let attr = |id: &str| {
+        model
+            .classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .find(|a| a.id == id)
+    };
+    match e {
+        Expr::BoolLit { .. } | Expr::Contains { .. } => prim(P::Bool),
+        Expr::Exists { .. } | Expr::ForAll { .. } => prim(P::Bool),
+        Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } => prim(P::Int),
+        Expr::DecimalLit { .. } => prim(P::Decimal),
+        Expr::StringLit { .. } => prim(P::String),
+        Expr::EnumLit { literal } => {
+            let (owner, _) = literal.rsplit_once('.')?;
+            Some(T::EnumTypeRef {
+                target: owner.to_string(),
+            })
+        }
+        Expr::AttrRef { attr: a } | Expr::Before { attr: a } => Some(attr(a)?.r#type.clone()),
+        Expr::Sum { list } => Some(attr(list)?.r#type.clone()),
+        Expr::ParamRef { .. } => None,
+        Expr::DerivedRef { derived } => {
+            let d = model
+                .classes
+                .iter()
+                .flat_map(|c| &c.derived)
+                .find(|d| &d.id == derived)?;
+            type_of(model, &d.value)
+        }
+        Expr::Unary { op: U::Not, .. } => prim(P::Bool),
+        Expr::Unary {
+            op: U::Neg,
+            operand,
+        } => type_of(model, operand),
+        Expr::Binary { op, lhs, rhs } => match op {
+            B::Add | B::Sub | B::Mul => {
+                let (l, r) = (type_of(model, lhs)?, type_of(model, rhs)?);
+                let decimal = T::PrimTypeRef { prim: P::Decimal };
+                Some(if l == decimal || r == decimal {
+                    decimal
+                } else {
+                    l
+                })
+            }
+            _ => prim(P::Bool),
+        },
+        Expr::Choice { chosen, other, .. } => {
+            type_of(model, chosen).or_else(|| type_of(model, other))
+        }
     }
 }

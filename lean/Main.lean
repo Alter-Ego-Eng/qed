@@ -164,13 +164,23 @@ def main (args : List String) : IO UInt32 := do
     | .error err =>
       IO.eprintln s!"qed-check: cannot decode IR from {path}: {err}"
       return 2
-    | .ok model =>
+    | .ok raw =>
+      -- Derived values: checked for order, then expanded where used, so
+      -- every rule below reads them through their uses.
+      let order := Qed.Derived.order raw
+      if !order.isEmpty then return (← emit order)
+      let expanded := Json.parse (← IO.FS.readFile path) |>.map (Qed.Derived.expand raw)
+      let model ← match expanded.bind fromJson? with
+        | .ok m => pure m
+        | .error err =>
+          IO.eprintln s!"qed-check: cannot expand the derived values of {path}: {err}"
+          return 2
       -- `Qed.gate_sound`: no error means the model meets `Qed.Spec`;
       -- `Qed.Exclusive.advice_sound`: no warning means rival transitions
       -- never both can happen. `Qed.Coherence`: each of its warnings is a
       -- true finding (`ruleNever_sound`, `transitionNever_sound`,
       -- `stuck_sound`, `progress_sound`).
-      emit (Qed.gate model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model
+      emit (Qed.gate model ++ Qed.Derived.types model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model
         ++ Qed.Requirements.advice model)
   | _ =>
     IO.eprintln usage

@@ -142,6 +142,8 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .AttrRef a => Γ.attrType a
   | Γ, .ParamRef p => Γ.paramType p
   | Γ, .Before a => if Γ.post then Γ.attrType a else none
+  -- Untyped until expanded (`Qed.Derived.expand`).
+  | _, .DerivedRef _ => none
   | Γ, .Unary op e =>
     match infer Γ e with
     | some a => unType op a
@@ -204,6 +206,7 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     exact .enumLit he
   | AttrRef a => intro t h; exact .attr h
   | ParamRef p => intro t h; exact .param h
+  | DerivedRef d => intro t h; cases h
   | Before a =>
     intro t h
     simp only [infer] at h

@@ -358,7 +358,7 @@ fn section(kind: ElementKind) -> u8 {
         | ElementKind::Requirement
         | ElementKind::Code => 0,
         ElementKind::Literal | ElementKind::Attribute | ElementKind::End => 1,
-        ElementKind::Rule => 2,
+        ElementKind::Derived | ElementKind::Rule => 2,
         ElementKind::StateMachine => 3,
         ElementKind::State => 4,
         ElementKind::Transition => 5,

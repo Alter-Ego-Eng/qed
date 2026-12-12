@@ -104,7 +104,9 @@ pub fn name(e: &Element) -> String {
             .split('"')
             .nth(1)
             .map_or_else(|| e.text.clone(), |n| format!("\"{n}\"")),
-        ElementKind::Operation | ElementKind::Query => names::words(names::last_segment(&e.id)),
+        ElementKind::Operation | ElementKind::Query | ElementKind::Derived => {
+            names::words(names::last_segment(&e.id))
+        }
         ElementKind::Transition => e.text.trim_end_matches(':').to_string(),
         ElementKind::Model => e.text.clone(),
         _ => names::last_segment(&e.id).to_string(),

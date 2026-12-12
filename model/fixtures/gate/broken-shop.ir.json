@@ -69,6 +69,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Customer",
       "invariants": [],
@@ -170,6 +171,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Order",
       "invariants": [

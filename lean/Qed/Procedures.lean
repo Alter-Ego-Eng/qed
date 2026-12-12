@@ -63,6 +63,8 @@ def lower : Expr → Value
   | .ForAll v l b => .ForAll v l (lower b)
   | .Before a => .Earlier a
   | .Choice c a b => .Choice (lower c) (lower a) (lower b)
+  -- Expanded before the gate reads the model (`Qed.Derived.expand`).
+  | .DerivedRef d => .Name d
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

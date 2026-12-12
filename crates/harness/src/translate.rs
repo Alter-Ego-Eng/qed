@@ -207,6 +207,7 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     // The source, through its binding.
     let text = std::fs::read_to_string(&model_file)?;
     let model = tuml::parse(&text).map_err(|e| format!("{model_path}: {e}"))?;
+    let model = qed_model::derived::expand(&model);
     let sims = Sim::classes(&model)?;
     let sim = sims
         .first()

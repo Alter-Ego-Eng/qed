@@ -408,6 +408,9 @@ inductive Expr where
     the chosen value when the condition holds, else the other. Both have
     the same type. -/
   | Choice (condition : Expr) (chosen : Expr) (other : Expr)
+  /-- `the excess`: a derived value of the object. Expanded to its value
+    before the gate and the generators read the model. -/
+  | DerivedRef (derived : Id)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -428,6 +431,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .ForAll var list body => .obj #[("ForAll", .obj #[("var", toJson var), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .Before attr => .obj #[("Before", .obj #[("attr", toJson attr)])]
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Expr.toJsonImpl condition), ("chosen", Expr.toJsonImpl chosen), ("other", Expr.toJsonImpl other)])]
+  | .DerivedRef derived => .obj #[("DerivedRef", .obj #[("derived", toJson derived)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -451,6 +455,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "ForAll" => return .ForAll (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "Before" => return .Before (← body.getWith fromJson? "attr")
   | "Choice" => return .Choice (← body.getWith Expr.fromJsonImpl "condition") (← body.getWith Expr.fromJsonImpl "chosen") (← body.getWith Expr.fromJsonImpl "other")
+  | "DerivedRef" => return .DerivedRef (← body.getWith fromJson? "derived")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -727,6 +732,31 @@ instance : FromJson StateMachine where
       transitions := (← j.getWith (Json.toArray fromJson?) "transitions"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- A value computed from others (`The excess of a Pump is the delivered
+  minus 100.`): read like an attribute, never set. It may use the
+  attributes of its class and the derived values written before it. -/
+structure Derived where
+  id : Id
+  name : String
+  value : Expr
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Derived where
+  toJson x := .obj #[
+    ("id", toJson x.id),
+    ("name", toJson x.name),
+    ("value", toJson x.value),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson Derived where
+  fromJson? j := do
+    return {
+      id := (← j.getWith fromJson? "id"),
+      name := (← j.getWith fromJson? "name"),
+      value := (← j.getWith fromJson? "value"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 structure Class where
   id : Id
   name : String
@@ -736,6 +766,8 @@ structure Class where
   invariants : Array Invariant
   statemachine : Option StateMachine
   description : Option String
+  /-- Values computed from the others, in the order they are written. -/
+  derived : Array Derived
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Class where
@@ -747,7 +779,8 @@ instance : ToJson Class where
     ("attrs", (Json.ofArray toJson) x.attrs),
     ("invariants", (Json.ofArray toJson) x.invariants),
     ("statemachine", (Json.ofOption toJson) x.statemachine),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("derived", (Json.ofArray toJson) x.derived)]
 
 instance : FromJson Class where
   fromJson? j := do
@@ -759,7 +792,8 @@ instance : FromJson Class where
       attrs := (← j.getWith (Json.toArray fromJson?) "attrs"),
       invariants := (← j.getWith (Json.toArray fromJson?) "invariants"),
       statemachine := (← j.getWith (Json.toOption fromJson?) "statemachine"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      derived := (← j.getWith (Json.toArray fromJson?) "derived") }
 
 structure AssociationEnd where
   id : Id

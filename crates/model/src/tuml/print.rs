@@ -207,6 +207,11 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
     }
     for c in &model.classes {
         blocks.push(class(c, detail)?);
+        for d in &c.derived {
+            let mut s = format!("{}\n", derived_line(c, d)?);
+            desc(&mut s, &d.description, "", detail);
+            blocks.push(s);
+        }
         for inv in &c.invariants {
             let mut s = format!(
                 "{}\n  {}.\n",
@@ -394,6 +399,17 @@ fn class_head(c: &Class) -> Result<String> {
         s.push_str(if c.attrs.is_empty() { "." } else { " and has:" });
     }
     Ok(s)
+}
+
+/// `The excess of a Pump is the delivered minus 100.`
+fn derived_line(c: &Class, d: &crate::ir::Derived) -> Result<String> {
+    Ok(format!(
+        "The {} of {} {} is {}.",
+        words(&d.name),
+        article(&c.name, false),
+        c.name,
+        value(&d.id, &d.value, 0)?
+    ))
 }
 
 fn rule_head(c: &Class, inv: &Invariant) -> String {
@@ -811,6 +827,7 @@ fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
         ),
         Expr::EnumLit { literal } => (last_segment(literal).to_string(), 3),
         Expr::AttrRef { attr } => (format!("the {}", words(last_segment(attr))), 3),
+        Expr::DerivedRef { derived } => (format!("the {}", words(last_segment(derived))), 3),
         Expr::ParamRef { name } => (format!("the {}", words(name)), 3),
         Expr::Before { attr } => (
             format!("the {} before the event", words(last_segment(attr))),
@@ -919,6 +936,8 @@ pub enum ElementKind {
     Literal,
     Class,
     Attribute,
+    /// A derived value: `The excess of a Pump is …`.
+    Derived,
     Rule,
     StateMachine,
     State,
@@ -941,6 +960,7 @@ impl ElementKind {
             ElementKind::Literal => "value",
             ElementKind::Class => "class",
             ElementKind::Attribute => "attribute",
+            ElementKind::Derived => "derived value",
             ElementKind::Rule => "rule",
             ElementKind::StateMachine => "state machine",
             ElementKind::State => "state",
@@ -1034,6 +1054,15 @@ pub fn elements(model: &Model) -> Result<Vec<Element>> {
                 ElementKind::Attribute,
                 attribute_line(a)?,
                 &a.description,
+            );
+        }
+        for d in &c.derived {
+            push(
+                &d.id,
+                &c.name,
+                ElementKind::Derived,
+                derived_line(c, d)?,
+                &d.description,
             );
         }
         for inv in &c.invariants {

@@ -17,9 +17,9 @@ use super::syntax::{
 use crate::IR_VERSION;
 use crate::ir::{
     Assignment, Association, AssociationEnd, AttrKind, Attribute, BinaryOp, Call, Case, Class,
-    CodeElement, CodeKind, Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate, Model,
-    Multiplicity, Operation, Parameter, PrimType, Query, Range, Requirement, State, StateMachine,
-    Transition, TypeRef, UnaryOp,
+    CodeElement, CodeKind, Derived, Enum, EnumLiteral, Event, Expr, Invariant, ListOp, ListUpdate,
+    Model, Multiplicity, Operation, Parameter, PrimType, Query, Range, Requirement, State,
+    StateMachine, Transition, TypeRef, UnaryOp,
 };
 
 /// The identifier of an element defined in code, from its symbol alone (so
@@ -80,6 +80,12 @@ impl Resolver {
     fn run(&mut self, doc: &Document) -> Model {
         let r = self;
         r.declare_types(doc);
+        for decl in &doc.decls {
+            if let Decl::Derived { name, context, .. } = decl {
+                r.derived
+                    .insert(format!("{}.{}", context.text, camel(&name.words)));
+            }
+        }
         let mut model = Model {
             ir_version: IR_VERSION,
             name: doc.name.text.clone(),
@@ -250,6 +256,54 @@ impl Resolver {
                 });
             }
         }
+        // Derived values, in the order written: each sees the attributes of
+        // its class and the derived values before it, so none depends on
+        // itself.
+        for decl in &doc.decls {
+            let Decl::Derived {
+                name,
+                context,
+                value,
+                description,
+            } = decl
+            else {
+                continue;
+            };
+            let Some(idx) = r.ok(r.class_index(context)) else {
+                continue;
+            };
+            let n = camel(&name.words);
+            let id = format!("{}.{n}", context.text);
+            if r.find_attr(&model, Some(idx), &n).is_some()
+                || r.find_derived(&model, Some(idx), &n).is_some()
+            {
+                r.note(Error::at(
+                    name.pos,
+                    format!(
+                        "{} already has \"{}\": give the derived value another name",
+                        context.text,
+                        name.words.join(" ")
+                    ),
+                ));
+                continue;
+            }
+            let scope = Scope {
+                model: &model,
+                class: Some(idx),
+                params: &[],
+                post: false,
+            };
+            let Some(value) = r.ok(r.expr(&scope, value)) else {
+                r.fail(id);
+                continue;
+            };
+            model.classes[idx].derived.push(Derived {
+                id,
+                name: n,
+                value,
+                description: description.clone(),
+            });
+        }
         for decl in &doc.decls {
             if let Decl::Query(q) = decl
                 && let Some(query) = r.query(&model, q)
@@ -379,6 +433,7 @@ impl Resolver {
                 | Decl::Operation { .. }
                 | Decl::Query(_)
                 | Decl::Requirement(_)
+                | Decl::Derived { .. }
                 | Decl::Code { .. } => {}
             }
         }
@@ -427,6 +482,9 @@ struct Resolver {
     /// Positions of references to skipped elements: follow-on problems,
     /// not reported.
     quiet: RefCell<Vec<Pos>>,
+    /// Every derived value written, `Class.name`, to explain a use before
+    /// its declaration and an attempt to set one.
+    derived: BTreeSet<String>,
 }
 
 struct Scope<'m> {
@@ -570,6 +628,9 @@ impl Resolver {
                     .filter(|a| !lists || a.multiplicity.upper != Some(1))
                     .map(|a| words(&a.name)),
             );
+            if !lists {
+                out.extend(c.derived.iter().map(|d| words(&d.name)));
+            }
             cur = c
                 .superclass
                 .as_ref()
@@ -801,6 +862,7 @@ impl Resolver {
             r#abstract: is_abstract,
             superclass: superclass.map(|s| s.text.clone()),
             attrs: out,
+            derived: Vec::new(),
             invariants: Vec::new(),
             statemachine: None,
             description: None,
@@ -836,6 +898,27 @@ impl Resolver {
             let c = &model.classes[i];
             if let Some(a) = c.attrs.iter().find(|a| a.name == name) {
                 return Some(a);
+            }
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| self.classes.get(s).copied());
+        }
+        None
+    }
+
+    /// A derived value of the class or of a superclass, by IR name.
+    fn find_derived<'m>(
+        &self,
+        model: &'m Model,
+        class: Option<usize>,
+        name: &str,
+    ) -> Option<&'m Derived> {
+        let mut cur = class;
+        while let Some(i) = cur {
+            let c = &model.classes[i];
+            if let Some(d) = c.derived.iter().find(|d| d.name == name) {
+                return Some(d);
             }
             cur = c
                 .superclass
@@ -1093,12 +1176,31 @@ impl Resolver {
     /// A reference to an attribute that does not resolve: a follow-on
     /// problem when the attribute (in the class or a superclass) was skipped.
     fn missing_attr(&self, model: &Model, class: Option<usize>, name: &str, e: Error) -> Error {
+        // Looked up as an attribute only where values are set or listed.
+        if self.find_derived(model, class, name).is_some() {
+            return Error::at(
+                e.pos,
+                format!(
+                    "the {} is a derived value: it is computed from the others, never set",
+                    words(name)
+                ),
+            );
+        }
         let mut cur = class;
         while let Some(i) = cur {
             let c = &model.classes[i];
             let key = format!("{}.{name}", c.name);
             if self.failed.borrow().contains(&key) {
                 return self.missing(&key, e);
+            }
+            if self.derived.contains(&key) {
+                return Error::at(
+                    e.pos,
+                    format!(
+                        "the {} is a derived value written later: write each derived value before the ones that use it; none may use itself",
+                        words(name)
+                    ),
+                );
             }
             cur = c
                 .superclass
@@ -1642,6 +1744,10 @@ impl Resolver {
                 } else if let Some(attr) = self.find_attr(scope.model, scope.class, &n) {
                     Expr::AttrRef {
                         attr: attr.id.clone(),
+                    }
+                } else if let Some(d) = self.find_derived(scope.model, scope.class, &n) {
+                    Expr::DerivedRef {
+                        derived: d.id.clone(),
                     }
                 } else if let Some(c) = scope.class {
                     return Err(self.missing_attr(

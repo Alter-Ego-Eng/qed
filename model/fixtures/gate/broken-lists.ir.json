@@ -91,6 +91,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Logger",
       "invariants": [

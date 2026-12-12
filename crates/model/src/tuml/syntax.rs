@@ -132,6 +132,13 @@ pub enum Decl {
     },
     Query(Box<QueryDecl>),
     Requirement(Box<RequirementDecl>),
+    /// `The NAME of a CLASS is VALUE.`: a derived value.
+    Derived {
+        name: Name,
+        context: Ident,
+        value: Expr,
+        description: Option<String>,
+    },
 }
 
 /// `Requirement "NAME" [for a CLASS][, refining "P" and …]:` then the model
@@ -245,6 +252,8 @@ pub enum TypeItem {
     Rule(String, Pos),
     Literal(Ident),
     StateMachine(Ident),
+    /// `- the room`: a derived value of the class.
+    Derived(Name),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -842,6 +851,7 @@ impl<'t> Parser<'t> {
             "Operation",
             "Query",
             "Requirement",
+            "The",
         ]
         .iter()
         .any(|w| self.is_word(w))
@@ -933,6 +943,9 @@ impl<'t> Parser<'t> {
                 _ => self.error("the rule name in quotes"),
             };
         }
+        if self.eat_word("the") {
+            return Ok(TypeItem::Derived(self.name("a derived value name")?));
+        }
         if self.is_word("State") && self.is_word_at(1, "machine") {
             self.bump();
             self.bump();
@@ -942,7 +955,7 @@ impl<'t> Parser<'t> {
             return Ok(TypeItem::Literal(self.upper("an enumeration value")?));
         }
         Ok(TypeItem::Attribute(self.name(
-            "an attribute name, \"Rule\" \"name\", \"State machine\" Name or an enumeration value",
+            "an attribute name, \"the\" derived value, \"Rule\" \"name\", \"State machine\" Name or an enumeration value",
         )?))
     }
 
@@ -986,9 +999,11 @@ impl<'t> Parser<'t> {
             self.query()
         } else if self.is_word("Requirement") {
             self.requirement()
+        } else if self.is_word("The") {
+            self.derived()
         } else {
             self.error(
-                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\", \"Query\" or \"Requirement\")",
+                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\", \"Query\", \"Requirement\" or \"The\")",
             )
         }
     }
@@ -1659,6 +1674,25 @@ impl<'t> Parser<'t> {
             }
             _ => self.error("a type (text, integer, decimal, boolean, identifier or a type name)"),
         }
+    }
+
+    /// `The NAME of a CLASS is VALUE.`, then its description.
+    fn derived(&mut self) -> Result<Decl, Error> {
+        self.word("The")?;
+        let name = self.element_name()?;
+        self.word("of")?;
+        self.lower_article()?;
+        let context = self.upper("a class name")?;
+        self.word("is")?;
+        let value = self.value()?;
+        self.punct(Tok::Period)?;
+        let description = self.description();
+        Ok(Decl::Derived {
+            name,
+            context,
+            value,
+            description,
+        })
     }
 
     fn rule(&mut self) -> Result<Decl, Error> {

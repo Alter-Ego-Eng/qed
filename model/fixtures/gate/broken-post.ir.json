@@ -51,6 +51,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Meter",
       "invariants": [],

@@ -1,0 +1,17 @@
+Model Tank, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+  - capacity: integer from 0 to 100, initially 100
+
+The room of a Tank is the capacity minus the level.
+> What can still be poured in.
+
+The double room of a Tank is the room times 2.
+
+Rule "room is never negative" for a Tank:
+  the room is at least 0.
+
+State machine Filling for a Tank:
+  - states: Open (initial)
+  - on fill, Open becomes Open if the room is at least 10 and the level is at most 90, then set the level to the level plus 10

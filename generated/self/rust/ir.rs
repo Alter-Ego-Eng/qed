@@ -338,6 +338,8 @@ pub struct Class {
     pub invariants: Vec<Invariant>,
     pub statemachine: Option<StateMachine>,
     pub description: Option<String>,
+    /// Values computed from the others, in the order they are written.
+    pub derived: Vec<Derived>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -559,6 +561,11 @@ pub enum Expr {
         chosen: Box<Expr>,
         other: Box<Expr>,
     },
+    /// `the excess`: a derived value of the object. Expanded to its value
+    /// before the gate and the generators read the model.
+    DerivedRef {
+        derived: Id,
+    },
 }
 
 /// A gate finding, phrased with model words.
@@ -688,5 +695,17 @@ pub struct Requirement {
     pub satisfied_by: Vec<String>,
     /// The requirements it details.
     pub refines: Vec<Id>,
+    pub description: Option<String>,
+}
+
+/// A value computed from others (`The excess of a Pump is the delivered
+/// minus 100.`): read like an attribute, never set. It may use the
+/// attributes of its class and the derived values written before it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Derived {
+    pub id: Id,
+    pub name: String,
+    pub value: Expr,
     pub description: Option<String>,
 }

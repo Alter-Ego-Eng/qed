@@ -144,6 +144,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Heater",
       "invariants": [],

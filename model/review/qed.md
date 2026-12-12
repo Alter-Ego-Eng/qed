@@ -224,6 +224,12 @@ classDiagram
     description: optional text
   }
   class Choice
+  class Derived {
+    id: identifier
+    name: text
+    description: optional text
+  }
+  class DerivedRef
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -236,6 +242,7 @@ classDiagram
   Class *-- "*" Attribute : attrs
   Class *-- "*" Invariant : invariants
   Class *-- "0..1" StateMachine : statemachine
+  Class *-- "*" Derived : derived
   Attribute *-- "1" TypeRef : type
   Attribute *-- "1" Multiplicity : multiplicity
   Attribute *-- "0..1" Range : range
@@ -318,6 +325,9 @@ classDiagram
   Choice *-- "1" Expr : condition
   Choice *-- "1" Expr : chosen
   Choice *-- "1" Expr : other
+  Derived *-- "1" Expr : value
+  Expr <|-- DerivedRef
+  DerivedRef --> "1" Derived : derived
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
@@ -334,6 +344,8 @@ classDiagram
   click Query href "#query" "A question about the objects of the model, answered without changing"
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
   click Choice href "#choice" "A conditional value (#96;(5 if the total is less than 50, otherwise 0)#96;):"
+  click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
+  click DerivedRef href "#derivedref" "#96;the excess#96;: a derived value of the object."
 ```
 
 ## PrimType
@@ -484,13 +496,24 @@ Attributes:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **abstract**: boolean
+
 - **superclass**: optional reference to Class
+
 - **attrs**: list of Attribute
+
 - **invariants**: list of Invariant
+
 - **statemachine**: optional StateMachine
+
 - **description**: optional text
+
+- **derived**: list of Derived
+
+  Values computed from the others, in the order they are written.
 
 ## Multiplicity
 
@@ -1105,4 +1128,30 @@ Attributes:
 - **condition**: Expr
 - **chosen**: Expr
 - **other**: Expr
+
+## Derived
+
+*Class.*
+
+A value computed from others (`The excess of a Pump is the delivered
+minus 100.`): read like an attribute, never set. It may use the
+attributes of its class and the derived values written before it.
+
+Attributes:
+
+- **id**: identifier
+- **name**: text
+- **value**: Expr
+- **description**: optional text
+
+## DerivedRef
+
+*Class, a kind of [Expr](#expr).*
+
+`the excess`: a derived value of the object. Expanded to its value
+before the gate and the generators read the model.
+
+Attributes:
+
+- **derived**: reference to Derived
 

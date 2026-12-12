@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Derived values (roadmap 27b): `The room of a Tank is the capacity minus the
+  level.`, read like an attribute (`the room`) and never set. The IR keeps
+  each use (`DerivedRef`), so models print back as written; the gate, the
+  generators, the interpreter and the MDA lowering read the expanded model
+  (`qed_model::derived::expand`, mirrored in Lean by `Qed.Derived.expand`), so
+  every gate rule and proof applies through the uses. New gate rules
+  `E.DerivedOrder` (a derived value uses only the ones written before it) and
+  `E.DerivedType`. Patches add, replace and remove them (`- the room`); OCL
+  export and import use `derive:`. Errors name the cause: a value used before
+  it is written, or an attempt to set one.
 - Fixed: generated no_std Rust of a model with a state of a few bytes failed
   `clippy::pedantic` (`trivially_copy_pass_by_ref` on `commit`).
 - Conditional values: `(5 if the amount is less than 5, 2 if the amount is

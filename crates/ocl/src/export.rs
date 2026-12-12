@@ -71,6 +71,17 @@ fn class(s: &mut String, m: &Model, c: &Class) -> Result<(), String> {
             s.push_str(&format!("inv {name}: {e}\n"));
         }
     }
+    for d in &c.derived {
+        let t = qed_model::expr::type_of(m, &d.value)
+            .ok_or_else(|| format!("{}: the derived value has no type", d.id))?;
+        s.push_str(&format!(
+            "\ncontext {}::{} : {}\nderive: {}\n",
+            c.name,
+            d.name,
+            ty(m, &t, false),
+            expr(&d.value, false)?
+        ));
+    }
     for a in &c.attrs {
         if let Some(i) = &a.initial {
             s.push_str(&format!(
@@ -386,6 +397,7 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         Expr::AttrRef { attr } => format!("self.{}{at}", last_segment(attr)),
         Expr::ParamRef { name } => name.clone(),
         Expr::Before { attr } => format!("self.{}@pre", last_segment(attr)),
+        Expr::DerivedRef { derived } => format!("self.{}{at}", last_segment(derived)),
         Expr::Unary { op, operand } => match op {
             UnaryOp::Not => format!("(not {})", atom(operand, pre)?),
             UnaryOp::Neg => format!("-{}", atom(operand, pre)?),

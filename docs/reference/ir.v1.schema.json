@@ -231,6 +231,13 @@
           },
           "type": "array"
         },
+        "derived": {
+          "description": "Values computed from the others, in the order they are written.",
+          "items": {
+            "$ref": "#/$defs/Derived"
+          },
+          "type": "array"
+        },
         "description": {
           "type": [
             "string",
@@ -271,7 +278,8 @@
         "name",
         "abstract",
         "attrs",
-        "invariants"
+        "invariants",
+        "derived"
       ],
       "type": "object"
     },
@@ -314,6 +322,33 @@
         "Operation"
       ],
       "type": "string"
+    },
+    "Derived": {
+      "additionalProperties": false,
+      "description": "A value computed from others (`The excess of a Pump is the delivered\nminus 100.`): read like an attribute, never set. It may use the\nattributes of its class and the derived values written before it.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "value"
+      ],
+      "type": "object"
     },
     "Enum": {
       "additionalProperties": false,
@@ -785,6 +820,28 @@
           },
           "required": [
             "Choice"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the excess`: a derived value of the object. Expanded to its value\nbefore the gate and the generators read the model.",
+          "properties": {
+            "DerivedRef": {
+              "additionalProperties": false,
+              "properties": {
+                "derived": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "derived"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DerivedRef"
           ],
           "type": "object"
         }

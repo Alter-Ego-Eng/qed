@@ -95,6 +95,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Box",
       "invariants": [],

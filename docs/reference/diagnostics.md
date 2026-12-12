@@ -225,6 +225,8 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `RQ.Unmet` (warning) | requirement | some element meets the requirement, or some requirement refines it (`Qed.Requirements.advice_sound`). A warning, so requirements can be written before the model meets them |
 | `E.UpdateTarget` | transition | `add` and `clear` change a list attribute of the class |
 | `E.UpdateType` | transition | `add` adds a value of the list's element type; `clear` takes none |
+| `E.DerivedOrder` | derived value | a derived value uses only the derived values written before it, so none depends on itself |
+| `E.DerivedType` | derived value | the value of a derived value is well typed |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

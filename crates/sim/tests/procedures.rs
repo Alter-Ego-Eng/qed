@@ -58,6 +58,7 @@ fn procedures_agree_with_the_machine_on_every_model() {
         let Ok(model) = tuml::parse(&text) else {
             continue;
         };
+        let model = qed_model::derived::expand(&model);
         let Ok(sims) = Sim::classes(&model) else {
             continue;
         };
@@ -151,6 +152,7 @@ fn wrong_procedures_are_caught() {
         let Ok(model) = tuml::parse(&text) else {
             continue;
         };
+        let model = qed_model::derived::expand(&model);
         let Ok(sims) = Sim::classes(&model) else {
             continue;
         };
@@ -189,6 +191,7 @@ fn unrolled_lists_agree_with_the_machine_on_every_model() {
         let Ok(model) = tuml::parse(&text) else {
             continue;
         };
+        let model = qed_model::derived::expand(&model);
         let Ok(sims) = Sim::classes(&model) else {
             continue;
         };
@@ -301,6 +304,7 @@ fn wrong_unrollings_are_caught() {
         let Ok(model) = tuml::parse(&text) else {
             continue;
         };
+        let model = qed_model::derived::expand(&model);
         let Ok(sims) = Sim::classes(&model) else {
             continue;
         };

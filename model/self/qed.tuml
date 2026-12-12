@@ -70,6 +70,8 @@ A Class has:
   - invariants: list of Invariant
   - statemachine: optional StateMachine
   - description: optional text
+  - derived: list of Derived
+    > Values computed from the others, in the order they are written.
 
 A Multiplicity has:
   - lower: integer
@@ -369,3 +371,17 @@ A Choice is a kind of Expr and has:
   - condition: Expr
   - chosen: Expr
   - other: Expr
+
+A Derived has:
+> A value computed from others (`The excess of a Pump is the delivered
+> minus 100.`): read like an attribute, never set. It may use the
+> attributes of its class and the derived values written before it.
+  - id: identifier
+  - name: text
+  - value: Expr
+  - description: optional text
+
+A DerivedRef is a kind of Expr and has:
+> `the excess`: a derived value of the object. Expanded to its value
+> before the gate and the generators read the model.
+  - derived: reference to Derived

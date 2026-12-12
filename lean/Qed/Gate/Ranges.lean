@@ -158,6 +158,7 @@ def eval : Env → Expr → Option Val
   | _, .StringLit s => some (.text s)
   | _, .EnumLit l => some (.enum l)
   | _, .DecimalLit _ => none
+  | _, .DerivedRef _ => none
   | ρ, .AttrRef a => ρ.attr a
   | ρ, .ParamRef p => ρ.param p
   | ρ, .Before a => ρ.pre a
@@ -598,6 +599,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     subst hb; subst he
     exact ⟨Int.le_refl _, Int.le_refl _⟩
   | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
+  | DerivedRef _ => intro i v hb he; simp [eval] at he
   | ParamRef p => intro i v hb he; exact hB.param p i v hb he
   | Count a =>
     intro i v hb he
@@ -637,7 +639,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         simp only [eval, Option.some.injEq, Val.text.injEq] at hs
         subst hb; subst hs
         exact ⟨Int.le_refl _, Int.le_refl _⟩
-      | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | Unary _ _ | Binary _ _ _ | Count _
+      | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _ | Choice _ _ _ =>
         simp [lengthBound] at hb
     next => cases he

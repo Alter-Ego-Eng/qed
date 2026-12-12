@@ -165,6 +165,23 @@ impl Scope<'_> {
             X::Path(p) => return self.refuse(format!("{} is not a value of qed", p.join("::"))),
             X::Prop(s, name, pre) if **s == X::SelfRef => {
                 self.check_when(*pre, name)?;
+                if self.attr(name).is_err()
+                    && let Some(d) = self
+                        .class
+                        .and_then(|c| c.derived.iter().find(|d| &d.name == name))
+                {
+                    // `@pre` in a condition or a new value (`When::Before`) is
+                    // the value before the event, which is what `DerivedRef`
+                    // reads there; a postcondition has no form for it.
+                    if *pre && self.when == When::After {
+                        return self.refuse(format!(
+                            "{name}@pre: {name} is a derived value; in a postcondition, read the values it is computed from before the event"
+                        ));
+                    }
+                    return Ok(Expr::DerivedRef {
+                        derived: d.id.clone(),
+                    });
+                }
                 let a = self.attr(name)?;
                 if a.multiplicity.upper != Some(1) {
                     return self.refuse(format!(
@@ -535,6 +552,28 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                         id: format!("{}.{}", class.name, rule),
                         name: rule,
                         expr,
+                        description: None,
+                    }),
+                }
+            }
+            ("derive", Some(name), None) => {
+                let class = &old.classes[ci];
+                let scope = Scope {
+                    model: &old,
+                    class: Some(class),
+                    params: Vec::new(),
+                    vars: Vec::new(),
+                    when: When::Now,
+                    line,
+                };
+                let value = scope.expr(&c.expr)?;
+                let derived = &mut m.classes[ci].derived;
+                match derived.iter_mut().find(|d| &d.name == name) {
+                    Some(d) => d.value = value,
+                    None => derived.push(qed_model::ir::Derived {
+                        id: format!("{}.{name}", class.name),
+                        name: name.clone(),
+                        value,
                         description: None,
                     }),
                 }

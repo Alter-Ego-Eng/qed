@@ -30,6 +30,7 @@
           }
         }
       ],
+      "derived": [],
       "description": null,
       "id": "Tank",
       "invariants": [

@@ -172,6 +172,7 @@ pub fn body_class(op: &Operation) -> Class {
         r#abstract: false,
         superclass: None,
         attrs: Vec::new(),
+        derived: Vec::new(),
         invariants: Vec::new(),
         statemachine: None,
         description: None,

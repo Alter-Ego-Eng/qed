@@ -135,6 +135,10 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Before { attr } => Value::Earlier {
             attribute: attr.clone(),
         },
+        // `qed_codegen` expands derived values before any cartridge runs.
+        Expr::DerivedRef { derived } => {
+            unreachable!("derived value {derived} not expanded before generation")
+        }
         Expr::ParamRef { name } => Value::Name { name: name.clone() },
         Expr::Unary { op, operand } => Value::Unary {
             operator: match op {

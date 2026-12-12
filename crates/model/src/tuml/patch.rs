@@ -135,6 +135,7 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Operation { .. } => "an operation",
         Decl::Query(_) => "a query",
         Decl::Requirement(_) => "a requirement",
+        Decl::Derived { .. } => "a derived value",
         Decl::Code { .. } => "an element defined in code",
     }
 }
@@ -237,6 +238,12 @@ fn no_requirement(doc: &Document, name: &str, pos: Pos) -> Error {
 
 fn find_top(doc: &Document, name: &str) -> Option<usize> {
     doc.decls.iter().position(|d| top_name(d) == Some(name))
+}
+
+fn find_derived(doc: &Document, derived: &Name, context: &str) -> Option<usize> {
+    doc.decls.iter().position(|d| {
+        matches!(d, Decl::Derived { name, context: c, .. } if name.words == derived.words && c.text == context)
+    })
 }
 
 fn find_rule(doc: &Document, rule: &str, context: &str) -> Option<usize> {
@@ -375,6 +382,19 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                     *name_pos,
                     format!(
                         "rule \"{name}\" already exists for {}; use \"Replace:\" to change it",
+                        context.text
+                    ),
+                ));
+            }
+            doc.decls.push(d.clone());
+        }
+        Decl::Derived { name, context, .. } => {
+            if find_derived(doc, name, &context.text).is_some() {
+                return Err(Error::at(
+                    name.pos,
+                    format!(
+                        "the {} of {} already exists; use \"Replace:\" to change it",
+                        name.words.join(" "),
                         context.text
                     ),
                 ));
@@ -606,6 +626,11 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             *name_pos,
             format!("rule \"{name}\" for {}", context.text),
         ),
+        Decl::Derived { name, context, .. } => (
+            find_derived(doc, name, &context.text),
+            name.pos,
+            format!("the {} of {}", name.words.join(" "), context.text),
+        ),
         Decl::StateMachine {
             name,
             context,
@@ -672,9 +697,9 @@ fn remove_element(doc: &mut Document, name: &Ident) -> Result<(), Error> {
     if is_class {
         // Rules, the state machine and the queries of the class belong to it.
         doc.decls.retain(|d| match d {
-            Decl::Rule { context, .. } | Decl::StateMachine { context, .. } => {
-                context.text != name.text
-            }
+            Decl::Rule { context, .. }
+            | Decl::StateMachine { context, .. }
+            | Decl::Derived { context, .. } => context.text != name.text,
             Decl::Query(q) => [&q.selects, &q.context]
                 .into_iter()
                 .flatten()
@@ -743,6 +768,26 @@ fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(
             };
             doc.decls.remove(k);
         }
+        (TypeItem::Derived(n), Decl::Class { .. }) => {
+            let Some(k) = find_derived(doc, n, &ty.text) else {
+                let names = doc.decls.iter().filter_map(|d| match d {
+                    Decl::Derived { name, context, .. } if context.text == ty.text => {
+                        Some(format!("the {}", name.words.join(" ")))
+                    }
+                    _ => None,
+                });
+                return Err(Error::at(
+                    n.pos,
+                    format!(
+                        "{} has no derived value \"{}\"; its derived values are: {}",
+                        ty.text,
+                        n.words.join(" "),
+                        list(names)
+                    ),
+                ));
+            };
+            doc.decls.remove(k);
+        }
         (TypeItem::StateMachine(m), Decl::Class { .. }) => {
             let k = find_machine(doc, m, ty)?;
             doc.decls.remove(k);
@@ -758,7 +803,7 @@ fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(
         }
         (item, _) => {
             let pos = match item {
-                TypeItem::Attribute(n) => n.pos,
+                TypeItem::Attribute(n) | TypeItem::Derived(n) => n.pos,
                 TypeItem::Rule(_, p) => *p,
                 TypeItem::Literal(i) | TypeItem::StateMachine(i) => i.pos,
             };

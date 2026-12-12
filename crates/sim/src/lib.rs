@@ -998,7 +998,9 @@ impl<'a> Sim<'a> {
                 Val::Bool(false) => self.eval(obj, scope, other)?,
                 _ => return None,
             },
-            Expr::DecimalLit { .. }
+            // The harness expands derived values before simulating.
+            Expr::DerivedRef { .. }
+            | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }
             | Expr::Contains { .. } => return None,

@@ -484,6 +484,7 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 r("enumeration"),
                 r("class"),
                 r("rule"),
+                r("derived"),
                 r("statemachine"),
                 r("association"),
                 r("bridge"),
@@ -745,6 +746,20 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 phrase("at most"),
                 r("NUMBER"),
                 lit("characters"),
+            ]),
+        ),
+        (
+            "derived",
+            seq(vec![
+                lit("The"),
+                r("name"),
+                lit("of"),
+                r("small_article"),
+                r("UPPER"),
+                lit("is"),
+                r("value"),
+                lit("."),
+                d(),
             ]),
         ),
         (
@@ -1058,6 +1073,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("enumeration"),
                 r("class"),
                 r("rule"),
+                r("derived"),
                 r("patch_statemachine"),
                 r("association"),
                 r("bridge"),
@@ -1083,6 +1099,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("enumeration"),
                     r("class"),
                     r("rule"),
+                    r("derived"),
                     r("statemachine"),
                     r("association"),
                     r("bridge"),
@@ -1133,6 +1150,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 "type_item",
                 alt(vec![
                     seq(vec![lit("Rule"), r("STRING")]),
+                    seq(vec![lit("the"), r("name")]),
                     seq(vec![phrase("State machine"), r("UPPER")]),
                     r("UPPER"),
                     r("name"),
@@ -1172,6 +1190,11 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
                 .iter()
                 .map(|i| seq(vec![lit("Rule"), lit(&quoted(&i.name))])),
         );
+        items.extend(c.derived.iter().map(|d| {
+            let mut g = vec![lit("the")];
+            g.extend(words(&d.name).split(' ').map(lit));
+            seq(g)
+        }));
         if let Some(sm) = &c.statemachine {
             items.push(seq(vec![phrase("State machine"), lit(&sm.name)]));
             let mut sm_items: Vec<G> = sm
@@ -1222,6 +1245,20 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
     }
     for c in &m.classes {
         heads.push(seq(vec![r("article"), lit(&c.name), r("class_body")]));
+        for dv in &c.derived {
+            let mut g = vec![lit("The")];
+            g.extend(words(&dv.name).split(' ').map(lit));
+            g.extend([
+                lit("of"),
+                lit(article_for(&c.name)),
+                lit(&c.name),
+                lit("is"),
+                r("value"),
+                lit("."),
+                d(),
+            ]);
+            heads.push(seq(g));
+        }
         for i in &c.invariants {
             heads.push(seq(vec![
                 lit("Rule"),

@@ -2,6 +2,7 @@ import Qed.IR
 import Qed.Report
 import Qed.Model
 import Qed.Gate
+import Qed.Derived
 import Qed.PlatformGate
 import Qed.TargetGate
 import Qed.LanguageGate

@@ -1,0 +1,9 @@
+[
+  {
+    "element": "Tank.doubleRoom",
+    "hint": "write each derived value after the ones it uses; none may use itself",
+    "message": "the double room uses the room, which is not written before it",
+    "rule": "E.DerivedOrder",
+    "severity": "Error"
+  }
+]

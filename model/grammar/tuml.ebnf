@@ -28,7 +28,7 @@ uses          = "uses" ( UPPER { ( "," | "and" ) UPPER } [ "and" libraries ] | l
                                                  (* the models this one depends on, then libraries *)
 libraries     = "the" ( "library" | "libraries" ) UPPER { ( "," | "and" ) UPPER } ;
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
-declaration   = enumeration | class | rule | statemachine | association | bridge | query | requirement
+declaration   = enumeration | class | rule | derived | statemachine | association | bridge | query | requirement
               | code_element ;
 code_element  = ( article ( UPPER | STRING ) | "Operation" ( name | STRING ) ) "is" "defined" "in" "code" "." [ description ] ;
                                                  (* known at the structure level only; STRING: a symbol
@@ -62,6 +62,11 @@ multiplicity  = (* exactly one *)
               | "one" "or" "more" ;             (* one or more  *)
 typename      = "text" [ text_length ] | "integer" | "decimal" | "boolean" | "identifier" | UPPER ;
 text_length   = "of" "at" "most" NUMBER "characters" ;   (* N at least 1 *)
+
+(* A derived value, read like an attribute and never set; it uses the attributes
+   of its class and the derived values written before it:
+     The room of a Tank is the capacity minus the level. *)
+derived       = "The" name "of" article UPPER "is" value "." [ description ] ;
 
 (* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
 rule          = "Rule" STRING "for" article UPPER ":" condition "." [ description ] ;
@@ -214,7 +219,7 @@ operation     = "Add" ":" patchdecl { patchdecl }
 patchdecl     = enumeration | class | rule | association | bridge | query | requirement | code_element
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)
-typeitem      = "-" ( "Rule" STRING | "State" "machine" UPPER | UPPER | name ) ;
+typeitem      = "-" ( "Rule" STRING | "the" name | "State" "machine" UPPER | UPPER | name ) ;
                 (* a rule, the state machine, an enumeration value, or an attribute *)
 machineitem   = "-" ( "state" UPPER | "on" name "," UPPER "becomes" UPPER ) ;
 

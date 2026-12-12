@@ -471,6 +471,7 @@ fn run_cartridge(
 ) -> Result<std::collections::BTreeMap<String, String>> {
     let cartridge = qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
     let mut out = qed_cartridge_api::Emitter::default();
+    let model = &qed_model::derived::expand(model);
     cartridge
         .generate(
             &qed_cartridge_api::Input {
@@ -699,6 +700,7 @@ fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
 /// holds every problem. Cartridges also run when the Lean gate rejects the
 /// model (a cartridge that fails on such a model is skipped).
 fn profile_diagnostics(model: &Model, name: &str) -> Result<Vec<Diagnostic>> {
+    let model = &qed_model::derived::expand(model);
     let p = load_profile(name)?;
     let mut out = Vec::new();
     let error = |element: &str, rule: String, message: String| Diagnostic {
@@ -846,7 +848,7 @@ fn lower_checked(
     file: &str,
     profile: &qed_mda::Profile,
 ) -> Result<(Model, qed_model::psm::Platform)> {
-    let model = gate_checked(file)?;
+    let model = qed_model::derived::expand(&gate_checked(file)?);
     let platform = qed_mda::lower(&model, profile).map_err(|e| format!("{file}: {e}"))?;
     // The platform gate checks the result independently of the lowering:
     // a profile cannot weaken security by design without being stopped.
@@ -1114,6 +1116,8 @@ fn fix(model_file: &str, args: &[&str]) -> Result<()> {
 
 /// Run the Lean gate on a model and return its diagnostics.
 fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
+    // The gate reads derived values where they are used.
+    let model = &qed_model::derived::expand(model);
     let mut diagnostics = run_checker(&[], &canonical::to_string(model)?)?;
     // QED_HINTS=generic keeps the Lean gate's own hints (for benchmarks).
     if std::env::var("QED_HINTS").as_deref() != Ok("generic") {
@@ -1258,7 +1262,7 @@ fn view(file: &str, target: &str, procedures: bool, transformed: bool) -> Result
     let t = qed_cartridge_api::targets::by_name(target).ok_or_else(|| {
         format!("unknown target {target:?}: use c, rust, systemverilog, wit or lean")
     })?;
-    let model = load_model(file)?;
+    let model = qed_model::derived::expand(&load_model(file)?);
     if procedures {
         let p = if transformed {
             qed_cartridge_api::procedure::transformed(&model, t)

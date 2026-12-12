@@ -263,8 +263,49 @@ Rule "small orders" for an Order:
 | `the number of the L`, `the sum of the L`, `the length of T`, `T contains U` | lists and texts (see [Bounded lists and texts](#bounded-lists-and-texts)) |
 | `EUR`, `12`, `2.50`, `"text"`, `true`, `false` | literals |
 | `(A if C, B if D, otherwise E)` | a [conditional value](#conditional-values) |
+| `the room` | a [derived value](#derived-values) |
 
 Rule names are lowercase words in quotes.
+
+## Derived values
+
+A value computed from the others is named once and then read like an
+attribute:
+
+```tuml
+Model Tank, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+  - capacity: integer from 0 to 100, initially 100
+
+The room of a Tank is the capacity minus the level.
+> What can still be poured in.
+
+The double room of a Tank is the room times 2.
+
+Rule "room is never negative" for a Tank:
+  the room is at least 0.
+```
+
+- A derived value uses the attributes of its class and the derived values
+  written **before** it, so none depends on itself; a value used before it
+  is written is refused with that reason.
+- It is never set: `set the room to 0` is refused ("it is computed from the
+  others, never set").
+- Its name is not an attribute's name.
+- Its value is any value of the language, a [conditional
+  value](#conditional-values) included.
+
+The model keeps the name, so it reads and prints as written. The gate and
+every generator read each use as the value it stands for: the rules of the
+gate (types, ranges, overflow, postconditions) apply to derived values
+through their uses, and the gate checks on its own that each derived value
+uses only the ones before it (`E.DerivedOrder`) and is well typed
+(`E.DerivedType`). OCL export writes them as `derive:` clauses.
+
+Patches add and replace them as declarations (`The room of a Tank is …`) and
+remove them with `Remove from a Tank:` then `- the room`.
 
 ## State machines
 

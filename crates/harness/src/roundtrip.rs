@@ -14,6 +14,7 @@ use crate::{Format, Rejected, Result, Sources};
 /// The files the profile's cartridges generate from a model, keyed
 /// `CARTRIDGE/PATH` as under `generated/PROFILE/NAME/`.
 fn generate(model: &Model, p: &qed_mda::Profile) -> std::result::Result<Files, String> {
+    let model = &qed_model::derived::expand(model);
     let platform = match &p.deployment {
         Some(_) => Some(qed_mda::lower(model, p).map_err(|e| e.to_string())?),
         None => None,

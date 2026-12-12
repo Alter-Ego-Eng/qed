@@ -229,6 +229,13 @@ A ModelRule is one of:
   - EUpdateType
     > Element: transition.
     > `add` adds a value of the list's element type; `clear` takes none
+  - EDerivedOrder
+    > Element: derived value.
+    > a derived value uses only the derived values written before it, so
+    > none depends on itself
+  - EDerivedType
+    > Element: derived value.
+    > the value of a derived value is well typed
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

@@ -236,6 +236,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
             );
         }
         E::Before { .. } => return Err("a finder has no value from before".to_string()),
+        E::DerivedRef { derived } => return Err(format!("{derived}: not expanded")),
         E::Choice {
             condition: c,
             chosen,

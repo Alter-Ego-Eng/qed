@@ -234,6 +234,13 @@ inductive ModelRule where
   /-- Element: transition.
     `add` adds a value of the list's element type; `clear` takes none -/
   | EUpdateType
+  /-- Element: derived value.
+    a derived value uses only the derived values written before it, so
+    none depends on itself -/
+  | EDerivedOrder
+  /-- Element: derived value.
+    the value of a derived value is well typed -/
+  | EDerivedType
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -291,6 +298,8 @@ instance : ToJson ModelRule where
     | .RQUnmet => .str "RQUnmet"
     | .EUpdateTarget => .str "EUpdateTarget"
     | .EUpdateType => .str "EUpdateType"
+    | .EDerivedOrder => .str "EDerivedOrder"
+    | .EDerivedType => .str "EDerivedType"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -347,11 +356,13 @@ instance : FromJson ModelRule where
     | .str "RQUnmet" => .ok .RQUnmet
     | .str "EUpdateTarget" => .ok .EUpdateTarget
     | .str "EUpdateType" => .ok .EUpdateType
+    | .str "EDerivedOrder" => .ok .EDerivedOrder
+    | .str "EDerivedType" => .ok .EDerivedType
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -408,6 +419,8 @@ def ModelRule.name : ModelRule → _root_.String
   | .RQUnmet => "RQUnmet"
   | .EUpdateTarget => "EUpdateTarget"
   | .EUpdateType => "EUpdateType"
+  | .EDerivedOrder => "EDerivedOrder"
+  | .EDerivedType => "EDerivedType"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -464,6 +477,8 @@ def ModelRule.description : ModelRule → _root_.String
   | .RQUnmet => "Element: requirement; a warning.\nsome element meets the requirement, or some requirement refines it\n(`Qed.Requirements.advice_sound`). A warning, so requirements can be\nwritten before the model meets them"
   | .EUpdateTarget => "Element: transition.\n`add` and `clear` change a list attribute of the class"
   | .EUpdateType => "Element: transition.\n`add` adds a value of the list's element type; `clear` takes none"
+  | .EDerivedOrder => "Element: derived value.\na derived value uses only the derived values written before it, so\nnone depends on itself"
+  | .EDerivedType => "Element: derived value.\nthe value of a derived value is well typed"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

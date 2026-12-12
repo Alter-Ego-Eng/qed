@@ -14,6 +14,7 @@ use crate::{Result, load_profile, run_cartridge};
 /// cannot generate them.
 fn files(model: &Model, profile: &str) -> std::result::Result<BTreeMap<String, String>, String> {
     let p = load_profile(profile).map_err(|e| e.to_string())?;
+    let model = &qed_model::derived::expand(model);
     if p.output.is_some() {
         return Err("generates from its own models".into());
     }
