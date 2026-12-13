@@ -10,6 +10,24 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "Operator",
+    "Fold",
+    "Procedures",
+    "Machine",
+    "Procedure",
+    "Argument",
+    "Bounds",
+    "Branch",
+    "Write",
+    "Update",
+    "Invocation",
+    "Value",
+    "Store",
+];
+
 /// The operators of values: the model's own, by the same names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Operator {

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+New entries are fragments, one file each in `changes/unreleased/<section>/`
+(`scripts/changelog.py --print` shows this section with them; they are
+joined here at release).
+
 ### Added
 
 - Step 29a: `qed apply` and `qed change` keep what was written. Declarations

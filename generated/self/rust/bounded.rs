@@ -10,6 +10,19 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "View",
+    "BoundedClass",
+    "Value",
+    "Event",
+    "Param",
+    "Range",
+    "Kind",
+    "BoundedOperation",
+];
+
 /// The bounded view of one model for one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -10,6 +10,16 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "PrimType",
+    "Multiplicity",
+    "Range",
+    "TypeRef",
+    "Parameter",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum PrimType {
     Bool,

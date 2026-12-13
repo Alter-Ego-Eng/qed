@@ -10,6 +10,14 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "Trace",
+    "TracedFile",
+    "Span",
+];
+
 /// Where each part of the generated files of one model comes from (step
 /// 21e): every span of lines, traced to the model element it is generated
 /// from. qed's transformations keep the model's qualified ids, through the

@@ -45,6 +45,12 @@
 # Project
 
 - [Roadmap](roadmap.md)
+  - [Step 28, navigation](roadmap/28-navigation.md)
+  - [Step 29, accept many, keep what was written](roadmap/29-accept-many.md)
+  - [Step 30, operations as models](roadmap/30-operations.md)
+  - [Step 31, more natural language](roadmap/31-natural-language.md)
+  - [Step 32, modularity](roadmap/32-modularity.md)
+  - [Step 33, quality attributes](roadmap/33-quality-attributes.md)
 - [Testing](testing.md)
 - [Packaging and releases](packaging.md)
 - [Benchmarks at a glance](benchmarks/summary.md)

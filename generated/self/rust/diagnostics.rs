@@ -10,6 +10,20 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "ModelRule",
+    "PlatformRule",
+    "TargetRule",
+    "ViewRule",
+    "TraceRule",
+    "ProcedureRule",
+    "LanguageRule",
+    "AssemblyRule",
+    "CodeRule",
+];
+
 /// The rules of the model gate (`lean/Qed/Gate.lean`, `qed-check IR.json`):
 /// errors make `Qed.Spec` fail, warnings are findings proved true.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

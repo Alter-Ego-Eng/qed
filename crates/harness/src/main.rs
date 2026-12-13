@@ -168,9 +168,12 @@ usage:
                             print the grammar for constrained decoding; with a
                             vocabulary, patch targets must be the model's names
   qed schema [--platform|--target|--view]
-                            print the JSON Schema of the IR (or of the
-                            platform-specific model, target models, or
+                            print the JSON Schema of the IR in one file (or of
+                            the platform-specific model, target models, or
                             bounded views)
+  qed schema --dir DIR [--check]
+                            write every schema into DIR, the IR in one file per
+                            package (ir/*.v1.schema.json); --check compares
   qed cartridges            list registered cartridges
 ";
 
@@ -265,6 +268,8 @@ fn main() -> ExitCode {
         ["schema", "--view"] => canonical::view_schema()
             .map(|s| print!("{s}"))
             .map_err(Into::into),
+        ["schema", "--dir", dir] => schema_dir(dir, false),
+        ["schema", "--dir", dir, "--check"] => schema_dir(dir, true),
         ["cartridges"] => {
             for c in qed_codegen::registry() {
                 println!("{}\t{}\t{}", c.id(), c.version(), c.profiles().join(","));
@@ -1453,4 +1458,29 @@ fn grammar(start: &str, flags: &[&str]) -> Result<()> {
     };
     print!("{text}");
     Ok(())
+}
+
+/// `qed schema --dir DIR [--check]`: every published schema, the IR in one
+/// file per package (step 32c).
+fn schema_dir(dir: &str, check: bool) -> Result<()> {
+    let mut stale = Vec::new();
+    for (path, text) in canonical::schema_files()? {
+        let path = std::path::Path::new(dir).join(path);
+        if check {
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                stale.push(path.display().to_string());
+            }
+        } else {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&path, text)?;
+            println!("wrote {}", path.display());
+        }
+    }
+    if stale.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("stale, run qed schema --dir {dir}: {}", stale.join(", ")).into())
+    }
 }

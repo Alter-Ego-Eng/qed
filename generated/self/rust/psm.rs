@@ -10,6 +10,36 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "SqlType",
+    "DatabaseEngine",
+    "OperationKind",
+    "HttpMethod",
+    "AuthKind",
+    "NetworkPolicy",
+    "SecretSource",
+    "Exporter",
+    "LogFormat",
+    "DeployTarget",
+    "ComponentKind",
+    "Platform",
+    "Database",
+    "Table",
+    "Column",
+    "ForeignKey",
+    "Api",
+    "Operation",
+    "Security",
+    "Secret",
+    "Observability",
+    "Scaling",
+    "Deployment",
+    "Component",
+    "Setting",
+];
+
 /// Column types; cartridges map them to each database's spelling.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum SqlType {

@@ -5,7 +5,7 @@ Controlled English (ACE), Inform 7, PENG / PENG Light, Gherkin and
 AppleScript. Each proposal is checked against qed's hard constraint: **one
 reading per sentence**, decided by a non-backtracking parser plus types;
 anything else is refused with the reason and the way to say it. Proposals
-that step 31 of the [roadmap](../roadmap.md#more-natural-language-step-31)
+that step 31 of the [roadmap](../roadmap/31-natural-language.md)
 already plans are marked **(31)**; the rest are new.
 
 Examples of proposed syntax are in `text` blocks, not `tuml` blocks: they do

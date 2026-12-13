@@ -153,6 +153,22 @@ impl<'m> Meta<'m> {
              /// Exact decimal literal, kept as text.\n\
              pub type Decimal = String;\n",
         );
+        // The types this package declares (the definitions of its JSON
+        // Schema file, step 32c): enumerations, then classes, as written.
+        s.push_str(
+            "\n/// The enumerations and classes this package declares, in the order of the model.\n\
+             #[rustfmt::skip]\npub const DECLARED: &[&str] = &[\n",
+        );
+        for name in self.model.enums.iter().map(|e| &e.name).chain(
+            self.model
+                .classes
+                .iter()
+                .filter(|c| !self.is_variant(c))
+                .map(|c| &c.name),
+        ) {
+            s.push_str(&format!("    {name:?},\n"));
+        }
+        s.push_str("];\n");
         const DERIVE: &str =
             "#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]\n";
         for e in &self.model.enums {

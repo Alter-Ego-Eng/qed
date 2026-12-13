@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "Multiplicity": {
+      "additionalProperties": false,
+      "properties": {
+        "lower": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "upper": {
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "lower"
+      ],
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity": {
+          "description": "The most values a list parameter of an operation holds (`list of at\nmost 8 integer`); events take single values.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "length": {
+          "description": "The most characters a text parameter holds.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Checked when the event arrives: a value outside is refused."
+        },
+        "type": {
+          "$ref": "#/$defs/TypeRef"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "type": "object"
+    },
+    "PrimType": {
+      "enum": [
+        "Bool",
+        "Int",
+        "Decimal",
+        "String",
+        "Id"
+      ],
+      "type": "string"
+    },
+    "Range": {
+      "additionalProperties": false,
+      "description": "The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical\ntargets need them to choose fixed-width types, and the gate proves that\neffects keep values within them.",
+      "properties": {
+        "max": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "TypeRef": {
+      "description": "The type of an attribute or parameter.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "PrimTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "prim": {
+                  "$ref": "#/$defs/PrimType"
+                }
+              },
+              "required": [
+                "prim"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "PrimTypeRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "EnumTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EnumTypeRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ClassTypeRef": {
+              "additionalProperties": false,
+              "properties": {
+                "target": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ClassTypeRef"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/types.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qed IR v1, package types"
+}

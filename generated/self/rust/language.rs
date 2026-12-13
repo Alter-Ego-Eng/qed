@@ -10,6 +10,16 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "Role",
+    "Grammar",
+    "Language",
+    "Word",
+    "Tolerance",
+];
+
 /// `Opener`: starts a declaration or a patch operation, capitalised (`Rule`,
 /// `Add`). `Connector`: joins the parts of a sentence (`becomes`, `from`).
 /// `TypeWord`: names a built-in type (`integer`). `Value`: a literal written

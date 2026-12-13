@@ -1,0 +1,658 @@
+{
+  "$defs": {
+    "Association": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ends": {
+          "items": {
+            "$ref": "#/$defs/AssociationEnd"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ends"
+      ],
+      "type": "object"
+    },
+    "AssociationEnd": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "multiplicity": {
+          "$ref": "types.v1.schema.json#/$defs/Multiplicity"
+        },
+        "name": {
+          "type": "string"
+        },
+        "participant": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "participant",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "AttrKind": {
+      "enum": [
+        "Value",
+        "Ref"
+      ],
+      "type": "string"
+    },
+    "Attribute": {
+      "additionalProperties": false,
+      "description": "A property of a class: a value, or a reference to another class.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of a new object (`initially 0`): a literal of the\nattribute's type."
+        },
+        "kind": {
+          "$ref": "#/$defs/AttrKind"
+        },
+        "length": {
+          "description": "The most characters a text holds (`text of at most 80 characters`).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "multiplicity": {
+          "$ref": "types.v1.schema.json#/$defs/Multiplicity"
+        },
+        "name": {
+          "type": "string"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "types.v1.schema.json#/$defs/Range"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "$ref": "types.v1.schema.json#/$defs/TypeRef"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "type",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "Case": {
+      "additionalProperties": false,
+      "description": "One case of an operation's body (`- 0 if the value is less than 0`,\n`- refuses if the raw is greater than 4000`, `- the value otherwise`).",
+      "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the case applies; none for the last case, `otherwise`."
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value the operation gives; none when it refuses."
+        }
+      },
+      "type": "object"
+    },
+    "Class": {
+      "additionalProperties": false,
+      "properties": {
+        "abstract": {
+          "type": "boolean"
+        },
+        "attrs": {
+          "items": {
+            "$ref": "#/$defs/Attribute"
+          },
+          "type": "array"
+        },
+        "derived": {
+          "description": "Values computed from the others, in the order they are written.",
+          "items": {
+            "$ref": "#/$defs/Derived"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "invariants": {
+          "items": {
+            "$ref": "#/$defs/Invariant"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "statemachine": {
+          "anyOf": [
+            {
+              "$ref": "machines.v1.schema.json#/$defs/StateMachine"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "superclass": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "abstract",
+        "attrs",
+        "invariants",
+        "derived"
+      ],
+      "type": "object"
+    },
+    "CodeElement": {
+      "additionalProperties": false,
+      "description": "An element known only at the structure level: it exists in code, by\nits kind and its symbol, and can later be made precise (a contract, a\nstate machine, full behaviour) without changing what refers to it.",
+      "properties": {
+        "code": {
+          "description": "Its exact symbol in the code (`bulk_create`, `QuerySet`).",
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/CodeKind"
+        },
+        "model": {
+          "description": "The model that declares the element, for a type named in this one\nbefore it is known (`An Attribute is defined in Qed.`, step 32a): it\nmay only be referred to. Absent: the element is defined in code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "code"
+      ],
+      "type": "object"
+    },
+    "CodeKind": {
+      "description": "What an element defined in code is, at the structure level.",
+      "enum": [
+        "Type",
+        "Operation"
+      ],
+      "type": "string"
+    },
+    "Derived": {
+      "additionalProperties": false,
+      "description": "A value computed from others (`The excess of a Pump is the delivered\nminus 100.`): read like an attribute, never set. It may use the\nattributes of its class and the derived values written before it.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "expressions.v1.schema.json#/$defs/Expr"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Enum": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "literals": {
+          "items": {
+            "$ref": "#/$defs/EnumLiteral"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "literals"
+      ],
+      "type": "object"
+    },
+    "EnumLiteral": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Invariant": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expr": {
+          "$ref": "expressions.v1.schema.json#/$defs/Expr"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "expr"
+      ],
+      "type": "object"
+    },
+    "Model": {
+      "additionalProperties": false,
+      "description": "A whole model: one package of enumerations, classes and associations.",
+      "properties": {
+        "associations": {
+          "items": {
+            "$ref": "#/$defs/Association"
+          },
+          "type": "array"
+        },
+        "classes": {
+          "items": {
+            "$ref": "#/$defs/Class"
+          },
+          "type": "array"
+        },
+        "declared": {
+          "description": "Elements that exist only in code (`A Basket is defined in code.`),\nknown at the structure level.",
+          "items": {
+            "$ref": "#/$defs/CodeElement"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enums": {
+          "items": {
+            "$ref": "#/$defs/Enum"
+          },
+          "type": "array"
+        },
+        "irVersion": {
+          "description": "Version of the IR format, not of the model.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "libraries": {
+          "description": "The libraries this model uses (`and the library Stripe`); they stay\nabstract.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operations": {
+          "description": "Bridges: operations known only by their contract, bound per target\nto a library.",
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "queries": {
+          "description": "Questions about the objects of the model, answered without changing\nthem.",
+          "items": {
+            "$ref": "#/$defs/Query"
+          },
+          "type": "array"
+        },
+        "requirements": {
+          "description": "What the model must meet, in words, each traced to the elements\nthat satisfy it.",
+          "items": {
+            "$ref": "#/$defs/Requirement"
+          },
+          "type": "array"
+        },
+        "uses": {
+          "description": "The models this one depends on (`uses Catalog and Payments`): a\nmodel is one module of an assembly of loosely coupled models, as a\ncodebase is of modules.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "The model version; patches name it.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "irVersion",
+        "name",
+        "version",
+        "enums",
+        "classes",
+        "associations",
+        "operations",
+        "uses",
+        "libraries",
+        "declared",
+        "queries",
+        "requirements"
+      ],
+      "title": "Model",
+      "type": "object"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "description": "An external operation, stated by its contract: what it takes, what it\ngives, and whether it may refuse. A target binds it to a library.",
+      "properties": {
+        "cases": {
+          "description": "The body of a library operation, proved to meet the contract: the\nfirst case whose condition holds decides. A bridge has none.",
+          "items": {
+            "$ref": "#/$defs/Case"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "description": "What the operation takes: their ranges, sizes and lengths are its\npreconditions.",
+          "items": {
+            "$ref": "types.v1.schema.json#/$defs/Parameter"
+          },
+          "type": "array"
+        },
+        "refuses": {
+          "description": "Whether it may give no result; a call must then refuse the event.",
+          "type": "boolean"
+        },
+        "result": {
+          "$ref": "types.v1.schema.json#/$defs/Parameter",
+          "description": "What it gives, named \"result\": its range is what it guarantees."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "params",
+        "result",
+        "refuses",
+        "cases"
+      ],
+      "type": "object"
+    },
+    "Query": {
+      "additionalProperties": false,
+      "description": "A question about the objects of the model, answered without changing\nthem (AndroMDA's finders, OCL's `select` and `collect`): the elements of\na source that meet a condition, or one attribute of each. A finder\n(`each Order such that …`) selects stored objects of a class, its\ncondition read on each as a rule is; a query for a class (`each reading\nof the readings such that …`) selects the elements of one of its lists,\nits condition naming the element.",
+      "properties": {
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What an element must meet; none selects every element."
+        },
+        "context": {
+          "description": "The class whose list is read (`for a Sampler`); none for a finder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "distinct": {
+          "description": "Equal answers are given once (`the distinct currency of …`), in the\norder they first appear.",
+          "type": "boolean"
+        },
+        "element": {
+          "description": "The name of a list's element in the condition (`reading`); none for\na finder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "list": {
+          "description": "The list attribute of the context whose elements are selected.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "types.v1.schema.json#/$defs/Parameter"
+          },
+          "type": "array"
+        },
+        "projection": {
+          "description": "The attribute of each selected object given instead of the object\n(`the currency of each Order`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selects": {
+          "description": "The class whose stored objects a finder selects.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "params",
+        "distinct"
+      ],
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "description": "A requirement in words (its description), traced to the model elements\nthat satisfy it and to the requirements it refines (as a software\nrequirement refines a system requirement). Its name is the label people\nuse for it (`SRS-12 never overdose`).",
+      "properties": {
+        "context": {
+          "description": "The class whose rules, attributes, states and transitions it names\n(`for a Pump`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "refines": {
+          "description": "The requirements it details.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "satisfiedBy": {
+          "description": "The identifiers of the elements that satisfy it: classes, attributes,\nrules, state machines, states, transitions, enumerations,\nassociations, operations, queries.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "satisfiedBy",
+        "refines"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/qed.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qed IR v1, package qed"
+}

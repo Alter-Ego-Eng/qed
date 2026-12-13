@@ -1,0 +1,708 @@
+{
+  "$defs": {
+    "BinaryOp": {
+      "enum": [
+        "Add",
+        "Sub",
+        "Mul",
+        "Eq",
+        "Ne",
+        "Lt",
+        "Le",
+        "Gt",
+        "Ge",
+        "And",
+        "Or"
+      ],
+      "type": "string"
+    },
+    "Expr": {
+      "description": "A side-effect-free expression of the bounded action language.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "BoolLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "BoolLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "IntLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "IntLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DecimalLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DecimalLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "StringLit": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "StringLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "EnumLit": {
+              "additionalProperties": false,
+              "properties": {
+                "literal": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "literal"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EnumLit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "AttrRef": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "AttrRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ParamRef": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ParamRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Unary": {
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "$ref": "#/$defs/UnaryOp"
+                },
+                "operand": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "op",
+                "operand"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Unary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Binary": {
+              "additionalProperties": false,
+              "properties": {
+                "lhs": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "op": {
+                  "$ref": "#/$defs/BinaryOp"
+                },
+                "rhs": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "op",
+                "lhs",
+                "rhs"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Binary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Count": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Sum": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Sum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Length": {
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Length"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Contains": {
+              "additionalProperties": false,
+              "properties": {
+                "part": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text",
+                "part"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Contains"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "Exists": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Exists"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "ForAll": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ForAll"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The value of an attribute before the event (`the delivered before the\nevent`), OCL's `@pre`: only in a postcondition.",
+          "properties": {
+            "Before": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Before"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A conditional value (`(5 if the total is less than 50, otherwise 0)`):\nthe chosen value when the condition holds, else the other. Both have\nthe same type.",
+          "properties": {
+            "Choice": {
+              "additionalProperties": false,
+              "properties": {
+                "chosen": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "condition": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "other": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "condition",
+                "chosen",
+                "other"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Choice"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the excess`: a derived value of the object. Expanded to its value\nbefore the gate and the generators read the model.",
+          "properties": {
+            "DerivedRef": {
+              "additionalProperties": false,
+              "properties": {
+                "derived": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "derived"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DerivedRef"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the largest of the readings`, `the smallest of the readings`: the\nlargest or smallest element of a list of integers. An empty list has the\nvalue of `empty`, which qed fills in from the elements' range: its lowest\nvalue for the largest, its highest for the smallest (never written).",
+          "properties": {
+            "Extreme": {
+              "additionalProperties": false,
+              "properties": {
+                "empty": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "extremum": {
+                  "$ref": "#/$defs/Extremum"
+                },
+                "list": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "list",
+                "extremum",
+                "empty"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Extreme"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the source of the transition`, `the lower of the multiplicity`: an\nattribute of an object reached from this one, an element of a list in a\nquantifier or a single attribute of a class type (navigation down through\ncontainment, step 28a).",
+          "properties": {
+            "Member": {
+              "additionalProperties": false,
+              "properties": {
+                "attr": {
+                  "type": "string"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "object",
+                "attr"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Member"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the upper of the multiplicity is absent` (present false), `… is present`\n(present true): whether an optional value is given.",
+          "properties": {
+            "Presence": {
+              "additionalProperties": false,
+              "properties": {
+                "present": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "value",
+                "present"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Presence"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`for each end of the ends of the association, …` (all true) and `there is\nan end of the ends of the association such that …` (all false): a\nquantifier over a list of another object, the object an element or an\nattribute of a class type.",
+          "properties": {
+            "ElementsOf": {
+              "additionalProperties": false,
+              "properties": {
+                "all": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "all",
+                "var",
+                "object",
+                "list",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ElementsOf"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the id of the state is reachable from the initial through the transitions\nfrom the source to the target`: the value is the origin, or the target of\nan element of the edges whose source is reachable (zero or more steps).",
+          "properties": {
+            "Reachable": {
+              "additionalProperties": false,
+              "properties": {
+                "edges": {
+                  "type": "string"
+                },
+                "origin": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "value",
+                "origin",
+                "edges",
+                "source",
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Reachable"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the name starts with a capital letter`, `the name has only letters and\ndigits`: a condition on the characters of a text.",
+          "properties": {
+            "TextTest": {
+              "additionalProperties": false,
+              "properties": {
+                "shape": {
+                  "$ref": "#/$defs/TextShape"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text",
+                "shape"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "TextTest"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`no two states have the same name`, `no two transitions such that its\nguard is absent have the same source and the same name of the event`:\nfor two elements at different places of a list that both meet the\nfilter, the condition `same` is false. `same` compares the keys of the\ntwo elements, named `var` and `other`; the filter is `true` when the\nsentence has none.",
+          "properties": {
+            "Distinct": {
+              "additionalProperties": false,
+              "properties": {
+                "filter": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                },
+                "same": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "other",
+                "list",
+                "filter",
+                "same"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Distinct"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Extremum": {
+      "description": "Which end of a list of integers an `Extreme` reads.",
+      "enum": [
+        "Largest",
+        "Smallest"
+      ],
+      "type": "string"
+    },
+    "TextShape": {
+      "description": "What a text test asks of a text.",
+      "oneOf": [
+        {
+          "const": "CapitalFirst",
+          "description": "`starts with a capital letter`",
+          "type": "string"
+        },
+        {
+          "const": "LowercaseFirst",
+          "description": "`starts with a lowercase letter`",
+          "type": "string"
+        },
+        {
+          "const": "LettersAndDigits",
+          "description": "`has only letters and digits` (true of an empty text)",
+          "type": "string"
+        }
+      ]
+    },
+    "UnaryOp": {
+      "enum": [
+        "Not",
+        "Neg"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/expressions.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qed IR v1, package expressions"
+}

@@ -77,6 +77,8 @@ jobs:
         run: |
           python3 -m pip install --quiet lark==1.2.2
           python3 scripts/check-grammar.py target/debug/qed
+      - name: Changelog fragments are well formed
+        run: python3 scripts/changelog.py --check
       - name: Self-hosting fixed point (qed regenerates its own IR)
         run: target/debug/qed gen self --check
       - name: The reference's tables of rules are the catalogue (model/self/diagnostics.tuml)
@@ -110,10 +112,7 @@ jobs:
         run: scripts/check-formal.sh
       - name: Published IR, platform and target schemas are up to date
         run: |
-          target/debug/qed schema | diff - docs/reference/ir.v1.schema.json
-          target/debug/qed schema --platform | diff - docs/reference/psm.v1.schema.json
-          target/debug/qed schema --target | diff - docs/reference/target.v1.schema.json
-          target/debug/qed schema --view | diff - docs/reference/view.v1.schema.json
+          target/debug/qed schema --dir docs/reference --check
       - name: The words of the language pass the Lean language gate; editor files are generated from them
         run: |
           target/debug/qed language --check

@@ -11,8 +11,9 @@ Goal: one command to install, on Linux, macOS and Windows.
 
 ## How a release is made
 
-1. Update `CHANGELOG.md` (move `[Unreleased]` under the new version) and the
-   workspace version in `Cargo.toml`.
+1. Join the changelog fragments into `CHANGELOG.md` under the new version
+   (`scripts/changelog.py --release X.Y.Z`, which also moves the written
+   `[Unreleased]` entries) and update the workspace version in `Cargo.toml`.
 2. Push a tag `vX.Y.Z`. The release workflow builds the archives on the three
    platforms, checks that each packaged `qed` finds its packaged gate and
    that the gate passes (`qed language --check`), builds the image and checks

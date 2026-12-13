@@ -1,0 +1,61 @@
+# Navigation (step 28, from 2026-12-12)
+
+Moved ahead of the rest of step 27 on 2026-12-12 by the maintainer's
+decision: qed's own queries and structural checks need it, and they are what
+removes hand-written Rust and Lean.
+
+**28a, navigation down through containment.** `the source of the
+transition`, `the lower of the multiplicity of the end`: an attribute of an
+object reached from this one, either an element of a list in a quantifier
+(`for each transition of the transitions, …`) or a single attribute of a
+class type. IR: `Member { object, attr }`. The Lean gate types it (the
+attribute belongs to the object's class or one of its superclasses); its
+range analysis treats the value as unknown. Fixed-size targets have no class
+types and never meet it; services and SQL refuse it with that reason until
+28d; OCL writes it as `x.attr`.
+
+**28b, rules of qed's metamodels generate checks.** A rule of a class of
+`model/self/*.tuml` names the catalogue entry it reports
+(`model/self/diagnostics.tuml`). The self cartridge generates, per rule, a
+Lean `Prop`, a decidable `Bool` checker with its soundness theorem, and the
+Rust check; a rule whose sentence is `for each X of the Ys, …` reports each
+failing `X`, not the owner. The message and hint stay hand-written next to
+the catalogue entry (they quote the element, which is why repairs work, and
+the gate benchmark measures them).
+
+Done on 2026-12-12: 28a; the Lean side of 28b (propositions with their
+decidability, used by `SM.Endpoints` and `SM.FinalNoExit`). The Rust checks
+follow when a Rust check consumes them. 28c in progress: eight checks
+(`SM.Initial`, `SM.Endpoints`, `SM.FinalNoExit`, `S.AssociationEnds`,
+`P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas`). The `R.InitialRule` limit
+met by `SM.Initial` (a new StateMachine has no states) is solved without a
+special mode: a list declared `one or more` is undecided, not empty, in a new
+object. Optional values done (`is present`, `is absent`; `S.Multiplicity`,
+`S.Superclass`, `P.Column`): eleven checks. A limit seen on the way: the
+gate's `and` and `or` are strict, so `false and (an undecided value)` is
+undecided rather than false; short-circuit evaluation would let
+`R.InitialRule` decide more rules. Lists of another object done (`for each
+end of the ends of the association`), with rules on the model's root
+(`S.AssociationEnd`): twelve checks. Next: kinds of an abstract class
+(`S.TypeResolves`: `the type of the attribute is a class type whose target
+…`), uniqueness (`S.UniqueId`, `the ids are
+distinct`). Closures done (`… is reachable from … through …`, `SM.Reachable`
+from a rule, `lean/QedRules.lean` proved once): thirteen checks. Text tests
+done (`starts with a capital letter`, `has only letters and digits`;
+`S.Identifier` from eleven rules): fourteen checks, and the language has the
+closures and text operations step 28 aimed at. Still hand-written, with what
+each needs: `S.TypeResolves` (kinds of an abstract class), `S.UniqueId` (the
+ids of every element, distinct), `SM.Deterministic` (comparing two elements
+of one list), the target, language and requirement gates (text operations on
+spellings, lists of keys). Step 29 makes these rules shorter to write.
+
+**28c, hand-written checks replaced.** The structural checks of the Lean
+gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language
+and platform gates) move one by one to rules, each change checked by the
+gate fixtures and the gate benchmark (identical diagnostics).
+
+**28d, navigation through associations.** `the country of the customer of
+the order` in services: the Lean semantics over a population of objects, the
+repository read before the check in generated handlers. Only ends with at
+most one object; lists through associations with the collection operations.
+Fixed-size targets refuse associations, as today.

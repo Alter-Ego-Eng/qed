@@ -10,6 +10,17 @@ pub type Id = String;
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
 
+/// The enumerations and classes this package declares, in the order of the model.
+#[rustfmt::skip]
+pub const DECLARED: &[&str] = &[
+    "Results",
+    "Binding",
+    "StateBinding",
+    "EventBinding",
+    "FieldBinding",
+    "Assumption",
+];
+
 /// What an event function of the source returns: true when the event is
 /// taken and false otherwise, or nothing (`void` in C, no value in
 /// Python), when only the object shows what happened. An exception

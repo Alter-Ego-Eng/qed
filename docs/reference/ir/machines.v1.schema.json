@@ -1,0 +1,256 @@
+{
+  "$defs": {
+    "Assignment": {
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "expressions.v1.schema.json#/$defs/Expr"
+        }
+      },
+      "required": [
+        "target",
+        "value"
+      ],
+      "type": "object"
+    },
+    "Call": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "items": {
+            "$ref": "expressions.v1.schema.json#/$defs/Expr"
+          },
+          "type": "array"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "refuse": {
+          "description": "The call says `or refuse`: if the operation refuses, so does the\nevent.",
+          "type": "boolean"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "operation",
+        "args",
+        "refuse"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "$ref": "types.v1.schema.json#/$defs/Parameter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "params"
+      ],
+      "type": "object"
+    },
+    "ListOp": {
+      "enum": [
+        "Append",
+        "Clear"
+      ],
+      "type": "string"
+    },
+    "ListUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "$ref": "#/$defs/ListOp"
+        },
+        "target": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The element added, for `Append`."
+        }
+      },
+      "required": [
+        "target",
+        "op"
+      ],
+      "type": "object"
+    },
+    "State": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "final"
+      ],
+      "type": "object"
+    },
+    "StateMachine": {
+      "additionalProperties": false,
+      "description": "The behaviour of a class: states and the events that move between them.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "initial": {
+          "description": "The state a new object starts in.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "states": {
+          "items": {
+            "$ref": "#/$defs/State"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "initial",
+        "states",
+        "transitions"
+      ],
+      "type": "object"
+    },
+    "Transition": {
+      "additionalProperties": false,
+      "description": "A change of state on an event, optionally guarded, with effects.",
+      "properties": {
+        "after": {
+          "description": "A timed transition (`after 30 seconds, Alarmed becomes Idle`): the\nmilliseconds spent in the source state before it happens; its event\nis `time passes`. qed lowers it before the gate and the generators\nread the model: a `time in state` attribute and a `time passes with\nelapsed` event.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "afterwards": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A postcondition (`afterwards the delivered is at most 5000`): a\nboolean condition on the values after the event, which may read the\nvalues from before it (`the delivered before the event`). The gate\nproves it from the condition and the effects."
+        },
+        "calls": {
+          "description": "Attributes set to the result of an operation (`set the level to the\nresult of parse level with (the code) or refuse`); like assignments,\nthe arguments read the values from before the event.",
+          "items": {
+            "$ref": "#/$defs/Call"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "effect": {
+          "items": {
+            "$ref": "#/$defs/Assignment"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "guard": {
+          "anyOf": [
+            {
+              "$ref": "expressions.v1.schema.json#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A boolean condition; the transition happens only when it holds."
+        },
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "updates": {
+          "description": "Changes of list attributes (`add the amount to the doses`, `clear\nthe doses`); like assignments, they read the values from before the\nevent.",
+          "items": {
+            "$ref": "#/$defs/ListUpdate"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "target",
+        "event",
+        "effect",
+        "updates",
+        "calls"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/machines.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qed IR v1, package machines"
+}

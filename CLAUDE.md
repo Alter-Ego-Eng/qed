@@ -78,7 +78,7 @@ Heavy runs go to GitHub Actions (`.github/workflows/ci.yml`) or `aec`; run local
 - Research: own notes and references go in `docs/research/`, with links to open-access sources. **Never commit downloaded papers or third-party documents** (`downloads/` and `*.pdf` are git-ignored).
 - Paper: record design decisions, with date and reason, and experiment ideas in `docs/paper/notes.md`.
 - Benchmarks compare qed with other approaches (`docs/benchmarks/plan.md`); run them on GitHub Actions or `aec`, never locally at full size.
-- Keep `CHANGELOG.md` updated under `[Unreleased]`.
+- Record each change as a changelog fragment, `changes/unreleased/<added|changed|fixed|…>/DATE-slug.md` (one list item; `scripts/changelog.py --check`), never by editing `CHANGELOG.md`, so parallel branches do not conflict. Roadmap steps have their own files in `docs/roadmap/`.
 
 ---
 

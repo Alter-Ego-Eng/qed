@@ -29,7 +29,8 @@
 | `qed lift DIR --model MODEL --profile PROFILE [--out PATCH]` | [Lift edits](existing-code.md#edits-of-generated-code-lifted-back) of code generated into DIR (as `generated/embedded/pump`) back into a patch of MODEL, checked by regeneration and the gate; edits with no counterpart in the model are refused with their model element |
 | `qed context MODEL.tuml [--detail structure\|summary\|full]` | Print the model as an LLM should see it: `structure` drops descriptions, `summary` keeps the first sentence of each, `full` (the default) keeps them whole. Below `full`, library operations show only their contracts, not their bodies. The output is still a valid model |
 | `qed grammar model\|patch [--format ebnf\|gbnf\|lark] [--vocabulary MODEL.tuml]` | Print the grammar for grammar-constrained decoding. With a vocabulary, the targets of a patch must be the model's names |
-| `qed schema [--platform]` | Print the JSON Schema of the IR, or of the platform-specific model |
+| `qed schema [--platform\|--target\|--view]` | Print the JSON Schema of the IR in one file, or of the platform-specific model, target models or bounded views |
+| `qed schema --dir DIR [--check]` | Write every published schema into `DIR`, the IR in one file per package of the metamodel (`ir.v1.schema.json` and `ir/*.v1.schema.json`); `--check` fails if a committed copy differs |
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |
 | `qed ir check-fmt FILE…` | Fail if an IR JSON file is not canonical |
 | `qed ir compact FILE` | Print IR JSON compactly with sorted keys |
