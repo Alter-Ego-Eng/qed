@@ -43,6 +43,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 29 | A friendlier language: accept many spellings and keep what was written (splicing apply, meaning-based diffs, variants with hints, canonical form as an option, shortcuts); see [Accept many, keep what was written](#accept-many-keep-what-was-written-step-29) | done |
 | 30 | Operations as models: DevOps, SysOps and FinOps at every level of qed (language, validation, transformation, generation, reverse engineering, review), and qed running them: CI/CD, canary releases, monitoring, drift, security patching, under an action policy in the model; see [Operations as models](#operations-as-models-step-30) | planned |
 | 31 | Natural language, still deterministic: comparison of pairs (unique names, determinism), kind tests and relative clauses, coordination, elision and contractions, discourse markers, modality, passive effects, a closed list of metonymies; see [More natural language](#more-natural-language-step-31) | in progress |
+| 32 | Modularity: models that import models, a metamodel in packages, generated code and schemas per package, expression kinds as plug-ins, no file that every change touches; see [Modularity](#modularity-step-32) | in progress |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -55,6 +56,67 @@ levels of detail. Planned additions:
   (done: step 26);
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
+
+## Modularity (step 32)
+
+Asked by the maintainer on 2026-12-13: qed must scale with complexity and
+let several teams and agents work at once, with no large file that takes it
+all. Audit of 2026-12-13:
+
+Already modular: one crate per cartridge behind the `Cartridge` trait and an
+explicit registry; the self metamodel in ten models (`qed.tuml`,
+`psm.tuml`, `diagnostics.tuml`, …), each generating its own Rust module and
+Lean file; the Lean gate in one file per pass (`Qed/Gate/*.lean`); the
+harness in one module per command family; domain models one per file.
+
+Monoliths and hot spots:
+
+- `model/self/qed.tuml` (570 lines) holds the whole IR: structure,
+  expressions, state machines, operations, queries, requirements. Its
+  generated `ir.rs`, `IR.lean` and the published `ir.v1.schema.json` (1758
+  lines) are single files too.
+- `uses` between models is recorded but imports nothing: a model cannot
+  use the classes of another, so large domains end in one file.
+- An expression kind is spread over about twenty files (parser, resolver,
+  printer, grammar export, EBNF, OCL, simulator, procedures, every Lean
+  pass): step 31a's `Distinct` touched 25. Every feature touches the same
+  match statements, so parallel work conflicts.
+- Large Rust files: `tuml/syntax.rs` and `tuml/resolve.rs` (about 2500 lines
+  each), `translate/src/lib.rs`, `translate/src/python.rs`, the
+  `c-embedded` and `rust-no-std` cartridges (about 2000 each), `grammar.rs`,
+  `harness/src/main.rs`; in Lean, `Gate/Ranges.lean` (1300).
+- Shared documents every change edits: `CHANGELOG.md` and
+  `docs/roadmap.md`.
+- Housekeeping: a misplaced copy of `swe-ceiling-r1.json` under
+  `docs/benchmarks/results/docs/` (removed).
+
+Plan, each part with the same fixed point and byte-for-byte checks:
+
+- 32a. Models that import models: `uses Catalog` brings the classes and
+  enumerations of `Catalog` into scope, by qualified name when two models
+  name a type alike; the gate checks the import graph is acyclic and every
+  used model passes on its own. A project file lists the models.
+- 32b. The metamodel in packages: `qed.tuml` split into `structure`,
+  `expressions`, `machines`, `operations`, `queries` and `requirements`
+  (references between them are identifiers, so the imports form a DAG, as
+  Lean needs); the self cartridge writes one Rust module and one Lean file
+  per package, with `use`/`import` from `uses`.
+- 32c. Schemas in modules: one JSON Schema per package
+  (`docs/reference/ir/expressions.v1.schema.json`, …) joined by `$ref`
+  across files, and a root `ir.v1.schema.json` of a few lines; same for the
+  platform model.
+- 32d. Expression kinds as plug-ins: each kind declared once (syntax,
+  typing, printing, lowering) in its own module, with the shared match
+  statements generated from the metamodel or turned into traits, so a new
+  kind adds files instead of editing twenty; Lean passes get a default
+  case for kinds they do not read.
+- 32e. Split the large Rust and Lean files by concern (parser by
+  declaration kind, resolver by expression family, cartridges by artifact,
+  `Ranges.lean` by proof), with no file above about 1000 lines kept by a CI
+  check.
+- 32f. Changelog fragments (`changes/unreleased/*.md`, joined at release)
+  and roadmap steps in their own files, so parallel branches do not
+  conflict.
 
 ## More natural language (step 31)
 
