@@ -27,6 +27,10 @@ pub struct Input<'a> {
     /// Every cartridge the profile runs, in order, so that a deployment
     /// cartridge can find the service it deploys (for example `rust-axum`).
     pub cartridges: &'a [String],
+    /// The models this model uses (step 32a), when a cartridge generates
+    /// each model on its own (the self cartridge); empty when the model
+    /// was composed with them before generation.
+    pub used: &'a [Model],
 }
 
 impl Input<'_> {

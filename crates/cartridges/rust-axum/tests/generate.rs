@@ -28,6 +28,7 @@ fn generate(model_path: &str, profile: &str) -> Emitter {
     RustAxum
         .generate(
             &Input {
+                used: &[],
                 model: &model,
                 profile,
                 platform: Some(&platform),

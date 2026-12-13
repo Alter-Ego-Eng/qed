@@ -17,6 +17,7 @@ fn generate_with(text: &str, cartridges: &[&str]) -> Result<Emitter, CartridgeEr
     let mut out = Emitter::default();
     WasmComponent.generate(
         &Input {
+            used: &[],
             model: &model,
             profile: "wasm",
             platform: None,

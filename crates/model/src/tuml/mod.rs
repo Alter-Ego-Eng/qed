@@ -15,6 +15,7 @@ mod resolve;
 pub mod syntax;
 pub mod target;
 pub mod transformation;
+pub mod workspace;
 
 use std::fmt;
 
@@ -155,9 +156,15 @@ pub fn expected_at(text: &str, line: u32, column: u32, patch: bool) -> Vec<Expec
 
 /// Parse `.tuml` text into the canonical IR.
 pub fn parse(text: &str) -> Result<Model, Error> {
+    parse_with(text, &[])
+}
+
+/// Parse `.tuml` text with the models it uses in scope (step 32a; see
+/// [`workspace`]).
+pub fn parse_with(text: &str, used: &[Model]) -> Result<Model, Error> {
     let tokens = lexer::tokenize(text)?;
     let doc = syntax::parse(&tokens)?;
-    resolve::resolve(&doc)
+    resolve::resolve_all_with(&doc, used).map_err(|mut errors| errors.remove(0))
 }
 
 /// Apply a patch (`.tpatch` text) to a model (`.tuml` text) and resolve the
@@ -172,8 +179,14 @@ pub fn apply(model_text: &str, patch_text: &str) -> Result<Model, Error> {
 
 /// Parse `.tuml` text, and also return the position of every element.
 pub fn parse_located(text: &str) -> Result<(Model, SourceMap), Error> {
+    parse_located_with(text, &[])
+}
+
+/// [`parse_located`] with the models the text uses in scope.
+pub fn parse_located_with(text: &str, used: &[Model]) -> Result<(Model, SourceMap), Error> {
     let doc = syntax::parse(&lexer::tokenize(text)?)?;
-    Ok((resolve::resolve(&doc)?, locate::positions(&doc)))
+    let model = resolve::resolve_all_with(&doc, used).map_err(|mut e| e.remove(0))?;
+    Ok((model, locate::positions(&doc)))
 }
 
 /// Apply a patch, and also return the position of every element of the
@@ -191,10 +204,15 @@ pub fn apply_located(model_text: &str, patch_text: &str) -> Result<(Model, Sourc
 /// that parse (a name that a declaration with a syntax error may declare is
 /// not reported: that error is the root cause).
 pub fn parse_all(text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
+    parse_all_with(text, &[])
+}
+
+/// [`parse_all`] with the models the text uses in scope.
+pub fn parse_all_with(text: &str, used: &[Model]) -> Result<(Model, SourceMap), Vec<Error>> {
     let tokens = lexer::tokenize(text).map_err(|e| vec![e])?;
     match syntax::parse_recovering(&tokens) {
         (Some(doc), errors) if errors.is_empty() => {
-            let model = resolve::resolve_all(&doc)?;
+            let model = resolve::resolve_all_with(&doc, used)?;
             Ok((model, locate::positions(&doc)))
         }
         (Some(doc), errors) => Err(with_names(errors, &doc, text, None)),

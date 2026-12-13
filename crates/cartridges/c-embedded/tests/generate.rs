@@ -18,6 +18,7 @@ fn generate_text(text: &str) -> Result<Emitter, CartridgeError> {
     let mut out = Emitter::default();
     CEmbedded.generate(
         &Input {
+            used: &[],
             model: &model,
             profile: "embedded",
             platform: None,

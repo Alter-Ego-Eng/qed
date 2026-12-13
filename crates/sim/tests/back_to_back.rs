@@ -40,6 +40,7 @@ fn check(name: &str) {
     qed_cartridge_api::Cartridge::generate(
         &qed_cartridge_c_embedded::CEmbedded,
         &Input {
+            used: &[],
             model: &model,
             profile: "embedded",
             platform: None,

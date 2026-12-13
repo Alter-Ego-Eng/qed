@@ -1,0 +1,302 @@
+//! Models that use models (step 32a): `Model Orders, version 1, uses
+//! Catalog.` finds the model named `Catalog` among the `.tuml` files of the
+//! same directory, and brings its enumerations and classes into scope (with
+//! those of the models it uses in turn). A used model that is not found
+//! brings nothing: a type of it is then an unknown type.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::ir::Model;
+
+/// The name a `.tuml` text declares (`Model NAME, …`), read from its first
+/// line that is not empty.
+pub fn declared_name(text: &str) -> Option<String> {
+    let line = text.lines().find(|l| !l.trim().is_empty())?;
+    let rest = line.trim().strip_prefix("Model ")?;
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect();
+    (!name.is_empty()).then_some(name)
+}
+
+/// The models of a directory: each name with the first file (in sorted
+/// order) that declares it, and the names declared by two files, with the
+/// error to give when a model uses one of them.
+pub struct Directory {
+    pub models: BTreeMap<String, PathBuf>,
+    pub ambiguous: BTreeMap<String, String>,
+}
+
+/// The models of a directory, by name.
+pub fn models_in(dir: &Path) -> Directory {
+    let mut out: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut twice: BTreeMap<String, String> = BTreeMap::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Directory {
+            models: out,
+            ambiguous: twice,
+        };
+    };
+    let mut paths: Vec<PathBuf> = entries
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "tuml"))
+        .collect();
+    paths.sort();
+    for p in paths {
+        let Ok(text) = std::fs::read_to_string(&p) else {
+            continue;
+        };
+        if let Some(name) = declared_name(&text) {
+            if let Some(other) = out.get(&name) {
+                twice.insert(
+                    name.clone(),
+                    format!(
+                        "{} and {} both declare the model {name}",
+                        other.display(),
+                        p.display()
+                    ),
+                );
+            } else {
+                out.insert(name, p);
+            }
+        }
+    }
+    Directory {
+        models: out,
+        ambiguous: twice,
+    }
+}
+
+/// The models a model file uses, directly or through others, in the order
+/// they depend on each other (a used model before its users).
+///
+/// Models may use each other in a cycle (the assembly gate warns,
+/// `A.Cycle`): a metamodel split in packages refers back by reference
+/// (an `Expr` names its `Attribute` by id). The models of a cycle are read
+/// together, in passes: their type names first, then the attributes of
+/// their classes, then everything, twice, so that rules and derived values
+/// of one see those of the others. The result does not depend on the order
+/// of files.
+pub fn used_models(file: &Path) -> Result<Vec<Model>, String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if uses_of(&text).is_empty() {
+        return Ok(Vec::new());
+    }
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let directory = models_in(dir);
+    let known = directory.models;
+    let me = declared_name(&text).unwrap_or_default();
+    // The models reachable from this one, with their texts and uses.
+    let mut texts: BTreeMap<String, String> = BTreeMap::new();
+    let mut edges: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    texts.insert(me.clone(), text);
+    let mut todo = vec![me.clone()];
+    while let Some(n) = todo.pop() {
+        let uses: Vec<String> = uses_of(&texts[&n])
+            .into_iter()
+            .filter(|u| known.contains_key(u) || texts.contains_key(u))
+            .collect();
+        for u in &uses {
+            if let Some(why) = directory.ambiguous.get(u) {
+                return Err(why.clone());
+            }
+            if !texts.contains_key(u) {
+                let f = &known[u];
+                texts.insert(
+                    u.clone(),
+                    std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?,
+                );
+                todo.push(u.clone());
+            }
+        }
+        edges.insert(n, uses);
+    }
+    let mut done: BTreeMap<String, Model> = BTreeMap::new();
+    let mut order: Vec<String> = Vec::new();
+    for group in components(&edges) {
+        // Every model the group reaches outside itself, already read.
+        let outside: Vec<Model> = order.iter().map(|n| done[n].clone()).collect();
+        if group.len() == 1 && !edges[&group[0]].contains(&group[0]) {
+            let n = &group[0];
+            if *n != me {
+                let m = super::parse_with(&texts[n], &outside).map_err(|e| at(&known, n, e))?;
+                done.insert(n.clone(), m);
+                order.push(n.clone());
+            }
+            continue;
+        }
+        let docs: BTreeMap<&String, super::syntax::Document> = group
+            .iter()
+            .map(|n| {
+                let tokens = super::lexer::tokenize(&texts[n]).map_err(|e| at(&known, n, e))?;
+                Ok((
+                    n,
+                    super::syntax::parse(&tokens).map_err(|e| at(&known, n, e))?,
+                ))
+            })
+            .collect::<Result<_, String>>()?;
+        let pass = |keep: fn(&super::syntax::Decl) -> Option<super::syntax::Decl>,
+                    others: &BTreeMap<String, Model>|
+         -> Result<BTreeMap<String, Model>, String> {
+            let mut out = BTreeMap::new();
+            for n in &group {
+                let mut doc = docs[n].clone();
+                doc.decls = doc.decls.iter().filter_map(keep).collect();
+                let mut used = outside.clone();
+                used.extend(
+                    group
+                        .iter()
+                        .filter(|o| *o != n)
+                        .filter_map(|o| others.get(o).cloned()),
+                );
+                let m = super::resolve::resolve_all_with(&doc, &used)
+                    .map_err(|mut e| at(&known, n, e.remove(0)))?;
+                out.insert(n.clone(), m);
+            }
+            Ok(out)
+        };
+        use super::syntax::Decl;
+        let names = pass(
+            |d| match d {
+                Decl::Enum { .. } => Some(d.clone()),
+                Decl::Class {
+                    name,
+                    is_abstract,
+                    superclass,
+                    description,
+                    ..
+                } => Some(Decl::Class {
+                    name: name.clone(),
+                    is_abstract: *is_abstract,
+                    superclass: superclass.clone(),
+                    attrs: Vec::new(),
+                    description: description.clone(),
+                }),
+                _ => None,
+            },
+            &BTreeMap::new(),
+        )?;
+        let shapes = pass(
+            |d| matches!(d, Decl::Enum { .. } | Decl::Class { .. }).then(|| d.clone()),
+            &names,
+        )?;
+        let first = pass(|d| Some(d.clone()), &shapes)?;
+        let full = pass(|d| Some(d.clone()), &first)?;
+        for n in group {
+            if n != me {
+                done.insert(n.clone(), full[&n].clone());
+                order.push(n);
+            }
+        }
+    }
+    Ok(order.into_iter().map(|n| done[&n].clone()).collect())
+}
+
+fn at(known: &BTreeMap<String, PathBuf>, name: &str, e: impl std::fmt::Display) -> String {
+    match known.get(name) {
+        Some(f) => format!("{}: {e}", f.display()),
+        None => format!("{name}: {e}"),
+    }
+}
+
+/// The strongly connected components of the uses graph, each sorted by
+/// name, a component after those it uses (Tarjan's algorithm, from the
+/// names in sorted order: deterministic).
+fn components(edges: &BTreeMap<String, Vec<String>>) -> Vec<Vec<String>> {
+    struct T<'a> {
+        edges: &'a BTreeMap<String, Vec<String>>,
+        index: BTreeMap<&'a str, usize>,
+        low: BTreeMap<&'a str, usize>,
+        stack: Vec<&'a str>,
+        on: std::collections::BTreeSet<&'a str>,
+        out: Vec<Vec<String>>,
+    }
+    impl<'a> T<'a> {
+        fn visit(&mut self, v: &'a str) {
+            let i = self.index.len();
+            self.index.insert(v, i);
+            self.low.insert(v, i);
+            self.stack.push(v);
+            self.on.insert(v);
+            let mut next: Vec<&'a str> = self.edges[v].iter().map(String::as_str).collect();
+            next.sort_unstable();
+            for w in next {
+                if !self.index.contains_key(w) {
+                    self.visit(w);
+                    let l = self.low[v].min(self.low[w]);
+                    self.low.insert(v, l);
+                } else if self.on.contains(w) {
+                    let l = self.low[v].min(self.index[w]);
+                    self.low.insert(v, l);
+                }
+            }
+            if self.low[v] == self.index[v] {
+                let mut group = Vec::new();
+                loop {
+                    let w = self.stack.pop().expect("on the stack");
+                    self.on.remove(w);
+                    group.push(w.to_string());
+                    if w == v {
+                        break;
+                    }
+                }
+                group.sort();
+                self.out.push(group);
+            }
+        }
+    }
+    let mut t = T {
+        edges,
+        index: BTreeMap::new(),
+        low: BTreeMap::new(),
+        stack: Vec::new(),
+        on: std::collections::BTreeSet::new(),
+        out: Vec::new(),
+    };
+    for v in edges.keys() {
+        if !t.index.contains_key(v.as_str()) {
+            t.visit(v);
+        }
+    }
+    t.out
+}
+
+/// The names after `uses` in a model's first sentence.
+pub fn uses_of(text: &str) -> Vec<String> {
+    let Ok(tokens) = super::lexer::tokenize(text) else {
+        return Vec::new();
+    };
+    match super::syntax::parse_recovering(&tokens) {
+        (Some(doc), _) => doc.uses.iter().map(|u| u.text.clone()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Parse a model file with the models it uses in scope.
+pub fn parse_file(file: &Path) -> Result<Model, String> {
+    let used = used_models(file)?;
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    super::parse_with(&text, &used).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The model with the classes and enumerations of the models it uses, as
+/// the gate reads it: references into a used model resolve (each used model
+/// passes the gate on its own).
+pub fn compose(model: &Model, used: &[Model]) -> Model {
+    fn join<T: Clone>(used: &[Model], own: &mut Vec<T>, part: fn(&Model) -> &Vec<T>) {
+        let mut all: Vec<T> = used.iter().flat_map(|m| part(m).clone()).collect();
+        all.append(own);
+        *own = all;
+    }
+    let mut out = model.clone();
+    join(used, &mut out.enums, |m| &m.enums);
+    join(used, &mut out.classes, |m| &m.classes);
+    join(used, &mut out.associations, |m| &m.associations);
+    join(used, &mut out.operations, |m| &m.operations);
+    join(used, &mut out.queries, |m| &m.queries);
+    join(used, &mut out.requirements, |m| &m.requirements);
+    join(used, &mut out.declared, |m| &m.declared);
+    out
+}

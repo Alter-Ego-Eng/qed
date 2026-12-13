@@ -13,6 +13,7 @@ fn generated_self_is_a_fixed_point() {
     SelfCartridge
         .generate(
             &Input {
+                used: &[],
                 model: &model,
                 profile: "self",
                 platform: None,

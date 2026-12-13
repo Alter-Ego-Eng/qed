@@ -350,9 +350,14 @@ fn parse(file: &str) -> Result<()> {
         print!("{}", canonical::to_string(&t)?);
         return Ok(());
     }
-    let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+    let model = tuml::parse_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?;
     print!("{}", canonical::to_string(&model)?);
     Ok(())
+}
+
+/// The models a model file uses, with what they use (step 32a).
+fn used_of(file: &str) -> Result<Vec<Model>> {
+    Ok(tuml::workspace::used_models(std::path::Path::new(file))?)
 }
 
 /// `qed fmt`: the canonical layout, keeping accepted phrases as written;
@@ -369,7 +374,8 @@ fn fmt(files: &[&str], check: bool, canonical: bool) -> Result<()> {
             )
         } else {
             if canonical {
-                let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+                let model =
+                    tuml::parse_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?;
                 tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
             } else {
                 tuml::format(&text).map_err(|e| format!("{file}: {e}"))?
@@ -428,10 +434,12 @@ fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) 
             return Err(format!("profile `{profile}` generates from its own models").into());
         }
         for model_path in &p.models {
-            let model = tuml::parse(&std::fs::read_to_string(model_path)?)
+            // Each model on its own, with the models it uses (step 32a).
+            let used = used_of(model_path)?;
+            let model = tuml::parse_with(&std::fs::read_to_string(model_path)?, &used)
                 .map_err(|e| format!("{model_path}: {e}"))?;
             for id in &p.cartridges {
-                let files = run_cartridge(id, &model, profile, None, &p.cartridges)?;
+                let files = run_cartridge(id, &model, &used, profile, None, &p.cartridges)?;
                 sync_files(&files, std::path::Path::new(output), check, &mut stale)?;
             }
         }
@@ -452,7 +460,7 @@ fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) 
                 .join(qed_cartridge_api::rust::snake(&model.name)),
         };
         for id in &p.cartridges {
-            let files = run_cartridge(id, &model, profile, None, &p.cartridges)?;
+            let files = run_cartridge(id, &model, &[], profile, None, &p.cartridges)?;
             sync_files(&files, &base.join(id), check, &mut stale)?;
         }
     } else {
@@ -469,7 +477,7 @@ fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) 
                 .join(&platform.name),
         };
         for id in &p.cartridges {
-            let files = run_cartridge(id, &model, profile, Some(&platform), &p.cartridges)?;
+            let files = run_cartridge(id, &model, &[], profile, Some(&platform), &p.cartridges)?;
             sync_files(&files, &base.join(id), check, &mut stale)?;
         }
     }
@@ -487,6 +495,7 @@ fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) 
 fn run_cartridge(
     id: &str,
     model: &Model,
+    used: &[Model],
     profile: &str,
     platform: Option<&qed_model::psm::Platform>,
     cartridges: &[String],
@@ -497,6 +506,7 @@ fn run_cartridge(
     cartridge
         .generate(
             &qed_cartridge_api::Input {
+                used,
                 model,
                 profile,
                 platform,
@@ -566,7 +576,7 @@ fn gate_command() -> std::path::PathBuf {
 fn load_model(file: &str) -> Result<Model> {
     let text = std::fs::read_to_string(file)?;
     if file.ends_with(".tuml") {
-        Ok(tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?)
+        Ok(tuml::parse_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?)
     } else {
         Ok(canonical::from_str(&text)?)
     }
@@ -597,7 +607,8 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
         }
         // Every problem at once: all syntax errors (the parser resumes at the
         // next declaration), or else every name that does not resolve.
-        let (model, map) = match tuml::parse_all(&text) {
+        let used = used_of(file)?;
+        let (model, map) = match tuml::parse_all_with(&text, &used) {
             Ok(m) => m,
             Err(problems) => {
                 let r = report::Reading {
@@ -614,7 +625,8 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
             patch: None,
             map: Some(&map),
         };
-        let mut diagnostics = run_gate(&model)?;
+        // The gate reads the model with the types it uses (step 32a).
+        let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
         for p in profiles {
             diagnostics.extend(profile_diagnostics(&model, p)?);
         }
@@ -665,7 +677,8 @@ fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
         if tuml::target::is_target(&text) || tuml::transformation::is_transformation(&text) {
             continue;
         }
-        let (model, map) = match tuml::parse_all(&text) {
+        let used = used_of(&path)?;
+        let (model, map) = match tuml::parse_all_with(&text, &used) {
             Ok(m) => m,
             Err(problems) => {
                 let r = report::Reading {
@@ -683,7 +696,7 @@ fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
             patch: None,
             map: Some(&map),
         };
-        let mut found = run_gate(&model)?;
+        let mut found = run_gate(&tuml::workspace::compose(&model, &used))?;
         for p in profiles {
             found.extend(profile_diagnostics(&model, p)?);
         }
@@ -766,6 +779,7 @@ fn profile_diagnostics(model: &Model, name: &str) -> Result<Vec<Diagnostic>> {
             let mut emitter = qed_cartridge_api::Emitter::default();
             cartridge.generate(
                 &qed_cartridge_api::Input {
+                    used: &[],
                     model,
                     profile: name,
                     platform: platform.as_ref(),
@@ -858,8 +872,11 @@ fn lower(file: &str, profile: &str, format: &str) -> Result<()> {
 fn gate_checked(file: &str) -> Result<Model> {
     let text = std::fs::read_to_string(file)?;
     let (model, map) = if file.ends_with(".tuml") {
-        let (m, map) = tuml::parse_located(&text).map_err(|e| format!("{file}: {e}"))?;
-        (m, Some(map))
+        // A domain model is generated with the types it uses (step 32a).
+        let used = used_of(file)?;
+        let (m, map) =
+            tuml::parse_located_with(&text, &used).map_err(|e| format!("{file}: {e}"))?;
+        (tuml::workspace::compose(&m, &used), Some(map))
     } else {
         (canonical::from_str(&text)?, None)
     };

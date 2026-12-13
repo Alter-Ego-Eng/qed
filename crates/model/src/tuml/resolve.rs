@@ -59,8 +59,16 @@ pub fn resolve(doc: &Document) -> Result<Model, Error> {
 /// the rest resolved; a reference to a skipped element is not reported again
 /// (its problem is the root cause).
 pub fn resolve_all(doc: &Document) -> Result<Model, Vec<Error>> {
+    resolve_all_with(doc, &[])
+}
+
+/// Like [`resolve_all`], with the models this one uses (and the models they
+/// use, in any order): their enumerations and classes are in scope, as if
+/// declared before this model's own, and are not part of the result
+/// (step 32a).
+pub fn resolve_all_with(doc: &Document, used: &[Model]) -> Result<Model, Vec<Error>> {
     let mut r = Resolver::default();
-    let model = r.run(doc);
+    let model = r.run(doc, used);
     let quiet = r.quiet.into_inner();
     let mut errors: Vec<Error> = r
         .errors
@@ -77,9 +85,50 @@ pub fn resolve_all(doc: &Document) -> Result<Model, Vec<Error>> {
 }
 
 impl Resolver {
-    fn run(&mut self, doc: &Document) -> Model {
+    fn run(&mut self, doc: &Document, used: &[Model]) -> Model {
         let r = self;
-        r.declare_types(doc);
+        // Types of used models first: same indexes as in `model.classes`
+        // below, stripped at the end.
+        let mut imported_enums = Vec::new();
+        let mut imported_classes = Vec::new();
+        for m in used {
+            for e in &m.enums {
+                if r.names.insert(e.name.clone()) {
+                    r.origin.insert(e.name.clone(), m.name.clone());
+                    r.enums.insert(
+                        e.name.clone(),
+                        e.literals.iter().map(|l| l.name.clone()).collect(),
+                    );
+                    imported_enums.push(e.clone());
+                } else {
+                    r.note(Error::at(
+                        doc.name.pos,
+                        format!(
+                            "{} is declared by both {} and {}: a model cannot use both",
+                            e.name, r.origin[&e.name], m.name
+                        ),
+                    ));
+                }
+            }
+            for c in &m.classes {
+                if r.names.insert(c.name.clone()) {
+                    r.origin.insert(c.name.clone(), m.name.clone());
+                    r.classes.insert(c.name.clone(), imported_classes.len());
+                    r.supers.insert(c.name.clone(), c.superclass.clone());
+                    imported_classes.push(c.clone());
+                } else {
+                    r.note(Error::at(
+                        doc.name.pos,
+                        format!(
+                            "{} is declared by both {} and {}: a model cannot use both",
+                            c.name, r.origin[&c.name], m.name
+                        ),
+                    ));
+                }
+            }
+        }
+        let (n_enums, n_classes) = (imported_enums.len(), imported_classes.len());
+        r.declare_types(doc, n_classes);
         for decl in &doc.decls {
             if let Decl::Derived { name, context, .. } = decl {
                 r.derived
@@ -91,8 +140,8 @@ impl Resolver {
             name: doc.name.text.clone(),
             version: doc.version,
             description: doc.description.clone(),
-            enums: Vec::new(),
-            classes: Vec::new(),
+            enums: imported_enums,
+            classes: imported_classes,
             associations: Vec::new(),
             operations: Vec::new(),
             queries: Vec::new(),
@@ -270,7 +319,7 @@ impl Resolver {
             else {
                 continue;
             };
-            let Some(idx) = r.ok(r.class_index(context)) else {
+            let Some(idx) = r.ok(r.own_class_index(context)) else {
                 continue;
             };
             let n = camel(&name.words);
@@ -329,7 +378,7 @@ impl Resolver {
                     condition,
                     description,
                 } => {
-                    let Some(idx) = r.ok(r.class_index(context)) else {
+                    let Some(idx) = r.ok(r.own_class_index(context)) else {
                         continue;
                     };
                     let words: Vec<String> = name.split(' ').map(str::to_string).collect();
@@ -366,7 +415,7 @@ impl Resolver {
                     transitions,
                     description,
                 } => {
-                    let Some(idx) = r.ok(r.class_index(context)) else {
+                    let Some(idx) = r.ok(r.own_class_index(context)) else {
                         continue;
                     };
                     if model.classes[idx].statemachine.is_some() {
@@ -463,6 +512,8 @@ impl Resolver {
                 }
             }
         }
+        model.enums.drain(..n_enums);
+        model.classes.drain(..n_classes);
         model
     }
 }
@@ -488,6 +539,8 @@ struct Resolver {
     /// Every derived value written, `Class.name`, to explain a use before
     /// its declaration and an attempt to set one.
     derived: BTreeSet<String>,
+    /// Type name -> the used model that declares it (step 32a).
+    origin: BTreeMap<String, String>,
 }
 
 struct Scope<'m> {
@@ -661,13 +714,18 @@ impl Resolver {
     fn declare_unique(&mut self, name: &str, pos: Pos) -> Result<(), Error> {
         if self.names.insert(name.to_string()) {
             Ok(())
+        } else if let Some(m) = self.origin.get(name) {
+            Err(Error::at(
+                pos,
+                format!("{name} is already declared by {m}, which this model uses"),
+            ))
         } else {
             Err(Error::at(pos, format!("{name} is already declared")))
         }
     }
 
-    fn declare_types(&mut self, doc: &Document) {
-        let mut class_count = 0;
+    fn declare_types(&mut self, doc: &Document, imported: usize) {
+        let mut class_count = imported;
         for decl in &doc.decls {
             match decl {
                 Decl::Enum { name, literals, .. } => {
@@ -728,6 +786,21 @@ impl Resolver {
             length: p.length,
             capacity: p.capacity,
         })
+    }
+
+    /// A class of this model, to give rules, derived values or a state
+    /// machine: a used model's classes are complete where they are declared.
+    fn own_class_index(&self, id: &Ident) -> Result<usize, Error> {
+        if let Some(m) = self.origin.get(&id.text) {
+            return Err(Error::at(
+                id.pos,
+                format!(
+                    "{} is declared by {m}: write its rules, derived values and state machine there",
+                    id.text
+                ),
+            ));
+        }
+        self.class_index(id)
     }
 
     fn class_index(&self, id: &Ident) -> Result<usize, Error> {

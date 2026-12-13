@@ -1114,6 +1114,54 @@ A Basket has:
 `qed lift DIR --tuml OUT` writes such models for a whole Python codebase, one
 per module ([Existing code](existing-code.md)).
 
+## Models that use models
+
+A large system is several models, one per file, each owned by a team.
+`uses` brings the enumerations and classes of other models into scope:
+
+```tuml
+Model Catalog, version 1.
+
+A Size is one of: Small, Large.
+
+A Product has:
+  - price: integer from 1 to 1000
+  - size: Size
+```
+
+```text
+Model Orders, version 1, uses Catalog.
+
+An Order has:
+  - lines: list of Product
+  - wanted: Size
+
+Rule "priced" for an Order:
+  for each product of the lines, the price of the product is at least 1.
+```
+
+- **Where used models are found.** Among the `.tuml` files of the same
+  directory, by the name after `Model`; two files declaring one name are an
+  error. A used model that is not found brings nothing (models lifted from
+  code name modules that may not be modelled yet), so a type of it is an
+  unknown type.
+- **What is in scope.** The types of the used models, and of the models
+  they use. A name declared twice is an error that names both models.
+- **What stays where it is declared.** Rules, derived values and the state
+  machine of a class are written in the model that declares the class
+  (`Product is declared by Catalog: write its rules … there`).
+- **Cycles.** Models may use each other (a metamodel split in packages
+  names an `Attribute` by reference from its expressions). They are read
+  together, in passes: type names, then attributes, then everything. The
+  assembly gate warns (`A.Cycle`); generated code imports only what a model
+  holds by value, so that a reference back needs no import.
+- **Checking and generating.** `qed check FILE` and `qed gen PROFILE --model
+  FILE` read the model with the types it uses; `qed check DIR` checks every
+  model of a directory, then the assembly. For qed's own metamodels, the
+  self cartridge writes one module per model, and a model re-exports the
+  packages it holds by value, so `qed_model::ir::Expr` and `open Qed.IR` name
+  a type wherever it is declared.
+
 ## Errors and completion
 
 The parser never backtracks, so at every point it knows exactly which words,
@@ -1130,5 +1178,4 @@ These come from the research ([design report](../research/llm-model-driven-gener
 - inline constraints on attributes beyond integer ranges (`- total: decimal, at least 0`)
 - grouped transitions (`Draft or Placed becomes Cancelled`)
 - navigation and quantifiers (`the name of the customer`, `every order …`)
-- packages and imports across files
-- library operations shared by several models: with packages and imports
+- library operations shared by several models: with models that use models

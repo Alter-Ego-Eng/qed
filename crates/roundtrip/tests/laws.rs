@@ -31,6 +31,7 @@ fn generator(p: &qed_mda::Profile) -> impl Fn(&Model) -> Result<Files, String> +
             let mut out = Emitter::default();
             c.generate(
                 &Input {
+                    used: &[],
                     model,
                     profile: &p.name,
                     platform: platform.as_ref(),

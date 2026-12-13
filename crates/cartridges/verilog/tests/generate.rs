@@ -16,6 +16,7 @@ fn generate_text(text: &str) -> Result<Emitter, CartridgeError> {
     let mut out = Emitter::default();
     Verilog.generate(
         &Input {
+            used: &[],
             model: &model,
             profile: "hardware",
             platform: None,
