@@ -513,6 +513,23 @@ impl<'a> Scope<'a> {
                     "{k}{{…}}: collection literals are outside qed's conditions"
                 ));
             }
+            // A library operation that never refuses is a value (step 35d).
+            X::Apply(p, args)
+                if p.len() == 1
+                    && self
+                        .model
+                        .operations
+                        .iter()
+                        .any(|o| o.id == p[0] && !o.refuses && !o.cases.is_empty()) =>
+            {
+                Expr::Invoke {
+                    operation: p[0].clone(),
+                    args: args
+                        .iter()
+                        .map(|a| self.expr(a))
+                        .collect::<Result<_, _>>()?,
+                }
+            }
             X::Apply(p, _) => {
                 return self.refuse(format!(
                     "{}(…): operations are called by transitions' effects in qed, never in conditions",

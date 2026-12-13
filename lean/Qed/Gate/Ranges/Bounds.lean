@@ -244,7 +244,9 @@ def assumeNot (B : Bounds) : Expr → Bounds
 theorem assume_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
     eval ρ g = some (.bool true) → Fits (assume B g) ρ := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro B hB hg
     cases op with
@@ -262,7 +264,9 @@ theorem assume_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
 theorem assumeNot_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
     eval ρ g = some (.bool false) → Fits (assumeNot B g) ρ := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro B hB hg
     cases op with
@@ -395,7 +399,9 @@ theorem known_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {base : 
 theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     ∀ (e : Expr) (i : Iv) (v : Int), bound B e = some i → eval ρ e = some (.int v) → i.has v := by
   intro e
-  induction e generalizing B with
+  induction e using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) generalizing B with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | IntLit k =>
     intro i v hb he
     simp only [bound, Option.some.injEq] at hb
@@ -404,6 +410,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     exact ⟨Int.le_refl _, Int.le_refl _⟩
   | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
   | DerivedRef _ => intro i v hb he; simp [eval] at he
+  | Invoke _ _ _ => intro i v hb he; simp [eval] at he
   | Member _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
@@ -465,7 +472,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
       | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
-      | TextTest _ _ | Distinct _ _ _ _ _ =>
+      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
@@ -620,7 +627,9 @@ theorem fact_sound {B : Bounds} {ρ : Env} {op : BinaryOp} {l r : Expr} (hB : Fi
 theorem refine_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
     eval ρ g = some (.bool true) → Fits (refine B g) ρ := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro B hB hg
     cases op with
@@ -650,7 +659,9 @@ def refineFalse (B : Bounds) : Expr → Bounds
 theorem refineFalse_sound {ρ : Env} : ∀ (g : Expr) (B : Bounds), Fits B ρ →
     eval ρ g = some (.bool false) → Fits (refineFalse B g) ρ := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro B hB hg
     cases op with

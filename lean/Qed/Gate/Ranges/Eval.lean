@@ -168,6 +168,8 @@ def eval : Env → Expr → Option Val
   | _, .EnumLit l => some (.enum l)
   | _, .DecimalLit _ => none
   | _, .DerivedRef _ => none
+  -- Expanded into the operation's cases before the gate.
+  | _, .Invoke _ _ => none
   -- The gate's semantics speaks of one object: another one's values are
   -- unknown to it (navigation, step 28a, is typed, not evaluated).
   | _, .Member _ _ => none

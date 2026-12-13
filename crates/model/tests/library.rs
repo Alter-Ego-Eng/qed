@@ -77,3 +77,61 @@ fn patches_replace_a_body() {
     assert_eq!(classify.cases.len(), 2);
     assert!(classify.description.is_none());
 }
+
+const CALLS: &str = include_str!("../../../model/fixtures/gate/library-calls.tuml");
+
+/// Calls in values (step 35d): kept in the IR as written, printed back, and
+/// expanded into the operation's cases by the model lowering.
+#[test]
+fn calls_resolve_print_back_and_expand() {
+    let model = tuml::parse(CALLS).unwrap();
+    let rule = &model.classes[0].invariants[0].expr;
+    let Expr::Binary { rhs, .. } = rule else {
+        panic!("a comparison: {rule:?}")
+    };
+    assert!(
+        matches!(rhs.as_ref(), Expr::Invoke { operation, args } if operation == "safeMargin" && args.len() == 1),
+        "{rhs:?}"
+    );
+    assert_eq!(tuml::print(&model).unwrap(), CALLS);
+    let lowered = qed_model::lowering::lower(&model);
+    let json = serde_json::to_string(&lowered).unwrap();
+    assert!(!json.contains("Invoke"), "every call is expanded");
+    // The argument is put for the parameter: the rule reads the raw, the
+    // guard the event's value.
+    let rule = serde_json::to_string(&lowered.classes[0].invariants[0].expr).unwrap();
+    assert!(rule.contains("\"AttrRef\""), "{rule}");
+    assert!(!rule.contains("\"ParamRef\""), "{rule}");
+}
+
+#[test]
+fn calls_are_refused_where_they_could_not_end_or_refuse() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let head = "Model M, version 1.\n\n";
+    // Itself, or one written after: calls end.
+    let own = format!(
+        "{head}Operation f with x (integer from 0 to 9) gives integer from 0 to 9:\n  - the result of f with (the x) otherwise\n"
+    );
+    assert!(
+        err(&own).contains("there is no operation \"f\" written before this value"),
+        "{}",
+        err(&own)
+    );
+    // A bridge, or an operation that may refuse, is not a value.
+    let bridge = format!(
+        "{head}Operation g with x (integer from 0 to 9) gives integer from 0 to 9.\n\nOperation f with x (integer from 0 to 9) gives integer from 0 to 9:\n  - the result of g with (the x) otherwise\n"
+    );
+    assert!(
+        err(&bridge).contains("is a bridge to a library"),
+        "{}",
+        err(&bridge)
+    );
+    let arity = format!(
+        "{head}Operation g with x (integer from 0 to 9) gives integer from 0 to 9:\n  - the x otherwise\n\nOperation f with x (integer from 0 to 9) gives integer from 0 to 9:\n  - the result of g otherwise\n"
+    );
+    assert!(
+        err(&arity).contains("takes 1 values, given 0"),
+        "{}",
+        err(&arity)
+    );
+}

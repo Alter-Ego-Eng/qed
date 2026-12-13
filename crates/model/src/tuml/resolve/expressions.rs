@@ -361,6 +361,57 @@ impl Resolver {
                     body: Box::new(body),
                 }
             }
+            S::Invoke(name, args) => {
+                let id = self.name(name)?;
+                // Operations are read in order, so only those written before
+                // this one are in the model yet: calls end.
+                let Some(op) = scope.model.operations.iter().find(|o| o.id == id) else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "there is no operation \"{}\" written before this value (an operation calls only those written before it)",
+                            name.words.join(" ")
+                        ),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        scope.model.operations.iter().map(|o| words(&o.name)),
+                    ));
+                };
+                if op.cases.is_empty() || op.refuses {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"{}\" {}: only an operation written in the model that always gives a result is a value; set an attribute to the result of this one in a transition instead",
+                            name.words.join(" "),
+                            if op.cases.is_empty() {
+                                "is a bridge to a library"
+                            } else {
+                                "may refuse"
+                            }
+                        ),
+                    ));
+                }
+                if args.len() != op.params.len() {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"{}\" takes {} values, given {}",
+                            name.words.join(" "),
+                            op.params.len(),
+                            args.len()
+                        ),
+                    ));
+                }
+                let mut values = Vec::new();
+                for a in args {
+                    values.push(self.expr(scope, a)?);
+                }
+                Expr::Invoke {
+                    operation: op.id.clone(),
+                    args: values,
+                }
+            }
             S::Choice(c, a, b) => {
                 // In the order they are written: the chosen value, its
                 // condition, the other value.

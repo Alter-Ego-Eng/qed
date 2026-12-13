@@ -1,0 +1,25 @@
+Model Sensor, version 1.
+> Library operations called in values (step 35d): an operation calling one
+> written before it, a rule and a guard calling it.
+
+Operation fault margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+> How far a reading is from the nearer fault limit.
+  - 0 if the raw is less than 50 or the raw is greater than 4000
+  - the raw minus 50 if the raw is less than 2050
+  - 4000 minus the raw otherwise
+
+Operation safe margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+> The fault margin of a reading that is not near zero.
+  - the result of fault margin with (the raw) if the raw is at least 100
+  - 0 otherwise
+
+A Probe has:
+  - raw: integer from 0 to 4095, initially 100
+  - margin: integer from 0 to 2000, initially 50
+
+Rule "the margin is safe" for a Probe:
+  the margin is at most the result of safe margin with (the raw).
+
+State machine Reading for a Probe:
+  - states: Idle (initial)
+  - on read with value (integer from 0 to 4095), Idle becomes Idle if the result of safe margin with (the value) is at least 10, then set the raw to the value and set the margin to the result of safe margin with (the value)

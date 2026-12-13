@@ -668,6 +668,18 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("the largest of the"), r("name")]),
                 seq(vec![phrase("the smallest of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
+                // A library operation that never refuses (step 35d).
+                seq(vec![
+                    phrase("the result of"),
+                    r("name"),
+                    opt(seq(vec![
+                        lit("with"),
+                        lit("("),
+                        r("value"),
+                        star(seq(vec![lit(","), r("value")])),
+                        lit(")"),
+                    ])),
+                ]),
                 // `the source of the transition`: an attribute of an object.
                 seq(vec![lit("the"), r("name"), lit("of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),

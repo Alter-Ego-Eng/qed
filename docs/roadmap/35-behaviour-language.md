@@ -29,3 +29,13 @@ Plan, each part keeping what the gate proves today for bounded models:
   conventions, then the rules of the self metamodels that need recursion
   (reachability, acyclic inheritance), generating both the Lean and the
   Rust checks.
+
+## Progress
+
+- 2026-12-13, first part of 35d: library operations are values (`the
+  result of OPERATION with (…)`) in rules, guards, derived values and other
+  operations' bodies. An operation calls only those written before it, so
+  calls end without a measure; the model lowering expands each call into
+  the operation's cases, so the gate needs no new rule and proves the
+  caller's ranges on the expansion. Next: preconditions of calls in values,
+  then recursion with a decreasing measure (35b).

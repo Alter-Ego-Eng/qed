@@ -414,6 +414,16 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                     .to_string(),
             );
         }
+        // A library operation of the model, called by its name (its
+        // `context` is the model).
+        Expr::Invoke { operation, args } => format!(
+            "{}({})",
+            last_segment(operation),
+            args.iter()
+                .map(|a| expr(a, pre))
+                .collect::<Result<Vec<_>, _>>()?
+                .join(", ")
+        ),
         Expr::Reachable { edges, .. } => {
             return Err(format!(
                 "reachability through {edges} has no OCL form in qed's subset (OCL's ->closure builds a collection)"

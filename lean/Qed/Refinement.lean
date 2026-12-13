@@ -117,6 +117,8 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .ParamRef p => lookup env p
   -- Never reached: the gate reads models with derived values expanded.
   | .DerivedRef d => lookup env d
+  -- Expanded into the operation's cases before the gate, as derived values.
+  | .Invoke o _ => lookup env o
   -- Never reached either: fixed-size objects hold no other objects.
   | .Member _ a => lookup env a
   -- Never reached either: fixed-size targets refuse optional values.
@@ -178,7 +180,7 @@ def evalV (now : Obj) (before : Option Obj) (env : Env) : Value → Option Val
 theorem evalV_lower (now : Obj) (before : Option Obj) :
     ∀ (e : Expr) (env : Env), evalV now before env (lower e) = evalE now before env e := by
   intro e
-  induction e with
+  induction e using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
   | Unary op x ih => intro env; simp only [lower, evalV, evalE, ih]
   | Binary op l r ihl ihr => intro env; simp only [lower, evalV, evalE, ihl, ihr]
   | Length t ih => intro env; simp only [lower, evalV, evalE, ih]
@@ -186,6 +188,8 @@ theorem evalV_lower (now : Obj) (before : Option Obj) :
   | Exists v l b ih => intro env; simp only [lower, evalV, evalE, ih]
   | ForAll v l b ih => intro env; simp only [lower, evalV, evalE, ih]
   | Choice c a b ihc iha ihb => intro env; simp only [lower, evalV, evalE, ihc, iha, ihb]
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | _ => intro env; rfl
 
 /-! ## What an event does -/

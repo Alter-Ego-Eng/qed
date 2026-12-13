@@ -243,6 +243,10 @@ factor        = NUMBER | STRING | "true" | "false"
                                                    when empty, the range's lowest (highest)
                                                    value *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
+              | "the" "result" "of" name [ "with" "(" value { "," value } ")" ]
+                                                (* the value of a library operation written
+                                                   before, that never refuses; expanded into
+                                                   its cases before the gate (step 35d) *)
               | "the" name "of" factor            (* an attribute of an object: an element
                                                    of a list of objects, or an attribute
                                                    whose type is a class *)

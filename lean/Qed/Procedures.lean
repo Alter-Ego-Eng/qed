@@ -76,6 +76,8 @@ def lower : Expr → Value
   | .Distinct _ _ _ _ _ => .Truth false
   -- Never reached either: fixed-size targets refuse text tests.
   | .TextTest _ _ => .Truth false
+  -- Expanded before the gate reads the model, like derived values.
+  | .Invoke o _ => .Name o
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

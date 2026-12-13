@@ -663,6 +663,35 @@
             "Distinct"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the result of fault margin with (the raw)`: the value a library\noperation gives for these arguments. Only operations with a body, which\nnever refuse, and only those written before the operation or rule that\ncalls them, so calls end (step 35d).",
+          "properties": {
+            "Invoke": {
+              "additionalProperties": false,
+              "properties": {
+                "args": {
+                  "items": {
+                    "$ref": "#/$defs/Expr"
+                  },
+                  "type": "array"
+                },
+                "operation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "operation",
+                "args"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Invoke"
+          ],
+          "type": "object"
         }
       ]
     },

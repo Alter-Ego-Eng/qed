@@ -188,6 +188,7 @@ def TextShape.description : TextShape → _root_.String
   | .LowercaseFirst => "`starts with a lowercase letter`"
   | .LettersAndDigits => "`has only letters and digits` (true of an empty text)"
 
+mutual
 /-- A side-effect-free expression of the bounded action language. -/
 inductive Expr where
   | BoolLit (value : Bool)
@@ -247,7 +248,27 @@ inductive Expr where
     two elements, named `var` and `other`; the filter is `true` when the
     sentence has none. -/
   | Distinct (var : String) (other : String) (list : Id) (filter : Expr) (same : Expr)
-  deriving Repr, BEq, DecidableEq, Inhabited
+  /-- `the result of fault margin with (the raw)`: the value a library
+    operation gives for these arguments. Only operations with a body, which
+    never refuse, and only those written before the operation or rule that
+    calls them, so calls end (step 35d). -/
+  | Invoke (operation : Id) (args : ExprList)
+/-- A list of an Expr, defined with it. -/
+inductive ExprList where
+  | nil
+  | cons (head : Expr) (tail : ExprList)
+end
+deriving instance Repr, BEq, DecidableEq, Inhabited for Expr, ExprList
+
+def ExprList.toArray : ExprList → Array Expr
+  | .nil => #[]
+  | .cons h t => #[h] ++ t.toArray
+
+def ExprList.ofList : List Expr → ExprList
+  | [] => .nil
+  | h :: t => .cons h (ExprList.ofList t)
+
+def ExprList.ofArray (xs : Array Expr) : ExprList := ExprList.ofList xs.toList
 
 partial def Expr.toJsonImpl : Expr → Json
   | .BoolLit value => .obj #[("BoolLit", .obj #[("value", toJson value)])]
@@ -275,6 +296,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Reachable value origin edges source target => .obj #[("Reachable", .obj #[("value", Expr.toJsonImpl value), ("origin", Expr.toJsonImpl origin), ("edges", toJson edges), ("source", toJson source), ("target", toJson target)])]
   | .TextTest text shape => .obj #[("TextTest", .obj #[("text", Expr.toJsonImpl text), ("shape", toJson shape)])]
   | .Distinct var other list filter same => .obj #[("Distinct", .obj #[("var", toJson var), ("other", toJson other), ("list", toJson list), ("filter", Expr.toJsonImpl filter), ("same", Expr.toJsonImpl same)])]
+  | .Invoke operation args => .obj #[("Invoke", .obj #[("operation", toJson operation), ("args", (fun xs => Json.ofArray Expr.toJsonImpl (ExprList.toArray xs)) args)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -306,6 +328,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Reachable" => return .Reachable (← body.getWith Expr.fromJsonImpl "value") (← body.getWith Expr.fromJsonImpl "origin") (← body.getWith fromJson? "edges") (← body.getWith fromJson? "source") (← body.getWith fromJson? "target")
   | "TextTest" => return .TextTest (← body.getWith Expr.fromJsonImpl "text") (← body.getWith fromJson? "shape")
   | "Distinct" => return .Distinct (← body.getWith fromJson? "var") (← body.getWith fromJson? "other") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "filter") (← body.getWith Expr.fromJsonImpl "same")
+  | "Invoke" => return .Invoke (← body.getWith fromJson? "operation") (← body.getWith (fun j => ExprList.ofArray <$> Json.toArray Expr.fromJsonImpl j) "args")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

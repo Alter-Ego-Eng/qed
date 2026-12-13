@@ -424,4 +424,7 @@ pub enum Expr {
     /// `(VALUE if CONDITION, otherwise VALUE)`: the condition, the chosen
     /// value, the other.
     Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `the result of OPERATION [with (ARG, …)]`: the value of a library
+    /// operation (step 35d).
+    Invoke(Name, Vec<Expr>),
 }

@@ -141,6 +141,11 @@ pub fn lower(e: &Expr) -> Value {
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
         }
+        // `qed_model::lowering` expands calls of library operations into
+        // their cases before the gate and every cartridge.
+        Expr::Invoke { operation, .. } => {
+            unreachable!("the call of {operation} is not expanded before generation")
+        }
         Expr::ParamRef { name } => Value::Name { name: name.clone() },
         Expr::Unary { op, operand } => Value::Unary {
             operator: match op {

@@ -26,7 +26,9 @@ def conjuncts : Expr → List Expr
 theorem conjuncts_true {ρ : Env} : ∀ (g : Expr), eval ρ g = some (.bool true) →
     ∀ c ∈ conjuncts g, eval ρ c = some (.bool true) := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro hg c hc
     cases op with
@@ -277,7 +279,9 @@ def disjuncts : Expr → List Expr
 theorem disjuncts_false {ρ : Env} : ∀ (d : Expr), eval ρ d = some (.bool false) →
     ∀ D ∈ disjuncts d, eval ρ D = some (.bool false) := by
   intro d
-  induction d with
+  induction d using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro hd D hD
     cases op with
@@ -295,7 +299,9 @@ theorem disjuncts_false {ρ : Env} : ∀ (d : Expr), eval ρ d = some (.bool fal
 theorem conjuncts_all_true {ρ : Env} : ∀ (g : Expr),
     (∀ c ∈ conjuncts g, eval ρ c = some (.bool true)) → eval ρ g = some (.bool true) := by
   intro g
-  induction g with
+  induction g using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Binary op l r ihl ihr =>
     intro h
     cases op with

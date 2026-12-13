@@ -135,6 +135,11 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         Expr::Choice { chosen, other, .. } => {
             type_of(model, chosen).or_else(|| type_of(model, other))
         }
+        Expr::Invoke { operation, .. } => model
+            .operations
+            .iter()
+            .find(|o| &o.id == operation)
+            .map(|o| o.result.r#type.clone()),
     }
 }
 

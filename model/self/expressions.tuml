@@ -11,6 +11,8 @@ A Derived is defined in Qed.
 
 An EnumLiteral is defined in Qed.
 
+An Operation is defined in Qed.
+
 A UnaryOp is one of: Not, Neg.
 
 A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
@@ -175,3 +177,11 @@ A Distinct is a kind of Expr and has:
   - same: Expr
     > The keys are equal: `the name of var is equal to the name of other`,
     > joined with `and` for several keys.
+
+An Invoke is a kind of Expr and has:
+> `the result of fault margin with (the raw)`: the value a library
+> operation gives for these arguments. Only operations with a body, which
+> never refuse, and only those written before the operation or rule that
+> calls them, so calls end (step 35d).
+  - operation: reference to Operation
+  - args: list of Expr

@@ -247,6 +247,17 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             3,
         ),
         Expr::Length { text } => (format!("the length of {}", value(element, text, 3)?), 3),
+        Expr::Invoke { operation, args } => {
+            let mut s = format!("the result of {}", words(last_segment(operation)));
+            if !args.is_empty() {
+                let args: Vec<String> = args
+                    .iter()
+                    .map(|a| value(element, a, 0))
+                    .collect::<Result<_>>()?;
+                s.push_str(&format!(" with ({})", args.join(", ")));
+            }
+            (s, 3)
+        }
         Expr::Unary {
             op: UnaryOp::Neg,
             operand,

@@ -103,6 +103,7 @@ classDiagram
     var: text
     other: text
   }
+  class Invoke
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -163,6 +164,9 @@ classDiagram
   Distinct --> "1" Attribute : list
   Distinct *-- "1" Expr : filter
   Distinct *-- "1" Expr : same
+  Expr <|-- Invoke
+  Invoke --> "1" Operation : operation
+  Invoke *-- "*" Expr : args
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
@@ -176,6 +180,7 @@ classDiagram
   click Reachable href "#reachable" "#96;the id of the state is reachable from the initial through the transitions"
   click TextTest href "#texttest" "#96;the name starts with a capital letter#96;, #96;the name has only letters and"
   click Distinct href "#distinct" "#96;no two states have the same name#96;, #96;no two transitions such that its"
+  click Invoke href "#invoke" "#96;the result of fault margin with (the raw)#96;: the value a library"
 ```
 
 ## UnaryOp
@@ -532,4 +537,18 @@ Attributes:
 
   The keys are equal: `the name of var is equal to the name of other`,
   joined with `and` for several keys.
+
+## Invoke
+
+*Class, a kind of [Expr](#expr).*
+
+`the result of fault margin with (the raw)`: the value a library
+operation gives for these arguments. Only operations with a body, which
+never refuse, and only those written before the operation or rule that
+calls them, so calls end (step 35d).
+
+Attributes:
+
+- **operation**: reference to Operation
+- **args**: list of Expr
 

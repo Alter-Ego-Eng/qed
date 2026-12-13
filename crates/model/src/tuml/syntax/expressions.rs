@@ -405,6 +405,26 @@ impl<'t> Parser<'t> {
                 }
                 "the" => {
                     self.bump();
+                    self.probe(self.i, Expected::Word("result".into()));
+                    if self.is_word("result") && self.is_word_at(1, "of") {
+                        self.bump();
+                        self.bump();
+                        let operation = self.name("an operation name")?;
+                        let mut args = Vec::new();
+                        if self.eat_word("with") {
+                            self.punct(Tok::LParen)?;
+                            loop {
+                                args.push(self.value()?);
+                                if self.at(&Tok::Comma) {
+                                    self.bump();
+                                } else {
+                                    break;
+                                }
+                            }
+                            self.punct(Tok::RParen)?;
+                        }
+                        return Ok(Expr::Invoke(operation, args));
+                    }
                     const AGGREGATES: [&str; 5] = ["number", "sum", "largest", "smallest", "length"];
                     for w in AGGREGATES {
                         self.probe(self.i, Expected::Word(w.into()));

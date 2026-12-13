@@ -327,6 +327,14 @@ pub enum Expr {
         filter: Box<Expr>,
         same: Box<Expr>,
     },
+    /// `the result of fault margin with (the raw)`: the value a library
+    /// operation gives for these arguments. Only operations with a body, which
+    /// never refuse, and only those written before the operation or rule that
+    /// calls them, so calls end (step 35d).
+    Invoke {
+        operation: Id,
+        args: Vec<Expr>,
+    },
 }
 
 impl Expr {
@@ -347,6 +355,7 @@ impl Expr {
             Expr::Reachable { value, origin, .. } => vec![&**value, &**origin],
             Expr::TextTest { text, .. } => vec![&**text],
             Expr::Distinct { filter, same, .. } => vec![&**filter, &**same],
+            Expr::Invoke { args, .. } => args.iter().collect(),
             _ => Vec::new(),
         }
     }
@@ -368,6 +377,7 @@ impl Expr {
             Expr::Reachable { value, origin, .. } => vec![&mut **value, &mut **origin],
             Expr::TextTest { text, .. } => vec![&mut **text],
             Expr::Distinct { filter, same, .. } => vec![&mut **filter, &mut **same],
+            Expr::Invoke { args, .. } => args.iter_mut().collect(),
             _ => Vec::new(),
         }
     }

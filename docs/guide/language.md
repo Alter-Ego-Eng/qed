@@ -1038,6 +1038,42 @@ check its calls. Generated code runs the body itself, with no check of the
 result: it is proved. People and LLMs read library operations through their
 contracts: `qed context` shows bodies only at the full level.
 
+A library operation that never refuses is also a **value**, anywhere a value
+may be written: in a rule, a guard, a derived value or the body of another
+operation.
+
+```tuml
+Model Sensor, version 1.
+
+Operation fault margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+  - 0 if the raw is less than 50 or the raw is greater than 4000
+  - the raw minus 50 if the raw is less than 2050
+  - 4000 minus the raw otherwise
+
+Operation safe margin with raw (integer from 0 to 4095) gives integer from 0 to 2000:
+  - the result of fault margin with (the raw) if the raw is at least 100
+  - 0 otherwise
+
+A Probe has:
+  - raw: integer from 0 to 4095, initially 100
+  - margin: integer from 0 to 2000, initially 50
+
+Rule "the margin is safe" for a Probe:
+  the margin is at most the result of safe margin with (the raw).
+```
+
+An operation calls only those written before it, so calls always end; one
+calling itself is refused until recursion with a decreasing measure comes
+(step 35). Before the gate, every call is replaced by the operation's cases,
+with the arguments put for the parameters, as derived values are: the gate
+proves the caller's ranges on what the operation really gives, not only on
+its contract. The model keeps the calls as written.
+
+Limits: the ranges of the parameters are not yet checked at a call in a
+value (a call in a transition's effect is checked, `L.Pre`), and generated
+code repeats the operation's cases at each call instead of calling the
+function.
+
 ## What the gate finds in a model
 
 Besides refusing models that break a rule, the gate points at what a model

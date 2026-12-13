@@ -543,6 +543,13 @@ impl<'m> Meta<'m> {
         }
         for c in self.lean_order()? {
             s.push('\n');
+            // A list of the union itself is a list type of its own, defined
+            // with it, so that Lean derives decidable equality (it derives
+            // none for `Array` of the type being defined).
+            let listed = c.r#abstract && self.listed(c);
+            if listed {
+                s.push_str("mutual\n");
+            }
             s.push_str(&lean_doc(&c.description, ""));
             if c.r#abstract {
                 s.push_str(&format!("inductive {} where\n", c.name));
@@ -550,11 +557,33 @@ impl<'m> Meta<'m> {
                     s.push_str(&lean_doc(&v.description, "  "));
                     s.push_str(&format!("  | {}", lean_ident(&v.name)));
                     for a in self.fields(v) {
-                        s.push_str(&format!(" ({} : {})", lean_ident(&a.name), lean_type(a)));
+                        let t = if listed && is_self_list(a, &c.name) {
+                            format!("{}List", c.name)
+                        } else {
+                            lean_type(a)
+                        };
+                        s.push_str(&format!(" ({} : {t})", lean_ident(&a.name)));
                     }
                     s.push('\n');
                 }
-                s.push_str(deriving(c));
+                if listed {
+                    let n = &c.name;
+                    s.push_str(&format!(
+                        "/-- A list of {an}, defined with it. -/\n\
+                         inductive {n}List where\n  | nil\n  | cons (head : {n}) (tail : {n}List)\n\
+                         end\n\
+                         deriving instance Repr, BEq, DecidableEq, Inhabited for {n}, {n}List\n\
+                         \n\
+                         def {n}List.toArray : {n}List → Array {n}\n  | .nil => #[]\n  | .cons h t => #[h] ++ t.toArray\n\
+                         \n\
+                         def {n}List.ofList : List {n} → {n}List\n  | [] => .nil\n  | h :: t => .cons h ({n}List.ofList t)\n\
+                         \n\
+                         def {n}List.ofArray (xs : Array {n}) : {n}List := {n}List.ofList xs.toList\n",
+                        an = article_name(n)
+                    ));
+                } else {
+                    s.push_str(deriving(c));
+                }
                 s.push_str(&self.lean_variant_codec(c));
             } else {
                 if self.fields(c).iter().any(|a| {
@@ -641,6 +670,17 @@ impl Meta<'_> {
     /// The classes that are nested inductives in Lean, or contain one by
     /// value: an abstract class with a variant holding a list or an optional
     /// value of the class itself.
+    /// Whether a union's lists of itself are written as a list type of
+    /// its own: it has one, and nothing else makes it nested (an optional
+    /// value of itself, or another nested type).
+    fn listed(&self, c: &Class) -> bool {
+        c.r#abstract
+            && self.variants[c.name.as_str()]
+                .iter()
+                .any(|v| self.fields(v).iter().any(|a| is_self_list(a, &c.name)))
+            && !self.nested().contains(c.name.as_str())
+    }
+
     fn nested(&self) -> BTreeSet<&str> {
         let classes = &self.model.classes;
         let holds = |c: &Class, target: &str, wrapped_only: bool| {
@@ -653,6 +693,7 @@ impl Meta<'_> {
                 self.fields(m).iter().any(|a| {
                     matches!((&a.kind, &a.r#type), (AttrKind::Value, TypeRef::ClassTypeRef { target: t }) if t == target)
                         && (!wrapped_only || lean_type(a) != target)
+                        && !(wrapped_only && is_self_list(a, target))
                 })
             })
         };
@@ -715,6 +756,7 @@ impl Meta<'_> {
     /// variant may contain the union itself.
     fn lean_variant_codec(&self, c: &Class) -> String {
         let n = &c.name;
+        let listed = self.listed(c);
         let mut s = format!("\npartial def {n}.toJsonImpl : {n} → Json\n");
         for v in &self.variants[c.name.as_str()] {
             let fields = self.fields(v);
@@ -732,12 +774,12 @@ impl Meta<'_> {
                 let enc: Vec<String> = fields
                     .iter()
                     .map(|a| {
-                        format!(
-                            "(\"{}\", {} {})",
-                            a.name,
-                            lean_enc(a, Some(n)),
-                            lean_ident(&a.name)
-                        )
+                        let f = if listed && is_self_list(a, n) {
+                            format!("(fun xs => Json.ofArray {n}.toJsonImpl ({n}List.toArray xs))")
+                        } else {
+                            lean_enc(a, Some(n))
+                        };
+                        format!("(\"{}\", {f} {})", a.name, lean_ident(&a.name))
                     })
                     .collect();
                 s.push_str(&format!(
@@ -757,7 +799,14 @@ impl Meta<'_> {
             let args: String = self
                 .fields(v)
                 .iter()
-                .map(|a| format!(" (← body.getWith {} \"{}\")", lean_dec(a, Some(n)), a.name))
+                .map(|a| {
+                    let f = if listed && is_self_list(a, n) {
+                        format!("(fun j => {n}List.ofArray <$> Json.toArray {n}.fromJsonImpl j)")
+                    } else {
+                        lean_dec(a, Some(n))
+                    };
+                    format!(" (← body.getWith {f} \"{}\")", a.name)
+                })
                 .collect();
             s.push_str(&format!(
                 "  | \"{}\" => return .{}{args}\n",
@@ -773,189 +822,10 @@ impl Meta<'_> {
     }
 }
 
-/// The encoder of an attribute's value; `rec`: the union being defined,
-/// whose own values use its function (its instance does not exist yet).
-fn lean_enc(a: &Attribute, rec: Option<&str>) -> String {
-    let base = base_type(a, false);
-    let f = match rec {
-        Some(r) if r == base => format!("{r}.toJsonImpl"),
-        _ => "toJson".to_string(),
-    };
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("(Json.ofArray {f})"),
-        (0, Some(1)) => format!("(Json.ofOption {f})"),
-        _ => f,
-    }
-}
-
-fn lean_dec(a: &Attribute, rec: Option<&str>) -> String {
-    let base = base_type(a, false);
-    let f = match rec {
-        Some(r) if r == base => format!("{r}.fromJsonImpl"),
-        _ => "fromJson?".to_string(),
-    };
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("(Json.toArray {f})"),
-        (0, Some(1)) => format!("(Json.toOption {f})"),
-        _ => f,
-    }
-}
-
-/// Every value of an enumeration, its name and its description, so that a
-/// model listing things (the rules of `model/self/diagnostics.tuml`) is
-/// read as data: `ALL`, `name`, `description`.
-fn rust_catalogue(e: &Enum) -> String {
-    // One value per line, whatever rustfmt would choose for the width.
-    let mut s = format!(
-        "\nimpl {} {{\n    /// Every value, in the order of the model.\n    #[rustfmt::skip]\n    pub const ALL: [Self; {}] = [\n",
-        e.name,
-        e.literals.len()
-    );
-    for l in &e.literals {
-        s.push_str(&format!("        Self::{},\n", l.name));
-    }
-    s.push_str("    ];\n");
-    s.push_str("\n    /// The value's name in the model.\n    pub fn name(&self) -> &'static str {\n        match self {\n");
-    for l in &e.literals {
-        s.push_str(&format!(
-            "            Self::{} => \"{}\",\n",
-            l.name, l.name
-        ));
-    }
-    s.push_str("        }\n    }\n\n    /// The value's description in the model (empty if it has none).\n    pub fn description(&self) -> &'static str {\n        match self {\n");
-    for l in &e.literals {
-        let text = format!("{:?}", l.description.as_deref().unwrap_or(""));
-        let arm = format!("            Self::{} => {text},", l.name);
-        // rustfmt (style 2024) puts an arm longer than 100 columns in a block.
-        if arm.chars().count() > 100 {
-            s.push_str(&format!(
-                "            Self::{} => {{\n                {text}\n            }}\n",
-                l.name
-            ));
-        } else {
-            s.push_str(&arm);
-            s.push('\n');
-        }
-    }
-    s.push_str("        }\n    }\n}\n");
-    s
-}
-
-/// The Lean counterpart of [`rust_catalogue`]: `all`, `name`, `description`.
-fn lean_catalogue(e: &Enum) -> String {
-    let n = &e.name;
-    let mut s = format!(
-        "\n/-- Every value, in the order of the model. -/\ndef {n}.all : _root_.List {n} :=\n  ["
-    );
-    let values: Vec<String> = e
-        .literals
-        .iter()
-        .map(|l| format!(".{}", lean_ident(&l.name)))
-        .collect();
-    s.push_str(&values.join(", "));
-    s.push_str(&format!(
-        "]\n\n/-- The value's name in the model. -/\ndef {n}.name : {n} → _root_.String\n"
-    ));
-    for l in &e.literals {
-        s.push_str(&format!("  | .{} => \"{}\"\n", lean_ident(&l.name), l.name));
-    }
-    s.push_str(&format!(
-        "\n/-- The value's description in the model (empty if it has none). -/\ndef {n}.description : {n} → _root_.String\n"
-    ));
-    for l in &e.literals {
-        s.push_str(&format!(
-            "  | .{} => {}\n",
-            lean_ident(&l.name),
-            lean_string(l.description.as_deref().unwrap_or(""))
-        ));
-    }
-    s
-}
-
-/// A Lean string literal.
-fn lean_string(t: &str) -> String {
-    let mut s = String::from("\"");
-    for c in t.chars() {
-        match c {
-            '\\' => s.push_str("\\\\"),
-            '"' => s.push_str("\\\""),
-            '\n' => s.push_str("\\n"),
-            c => s.push(c),
-        }
-    }
-    s.push('"');
-    s
-}
-
-fn rust_doc(text: &Option<String>, indent: &str) -> String {
-    text.as_deref()
-        .map(|t| qed_cartridge_api::doc::rust(t, indent))
-        .unwrap_or_default()
-}
-
-/// A Lean name, escaped (`«class»`) if it is a reserved word of
-/// `model/targets/lean.tuml`. JSON keys stay the plain name.
-fn lean_ident(name: &str) -> String {
-    qed_cartridge_api::targets::escape(qed_cartridge_api::targets::lean(), name)
-}
-
-fn lean_doc(text: &Option<String>, indent: &str) -> String {
-    text.as_deref()
-        .map(|t| qed_cartridge_api::doc::lean(t, indent))
-        .unwrap_or_default()
-}
-
-use qed_cartridge_api::rust::{ident as rust_ident, snake};
-
 mod lean_rules;
-
-fn base_type(a: &Attribute, rust: bool) -> String {
-    if a.kind == AttrKind::Ref {
-        return "Id".into();
-    }
-    match &a.r#type {
-        TypeRef::PrimTypeRef { prim } => match (prim, rust) {
-            (PrimType::Bool, true) => "bool",
-            (PrimType::Int, true) => "i64",
-            (PrimType::Bool, false) => "Bool",
-            (PrimType::Int, false) => "Int",
-            (PrimType::Decimal, _) => "Decimal",
-            (PrimType::String, _) => "String",
-            (PrimType::Id, _) => "Id",
-        }
-        .to_string(),
-        TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => target.clone(),
-    }
-}
-
-/// `boxed_in`: the tagged union being generated, whose direct self-references need a `Box`.
-fn rust_type(a: &Attribute, boxed_in: Option<&str>) -> String {
-    let mut base = base_type(a, true);
-    let many = a.multiplicity.upper.is_none();
-    if !many && boxed_in == Some(base.as_str()) {
-        base = format!("Box<{base}>");
-    }
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("Vec<{base}>"),
-        (0, Some(1)) => format!("Option<{base}>"),
-        _ => base,
-    }
-}
-
-fn lean_type(a: &Attribute) -> String {
-    let base = base_type(a, false);
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("Array {base}"),
-        (0, Some(1)) => format!("Option {base}"),
-        _ => base,
-    }
-}
-
-/// `an Expr`, `a Value`: the class name with its article, for documentation.
-fn article_name(name: &str) -> String {
-    let an = name.starts_with(['A', 'E', 'I', 'O', 'U']);
-    format!("{} {name}", if an { "an" } else { "a" })
-}
+mod spelling;
+use qed_cartridge_api::rust::{ident as rust_ident, snake};
+use spelling::*;
 
 #[cfg(test)]
 mod tests {

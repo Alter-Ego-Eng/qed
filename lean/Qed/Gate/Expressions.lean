@@ -198,6 +198,9 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Before a => if Γ.post then Γ.attrType a else none
   -- Untyped until expanded (`Qed.Derived.expand`).
   | _, .DerivedRef _ => none
+  -- Untyped: calls of library operations are expanded into their cases
+  -- before the gate reads the model (`qed_model::lowering`).
+  | _, .Invoke _ _ => none
   | Γ, .Unary op e =>
     match infer Γ e with
     | some a => unType op a
@@ -282,7 +285,7 @@ theorem binType_sound {op : BinaryOp} {a b t : TypeRef} (h : binType op a b = so
 
 theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some t → HasType Γ e t := by
   intro e
-  induction e generalizing Γ with
+  induction e using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) generalizing Γ with
   | BoolLit v => intro t h; cases h; exact .bool v
   | IntLit v => intro t h; cases h; exact .int v
   | DecimalLit v => intro t h; cases h; exact .decimal v
@@ -295,6 +298,9 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
   | AttrRef a => intro t h; exact .attr h
   | ParamRef p => intro t h; exact .param h
   | DerivedRef d => intro t h; cases h
+  | Invoke _ _ _ => intro t h; cases h
+  | nil => trivial
+  | cons _ _ _ _ => trivial
   | Before a =>
     intro t h
     simp only [infer] at h

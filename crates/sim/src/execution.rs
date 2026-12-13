@@ -478,9 +478,11 @@ impl<'a> Sim<'a> {
                 Val::Bool(false) => self.eval(obj, scope, other)?,
                 _ => return None,
             },
-            // The harness expands derived values before simulating.
-            // Fixed-size objects hold no other objects.
+            // The harness expands derived values and calls of library
+            // operations before simulating. Fixed-size objects hold no
+            // other objects.
             Expr::DerivedRef { .. }
+            | Expr::Invoke { .. }
             | Expr::Member { .. }
             | Expr::Presence { .. }
             | Expr::ElementsOf { .. }

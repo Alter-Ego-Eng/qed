@@ -73,6 +73,7 @@ pub mod canonical;
 pub mod derived;
 pub mod expr;
 pub mod grammar;
+pub mod invoke;
 pub mod lowering;
 pub mod metamodels;
 pub mod naming;
