@@ -308,10 +308,10 @@ pub fn forward_declarations_hold(model: &Model, used: &[Model]) -> Result<(), St
 /// the gate reads it: references into a used model resolve (each used model
 /// passes the gate on its own).
 pub fn compose(model: &Model, used: &[Model]) -> Model {
+    // The model's own elements first (its first class stays its root, as
+    // transformations read it), then those of the used models in order.
     fn join<T: Clone>(used: &[Model], own: &mut Vec<T>, part: fn(&Model) -> &Vec<T>) {
-        let mut all: Vec<T> = used.iter().flat_map(|m| part(m).clone()).collect();
-        all.append(own);
-        *own = all;
+        own.extend(used.iter().flat_map(|m| part(m).clone()));
     }
     let mut out = model.clone();
     // A type named before it is known is replaced by the class itself.

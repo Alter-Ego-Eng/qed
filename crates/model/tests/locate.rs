@@ -12,7 +12,9 @@ fn read(path: &str) -> String {
 fn every_element_of_the_example_models_has_a_position() {
     for path in [
         "model/domain/shop.tuml",
-        "model/self/qed.tuml",
+        // Models that use none (qed.tuml uses its package of expressions).
+        "model/self/expressions.tuml",
+        "model/self/psm.tuml",
         "model/fixtures/described.tuml",
         "model/fixtures/shop-refunds.tuml",
     ] {

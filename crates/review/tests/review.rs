@@ -12,8 +12,7 @@ fn root() -> &'static Path {
 }
 
 fn model(path: &str) -> Model {
-    let text = std::fs::read_to_string(root().join(path)).unwrap();
-    tuml::parse(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+    tuml::workspace::parse_file(&root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
 fn committed(path: &str) -> String {
@@ -25,6 +24,7 @@ fn committed_pages_are_up_to_date() {
     for (source, page) in [
         ("model/domain/shop.tuml", "model/review/shop.md"),
         ("model/self/qed.tuml", "model/review/qed.md"),
+        ("model/self/expressions.tuml", "model/review/expressions.md"),
         ("model/fixtures/described.tuml", "model/review/described.md"),
     ] {
         assert_eq!(

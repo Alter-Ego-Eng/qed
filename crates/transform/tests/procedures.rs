@@ -35,7 +35,12 @@ fn models(dir: &Path, out: &mut Vec<PathBuf>) {
 /// gets right, and how many it gets wrong.
 fn agreement(text: &str) -> (usize, usize) {
     let t = tuml::transformation::parse(text).unwrap_or_else(|e| panic!("{e:?}"));
-    let meta = |name: &str| tuml::parse(&read(&format!("model/self/{name}.tuml"))).unwrap();
+    // A metamodel with its packages (`qed.tuml` uses `expressions.tuml`).
+    let meta = |name: &str| {
+        let file = Path::new(ROOT).join(format!("model/self/{name}.tuml"));
+        let used = tuml::workspace::used_models(&file).unwrap();
+        tuml::workspace::compose(&tuml::workspace::parse_file(&file).unwrap(), &used)
+    };
     let (bounded_meta, qed_meta, procedure_meta) =
         (meta("bounded"), meta("qed"), meta("procedure"));
     let mut files = Vec::new();

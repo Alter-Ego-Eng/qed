@@ -19,8 +19,16 @@ fn shop_parses_to_the_ir_fixture() {
 
 #[test]
 fn model_files_are_canonical_and_round_trip() {
-    for rel in ["model/domain/shop.tuml", "model/self/qed.tuml"] {
+    for rel in [
+        "model/domain/shop.tuml",
+        "model/self/qed.tuml",
+        "model/self/expressions.tuml",
+    ] {
         let text = read(rel);
+        let file =
+            std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../")).join(rel);
+        let parse =
+            |t: &str| tuml::parse_with(t, &tuml::workspace::used_models(&file).unwrap()).unwrap();
         let model = parse(&text);
         let printed = tuml::print(&model).unwrap();
         assert_eq!(printed, text, "{rel} is not in canonical form");

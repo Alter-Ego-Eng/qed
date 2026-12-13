@@ -34,7 +34,10 @@ fn metamodel(near: &Path, name: &str) -> Result<Model> {
             if !text.starts_with(&format!("Model {name},")) {
                 continue;
             }
-            return tuml::parse(&text).map_err(|e| format!("{}: {e}", f.display()).into());
+            // With its packages: `Qed` uses `Expressions` (step 32b).
+            let used = tuml::workspace::used_models(&f)?;
+            let model = tuml::workspace::parse_file(&f)?;
+            return Ok(tuml::workspace::compose(&model, &used));
         }
     }
     Err(format!(

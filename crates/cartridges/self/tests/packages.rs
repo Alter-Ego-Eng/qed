@@ -57,7 +57,10 @@ fn packages_import_what_they_hold_by_value() {
     assert!(core["rust/core.rs"].contains("pub use super::exprs::*;\n"));
     let lean = &core["lean/QedSelf/Core.lean"];
     assert!(lean.contains("import QedSelf.Exprs\n"), "{lean}");
-    assert!(lean.contains("export Qed.Exprs (Op Expr)\n"), "{lean}");
+    assert!(
+        lean.contains("export Qed.Exprs (Id Decimal Op Expr)\n"),
+        "{lean}"
+    );
     // Exprs names attributes by reference only: no import back.
     assert!(!exprs["rust/exprs.rs"].contains("pub use"));
     assert!(!exprs["lean/QedSelf/Exprs.lean"].contains("import QedSelf.Core"));

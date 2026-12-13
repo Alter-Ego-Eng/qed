@@ -22,6 +22,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   together, in passes. Rules of a used class stay in its model. The self
   cartridge imports, re-exports (Rust) and exports (Lean) the packages a
   metamodel holds by value. Roadmap: step 32, modularity.
+- Step 32b, first package: the expressions of the IR move from
+  `model/self/qed.tuml` to `model/self/expressions.tuml` (generated
+  `expressions.rs` and `Expressions.lean`, re-exported by `ir.rs` and
+  `IR.lean`; review page `model/review/expressions.md`). The move was made
+  as text, checked to give the same IR: patches change one model at a time.
+  `qed apply`, `qed change`, `qed diff` and `qed fmt` read a model with the
+  models it uses, and the gate checks it composed with them.
 - Forward declarations: `An Attribute is defined in Qed.` names a type of
   another model, by reference only, so two models need not use each other
   in a cycle (`CodeElement.model` in the IR; the gate accepts references to

@@ -356,7 +356,7 @@ fn parse(file: &str) -> Result<()> {
 }
 
 /// The models a model file uses, with what they use (step 32a).
-fn used_of(file: &str) -> Result<Vec<Model>> {
+pub(crate) fn used_of(file: &str) -> Result<Vec<Model>> {
     Ok(tuml::workspace::used_models(std::path::Path::new(file))?)
 }
 
@@ -378,7 +378,7 @@ fn fmt(files: &[&str], check: bool, canonical: bool) -> Result<()> {
                     tuml::parse_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?;
                 tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
             } else {
-                tuml::format(&text).map_err(|e| format!("{file}: {e}"))?
+                tuml::format_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?
             }
         };
         if printed != text {
@@ -986,9 +986,10 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
         (None, Some(p)) => {
             let model_text = std::fs::read_to_string(old_file)?;
             let patch_text = std::fs::read_to_string(p)?;
-            match tuml::apply_all(&model_text, &patch_text) {
+            let used = used_of(old_file)?;
+            match tuml::apply_all_with(&model_text, &patch_text, &used) {
                 Ok((m, _)) => {
-                    new_text = tuml::splice(&model_text, Some(&patch_text), &m)?;
+                    new_text = tuml::splice_with(&model_text, Some(&patch_text), &m, &used)?;
                     m
                 }
                 Err(problems) => {
@@ -1012,7 +1013,7 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
     // The rationale is the requester's, labelled as such: qed never writes it.
     let why = because.map(qed_review::rationale);
     // Declarations worded differently with the same meaning (step 29b).
-    let reworded = tuml::reworded(&old_text, &new_text);
+    let reworded = tuml::reworded_with(&old_text, &new_text, &used_of(old_file)?);
     match format {
         "json" => {
             let items = qed_review::change_set(&old, &new)?;
@@ -1086,7 +1087,8 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
         }
         patch_text = fixed;
     }
-    let (model, map) = match tuml::apply_all(&model_text, &patch_text) {
+    let used = used_of(model_file)?;
+    let (model, map) = match tuml::apply_all_with(&model_text, &patch_text, &used) {
         Ok(m) => m,
         Err(problems) => {
             eprintln!("qed: the patch cannot be applied; {model_file} is unchanged");
@@ -1099,7 +1101,9 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
             return Err(Rejected.into());
         }
     };
-    let diagnostics = run_gate(&model)?;
+    tuml::workspace::forward_declarations_hold(&model, &used)
+        .map_err(|e| format!("{model_file}: {e}"))?;
+    let diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
     let sources = Sources {
         model: Some((model_file, &model_text)),
         patch: Some((patch_file, &patch_text)),
@@ -1109,12 +1113,13 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
         eprintln!("qed: the patched model does not pass the gate; {model_file} is unchanged");
         return report(&diagnostics, &sources, flags.format);
     }
-    let text = tuml::splice(&model_text, Some(&patch_text), &model)?;
+    let text = tuml::splice_with(&model_text, Some(&patch_text), &model, &used)?;
     if let Some(page) = flags.review {
-        let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
+        let before =
+            tuml::parse_with(&model_text, &used).map_err(|e| format!("{model_file}: {e}"))?;
         let page_text = qed_review::with_rewordings(
             &qed_review::review(&before, &model)?,
-            &tuml::reworded(&model_text, &text),
+            &tuml::reworded_with(&model_text, &text, &used),
         );
         std::fs::write(page, format!("{page_text}\n"))?;
     }

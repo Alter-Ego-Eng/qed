@@ -159,7 +159,8 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
     let o = options(args)?;
     let change = o.change.as_deref().unwrap_or_default().trim().to_string();
     let model_text = std::fs::read_to_string(model_file)?;
-    let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
+    let used = crate::used_of(model_file)?;
+    let before = tuml::parse_with(&model_text, &used).map_err(|e| format!("{model_file}: {e}"))?;
     let grammar_text = grammar::ebnf(&grammar::rules(Start::Patch, Some(&before)));
     let (mut src, source_name) = source(&o)?;
 
@@ -187,7 +188,7 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         for c in &corrected {
             eprintln!("qed: round {round}: corrected {c}");
         }
-        let (outcome, rules, fb, model) = match tuml::apply_all(&model_text, &patch) {
+        let (outcome, rules, fb, model) = match tuml::apply_all_with(&model_text, &patch, &used) {
             Err(problems) => {
                 let r = report::Reading {
                     problems: &problems,
@@ -198,7 +199,7 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
                 (Outcome::Invalid, Vec::new(), fb, None)
             }
             Ok((model, map)) => {
-                let mut diagnostics = run_gate(&model)?;
+                let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
                 for p in &o.profiles {
                     diagnostics.extend(profile_diagnostics(&model, p)?);
                 }
@@ -277,13 +278,13 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         eprintln!("qed: no patch passed; {model_file} is unchanged");
         return Err(Rejected.into());
     };
-    let text = tuml::splice(&model_text, Some(&patch), &model)?;
+    let text = tuml::splice_with(&model_text, Some(&patch), &model, &used)?;
     if let Some(page) = o.review {
         // The request is the rationale, labelled as the requester's.
         let page_text = qed_review::with_preface(
             &qed_review::with_rewordings(
                 &qed_review::review(&before, &model)?,
-                &tuml::reworded(&model_text, &text),
+                &tuml::reworded_with(&model_text, &text, &used),
             ),
             &qed_review::rationale(&change),
         );

@@ -54,12 +54,13 @@ fn without_the_patch_text_changed_declarations_are_canonical() {
 
 #[test]
 fn canonical_models_are_unchanged() {
-    for text in [
-        include_str!("../../../model/domain/shop.tuml"),
-        include_str!("../../../model/self/qed.tuml"),
-    ] {
-        let m = tuml::parse(text).unwrap();
-        assert_eq!(tuml::splice(text, None, &m).unwrap(), text);
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    for rel in ["model/domain/shop.tuml", "model/self/qed.tuml"] {
+        let file = std::path::PathBuf::from(format!("{root}/{rel}"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        let used = tuml::workspace::used_models(&file).unwrap();
+        let m = tuml::parse_with(&text, &used).unwrap();
+        assert_eq!(tuml::splice_with(&text, None, &m, &used).unwrap(), text);
     }
 }
 

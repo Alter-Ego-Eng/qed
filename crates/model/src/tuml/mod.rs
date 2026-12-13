@@ -288,6 +288,15 @@ fn has_word(text: &str, word: &str) -> bool {
 /// name of the result that does not resolve (except names written where a
 /// syntax error is). Problems in the patch have `pos.patch` set.
 pub fn apply_all(model_text: &str, patch_text: &str) -> Result<(Model, SourceMap), Vec<Error>> {
+    apply_all_with(model_text, patch_text, &[])
+}
+
+/// [`apply_all`] with the models the model uses in scope (step 32a).
+pub fn apply_all_with(
+    model_text: &str,
+    patch_text: &str,
+    used: &[Model],
+) -> Result<(Model, SourceMap), Vec<Error>> {
     let doc = match syntax::parse_recovering(&lexer::tokenize(model_text).map_err(|e| vec![e])?) {
         (Some(doc), errors) if errors.is_empty() => doc,
         (_, errors) => return Err(errors),
@@ -307,7 +316,7 @@ pub fn apply_all(model_text: &str, patch_text: &str) -> Result<(Model, SourceMap
     if !op_errors.is_empty() {
         return Err(op_errors);
     }
-    let model = resolve::resolve_all(&doc)?;
+    let model = resolve::resolve_all_with(&doc, used)?;
     Ok((model, locate::positions(&doc)))
 }
 
@@ -338,6 +347,17 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String, PrintError> {
 /// not laid out in blocks qed recognises, the canonical print is returned,
 /// so the text always means `patched`.
 pub fn splice(original: &str, patch: Option<&str>, patched: &Model) -> Result<String, PrintError> {
+    splice_with(original, patch, patched, &[])
+}
+
+/// [`splice`] for a model that uses others (step 32a).
+pub fn splice_with(
+    original: &str,
+    patch: Option<&str>,
+    patched: &Model,
+    used: &[Model],
+) -> Result<String, PrintError> {
+    let parse = |text: &str| parse_with(text, used);
     let canonical = print(patched)?;
     let means = |text: &str| {
         parse(text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(canonical.as_str())
@@ -431,8 +451,13 @@ fn patch_blocks(patch: &str) -> Vec<String> {
 /// form (`A Pump has:`). Empty when either text does not read, or is not
 /// laid out in blocks qed recognises.
 pub fn reworded(old_text: &str, new_text: &str) -> Vec<String> {
+    reworded_with(old_text, new_text, &[])
+}
+
+/// [`reworded`] for a model that uses others (step 32a).
+pub fn reworded_with(old_text: &str, new_text: &str, used: &[Model]) -> Vec<String> {
     let meanings = |text: &str| -> Option<Vec<(String, String)>> {
-        let printed = print(&parse(text).ok()?).ok()?;
+        let printed = print(&parse_with(text, used).ok()?).ok()?;
         let (w, p) = (blocks(text), blocks(&printed));
         (w.len() == p.len()).then(|| {
             p.iter()
@@ -532,6 +557,12 @@ fn phrases(text: &str, patch: bool) -> Vec<Hint> {
 /// and must mean the same model; otherwise the canonical print is returned
 /// (as `qed fmt --canonical` does).
 pub fn format(text: &str) -> Result<String, String> {
+    format_with(text, &[])
+}
+
+/// [`format`] for a model that uses others (step 32a).
+pub fn format_with(text: &str, used: &[Model]) -> Result<String, String> {
+    let parse = |t: &str| parse_with(t, used);
     let model = parse(text).map_err(|e| e.to_string())?;
     let printed = print(&model).map_err(|e| e.to_string())?;
     let (written, canonical) = (blocks(text), blocks(&printed));

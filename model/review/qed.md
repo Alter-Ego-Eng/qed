@@ -26,25 +26,6 @@ classDiagram
     Value
     Ref
   }
-  class UnaryOp {
-    <<enumeration>>
-    Not
-    Neg
-  }
-  class BinaryOp {
-    <<enumeration>>
-    Add
-    Sub
-    Mul
-    Eq
-    Ne
-    Lt
-    Le
-    Gt
-    Ge
-    And
-    Or
-  }
   class Severity {
     <<enumeration>>
     Error
@@ -59,17 +40,6 @@ classDiagram
     <<enumeration>>
     Type
     Operation
-  }
-  class Extremum {
-    <<enumeration>>
-    Largest
-    Smallest
-  }
-  class TextShape {
-    <<enumeration>>
-    CapitalFirst
-    LowercaseFirst
-    LettersAndDigits
   }
   class Model {
     ir version: integer
@@ -158,32 +128,6 @@ classDiagram
     capacity: optional integer
   }
   class Assignment
-  class Expr {
-    <<abstract>>
-  }
-  class BoolLit {
-    value: boolean
-  }
-  class IntLit {
-    value: integer
-  }
-  class DecimalLit {
-    value: decimal
-  }
-  class StringLit {
-    value: text
-  }
-  class EnumLit
-  class AttrRef
-  class ParamRef {
-    name: text
-  }
-  class Unary {
-    op: UnaryOp
-  }
-  class Binary {
-    op: BinaryOp
-  }
   class Diagnostic {
     element: identifier
     rule: text
@@ -193,16 +137,6 @@ classDiagram
   }
   class ListUpdate {
     op: ListOp
-  }
-  class Count
-  class Sum
-  class Length
-  class Contains
-  class Exists {
-    var: text
-  }
-  class ForAll {
-    var: text
   }
   class Operation {
     id: identifier
@@ -222,7 +156,6 @@ classDiagram
     description: optional text
     model: optional text
   }
-  class Before
   class Query {
     id: identifier
     name: text
@@ -236,32 +169,10 @@ classDiagram
     satisfied by: list of text
     description: optional text
   }
-  class Choice
   class Derived {
     id: identifier
     name: text
     description: optional text
-  }
-  class DerivedRef
-  class Extreme {
-    extremum: Extremum
-    empty: integer
-  }
-  class Member
-  class Presence {
-    present: boolean
-  }
-  class ElementsOf {
-    all: boolean
-    var: text
-  }
-  class Reachable
-  class TextTest {
-    shape: TextShape
-  }
-  class Distinct {
-    var: text
-    other: text
   }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
@@ -305,37 +216,8 @@ classDiagram
   Parameter *-- "0..1" Range : range
   Assignment --> "1" Attribute : target
   Assignment *-- "1" Expr : value
-  Expr <|-- BoolLit
-  Expr <|-- IntLit
-  Expr <|-- DecimalLit
-  Expr <|-- StringLit
-  Expr <|-- EnumLit
-  EnumLit --> "1" EnumLiteral : literal
-  Expr <|-- AttrRef
-  AttrRef --> "1" Attribute : attr
-  Expr <|-- ParamRef
-  Expr <|-- Unary
-  Unary *-- "1" Expr : operand
-  Expr <|-- Binary
-  Binary *-- "1" Expr : lhs
-  Binary *-- "1" Expr : rhs
   ListUpdate --> "1" Attribute : target
   ListUpdate *-- "0..1" Expr : value
-  Expr <|-- Count
-  Count --> "1" Attribute : list
-  Expr <|-- Sum
-  Sum --> "1" Attribute : list
-  Expr <|-- Length
-  Length *-- "1" Expr : text
-  Expr <|-- Contains
-  Contains *-- "1" Expr : text
-  Contains *-- "1" Expr : part
-  Expr <|-- Exists
-  Exists --> "1" Attribute : list
-  Exists *-- "1" Expr : body
-  Expr <|-- ForAll
-  ForAll --> "1" Attribute : list
-  ForAll *-- "1" Expr : body
   Operation *-- "*" Parameter : params
   Operation *-- "1" Parameter : result
   Operation *-- "*" Case : cases
@@ -344,8 +226,6 @@ classDiagram
   Call *-- "*" Expr : args
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
-  Expr <|-- Before
-  Before --> "1" Attribute : attr
   Query --> "0..1" Class : context
   Query *-- "*" Parameter : params
   Query --> "0..1" Class : selects
@@ -354,63 +234,21 @@ classDiagram
   Query --> "0..1" Attribute : projection
   Requirement --> "0..1" Class : context
   Requirement --> "*" Requirement : refines
-  Expr <|-- Choice
-  Choice *-- "1" Expr : condition
-  Choice *-- "1" Expr : chosen
-  Choice *-- "1" Expr : other
   Derived *-- "1" Expr : value
-  Expr <|-- DerivedRef
-  DerivedRef --> "1" Derived : derived
-  Expr <|-- Extreme
-  Extreme --> "1" Attribute : list
-  Expr <|-- Member
-  Member *-- "1" Expr : object
-  Member --> "1" Attribute : attr
-  Expr <|-- Presence
-  Presence *-- "1" Expr : value
-  Expr <|-- ElementsOf
-  ElementsOf *-- "1" Expr : object
-  ElementsOf --> "1" Attribute : list
-  ElementsOf *-- "1" Expr : body
-  Expr <|-- Reachable
-  Reachable *-- "1" Expr : value
-  Reachable *-- "1" Expr : origin
-  Reachable --> "1" Attribute : edges
-  Reachable --> "1" Attribute : source
-  Reachable --> "1" Attribute : target
-  Expr <|-- TextTest
-  TextTest *-- "1" Expr : text
-  Expr <|-- Distinct
-  Distinct --> "1" Attribute : list
-  Distinct *-- "1" Expr : filter
-  Distinct *-- "1" Expr : same
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
-  click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
-  click TextShape href "#textshape" "What a text test asks of a text."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
   click TypeRef href "#typeref" "The type of an attribute or parameter."
   click StateMachine href "#statemachine" "The behaviour of a class: states and the events that move between them."
   click Transition href "#transition" "A change of state on an event, optionally guarded, with effects."
-  click Expr href "#expr" "A side-effect-free expression of the bounded action language."
   click Diagnostic href "#diagnostic" "A gate finding, phrased with model words."
   click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
   click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
   click CodeElement href "#codeelement" "An element known only at the structure level: it exists in code, by"
-  click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
   click Query href "#query" "A question about the objects of the model, answered without changing"
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
-  click Choice href "#choice" "A conditional value (#96;(5 if the total is less than 50, otherwise 0)#96;):"
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
-  click DerivedRef href "#derivedref" "#96;the excess#96;: a derived value of the object."
-  click Extreme href "#extreme" "#96;the largest of the readings#96;, #96;the smallest of the readings#96;: the"
-  click Member href "#member" "#96;the source of the transition#96;, #96;the lower of the multiplicity#96;: an"
-  click Presence href "#presence" "#96;the upper of the multiplicity is absent#96; (present false), #96;… is present#96;"
-  click ElementsOf href "#elementsof" "#96;for each end of the ends of the association, …#96; (all true) and #96;there is"
-  click Reachable href "#reachable" "#96;the id of the state is reachable from the initial through the transitions"
-  click TextTest href "#texttest" "#96;the name starts with a capital letter#96;, #96;the name has only letters and"
-  click Distinct href "#distinct" "#96;no two states have the same name#96;, #96;no two transitions such that its"
 ```
 
 ## PrimType
@@ -429,29 +267,6 @@ classDiagram
 
 - **Value**
 - **Ref**
-
-## UnaryOp
-
-*Enumeration.*
-
-- **Not**
-- **Neg**
-
-## BinaryOp
-
-*Enumeration.*
-
-- **Add**
-- **Sub**
-- **Mul**
-- **Eq**
-- **Ne**
-- **Lt**
-- **Le**
-- **Gt**
-- **Ge**
-- **And**
-- **Or**
 
 ## Severity
 
@@ -475,33 +290,6 @@ What an element defined in code is, at the structure level.
 
 - **Type**
 - **Operation**
-
-## Extremum
-
-*Enumeration.*
-
-Which end of a list of integers an `Extreme` reads.
-
-- **Largest**
-- **Smallest**
-
-## TextShape
-
-*Enumeration.*
-
-What a text test asks of a text.
-
-- **CapitalFirst**
-
-  `starts with a capital letter`
-
-- **LowercaseFirst**
-
-  `starts with a lowercase letter`
-
-- **LettersAndDigits**
-
-  `has only letters and digits` (true of an empty text)
 
 ## Model
 
@@ -973,87 +761,6 @@ Attributes:
 - **target**: reference to Attribute
 - **value**: Expr
 
-## Expr
-
-*Abstract class.*
-
-A side-effect-free expression of the bounded action language.
-
-## BoolLit
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **value**: boolean
-
-## IntLit
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **value**: integer
-
-## DecimalLit
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **value**: decimal
-
-## StringLit
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **value**: text
-
-## EnumLit
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **literal**: reference to EnumLiteral
-
-## AttrRef
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **attr**: reference to Attribute
-
-## ParamRef
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **name**: text
-
-## Unary
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **op**: UnaryOp
-- **operand**: Expr
-
-## Binary
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **op**: BinaryOp
-- **lhs**: Expr
-- **rhs**: Expr
-
 ## Diagnostic
 
 *Class.*
@@ -1081,78 +788,6 @@ Attributes:
 - **value**: optional Expr
 
   The element added, for `Append`.
-
-## Count
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **list**: reference to Attribute
-
-  `the number of the doses`: how many elements the list holds.
-
-## Sum
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **list**: reference to Attribute
-
-  `the sum of the doses`: the sum of a list of integers, 0 when empty.
-
-## Length
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **text**: Expr
-
-  `the length of the name`: how many characters the text has.
-
-## Contains
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **text**: Expr
-
-- **part**: Expr
-
-  `the name contains "x"`: whether the part occurs in the text.
-
-## Exists
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **var**: text
-
-  The element's name in the condition (`there is a dose of the doses
-  such that the dose is greater than 40`).
-
-- **list**: reference to Attribute
-
-- **body**: Expr
-
-## ForAll
-
-*Class, a kind of [Expr](#expr).*
-
-Attributes:
-
-- **var**: text
-
-  The element's name in the condition (`for each dose of the doses,
-  the dose is at most 50`).
-
-- **list**: reference to Attribute
-
-- **body**: Expr
 
 ## Operation
 
@@ -1249,17 +884,6 @@ Attributes:
   before it is known (`An Attribute is defined in Qed.`, step 32a): it
   may only be referred to. Absent: the element is defined in code.
 
-## Before
-
-*Class, a kind of [Expr](#expr).*
-
-The value of an attribute before the event (`the delivered before the
-event`), OCL's `@pre`: only in a postcondition.
-
-Attributes:
-
-- **attr**: reference to Attribute
-
 ## Query
 
 *Class.*
@@ -1345,20 +969,6 @@ Attributes:
 
 - **description**: optional text
 
-## Choice
-
-*Class, a kind of [Expr](#expr).*
-
-A conditional value (`(5 if the total is less than 50, otherwise 0)`):
-the chosen value when the condition holds, else the other. Both have
-the same type.
-
-Attributes:
-
-- **condition**: Expr
-- **chosen**: Expr
-- **other**: Expr
-
 ## Derived
 
 *Class.*
@@ -1373,131 +983,4 @@ Attributes:
 - **name**: text
 - **value**: Expr
 - **description**: optional text
-
-## DerivedRef
-
-*Class, a kind of [Expr](#expr).*
-
-`the excess`: a derived value of the object. Expanded to its value
-before the gate and the generators read the model.
-
-Attributes:
-
-- **derived**: reference to Derived
-
-## Extreme
-
-*Class, a kind of [Expr](#expr).*
-
-`the largest of the readings`, `the smallest of the readings`: the
-largest or smallest element of a list of integers. An empty list has the
-value of `empty`, which qed fills in from the elements' range: its lowest
-value for the largest, its highest for the smallest (never written).
-
-Attributes:
-
-- **list**: reference to Attribute
-- **extremum**: Extremum
-- **empty**: integer
-
-## Member
-
-*Class, a kind of [Expr](#expr).*
-
-`the source of the transition`, `the lower of the multiplicity`: an
-attribute of an object reached from this one, an element of a list in a
-quantifier or a single attribute of a class type (navigation down through
-containment, step 28a).
-
-Attributes:
-
-- **object**: Expr
-- **attr**: reference to Attribute
-
-## Presence
-
-*Class, a kind of [Expr](#expr).*
-
-`the upper of the multiplicity is absent` (present false), `… is present`
-(present true): whether an optional value is given.
-
-Attributes:
-
-- **value**: Expr
-- **present**: boolean
-
-## ElementsOf
-
-*Class, a kind of [Expr](#expr).*
-
-`for each end of the ends of the association, …` (all true) and `there is
-an end of the ends of the association such that …` (all false): a
-quantifier over a list of another object, the object an element or an
-attribute of a class type.
-
-Attributes:
-
-- **all**: boolean
-- **var**: text
-- **object**: Expr
-- **list**: reference to Attribute
-- **body**: Expr
-
-## Reachable
-
-*Class, a kind of [Expr](#expr).*
-
-`the id of the state is reachable from the initial through the transitions
-from the source to the target`: the value is the origin, or the target of
-an element of the edges whose source is reachable (zero or more steps).
-
-Attributes:
-
-- **value**: Expr
-- **origin**: Expr
-- **edges**: reference to Attribute
-- **source**: reference to Attribute
-- **target**: reference to Attribute
-
-## TextTest
-
-*Class, a kind of [Expr](#expr).*
-
-`the name starts with a capital letter`, `the name has only letters and
-digits`: a condition on the characters of a text.
-
-Attributes:
-
-- **text**: Expr
-- **shape**: TextShape
-
-## Distinct
-
-*Class, a kind of [Expr](#expr).*
-
-`no two states have the same name`, `no two transitions such that its
-guard is absent have the same source and the same name of the event`:
-for two elements at different places of a list that both meet the
-filter, the condition `same` is false. `same` compares the keys of the
-two elements, named `var` and `other`; the filter is `true` when the
-sentence has none.
-
-Attributes:
-
-- **var**: text
-
-  The first element's name in the filter and in `same`.
-
-- **other**: text
-
-  The second element's name in `same`.
-
-- **list**: reference to Attribute
-
-- **filter**: Expr
-
-- **same**: Expr
-
-  The keys are equal: `the name of var is equal to the name of other`,
-  joined with `and` for several keys.
 

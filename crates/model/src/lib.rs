@@ -7,6 +7,11 @@
 #[path = "../../../generated/self/rust/ir.rs"]
 pub mod ir;
 
+/// The expressions of the IR, generated from `model/self/expressions.tuml`
+/// (a package of the IR, step 32b); `ir` re-exports them.
+#[path = "../../../generated/self/rust/expressions.rs"]
+pub mod expressions;
+
 /// The platform-specific model (PSM) that MDA lowering produces, generated
 /// from `model/self/psm.tuml` in the same way as the IR.
 #[path = "../../../generated/self/rust/psm.rs"]

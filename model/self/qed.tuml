@@ -1,4 +1,4 @@
-Model Qed, version 1.
+Model Qed, version 1, uses Expressions.
 > The metamodel of qed: the intermediate representation (IR) that every
 > `.tuml` model resolves to.
 >
@@ -8,28 +8,12 @@ A PrimType is one of: Bool, Int, Decimal, String, Id.
 
 An AttrKind is one of: Value, Ref.
 
-A UnaryOp is one of: Not, Neg.
-
-A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
-
 A Severity is one of: Error, Warning.
 
 A ListOp is one of: Append, Clear.
 
 A CodeKind is one of: Type, Operation.
 > What an element defined in code is, at the structure level.
-
-An Extremum is one of: Largest, Smallest.
-> Which end of a list of integers an `Extreme` reads.
-
-A TextShape is one of:
-> What a text test asks of a text.
-  - CapitalFirst
-    > `starts with a capital letter`
-  - LowercaseFirst
-    > `starts with a lowercase letter`
-  - LettersAndDigits
-    > `has only letters and digits` (true of an empty text)
 
 A Model has:
 > A whole model: one package of enumerations, classes and associations.
@@ -305,39 +289,6 @@ An Assignment has:
   - target: reference to Attribute
   - value: Expr
 
-An Expr is abstract.
-> A side-effect-free expression of the bounded action language.
-
-A BoolLit is a kind of Expr and has:
-  - value: boolean
-
-An IntLit is a kind of Expr and has:
-  - value: integer
-
-A DecimalLit is a kind of Expr and has:
-  - value: decimal
-
-A StringLit is a kind of Expr and has:
-  - value: text
-
-An EnumLit is a kind of Expr and has:
-  - literal: reference to EnumLiteral
-
-An AttrRef is a kind of Expr and has:
-  - attr: reference to Attribute
-
-A ParamRef is a kind of Expr and has:
-  - name: text
-
-A Unary is a kind of Expr and has:
-  - op: UnaryOp
-  - operand: Expr
-
-A Binary is a kind of Expr and has:
-  - op: BinaryOp
-  - lhs: Expr
-  - rhs: Expr
-
 A Diagnostic has:
 > A gate finding, phrased with model words.
   - element: identifier
@@ -351,37 +302,6 @@ A ListUpdate has:
   - op: ListOp
   - value: optional Expr
     > The element added, for `Append`.
-
-A Count is a kind of Expr and has:
-  - list: reference to Attribute
-    > `the number of the doses`: how many elements the list holds.
-
-A Sum is a kind of Expr and has:
-  - list: reference to Attribute
-    > `the sum of the doses`: the sum of a list of integers, 0 when empty.
-
-A Length is a kind of Expr and has:
-  - text: Expr
-    > `the length of the name`: how many characters the text has.
-
-A Contains is a kind of Expr and has:
-  - text: Expr
-  - part: Expr
-    > `the name contains "x"`: whether the part occurs in the text.
-
-An Exists is a kind of Expr and has:
-  - var: text
-    > The element's name in the condition (`there is a dose of the doses
-    > such that the dose is greater than 40`).
-  - list: reference to Attribute
-  - body: Expr
-
-A ForAll is a kind of Expr and has:
-  - var: text
-    > The element's name in the condition (`for each dose of the doses,
-    > the dose is at most 50`).
-  - list: reference to Attribute
-  - body: Expr
 
 An Operation has:
 > An external operation, stated by its contract: what it takes, what it
@@ -431,11 +351,6 @@ A CodeElement has:
     > before it is known (`An Attribute is defined in Qed.`, step 32a): it
     > may only be referred to. Absent: the element is defined in code.
 
-A Before is a kind of Expr and has:
-> The value of an attribute before the event (`the delivered before the
-> event`), OCL's `@pre`: only in a postcondition.
-  - attr: reference to Attribute
-
 A Query has:
 > A question about the objects of the model, answered without changing
 > them (AndroMDA's finders, OCL's `select` and `collect`): the elements of
@@ -484,14 +399,6 @@ A Requirement has:
     > The requirements it details.
   - description: optional text
 
-A Choice is a kind of Expr and has:
-> A conditional value (`(5 if the total is less than 50, otherwise 0)`):
-> the chosen value when the condition holds, else the other. Both have
-> the same type.
-  - condition: Expr
-  - chosen: Expr
-  - other: Expr
-
 A Derived has:
 > A value computed from others (`The excess of a Pump is the delivered
 > minus 100.`): read like an attribute, never set. It may use the
@@ -500,75 +407,3 @@ A Derived has:
   - name: text
   - value: Expr
   - description: optional text
-
-A DerivedRef is a kind of Expr and has:
-> `the excess`: a derived value of the object. Expanded to its value
-> before the gate and the generators read the model.
-  - derived: reference to Derived
-
-An Extreme is a kind of Expr and has:
-> `the largest of the readings`, `the smallest of the readings`: the
-> largest or smallest element of a list of integers. An empty list has the
-> value of `empty`, which qed fills in from the elements' range: its lowest
-> value for the largest, its highest for the smallest (never written).
-  - list: reference to Attribute
-  - extremum: Extremum
-  - empty: integer
-
-A Member is a kind of Expr and has:
-> `the source of the transition`, `the lower of the multiplicity`: an
-> attribute of an object reached from this one, an element of a list in a
-> quantifier or a single attribute of a class type (navigation down through
-> containment, step 28a).
-  - object: Expr
-  - attr: reference to Attribute
-
-A Presence is a kind of Expr and has:
-> `the upper of the multiplicity is absent` (present false), `… is present`
-> (present true): whether an optional value is given.
-  - value: Expr
-  - present: boolean
-
-An ElementsOf is a kind of Expr and has:
-> `for each end of the ends of the association, …` (all true) and `there is
-> an end of the ends of the association such that …` (all false): a
-> quantifier over a list of another object, the object an element or an
-> attribute of a class type.
-  - all: boolean
-  - var: text
-  - object: Expr
-  - list: reference to Attribute
-  - body: Expr
-
-A Reachable is a kind of Expr and has:
-> `the id of the state is reachable from the initial through the transitions
-> from the source to the target`: the value is the origin, or the target of
-> an element of the edges whose source is reachable (zero or more steps).
-  - value: Expr
-  - origin: Expr
-  - edges: reference to Attribute
-  - source: reference to Attribute
-  - target: reference to Attribute
-
-A TextTest is a kind of Expr and has:
-> `the name starts with a capital letter`, `the name has only letters and
-> digits`: a condition on the characters of a text.
-  - text: Expr
-  - shape: TextShape
-
-A Distinct is a kind of Expr and has:
-> `no two states have the same name`, `no two transitions such that its
-> guard is absent have the same source and the same name of the event`:
-> for two elements at different places of a list that both meet the
-> filter, the condition `same` is false. `same` compares the keys of the
-> two elements, named `var` and `other`; the filter is `true` when the
-> sentence has none.
-  - var: text
-    > The first element's name in the filter and in `same`.
-  - other: text
-    > The second element's name in `same`.
-  - list: reference to Attribute
-  - filter: Expr
-  - same: Expr
-    > The keys are equal: `the name of var is equal to the name of other`,
-    > joined with `and` for several keys.

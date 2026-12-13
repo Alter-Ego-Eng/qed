@@ -142,7 +142,10 @@ Plan, each part with the same fixed point and byte-for-byte checks:
   another by a forward declaration (`An Attribute is defined in Qed.`),
   only by reference, so the metamodel's packages form no cycle. Left: a
   patch operation that moves declarations between models.
-- 32b. The metamodel in packages: `qed.tuml` split into `structure`,
+- 32b. (Started 2026-12-13: `expressions.tuml` holds the 30 declarations
+  of expressions, with forward declarations of `Attribute`, `Derived` and
+  `EnumLiteral`; `ir.rs` and `IR.lean` re-export it, so no code changed.)
+  The metamodel in packages: `qed.tuml` split into `structure`,
   `expressions`, `machines`, `operations`, `queries` and `requirements`
   (references between them are identifiers, so the imports form a DAG, as
   Lean needs); the self cartridge writes one Rust module and one Lean file

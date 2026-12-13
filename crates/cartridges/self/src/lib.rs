@@ -342,10 +342,9 @@ impl<'m> Meta<'m> {
             self.value_imports()
                 .iter()
                 .map(|m| {
-                    let names: Vec<&str> = m
-                        .enums
-                        .iter()
-                        .map(|e| e.name.as_str())
+                    let names: Vec<&str> = ["Id", "Decimal"]
+                        .into_iter()
+                        .chain(m.enums.iter().map(|e| e.name.as_str()))
                         .chain(
                             m.classes
                                 .iter()
@@ -357,13 +356,17 @@ impl<'m> Meta<'m> {
                 })
                 .collect::<String>()
         );
-        s.push_str(
-            "\
-             /-- Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`. -/\n\
-             abbrev Id := String\n\n\
-             /-- Exact decimal literal, kept as text. -/\n\
-             abbrev Decimal := String\n",
-        );
+        // With imported packages, `Id` and `Decimal` are theirs, exported
+        // above: one constant each, never two that `open` makes ambiguous.
+        if self.value_imports().is_empty() {
+            s.push_str(
+                "\
+                 /-- Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`. -/\n\
+                 abbrev Id := String\n\n\
+                 /-- Exact decimal literal, kept as text. -/\n\
+                 abbrev Decimal := String\n",
+            );
+        }
         for e in &self.model.enums {
             s.push('\n');
             s.push_str(&lean_doc(&e.description, ""));
