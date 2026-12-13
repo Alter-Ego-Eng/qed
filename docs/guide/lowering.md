@@ -12,6 +12,11 @@ qed lower shop.tuml --profile local                    # the PSM, as canonical J
 qed lower shop.tuml --profile cloud --format markdown  # the PSM, for review
 ```
 
+The lowering is also written in qed, in sentences
+(`model/transformations/lowering.tuml`, see
+[transformations](transformations.md#the-lowering)); it agrees with the
+Rust lowering on every model of the repository.
+
 `qed lower` runs the model gate first, then the lowering, then the
 [platform gate](../reference/diagnostics.md#platform-gate) on the result, and
 prints only if every step passes. Lowering is deterministic: the same model and

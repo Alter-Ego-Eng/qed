@@ -19,8 +19,11 @@
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
 use super::names::{camel, words};
+mod print;
+pub use print::print;
+
 use crate::transformation::{
-    Derived, Item, Mapping, Naming, Relation, Source, Term, Transformation,
+    Derived, Item, Mapping, Naming, Refusal, Relation, Source, Term, Transformation,
 };
 
 /// The words that end a name.
@@ -171,6 +174,10 @@ impl Parser {
         }
     }
 
+    fn is_upper_at(&self, k: usize) -> bool {
+        matches!(self.peek_at(k), Tok::Word(w) if w.starts_with(|c: char| c.is_ascii_uppercase()))
+    }
+
     fn is_upper(&self) -> bool {
         matches!(self.peek(), Tok::Word(w) if w.starts_with(|c: char| c.is_ascii_uppercase()))
     }
@@ -262,18 +269,54 @@ impl Parser {
             description,
             derived: Vec::new(),
             mappings: Vec::new(),
+            refusals: Vec::new(),
         };
         loop {
             if self.is_word("The") {
                 t.derived.push(self.derived()?);
+            } else if self.is_word("Refuse") {
+                t.refusals.push(self.refusal()?);
             } else if self.is_word("Make") {
                 t.mappings.push(self.mapping()?);
             } else if *self.peek() == Tok::Eof {
                 return Ok(t);
             } else {
-                return self.fail("\"The\", \"Make\" or the end of the text");
+                return self.fail("\"The\", \"Refuse\", \"Make\" or the end of the text");
             }
         }
+    }
+
+    /// `Refuse an Attribute [of M] [at TERM] if CONDITION: MESSAGE.`
+    fn refusal(&mut self) -> Result<Refusal, Error> {
+        self.word("Refuse")?;
+        self.article()?;
+        let class = self.upper()?;
+        let model = if self.is_word("of") {
+            self.next();
+            Some(self.upper()?)
+        } else {
+            None
+        };
+        let element = if self.is_word("at") {
+            self.next();
+            Some(self.primary()?)
+        } else {
+            None
+        };
+        self.word("if")?;
+        let condition = self.condition()?;
+        self.tok(Tok::Colon, "\":\" and the reason")?;
+        let message = self.term()?;
+        self.tok(Tok::Period, "\".\"")?;
+        let description = self.description();
+        Ok(Refusal {
+            class,
+            model,
+            element,
+            condition,
+            message,
+            description,
+        })
     }
 
     /// `The moves of an Event are TERM.`
@@ -491,6 +534,26 @@ impl Parser {
                         sources,
                     })
                 }
+                "for" if self.is_word_at(1, "each") => {
+                    self.words("for each")?;
+                    let variable = self.name()?;
+                    self.word("of")?;
+                    let list = self.primary()?;
+                    let condition = if self.is_word("such") {
+                        self.words("such that")?;
+                        Some(Box::new(self.condition()?))
+                    } else {
+                        None
+                    };
+                    self.tok(Tok::Comma, "\",\" before the value for each element")?;
+                    let body = self.primary()?;
+                    Ok(Term::ForEach {
+                        variable,
+                        list: Box::new(list),
+                        condition,
+                        body: Box::new(body),
+                    })
+                }
                 "each" => {
                     self.next();
                     if self.is_upper() {
@@ -531,6 +594,18 @@ impl Parser {
                         self.next();
                         self.word("of")?;
                         return Ok(Term::First {
+                            list: Box::new(self.primary()?),
+                        });
+                    }
+                    if self.is_word("last") && self.is_word_at(1, "of") {
+                        self.words("last of")?;
+                        return Ok(Term::Last {
+                            list: Box::new(self.primary()?),
+                        });
+                    }
+                    if self.is_word("number") && self.is_word_at(1, "of") {
+                        self.words("number of")?;
+                        return Ok(Term::Count {
                             list: Box::new(self.primary()?),
                         });
                     }
@@ -667,6 +742,13 @@ impl Parser {
             });
         }
         self.word("is")?;
+        if (self.is_word("a") || self.is_word("an")) && self.is_upper_at(1) {
+            self.next();
+            return Ok(Term::IsA {
+                object: Box::new(lhs),
+                class: self.upper()?,
+            });
+        }
         let relation = if self.is_word("equal") {
             self.words("equal to")?;
             Relation::Equal
@@ -697,242 +779,5 @@ impl Parser {
             relation,
             rhs: Box::new(rhs),
         })
-    }
-}
-
-/// The canonical text of a transformation.
-pub fn print(t: &Transformation) -> String {
-    let mut s = format!(
-        "Transformation {}, version {}, from {} to {}.\n",
-        t.name,
-        t.version,
-        t.sources.join(" and "),
-        t.target
-    );
-    desc(&mut s, &t.description, "");
-    for d in &t.derived {
-        s.push_str(&format!(
-            "\nThe {} of {} {} {} {}.\n",
-            words(&d.name),
-            article(&d.class),
-            d.class,
-            if d.many { "are" } else { "is" },
-            term(&d.value)
-        ));
-        desc(&mut s, &d.description, "");
-    }
-    for m in &t.mappings {
-        let sources: Vec<String> = m
-            .sources
-            .iter()
-            .map(|src| {
-                let mut x = match &src.model {
-                    Some(m) => format!("{} {} of {m}", article(&src.class), src.class),
-                    None => format!("{} {}", article(&src.class), src.class),
-                };
-                if src.variable != variable(&src.class) {
-                    x.push_str(&format!(" (the {})", words(&src.variable)));
-                }
-                x
-            })
-            .collect();
-        s.push_str(&format!(
-            "\nMake {} {}{} from {}:\n",
-            article(&m.made),
-            m.made,
-            label_text(&m.label),
-            sources.join(" and ")
-        ));
-        desc(&mut s, &m.description, "");
-        for i in &m.items {
-            s.push_str(&format!("  - {}: {}\n", words(&i.field), term(&i.value)));
-            desc(&mut s, &i.description, "    ");
-        }
-    }
-    s
-}
-
-fn article(class: &str) -> &'static str {
-    if class.starts_with(['A', 'E', 'I', 'O', 'U']) {
-        "an"
-    } else {
-        "a"
-    }
-}
-
-fn desc(s: &mut String, d: &Option<String>, indent: &str) {
-    if let Some(d) = d {
-        for line in d.lines() {
-            if line.is_empty() {
-                s.push_str(&format!("{indent}>\n"));
-            } else {
-                s.push_str(&format!("{indent}> {line}\n"));
-            }
-        }
-    }
-}
-
-fn term(t: &Term) -> String {
-    match t {
-        Term::Var { name } => format!("the {}", words(name)),
-        Term::Nav {
-            name,
-            object,
-            distinct,
-        } => format!(
-            "the {}{} of {}",
-            if *distinct { "distinct " } else { "" },
-            words(name),
-            primary(object)
-        ),
-        Term::First { list } => format!("the first of {}", primary(list)),
-        Term::Lookup { class, ids, each } => format!(
-            "{} {class} identified by {}",
-            if *each { "each" } else { "the" },
-            primary(ids)
-        ),
-        Term::Each {
-            variable,
-            list,
-            condition,
-            key,
-        } => {
-            let mut s = format!("each {} of {}", words(variable), primary(list));
-            if let Some(c) = condition {
-                s.push_str(&format!(" such that {}", condition_text(c)));
-            }
-            if let Some(k) = key {
-                s.push_str(&format!(" sorted by {}", primary(k)));
-            }
-            s
-        }
-        Term::Make {
-            made,
-            label,
-            sources,
-        } => {
-            let s: Vec<String> = sources.iter().map(primary).collect();
-            format!(
-                "{} {made}{} from {}",
-                article(made),
-                label_text(label),
-                s.join(", and ")
-            )
-        }
-        Term::IntTerm { value } if *value < 0 => format!("negative {}", -value),
-        Term::IntTerm { value } => value.to_string(),
-        Term::TextTerm { value } => format!("\"{value}\""),
-        Term::TruthTerm { value } => value.to_string(),
-        Term::Nothing => "nothing".to_string(),
-        Term::Join { parts } => parts
-            .iter()
-            .map(term)
-            .collect::<Vec<_>>()
-            .join(" followed by "),
-        Term::Named { naming, text } => format!(
-            "the {} of {}",
-            match naming {
-                Naming::SnakeCase => "snake case",
-                Naming::KebabCase => "kebab case",
-                Naming::Plural => "plural",
-            },
-            primary(text)
-        ),
-        Term::Cases {
-            values,
-            conditions,
-            other,
-        } => {
-            let cases: Vec<String> = values
-                .iter()
-                .zip(conditions)
-                .map(|(v, c)| format!("{} if {}", term(v), condition_text(c)))
-                .collect();
-            format!("({}, otherwise {})", cases.join(", "), term(other))
-        }
-        other => format!("whether {}", condition_text(other)),
-    }
-}
-
-/// A value where a single value is read: a join in parentheses.
-fn primary(t: &Term) -> String {
-    match t {
-        Term::Join { .. } => format!("({})", term(t)),
-        _ => term(t),
-    }
-}
-
-/// `, the key,` of a labelled mapping or make.
-fn label_text(label: &Option<String>) -> String {
-    label
-        .as_ref()
-        .map_or(String::new(), |l| format!(", the {},", words(l)))
-}
-
-fn condition_text(t: &Term) -> String {
-    let clause = |c: &Term| match c {
-        Term::All { .. } | Term::Any { .. } => format!("({})", condition_text(c)),
-        _ => condition_text(c),
-    };
-    match t {
-        Term::All { parts } => parts.iter().map(clause).collect::<Vec<_>>().join(" and "),
-        Term::Any { parts } => parts.iter().map(clause).collect::<Vec<_>>().join(" or "),
-        Term::Negation { part } => format!("not ({})", condition_text(part)),
-        Term::Has {
-            object,
-            name,
-            present,
-        } => format!(
-            "{} has {} {}",
-            term(object),
-            if *present {
-                article_lower(&words(name))
-            } else {
-                "no"
-            },
-            words(name)
-        ),
-        Term::Compare { lhs, relation, rhs } => format!(
-            "{} is {} {}",
-            term(lhs),
-            match relation {
-                Relation::Equal => "equal to",
-                Relation::NotEqual => "not equal to",
-                Relation::Less => "less than",
-                Relation::Greater => "greater than",
-                Relation::AtLeast => "at least",
-                Relation::AtMost => "at most",
-            },
-            term(rhs)
-        ),
-        Term::Exists {
-            variable,
-            class,
-            list,
-            condition,
-        } => match class {
-            Some(c) => format!(
-                "there is {} {c} within {} such that {}",
-                article(c),
-                term(list),
-                condition_text(condition)
-            ),
-            None => format!(
-                "there is {} {} of {} such that {}",
-                article_lower(&words(variable)),
-                words(variable),
-                term(list),
-                condition_text(condition)
-            ),
-        },
-        other => term(other),
-    }
-}
-
-fn article_lower(w: &str) -> &'static str {
-    if w.starts_with(['a', 'e', 'i', 'o', 'u']) {
-        "an"
-    } else {
-        "a"
     }
 }

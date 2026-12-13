@@ -56,3 +56,9 @@ has one (the two languages are meant to converge, step 35):
   mappings, values in parentheses, and objects already made read like
   inputs.)
 - **34g.** `lowering.tuml`, back to back with `crates/mda`, then the switch.
+  (34e and the back-to-back part of 34g done 2026-12-13:
+  `model/transformations/lowering.tuml` agrees with `qed_mda::lower` on
+  every model of the repository and both service profiles, refusals
+  included, and on seeded faults; it asked for `the last of`, `the number
+  of`, `for each … of …, …`, `is a CLASS`, and the inputs named
+  everywhere. The switch of `qed gen` and `qed lower` to it remains.)

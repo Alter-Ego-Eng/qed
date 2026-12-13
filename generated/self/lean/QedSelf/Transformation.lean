@@ -148,6 +148,16 @@ inductive Term where
   /-- `(A if C, B if D, otherwise E)`: the value of the first case whose
     condition holds, otherwise the last. -/
   | Cases (values : Array Term) (conditions : Array Term) (other : Term)
+  /-- `the last of the ends of the association`: the last element, or nothing. -/
+  | Last (list : Term)
+  /-- `the number of the ends of the association`: how many elements a list has. -/
+  | Count (list : Term)
+  /-- `the type of the attribute is a ClassTypeRef`: whether an object is of
+    that class or one of its kinds. -/
+  | IsA (object : Term) («class» : String)
+  /-- `for each machine of the machines of the class, an Operation from ...`:
+    the value for each element, with the element named, as one list. -/
+  | ForEach («variable» : String) (list : Term) (condition : Option Term) (body : Term)
   deriving Repr, BEq, Inhabited
 
 partial def Term.toJsonImpl : Term → Json
@@ -170,6 +180,10 @@ partial def Term.toJsonImpl : Term → Json
   | .Join parts => .obj #[("Join", .obj #[("parts", (Json.ofArray Term.toJsonImpl) parts)])]
   | .Named naming text => .obj #[("Named", .obj #[("naming", toJson naming), ("text", Term.toJsonImpl text)])]
   | .Cases values conditions other => .obj #[("Cases", .obj #[("values", (Json.ofArray Term.toJsonImpl) values), ("conditions", (Json.ofArray Term.toJsonImpl) conditions), ("other", Term.toJsonImpl other)])]
+  | .Last list => .obj #[("Last", .obj #[("list", Term.toJsonImpl list)])]
+  | .Count list => .obj #[("Count", .obj #[("list", Term.toJsonImpl list)])]
+  | .IsA object «class» => .obj #[("IsA", .obj #[("object", Term.toJsonImpl object), ("class", toJson «class»)])]
+  | .ForEach «variable» list condition body => .obj #[("ForEach", .obj #[("variable", toJson «variable»), ("list", Term.toJsonImpl list), ("condition", (Json.ofOption Term.toJsonImpl) condition), ("body", Term.toJsonImpl body)])]
 
 instance : ToJson Term := ⟨Term.toJsonImpl⟩
 
@@ -195,6 +209,10 @@ partial def Term.fromJsonImpl (j : Json) : Except String Term := do
   | "Join" => return .Join (← body.getWith (Json.toArray Term.fromJsonImpl) "parts")
   | "Named" => return .Named (← body.getWith fromJson? "naming") (← body.getWith Term.fromJsonImpl "text")
   | "Cases" => return .Cases (← body.getWith (Json.toArray Term.fromJsonImpl) "values") (← body.getWith (Json.toArray Term.fromJsonImpl) "conditions") (← body.getWith Term.fromJsonImpl "other")
+  | "Last" => return .Last (← body.getWith Term.fromJsonImpl "list")
+  | "Count" => return .Count (← body.getWith Term.fromJsonImpl "list")
+  | "IsA" => return .IsA (← body.getWith Term.fromJsonImpl "object") (← body.getWith fromJson? "class")
+  | "ForEach" => return .ForEach (← body.getWith fromJson? "variable") (← body.getWith Term.fromJsonImpl "list") (← body.getWith (Json.toOption Term.fromJsonImpl) "condition") (← body.getWith Term.fromJsonImpl "body")
   | t => throw s!"unknown Term variant {t}"
 
 instance : FromJson Term := ⟨Term.fromJsonImpl⟩
@@ -300,6 +318,44 @@ instance : FromJson Mapping where
       items := (← j.getWith (Json.toArray fromJson?) "items"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- `Refuse an Attribute if ...: "message".`: an object of a source class,
+  or of the target class (`of Psm`), that the transformation refuses, with
+  the reason. The inputs are named by their class everywhere (`the
+  model`), and so is the output in a refusal of a target class (`the
+  platform`). -/
+structure Refusal where
+  «class» : String
+  /-- The metamodel of the class, when another defines a class of the same
+    name: `a Operation of Psm`. -/
+  model : Option String
+  /-- `at the source of the column`: the element the refusal names;
+    otherwise the object's id, or its class in words and its name
+    (`profile local`). -/
+  element : Option Term
+  condition : Term
+  message : Term
+  description : Option String
+  deriving Repr, BEq, Inhabited
+
+instance : ToJson Refusal where
+  toJson x := .obj #[
+    ("class", toJson x.«class»),
+    ("model", (Json.ofOption toJson) x.model),
+    ("element", (Json.ofOption toJson) x.element),
+    ("condition", toJson x.condition),
+    ("message", toJson x.message),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson Refusal where
+  fromJson? j := do
+    return {
+      «class» := (← j.getWith fromJson? "class"),
+      model := (← j.getWith (Json.toOption fromJson?) "model"),
+      element := (← j.getWith (Json.toOption fromJson?) "element"),
+      condition := (← j.getWith fromJson? "condition"),
+      message := (← j.getWith fromJson? "message"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
+
 structure Transformation where
   name : String
   version : Int
@@ -310,8 +366,13 @@ structure Transformation where
   target : String
   description : Option String
   derived : Array Derived
-  /-- The first is the entry: it makes the output from the first input. -/
+  /-- The first is the entry: it makes the output from the first input,
+    or from every input when it has a source for each. -/
   mappings : Array Mapping
+  /-- What the target cannot hold, checked on the inputs before the output
+    is made and on the output after: every refusal that applies is
+    reported, none is an output. -/
+  refusals : Array Refusal
   deriving Repr, BEq, Inhabited
 
 instance : ToJson Transformation where
@@ -322,7 +383,8 @@ instance : ToJson Transformation where
     ("target", toJson x.target),
     ("description", (Json.ofOption toJson) x.description),
     ("derived", (Json.ofArray toJson) x.derived),
-    ("mappings", (Json.ofArray toJson) x.mappings)]
+    ("mappings", (Json.ofArray toJson) x.mappings),
+    ("refusals", (Json.ofArray toJson) x.refusals)]
 
 instance : FromJson Transformation where
   fromJson? j := do
@@ -333,6 +395,7 @@ instance : FromJson Transformation where
       target := (← j.getWith fromJson? "target"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       derived := (← j.getWith (Json.toArray fromJson?) "derived"),
-      mappings := (← j.getWith (Json.toArray fromJson?) "mappings") }
+      mappings := (← j.getWith (Json.toArray fromJson?) "mappings"),
+      refusals := (← j.getWith (Json.toArray fromJson?) "refusals") }
 
 end Qed.Transformation

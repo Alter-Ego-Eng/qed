@@ -126,7 +126,23 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 r("UPPER"),
                 lit("."),
                 d(),
-                star(alt(vec![r("derived"), r("mapping")])),
+                star(alt(vec![r("derived"), r("refusal"), r("mapping")])),
+            ]),
+        ),
+        (
+            "refusal",
+            seq(vec![
+                lit("Refuse"),
+                article(),
+                r("UPPER"),
+                opt(seq(vec![lit("of"), r("UPPER")])),
+                opt(seq(vec![lit("at"), r("primary")])),
+                lit("if"),
+                r("tcondition"),
+                lit(":"),
+                r("term"),
+                lit("."),
+                d(),
             ]),
         ),
         (
@@ -215,6 +231,15 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                     star(seq(vec![lit(","), lit("and"), r("primary")])),
                 ]),
                 seq(vec![
+                    phrase("for each"),
+                    r("name"),
+                    lit("of"),
+                    r("primary"),
+                    opt(seq(vec![phrase("such that"), r("tcondition")])),
+                    lit(","),
+                    r("primary"),
+                ]),
+                seq(vec![
                     lit("each"),
                     alt(vec![
                         seq(vec![r("UPPER"), phrase("identified by"), r("primary")]),
@@ -230,7 +255,11 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 seq(vec![
                     lit("the"),
                     alt(vec![
-                        seq(vec![lit("first"), lit("of"), r("primary")]),
+                        seq(vec![
+                            alt(vec![lit("first"), lit("last"), lit("number")]),
+                            lit("of"),
+                            r("primary"),
+                        ]),
                         seq(vec![
                             alt(vec![
                                 phrase("snake case"),
@@ -284,6 +313,7 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                     alt(vec![article(), lit("no")]),
                     r("name"),
                 ]),
+                seq(vec![r("term"), lit("is"), article(), r("UPPER")]),
                 seq(vec![r("term"), lit("is"), r("relation"), r("term")]),
             ]),
         ),

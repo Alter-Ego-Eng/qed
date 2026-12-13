@@ -12,3 +12,4 @@ serde_json.workspace = true
 
 [dev-dependencies]
 qed-cartridge-api.workspace = true
+qed-mda.workspace = true

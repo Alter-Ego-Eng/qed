@@ -45,5 +45,5 @@ backtracking).
 
 Text qed writes itself (translation, repairs, rendered pages) uses the
 preferred forms. Not planned: dropping `the`, free word order, synonyms of a
-model's own names. Measured by the fault and gate benchmarks: first-time
+model's own names (revised 2026-12-13: declared synonyms are step 37). Measured by the fault and gate benchmarks: first-time
 acceptance of naturally phrased patches, and tokens spent on repairs.

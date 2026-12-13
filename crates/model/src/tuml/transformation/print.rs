@@ -1,0 +1,291 @@
+//! The canonical text of a transformation: one spelling per construct,
+//! parentheses where a value would otherwise seem to run on.
+
+use super::super::names::words;
+use super::variable;
+use crate::transformation::{Naming, Relation, Term, Transformation};
+
+/// The canonical text of a transformation.
+pub fn print(t: &Transformation) -> String {
+    let mut s = format!(
+        "Transformation {}, version {}, from {} to {}.\n",
+        t.name,
+        t.version,
+        t.sources.join(" and "),
+        t.target
+    );
+    desc(&mut s, &t.description, "");
+    for d in &t.derived {
+        s.push_str(&format!(
+            "\nThe {} of {} {} {} {}.\n",
+            words(&d.name),
+            article(&d.class),
+            d.class,
+            if d.many { "are" } else { "is" },
+            term(&d.value)
+        ));
+        desc(&mut s, &d.description, "");
+    }
+    for r in &t.refusals {
+        s.push_str(&format!("\nRefuse {} {}", article(&r.class), r.class));
+        if let Some(m) = &r.model {
+            s.push_str(&format!(" of {m}"));
+        }
+        if let Some(e) = &r.element {
+            s.push_str(&format!(" at {}", primary(e)));
+        }
+        s.push_str(&format!(
+            " if {}: {}.\n",
+            condition_text(&r.condition),
+            term(&r.message)
+        ));
+        desc(&mut s, &r.description, "");
+    }
+    for m in &t.mappings {
+        let sources: Vec<String> = m
+            .sources
+            .iter()
+            .map(|src| {
+                let mut x = match &src.model {
+                    Some(m) => format!("{} {} of {m}", article(&src.class), src.class),
+                    None => format!("{} {}", article(&src.class), src.class),
+                };
+                if src.variable != variable(&src.class) {
+                    x.push_str(&format!(" (the {})", words(&src.variable)));
+                }
+                x
+            })
+            .collect();
+        s.push_str(&format!(
+            "\nMake {} {}{} from {}:\n",
+            article(&m.made),
+            m.made,
+            label_text(&m.label),
+            sources.join(" and ")
+        ));
+        desc(&mut s, &m.description, "");
+        for i in &m.items {
+            s.push_str(&format!("  - {}: {}\n", words(&i.field), term(&i.value)));
+            desc(&mut s, &i.description, "    ");
+        }
+    }
+    s
+}
+
+fn article(class: &str) -> &'static str {
+    if class.starts_with(['A', 'E', 'I', 'O', 'U']) {
+        "an"
+    } else {
+        "a"
+    }
+}
+
+fn desc(s: &mut String, d: &Option<String>, indent: &str) {
+    if let Some(d) = d {
+        for line in d.lines() {
+            if line.is_empty() {
+                s.push_str(&format!("{indent}>\n"));
+            } else {
+                s.push_str(&format!("{indent}> {line}\n"));
+            }
+        }
+    }
+}
+
+fn term(t: &Term) -> String {
+    match t {
+        Term::Var { name } => format!("the {}", words(name)),
+        Term::Nav {
+            name,
+            object,
+            distinct,
+        } => format!(
+            "the {}{} of {}",
+            if *distinct { "distinct " } else { "" },
+            words(name),
+            operand(object)
+        ),
+        Term::First { list } => format!("the first of {}", operand(list)),
+        Term::Last { list } => format!("the last of {}", operand(list)),
+        Term::Count { list } => format!("the number of {}", operand(list)),
+        Term::ForEach {
+            variable,
+            list,
+            condition,
+            body,
+        } => {
+            let mut s = format!("for each {} of {}", words(variable), primary(list));
+            if let Some(c) = condition {
+                s.push_str(&format!(" such that {}", condition_text(c)));
+            }
+            s.push_str(&format!(", {}", primary(body)));
+            s
+        }
+        Term::Lookup { class, ids, each } => format!(
+            "{} {class} identified by {}",
+            if *each { "each" } else { "the" },
+            primary(ids)
+        ),
+        Term::Each {
+            variable,
+            list,
+            condition,
+            key,
+        } => {
+            let mut s = format!("each {} of {}", words(variable), primary(list));
+            if let Some(c) = condition {
+                s.push_str(&format!(" such that {}", condition_text(c)));
+            }
+            if let Some(k) = key {
+                s.push_str(&format!(" sorted by {}", primary(k)));
+            }
+            s
+        }
+        Term::Make {
+            made,
+            label,
+            sources,
+        } => {
+            let s: Vec<String> = sources.iter().map(primary).collect();
+            format!(
+                "{} {made}{} from {}",
+                article(made),
+                label_text(label),
+                s.join(", and ")
+            )
+        }
+        Term::IntTerm { value } if *value < 0 => format!("negative {}", -value),
+        Term::IntTerm { value } => value.to_string(),
+        Term::TextTerm { value } => format!("\"{value}\""),
+        Term::TruthTerm { value } => value.to_string(),
+        Term::Nothing => "nothing".to_string(),
+        Term::Join { parts } => parts
+            .iter()
+            .map(|p| match p {
+                Term::ForEach { .. } => format!("({})", term(p)),
+                _ => term(p),
+            })
+            .collect::<Vec<_>>()
+            .join(" followed by "),
+        Term::Named { naming, text } => format!(
+            "the {} of {}",
+            match naming {
+                Naming::SnakeCase => "snake case",
+                Naming::KebabCase => "kebab case",
+                Naming::Plural => "plural",
+            },
+            primary(text)
+        ),
+        Term::Cases {
+            values,
+            conditions,
+            other,
+        } => {
+            let cases: Vec<String> = values
+                .iter()
+                .zip(conditions)
+                .map(|(v, c)| format!("{} if {}", term(v), condition_text(c)))
+                .collect();
+            format!("({}, otherwise {})", cases.join(", "), term(other))
+        }
+        other => format!("whether {}", condition_text(other)),
+    }
+}
+
+/// A value that more words follow: also a list chosen by a condition or
+/// put in order, whose condition would otherwise seem to run on.
+fn operand(t: &Term) -> String {
+    match t {
+        Term::Each { condition, key, .. } if condition.is_some() || key.is_some() => {
+            format!("({})", term(t))
+        }
+        Term::ForEach { .. } => format!("({})", term(t)),
+        _ => primary(t),
+    }
+}
+
+/// A value where a single value is read: a join in parentheses.
+fn primary(t: &Term) -> String {
+    match t {
+        Term::Join { .. } => format!("({})", term(t)),
+        _ => term(t),
+    }
+}
+
+/// `, the key,` of a labelled mapping or make.
+fn label_text(label: &Option<String>) -> String {
+    label
+        .as_ref()
+        .map_or(String::new(), |l| format!(", the {},", words(l)))
+}
+
+fn condition_text(t: &Term) -> String {
+    let clause = |c: &Term| match c {
+        Term::All { .. } | Term::Any { .. } => format!("({})", condition_text(c)),
+        _ => condition_text(c),
+    };
+    match t {
+        Term::All { parts } => parts.iter().map(clause).collect::<Vec<_>>().join(" and "),
+        Term::Any { parts } => parts.iter().map(clause).collect::<Vec<_>>().join(" or "),
+        Term::Negation { part } => format!("not ({})", condition_text(part)),
+        Term::Has {
+            object,
+            name,
+            present,
+        } => format!(
+            "{} has {} {}",
+            term(object),
+            if *present {
+                article_lower(&words(name))
+            } else {
+                "no"
+            },
+            words(name)
+        ),
+        Term::Compare { lhs, relation, rhs } => format!(
+            "{} is {} {}",
+            term(lhs),
+            match relation {
+                Relation::Equal => "equal to",
+                Relation::NotEqual => "not equal to",
+                Relation::Less => "less than",
+                Relation::Greater => "greater than",
+                Relation::AtLeast => "at least",
+                Relation::AtMost => "at most",
+            },
+            term(rhs)
+        ),
+        Term::IsA { object, class } => {
+            format!("{} is {} {class}", term(object), article(class))
+        }
+        Term::Exists {
+            variable,
+            class,
+            list,
+            condition,
+        } => match class {
+            Some(c) => format!(
+                "there is {} {c} within {} such that {}",
+                article(c),
+                term(list),
+                condition_text(condition)
+            ),
+            None => format!(
+                "there is {} {} of {} such that {}",
+                article_lower(&words(variable)),
+                words(variable),
+                term(list),
+                condition_text(condition)
+            ),
+        },
+        other => term(other),
+    }
+}
+
+fn article_lower(w: &str) -> &'static str {
+    if w.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    }
+}

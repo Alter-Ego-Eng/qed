@@ -1,0 +1,510 @@
+Transformation Lowering, version 1, from Qed and Profile to Psm.
+> The platform-specific model of a service, made from a domain model and a
+> target profile: tables, an HTTP interface, security, observability,
+> scaling and deployment. It says in sentences what crates/mda/src/lower.rs
+> does, and agrees with it on every domain model (crates/transform/tests).
+
+The chain of a Class are (the chain of the Class identified by the superclass of the class followed by the class if the class has a superclass, otherwise the class).
+> The class and its ancestors, the root first: a table stores them all.
+
+The machines of a Class are the statemachine of the chain of the class.
+> The life cycles of the class, its ancestors' first.
+
+The table of a Class is the snake case of the name of the class.
+
+The collection of a Class is "/api/" followed by the kebab case of the plural of the table of the class.
+> The path of the class's objects.
+
+The item of a Class is the collection of the class followed by "/{id}".
+> The path of one object.
+
+The concrete classes of a Model are each class of the classes of the model such that the abstract of the class is equal to false.
+> The classes with objects of their own, so with a table.
+
+The service of a Model is the kebab case of the name of the model.
+> The name of the service, its image and its components.
+
+The parts of a Class are each attribute of the attrs of the chain of the class such that the type of the attribute is a ClassTypeRef and the upper of the multiplicity of the attribute is not equal to 1 and the kind of the attribute is equal to "Value".
+> Lists of parts: each part's row points back at its whole.
+
+The links of a Class are each attribute of the attrs of the chain of the class such that the type of the attribute is a ClassTypeRef and the upper of the multiplicity of the attribute is not equal to 1 and the kind of the attribute is equal to "Ref".
+> Lists of references: each gets a join table.
+
+The stored of a Class are each attribute of the attrs of the chain of the class such that not (the type of the attribute is a ClassTypeRef and the upper of the multiplicity of the attribute is not equal to 1).
+> The attributes stored in the class's own row: values, lists of values
+> (arrays) and single references (foreign keys).
+
+The references of a Class are each attribute of the stored of the class such that the type of the attribute is a ClassTypeRef.
+
+The paired of an Association is whether the number of the ends of the association is equal to 2 and (the upper of the multiplicity of the first of the ends of the association is equal to 1 or the upper of the multiplicity of the last of the ends of the association is equal to 1).
+> A binary association with an end of one: a key on the other side, no
+> join table.
+
+The one of an Association is (the first of the ends of the association if the upper of the multiplicity of the first of the ends of the association is equal to 1, otherwise the last of the ends of the association).
+> The end referred to by a key; of two ends of one, the first.
+
+The many of an Association is (the last of the ends of the association if the upper of the multiplicity of the first of the ends of the association is equal to 1, otherwise the first of the ends of the association).
+> The end whose table holds the key.
+
+The sql type of a PrimTypeRef is ("Boolean" if the prim of the prim type ref is equal to "Bool", "BigInt" if the prim of the prim type ref is equal to "Int", "Numeric" if the prim of the prim type ref is equal to "Decimal", otherwise "Text").
+
+The events of a StateMachine are each transition of the transitions of the state machine such that the first of (each other of the transitions of the state machine such that the name of the event of the other is equal to the name of the event of the transition) is equal to the transition.
+> The first transition of each event: one operation per event.
+
+Refuse a Profile if the profile has no deployment: "the profile has no [deployment] section, so it cannot lower a domain model".
+> A profile for domain models says how to deploy, store, secure, observe
+> and scale them.
+
+Refuse a Profile if the profile has no database: "the profile has no [database] section, so it cannot lower a domain model".
+
+Refuse a Profile if the profile has no security: "the profile has no [security] section, so it cannot lower a domain model".
+
+Refuse a Profile if the profile has no observability: "the profile has no [observability] section, so it cannot lower a domain model".
+
+Refuse a Profile if the profile has no scaling: "the profile has no [scaling] section, so it cannot lower a domain model".
+
+Refuse a Profile if the profile has a scaling and (the min replicas of the scaling of the profile is less than 1 or the min replicas of the scaling of the profile is greater than the max replicas of the scaling of the profile): "replicas must satisfy 1 <= min_replicas <= max_replicas (got " followed by the min replicas of the scaling of the profile followed by " and " followed by the max replicas of the scaling of the profile followed by ")".
+
+Refuse a Profile if the profile has a scaling and the scaling of the profile has a target cpu percent and (the target cpu percent of the scaling of the profile is less than 1 or the target cpu percent of the scaling of the profile is greater than 100): "target_cpu_percent must be 1 to 100 (got " followed by the target cpu percent of the scaling of the profile followed by ")".
+
+Refuse a Profile if the profile has a scaling and the scaling of the profile has a target cpu percent and the scaling of the profile has no cpu millicores: "target_cpu_percent is relative to the reserved CPU: set cpu_millicores too".
+
+Refuse a Profile if the profile has a scaling and the scaling of the profile has a cpu millicores and the cpu millicores of the scaling of the profile is less than 1: "cpu_millicores must be positive".
+
+Refuse a Profile if the profile has a scaling and the scaling of the profile has a memory mebibytes and the memory mebibytes of the scaling of the profile is less than 1: "memory_mebibytes must be positive".
+
+Refuse a Profile if the profile has a deployment and (the service port of the deployment of the profile is less than 1 or the service port of the deployment of the profile is greater than 65535): "service_port must be 1 to 65535".
+
+Refuse an Attribute if the type of the attribute is a ClassTypeRef and the abstract of the Class identified by the target of the type of the attribute is equal to true and there is a class of the concrete classes of the model such that there is an other of the attrs of the chain of the class such that the other is equal to the attribute: the target of the type of the attribute followed by " is abstract, so it has no table to refer to; refer to one of its concrete kinds".
+> A reference is a key to a table, and an abstract class has none.
+
+Refuse an AssociationEnd if the abstract of the Class identified by the participant of the association end is equal to true: the participant of the association end followed by " is abstract, so it has no table to refer to; refer to one of its concrete kinds".
+
+Refuse an Attribute if not (the type of the attribute is a ClassTypeRef) and the multiplicity of the attribute has no upper and there is a class of the concrete classes of the model such that there is an other of the attrs of the chain of the class such that the other is equal to the attribute: "a list of values needs a maximum to be stored: write `list of at most N ...`".
+> A list of values is an array column, which needs a size.
+
+Refuse a Query if (the query has a selects or the query has a context) and the abstract of the Class identified by (the selects of the query if the query has a selects, otherwise the context of the query) is equal to true: (the selects of the query if the query has a selects, otherwise the context of the query) followed by " is not stored in a table of its own (an abstract class): query a concrete class".
+
+Refuse a Column of Psm at the source of the column if the first of (each other of the columns of the tables of the database of the platform such that the id of the other is equal to the id of the column) is not equal to the column: "column " followed by the name of the column followed by " of table " followed by the name of the first of (each table of the tables of the database of the platform such that there is a kept of the columns of the table such that the kept is equal to the column) followed by " would store both " followed by (the source of the first of (each other of the columns of the tables of the database of the platform such that the id of the other is equal to the id of the column) if the first of (each other of the columns of the tables of the database of the platform such that the id of the other is equal to the id of the column) has a source, otherwise "the primary key") followed by " and " followed by the source of the column followed by "; rename one of them".
+> Two values of a class stored in one column.
+
+Refuse a Table of Psm at the source of the table if the first of (each other of the tables of the database of the platform such that the name of the other is equal to the name of the table) is not equal to the table: "its join table " followed by the name of the table followed by " has the name of another table; rename one of them".
+
+Refuse an Operation of Psm at (the source of the operation if the operation has a source, otherwise the id of the operation) if the first of (each other of the operations of the api of the platform such that the method of the other is equal to the method of the operation and the path of the other is equal to the path of the operation) is not equal to the operation: "operations " followed by the id of the first of (each other of the operations of the api of the platform such that the method of the other is equal to the method of the operation and the path of the other is equal to the path of the operation) followed by " and " followed by the id of the operation followed by " would share " followed by ("GET" if the method of the operation is equal to "Get", "POST" if the method of the operation is equal to "Post", "PATCH" if the method of the operation is equal to "Patch", otherwise "DELETE") followed by " " followed by the path of the operation followed by "; rename one of them".
+> Two operations answering the same request.
+
+Make a Platform from a Model and a Profile:
+  - name: the service of the model
+  - profile: the name of the profile
+  - model version: the version of the model
+  - comment: the description of the model
+  - database: a Database from the model
+  - api: an Api from the model
+  - security: a Security from the security of the profile, and the profile
+  - observability: an Observability from the observability of the profile, and the model
+  - scaling: a Scaling from the scaling of the profile
+  - deployment: a Deployment from the deployment of the profile, and the profile, and the model
+
+Make a Database from a Model:
+  - engine: "Postgres"
+  - tables: a Table from each class of the concrete classes of the model, and the model followed by (for each class of the concrete classes of the model, a Table, the link, from each attribute of the links of the class, and the class) followed by a Table, the association, from each association of the associations of the model such that the paired of the association is equal to false
+
+Make a Table from a Class and a Model:
+> One table per concrete class: a key, the class's values and references
+> (its ancestors' first), its life cycles, then the keys that point at its
+> wholes and at the other ends of its associations.
+  - id: the table of the class
+  - name: the table of the class
+  - source: the id of the class
+  - columns: a Column, the key, from the class followed by a Column from each attribute of the stored of the class, and the class followed by a Column, the state, from each machine of the machines of the class, and the class followed by (for each owner of the concrete classes of the model, a Column, the whole, from each attribute of the parts of the owner such that the target of the type of the attribute is equal to the name of the class, and the owner, and the class) followed by a Column, the association, from each association of the associations of the model such that the paired of the association is equal to true and the participant of the many of the association is equal to the name of the class, and the class
+  - foreign keys: a ForeignKey from each attribute of the references of the class, and the class followed by (for each owner of the concrete classes of the model, a ForeignKey, the whole, from each attribute of the parts of the owner such that the target of the type of the attribute is equal to the name of the class, and the owner, and the class) followed by a ForeignKey, the association, from each association of the associations of the model such that the paired of the association is equal to true and the participant of the many of the association is equal to the name of the class, and the class
+  - comment: the description of the class
+
+Make a Column, the key, from a Class:
+  - id: the table of the class followed by ".id"
+  - name: "id"
+  - type: "Uuid"
+  - nullable: false
+  - primary key: true
+  - allowed: nothing
+  - initial value: nothing
+  - source: nothing
+  - comment: nothing
+  - max elements: nothing
+  - max length: nothing
+
+Make a Column from an Attribute and a Class:
+> A value, a list of values with a maximum (an array, empty at first), or
+> a reference to one object (`_id`).
+  - id: the table of the class followed by "." followed by the snake case of the name of the attribute followed by ("_id" if the type of the attribute is a ClassTypeRef, otherwise nothing)
+  - name: the snake case of the name of the attribute followed by ("_id" if the type of the attribute is a ClassTypeRef, otherwise nothing)
+  - type: ("Uuid" if the type of the attribute is a ClassTypeRef, the sql type of the type of the attribute if the type of the attribute is a PrimTypeRef, otherwise "Text")
+  - nullable: whether the lower of the multiplicity of the attribute is equal to 0 and the upper of the multiplicity of the attribute is equal to 1
+  - primary key: false
+  - allowed: (the name of the literals of the Enum identified by the target of the type of the attribute if the type of the attribute is an EnumTypeRef, otherwise nothing)
+  - initial value: ("{}" if the upper of the multiplicity of the attribute is not equal to 1, otherwise nothing)
+  - source: the id of the attribute
+  - comment: the description of the attribute
+  - max elements: (the upper of the multiplicity of the attribute if the upper of the multiplicity of the attribute is not equal to 1, otherwise nothing)
+  - max length: (nothing if the type of the attribute is a ClassTypeRef, nothing if the type of the attribute is an EnumTypeRef and the upper of the multiplicity of the attribute is equal to 1, otherwise the length of the attribute)
+
+Make a Column, the state, from a StateMachine and a Class:
+  - id: the table of the class followed by "." followed by the snake case of the name of the state machine
+  - name: the snake case of the name of the state machine
+  - type: "Text"
+  - nullable: false
+  - primary key: false
+  - allowed: the name of the states of the state machine
+  - initial value: the name of the State identified by the initial of the state machine
+  - source: the id of the state machine
+  - comment: the description of the state machine
+  - max elements: nothing
+  - max length: nothing
+
+Make a Column, the whole, from an Attribute and a Class (the owner) and a Class (the part):
+> In the table of a part, the key of its whole.
+  - id: the table of the part followed by "." followed by the table of the owner followed by "_id"
+  - name: the table of the owner followed by "_id"
+  - type: "Uuid"
+  - nullable: true
+  - primary key: false
+  - allowed: nothing
+  - initial value: nothing
+  - source: the id of the attribute
+  - comment: the description of the attribute
+  - max elements: nothing
+  - max length: nothing
+
+Make a Column, the association, from an Association and a Class:
+> In the table of the many end, the key of the one end.
+  - id: the table of the class followed by "." followed by the snake case of the name of the one of the association followed by "_id"
+  - name: the snake case of the name of the one of the association followed by "_id"
+  - type: "Uuid"
+  - nullable: whether the lower of the multiplicity of the one of the association is equal to 0
+  - primary key: false
+  - allowed: nothing
+  - initial value: nothing
+  - source: the id of the one of the association
+  - comment: (the description of the one of the association if the one of the association has a description, otherwise the description of the association)
+  - max elements: nothing
+  - max length: nothing
+
+Make a ForeignKey from an Attribute and a Class:
+  - id: the table of the class followed by "." followed by the snake case of the name of the attribute followed by "_id"
+  - column: the snake case of the name of the attribute followed by "_id"
+  - target: the snake case of the target of the type of the attribute
+  - cascade: whether the kind of the attribute is equal to "Value"
+
+Make a ForeignKey, the whole, from an Attribute and a Class (the owner) and a Class (the part):
+  - id: the table of the part followed by "." followed by the table of the owner followed by "_id"
+  - column: the table of the owner followed by "_id"
+  - target: the table of the owner
+  - cascade: true
+
+Make a ForeignKey, the association, from an Association and a Class:
+  - id: the table of the class followed by "." followed by the snake case of the name of the one of the association followed by "_id"
+  - column: the snake case of the name of the one of the association followed by "_id"
+  - target: the snake case of the participant of the one of the association
+  - cascade: false
+
+Make a Table, the link, from an Attribute and a Class:
+> A list of references: a join table with the keys of both sides.
+  - id: the table of the class followed by "_" followed by the snake case of the name of the attribute
+  - name: the table of the class followed by "_" followed by the snake case of the name of the attribute
+  - source: the id of the attribute
+  - columns: a Column, the owner side, from the attribute, and the class followed by a Column, the target side, from the attribute, and the class
+  - foreign keys: a ForeignKey, the owner side, from the attribute, and the class followed by a ForeignKey, the target side, from the attribute, and the class
+  - comment: the description of the attribute
+
+Make a Column, the owner side, from an Attribute and a Class:
+  - id: the table of the class followed by "_" followed by the snake case of the name of the attribute followed by "." followed by the table of the class followed by "_id"
+  - name: the table of the class followed by "_id"
+  - type: "Uuid"
+  - nullable: false
+  - primary key: true
+  - allowed: nothing
+  - initial value: nothing
+  - source: the id of the attribute
+  - comment: nothing
+  - max elements: nothing
+  - max length: nothing
+
+Make a Column, the target side, from an Attribute and a Class:
+> A list of the class's own kind names its column after the list.
+  - id: the table of the class followed by "_" followed by the snake case of the name of the attribute followed by "." followed by (the snake case of the name of the attribute if the snake case of the target of the type of the attribute is equal to the table of the class, otherwise the snake case of the target of the type of the attribute) followed by "_id"
+  - name: (the snake case of the name of the attribute if the snake case of the target of the type of the attribute is equal to the table of the class, otherwise the snake case of the target of the type of the attribute) followed by "_id"
+  - type: "Uuid"
+  - nullable: false
+  - primary key: true
+  - allowed: nothing
+  - initial value: nothing
+  - source: the id of the attribute
+  - comment: nothing
+  - max elements: nothing
+  - max length: nothing
+
+Make a ForeignKey, the owner side, from an Attribute and a Class:
+  - id: the table of the class followed by "_" followed by the snake case of the name of the attribute followed by "." followed by the table of the class followed by "_id"
+  - column: the table of the class followed by "_id"
+  - target: the table of the class
+  - cascade: true
+
+Make a ForeignKey, the target side, from an Attribute and a Class:
+  - id: the table of the class followed by "_" followed by the snake case of the name of the attribute followed by "." followed by (the snake case of the name of the attribute if the snake case of the target of the type of the attribute is equal to the table of the class, otherwise the snake case of the target of the type of the attribute) followed by "_id"
+  - column: (the snake case of the name of the attribute if the snake case of the target of the type of the attribute is equal to the table of the class, otherwise the snake case of the target of the type of the attribute) followed by "_id"
+  - target: the snake case of the target of the type of the attribute
+  - cascade: true
+
+Make a Table, the association, from an Association:
+> Many to many (or more ends): a join table with a key per end.
+  - id: the snake case of the name of the association
+  - name: the snake case of the name of the association
+  - source: the id of the association
+  - columns: a Column, the end, from each end of the ends of the association, and the association
+  - foreign keys: a ForeignKey, the end, from each end of the ends of the association, and the association
+  - comment: the description of the association
+
+Make a Column, the end, from an AssociationEnd and an Association:
+  - id: the snake case of the name of the association followed by "." followed by the snake case of the name of the association end followed by "_id"
+  - name: the snake case of the name of the association end followed by "_id"
+  - type: "Uuid"
+  - nullable: false
+  - primary key: true
+  - allowed: nothing
+  - initial value: nothing
+  - source: the id of the association end
+  - comment: the description of the association end
+  - max elements: nothing
+  - max length: nothing
+
+Make a ForeignKey, the end, from an AssociationEnd and an Association:
+  - id: the snake case of the name of the association followed by "." followed by the snake case of the name of the association end followed by "_id"
+  - column: the snake case of the name of the association end followed by "_id"
+  - target: the snake case of the participant of the association end
+  - cascade: true
+
+Make an Api from a Model:
+> The health check, then for each concrete class: its collection and its
+> objects, one operation per event of its life cycles, and its queries.
+  - base path: "/api"
+  - operations: an Operation, the health, from the model followed by (for each class of the concrete classes of the model, (an Operation, the list, from the class followed by an Operation, the create, from the class followed by an Operation, the read, from the class followed by an Operation, the update, from the class followed by (an Operation, the delete, from the class if the class has no machines, otherwise nothing) followed by (for each machine of the machines of the class, an Operation, the event, from each transition of the events of the machine, and the machine, and the class) followed by an Operation, the query, from each query of the queries of the model such that the selects of the query is equal to the id of the class or the context of the query is equal to the id of the class, and the class))
+
+Make an Operation, the health, from a Model:
+  - id: "health"
+  - kind: "Health"
+  - method: "Get"
+  - path: "/health"
+  - resource: nothing
+  - source: nothing
+  - event: nothing
+  - authenticated: false
+  - span: "GET /health"
+
+Make an Operation, the list, from a Class:
+  - id: the table of the class followed by ".list"
+  - kind: "List"
+  - method: "Get"
+  - path: the collection of the class
+  - resource: the table of the class
+  - source: the id of the class
+  - event: nothing
+  - authenticated: true
+  - span: "GET " followed by the collection of the class
+
+Make an Operation, the create, from a Class:
+  - id: the table of the class followed by ".create"
+  - kind: "Create"
+  - method: "Post"
+  - path: the collection of the class
+  - resource: the table of the class
+  - source: the id of the class
+  - event: nothing
+  - authenticated: true
+  - span: "POST " followed by the collection of the class
+
+Make an Operation, the read, from a Class:
+  - id: the table of the class followed by ".read"
+  - kind: "Read"
+  - method: "Get"
+  - path: the item of the class
+  - resource: the table of the class
+  - source: the id of the class
+  - event: nothing
+  - authenticated: true
+  - span: "GET " followed by the item of the class
+
+Make an Operation, the update, from a Class:
+  - id: the table of the class followed by ".update"
+  - kind: "Update"
+  - method: "Patch"
+  - path: the item of the class
+  - resource: the table of the class
+  - source: the id of the class
+  - event: nothing
+  - authenticated: true
+  - span: "PATCH " followed by the item of the class
+
+Make an Operation, the delete, from a Class:
+> Only objects without a life cycle are deleted; the others reach a final
+> state.
+  - id: the table of the class followed by ".delete"
+  - kind: "Delete"
+  - method: "Delete"
+  - path: the item of the class
+  - resource: the table of the class
+  - source: the id of the class
+  - event: nothing
+  - authenticated: true
+  - span: "DELETE " followed by the item of the class
+
+Make an Operation, the event, from a Transition and a StateMachine and a Class:
+  - id: the table of the class followed by ".event." followed by the snake case of the name of the event of the transition
+  - kind: "Event"
+  - method: "Post"
+  - path: the item of the class followed by "/" followed by the kebab case of the name of the event of the transition
+  - resource: the table of the class
+  - source: the id of the state machine
+  - event: the name of the event of the transition
+  - authenticated: true
+  - span: "POST " followed by the item of the class followed by "/" followed by the kebab case of the name of the event of the transition
+
+Make an Operation, the query, from a Query and a Class:
+> A finder answers on the collection, a query of a list on one object.
+  - id: the table of the class followed by ".query." followed by the snake case of the name of the query
+  - kind: "Query"
+  - method: "Get"
+  - path: (the collection of the class if the selects of the query is equal to the id of the class, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
+  - resource: the table of the class
+  - source: the id of the query
+  - event: nothing
+  - authenticated: true
+  - span: "GET " followed by (the collection of the class if the selects of the query is equal to the id of the class, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
+
+Make a Security from a SecuritySettings and a Profile:
+> Every operation but the health check needs a caller identity; the
+> secrets are made or given as the profile says.
+  - auth: the authentication of the security settings
+  - tls: the tls of the security settings
+  - network policy: the network policy of the security settings
+  - secrets: each secret of (a Secret, the database url, from the security settings followed by (a Secret, the database password, from the security settings if the managed of the database of the profile is equal to false, otherwise nothing) followed by (a Secret, the api token, from the security settings if the authentication of the security settings is equal to "StaticToken", otherwise nothing)) sorted by the name of the secret
+
+Make a Secret, the database url, from a SecuritySettings:
+  - name: "database-url"
+  - source: the secrets of the security settings
+  - purpose: "connection string of the database, with its credentials"
+
+Make a Secret, the database password, from a SecuritySettings:
+  - name: "database-password"
+  - source: the secrets of the security settings
+  - purpose: "password of the database owner"
+
+Make a Secret, the api token, from a SecuritySettings:
+  - name: "api-token"
+  - source: the secrets of the security settings
+  - purpose: "bearer token that clients send"
+
+Make an Observability from an ObservabilitySettings and a Model:
+  - service name: the service of the model
+  - logs: the logs of the observability settings
+  - traces: the traces of the observability settings
+  - metrics: the metrics of the observability settings
+
+Make a Scaling from a ScalingSettings:
+  - min replicas: the min replicas of the scaling settings
+  - max replicas: the max replicas of the scaling settings
+  - target cpu percent: the target cpu percent of the scaling settings
+
+Make a Deployment from a DeploymentSettings and a Profile and a Model:
+> The service, the database unless the platform manages it, and the
+> telemetry collector when the profile names its image.
+  - target: the target of the deployment settings
+  - components: a Component, the service, from the profile, and the model followed by (a Component, the database, from the profile, and the model if the managed of the database of the profile is equal to false, otherwise nothing) followed by (a Component, the collector, from the profile if the observability of the profile has a collector image, otherwise nothing)
+
+Make a Component, the service, from a Profile and a Model:
+  - name: the service of the model
+  - kind: "Service"
+  - image: the service of the model followed by ":" followed by the version of the model
+  - port: the service port of the deployment of the profile
+  - replicas: the min replicas of the scaling of the profile
+  - cpu millicores: the cpu millicores of the scaling of the profile
+  - memory mebibytes: the memory mebibytes of the scaling of the profile
+  - settings: each setting of (a Setting, the database url, from the profile followed by a Setting, the log format, from the profile followed by a Setting, the port, from the profile followed by (a Setting, the api token, from the profile if the authentication of the security of the profile is equal to "StaticToken", otherwise a Setting, the oidc issuer, from the profile followed by a Setting, the oidc audience, from the profile) followed by (a Setting, the collector endpoint, from the profile followed by a Setting, the collector protocol, from the profile followed by a Setting, the service name, from the model if the traces of the observability of the profile is equal to "Otlp" or the metrics of the observability of the profile is equal to "Otlp", otherwise nothing)) sorted by the name of the setting
+
+Make a Component, the database, from a Profile and a Model:
+  - name: "database"
+  - kind: "Database"
+  - image: the image of the database of the profile
+  - port: 5432
+  - replicas: 1
+  - cpu millicores: nothing
+  - memory mebibytes: nothing
+  - settings: a Setting, the database name, from the model followed by a Setting, the database password, from the profile
+
+Make a Component, the collector, from a Profile:
+  - name: "collector"
+  - kind: "Collector"
+  - image: the collector image of the observability of the profile
+  - port: 4318
+  - replicas: 1
+  - cpu millicores: nothing
+  - memory mebibytes: nothing
+  - settings: nothing
+
+Make a Setting, the database url, from a Profile:
+  - name: "DATABASE_URL"
+  - value: nothing
+  - secret: "database-url"
+
+Make a Setting, the log format, from a Profile:
+  - name: "LOG_FORMAT"
+  - value: "json"
+  - secret: nothing
+
+Make a Setting, the port, from a Profile:
+  - name: "PORT"
+  - value: the service port of the deployment of the profile
+  - secret: nothing
+
+Make a Setting, the api token, from a Profile:
+  - name: "API_TOKEN"
+  - value: nothing
+  - secret: "api-token"
+
+Make a Setting, the oidc issuer, from a Profile:
+> Set by the operator.
+  - name: "OIDC_ISSUER"
+  - value: nothing
+  - secret: nothing
+
+Make a Setting, the oidc audience, from a Profile:
+> Set by the operator.
+  - name: "OIDC_AUDIENCE"
+  - value: nothing
+  - secret: nothing
+
+Make a Setting, the collector endpoint, from a Profile:
+> The deployed collector, or one the operator names.
+  - name: "OTEL_EXPORTER_OTLP_ENDPOINT"
+  - value: ("http://collector:4318" if the observability of the profile has a collector image, otherwise nothing)
+  - secret: nothing
+
+Make a Setting, the collector protocol, from a Profile:
+> OTLP over HTTP: the one transport every OpenTelemetry SDK ships.
+  - name: "OTEL_EXPORTER_OTLP_PROTOCOL"
+  - value: "http/protobuf"
+  - secret: nothing
+
+Make a Setting, the service name, from a Model:
+  - name: "OTEL_SERVICE_NAME"
+  - value: the service of the model
+  - secret: nothing
+
+Make a Setting, the database name, from a Model:
+  - name: "POSTGRES_DB"
+  - value: the snake case of the name of the model
+  - secret: nothing
+
+Make a Setting, the database password, from a Profile:
+  - name: "POSTGRES_PASSWORD"
+  - value: nothing
+  - secret: "database-password"

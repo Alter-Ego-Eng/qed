@@ -21,6 +21,7 @@ pub const DECLARED: &[&str] = &[
     "Source",
     "Item",
     "Term",
+    "Refusal",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -120,8 +121,13 @@ pub struct Transformation {
     pub target: String,
     pub description: Option<String>,
     pub derived: Vec<Derived>,
-    /// The first is the entry: it makes the output from the first input.
+    /// The first is the entry: it makes the output from the first input,
+    /// or from every input when it has a source for each.
     pub mappings: Vec<Mapping>,
+    /// What the target cannot hold, checked on the inputs before the output
+    /// is made and on the output after: every refusal that applies is
+    /// reported, none is an output.
+    pub refusals: Vec<Refusal>,
 }
 
 /// An attribute the transformation adds to a source class:
@@ -277,6 +283,49 @@ pub enum Term {
         conditions: Vec<Term>,
         other: Box<Term>,
     },
+    /// `the last of the ends of the association`: the last element, or nothing.
+    Last {
+        list: Box<Term>,
+    },
+    /// `the number of the ends of the association`: how many elements a list has.
+    Count {
+        list: Box<Term>,
+    },
+    /// `the type of the attribute is a ClassTypeRef`: whether an object is of
+    /// that class or one of its kinds.
+    IsA {
+        object: Box<Term>,
+        class: String,
+    },
+    /// `for each machine of the machines of the class, an Operation from ...`:
+    /// the value for each element, with the element named, as one list.
+    ForEach {
+        variable: String,
+        list: Box<Term>,
+        condition: Option<Box<Term>>,
+        body: Box<Term>,
+    },
+}
+
+/// `Refuse an Attribute if ...: "message".`: an object of a source class,
+/// or of the target class (`of Psm`), that the transformation refuses, with
+/// the reason. The inputs are named by their class everywhere (`the
+/// model`), and so is the output in a refusal of a target class (`the
+/// platform`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Refusal {
+    pub class: String,
+    /// The metamodel of the class, when another defines a class of the same
+    /// name: `a Operation of Psm`.
+    pub model: Option<String>,
+    /// `at the source of the column`: the element the refusal names;
+    /// otherwise the object's id, or its class in words and its name
+    /// (`profile local`).
+    pub element: Option<Term>,
+    pub condition: Term,
+    pub message: Term,
+    pub description: Option<String>,
 }
 
 impl Term {
@@ -298,6 +347,10 @@ impl Term {
             Term::Join { parts, .. } => parts.iter().collect(),
             Term::Named { text, .. } => vec![&**text],
             Term::Cases { values, conditions, other, .. } => values.iter().chain(conditions.iter()).chain(std::iter::once(&**other)).collect(),
+            Term::Last { list, .. } => vec![&**list],
+            Term::Count { list, .. } => vec![&**list],
+            Term::IsA { object, .. } => vec![&**object],
+            Term::ForEach { list, condition, body, .. } => std::iter::once(&**list).chain(condition.as_deref()).chain(std::iter::once(&**body)).collect(),
             _ => Vec::new(),
         }
     }
@@ -320,6 +373,10 @@ impl Term {
             Term::Join { parts, .. } => parts.iter_mut().collect(),
             Term::Named { text, .. } => vec![&mut **text],
             Term::Cases { values, conditions, other, .. } => values.iter_mut().chain(conditions.iter_mut()).chain(std::iter::once(&mut **other)).collect(),
+            Term::Last { list, .. } => vec![&mut **list],
+            Term::Count { list, .. } => vec![&mut **list],
+            Term::IsA { object, .. } => vec![&mut **object],
+            Term::ForEach { list, condition, body, .. } => std::iter::once(&mut **list).chain(condition.as_deref_mut()).chain(std::iter::once(&mut **body)).collect(),
             _ => Vec::new(),
         }
     }

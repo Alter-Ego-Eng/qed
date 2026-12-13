@@ -621,6 +621,7 @@ name = "qed-transform"
 version = "0.0.1"
 dependencies = [
  "qed-cartridge-api",
+ "qed-mda",
  "qed-model",
  "serde_json",
 ]

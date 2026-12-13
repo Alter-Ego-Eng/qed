@@ -53,6 +53,8 @@ Make a Branch from a Transition:
 | `the source of the transition` | an attribute; over a list, the attribute of each element, flattened |
 | `the distinct source of ...` | the same, keeping the first of equal values |
 | `the first of ...` | the first element of a list, or nothing |
+| `the last of ...`, `the number of ...` | the last element of a list; how many elements it has |
+| `for each machine of the machines of the class, an Operation from ...` | the value for each element, with the element named, as one list (a `such that` may come before the comma) |
 | `each move of the moves of the event such that ...` | the elements of a list that meet a condition |
 | `the Transition identified by ...`, `each Transition identified by ...` | the objects of that class with these ids, from any input |
 | `a Branch from each move of ..., and the event` | the mapping that makes a `Branch` from these sources, once per element of the first; nothing gives nothing |
@@ -126,11 +128,60 @@ These forms are the model language's own:
 
 As in models, `and` and `or` are never mixed without parentheses.
 
-Two forms belong to transformations:
+Three forms belong to transformations:
 - `the move has a guard` and `the other has no guard`: an optional value is
   present, or a list has an element;
+- `the type of the attribute is a ClassTypeRef`: an object is of that class
+  or of one of its kinds;
 - `there is a Call within ... such that ...`: any object of that class
   contained in the value, at any depth.
+
+## Refusals
+
+Some inputs have no output: a list of values without a maximum cannot be an
+array column. A **refusal** says which, and why:
+
+```text
+Refuse an Attribute if not (the type of the attribute is a ClassTypeRef) and the multiplicity of the attribute has no upper: "a list of values needs a maximum to be stored: write `list of at most N ...`".
+```
+
+A refusal of a source class is checked on every object of that class in
+the inputs, before the output is made. A refusal of a target class (`of
+Psm` when a source has a class of that name) is checked on the output,
+read again as an instance of the target: two columns with one name are
+found where the columns are. Every refusal that applies is reported, one
+per line, as `element: reason`, and there is no output. The element is the
+object's id, or its class in words and its name (`profile local`), or what
+`at` names:
+
+```text
+Refuse a Table of Psm at the source of the table if the first of (each other of the tables of the database of the platform such that the name of the other is equal to the name of the table) is not equal to the table: "its join table " followed by the name of the table followed by " has the name of another table; rename one of them".
+```
+
+The inputs are named by their class everywhere (`the model`, `the
+profile`), unless a nearer name hides them, and so is the output in a
+refusal of a target class (`the platform`). A number where a text is
+stored, as in a reason, is written in digits.
+
+## The lowering
+
+`model/transformations/lowering.tuml` makes the platform-specific model
+of a service from a domain model and a profile ([lowering](lowering.md)):
+tables, operations, security, observability, scaling and deployment, with
+the refusals of the platform. It reads two inputs, the model (`qed parse`)
+and the profile (`qed profile NAME`):
+
+```text
+qed parse model/domain/shop.tuml > shop.json
+qed profile local > local.json
+qed transform model/transformations/lowering.tuml --input shop.json --input local.json
+```
+
+Its oracle is the Rust lowering (`crates/mda`): on every model of the
+repository and both service profiles, the two give the same platform byte
+for byte, or both refuse, the Rust's reason among the transformation's
+(`crates/transform/tests/lowering.rs`); and so on profiles and models with
+seeded faults.
 
 ## Running and checking
 

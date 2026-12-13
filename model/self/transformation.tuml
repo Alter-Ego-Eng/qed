@@ -25,7 +25,12 @@ A Transformation has:
   - description: optional text
   - derived: list of Derived
   - mappings: list of Mapping
-    > The first is the entry: it makes the output from the first input.
+    > The first is the entry: it makes the output from the first input,
+    > or from every input when it has a source for each.
+  - refusals: list of Refusal
+    > What the target cannot hold, checked on the inputs before the output
+    > is made and on the output after: every refusal that applies is
+    > reported, none is an output.
 
 A Derived has:
 > An attribute the transformation adds to a source class:
@@ -173,3 +178,43 @@ A Cases is a kind of Term and has:
     > The condition of each case, in the same order.
   - other: Term
     > The value when no condition holds.
+
+A Last is a kind of Term and has:
+> `the last of the ends of the association`: the last element, or nothing.
+  - list: Term
+
+A Count is a kind of Term and has:
+> `the number of the ends of the association`: how many elements a list has.
+  - list: Term
+
+An IsA is a kind of Term and has:
+> `the type of the attribute is a ClassTypeRef`: whether an object is of
+> that class or one of its kinds.
+  - object: Term
+  - class: text
+
+A ForEach is a kind of Term and has:
+> `for each machine of the machines of the class, an Operation from ...`:
+> the value for each element, with the element named, as one list.
+  - variable: text
+  - list: Term
+  - condition: optional Term
+  - body: Term
+
+A Refusal has:
+> `Refuse an Attribute if ...: "message".`: an object of a source class,
+> or of the target class (`of Psm`), that the transformation refuses, with
+> the reason. The inputs are named by their class everywhere (`the
+> model`), and so is the output in a refusal of a target class (`the
+> platform`).
+  - class: text
+  - model: optional text
+    > The metamodel of the class, when another defines a class of the same
+    > name: `a Operation of Psm`.
+  - element: optional Term
+    > `at the source of the column`: the element the refusal names;
+    > otherwise the object's id, or its class in words and its name
+    > (`profile local`).
+  - condition: Term
+  - message: Term
+  - description: optional text
