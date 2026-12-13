@@ -156,7 +156,15 @@ pub fn run(
         .mappings
         .first()
         .ok_or_else(|| format!("{} has no mapping", t.name))?;
-    match r.make(entry, &[roots[0].clone()])? {
+    // The entry makes the output from the first input, or from every input
+    // when it names a source for each (`Make a Platform from a Model and a
+    // Profile:`).
+    let args = if entry.sources.len() == roots.len() {
+        roots.clone()
+    } else {
+        vec![roots[0].clone()]
+    };
+    match r.make(entry, &args)? {
         V::Made(_, v) => Ok(v),
         other => Err(format!("the entry mapping made {}", shape(&other))),
     }
@@ -440,6 +448,18 @@ impl<'a> Run<'a> {
                     None => Err(format!("a {class} has no \"{}\"", words(name))),
                 }
             }
+            V::Made(class, fields) => {
+                let target = self.models.len() - 1;
+                let c = self
+                    .class(target, class)
+                    .expect("a made object's class exists");
+                let a = self
+                    .attrs(target, c)
+                    .into_iter()
+                    .find(|a| a.name == name)
+                    .ok_or_else(|| format!("a {class} has no \"{}\"", words(name)))?;
+                Ok(self.made_field(target, a, fields.get(&a.name).unwrap_or(&NULL)))
+            }
             other => Err(format!(
                 "\"the {} of\" needs an object, found {}",
                 words(name),
@@ -519,6 +539,7 @@ impl<'a> Run<'a> {
                 variable,
                 list,
                 condition,
+                key,
             } => {
                 let V::List(items) = self.eval(list, scope)? else {
                     return Err(format!("\"each {} of\" needs a list", words(variable)));
@@ -537,9 +558,37 @@ impl<'a> Run<'a> {
                         out.push(i);
                     }
                 }
+                if let Some(key) = key {
+                    let mut keyed = Vec::new();
+                    for i in out {
+                        let mut inner = scope.clone();
+                        inner.push((variable.clone(), i.clone()));
+                        keyed.push((self.eval(key, &inner)?, i));
+                    }
+                    let mut bad = None;
+                    // Stable: equal keys keep the list's order.
+                    keyed.sort_by(|(a, _), (b, _)| match (a, b) {
+                        (V::Text(a), V::Text(b)) => a.cmp(b),
+                        (V::Int(a), V::Int(b)) => a.cmp(b),
+                        (a, _) => {
+                            bad.get_or_insert(shape(a));
+                            std::cmp::Ordering::Equal
+                        }
+                    });
+                    if let Some(b) = bad {
+                        return Err(format!(
+                            "\"sorted by\" needs texts or numbers to compare, found {b}"
+                        ));
+                    }
+                    out = keyed.into_iter().map(|(_, i)| i).collect();
+                }
                 V::List(out)
             }
-            Term::Make { made, sources } => {
+            Term::Make {
+                made,
+                label,
+                sources,
+            } => {
                 let args: Vec<V<'a>> = sources
                     .iter()
                     .map(|s| self.eval(s, scope))
@@ -551,11 +600,11 @@ impl<'a> Run<'a> {
                         for i in items {
                             let mut a = args.clone();
                             a[0] = i.clone();
-                            out.push(self.make(self.mapping(made, &a)?, &a)?);
+                            out.push(self.make(self.mapping(made, label.as_deref(), &a)?, &a)?);
                         }
                         V::List(out)
                     }
-                    _ => self.make(self.mapping(made, &args)?, &args)?,
+                    _ => self.make(self.mapping(made, label.as_deref(), &args)?, &args)?,
                 }
             }
             Term::Nothing => V::Null,
@@ -709,13 +758,21 @@ impl<'a> Run<'a> {
     /// abstract, the mappings that make one of its kinds compete: the one
     /// whose first source is closest to the first object's class wins, and
     /// two at the same distance are an error.
-    fn mapping(&self, made: &str, args: &[V<'a>]) -> Result<&'a Mapping, String> {
+    fn mapping(
+        &self,
+        made: &str,
+        label: Option<&str>,
+        args: &[V<'a>],
+    ) -> Result<&'a Mapping, String> {
         let target = self.models.len() - 1;
         let first = &args[0];
         let mut best: Option<(usize, &'a Mapping)> = None;
         let mut tie = false;
         for m in &self.t.mappings {
-            if !self.is_a(target, &m.made, made) || m.sources.len() != args.len() {
+            if !self.is_a(target, &m.made, made)
+                || m.sources.len() != args.len()
+                || m.label.as_deref() != label
+            {
                 continue;
             }
             let V::Obj(k, c, _) = first else { continue };
@@ -802,6 +859,50 @@ impl<'a> Run<'a> {
             out.insert(a.name.clone(), json);
         }
         Ok(V::Made(class.name.as_str(), Value::Object(out)))
+    }
+
+    /// The value of an attribute of an object already made (its JSON as
+    /// [`Self::output`] wrote it), read back for `the name of the secret`.
+    fn made_field(&self, target: usize, a: &'a Attribute, v: &Value) -> V<'a> {
+        let one = |x: &Value| -> V<'a> {
+            match (&a.r#type, x) {
+                (_, Value::Null) => V::Null,
+                (_, Value::Bool(b)) => V::Bool(*b),
+                (_, Value::Number(n)) => n.as_i64().map_or(V::Null, V::Int),
+                (TypeRef::ClassTypeRef { target: c }, x) => {
+                    match (self.class(target, c).is_some_and(|k| k.r#abstract), x) {
+                        (true, Value::Object(o)) if o.len() == 1 => {
+                            let (tag, fields) = o.iter().next().expect("one entry");
+                            let tag = self
+                                .class(target, tag)
+                                .map_or(c.as_str(), |k| k.name.as_str());
+                            V::Made(tag, fields.clone())
+                        }
+                        (true, Value::String(tag)) => V::Made(
+                            self.class(target, tag)
+                                .map_or(c.as_str(), |k| k.name.as_str()),
+                            Value::Null,
+                        ),
+                        _ => {
+                            let name = self
+                                .class(target, c)
+                                .map_or(c.as_str(), |k| k.name.as_str());
+                            V::Made(name, x.clone())
+                        }
+                    }
+                }
+                (_, Value::String(s)) => V::Text(s.clone()),
+                _ => V::Null,
+            }
+        };
+        if a.multiplicity.upper == Some(1) {
+            one(v)
+        } else {
+            match v {
+                Value::Array(items) => V::List(items.iter().map(one).collect()),
+                _ => V::List(Vec::new()),
+            }
+        }
     }
 
     /// A value as the target attribute stores it, in canonical JSON.

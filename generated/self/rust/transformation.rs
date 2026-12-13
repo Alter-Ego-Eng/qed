@@ -143,6 +143,10 @@ pub struct Derived {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Mapping {
     pub made: String,
+    /// `Make a Column, the key, from a Class:`: a name that tells this
+    /// mapping from the others that make the same class, chosen by a Make
+    /// with the same label.
+    pub label: Option<String>,
     pub sources: Vec<Source>,
     pub items: Vec<Item>,
     pub description: Option<String>,
@@ -152,7 +156,9 @@ pub struct Mapping {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Source {
     pub class: String,
-    /// The class's name in words (`BoundedClass` is `the bounded class`).
+    /// The class's name in words (`BoundedClass` is `the bounded class`),
+    /// or the name written after it (`a Class (the owner)`), which two
+    /// sources of one class need.
     pub variable: String,
     /// The source metamodel of the class when another, named earlier,
     /// defines a class of the same name: `a Range of Qed`.
@@ -195,16 +201,19 @@ pub enum Term {
         ids: Box<Term>,
         each: bool,
     },
-    /// `each move of the moves of the event such that ...`
+    /// `each move of the moves of the event such that ...`, in the order of
+    /// the list or `sorted by` a value of each element.
     Each {
         variable: String,
         list: Box<Term>,
         condition: Option<Box<Term>>,
+        key: Option<Box<Term>>,
     },
     /// `a Branch from ...`: the mapping that makes that class from those
     /// sources; over a list as first source, one object per element.
     Make {
         made: String,
+        label: Option<String>,
         sources: Vec<Term>,
     },
     IntTerm {
@@ -278,7 +287,7 @@ impl Term {
             Term::Nav { object, .. } => vec![&**object],
             Term::First { list, .. } => vec![&**list],
             Term::Lookup { ids, .. } => vec![&**ids],
-            Term::Each { list, condition, .. } => std::iter::once(&**list).chain(condition.as_deref()).collect(),
+            Term::Each { list, condition, key, .. } => std::iter::once(&**list).chain(condition.as_deref()).chain(key.as_deref()).collect(),
             Term::Make { sources, .. } => sources.iter().collect(),
             Term::All { parts, .. } => parts.iter().collect(),
             Term::Any { parts, .. } => parts.iter().collect(),
@@ -300,7 +309,7 @@ impl Term {
             Term::Nav { object, .. } => vec![&mut **object],
             Term::First { list, .. } => vec![&mut **list],
             Term::Lookup { ids, .. } => vec![&mut **ids],
-            Term::Each { list, condition, .. } => std::iter::once(&mut **list).chain(condition.as_deref_mut()).collect(),
+            Term::Each { list, condition, key, .. } => std::iter::once(&mut **list).chain(condition.as_deref_mut()).chain(key.as_deref_mut()).collect(),
             Term::Make { sources, .. } => sources.iter_mut().collect(),
             Term::All { parts, .. } => parts.iter_mut().collect(),
             Term::Any { parts, .. } => parts.iter_mut().collect(),

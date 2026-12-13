@@ -115,11 +115,12 @@ inductive Term where
   /-- `the Transition identified by ...`: the object of that class whose id is
     the value; `each Transition identified by ...` for a list of ids. -/
   | Lookup («class» : String) (ids : Term) (each : Bool)
-  /-- `each move of the moves of the event such that ...` -/
-  | Each («variable» : String) (list : Term) (condition : Option Term)
+  /-- `each move of the moves of the event such that ...`, in the order of
+    the list or `sorted by` a value of each element. -/
+  | Each («variable» : String) (list : Term) (condition : Option Term) (key : Option Term)
   /-- `a Branch from ...`: the mapping that makes that class from those
     sources; over a list as first source, one object per element. -/
-  | Make (made : String) (sources : Array Term)
+  | Make (made : String) (label : Option String) (sources : Array Term)
   | IntTerm (value : Int)
   | TextTerm (value : String)
   | TruthTerm (value : Bool)
@@ -154,8 +155,8 @@ partial def Term.toJsonImpl : Term → Json
   | .Nav name object distinct => .obj #[("Nav", .obj #[("name", toJson name), ("object", Term.toJsonImpl object), ("distinct", toJson distinct)])]
   | .First list => .obj #[("First", .obj #[("list", Term.toJsonImpl list)])]
   | .Lookup «class» ids each => .obj #[("Lookup", .obj #[("class", toJson «class»), ("ids", Term.toJsonImpl ids), ("each", toJson each)])]
-  | .Each «variable» list condition => .obj #[("Each", .obj #[("variable", toJson «variable»), ("list", Term.toJsonImpl list), ("condition", (Json.ofOption Term.toJsonImpl) condition)])]
-  | .Make made sources => .obj #[("Make", .obj #[("made", toJson made), ("sources", (Json.ofArray Term.toJsonImpl) sources)])]
+  | .Each «variable» list condition key => .obj #[("Each", .obj #[("variable", toJson «variable»), ("list", Term.toJsonImpl list), ("condition", (Json.ofOption Term.toJsonImpl) condition), ("key", (Json.ofOption Term.toJsonImpl) key)])]
+  | .Make made label sources => .obj #[("Make", .obj #[("made", toJson made), ("label", (Json.ofOption toJson) label), ("sources", (Json.ofArray Term.toJsonImpl) sources)])]
   | .IntTerm value => .obj #[("IntTerm", .obj #[("value", toJson value)])]
   | .TextTerm value => .obj #[("TextTerm", .obj #[("value", toJson value)])]
   | .TruthTerm value => .obj #[("TruthTerm", .obj #[("value", toJson value)])]
@@ -179,8 +180,8 @@ partial def Term.fromJsonImpl (j : Json) : Except String Term := do
   | "Nav" => return .Nav (← body.getWith fromJson? "name") (← body.getWith Term.fromJsonImpl "object") (← body.getWith fromJson? "distinct")
   | "First" => return .First (← body.getWith Term.fromJsonImpl "list")
   | "Lookup" => return .Lookup (← body.getWith fromJson? "class") (← body.getWith Term.fromJsonImpl "ids") (← body.getWith fromJson? "each")
-  | "Each" => return .Each (← body.getWith fromJson? "variable") (← body.getWith Term.fromJsonImpl "list") (← body.getWith (Json.toOption Term.fromJsonImpl) "condition")
-  | "Make" => return .Make (← body.getWith fromJson? "made") (← body.getWith (Json.toArray Term.fromJsonImpl) "sources")
+  | "Each" => return .Each (← body.getWith fromJson? "variable") (← body.getWith Term.fromJsonImpl "list") (← body.getWith (Json.toOption Term.fromJsonImpl) "condition") (← body.getWith (Json.toOption Term.fromJsonImpl) "key")
+  | "Make" => return .Make (← body.getWith fromJson? "made") (← body.getWith (Json.toOption fromJson?) "label") (← body.getWith (Json.toArray Term.fromJsonImpl) "sources")
   | "IntTerm" => return .IntTerm (← body.getWith fromJson? "value")
   | "TextTerm" => return .TextTerm (← body.getWith fromJson? "value")
   | "TruthTerm" => return .TruthTerm (← body.getWith fromJson? "value")
@@ -228,7 +229,9 @@ instance : FromJson Derived where
 
 structure Source where
   «class» : String
-  /-- The class's name in words (`BoundedClass` is `the bounded class`). -/
+  /-- The class's name in words (`BoundedClass` is `the bounded class`),
+    or the name written after it (`a Class (the owner)`), which two
+    sources of one class need. -/
   «variable» : String
   /-- The source metamodel of the class when another, named earlier,
     defines a class of the same name: `a Range of Qed`. -/
@@ -271,6 +274,10 @@ instance : FromJson Item where
   made class. -/
 structure Mapping where
   made : String
+  /-- `Make a Column, the key, from a Class:`: a name that tells this
+    mapping from the others that make the same class, chosen by a Make
+    with the same label. -/
+  label : Option String
   sources : Array Source
   items : Array Item
   description : Option String
@@ -279,6 +286,7 @@ structure Mapping where
 instance : ToJson Mapping where
   toJson x := .obj #[
     ("made", toJson x.made),
+    ("label", (Json.ofOption toJson) x.label),
     ("sources", (Json.ofArray toJson) x.sources),
     ("items", (Json.ofArray toJson) x.items),
     ("description", (Json.ofOption toJson) x.description)]
@@ -287,6 +295,7 @@ instance : FromJson Mapping where
   fromJson? j := do
     return {
       made := (← j.getWith fromJson? "made"),
+      label := (← j.getWith (Json.toOption fromJson?) "label"),
       sources := (← j.getWith (Json.toArray fromJson?) "sources"),
       items := (← j.getWith (Json.toArray fromJson?) "items"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }

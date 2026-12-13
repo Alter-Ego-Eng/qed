@@ -41,6 +41,10 @@ A Mapping has:
 > `Make a Branch from a Transition:` with one item per attribute of the
 > made class.
   - made: text
+  - label: optional text
+    > `Make a Column, the key, from a Class:`: a name that tells this
+    > mapping from the others that make the same class, chosen by a Make
+    > with the same label.
   - sources: list of Source
   - items: list of Item
   - description: optional text
@@ -48,7 +52,9 @@ A Mapping has:
 A Source has:
   - class: text
   - variable: text
-    > The class's name in words (`BoundedClass` is `the bounded class`).
+    > The class's name in words (`BoundedClass` is `the bounded class`),
+    > or the name written after it (`a Class (the owner)`), which two
+    > sources of one class need.
   - model: optional text
     > The source metamodel of the class when another, named earlier,
     > defines a class of the same name: `a Range of Qed`.
@@ -86,15 +92,21 @@ A Lookup is a kind of Term and has:
   - each: boolean
 
 An Each is a kind of Term and has:
-> `each move of the moves of the event such that ...`
+> `each move of the moves of the event such that ...`, in the order of
+> the list or `sorted by` a value of each element.
   - variable: text
   - list: Term
   - condition: optional Term
+  - key: optional Term
+    > `sorted by the name of the secret`: elements in the order of this
+    > value (texts or numbers), equal ones as they were.
 
 A Make is a kind of Term and has:
 > `a Branch from ...`: the mapping that makes that class from those
 > sources; over a list as first source, one object per element.
   - made: text
+  - label: optional text
+    > `a Column, the key, from the class`: the mapping with this label.
   - sources: list of Term
 
 An IntTerm is a kind of Term and has:

@@ -103,3 +103,95 @@ fn the_new_values_print_as_written() {
     let printed = tuml::transformation::print(&t);
     assert_eq!(printed, TRANSFORMATION);
 }
+
+const SETTINGS: &str = "Model Settings, version 1.
+
+A Settings has:
+  - prefix: text
+  - managed: boolean
+";
+
+const CATALOG: &str = "Model Catalog, version 1.
+
+A Catalog has:
+  - links: list of Link
+  - secrets: list of Secret
+  - prefix: text
+
+A Link has:
+  - path: text
+  - pair: text
+
+A Secret has:
+  - name: text
+";
+
+const LABELLED: &str = "Transformation Catalog, version 1, from Shapes and Settings to Catalog.
+
+Make a Catalog from a Shapes and a Settings:
+  - links: a Link from each kind of the kinds of the shapes sorted by the name of the kind, and the settings
+  - secrets: each secret of (a Secret, the url, from the settings followed by (a Secret, the password, from the settings if the managed of the settings is equal to false, otherwise nothing) followed by a Secret, the token, from the settings) sorted by the name of the secret
+  - prefix: the prefix of the settings
+
+Make a Link from a Kind and a Settings:
+  - path: the prefix of the settings followed by the kebab case of the name of the kind
+  - pair: the text of a Pair from the kind, and the kind
+
+Make a Pair from a Kind (the child) and a Kind (the parent):
+  - text: the name of the child followed by \" of \" followed by the name of the parent
+
+Make a Secret, the url, from a Settings:
+  - name: \"database-url\"
+
+Make a Secret, the password, from a Settings:
+  - name: \"database-password\"
+
+Make a Secret, the token, from a Settings:
+  - name: \"api-token\"
+";
+
+fn labelled(managed: bool) -> serde_json::Value {
+    let t = tuml::transformation::parse(LABELLED).unwrap_or_else(|e| panic!("{e:?}"));
+    let source = tuml::parse(SOURCE).unwrap();
+    let settings = tuml::parse(SETTINGS).unwrap();
+    let target = tuml::parse(&format!("{CATALOG}\nA Pair has:\n  - text: text\n")).unwrap();
+    qed_transform::run(
+        &t,
+        &[&source, &settings],
+        &target,
+        &[
+            serde_json::json!({"kinds": [
+                kind("Zone", "Zone", None, 1),
+                kind("ItemKind", "ItemKind", None, 1),
+            ]}),
+            serde_json::json!({"prefix": "/api/", "managed": managed}),
+        ],
+    )
+    .unwrap_or_else(|e| panic!("{e}"))
+}
+
+#[test]
+fn labels_names_of_sources_inputs_and_order() {
+    let out = labelled(false);
+    assert_eq!(out["prefix"], "/api/");
+    let links = out["links"].as_array().unwrap();
+    // Sorted by name: ItemKind before Zone.
+    assert_eq!(links[0]["path"], "/api/item-kind");
+    assert_eq!(links[1]["path"], "/api/zone");
+    assert_eq!(links[0]["pair"], "ItemKind of ItemKind");
+    let names: Vec<&str> = out["secrets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["api-token", "database-password", "database-url"]);
+    let managed = labelled(true);
+    assert_eq!(managed["secrets"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn labelled_mappings_print_as_written() {
+    let t = tuml::transformation::parse(LABELLED).unwrap();
+    assert_eq!(tuml::transformation::print(&t), LABELLED);
+}

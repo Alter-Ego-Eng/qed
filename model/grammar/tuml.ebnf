@@ -332,19 +332,24 @@ outcome      = "ok" | "invalid" "argument" | "out" "of" "range" | "not" "allowed
 transformation = "Transformation" UPPER "," "version" NUMBER "," "from" UPPER { "and" UPPER }
                  "to" UPPER "." [ description ] { derived | mapping } ;
 derived        = "The" name "of" article UPPER ( "is" | "are" ) term "." [ description ] ;
-mapping        = "Make" article UPPER "from" source { "and" source } ":" [ description ]
-                 item { item } ;
-source         = article UPPER [ "of" UPPER ] ;  (* "of": the source metamodel, when an
-                                                    earlier one has a class of that name *)
+mapping        = "Make" article UPPER [ label ] "from" source { "and" source } ":"
+                 [ description ] item { item } ;
+label          = "," "the" name "," ;            (* tells mappings of one class apart *)
+source         = article UPPER [ "of" UPPER ] [ "(" "the" name ")" ] ;
+                                                 (* "of": the source metamodel, when an
+                                                    earlier one has a class of that name;
+                                                    "(the owner)": the source's name *)
 item           = "-" name ":" term [ description ] ;
 term           = primary { "followed" "by" primary } ;  (* texts joined, or lists *)
 primary        = NUMBER | "negative" NUMBER | STRING | "true" | "false" | "nothing"
                | "whether" tcondition
                | "(" term "if" tcondition "," { term "if" tcondition "," }
                  "otherwise" term ")"                   (* a value chosen by conditions *)
-               | article UPPER "from" term { "," "and" term }
+               | "(" term ")"
+               | article UPPER [ label ] "from" primary { "," "and" primary }
                | "each" ( UPPER "identified" "by" primary
-                        | name "of" primary [ "such" "that" tcondition ] )
+                        | name "of" primary [ "such" "that" tcondition ]
+                          [ "sorted" "by" primary ] )
                | "the" ( "first" "of" primary
                        | ( "snake" "case" | "kebab" "case" | "plural" ) "of" primary
                        | UPPER "identified" "by" primary

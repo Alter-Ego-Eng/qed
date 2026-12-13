@@ -149,6 +149,7 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 lit("Make"),
                 article(),
                 r("UPPER"),
+                opt(r("label")),
                 lit("from"),
                 r("source"),
                 star(seq(vec![lit("and"), r("source")])),
@@ -163,7 +164,12 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 article(),
                 r("UPPER"),
                 opt(seq(vec![lit("of"), r("UPPER")])),
+                opt(seq(vec![lit("("), lit("the"), r("name"), lit(")")])),
             ]),
+        ),
+        (
+            "label",
+            seq(vec![lit(","), lit("the"), r("name"), lit(",")]),
         ),
         (
             "item",
@@ -178,12 +184,15 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "tcases",
-            seq(vec![
-                lit("("),
-                plus(seq(vec![r("term"), lit("if"), r("tcondition"), lit(",")])),
-                lit("otherwise"),
-                r("term"),
-                lit(")"),
+            alt(vec![
+                seq(vec![
+                    lit("("),
+                    plus(seq(vec![r("term"), lit("if"), r("tcondition"), lit(",")])),
+                    lit("otherwise"),
+                    r("term"),
+                    lit(")"),
+                ]),
+                seq(vec![lit("("), r("term"), lit(")")]),
             ]),
         ),
         (
@@ -200,9 +209,10 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 seq(vec![
                     article(),
                     r("UPPER"),
+                    opt(r("label")),
                     lit("from"),
-                    r("term"),
-                    star(seq(vec![lit(","), lit("and"), r("term")])),
+                    r("primary"),
+                    star(seq(vec![lit(","), lit("and"), r("primary")])),
                 ]),
                 seq(vec![
                     lit("each"),
@@ -213,6 +223,7 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                             lit("of"),
                             r("primary"),
                             opt(seq(vec![phrase("such that"), r("tcondition")])),
+                            opt(seq(vec![phrase("sorted by"), r("primary")])),
                         ]),
                     ]),
                 ]),

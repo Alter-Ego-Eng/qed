@@ -37,7 +37,14 @@ Make a Branch from a Transition:
   `BoundedClass` is `the bounded class`. When two source metamodels define a
   class of the same name, the first one wins; write `a Range of Qed` to name
   the other.
-- The first mapping is the entry: it makes the output from the first input.
+- The first mapping is the entry: it makes the output from the first input,
+  or from every input when it has a source for each (`Make a Platform from
+  a Model and a Profile:`).
+- Two sources of one class need names: `Make a Pair from a Kind (the child)
+  and a Kind (the parent):` reads them as `the child` and `the parent`.
+- Several mappings may make one class from the same sources when each has a
+  label: `Make a Secret, the token, from a Settings:` is chosen by `a
+  Secret, the token, from the settings`.
 
 ## Values
 
@@ -56,11 +63,18 @@ Make a Branch from a Transition:
 | `"/api/" followed by the plural of the table` | texts joined into one text (a number among texts is written in digits); otherwise a list of the parts, where a list adds its elements and nothing adds none |
 | `the snake case of ...`, `the kebab case of ...`, `the plural of ...` | the naming conventions of the platform: `itemCount` is `item_count`, `item-count`; the plural of `order_line` is `order_lines` ([lowering](lowering.md)) |
 | `("large" if the size of the kind is greater than 10, otherwise "small")` | the value of the first case whose condition holds, otherwise the last; as in models |
+| `(a Secret, the url, from the settings followed by ...)` | a value in parentheses, where a single value is read |
+| `each kind of the kinds of the shapes sorted by the name of the kind` | the elements in the order of a value of each (texts or numbers); equal ones stay in the list's order |
+
+Objects already made by a mapping are read like the inputs' objects: `the
+name of the secret`, where the secret was made a moment before, gives the
+name the mapping wrote.
 
 Inside a value, `followed by` joins whole values: `the name of the class
 followed by "_id"` is the name, then `_id`. The object of `the ... of`, the
-list of `each ... of` and the ids of `identified by` are single values, so
-they never take a `followed by` that comes after them.
+list of `each ... of`, the ids of `identified by` and the sources of `a ...
+from` are single values, so they never take a `followed by` that comes
+after them; parentheses make one value of a join.
 
 **Derived attributes** add a name to a source class for the whole
 transformation:

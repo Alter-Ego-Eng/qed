@@ -53,6 +53,7 @@ pub const STOP: &[&str] = &[
     "or",
     "otherwise",
     "negative",
+    "sorted",
     "such",
     "than",
     "that",
@@ -306,6 +307,7 @@ impl Parser {
         self.word("Make")?;
         self.article()?;
         let made = self.upper()?;
+        let label = self.label()?;
         self.word("from")?;
         let mut sources = Vec::new();
         loop {
@@ -317,8 +319,18 @@ impl Parser {
             } else {
                 None
             };
+            // `a Class (the owner)`: a name for the source.
+            let variable = if *self.peek() == Tok::LParen {
+                self.next();
+                self.word("the")?;
+                let name = self.name()?;
+                self.tok(Tok::RParen, "\")\"")?;
+                name
+            } else {
+                variable(&class)
+            };
             sources.push(Source {
-                variable: variable(&class),
+                variable,
                 class,
                 model,
             });
@@ -348,10 +360,24 @@ impl Parser {
         }
         Ok(Mapping {
             made,
+            label,
             sources,
             items,
             description,
         })
+    }
+
+    /// `, the key,` after a made class: the label of a mapping.
+    fn label(&mut self) -> Result<Option<String>, Error> {
+        if *self.peek() == Tok::Comma && self.is_word_at(1, "the") {
+            self.next();
+            self.next();
+            let label = self.name()?;
+            self.tok(Tok::Comma, "\",\" after the label")?;
+            Ok(Some(label))
+        } else {
+            Ok(None)
+        }
     }
 
     /// A value: primaries joined by `followed by` (step 34b).
@@ -369,10 +395,14 @@ impl Parser {
     }
 
     /// `(A if C, B if D, otherwise E)`, after its `(`.
-    fn cases(&mut self) -> Result<Term, Error> {
+    fn cases(&mut self, first: Term) -> Result<Term, Error> {
         let (mut values, mut conditions) = (Vec::new(), Vec::new());
+        let mut value = Some(first);
         loop {
-            values.push(self.term()?);
+            values.push(match value.take() {
+                Some(v) => v,
+                None => self.term()?,
+            });
             self.word("if")?;
             conditions.push(self.condition()?);
             self.tok(Tok::Comma, "\",\" and another case, or \"otherwise\"")?;
@@ -411,7 +441,12 @@ impl Parser {
         match self.peek().clone() {
             Tok::LParen => {
                 self.next();
-                self.cases()
+                let first = self.term()?;
+                if self.is_word("if") {
+                    return self.cases(first);
+                }
+                self.tok(Tok::RParen, "\"if\" or \")\"")?;
+                Ok(first)
             }
             Tok::Number(_) => Ok(Term::IntTerm {
                 value: self.number()?,
@@ -442,14 +477,19 @@ impl Parser {
                 "a" | "an" => {
                     self.next();
                     let made = self.upper()?;
+                    let label = self.label()?;
                     self.word("from")?;
-                    let mut sources = vec![self.term()?];
+                    let mut sources = vec![self.primary()?];
                     while *self.peek() == Tok::Comma && self.is_word_at(1, "and") {
                         self.next();
                         self.next();
-                        sources.push(self.term()?);
+                        sources.push(self.primary()?);
                     }
-                    Ok(Term::Make { made, sources })
+                    Ok(Term::Make {
+                        made,
+                        label,
+                        sources,
+                    })
                 }
                 "each" => {
                     self.next();
@@ -472,10 +512,17 @@ impl Parser {
                     } else {
                         None
                     };
+                    let key = if self.is_word("sorted") {
+                        self.words("sorted by")?;
+                        Some(Box::new(self.primary()?))
+                    } else {
+                        None
+                    };
                     Ok(Term::Each {
                         variable,
                         list: Box::new(list),
                         condition,
+                        key,
                     })
                 }
                 "the" => {
@@ -678,15 +725,22 @@ pub fn print(t: &Transformation) -> String {
         let sources: Vec<String> = m
             .sources
             .iter()
-            .map(|src| match &src.model {
-                Some(m) => format!("{} {} of {m}", article(&src.class), src.class),
-                None => format!("{} {}", article(&src.class), src.class),
+            .map(|src| {
+                let mut x = match &src.model {
+                    Some(m) => format!("{} {} of {m}", article(&src.class), src.class),
+                    None => format!("{} {}", article(&src.class), src.class),
+                };
+                if src.variable != variable(&src.class) {
+                    x.push_str(&format!(" (the {})", words(&src.variable)));
+                }
+                x
             })
             .collect();
         s.push_str(&format!(
-            "\nMake {} {} from {}:\n",
+            "\nMake {} {}{} from {}:\n",
             article(&m.made),
             m.made,
+            label_text(&m.label),
             sources.join(" and ")
         ));
         desc(&mut s, &m.description, "");
@@ -729,28 +783,41 @@ fn term(t: &Term) -> String {
             "the {}{} of {}",
             if *distinct { "distinct " } else { "" },
             words(name),
-            term(object)
+            primary(object)
         ),
-        Term::First { list } => format!("the first of {}", term(list)),
+        Term::First { list } => format!("the first of {}", primary(list)),
         Term::Lookup { class, ids, each } => format!(
             "{} {class} identified by {}",
             if *each { "each" } else { "the" },
-            term(ids)
+            primary(ids)
         ),
         Term::Each {
             variable,
             list,
             condition,
+            key,
         } => {
-            let mut s = format!("each {} of {}", words(variable), term(list));
+            let mut s = format!("each {} of {}", words(variable), primary(list));
             if let Some(c) = condition {
                 s.push_str(&format!(" such that {}", condition_text(c)));
             }
+            if let Some(k) = key {
+                s.push_str(&format!(" sorted by {}", primary(k)));
+            }
             s
         }
-        Term::Make { made, sources } => {
-            let s: Vec<String> = sources.iter().map(term).collect();
-            format!("{} {made} from {}", article(made), s.join(", and "))
+        Term::Make {
+            made,
+            label,
+            sources,
+        } => {
+            let s: Vec<String> = sources.iter().map(primary).collect();
+            format!(
+                "{} {made}{} from {}",
+                article(made),
+                label_text(label),
+                s.join(", and ")
+            )
         }
         Term::IntTerm { value } if *value < 0 => format!("negative {}", -value),
         Term::IntTerm { value } => value.to_string(),
@@ -769,7 +836,7 @@ fn term(t: &Term) -> String {
                 Naming::KebabCase => "kebab case",
                 Naming::Plural => "plural",
             },
-            term(text)
+            primary(text)
         ),
         Term::Cases {
             values,
@@ -785,6 +852,21 @@ fn term(t: &Term) -> String {
         }
         other => format!("whether {}", condition_text(other)),
     }
+}
+
+/// A value where a single value is read: a join in parentheses.
+fn primary(t: &Term) -> String {
+    match t {
+        Term::Join { .. } => format!("({})", term(t)),
+        _ => term(t),
+    }
+}
+
+/// `, the key,` of a labelled mapping or make.
+fn label_text(label: &Option<String>) -> String {
+    label
+        .as_ref()
+        .map_or(String::new(), |l| format!(", the {},", words(l)))
 }
 
 fn condition_text(t: &Term) -> String {

@@ -51,4 +51,8 @@ has one (the two languages are meant to converge, step 35):
   without a maximum, a query of an abstract class, a bad profile) are in
   the transformation too.
 - **34f. Order.** `… sorted by the name of …` where the Rust sorts.
+  (Done 2026-12-13, with what the first draft of the lowering asked for:
+  the entry taking every input, names for sources of one class, labelled
+  mappings, values in parentheses, and objects already made read like
+  inputs.)
 - **34g.** `lowering.tuml`, back to back with `crates/mda`, then the switch.
