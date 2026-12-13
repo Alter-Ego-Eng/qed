@@ -2235,6 +2235,57 @@ impl<'t> Parser<'t> {
                 target,
             ));
         }
+        // Compact comparisons (step 29e), read as the comparisons they stand
+        // for: `is between 1 and 10`, `is one of Open, Closed`, and their
+        // negations.
+        let negated =
+            self.is_word("not") && (self.is_word_at(1, "between") || self.is_word_at(1, "one"));
+        if negated {
+            self.bump();
+        }
+        if self.eat_word("between") {
+            let low = self.value()?;
+            self.word("and")?;
+            let high = self.value()?;
+            let (a, b, join) = if negated {
+                (BinOp::Lt, BinOp::Gt, BinOp::Or)
+            } else {
+                (BinOp::Ge, BinOp::Le, BinOp::And)
+            };
+            return Ok(Expr::Binary(
+                join,
+                Box::new(Expr::Binary(a, Box::new(lhs.clone()), Box::new(low))),
+                Box::new(Expr::Binary(b, Box::new(lhs), Box::new(high))),
+            ));
+        }
+        if self.eat_word("one") {
+            self.word("of")?;
+            let (op, join) = if negated {
+                (BinOp::Ne, BinOp::And)
+            } else {
+                (BinOp::Eq, BinOp::Or)
+            };
+            let mut e = Expr::Binary(op, Box::new(lhs.clone()), Box::new(self.value()?));
+            // More values follow a comma when the next word is a value
+            // written as is (`Closed`, `5`, `"x"`, `true`): `if the mode is one
+            // of Idle, Off, then …` ends before `then`.
+            while self.peek() == &Tok::Comma
+                && match self.peek_at(1) {
+                    Tok::Number(_) | Tok::Str(_) => true,
+                    Tok::Word(w) => {
+                        w.chars().next().is_some_and(char::is_uppercase)
+                            || w == "true"
+                            || w == "false"
+                    }
+                    _ => false,
+                }
+            {
+                self.bump();
+                let next = Expr::Binary(op, Box::new(lhs.clone()), Box::new(self.value()?));
+                e = Expr::Binary(join, Box::new(e), Box::new(next));
+            }
+            return Ok(e);
+        }
         let op = if self.eat_word("equal") {
             self.word("to")?;
             BinOp::Eq

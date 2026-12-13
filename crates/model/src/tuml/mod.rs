@@ -506,12 +506,13 @@ fn phrases(text: &str, patch: bool) -> Vec<Hint> {
         .collect()
 }
 
-/// `qed fmt`: the canonical layout, with the accepted phrases people wrote
-/// kept (step 29d). Each declaration is printed canonically; where its
-/// tokens are those of the written declaration once its accepted phrases
-/// are read, the phrases are put back at their tokens. The result is read
-/// back and must mean the same model; otherwise the canonical print is
-/// returned (as `qed fmt --canonical` does).
+/// `qed fmt`: the canonical layout, keeping what people wrote (step 29d).
+/// A declaration whose tokens are those of its canonical print, once its
+/// accepted phrases are read, is printed canonically with those phrases put
+/// back; a declaration written with shortcuts (`is between 1 and 10`, step
+/// 29e) is kept as written, its spacing normalised. The result is read back
+/// and must mean the same model; otherwise the canonical print is returned
+/// (as `qed fmt --canonical` does).
 pub fn format(text: &str) -> Result<String, String> {
     let model = parse(text).map_err(|e| e.to_string())?;
     let printed = print(&model).map_err(|e| e.to_string())?;
@@ -522,7 +523,7 @@ pub fn format(text: &str) -> Result<String, String> {
     let out: Vec<String> = written
         .iter()
         .zip(&canonical)
-        .map(|(w, p)| restore_phrases(w, p).unwrap_or_else(|| (*p).to_string()))
+        .map(|(w, p)| restore_phrases(w, p).unwrap_or_else(|| spaced(w)))
         .collect();
     let text = join(&out);
     let same = parse(&text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(printed.as_str());
@@ -534,9 +535,6 @@ pub fn format(text: &str) -> Result<String, String> {
 fn restore_phrases(written: &str, printed: &str) -> Option<String> {
     let raw = lexer::tokenize_written(written, false).ok()?;
     let found = lexer::variants(&raw);
-    if found.is_empty() {
-        return None;
-    }
     let read = lexer::accept_variants(raw);
     let ours = lexer::tokenize_written(printed, false).ok()?;
     if read.len() != ours.len() || read.iter().zip(&ours).any(|(a, b)| a.tok != b.tok) {
@@ -570,4 +568,37 @@ fn restore_phrases(written: &str, printed: &str) -> Option<String> {
             .collect();
     }
     Some(lines.join("\n"))
+}
+
+/// A written block with its spacing normalised: one space between words,
+/// none at line ends; indentation, quoted text and descriptions untouched.
+fn spaced(block: &str) -> String {
+    block
+        .split('\n')
+        .map(|line| {
+            let body = line.trim_start();
+            let indent = &line[..line.len() - body.len()];
+            if body.starts_with('>') {
+                return line.trim_end().to_string();
+            }
+            let mut out = String::from(indent);
+            let (mut quoted, mut space) = (false, false);
+            for c in body.trim_end().chars() {
+                if c == '"' {
+                    quoted = !quoted;
+                }
+                if c == ' ' && !quoted {
+                    space = true;
+                    continue;
+                }
+                if space {
+                    out.push(' ');
+                    space = false;
+                }
+                out.push(c);
+            }
+            out
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

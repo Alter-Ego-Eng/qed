@@ -69,16 +69,11 @@ fn documented_models_parse_and_are_canonical() {
             let t = tuml::transformation::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
             tuml::transformation::print(&t)
         } else {
-            let model = tuml::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
-            tuml::print(&model).unwrap()
+            // What `qed fmt` writes: the canonical layout, accepted phrases
+            // and shortcuts kept as written (step 29).
+            tuml::format(block).unwrap_or_else(|e| panic!("{at}: {e}"))
         };
-        // Accepted phrases are kept as written (step 29c); the layout and
-        // every other phrase are canonical.
-        assert_eq!(
-            printed,
-            tuml::with_canonical_phrases(block, false),
-            "{at}: example is not in canonical form"
-        );
+        assert_eq!(printed, *block, "{at}: example is not formatted");
     }
     assert!(examples.len() >= 5, "expected documented examples");
 }

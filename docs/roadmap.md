@@ -183,6 +183,8 @@ backtracking).
   pronouns with a fixed rule (`its source` is the element of the innermost
   `for each` or `there is`, else the object); compact comparisons (`is
   between 1 and 10`, `is one of Open, Closed`, `is positive`, `is empty`).
+  Compact comparisons done (2026-12-13): `is between`, `is one of` and
+  their negations; `qed fmt` keeps declarations written with shortcuts.
 
 Text qed writes itself (translation, repairs, rendered pages) uses the
 preferred forms. Not planned: dropping `the`, free word order, synonyms of a

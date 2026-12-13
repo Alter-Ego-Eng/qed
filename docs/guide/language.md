@@ -248,6 +248,33 @@ Services store lists as arrays and texts as `varchar(N)`
 a count ([embedded](embedded.md)). Hardware and WebAssembly targets, and texts
 on embedded targets, refuse them with a clear message for now.
 
+### Compact comparisons
+
+A range or a choice of values can be written in one comparison:
+
+```tuml
+Model Pumping, version 1.
+
+A Mode is one of: Idle, Running, Service, Off.
+
+A Pump has:
+  - level: integer from 0 to 9, initially 0
+  - mode: Mode, initially Idle
+
+Rule "a usable pump" for a Pump:
+  the level is between 0 and 9 and the mode is one of Idle, Running, Off.
+
+Rule "not in service while high" for a Pump:
+  the level is not between 7 and 9 or the mode is not one of Service.
+```
+
+`is between A and B` means `is at least A and … is at most B`; `is one of
+A, B` means `is equal to A or … is equal to B`; `is not between` and `is not
+one of` negate them. A comma continues the list only before a value written
+as is (`Off`, `5`, `"text"`, `true`), so `if the mode is one of Idle, Off,
+then …` ends before `then`. The model keeps these forms as written (`qed
+fmt` too); `qed fmt --canonical` writes the comparisons they stand for.
+
 ### Optional values
 
 An optional value (`nickname: optional text`) may be missing. `is present`

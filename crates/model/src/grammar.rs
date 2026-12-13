@@ -1000,6 +1000,24 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![r("value"), phrase("has only letters and digits")]),
                 // An accepted phrase for a comparison (`does not exceed`).
                 seq(vec![r("value"), r("accepted"), r("value")]),
+                // Compact comparisons (step 29e).
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
+                    lit("between"),
+                    r("value"),
+                    lit("and"),
+                    r("value"),
+                ]),
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
+                    phrase("one of"),
+                    r("value"),
+                    star(seq(vec![lit(","), r("literal")])),
+                ]),
             ]),
         ),
         (

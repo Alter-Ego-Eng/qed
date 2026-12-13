@@ -183,7 +183,13 @@ comparison    = value "is" relation value
               | value "contains" value          (* a text contains another *)
               | value "starts" "with" ( "a" | "an" ) ( "capital" | "lowercase" ) "letter"
               | value "has" "only" "letters" "and" "digits" (* ASCII, true when empty *)
-              | value accepted value ;          (* read as the canonical comparison *)
+              | value accepted value            (* read as the canonical comparison *)
+              | value "is" [ "not" ] "between" value "and" value
+              | value "is" [ "not" ] "one" "of" value { "," literal } ;
+              (* at least and at most / one of the equalities; the "not"
+                 forms negate them. A comma continues the list only before
+                 a literal, so "if the mode is one of Idle, Off, then"
+                 ends before "then". *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"
               | "at" "least" | "at" "most" ;

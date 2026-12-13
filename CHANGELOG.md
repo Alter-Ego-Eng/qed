@@ -11,6 +11,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   a patch does not change keep their text; added and replaced declarations
   keep the patch's text; the result is read back and must mean the patched
   model (otherwise the canonical print is written).
+- Step 29e (first part): compact comparisons `is between A and B`, `is one
+  of A, B`, and their negations, read as the comparisons they stand for and
+  kept as written; `qed fmt` keeps a declaration written with them,
+  normalising its spacing. Exported grammars and the EBNF have them.
 - Step 29d: canonical form as an option. `qed fmt` keeps accepted phrases
   and normalises the layout; `qed fmt --canonical` writes canonical
   phrases, and `qed fmt --check --canonical` (used by qed's own CI) requires
