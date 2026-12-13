@@ -480,6 +480,7 @@ impl<'t> Parser<'t> {
         self.word("version")?;
         let version = self.version(&model)?;
         self.punct(Tok::Period)?;
+        let description = self.description();
         let mut ops = Vec::new();
         loop {
             let begin = self.i;
@@ -499,6 +500,7 @@ impl<'t> Parser<'t> {
         Ok(Patch {
             model,
             version,
+            description,
             ops,
         })
     }

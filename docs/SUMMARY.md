@@ -51,6 +51,8 @@
   - [Step 31, more natural language](roadmap/31-natural-language.md)
   - [Step 32, modularity](roadmap/32-modularity.md)
   - [Step 33, quality attributes](roadmap/33-quality-attributes.md)
+  - [Step 34, lowering written in qed](roadmap/34-lowering-in-qed.md)
+  - [Step 35, one action language](roadmap/35-behaviour-language.md)
 - [Testing](testing.md)
 - [Packaging and releases](packaging.md)
 - [Benchmarks at a glance](benchmarks/summary.md)

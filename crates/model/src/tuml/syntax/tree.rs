@@ -195,6 +195,9 @@ pub struct CaseDecl {
 pub struct Patch {
     pub model: Ident,
     pub version: i64,
+    /// A `>` description after the header: the model's description, set or
+    /// replaced (how a patch that creates a model describes it).
+    pub description: Option<String>,
     pub ops: Vec<Op>,
 }
 

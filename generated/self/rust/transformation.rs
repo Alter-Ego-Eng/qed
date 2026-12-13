@@ -211,3 +211,43 @@ pub enum Term {
     /// list.
     Nothing,
 }
+
+impl Term {
+    /// The direct parts of this value that are a Term too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children(&self) -> Vec<&Term> {
+        match self {
+            Term::Nav { object, .. } => vec![&**object],
+            Term::First { list, .. } => vec![&**list],
+            Term::Lookup { ids, .. } => vec![&**ids],
+            Term::Each { list, condition, .. } => std::iter::once(&**list).chain(condition.as_deref()).collect(),
+            Term::Make { sources, .. } => sources.iter().collect(),
+            Term::All { parts, .. } => parts.iter().collect(),
+            Term::Any { parts, .. } => parts.iter().collect(),
+            Term::Negation { part, .. } => vec![&**part],
+            Term::Has { object, .. } => vec![&**object],
+            Term::Compare { lhs, rhs, .. } => vec![&**lhs, &**rhs],
+            Term::Exists { list, condition, .. } => vec![&**list, &**condition],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The direct parts of this value that are a Term too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children_mut(&mut self) -> Vec<&mut Term> {
+        match self {
+            Term::Nav { object, .. } => vec![&mut **object],
+            Term::First { list, .. } => vec![&mut **list],
+            Term::Lookup { ids, .. } => vec![&mut **ids],
+            Term::Each { list, condition, .. } => std::iter::once(&mut **list).chain(condition.as_deref_mut()).collect(),
+            Term::Make { sources, .. } => sources.iter_mut().collect(),
+            Term::All { parts, .. } => parts.iter_mut().collect(),
+            Term::Any { parts, .. } => parts.iter_mut().collect(),
+            Term::Negation { part, .. } => vec![&mut **part],
+            Term::Has { object, .. } => vec![&mut **object],
+            Term::Compare { lhs, rhs, .. } => vec![&mut **lhs, &mut **rhs],
+            Term::Exists { list, condition, .. } => vec![&mut **list, &mut **condition],
+            _ => Vec::new(),
+        }
+    }
+}

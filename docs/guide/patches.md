@@ -43,6 +43,29 @@ accepts it, use [the change loop](change-loop.md): `qed change`.
 written against. qed refuses a patch for another model or another version, so a
 stale patch cannot be applied by mistake.
 
+`>` lines right after the header describe the model itself: they set its
+description, or replace the one it has.
+
+A patch for a model file that does not exist yet creates the model: qed
+starts from the empty model the header names, at the header's version, and
+applies the patch as usual (the gate included). The file must be named
+after the model, `probe-kit.tuml` for `ProbeKit`, so a mistyped path never
+creates a model:
+
+```tpatch
+Patch for ProbeKit, version 1.
+> Probes and what they measure.
+
+Add:
+  A Probe has:
+  > One probe.
+    - reading: integer from 0 to 99, initially 0
+```
+
+`qed apply probe-kit.tuml new.tpatch` writes `probe-kit.tuml`. This is how a
+new package of a metamodel starts (step 34a), since models in
+`model/self/` and `model/domain/` change only through patches.
+
 ## Operations
 
 Operations run in order. Each one is one of:

@@ -271,7 +271,9 @@ cases         = "if" condition "," { value "if" condition "," } "otherwise" valu
    "Add" extends elements that already exist; "Replace" replaces them in place.
    Exported for constrained decoding by `qed grammar patch`. *)
 
-patch         = "Patch" "for" UPPER "," "version" NUMBER "." operation { operation } ;
+patch         = "Patch" "for" UPPER "," "version" NUMBER "." [ description ] operation { operation } ;
+                                                 (* the description sets the model's; a patch for a
+                                                    model file that does not exist creates it *)
 operation     = "Add" ":" patchdecl { patchdecl }
               | "Replace" ":" declaration { declaration }
               | "Remove" UPPER "."                                  (* a class, enumeration or association *)

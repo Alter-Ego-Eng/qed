@@ -248,24 +248,10 @@ fn operator(op: &BinaryOp) -> Operator {
     }
 }
 
-/// The values a value is made of, in order.
+/// The values a value is made of, in order (generated from the
+/// metamodel, `Value::children`, step 32d).
 pub fn children(v: &Value) -> Vec<&Value> {
-    match v {
-        Value::Unary { operand, .. } => vec![operand],
-        Value::Binary { left, right, .. } => vec![left, right],
-        Value::Length { text } => vec![text],
-        Value::Contains { text, part } => vec![text, part],
-        Value::Exists { condition, .. } | Value::ForAll { condition, .. } => vec![condition],
-        Value::Loop {
-            condition: Some(c), ..
-        } => vec![c],
-        Value::Choice {
-            condition,
-            chosen,
-            other,
-        } => vec![condition, chosen, other],
-        _ => Vec::new(),
-    }
+    v.children()
 }
 
 /// Whether a value, or one it is made of, meets `p`.

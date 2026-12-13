@@ -3,72 +3,16 @@
 
 use crate::ir::Expr;
 
-/// The direct subexpressions of an expression.
+/// The direct subexpressions of an expression. Generated from the
+/// metamodel (`Expr::children`, step 32d): a new kind of expression is
+/// walked by every pass built on this module without editing it.
 pub fn children(e: &Expr) -> Vec<&Expr> {
-    match e {
-        Expr::BoolLit { .. }
-        | Expr::IntLit { .. }
-        | Expr::DecimalLit { .. }
-        | Expr::StringLit { .. }
-        | Expr::EnumLit { .. }
-        | Expr::AttrRef { .. }
-        | Expr::ParamRef { .. }
-        | Expr::Before { .. }
-        | Expr::DerivedRef { .. }
-        | Expr::Count { .. }
-        | Expr::Sum { .. }
-        | Expr::Extreme { .. } => Vec::new(),
-        Expr::Unary { operand, .. } => vec![operand],
-        Expr::Member { object, .. } => vec![object],
-        Expr::Length { text } => vec![text],
-        Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
-        Expr::Contains { text, part } => vec![text, part],
-        Expr::Presence { value, .. } => vec![value],
-        Expr::TextTest { text, .. } => vec![text],
-        Expr::Reachable { value, origin, .. } => vec![value, origin],
-        Expr::ElementsOf { object, body, .. } => vec![object, body],
-        Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
-        Expr::Distinct { filter, same, .. } => vec![filter, same],
-        Expr::Choice {
-            condition,
-            chosen,
-            other,
-        } => vec![condition, chosen, other],
-    }
+    e.children()
 }
 
 /// The direct subexpressions of an expression, to change them.
 pub fn children_mut(e: &mut Expr) -> Vec<&mut Expr> {
-    match e {
-        Expr::BoolLit { .. }
-        | Expr::IntLit { .. }
-        | Expr::DecimalLit { .. }
-        | Expr::StringLit { .. }
-        | Expr::EnumLit { .. }
-        | Expr::AttrRef { .. }
-        | Expr::ParamRef { .. }
-        | Expr::Before { .. }
-        | Expr::DerivedRef { .. }
-        | Expr::Count { .. }
-        | Expr::Sum { .. }
-        | Expr::Extreme { .. } => Vec::new(),
-        Expr::Unary { operand, .. } => vec![operand],
-        Expr::Member { object, .. } => vec![object],
-        Expr::Length { text } => vec![text],
-        Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
-        Expr::Contains { text, part } => vec![text, part],
-        Expr::Presence { value, .. } => vec![value],
-        Expr::TextTest { text, .. } => vec![text],
-        Expr::Reachable { value, origin, .. } => vec![value, origin],
-        Expr::ElementsOf { object, body, .. } => vec![object, body],
-        Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
-        Expr::Distinct { filter, same, .. } => vec![filter, same],
-        Expr::Choice {
-            condition,
-            chosen,
-            other,
-        } => vec![condition, chosen, other],
-    }
+    e.children_mut()
 }
 
 /// The expression with the parameter `from` read as `to`. Binders that

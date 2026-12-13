@@ -34,6 +34,7 @@
 | `qed ir fmt FILE` | Rewrite an IR JSON file in canonical form |
 | `qed ir check-fmt FILE…` | Fail if an IR JSON file is not canonical |
 | `qed ir compact FILE` | Print IR JSON compactly with sorted keys |
+| `qed profile NAME` | Print `profiles/NAME.toml` as an instance of its metamodel (`model/self/profile.tuml`), defaults filled in, as canonical JSON: the second input of the lowering transformation (step 34; schema `docs/reference/profile.v1.schema.json`) |
 | `qed cartridges` | List registered cartridges |
 | `qed-check IR.json` | Lean gate: diagnostics as JSON; exit 1 if there is an error |
 

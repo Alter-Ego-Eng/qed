@@ -24,6 +24,68 @@ impl Profile {
     pub fn parse(text: &str) -> Result<Profile, String> {
         toml::from_str(text).map_err(|e| e.to_string())
     }
+
+    /// The profile as an instance of its metamodel (`model/self/profile.tuml`),
+    /// defaults filled in: the second input of the lowering transformation.
+    pub fn to_model(&self) -> qed_model::profile::Profile {
+        use qed_model::profile as m;
+        m::Profile {
+            name: self.name.clone(),
+            models: self.models.clone(),
+            output: self.output.clone(),
+            cartridges: self.cartridges.clone(),
+            deployment: self.deployment.as_ref().map(|d| m::DeploymentSettings {
+                target: match d.target {
+                    Target::Compose => m::DeploymentTarget::Compose,
+                    Target::Kubernetes => m::DeploymentTarget::Kubernetes,
+                },
+                service_port: d.service_port,
+            }),
+            database: self.database.as_ref().map(|d| m::DatabaseSettings {
+                engine: match d.engine {
+                    Engine::Postgres => m::Engine::Postgres,
+                },
+                image: d.image.clone(),
+                managed: d.managed,
+            }),
+            security: self.security.as_ref().map(|s| m::SecuritySettings {
+                authentication: match s.auth {
+                    Auth::StaticToken => m::Authentication::StaticToken,
+                    Auth::Oidc => m::Authentication::Oidc,
+                },
+                tls: s.tls,
+                network_policy: match s.network_policy {
+                    NetworkPolicy::Open => m::Policy::Open,
+                    NetworkPolicy::DefaultDeny => m::Policy::DefaultDeny,
+                },
+                secrets: match s.secrets {
+                    Secrets::Generated => m::SecretOrigin::Generated,
+                    Secrets::External => m::SecretOrigin::External,
+                },
+            }),
+            observability: self.observability.as_ref().map(|o| {
+                let export = |e: Exporter| match e {
+                    Exporter::Otlp => m::Export::Otlp,
+                    Exporter::Off => m::Export::Off,
+                };
+                m::ObservabilitySettings {
+                    logs: match o.logs {
+                        Logs::JsonStdout => m::LogOutput::JsonStdout,
+                    },
+                    traces: export(o.traces),
+                    metrics: export(o.metrics),
+                    collector_image: o.collector_image.clone(),
+                }
+            }),
+            scaling: self.scaling.as_ref().map(|s| m::ScalingSettings {
+                min_replicas: s.min_replicas,
+                max_replicas: s.max_replicas,
+                target_cpu_percent: s.target_cpu_percent,
+                cpu_millicores: s.cpu_millicores,
+                memory_mebibytes: s.memory_mebibytes,
+            }),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

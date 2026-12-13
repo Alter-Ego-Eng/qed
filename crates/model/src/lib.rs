@@ -20,6 +20,12 @@ pub mod types;
 #[path = "../../../generated/self/rust/machines.rs"]
 pub mod machines;
 
+/// Target profiles (`profiles/*.toml`) as a model, generated from
+/// `model/self/profile.tuml`: the second input of the lowering
+/// transformation (step 34).
+#[path = "../../../generated/self/rust/profile.rs"]
+pub mod profile;
+
 /// The platform-specific model (PSM) that MDA lowering produces, generated
 /// from `model/self/psm.tuml` in the same way as the IR.
 #[path = "../../../generated/self/rust/psm.rs"]

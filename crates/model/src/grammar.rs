@@ -460,6 +460,7 @@ fn patch_rule(vocabulary: Option<&Model>) -> G {
         lit("version"),
         version,
         lit("."),
+        d(),
         plus(r("operation")),
     ])
 }

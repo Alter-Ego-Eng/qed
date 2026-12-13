@@ -1,0 +1,31 @@
+# One action language for behaviour and for qed's own logic (step 35)
+
+Asked by the maintainer on 2026-12-13, after step 34. The action language
+of models is deliberately bounded: lists with a stated maximum, no
+recursion, no unbounded loops, so that the gate proves ranges and
+termination and fixed-size targets can be generated. That suits domain
+behaviour; qed's own logic (parsing, resolving, transformations, printing)
+walks trees of any depth.
+
+Plan, each part keeping what the gate proves today for bounded models:
+
+- **35a. One language.** The transformation language and the model
+  language share their values and conditions (one parser and printer of
+  expressions, one metamodel of terms), with the additions of step 34.
+- **35b. Recursion.** Functions over the model's own classes that call
+  themselves on a strictly smaller part (structural recursion over
+  containment), which terminates by construction and is checked by the
+  gate; other recursion only with a stated bound (fuel), refused by
+  fixed-size targets.
+- **35c. Loops.** `for each … of …` over any list, with accumulators
+  (`the sum of`, `the largest of` already exist as folds), and `repeat …
+  until …` with a stated maximum number of rounds.
+- **35d. Behaviour of the model.** Operations of classes with bodies in the
+  language (library operations of step 11c generalised), and queries that
+  recurse over associations; services and `no_std` Rust generate them,
+  fixed-size targets accept the bounded ones.
+- **35e. qed's own logic.** First candidates written in it, each back to
+  back with its Rust oracle: the walks of `qed_model::expr`, the naming
+  conventions, then the rules of the self metamodels that need recursion
+  (reachability, acyclic inheritance), generating both the Lean and the
+  Rust checks.

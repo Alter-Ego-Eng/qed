@@ -161,8 +161,12 @@ pub(super) fn apply_move(
 }
 
 pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
-    let model_text = std::fs::read_to_string(model_file)?;
     let mut patch_text = std::fs::read_to_string(patch_file)?;
+    let model_text = match std::fs::read_to_string(model_file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => new_model(model_file, &patch_text)?,
+        Err(e) => return Err(e.into()),
+    };
     if flags.fix {
         let (fixed, applied) = tuml::fix::auto_patch(&model_text, &patch_text);
         for f in &applied {
@@ -179,7 +183,12 @@ pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Res
     if let Ok(Some(mv)) = tuml::moving::of_patch(&patch_text) {
         return apply_move(model_file, &model_text, &mv, &flags);
     }
-    let used = used_of(model_file)?;
+    // A model the patch creates uses nothing yet.
+    let used = if std::path::Path::new(model_file).exists() {
+        used_of(model_file)?
+    } else {
+        Vec::new()
+    };
     let (model, map) = match tuml::apply_all_with(&model_text, &patch_text, &used) {
         Ok(m) => m,
         Err(problems) => {
@@ -285,4 +294,41 @@ pub(super) fn fix(model_file: &str, args: &[&str]) -> Result<()> {
         return Err(Rejected.into());
     }
     Ok(())
+}
+
+/// The text a patch for a model file that does not exist starts from: the
+/// empty model the patch names, at the patch's version. The file must be
+/// named after the model (`Profile` in `profile.tuml`), so a mistyped path
+/// never creates a model.
+fn new_model(model_file: &str, patch_text: &str) -> Result<String> {
+    let header = patch_text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default();
+    let named = header
+        .strip_prefix("Patch for ")
+        .and_then(|rest| rest.split_once(", version "))
+        .and_then(|(name, v)| {
+            Some((
+                name.trim(),
+                v.trim().strip_suffix('.')?.parse::<i64>().ok()?,
+            ))
+        });
+    let Some((name, version)) = named else {
+        return Err(format!("{model_file} does not exist, and the patch does not start with `Patch for NAME, version N.`").into());
+    };
+    let expected = tuml::moving::file_name(name);
+    let given = std::path::Path::new(model_file)
+        .file_name()
+        .and_then(|f| f.to_str())
+        .unwrap_or_default();
+    if given != expected {
+        return Err(format!(
+            "{model_file} does not exist; a patch for {name} creates {expected}, not {given}"
+        )
+        .into());
+    }
+    eprintln!("qed: {model_file} does not exist: the patch creates the model {name}");
+    Ok(format!("Model {name}, version {version}.\n"))
 }

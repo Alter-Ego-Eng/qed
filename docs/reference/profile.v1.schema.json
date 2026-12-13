@@ -1,0 +1,284 @@
+{
+  "$defs": {
+    "Authentication": {
+      "description": "How callers prove who they are: a bearer token shared with them, or\nOpenID Connect.",
+      "enum": [
+        "StaticToken",
+        "Oidc"
+      ],
+      "type": "string"
+    },
+    "DatabaseSettings": {
+      "additionalProperties": false,
+      "description": "The database of the service.",
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "image": {
+          "description": "The container image of the database.",
+          "type": "string"
+        },
+        "managed": {
+          "description": "Provided by the platform and reached through a secret, rather than\nstarted next to the service (false by default).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "engine",
+        "image",
+        "managed"
+      ],
+      "type": "object"
+    },
+    "DeploymentSettings": {
+      "additionalProperties": false,
+      "description": "Where and how the service is deployed.",
+      "properties": {
+        "servicePort": {
+          "description": "The port the service listens on, 1 to 65535 (8080 by default).",
+          "format": "int64",
+          "type": "integer"
+        },
+        "target": {
+          "$ref": "#/$defs/DeploymentTarget"
+        }
+      },
+      "required": [
+        "target",
+        "servicePort"
+      ],
+      "type": "object"
+    },
+    "DeploymentTarget": {
+      "description": "Where the service runs: Docker Compose on one host, or a Kubernetes\ncluster.",
+      "enum": [
+        "Compose",
+        "Kubernetes"
+      ],
+      "type": "string"
+    },
+    "Engine": {
+      "description": "The database engine.",
+      "enum": [
+        "Postgres"
+      ],
+      "type": "string"
+    },
+    "Export": {
+      "description": "Whether traces or metrics are exported over OTLP.",
+      "enum": [
+        "Otlp",
+        "Off"
+      ],
+      "type": "string"
+    },
+    "LogOutput": {
+      "description": "Where logs go: JSON lines on standard output.",
+      "enum": [
+        "JsonStdout"
+      ],
+      "type": "string"
+    },
+    "ObservabilitySettings": {
+      "additionalProperties": false,
+      "description": "What the service tells about itself.",
+      "properties": {
+        "collectorImage": {
+          "description": "Deploy a collector next to the service, with this image.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "logs": {
+          "$ref": "#/$defs/LogOutput"
+        },
+        "metrics": {
+          "$ref": "#/$defs/Export"
+        },
+        "traces": {
+          "$ref": "#/$defs/Export"
+        }
+      },
+      "required": [
+        "logs",
+        "traces",
+        "metrics"
+      ],
+      "type": "object"
+    },
+    "Policy": {
+      "description": "Which traffic the network lets through: any, or only what is declared.",
+      "enum": [
+        "Open",
+        "DefaultDeny"
+      ],
+      "type": "string"
+    },
+    "ScalingSettings": {
+      "additionalProperties": false,
+      "description": "How many replicas of the service run, and what each reserves.",
+      "properties": {
+        "cpuMillicores": {
+          "description": "CPU reserved for each replica, in thousandths of a core.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxReplicas": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "memoryMebibytes": {
+          "description": "Memory reserved for each replica (and its limit), in MiB.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "minReplicas": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "targetCpuPercent": {
+          "description": "The CPU use, relative to the reserved CPU, at which replicas are\nadded.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "minReplicas",
+        "maxReplicas"
+      ],
+      "type": "object"
+    },
+    "SecretOrigin": {
+      "description": "Whether secrets are created next to the service, or referenced from a\nsecret store and never written.",
+      "enum": [
+        "Generated",
+        "External"
+      ],
+      "type": "string"
+    },
+    "SecuritySettings": {
+      "additionalProperties": false,
+      "description": "How the service is secured.",
+      "properties": {
+        "authentication": {
+          "$ref": "#/$defs/Authentication"
+        },
+        "networkPolicy": {
+          "$ref": "#/$defs/Policy",
+          "description": "Open by default."
+        },
+        "secrets": {
+          "$ref": "#/$defs/SecretOrigin"
+        },
+        "tls": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "authentication",
+        "tls",
+        "networkPolicy",
+        "secrets"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/profile/v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One target profile.",
+  "properties": {
+    "cartridges": {
+      "description": "The cartridges that generate the profile's artifacts, by id.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "database": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DatabaseSettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deployment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeploymentSettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "models": {
+      "description": "The models the profile generates from when none is named.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "name": {
+      "type": "string"
+    },
+    "observability": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObservabilitySettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "output": {
+      "description": "The directory generated files go to.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scaling": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScalingSettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "security": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SecuritySettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "models",
+    "cartridges"
+  ],
+  "title": "qed target profile v1",
+  "type": "object"
+}

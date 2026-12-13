@@ -35,9 +35,9 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Rust tests
         run: cargo test --workspace
-      - name: Lean build (specs, checkers, proofs)
+      - name: Lean build (specs, checkers, proofs, and every generated module)
         working-directory: lean
-        run: lake build
+        run: lake build && lake build QedGenerated
       - name: Rust tests that need the Lean gate (skipped above when it was not cached)
         run: cargo test -p qed-cli --test translate --test lift_edits --test variants
       - name: Rust and Lean agree on the IR

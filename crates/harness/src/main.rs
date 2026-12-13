@@ -183,6 +183,8 @@ usage:
   qed schema --dir DIR [--check]
                             write every schema into DIR, the IR in one file per
                             package (ir/*.v1.schema.json); --check compares
+  qed profile NAME          print profiles/NAME.toml as an instance of its
+                            metamodel (model/self/profile.tuml), canonical JSON
   qed cartridges            list registered cartridges
 ";
 
@@ -279,6 +281,10 @@ fn main() -> ExitCode {
             .map_err(Into::into),
         ["schema", "--dir", dir] => schema_dir(dir, false),
         ["schema", "--dir", dir, "--check"] => schema_dir(dir, true),
+        ["profile", name] => load_profile(name).and_then(|p| {
+            print!("{}", canonical::to_string(&p.to_model())?);
+            Ok(())
+        }),
         ["cartridges"] => {
             for c in qed_codegen::registry() {
                 println!("{}\t{}\t{}", c.id(), c.version(), c.profiles().join(","));

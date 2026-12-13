@@ -249,7 +249,118 @@ impl<'m> Meta<'m> {
                 s.push_str("}\n");
             }
         }
+        for c in &self.model.classes {
+            if c.r#abstract && !self.is_variant(c) {
+                s.push_str(&self.rust_children(c));
+            }
+        }
         s
+    }
+
+    /// The walk over a recursive abstract class (step 32d): the direct
+    /// parts of each value that are of the class itself, in the order of
+    /// the model, so that a new kind is walked by every generic pass
+    /// (`qed_model::expr`) without editing a hand-written match.
+    fn rust_children(&self, c: &Class) -> String {
+        let mut arms = vec![];
+        let mut leaves = false;
+        for v in &self.variants[c.name.as_str()] {
+            let own: Vec<&Attribute> = self
+                .fields(v)
+                .into_iter()
+                .filter(|a| base_type(a, true) == c.name)
+                .collect();
+            if own.is_empty() {
+                leaves = true;
+                continue;
+            }
+            let names: Vec<String> = own.iter().map(|a| rust_ident(&snake(&a.name))).collect();
+            let parts: Vec<String> = own
+                .iter()
+                .zip(&names)
+                .map(
+                    |(a, n)| match (a.multiplicity.lower, a.multiplicity.upper) {
+                        (_, None) => format!("{n}.iter_mut()"),
+                        (0, Some(1)) => format!("{n}.as_deref_mut()"),
+                        _ => format!("Some(&mut **{n})"),
+                    },
+                )
+                .collect();
+            arms.push((v.name.clone(), names, parts));
+        }
+        if arms.is_empty() {
+            return String::new();
+        }
+        let name = &c.name;
+        let mut out = format!("\nimpl {name} {{\n");
+        for (mutable, method) in [(false, "children"), (true, "children_mut")] {
+            let r = if mutable { "&mut " } else { "&" };
+            out.push_str(&format!(
+                "    /// The direct parts of this value that are {} too, in the order of the model.\n    #[rustfmt::skip]\n    pub fn {method}({r}self) -> Vec<{r}{name}> {{\n        match self {{\n",
+                article_name(name)
+            ));
+            for (variant, names, parts) in &arms {
+                let parts: Vec<String> = parts
+                    .iter()
+                    .map(|p| {
+                        if mutable {
+                            p.clone()
+                        } else {
+                            p.replace("_mut()", "()").replace("&mut **", "&**")
+                        }
+                    })
+                    .collect();
+                let single = parts.iter().all(|p| p.starts_with("Some("));
+                let body = if single {
+                    format!(
+                        "vec![{}]",
+                        parts
+                            .iter()
+                            .map(|p| p[5..p.len() - 1].to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                } else {
+                    // `chain` takes any `IntoIterator`: only the first
+                    // part needs to be an iterator.
+                    let chained: Vec<String> = parts
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            match (p.strip_prefix("Some(").and_then(|q| q.strip_suffix(')')), i) {
+                                (Some(single), _) => format!("std::iter::once({single})"),
+                                (None, 0) if p.ends_with("iter()") || p.ends_with("iter_mut()") => {
+                                    p.clone()
+                                }
+                                (None, 0) => format!("{p}.into_iter()"),
+                                (None, _) => p.clone(),
+                            }
+                        })
+                        .collect();
+                    format!(
+                        "{}{}.collect()",
+                        chained[0],
+                        chained[1..]
+                            .iter()
+                            .map(|c| format!(".chain({c})"))
+                            .collect::<String>()
+                    )
+                };
+                out.push_str(&format!(
+                    "            {name}::{variant} {{ {}, .. }} => {body},\n",
+                    names.join(", ")
+                ));
+            }
+            if leaves {
+                out.push_str("            _ => Vec::new(),\n");
+            }
+            out.push_str("        }\n    }\n");
+            if !mutable {
+                out.push('\n');
+            }
+        }
+        out.push_str("}\n");
+        out
     }
 
     // ---- Lean -----------------------------------------------------------
@@ -838,6 +949,12 @@ fn lean_type(a: &Attribute) -> String {
         (0, Some(1)) => format!("Option {base}"),
         _ => base,
     }
+}
+
+/// `an Expr`, `a Value`: the class name with its article, for documentation.
+fn article_name(name: &str) -> String {
+    let an = name.starts_with(['A', 'E', 'I', 'O', 'U']);
+    format!("{} {name}", if an { "an" } else { "a" })
 }
 
 #[cfg(test)]

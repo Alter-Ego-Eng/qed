@@ -381,3 +381,37 @@ pub struct Store {
     pub when: Option<Value>,
     pub value: Value,
 }
+
+impl Value {
+    /// The direct parts of this value that are a Value too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children(&self) -> Vec<&Value> {
+        match self {
+            Value::Unary { operand, .. } => vec![&**operand],
+            Value::Binary { left, right, .. } => vec![&**left, &**right],
+            Value::Length { text, .. } => vec![&**text],
+            Value::Contains { text, part, .. } => vec![&**text, &**part],
+            Value::Exists { condition, .. } => vec![&**condition],
+            Value::ForAll { condition, .. } => vec![&**condition],
+            Value::Choice { condition, chosen, other, .. } => vec![&**condition, &**chosen, &**other],
+            Value::Loop { condition, .. } => condition.as_deref().into_iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The direct parts of this value that are a Value too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children_mut(&mut self) -> Vec<&mut Value> {
+        match self {
+            Value::Unary { operand, .. } => vec![&mut **operand],
+            Value::Binary { left, right, .. } => vec![&mut **left, &mut **right],
+            Value::Length { text, .. } => vec![&mut **text],
+            Value::Contains { text, part, .. } => vec![&mut **text, &mut **part],
+            Value::Exists { condition, .. } => vec![&mut **condition],
+            Value::ForAll { condition, .. } => vec![&mut **condition],
+            Value::Choice { condition, chosen, other, .. } => vec![&mut **condition, &mut **chosen, &mut **other],
+            Value::Loop { condition, .. } => condition.as_deref_mut().into_iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+}

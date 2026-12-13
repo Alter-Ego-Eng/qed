@@ -328,3 +328,47 @@ pub enum Expr {
         same: Box<Expr>,
     },
 }
+
+impl Expr {
+    /// The direct parts of this value that are an Expr too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children(&self) -> Vec<&Expr> {
+        match self {
+            Expr::Unary { operand, .. } => vec![&**operand],
+            Expr::Binary { lhs, rhs, .. } => vec![&**lhs, &**rhs],
+            Expr::Length { text, .. } => vec![&**text],
+            Expr::Contains { text, part, .. } => vec![&**text, &**part],
+            Expr::Exists { body, .. } => vec![&**body],
+            Expr::ForAll { body, .. } => vec![&**body],
+            Expr::Choice { condition, chosen, other, .. } => vec![&**condition, &**chosen, &**other],
+            Expr::Member { object, .. } => vec![&**object],
+            Expr::Presence { value, .. } => vec![&**value],
+            Expr::ElementsOf { object, body, .. } => vec![&**object, &**body],
+            Expr::Reachable { value, origin, .. } => vec![&**value, &**origin],
+            Expr::TextTest { text, .. } => vec![&**text],
+            Expr::Distinct { filter, same, .. } => vec![&**filter, &**same],
+            _ => Vec::new(),
+        }
+    }
+
+    /// The direct parts of this value that are an Expr too, in the order of the model.
+    #[rustfmt::skip]
+    pub fn children_mut(&mut self) -> Vec<&mut Expr> {
+        match self {
+            Expr::Unary { operand, .. } => vec![&mut **operand],
+            Expr::Binary { lhs, rhs, .. } => vec![&mut **lhs, &mut **rhs],
+            Expr::Length { text, .. } => vec![&mut **text],
+            Expr::Contains { text, part, .. } => vec![&mut **text, &mut **part],
+            Expr::Exists { body, .. } => vec![&mut **body],
+            Expr::ForAll { body, .. } => vec![&mut **body],
+            Expr::Choice { condition, chosen, other, .. } => vec![&mut **condition, &mut **chosen, &mut **other],
+            Expr::Member { object, .. } => vec![&mut **object],
+            Expr::Presence { value, .. } => vec![&mut **value],
+            Expr::ElementsOf { object, body, .. } => vec![&mut **object, &mut **body],
+            Expr::Reachable { value, origin, .. } => vec![&mut **value, &mut **origin],
+            Expr::TextTest { text, .. } => vec![&mut **text],
+            Expr::Distinct { filter, same, .. } => vec![&mut **filter, &mut **same],
+            _ => Vec::new(),
+        }
+    }
+}

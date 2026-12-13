@@ -131,6 +131,7 @@ pub fn schema_files() -> serde_json::Result<Vec<(String, String)>> {
     files.push(("psm.v1.schema.json".into(), platform_schema()?));
     files.push(("target.v1.schema.json".into(), target_schema()?));
     files.push(("view.v1.schema.json".into(), view_schema()?));
+    files.push(("profile.v1.schema.json".into(), profile_schema()?));
     Ok(files)
 }
 
@@ -147,6 +148,17 @@ pub fn view_schema() -> serde_json::Result<String> {
     let mut schema = schemars::schema_for!(crate::bounded::View);
     schema.insert("$id".into(), "https://qed.dev/schema/view/v1.json".into());
     schema.insert("title".into(), "qed bounded view v1".into());
+    to_string(&schema)
+}
+
+/// JSON Schema of target profiles as models (`qed profile NAME`).
+pub fn profile_schema() -> serde_json::Result<String> {
+    let mut schema = schemars::schema_for!(crate::profile::Profile);
+    schema.insert(
+        "$id".into(),
+        "https://qed.dev/schema/profile/v1.json".into(),
+    );
+    schema.insert("title".into(), "qed target profile v1".into());
     to_string(&schema)
 }
 

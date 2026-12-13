@@ -43,6 +43,9 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
         );
         return (doc, vec![e]);
     }
+    if let Some(d) = &patch.description {
+        doc.description = Some(d.clone());
+    }
     let mut errors = Vec::new();
     let mut note = |r: Result<(), Error>| {
         if let Err(e) = r {

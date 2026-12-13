@@ -17,7 +17,7 @@ lean_lib QedRules where
 /-- IR, PSM and target structures generated from model/self/*.tuml (do not edit). -/
 lean_lib QedGenerated where
   srcDir := "../generated/self/lean"
-  roots := #[`QedSelf.IR, `QedSelf.Expressions, `QedSelf.Types, `QedSelf.Machines, `QedSelf.Psm, `QedSelf.Target, `QedSelf.Bounded, `QedSelf.Language, `QedSelf.Procedure, `QedSelf.Transformation, `QedSelf.Trace, `QedSelf.Binding, `QedSelf.Diagnostics]
+  roots := #[`QedSelf.IR, `QedSelf.Expressions, `QedSelf.Types, `QedSelf.Machines, `QedSelf.Psm, `QedSelf.Target, `QedSelf.Bounded, `QedSelf.Language, `QedSelf.Procedure, `QedSelf.Transformation, `QedSelf.Trace, `QedSelf.Binding, `QedSelf.Diagnostics, `QedSelf.Profile]
 
 /-- Specs, checkers and soundness proofs of the verification gate. -/
 @[default_target]

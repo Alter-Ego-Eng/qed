@@ -1,7 +1,8 @@
 //! Every ```tuml example in README.md and docs/ must parse and already be in
 //! canonical form, and every ```tpatch example must apply to the shop model
-//! (`model/domain/shop.tuml`), so the documentation can never drift from the
-//! language.
+//! (`model/domain/shop.tuml`), or, for another model, to the empty model it
+//! names (as a patch that creates a model does), so the documentation can
+//! never drift from the language.
 
 use std::path::{Path, PathBuf};
 
@@ -84,7 +85,19 @@ fn documented_patches_apply_to_the_shop_model() {
     let shop = std::fs::read_to_string(root.join("model/domain/shop.tuml")).unwrap();
     let examples = blocks("tpatch");
     for (at, block) in &examples {
-        tuml::apply(&shop, block).unwrap_or_else(|e| panic!("{at}: {e}"));
+        // A patch for another model shows how a patch creates a model: it
+        // applies to the empty model its header names.
+        let header = block.lines().next().unwrap_or_default();
+        let model = match header
+            .strip_prefix("Patch for ")
+            .and_then(|r| r.split_once(", version "))
+        {
+            Some((name, version)) if name != "Shop" => {
+                format!("Model {name}, version {}.\n", version.trim_end_matches('.'))
+            }
+            _ => shop.clone(),
+        };
+        tuml::apply(&model, block).unwrap_or_else(|e| panic!("{at}: {e}"));
     }
     assert!(!examples.is_empty(), "expected documented patches");
 }
