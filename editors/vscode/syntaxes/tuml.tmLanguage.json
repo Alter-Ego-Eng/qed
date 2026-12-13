@@ -52,7 +52,7 @@
       "name": "constant.numeric.tuml"
     },
     "opener": {
-      "match": "\\b(A|Add|An|Association|Emulated|Idioms|Integers|Language|Model|Operation|Patch|Query|Refused|Remove|Replace|Requirement|Reserved|Rule|State|Statuses|Target|The)\\b",
+      "match": "\\b(A|Add|An|Association|Emulated|Idioms|Integers|Language|Model|Move|Operation|Patch|Query|Refused|Remove|Replace|Requirement|Reserved|Rule|State|Statuses|Target|The)\\b",
       "name": "keyword.control.tuml"
     },
     "punctuation": {

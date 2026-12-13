@@ -55,6 +55,7 @@ Operations run in order. Each one is one of:
 | `Remove Customer.` | Removes a class (with its rules and state machine), an enumeration or an association. |
 | `Remove from an Order:` then items | Removes attributes (`- item count`), derived values (`- the room`), rules (`- Rule "non negative total"`) or the state machine (`- State machine Lifecycle`) of a class, or values of an enumeration (`- USD`). |
 | `Remove from state machine Lifecycle for an Order:` then items | Removes states (`- state Shipped`, together with its transitions) and transitions, written as in the model without condition and effects (`- on cancel, Placed becomes Cancelled`). |
+| `Move State, Transition and StateMachine to Machines.` | Moves classes (with their rules, derived values and state machines), enumerations and associations to another model of the directory, created when new (a `>` description may follow); the model then uses it. A patch of its own: see [Moving declarations](#moving-declarations). |
 
 When only transitions are added to an existing state machine, the states line
 can be left out:
@@ -66,6 +67,38 @@ Add:
   State machine Lifecycle for an Order:
     - on reopen, Cancelled becomes Draft
 ```
+
+## Moving declarations
+
+A model that grows too large is split by moving declarations to another
+model, one patch at a time (qed's own metamodel was split this way into
+`qed.tuml`, `expressions.tuml`, `types.tuml` and `machines.tuml`):
+
+```text
+Patch for Qed, version 1.
+
+Move StateMachine, State, Transition, Event, Assignment, ListUpdate, ListOp and Call to Machines.
+> The state machines of classes: states, transitions, their events and effects.
+```
+
+`qed apply qed.tuml move.tpatch` then:
+
+- writes `machines.tuml` (`Model Machines, version 1, uses Expressions and
+  Types.`), created if it does not exist, with the moved declarations as
+  they were written, and the models they name;
+- names the classes that stay by forward declaration (`An Attribute is
+  defined in Qed.`), so the new model does not use the old one: no cycle;
+- adds `Machines` to the uses of the old model;
+- checks that the old model, read with the models it uses, declares the
+  same enumerations, classes and associations as before, and that both pass
+  the gate. Otherwise nothing is written.
+
+What stays and is held by value by what moves is refused (`Event.params
+holds a Parameter by value, and Parameter stays in Qed: move Parameter too,
+or make it a reference`), and so is a subclass whose superclass stays: move
+the shared types first, to a model both use. Associations whose ends all
+move go with them. A move changes two models, so it is a patch of its own;
+it changes no element, so it has no review page.
 
 ## Descriptions in patches
 

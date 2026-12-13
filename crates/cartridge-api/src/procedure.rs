@@ -55,18 +55,29 @@ static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
         ))
         .unwrap_or_else(|e| panic!("model/transformations/procedures.tuml: {e}")),
         bounded: meta("bounded", include_str!("../../../model/self/bounded.tuml")),
-        // The IR with its package of expressions, as one metamodel (32b).
+        // The IR with its packages, as one metamodel (32b).
         qed: {
+            let with = |name: &str, text: &str, used: &[Model]| {
+                tuml::parse_with(text, used)
+                    .unwrap_or_else(|e| panic!("model/self/{name}.tuml: {e}"))
+            };
             let expressions = meta(
                 "expressions",
                 include_str!("../../../model/self/expressions.tuml"),
             );
-            let qed = tuml::parse_with(
+            let types = meta("types", include_str!("../../../model/self/types.tuml"));
+            let machines = with(
+                "machines",
+                include_str!("../../../model/self/machines.tuml"),
+                &[expressions.clone(), types.clone()],
+            );
+            let packages = [expressions, types, machines];
+            let qed = with(
+                "qed",
                 include_str!("../../../model/self/qed.tuml"),
-                std::slice::from_ref(&expressions),
-            )
-            .unwrap_or_else(|e| panic!("model/self/qed.tuml: {e}"));
-            tuml::workspace::compose(&qed, &[expressions])
+                &packages,
+            );
+            tuml::workspace::compose(&qed, &packages)
         },
         procedure: meta(
             "procedure",

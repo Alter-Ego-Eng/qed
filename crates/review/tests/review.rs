@@ -25,6 +25,8 @@ fn committed_pages_are_up_to_date() {
         ("model/domain/shop.tuml", "model/review/shop.md"),
         ("model/self/qed.tuml", "model/review/qed.md"),
         ("model/self/expressions.tuml", "model/review/expressions.md"),
+        ("model/self/types.tuml", "model/review/types.md"),
+        ("model/self/machines.tuml", "model/review/machines.md"),
         ("model/fixtures/described.tuml", "model/review/described.md"),
     ] {
         assert_eq!(

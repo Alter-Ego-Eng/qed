@@ -8,6 +8,7 @@
 pub mod fix;
 mod lexer;
 mod locate;
+pub mod moving;
 pub mod names;
 mod patch;
 mod print;

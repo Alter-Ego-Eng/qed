@@ -257,6 +257,15 @@ pub enum Op {
         context: Ident,
         items: Vec<MachineItem>,
     },
+    /// `Move State, Transition and StateMachine to Machines.` and, for a
+    /// new model, its description (step 32b): classes, enumerations and
+    /// associations go to another model of the directory, which this one
+    /// then uses. It changes two models, so it is a patch of its own.
+    Move {
+        names: Vec<Ident>,
+        to: Ident,
+        description: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -844,7 +853,7 @@ impl<'t> Parser<'t> {
             let t = &self.tokens[self.i];
             if self.i > begin
                 && t.pos.column == 1
-                && matches!(&t.tok, Tok::Word(w) if ["Add", "Replace", "Remove"].contains(&w.as_str()))
+                && matches!(&t.tok, Tok::Word(w) if ["Add", "Replace", "Remove", "Move"].contains(&w.as_str()))
             {
                 break;
             }
@@ -926,8 +935,24 @@ impl<'t> Parser<'t> {
         if self.eat_word("Replace") {
             return Ok(Op::Replace(self.declarations()?));
         }
+        if self.eat_word("Move") {
+            let mut names = vec![self.upper("the name of a class, enumeration or association")?];
+            while self.at(&Tok::Comma) || self.is_word("and") {
+                self.bump();
+                names.push(self.upper("the name of a class, enumeration or association")?);
+            }
+            self.word("to")?;
+            let to = self.upper("a model name")?;
+            self.punct(Tok::Period)?;
+            let description = self.description();
+            return Ok(Op::Move {
+                names,
+                to,
+                description,
+            });
+        }
         if !self.eat_word("Remove") {
-            return self.error("\"Add:\", \"Replace:\" or \"Remove\"");
+            return self.error("\"Add:\", \"Replace:\", \"Remove\" or \"Move\"");
         }
         if self.eat_word("operation") {
             let name = self.name("an operation name")?;

@@ -1071,6 +1071,48 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// A patch that moves declarations to another model (step 32b): both models
+/// are written, or neither, once each passes the gate.
+fn apply_move(
+    model_file: &str,
+    model_text: &str,
+    mv: &tuml::moving::Move,
+    flags: &Flags<'_>,
+) -> Result<()> {
+    use tuml::workspace::compose;
+    let moved = tuml::moving::apply(std::path::Path::new(model_file), model_text, mv)
+        .map_err(|e| format!("the move cannot be applied; {model_file} is unchanged: {e}"))?;
+    let target_file = moved.target_file.display().to_string();
+    let mut diagnostics = run_gate(&compose(&moved.source, &moved.source_used))?;
+    diagnostics.extend(run_gate(&compose(&moved.target, &moved.target_used))?);
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        eprintln!("qed: the moved models do not pass the gate; nothing is written");
+        let sources = Sources {
+            model: None,
+            patch: None,
+            map: None,
+        };
+        return report(&diagnostics, &sources, flags.format);
+    }
+    if flags.review.is_some() {
+        eprintln!("qed: a move changes no element: no review page");
+    }
+    if flags.dry_run {
+        print!("{}\n{}", moved.source_text, moved.target_text);
+    } else {
+        std::fs::write(&target_file, &moved.target_text)?;
+        std::fs::write(model_file, &moved.source_text)?;
+    }
+    eprintln!(
+        "qed: moved {} to {} ({target_file}{}){}",
+        mv.names.join(", "),
+        mv.to,
+        if moved.created { ", new" } else { "" },
+        if flags.dry_run { " (dry run)" } else { "" }
+    );
+    Ok(())
+}
+
 fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
     let model_text = std::fs::read_to_string(model_file)?;
     let mut patch_text = std::fs::read_to_string(patch_file)?;
@@ -1086,6 +1128,9 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
             }
         }
         patch_text = fixed;
+    }
+    if let Ok(Some(mv)) = tuml::moving::of_patch(&patch_text) {
+        return apply_move(model_file, &model_text, &mv, &flags);
     }
     let used = used_of(model_file)?;
     let (model, map) = match tuml::apply_all_with(&model_text, &patch_text, &used) {

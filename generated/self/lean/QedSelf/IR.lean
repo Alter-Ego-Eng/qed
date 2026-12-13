@@ -3,58 +3,17 @@
 
 import QedJson
 import QedSelf.Expressions
+import QedSelf.Types
+import QedSelf.Machines
 import QedRules
 
 namespace Qed.IR
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
 export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape Expr)
+export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
+export Qed.Machines (ListOp StateMachine State Transition Event Assignment ListUpdate Call StateMachine.transitionEndsAreStates StateMachine.noExitFromAFinalState StateMachine.theInitialStateIsAState StateMachine.everyStateIsReachable StateMachine.theNameOfAStateMachineIsAnIdentifier StateMachine.transitionsAreDeterministic State.theNameOfAStateIsAnIdentifier Event.theNameOfAnEventIsAnIdentifier)
 
-
-inductive PrimType where
-  | Bool
-  | Int
-  | Decimal
-  | String
-  | Id
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson PrimType where
-  toJson
-    | .Bool => .str "Bool"
-    | .Int => .str "Int"
-    | .Decimal => .str "Decimal"
-    | .String => .str "String"
-    | .Id => .str "Id"
-
-instance : FromJson PrimType where
-  fromJson?
-    | .str "Bool" => .ok .Bool
-    | .str "Int" => .ok .Int
-    | .str "Decimal" => .ok .Decimal
-    | .str "String" => .ok .String
-    | .str "Id" => .ok .Id
-    | _ => .error "expected a PrimType"
-
-/-- Every value, in the order of the model. -/
-def PrimType.all : _root_.List PrimType :=
-  [.Bool, .Int, .Decimal, .String, .Id]
-
-/-- The value's name in the model. -/
-def PrimType.name : PrimType → _root_.String
-  | .Bool => "Bool"
-  | .Int => "Int"
-  | .Decimal => "Decimal"
-  | .String => "String"
-  | .Id => "Id"
-
-/-- The value's description in the model (empty if it has none). -/
-def PrimType.description : PrimType → _root_.String
-  | .Bool => ""
-  | .Int => ""
-  | .Decimal => ""
-  | .String => ""
-  | .Id => ""
 
 inductive AttrKind where
   | Value
@@ -115,36 +74,6 @@ def Severity.name : Severity → _root_.String
 def Severity.description : Severity → _root_.String
   | .Error => ""
   | .Warning => ""
-
-inductive ListOp where
-  | Append
-  | Clear
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson ListOp where
-  toJson
-    | .Append => .str "Append"
-    | .Clear => .str "Clear"
-
-instance : FromJson ListOp where
-  fromJson?
-    | .str "Append" => .ok .Append
-    | .str "Clear" => .ok .Clear
-    | _ => .error "expected a ListOp"
-
-/-- Every value, in the order of the model. -/
-def ListOp.all : _root_.List ListOp :=
-  [.Append, .Clear]
-
-/-- The value's name in the model. -/
-def ListOp.name : ListOp → _root_.String
-  | .Append => "Append"
-  | .Clear => "Clear"
-
-/-- The value's description in the model (empty if it has none). -/
-def ListOp.description : ListOp → _root_.String
-  | .Append => ""
-  | .Clear => ""
 
 /-- What an element defined in code is, at the structure level. -/
 inductive CodeKind where
@@ -218,65 +147,6 @@ instance : FromJson Enum where
       literals := (← j.getWith (Json.toArray fromJson?) "literals"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
-/-- The type of an attribute or parameter. -/
-inductive TypeRef where
-  | PrimTypeRef (prim : PrimType)
-  | EnumTypeRef (target : Id)
-  | ClassTypeRef (target : Id)
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-partial def TypeRef.toJsonImpl : TypeRef → Json
-  | .PrimTypeRef prim => .obj #[("PrimTypeRef", .obj #[("prim", toJson prim)])]
-  | .EnumTypeRef target => .obj #[("EnumTypeRef", .obj #[("target", toJson target)])]
-  | .ClassTypeRef target => .obj #[("ClassTypeRef", .obj #[("target", toJson target)])]
-
-instance : ToJson TypeRef := ⟨TypeRef.toJsonImpl⟩
-
-partial def TypeRef.fromJsonImpl (j : Json) : Except String TypeRef := do
-  let (tag, body) ← j.variant
-  match tag with
-  | "PrimTypeRef" => return .PrimTypeRef (← body.getWith fromJson? "prim")
-  | "EnumTypeRef" => return .EnumTypeRef (← body.getWith fromJson? "target")
-  | "ClassTypeRef" => return .ClassTypeRef (← body.getWith fromJson? "target")
-  | t => throw s!"unknown TypeRef variant {t}"
-
-instance : FromJson TypeRef := ⟨TypeRef.fromJsonImpl⟩
-
-structure Multiplicity where
-  lower : Int
-  upper : Option Int
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Multiplicity where
-  toJson x := .obj #[
-    ("lower", toJson x.lower),
-    ("upper", (Json.ofOption toJson) x.upper)]
-
-instance : FromJson Multiplicity where
-  fromJson? j := do
-    return {
-      lower := (← j.getWith fromJson? "lower"),
-      upper := (← j.getWith (Json.toOption fromJson?) "upper") }
-
-/-- The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
-  targets need them to choose fixed-width types, and the gate proves that
-  effects keep values within them. -/
-structure Range where
-  min : Int
-  max : Int
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Range where
-  toJson x := .obj #[
-    ("min", toJson x.min),
-    ("max", toJson x.max)]
-
-instance : FromJson Range where
-  fromJson? j := do
-    return {
-      min := (← j.getWith fromJson? "min"),
-      max := (← j.getWith fromJson? "max") }
-
 /-- A property of a class: a value, or a reference to another class. -/
 structure Attribute where
   id : Id
@@ -338,223 +208,6 @@ instance : FromJson Invariant where
       id := (← j.getWith fromJson? "id"),
       name := (← j.getWith fromJson? "name"),
       expr := (← j.getWith fromJson? "expr"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
-
-structure State where
-  id : Id
-  name : String
-  final : Bool
-  description : Option String
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson State where
-  toJson x := .obj #[
-    ("id", toJson x.id),
-    ("name", toJson x.name),
-    ("final", toJson x.final),
-    ("description", (Json.ofOption toJson) x.description)]
-
-instance : FromJson State where
-  fromJson? j := do
-    return {
-      id := (← j.getWith fromJson? "id"),
-      name := (← j.getWith fromJson? "name"),
-      final := (← j.getWith fromJson? "final"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
-
-structure Parameter where
-  name : String
-  type : TypeRef
-  /-- Checked when the event arrives: a value outside is refused. -/
-  range : Option Range
-  /-- The most characters a text parameter holds. -/
-  length : Option Int
-  /-- The most values a list parameter of an operation holds (`list of at
-    most 8 integer`); events take single values. -/
-  capacity : Option Int
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Parameter where
-  toJson x := .obj #[
-    ("name", toJson x.name),
-    ("type", toJson x.type),
-    ("range", (Json.ofOption toJson) x.range),
-    ("length", (Json.ofOption toJson) x.length),
-    ("capacity", (Json.ofOption toJson) x.capacity)]
-
-instance : FromJson Parameter where
-  fromJson? j := do
-    return {
-      name := (← j.getWith fromJson? "name"),
-      type := (← j.getWith fromJson? "type"),
-      range := (← j.getWith (Json.toOption fromJson?) "range"),
-      length := (← j.getWith (Json.toOption fromJson?) "length"),
-      capacity := (← j.getWith (Json.toOption fromJson?) "capacity") }
-
-structure Event where
-  name : String
-  params : Array Parameter
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Event where
-  toJson x := .obj #[
-    ("name", toJson x.name),
-    ("params", (Json.ofArray toJson) x.params)]
-
-instance : FromJson Event where
-  fromJson? j := do
-    return {
-      name := (← j.getWith fromJson? "name"),
-      params := (← j.getWith (Json.toArray fromJson?) "params") }
-
-structure Assignment where
-  target : Id
-  value : Expr
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Assignment where
-  toJson x := .obj #[
-    ("target", toJson x.target),
-    ("value", toJson x.value)]
-
-instance : FromJson Assignment where
-  fromJson? j := do
-    return {
-      target := (← j.getWith fromJson? "target"),
-      value := (← j.getWith fromJson? "value") }
-
-structure ListUpdate where
-  target : Id
-  op : ListOp
-  /-- The element added, for `Append`. -/
-  value : Option Expr
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson ListUpdate where
-  toJson x := .obj #[
-    ("target", toJson x.target),
-    ("op", toJson x.op),
-    ("value", (Json.ofOption toJson) x.value)]
-
-instance : FromJson ListUpdate where
-  fromJson? j := do
-    return {
-      target := (← j.getWith fromJson? "target"),
-      op := (← j.getWith fromJson? "op"),
-      value := (← j.getWith (Json.toOption fromJson?) "value") }
-
-structure Call where
-  target : Id
-  operation : Id
-  args : Array Expr
-  /-- The call says `or refuse`: if the operation refuses, so does the
-    event. -/
-  refuse : Bool
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Call where
-  toJson x := .obj #[
-    ("target", toJson x.target),
-    ("operation", toJson x.operation),
-    ("args", (Json.ofArray toJson) x.args),
-    ("refuse", toJson x.refuse)]
-
-instance : FromJson Call where
-  fromJson? j := do
-    return {
-      target := (← j.getWith fromJson? "target"),
-      operation := (← j.getWith fromJson? "operation"),
-      args := (← j.getWith (Json.toArray fromJson?) "args"),
-      refuse := (← j.getWith fromJson? "refuse") }
-
-/-- A change of state on an event, optionally guarded, with effects. -/
-structure Transition where
-  id : Id
-  source : Id
-  target : Id
-  event : Event
-  /-- A boolean condition; the transition happens only when it holds. -/
-  guard : Option Expr
-  effect : Array Assignment
-  description : Option String
-  /-- Changes of list attributes (`add the amount to the doses`, `clear
-    the doses`); like assignments, they read the values from before the
-    event. -/
-  updates : Array ListUpdate
-  /-- Attributes set to the result of an operation (`set the level to the
-    result of parse level with (the code) or refuse`); like assignments,
-    the arguments read the values from before the event. -/
-  calls : Array Call
-  /-- A postcondition (`afterwards the delivered is at most 5000`): a
-    boolean condition on the values after the event, which may read the
-    values from before it (`the delivered before the event`). The gate
-    proves it from the condition and the effects. -/
-  afterwards : Option Expr
-  /-- A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
-    milliseconds spent in the source state before it happens; its event
-    is `time passes`. qed lowers it before the gate and the generators
-    read the model: a `time in state` attribute and a `time passes with
-    elapsed` event. -/
-  after : Option Int
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson Transition where
-  toJson x := .obj #[
-    ("id", toJson x.id),
-    ("source", toJson x.source),
-    ("target", toJson x.target),
-    ("event", toJson x.event),
-    ("guard", (Json.ofOption toJson) x.guard),
-    ("effect", (Json.ofArray toJson) x.effect),
-    ("description", (Json.ofOption toJson) x.description),
-    ("updates", (Json.ofArray toJson) x.updates),
-    ("calls", (Json.ofArray toJson) x.calls),
-    ("afterwards", (Json.ofOption toJson) x.afterwards),
-    ("after", (Json.ofOption toJson) x.after)]
-
-instance : FromJson Transition where
-  fromJson? j := do
-    return {
-      id := (← j.getWith fromJson? "id"),
-      source := (← j.getWith fromJson? "source"),
-      target := (← j.getWith fromJson? "target"),
-      event := (← j.getWith fromJson? "event"),
-      guard := (← j.getWith (Json.toOption fromJson?) "guard"),
-      effect := (← j.getWith (Json.toArray fromJson?) "effect"),
-      description := (← j.getWith (Json.toOption fromJson?) "description"),
-      updates := (← j.getWith (Json.toArray fromJson?) "updates"),
-      calls := (← j.getWith (Json.toArray fromJson?) "calls"),
-      afterwards := (← j.getWith (Json.toOption fromJson?) "afterwards"),
-      after := (← j.getWith (Json.toOption fromJson?) "after") }
-
-/-- The behaviour of a class: states and the events that move between them. -/
-structure StateMachine where
-  id : Id
-  name : String
-  /-- The state a new object starts in. -/
-  initial : Id
-  states : Array State
-  transitions : Array Transition
-  description : Option String
-  deriving Repr, BEq, DecidableEq, Inhabited
-
-instance : ToJson StateMachine where
-  toJson x := .obj #[
-    ("id", toJson x.id),
-    ("name", toJson x.name),
-    ("initial", toJson x.initial),
-    ("states", (Json.ofArray toJson) x.states),
-    ("transitions", (Json.ofArray toJson) x.transitions),
-    ("description", (Json.ofOption toJson) x.description)]
-
-instance : FromJson StateMachine where
-  fromJson? j := do
-    return {
-      id := (← j.getWith fromJson? "id"),
-      name := (← j.getWith fromJson? "name"),
-      initial := (← j.getWith fromJson? "initial"),
-      states := (← j.getWith (Json.toArray fromJson?) "states"),
-      transitions := (← j.getWith (Json.toArray fromJson?) "transitions"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
 /-- A value computed from others (`The excess of a Pump is the delivered
@@ -1001,16 +654,6 @@ def Class.theNameOfAClassIsAnIdentifier (x : Class) : Prop :=
 instance (x : Class) : Decidable (Class.theNameOfAClassIsAnIdentifier x) := by
   unfold Class.theNameOfAClassIsAnIdentifier; infer_instance
 
-/-- Rule "a multiplicity is a range": the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
-
-  At least zero, and an upper bound, when there is one, of at least one and
-  not below the lower (catalogue entry S.Multiplicity). -/
-def Multiplicity.aMultiplicityIsARange (x : Multiplicity) : Prop :=
-  ((x.lower ≥ (0 : Int)) ∧ ((x.upper.isNone = true) ∨ ((Option.any (fun v => decide (v ≥ (1 : Int))) x.upper = true) ∧ (Option.any (fun v => decide (x.lower ≤ v)) x.upper = true))))
-
-instance (x : Multiplicity) : Decidable (Multiplicity.aMultiplicityIsARange x) := by
-  unfold Multiplicity.aMultiplicityIsARange; infer_instance
-
 /-- Rule "the name of an attribute is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
 
   Like `itemCount`: no markup or other stray character reaches generated code
@@ -1060,94 +703,5 @@ def Invariant.theNameOfARuleIsAnIdentifier (x : Invariant) : Prop :=
 
 instance (x : Invariant) : Decidable (Invariant.theNameOfARuleIsAnIdentifier x) := by
   unfold Invariant.theNameOfARuleIsAnIdentifier; infer_instance
-
-/-- Rule "transition ends are states": for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
-
-  A transition leaves a state of the machine and enters one (catalogue entry
-  SM.Endpoints). -/
-def StateMachine.transitionEndsAreStates (x : StateMachine) (transition : Transition) : Prop :=
-  ((∃ state ∈ x.states.toList, (state.id = transition.source)) ∧ (∃ state ∈ x.states.toList, (state.id = transition.target)))
-
-instance (x : StateMachine) (transition : Transition) : Decidable (StateMachine.transitionEndsAreStates x transition) := by
-  unfold StateMachine.transitionEndsAreStates; infer_instance
-
-/-- Rule "no exit from a final state": for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
-
-  Nothing leaves a final state (catalogue entry SM.FinalNoExit). -/
-def StateMachine.noExitFromAFinalState (x : StateMachine) (transition : Transition) : Prop :=
-  (∀ state ∈ x.states.toList, ((state.id ≠ transition.source) ∨ (state.final = false)))
-
-instance (x : StateMachine) (transition : Transition) : Decidable (StateMachine.noExitFromAFinalState x transition) := by
-  unfold StateMachine.noExitFromAFinalState; infer_instance
-
-/-- Rule "the initial state is a state": there is a state of the states such that the id of the state is equal to the initial.
-
-  The state a new object starts in is one of the machine's (catalogue entry
-  SM.Initial). -/
-def StateMachine.theInitialStateIsAState (x : StateMachine) : Prop :=
-  (∃ state ∈ x.states.toList, (state.id = x.initial))
-
-instance (x : StateMachine) : Decidable (StateMachine.theInitialStateIsAState x) := by
-  unfold StateMachine.theInitialStateIsAState; infer_instance
-
-/-- Rule "every state is reachable": for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
-
-  Some sequence of transitions leads from the initial state to each state
-  (catalogue entry SM.Reachable). -/
-def StateMachine.everyStateIsReachable (x : StateMachine) (state : State) : Prop :=
-  (QedRules.Reaches (x.transitions.toList.map fun qedEdge => (qedEdge.source, qedEdge.target)) x.initial state.id)
-
-instance (x : StateMachine) (state : State) : Decidable (StateMachine.everyStateIsReachable x state) := by
-  unfold StateMachine.everyStateIsReachable; infer_instance
-
-/-- Rule "the name of a state machine is an identifier": the name starts with a capital letter and the name has only letters and digits.
-
-  Like `Order`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier). -/
-def StateMachine.theNameOfAStateMachineIsAnIdentifier (x : StateMachine) : Prop :=
-  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
-
-instance (x : StateMachine) : Decidable (StateMachine.theNameOfAStateMachineIsAnIdentifier x) := by
-  unfold StateMachine.theNameOfAStateMachineIsAnIdentifier; infer_instance
-
-/-- Rule "transitions are deterministic": no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
-
-  Two transitions from one state on one event without a condition would
-  leave the next state to chance. -/
-def StateMachine.transitionsAreDeterministic (x : StateMachine) : Prop :=
-  (x.transitions.toList.Pairwise (fun transition otherTransition => (transition.guard.isNone = true) → (otherTransition.guard.isNone = true) → ¬ ((transition.source = otherTransition.source) ∧ (transition.event.name = otherTransition.event.name))))
-
-instance (x : StateMachine) : Decidable (StateMachine.transitionsAreDeterministic x) := by
-  unfold StateMachine.transitionsAreDeterministic; infer_instance
-
-/-- Rule "the name of a state is an identifier": the name starts with a capital letter and the name has only letters and digits.
-
-  Like `Order`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier). -/
-def State.theNameOfAStateIsAnIdentifier (x : State) : Prop :=
-  ((QedRules.capitalFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
-
-instance (x : State) : Decidable (State.theNameOfAStateIsAnIdentifier x) := by
-  unfold State.theNameOfAStateIsAnIdentifier; infer_instance
-
-/-- Rule "the name of an event is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
-
-  Like `itemCount`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier). -/
-def Event.theNameOfAnEventIsAnIdentifier (x : Event) : Prop :=
-  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
-
-instance (x : Event) : Decidable (Event.theNameOfAnEventIsAnIdentifier x) := by
-  unfold Event.theNameOfAnEventIsAnIdentifier; infer_instance
-
-/-- Rule "the name of a parameter is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
-
-  Like `itemCount`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier). -/
-def Parameter.theNameOfAParameterIsAnIdentifier (x : Parameter) : Prop :=
-  ((QedRules.lowercaseFirst x.name = true) ∧ (QedRules.lettersAndDigits x.name = true))
-
-instance (x : Parameter) : Decidable (Parameter.theNameOfAParameterIsAnIdentifier x) := by
-  unfold Parameter.theNameOfAParameterIsAnIdentifier; infer_instance
 
 end Qed.IR

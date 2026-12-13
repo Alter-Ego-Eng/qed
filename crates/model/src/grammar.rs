@@ -1188,6 +1188,16 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
         ]));
     }
     operations.push(seq(vec![phrase("Remove from"), r("removal")]));
+    // Declarations to another model (a patch of its own; step 32b).
+    operations.push(seq(vec![
+        lit("Move"),
+        r("removable"),
+        star(seq(vec![alt(vec![lit(","), lit("and")]), r("removable")])),
+        lit("to"),
+        r("UPPER"),
+        lit("."),
+        d(),
+    ]));
     let mut rules = vec![
         ("operation", alt(operations)),
         (

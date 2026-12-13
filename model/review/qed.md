@@ -13,14 +13,6 @@ The `self` cartridge generates the Rust and Lean IR types from this model.
 
 ```mermaid
 classDiagram
-  class PrimType {
-    <<enumeration>>
-    Bool
-    Int
-    Decimal
-    String
-    Id
-  }
   class AttrKind {
     <<enumeration>>
     Value
@@ -30,11 +22,6 @@ classDiagram
     <<enumeration>>
     Error
     Warning
-  }
-  class ListOp {
-    <<enumeration>>
-    Append
-    Clear
   }
   class CodeKind {
     <<enumeration>>
@@ -65,14 +52,6 @@ classDiagram
     abstract: boolean
     description: optional text
   }
-  class Multiplicity {
-    lower: integer
-    upper: optional integer
-  }
-  class Range {
-    min: integer
-    max: integer
-  }
   class Attribute {
     id: identifier
     name: text
@@ -80,14 +59,6 @@ classDiagram
     description: optional text
     length: optional integer
   }
-  class TypeRef {
-    <<abstract>>
-  }
-  class PrimTypeRef {
-    prim: PrimType
-  }
-  class EnumTypeRef
-  class ClassTypeRef
   class Association {
     id: identifier
     name: text
@@ -103,31 +74,6 @@ classDiagram
     name: text
     description: optional text
   }
-  class StateMachine {
-    id: identifier
-    name: text
-    description: optional text
-  }
-  class State {
-    id: identifier
-    name: text
-    final: boolean
-    description: optional text
-  }
-  class Transition {
-    id: identifier
-    description: optional text
-    after: optional integer
-  }
-  class Event {
-    name: text
-  }
-  class Parameter {
-    name: text
-    length: optional integer
-    capacity: optional integer
-  }
-  class Assignment
   class Diagnostic {
     element: identifier
     rule: text
@@ -135,17 +81,11 @@ classDiagram
     message: text
     hint: optional text
   }
-  class ListUpdate {
-    op: ListOp
-  }
   class Operation {
     id: identifier
     name: text
     refuses: boolean
     description: optional text
-  }
-  class Call {
-    refuse: boolean
   }
   class Case
   class CodeElement {
@@ -191,39 +131,13 @@ classDiagram
   Attribute *-- "1" Multiplicity : multiplicity
   Attribute *-- "0..1" Range : range
   Attribute *-- "0..1" Expr : initial
-  TypeRef <|-- PrimTypeRef
-  TypeRef <|-- EnumTypeRef
-  EnumTypeRef --> "1" Enum : target
-  TypeRef <|-- ClassTypeRef
-  ClassTypeRef --> "1" Class : target
   Association *-- "1..*" AssociationEnd : ends
   AssociationEnd --> "1" Class : participant
   AssociationEnd *-- "1" Multiplicity : multiplicity
   Invariant *-- "1" Expr : expr
-  StateMachine --> "1" State : initial
-  StateMachine *-- "1..*" State : states
-  StateMachine *-- "*" Transition : transitions
-  Transition --> "1" State : source
-  Transition --> "1" State : target
-  Transition *-- "1" Event : event
-  Transition *-- "0..1" Expr : guard
-  Transition *-- "*" Assignment : effect
-  Transition *-- "*" ListUpdate : updates
-  Transition *-- "*" Call : calls
-  Transition *-- "0..1" Expr : afterwards
-  Event *-- "*" Parameter : params
-  Parameter *-- "1" TypeRef : type
-  Parameter *-- "0..1" Range : range
-  Assignment --> "1" Attribute : target
-  Assignment *-- "1" Expr : value
-  ListUpdate --> "1" Attribute : target
-  ListUpdate *-- "0..1" Expr : value
   Operation *-- "*" Parameter : params
   Operation *-- "1" Parameter : result
   Operation *-- "*" Case : cases
-  Call --> "1" Attribute : target
-  Call --> "1" Operation : operation
-  Call *-- "*" Expr : args
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
   Query --> "0..1" Class : context
@@ -237,11 +151,7 @@ classDiagram
   Derived *-- "1" Expr : value
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
-  click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
-  click TypeRef href "#typeref" "The type of an attribute or parameter."
-  click StateMachine href "#statemachine" "The behaviour of a class: states and the events that move between them."
-  click Transition href "#transition" "A change of state on an event, optionally guarded, with effects."
   click Diagnostic href "#diagnostic" "A gate finding, phrased with model words."
   click Operation href "#operation" "An external operation, stated by its contract: what it takes, what it"
   click Case href "#case" "One case of an operation's body (#96;- 0 if the value is less than 0#96;,"
@@ -250,16 +160,6 @@ classDiagram
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
 ```
-
-## PrimType
-
-*Enumeration.*
-
-- **Bool**
-- **Int**
-- **Decimal**
-- **String**
-- **Id**
 
 ## AttrKind
 
@@ -274,13 +174,6 @@ classDiagram
 
 - **Error**
 - **Warning**
-
-## ListOp
-
-*Enumeration.*
-
-- **Append**
-- **Clear**
 
 ## CodeKind
 
@@ -427,35 +320,6 @@ Rules:
   Like `Order`: no markup or other stray character reaches generated code
   (catalogue entry S.Identifier).
 
-## Multiplicity
-
-*Class.*
-
-Attributes:
-
-- **lower**: integer
-- **upper**: optional integer
-
-Rules:
-
-- **a multiplicity is a range**: the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
-
-  At least zero, and an upper bound, when there is one, of at least one and
-  not below the lower (catalogue entry S.Multiplicity).
-
-## Range
-
-*Class.*
-
-The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
-targets need them to choose fixed-width types, and the gate proves that
-effects keep values within them.
-
-Attributes:
-
-- **min**: integer
-- **max**: integer
-
 ## Attribute
 
 *Class.*
@@ -493,36 +357,6 @@ Rules:
 
   Like `itemCount`: no markup or other stray character reaches generated code
   (catalogue entry S.Identifier).
-
-## TypeRef
-
-*Abstract class.*
-
-The type of an attribute or parameter.
-
-## PrimTypeRef
-
-*Class, a kind of [TypeRef](#typeref).*
-
-Attributes:
-
-- **prim**: PrimType
-
-## EnumTypeRef
-
-*Class, a kind of [TypeRef](#typeref).*
-
-Attributes:
-
-- **target**: reference to Enum
-
-## ClassTypeRef
-
-*Class, a kind of [TypeRef](#typeref).*
-
-Attributes:
-
-- **target**: reference to Class
 
 ## Association
 
@@ -584,183 +418,6 @@ Rules:
   Like `itemCount`: no markup or other stray character reaches generated code
   (catalogue entry S.Identifier).
 
-## StateMachine
-
-*Class.*
-
-The behaviour of a class: states and the events that move between them.
-
-Attributes:
-
-- **id**: identifier
-
-- **name**: text
-
-- **initial**: reference to State
-
-  The state a new object starts in.
-
-- **states**: one or more State
-
-- **transitions**: list of Transition
-
-- **description**: optional text
-
-Rules:
-
-- **transition ends are states**: for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
-
-  A transition leaves a state of the machine and enters one (catalogue entry
-  SM.Endpoints).
-
-- **no exit from a final state**: for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
-
-  Nothing leaves a final state (catalogue entry SM.FinalNoExit).
-
-- **the initial state is a state**: there is a state of the states such that the id of the state is equal to the initial.
-
-  The state a new object starts in is one of the machine's (catalogue entry
-  SM.Initial).
-
-- **every state is reachable**: for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
-
-  Some sequence of transitions leads from the initial state to each state
-  (catalogue entry SM.Reachable).
-
-- **the name of a state machine is an identifier**: the name starts with a capital letter and the name has only letters and digits.
-
-  Like `Order`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier).
-
-- **transitions are deterministic**: no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
-
-  Two transitions from one state on one event without a condition would
-  leave the next state to chance.
-
-## State
-
-*Class.*
-
-Attributes:
-
-- **id**: identifier
-- **name**: text
-- **final**: boolean
-- **description**: optional text
-
-Rules:
-
-- **the name of a state is an identifier**: the name starts with a capital letter and the name has only letters and digits.
-
-  Like `Order`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier).
-
-## Transition
-
-*Class.*
-
-A change of state on an event, optionally guarded, with effects.
-
-Attributes:
-
-- **id**: identifier
-
-- **source**: reference to State
-
-- **target**: reference to State
-
-- **event**: Event
-
-- **guard**: optional Expr
-
-  A boolean condition; the transition happens only when it holds.
-
-- **effect**: list of Assignment
-
-- **description**: optional text
-
-- **updates**: list of ListUpdate
-
-  Changes of list attributes (`add the amount to the doses`, `clear
-  the doses`); like assignments, they read the values from before the
-  event.
-
-- **calls**: list of Call
-
-  Attributes set to the result of an operation (`set the level to the
-  result of parse level with (the code) or refuse`); like assignments,
-  the arguments read the values from before the event.
-
-- **afterwards**: optional Expr
-
-  A postcondition (`afterwards the delivered is at most 5000`): a
-  boolean condition on the values after the event, which may read the
-  values from before it (`the delivered before the event`). The gate
-  proves it from the condition and the effects.
-
-- **after**: optional integer
-
-  A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
-  milliseconds spent in the source state before it happens; its event
-  is `time passes`. qed lowers it before the gate and the generators
-  read the model: a `time in state` attribute and a `time passes with
-  elapsed` event.
-
-## Event
-
-*Class.*
-
-Attributes:
-
-- **name**: text
-- **params**: list of Parameter
-
-Rules:
-
-- **the name of an event is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
-
-  Like `itemCount`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier).
-
-## Parameter
-
-*Class.*
-
-Attributes:
-
-- **name**: text
-
-- **type**: TypeRef
-
-- **range**: optional Range
-
-  Checked when the event arrives: a value outside is refused.
-
-- **length**: optional integer
-
-  The most characters a text parameter holds.
-
-- **capacity**: optional integer
-
-  The most values a list parameter of an operation holds (`list of at
-  most 8 integer`); events take single values.
-
-Rules:
-
-- **the name of a parameter is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
-
-  Like `itemCount`: no markup or other stray character reaches generated code
-  (catalogue entry S.Identifier).
-
-## Assignment
-
-*Class.*
-
-Attributes:
-
-- **target**: reference to Attribute
-- **value**: Expr
-
 ## Diagnostic
 
 *Class.*
@@ -774,20 +431,6 @@ Attributes:
 - **severity**: Severity
 - **message**: text
 - **hint**: optional text
-
-## ListUpdate
-
-*Class.*
-
-Attributes:
-
-- **target**: reference to Attribute
-
-- **op**: ListOp
-
-- **value**: optional Expr
-
-  The element added, for `Append`.
 
 ## Operation
 
@@ -821,23 +464,6 @@ Attributes:
 
   The body of a library operation, proved to meet the contract: the
   first case whose condition holds decides. A bridge has none.
-
-## Call
-
-*Class.*
-
-Attributes:
-
-- **target**: reference to Attribute
-
-- **operation**: reference to Operation
-
-- **args**: list of Expr
-
-- **refuse**: boolean
-
-  The call says `or refuse`: if the operation refuses, so does the
-  event.
 
 ## Case
 

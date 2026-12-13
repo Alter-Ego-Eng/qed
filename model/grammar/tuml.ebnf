@@ -280,7 +280,11 @@ operation     = "Add" ":" patchdecl { patchdecl }
               | "Remove" "requirement" STRING "."
               | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
               | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
-                  machineitem { machineitem } ;
+                  machineitem { machineitem }
+              | "Move" UPPER { ( "," | "and" ) UPPER } "to" UPPER "." [ description ] ;
+                (* classes, enumerations and associations to another model of the
+                   directory, created if new (with the description), which this
+                   one then uses; in a patch of its own *)
 patchdecl     = enumeration | class | rule | association | bridge | query | requirement | code_element
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)

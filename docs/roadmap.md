@@ -144,7 +144,9 @@ Plan, each part with the same fixed point and byte-for-byte checks:
   patch operation that moves declarations between models.
 - 32b. (Started 2026-12-13: `expressions.tuml` holds the 30 declarations
   of expressions, with forward declarations of `Attribute`, `Derived` and
-  `EnumLiteral`; `ir.rs` and `IR.lean` re-export it, so no code changed.)
+  `EnumLiteral`; `ir.rs` and `IR.lean` re-export it, so no code changed.
+  Then `types.tuml` and `machines.tuml`, moved by `Move … to M.` patches,
+  the operation that moves declarations between models.)
   The metamodel in packages: `qed.tuml` split into `structure`,
   `expressions`, `machines`, `operations`, `queries` and `requirements`
   (references between them are identifiers, so the imports form a DAG, as

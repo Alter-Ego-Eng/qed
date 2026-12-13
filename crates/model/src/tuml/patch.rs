@@ -97,6 +97,10 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
                 }
                 Err(e) => note(Err(e)),
             },
+            Op::Move { names, .. } => note(Err(Error::at(
+                names[0].pos,
+                "a Move changes two models: give it in a patch of its own to `qed apply`",
+            ))),
         }
     }
     (doc, errors)

@@ -22,6 +22,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   together, in passes. Rules of a used class stay in its model. The self
   cartridge imports, re-exports (Rust) and exports (Lean) the packages a
   metamodel holds by value. Roadmap: step 32, modularity.
+- `Move A, B and C to M.` patches (step 32b): classes, enumerations and
+  associations move to another model of the directory, created when new;
+  the model then uses it, what stays is named by forward declaration, and
+  `qed apply` writes both models only if they declare the same elements as
+  before and pass the gate. The metamodel was split with it into
+  `types.tuml` (types, ranges, parameters) and `machines.tuml` (state
+  machines), generated as `types.rs`/`Types.lean` and
+  `machines.rs`/`Machines.lean`; `qed.tuml` goes from 409 to 254 lines.
+  Generated Lean modules export the rules of the packages they import.
 - Step 32b, first package: the expressions of the IR move from
   `model/self/qed.tuml` to `model/self/expressions.tuml` (generated
   `expressions.rs` and `Expressions.lean`, re-exported by `ir.rs` and

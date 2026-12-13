@@ -12,6 +12,14 @@ pub mod ir;
 #[path = "../../../generated/self/rust/expressions.rs"]
 pub mod expressions;
 
+/// The types of attributes and parameters (`model/self/types.tuml`).
+#[path = "../../../generated/self/rust/types.rs"]
+pub mod types;
+
+/// The state machines of classes (`model/self/machines.tuml`).
+#[path = "../../../generated/self/rust/machines.rs"]
+pub mod machines;
+
 /// The platform-specific model (PSM) that MDA lowering produces, generated
 /// from `model/self/psm.tuml` in the same way as the IR.
 #[path = "../../../generated/self/rust/psm.rs"]

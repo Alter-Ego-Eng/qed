@@ -135,12 +135,14 @@ impl<'m> Meta<'m> {
         );
         // Packages whose types this one holds by value: used, and passed on
         // so that `crate::ir::Expr` names the type wherever it is declared.
-        for m in self.value_imports() {
-            s.push_str(&format!(
-                "pub use super::{}::*;\n",
-                module(m).to_ascii_lowercase()
-            ));
-        }
+        // Sorted, as rustfmt orders them.
+        let mut uses: Vec<String> = self
+            .value_imports()
+            .iter()
+            .map(|m| format!("pub use super::{}::*;\n", module(m).to_ascii_lowercase()))
+            .collect();
+        uses.sort();
+        s.push_str(&uses.concat());
         if !self.value_imports().is_empty() {
             s.push('\n');
         }
@@ -341,16 +343,29 @@ impl<'m> Meta<'m> {
             },
             self.value_imports()
                 .iter()
-                .map(|m| {
-                    let names: Vec<&str> = ["Id", "Decimal"]
-                        .into_iter()
-                        .chain(m.enums.iter().map(|e| e.name.as_str()))
+                .enumerate()
+                .map(|(i, m)| {
+                    // `Id` and `Decimal` from the first package only: each
+                    // package defines its own, and two would be ambiguous.
+                    let shared: &[&str] = if i == 0 { &["Id", "Decimal"] } else { &[] };
+                    // The rules too: `Multiplicity.aMultiplicityIsARange`
+                    // is not reached through the exported `Multiplicity`.
+                    let rules = m.classes.iter().flat_map(|c| {
+                        c.invariants
+                            .iter()
+                            .map(move |r| format!("{}.{}", c.name, lean_ident(&last(&r.id))))
+                    });
+                    let names: Vec<String> = shared
+                        .iter()
+                        .map(|s| (*s).to_string())
+                        .chain(m.enums.iter().map(|e| e.name.clone()))
                         .chain(
                             m.classes
                                 .iter()
                                 .filter(|c| c.superclass.is_none())
-                                .map(|c| c.name.as_str()),
+                                .map(|c| c.name.clone()),
                         )
+                        .chain(rules)
                         .collect();
                     format!("export Qed.{} ({})\n", crate::module(m), names.join(" "))
                 })

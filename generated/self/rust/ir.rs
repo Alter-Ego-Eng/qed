@@ -2,6 +2,8 @@
 // Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 pub use super::expressions::*;
+pub use super::machines::*;
+pub use super::types::*;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,49 +13,6 @@ pub type Id = String;
 
 /// Exact decimal literal, kept as text.
 pub type Decimal = String;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub enum PrimType {
-    Bool,
-    Int,
-    Decimal,
-    String,
-    Id,
-}
-
-impl PrimType {
-    /// Every value, in the order of the model.
-    #[rustfmt::skip]
-    pub const ALL: [Self; 5] = [
-        Self::Bool,
-        Self::Int,
-        Self::Decimal,
-        Self::String,
-        Self::Id,
-    ];
-
-    /// The value's name in the model.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Bool => "Bool",
-            Self::Int => "Int",
-            Self::Decimal => "Decimal",
-            Self::String => "String",
-            Self::Id => "Id",
-        }
-    }
-
-    /// The value's description in the model (empty if it has none).
-    pub fn description(&self) -> &'static str {
-        match self {
-            Self::Bool => "",
-            Self::Int => "",
-            Self::Decimal => "",
-            Self::String => "",
-            Self::Id => "",
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum AttrKind {
@@ -113,37 +72,6 @@ impl Severity {
         match self {
             Self::Error => "",
             Self::Warning => "",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub enum ListOp {
-    Append,
-    Clear,
-}
-
-impl ListOp {
-    /// Every value, in the order of the model.
-    #[rustfmt::skip]
-    pub const ALL: [Self; 2] = [
-        Self::Append,
-        Self::Clear,
-    ];
-
-    /// The value's name in the model.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Append => "Append",
-            Self::Clear => "Clear",
-        }
-    }
-
-    /// The value's description in the model (empty if it has none).
-    pub fn description(&self) -> &'static str {
-        match self {
-            Self::Append => "",
-            Self::Clear => "",
         }
     }
 }
@@ -246,23 +174,6 @@ pub struct Class {
     pub derived: Vec<Derived>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Multiplicity {
-    pub lower: i64,
-    pub upper: Option<i64>,
-}
-
-/// The inclusive bounds of an integer: `from 0 to 1200`. Safety-critical
-/// targets need them to choose fixed-width types, and the gate proves that
-/// effects keep values within them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Range {
-    pub min: i64,
-    pub max: i64,
-}
-
 /// A property of a class: a value, or a reference to another class.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -279,15 +190,6 @@ pub struct Attribute {
     pub description: Option<String>,
     /// The most characters a text holds (`text of at most 80 characters`).
     pub length: Option<i64>,
-}
-
-/// The type of an attribute or parameter.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all_fields = "camelCase", deny_unknown_fields)]
-pub enum TypeRef {
-    PrimTypeRef { prim: PrimType },
-    EnumTypeRef { target: Id },
-    ClassTypeRef { target: Id },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -318,89 +220,6 @@ pub struct Invariant {
     pub description: Option<String>,
 }
 
-/// The behaviour of a class: states and the events that move between them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct StateMachine {
-    pub id: Id,
-    pub name: String,
-    /// The state a new object starts in.
-    pub initial: Id,
-    pub states: Vec<State>,
-    pub transitions: Vec<Transition>,
-    pub description: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct State {
-    pub id: Id,
-    pub name: String,
-    pub r#final: bool,
-    pub description: Option<String>,
-}
-
-/// A change of state on an event, optionally guarded, with effects.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Transition {
-    pub id: Id,
-    pub source: Id,
-    pub target: Id,
-    pub event: Event,
-    /// A boolean condition; the transition happens only when it holds.
-    pub guard: Option<Expr>,
-    pub effect: Vec<Assignment>,
-    pub description: Option<String>,
-    /// Changes of list attributes (`add the amount to the doses`, `clear
-    /// the doses`); like assignments, they read the values from before the
-    /// event.
-    pub updates: Vec<ListUpdate>,
-    /// Attributes set to the result of an operation (`set the level to the
-    /// result of parse level with (the code) or refuse`); like assignments,
-    /// the arguments read the values from before the event.
-    pub calls: Vec<Call>,
-    /// A postcondition (`afterwards the delivered is at most 5000`): a
-    /// boolean condition on the values after the event, which may read the
-    /// values from before it (`the delivered before the event`). The gate
-    /// proves it from the condition and the effects.
-    pub afterwards: Option<Expr>,
-    /// A timed transition (`after 30 seconds, Alarmed becomes Idle`): the
-    /// milliseconds spent in the source state before it happens; its event
-    /// is `time passes`. qed lowers it before the gate and the generators
-    /// read the model: a `time in state` attribute and a `time passes with
-    /// elapsed` event.
-    pub after: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Event {
-    pub name: String,
-    pub params: Vec<Parameter>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Parameter {
-    pub name: String,
-    pub r#type: TypeRef,
-    /// Checked when the event arrives: a value outside is refused.
-    pub range: Option<Range>,
-    /// The most characters a text parameter holds.
-    pub length: Option<i64>,
-    /// The most values a list parameter of an operation holds (`list of at
-    /// most 8 integer`); events take single values.
-    pub capacity: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Assignment {
-    pub target: Id,
-    pub value: Expr,
-}
-
 /// A gate finding, phrased with model words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -410,15 +229,6 @@ pub struct Diagnostic {
     pub severity: Severity,
     pub message: String,
     pub hint: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListUpdate {
-    pub target: Id,
-    pub op: ListOp,
-    /// The element added, for `Append`.
-    pub value: Option<Expr>,
 }
 
 /// An external operation, stated by its contract: what it takes, what it
@@ -439,17 +249,6 @@ pub struct Operation {
     /// The body of a library operation, proved to meet the contract: the
     /// first case whose condition holds decides. A bridge has none.
     pub cases: Vec<Case>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Call {
-    pub target: Id,
-    pub operation: Id,
-    pub args: Vec<Expr>,
-    /// The call says `or refuse`: if the operation refuses, so does the
-    /// event.
-    pub refuse: bool,
 }
 
 /// One case of an operation's body (`- 0 if the value is less than 0`,
