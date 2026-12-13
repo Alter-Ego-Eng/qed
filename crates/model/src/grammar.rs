@@ -943,20 +943,20 @@ fn common_rules() -> Vec<(&'static str, G)> {
         (
             "clause",
             alt(vec![
+                // The list may be left out: the one whose elements the
+                // name names (step 29e).
                 seq(vec![
                     phrase("there is"),
-                    r("small_article"),
+                    alt(vec![r("small_article"), lit("no")]),
                     r("name"),
-                    phrase("of the"),
-                    r("name"),
+                    opt(seq(vec![phrase("of the"), r("name")])),
                     phrase("such that"),
                     r("condition"),
                 ]),
                 seq(vec![
                     phrase("for each"),
                     r("name"),
-                    phrase("of the"),
-                    r("name"),
+                    opt(seq(vec![phrase("of the"), r("name")])),
                     lit(","),
                     r("condition"),
                 ]),
@@ -1071,6 +1071,8 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 // `the source of the transition`: an attribute of an object.
                 seq(vec![lit("the"), r("name"), lit("of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
+                // The element of the innermost quantifier, else the object.
+                seq(vec![lit("its"), r("name")]),
                 seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),
             ]),
         ),

@@ -424,7 +424,11 @@ pub enum Expr {
     /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
     /// the TARGET`.
     Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
-    /// `there is a VAR of the LIST such that CONDITION`.
+    /// `its NAME`: the NAME of the element of the innermost quantifier, or
+    /// the object's own NAME when there is none (step 29e).
+    Its(Name),
+    /// `there is a VAR of the LIST such that CONDITION`. An empty LIST is
+    /// the list whose elements are VARs (`some state is final`, step 29e).
     Exists(Name, Name, Box<Expr>),
     /// `for each VAR of the LIST, CONDITION`.
     ForAll(Name, Name, Box<Expr>),
@@ -2101,32 +2105,48 @@ impl<'t> Parser<'t> {
         Ok(None)
     }
 
+    /// `of the LIST` after a quantified element, or nothing: then the list
+    /// is the one whose elements are of the class the element names, found
+    /// when names are resolved (`for each state, …`, step 29e).
+    fn quantified_list(&mut self, var: &Name) -> Result<(Name, Option<Expr>), Error> {
+        if !self.eat_word("of") {
+            let list = Name {
+                words: Vec::new(),
+                pos: var.pos,
+            };
+            return Ok((list, None));
+        }
+        self.word("the")?;
+        let mut list = self.name("a list attribute name")?;
+        let object = self.list_object(&mut list)?;
+        Ok((list, object))
+    }
+
     fn clause(&mut self) -> Result<Expr, Error> {
         if self.is_word("there") && self.is_word_at(1, "is") {
             self.bump();
             self.bump();
-            self.lower_article()?;
+            // `there is no state such that …` (step 29e).
+            let none = self.eat_word("no");
+            if !none {
+                self.lower_article()?;
+            }
             let var = self.element_name()?;
-            self.word("of")?;
-            self.word("the")?;
-            let mut list = self.name("a list attribute name")?;
-            let object = self.list_object(&mut list)?;
+            let (list, object) = self.quantified_list(&var)?;
             self.word("such")?;
             self.word("that")?;
             let body = self.condition()?;
-            return Ok(match object {
+            let e = match object {
                 Some(o) => Expr::ElementsOf(false, var, list, Box::new(o), Box::new(body)),
                 None => Expr::Exists(var, list, Box::new(body)),
-            });
+            };
+            return Ok(if none { Expr::Not(Box::new(e)) } else { e });
         }
         if self.is_word("for") && self.is_word_at(1, "each") {
             self.bump();
             self.bump();
             let var = self.element_name()?;
-            self.word("of")?;
-            self.word("the")?;
-            let mut list = self.name("a list attribute name")?;
-            let object = self.list_object(&mut list)?;
+            let (list, object) = self.quantified_list(&var)?;
             self.punct(Tok::Comma)?;
             let body = self.condition()?;
             return Ok(match object {
@@ -2175,6 +2195,11 @@ impl<'t> Parser<'t> {
 
     fn comparison(&mut self) -> Result<Expr, Error> {
         let lhs = self.value()?;
+        self.comparison_tail(lhs)
+    }
+
+    /// What follows the value a comparison is about.
+    fn comparison_tail(&mut self, lhs: Expr) -> Result<Expr, Error> {
         if self.eat_word("contains") {
             let rhs = self.value()?;
             return Ok(Expr::Contains(Box::new(lhs), Box::new(rhs)));
@@ -2370,6 +2395,11 @@ impl<'t> Parser<'t> {
                     self.bump();
                     Ok(Expr::Negative(Box::new(self.factor()?)))
                 }
+                "its" => {
+                    self.bump();
+                    let name = self.name("an attribute name")?;
+                    Ok(Expr::Its(name))
+                }
                 "the" => {
                     self.bump();
                     const AGGREGATES: [&str; 5] = ["number", "sum", "largest", "smallest", "length"];
@@ -2448,7 +2478,7 @@ impl<'t> Parser<'t> {
 
     /// Notes the words that may start a value, for completion; returns `w`.
     fn note_value_words<'w>(&self, w: &'w str) -> &'w str {
-        for v in ["the", "true", "false", "negative"] {
+        for v in ["the", "its", "true", "false", "negative"] {
             self.probe(self.i, Expected::Word(v.into()));
         }
         self.probe(self.i, Expected::Upper("an enumeration value".into()));

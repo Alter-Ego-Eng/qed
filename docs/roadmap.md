@@ -185,6 +185,11 @@ backtracking).
   between 1 and 10`, `is one of Open, Closed`, `is positive`, `is empty`).
   Compact comparisons done (2026-12-13): `is between`, `is one of` and
   their negations; `qed fmt` keeps declarations written with shortcuts.
+  Quantifier shortcuts and pronouns done (2026-12-13), as `for each place,
+  its name …`, `there is no road such that its length …` (an inferred list
+  instead of `every place …`, whose subject would be the element itself,
+  rarely what a rule compares). Left: `is positive`, `is empty`, `has no
+  doses`.
 
 Text qed writes itself (translation, repairs, rendered pages) uses the
 preferred forms. Not planned: dropping `the`, free word order, synonyms of a

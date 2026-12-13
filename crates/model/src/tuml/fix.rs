@@ -193,6 +193,8 @@ pub fn fixes_with(text: &str, other: &str, e: &Error) -> Vec<Fix> {
     let mut tries: Vec<Fix> = Vec::new();
     for x in &e.expected {
         let t = match x {
+            // A pronoun is never the word to insert: `the` is.
+            Expected::Word(w) if w == "its" => continue,
             Expected::Word(w) => w.clone(),
             Expected::Symbol(s) => (*s).to_string(),
             _ => continue,
@@ -352,7 +354,6 @@ pub const TOLERATED: &[(&str, &str, bool)] = &[
     ("should be", "is", false),
     ("is not", "is not equal to", false),
     ("is", "is equal to", false),
-    ("its", "the", false),
     // A missing "is" before a comparison: `the level at most 90`.
     ("not equal to", "is not equal to", false),
     ("equal to", "is equal to", false),

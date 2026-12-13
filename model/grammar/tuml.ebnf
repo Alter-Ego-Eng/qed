@@ -164,8 +164,10 @@ end           = "-" name ":" multiplicity UPPER [ description ] ;
 
 (* Conditions. "and" and "or" are never mixed at one level: group with parentheses. *)
 condition     = clause ( { "and" clause } | { "or" clause } ) ;
-clause        = "there" "is" ( "a" | "an" ) name "of" "the" name "such" "that" condition
-              | "for" "each" name "of" "the" name "," condition
+clause        = "there" "is" ( "a" | "an" | "no" ) name [ "of" "the" name ] "such" "that" condition
+              | "for" "each" name [ "of" "the" name ] "," condition
+              (* without "of the LIST": the one list whose elements are of the
+                 class the name names ("for each state, ..."), step 29e *)
                 (* quantifiers over a list: the first name is its element, read
                    like a parameter in the condition; it may not be the name of
                    an attribute or parameter *)
@@ -236,6 +238,9 @@ factor        = NUMBER | STRING | "true" | "false"
                                                 (* an attribute, or a parameter of the event;
                                                    "before the event": in a postcondition, the
                                                    value before the event *)
+              | "its" name                      (* the attribute of the element of the
+                                                   innermost quantifier, else of the
+                                                   object (step 29e) *)
               | "(" value [ cases ] ")" ;
 (* A conditional value: the first case whose condition holds gives the value,
    e.g. (5 if the total is less than 50, 2 if the total is less than 200,

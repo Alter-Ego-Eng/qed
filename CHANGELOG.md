@@ -15,6 +15,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   of A, B`, and their negations, read as the comparisons they stand for and
   kept as written; `qed fmt` keeps a declaration written with them,
   normalising its spacing. Exported grammars and the EBNF have them.
+- Step 29e (second part): quantifiers may leave out their list (`for each
+  place, …`, `there is a road such that …`: the one list of the element's
+  class, otherwise an error listing them), `there is no … such that …`, and
+  `its NAME` (the element of the innermost quantifier, else the object).
+  `its` is no longer rewritten by fixes. Fixed: `the length of the road`
+  read as a number of characters when the road has an attribute `length`,
+  so its canonical print did not read back.
 - Step 29d: canonical form as an option. `qed fmt` keeps accepted phrases
   and normalises the layout; `qed fmt --canonical` writes canonical
   phrases, and `qed fmt --check --canonical` (used by qed's own CI) requires

@@ -275,6 +275,43 @@ as is (`Off`, `5`, `"text"`, `true`), so `if the mode is one of Idle, Off,
 then …` ends before `then`. The model keeps these forms as written (`qed
 fmt` too); `qed fmt --canonical` writes the comparisons they stand for.
 
+### Shorter quantifiers and `its`
+
+A quantifier may leave out its list when the element's name says which:
+`for each place, …` is `for each place of the places, …` when the places
+are the one list of the object whose elements are places (otherwise the
+error lists the candidates). `there is no road such that …` negates `there
+is a road such that …`. Inside a quantifier, `its length` is the length of
+the element; outside any, `its home` is the object's own `the home`.
+
+```tuml
+Model Roads, version 1.
+
+A Place has:
+  - name: identifier
+
+A Road has:
+  - start: identifier
+  - end: identifier
+  - length: integer from 1 to 500
+
+A Map has:
+  - home: identifier
+  - places: one or more Place
+  - roads: list of Road
+
+Rule "every place can be reached" for a Map:
+  for each place, its name is reachable from the home through the roads from the start to the end.
+
+Rule "roads are short" for a Map:
+  there is no road such that its length is greater than 400.
+```
+
+`its` refers to the innermost quantifier, so in `for each place, there is a
+road such that its start is equal to …` it is the road's start. The model
+keeps these forms as written; `qed fmt --canonical` writes them out (`the
+name of the place`).
+
 ### Optional values
 
 An optional value (`nickname: optional text`) may be missing. `is present`
@@ -821,12 +858,12 @@ No text of the grammar contains an accepted phrase, so accepting it never
 changes the meaning of a sentence that already reads; `equals` and
 `exceeds` are reserved words, never parts of names.
 
-**Other phrases** (`must be`, `its level`, `the level at most 90`) need the
-context to be read. qed rewrites these into the canonical phrase with an
+**Other phrases** (`must be`, `the level at most 90`) need the context to
+be read. qed rewrites these into the canonical phrase with an
 automatic fix and reports each rewrite:
 
 ```text
-qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "is not"
+qed: corrected the patch, line 5: write "must not be" as "is not"
 ```
 
 - The grammar never accepts these phrases itself. A rewrite is kept only if
@@ -834,7 +871,7 @@ qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "i
   get a second meaning. `the level is Open` stays an error when `Open` is no
   value of the level.
 - Rewrites may chain, and several phrases on one line are rewritten
-  together, until the line reads: `its level must not be greater than 5`
+  together, until the line reads: `the level must not be greater than 5`
   becomes `the level is not greater than 5`, whose accepted phrase stays.
   Text in quotes is never rewritten.
 - `qed fix FILE` applies the rewrites to a model. `qed apply --fix`, the
@@ -874,7 +911,6 @@ qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "i
 | `should be` | `is` | no |
 | `is not` | `is not equal to` | no |
 | `is` | `is equal to` | no |
-| `its` | `the` | no |
 | `not equal to` | `is not equal to` | no |
 | `equal to` | `is equal to` | no |
 | `greater than` | `is greater than` | no |

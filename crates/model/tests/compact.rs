@@ -64,3 +64,83 @@ fn fmt_keeps_shortcuts_as_written() {
         tuml::parse(&text).unwrap()
     );
 }
+
+const ROADS: &str = "Model Roads, version 1.
+
+A Place has:
+  - name: identifier
+
+A Road has:
+  - start: identifier
+  - end: identifier
+  - length: integer from 1 to 500
+
+A Map has:
+  - home: identifier
+  - places: one or more Place
+  - roads: list of Road
+";
+
+fn roads(rule: &str) -> Result<qed_model::ir::Model, String> {
+    tuml::parse(&format!("{ROADS}\nRule \"r\" for a Map:\n  {rule}.\n")).map_err(|e| e.to_string())
+}
+
+fn same_roads(short: &str, long: &str) {
+    let a = roads(short).unwrap_or_else(|e| panic!("{short}: {e}"));
+    let b = roads(long).unwrap_or_else(|e| panic!("{long}: {e}"));
+    assert_eq!(a, b, "{short}");
+}
+
+#[test]
+fn quantifiers_find_their_list_and_its_names_the_element() {
+    same_roads(
+        "for each place, its name is reachable from the home through the roads from the start to the end",
+        "for each place of the places, the name of the place is reachable from the home through the roads from the start to the end",
+    );
+    same_roads(
+        "there is a place such that its name is equal to the home",
+        "there is a place of the places such that the name of the place is equal to the home",
+    );
+    same_roads(
+        "there is no road such that its length is greater than 400",
+        "not (there is a road of the roads such that the length of the road is greater than 400)",
+    );
+    // Without a quantifier, `its` is the object's own attribute.
+    same_roads(
+        "its home is equal to its home",
+        "the home is equal to the home",
+    );
+}
+
+#[test]
+fn a_singular_that_names_no_list_or_several_is_an_error() {
+    let e = roads("for each city, its name is equal to the home").unwrap_err();
+    assert!(
+        e.contains("no list here has elements of the class City"),
+        "{e}"
+    );
+    let text = ROADS.replace(
+        "  - roads: list of Road\n",
+        "  - roads: list of Road\n  - detours: list of Road\n",
+    );
+    let e = tuml::parse(&format!("{text}\nRule \"r\" for a Map:\n  there is no road such that its length is greater than 400.\n"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains("several lists have elements of the class Road (the roads, the detours)"),
+        "{e}"
+    );
+}
+
+#[test]
+fn the_canonical_print_of_a_length_attribute_reads_back() {
+    // `the length of the road` is the road's attribute, not a number of
+    // characters: the canonical print means what was written.
+    let m = roads("there is no road such that its length is greater than 400").unwrap();
+    let printed = tuml::print(&m).unwrap();
+    assert!(
+        printed.contains("the length of the road is greater than 400"),
+        "{printed}"
+    );
+    assert_eq!(tuml::parse(&printed).unwrap(), m);
+}

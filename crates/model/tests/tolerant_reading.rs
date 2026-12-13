@@ -1,5 +1,5 @@
 //! Tolerant reading (roadmap 27d): phrases people and LLMs write for the
-//! language's own (`equals`, `must be`, `its`, a missing `is`) are rewritten
+//! language's own (`must be`, a missing `is`) are rewritten
 //! to the one canonical spelling by machine-applicable fixes, reported, and
 //! kept only when the line then reads and its names resolve. The grammar
 //! itself stays strict: each tolerated sentence must give exactly the model
@@ -80,7 +80,8 @@ fn rewrites_are_reported() {
     let titles: Vec<&str> = applied.iter().map(|f| f.title.as_str()).collect();
     assert_eq!(
         titles,
-        ["write \"its\" as \"the\", then \"must not be\" as \"is not\""]
+        // `its` reads as it is (step 29e); `is not greater than` is accepted.
+        ["write \"must not be\" as \"is not\""]
     );
 }
 
@@ -125,10 +126,16 @@ fn correct_models_are_never_rewritten() {
 fn patches_from_an_llm_are_normalised() {
     let model = rule("the level is at most 90");
     let patch = "Patch for Tank, version 1.\n\nAdd:\n  Rule \"under the limit\" for a Tank:\n    its level does not exceed the limit.\n";
+    // `its` and an accepted phrase read as written (step 29): nothing to fix.
     let (fixed, applied) = fix::auto_patch(&model, patch);
+    assert!(applied.is_empty(), "{applied:?}");
+    assert_eq!(fixed, patch);
+    // A phrase that needs its context is still fixed.
+    let patch = patch.replace("does not exceed", "must be at most");
+    let (fixed, applied) = fix::auto_patch(&model, &patch);
     assert_eq!(applied.len(), 1, "{applied:?}");
     assert!(
-        fixed.contains("    the level is at most the limit.\n"),
+        fixed.contains("    its level is at most the limit.\n"),
         "{fixed}"
     );
     assert!(tuml::apply(&model, &fixed).is_ok());

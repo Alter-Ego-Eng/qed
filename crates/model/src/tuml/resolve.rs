@@ -233,6 +233,7 @@ impl Resolver {
                     class: None,
                     params: &ps,
                     post: false,
+                    bound: None,
                 };
                 let mut body = Vec::new();
                 for c in cases {
@@ -292,6 +293,7 @@ impl Resolver {
                 class: Some(idx),
                 params: &[],
                 post: false,
+                bound: None,
             };
             let Some(value) = r.ok(r.expr(&scope, value)) else {
                 r.fail(id);
@@ -345,6 +347,7 @@ impl Resolver {
                         class: Some(idx),
                         params: &[],
                         post: false,
+                        bound: None,
                     };
                     let Some(expr) = r.ok(r.expr(&scope, condition)) else {
                         continue;
@@ -494,6 +497,8 @@ struct Scope<'m> {
     params: &'m [Parameter],
     /// In a postcondition: `the X before the event` may be read.
     post: bool,
+    /// The element of the innermost quantifier: what `its` refers to.
+    bound: Option<syntax::Name>,
 }
 
 /// Whether the model text declares the element an item names (which may
@@ -1054,10 +1059,12 @@ impl Resolver {
             class: Some(class),
             params: &params,
             post: false,
+            bound: None,
         };
         let guard = self.ok(t.guard.as_ref().map(|g| self.expr(&scope, g)).transpose());
         let post_scope = Scope {
             post: true,
+            bound: scope.bound.clone(),
             ..scope
         };
         let afterwards = self.ok(t
@@ -1666,6 +1673,7 @@ impl Resolver {
                     class: Some(class),
                     params: &query.params,
                     post: false,
+                    bound: None,
                 };
                 let attr = self.ok(self.list_attr(&scope, list))?;
                 let v = self.ok(self.name(element))?;
@@ -1699,6 +1707,7 @@ impl Resolver {
                 class: Some(class),
                 params: &scope_params,
                 post: false,
+                bound: None,
             };
             query.condition = Some(self.ok(self.expr(&scope, c))?);
         }
@@ -1797,8 +1806,57 @@ impl Resolver {
             class: scope.class,
             params: &params,
             post: scope.post,
+            bound: Some(var.clone()),
         };
         Ok((v, attr.id.clone(), object, self.expr(&inner, body)?))
+    }
+
+    /// The one list of the object whose elements are of the class a
+    /// singular names (`every state …`: the list of State, step 29e).
+    fn list_of<'m>(&self, scope: &Scope<'m>, var: &Name) -> Result<&'m Attribute, Error> {
+        let class: String = var
+            .words
+            .iter()
+            .map(|w| {
+                let mut c = w.chars();
+                c.next()
+                    .map(|f| f.to_ascii_uppercase().to_string() + c.as_str())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let mut found = Vec::new();
+        let mut cur = scope.class;
+        while let Some(i) = cur {
+            let c = &scope.model.classes[i];
+            found.extend(c.attrs.iter().filter(|a| {
+                a.multiplicity.upper != Some(1)
+                    && matches!(&a.r#type, TypeRef::ClassTypeRef { target } if *target == class)
+            }));
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| self.classes.get(s).copied());
+        }
+        let singular = var.words.join(" ");
+        match found.as_slice() {
+            [one] => Ok(one),
+            [] => Err(Error::at(
+                var.pos,
+                format!(
+                    "no list here has elements of the class {class}: write \"for each {singular} of the LIST, …\""
+                ),
+            )),
+            many => Err(Error::at(
+                var.pos,
+                format!(
+                    "several lists have elements of the class {class} ({}): write \"for each {singular} of the LIST, …\"",
+                    many.iter()
+                        .map(|a| format!("the {}", words(&a.name)))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
     }
 
     fn quantified(
@@ -1808,7 +1866,11 @@ impl Resolver {
         list: &Name,
         body: &syntax::Expr,
     ) -> Result<(String, String, Expr), Error> {
-        let attr = self.list_attr(scope, list)?;
+        let attr = if list.words.is_empty() {
+            self.list_of(scope, var)?
+        } else {
+            self.list_attr(scope, list)?
+        };
         let v = self.name(var)?;
         if scope.params.iter().any(|p| p.name == v)
             || self.find_attr(scope.model, scope.class, &v).is_some()
@@ -1834,6 +1896,7 @@ impl Resolver {
             class: scope.class,
             params: &params,
             post: scope.post,
+            bound: Some(var.clone()),
         };
         Ok((v, attr.id.clone(), self.expr(&inner, body)?))
     }
@@ -2009,9 +2072,37 @@ impl Resolver {
                     empty: if *largest { r.min } else { r.max },
                 }
             }
-            S::Length(text) => Expr::Length {
-                text: Box::new(self.expr(scope, text)?),
-            },
+            S::Length(text) => {
+                let inner = self.expr(scope, text)?;
+                // `the length of the road`: an object's attribute `length`
+                // when the object has one; otherwise the number of
+                // characters of a text (what the printer writes back).
+                let class = match &inner {
+                    Expr::ParamRef { name } => scope
+                        .params
+                        .iter()
+                        .find(|p| p.name == *name)
+                        .map(|p| p.r#type.clone()),
+                    other => crate::expr::type_of(scope.model, other),
+                };
+                let has_length = match &class {
+                    Some(TypeRef::ClassTypeRef { target }) => self
+                        .find_attr(scope.model, self.classes.get(target).copied(), "length")
+                        .is_some(),
+                    _ => false,
+                };
+                if has_length {
+                    let name = Name {
+                        words: vec!["length".to_string()],
+                        pos: syntax_pos(text),
+                    };
+                    self.expr(scope, &S::Member(name, text.clone()))?
+                } else {
+                    Expr::Length {
+                        text: Box::new(inner),
+                    }
+                }
+            }
             S::Reachable(v, origin, edges, source, target) => {
                 let (value, origin) = self.both(self.expr(scope, v), self.expr(scope, origin))?;
                 let list = self.list_attr(scope, edges)?;
@@ -2117,6 +2208,12 @@ impl Resolver {
                     body: Box::new(body),
                 }
             }
+            S::Its(name) => match &scope.bound {
+                Some(v) => {
+                    self.expr(scope, &S::Member(name.clone(), Box::new(S::The(v.clone()))))?
+                }
+                None => self.expr(scope, &S::The(name.clone()))?,
+            },
             S::Exists(var, list, body) => {
                 let (var, list, body) = self.quantified(scope, var, list, body)?;
                 Expr::Exists {
@@ -2226,7 +2323,7 @@ fn references(object: &Expr, scope: &Scope<'_>) -> Option<String> {
 /// The position of a value that starts with a name (`the upper of …`).
 fn syntax_pos(e: &syntax::Expr) -> Pos {
     match e {
-        syntax::Expr::The(n) | syntax::Expr::Member(n, _) => n.pos,
+        syntax::Expr::The(n) | syntax::Expr::Member(n, _) | syntax::Expr::Its(n) => n.pos,
         _ => Pos::default(),
     }
 }
