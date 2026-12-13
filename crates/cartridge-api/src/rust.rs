@@ -391,6 +391,10 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             } else {
                 format!("&{local}")
             };
+            // The element itself: summed directly (clippy's `map_clone`).
+            if matches!(value.as_ref(), Value::Name { name } if name == var) {
+                return Ok(atom(format!("{text}.iter().sum::<i64>()"), Ty::Int));
+            }
             atom(
                 format!("{text}.iter().map(|{pattern}| {}).sum::<i64>()", b.text),
                 Ty::Int,
