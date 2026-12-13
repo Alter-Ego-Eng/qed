@@ -144,3 +144,27 @@ fn the_canonical_print_of_a_length_attribute_reads_back() {
     );
     assert_eq!(tuml::parse(&printed).unwrap(), m);
 }
+
+#[test]
+fn positive_and_empty_mean_their_comparisons() {
+    same("the level is positive", "the level is greater than 0");
+    same("the level is not positive", "the level is at most 0");
+    let doses = |c: &str| {
+        tuml::parse(&format!(
+            "Model D, version 1.\n\nA Pump has:\n  - doses: list of at most 4 integer from 0 to 9\n  - note: text of at most 20 characters, initially \"\"\n\nRule \"r\" for a Pump:\n  {c}.\n"
+        ))
+        .unwrap_or_else(|e| panic!("{c}: {e}"))
+    };
+    assert_eq!(
+        doses("the doses is empty"),
+        doses("the number of the doses is equal to 0")
+    );
+    assert_eq!(
+        doses("the doses is not empty"),
+        doses("the number of the doses is greater than 0")
+    );
+    assert_eq!(
+        doses("the note is empty"),
+        doses("the length of the note is equal to 0")
+    );
+}

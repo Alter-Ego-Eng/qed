@@ -424,6 +424,9 @@ pub enum Expr {
     /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
     /// the TARGET`.
     Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
+    /// `the doses is empty` (true) or `… is not empty` (false): a list
+    /// without elements or a text without characters (step 29e).
+    Empty(Box<Expr>, bool),
     /// `its NAME`: the NAME of the element of the innermost quantifier, or
     /// the object's own NAME when there is none (step 29e).
     Its(Name),
@@ -2263,10 +2266,22 @@ impl<'t> Parser<'t> {
         // Compact comparisons (step 29e), read as the comparisons they stand
         // for: `is between 1 and 10`, `is one of Open, Closed`, and their
         // negations.
-        let negated =
-            self.is_word("not") && (self.is_word_at(1, "between") || self.is_word_at(1, "one"));
+        let negated = self.is_word("not")
+            && ["between", "one", "positive", "empty"]
+                .iter()
+                .any(|w| self.is_word_at(1, w));
         if negated {
             self.bump();
+        }
+        // `is positive`: greater than 0 (`is not positive`: at most 0).
+        if self.eat_word("positive") {
+            let zero = Expr::Number("0".to_string(), self.pos());
+            let op = if negated { BinOp::Le } else { BinOp::Gt };
+            return Ok(Expr::Binary(op, Box::new(lhs), Box::new(zero)));
+        }
+        // `is empty`: a list without elements, or a text without characters.
+        if self.eat_word("empty") {
+            return Ok(Expr::Empty(Box::new(lhs), !negated));
         }
         if self.eat_word("between") {
             let low = self.value()?;

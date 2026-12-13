@@ -15,6 +15,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   of A, B`, and their negations, read as the comparisons they stand for and
   kept as written; `qed fmt` keeps a declaration written with them,
   normalising its spacing. Exported grammars and the EBNF have them.
+- Step 29e (third part): `is positive`, `is empty` (a list without
+  elements, a text without characters) and their negations.
 - Step 29e (second part): quantifiers may leave out their list (`for each
   place, …`, `there is a road such that …`: the one list of the element's
   class, otherwise an error listing them), `there is no … such that …`, and

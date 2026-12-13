@@ -187,7 +187,10 @@ comparison    = value "is" relation value
               | value "has" "only" "letters" "and" "digits" (* ASCII, true when empty *)
               | value accepted value            (* read as the canonical comparison *)
               | value "is" [ "not" ] "between" value "and" value
-              | value "is" [ "not" ] "one" "of" value { "," literal } ;
+              | value "is" [ "not" ] "one" "of" value { "," literal }
+              | value "is" [ "not" ] ( "positive" | "empty" ) ;
+              (* positive: greater than 0; empty: a list without elements or
+                 a text without characters *)
               (* at least and at most / one of the equalities; the "not"
                  forms negate them. A comma continues the list only before
                  a literal, so "if the mode is one of Idle, Off, then"

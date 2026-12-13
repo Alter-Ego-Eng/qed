@@ -1014,6 +1014,12 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     r("value"),
                     lit("is"),
                     opt(lit("not")),
+                    alt(vec![lit("positive"), lit("empty")]),
+                ]),
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
                     phrase("one of"),
                     r("value"),
                     star(seq(vec![lit(","), r("literal")])),

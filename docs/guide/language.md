@@ -268,6 +268,11 @@ Rule "not in service while high" for a Pump:
   the level is not between 7 and 9 or the mode is not one of Service.
 ```
 
+`is positive` means `is greater than 0`; `the readings is empty` means `the
+number of the readings is equal to 0` for a list, and `the note is empty`
+means `the length of the note is equal to 0` for a text; `is not positive`
+and `is not empty` negate them.
+
 `is between A and B` means `is at least A and … is at most B`; `is one of
 A, B` means `is equal to A or … is equal to B`; `is not between` and `is not
 one of` negate them. A comma continues the list only before a value written

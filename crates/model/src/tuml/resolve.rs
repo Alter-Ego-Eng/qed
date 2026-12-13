@@ -2208,6 +2208,31 @@ impl Resolver {
                     body: Box::new(body),
                 }
             }
+            S::Empty(value, empty) => {
+                // A list attribute: its number of elements; otherwise a text:
+                // its length.
+                let list = match value.as_ref() {
+                    S::The(name) => {
+                        let n = self.name(name)?;
+                        self.find_attr(scope.model, scope.class, &n)
+                            .filter(|a| a.multiplicity.upper != Some(1))
+                            .filter(|_| !scope.params.iter().any(|p| p.name == n))
+                            .map(|a| a.id.clone())
+                    }
+                    _ => None,
+                };
+                let measure = match list {
+                    Some(list) => Expr::Count { list },
+                    None => Expr::Length {
+                        text: Box::new(self.expr(scope, value)?),
+                    },
+                };
+                Expr::Binary {
+                    op: if *empty { BinaryOp::Eq } else { BinaryOp::Gt },
+                    lhs: Box::new(measure),
+                    rhs: Box::new(Expr::IntLit { value: 0 }),
+                }
+            }
             S::Its(name) => match &scope.bound {
                 Some(v) => {
                     self.expr(scope, &S::Member(name.clone(), Box::new(S::The(v.clone()))))?
