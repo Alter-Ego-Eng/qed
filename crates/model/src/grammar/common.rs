@@ -710,6 +710,21 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     lit("times"),
                     lit(")"),
                 ]),
+                // A sum over a list (step 35c).
+                seq(vec![
+                    lit("("),
+                    lit("the"),
+                    lit("sum"),
+                    lit(","),
+                    phrase("for each"),
+                    r("name"),
+                    phrase("of the"),
+                    r("name"),
+                    lit(","),
+                    lit("of"),
+                    r("value"),
+                    lit(")"),
+                ]),
             ]),
         ),
         // A conditional value: `(5 if …, 2 if …, otherwise 0)`.

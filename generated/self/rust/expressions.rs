@@ -347,6 +347,14 @@ pub enum Expr {
         stop: Box<Expr>,
         rounds: i64,
     },
+    /// `(the sum, for each line of the lines, of the price of the line)`: the
+    /// sum of a value over the elements of a list, 0 when it is empty (step
+    /// 35c). The element is named in the value as in a quantifier.
+    Accumulate {
+        var: String,
+        list: Id,
+        value: Box<Expr>,
+    },
 }
 
 impl Expr {
@@ -369,6 +377,7 @@ impl Expr {
             Expr::Distinct { filter, same, .. } => vec![&**filter, &**same],
             Expr::Invoke { args, .. } => args.iter().collect(),
             Expr::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
+            Expr::Accumulate { value, .. } => vec![&**value],
             _ => Vec::new(),
         }
     }
@@ -392,6 +401,7 @@ impl Expr {
             Expr::Distinct { filter, same, .. } => vec![&mut **filter, &mut **same],
             Expr::Invoke { args, .. } => args.iter_mut().collect(),
             Expr::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
+            Expr::Accumulate { value, .. } => vec![&mut **value],
             _ => Vec::new(),
         }
     }

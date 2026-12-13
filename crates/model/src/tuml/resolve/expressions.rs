@@ -420,6 +420,14 @@ impl Resolver {
                     args: values,
                 }
             }
+            S::Accumulate(var, list, value) => {
+                let (var, list, value) = self.quantified(scope, var, list, value)?;
+                Expr::Accumulate {
+                    var,
+                    list,
+                    value: Box::new(value),
+                }
+            }
             S::Repeat(var, start, step, until, rounds) => {
                 self.repeat(scope, var, start, step, until, *rounds)?
             }

@@ -270,6 +270,10 @@ factor        = NUMBER | STRING | "true" | "false"
                                                    value and, each round, stays once the
                                                    condition holds, else becomes the second;
                                                    1 to 10000 rounds *)
+              | "(" "the" "sum" "," "for" "each" name "of" "the" name ","
+                "of" value ")"                  (* a sum over a list (step 35c): the value
+                                                   of each element, added; 0 when the list
+                                                   is empty *)
 (* A conditional value: the first case whose condition holds gives the value,
    e.g. (5 if the total is less than 50, 2 if the total is less than 200,
    otherwise 0). Always in parentheses, so its "if" and its commas never

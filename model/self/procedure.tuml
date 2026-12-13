@@ -240,3 +240,9 @@ A Repeat is a kind of Value and has:
   - step: Value
   - stop: Value
   - rounds: integer
+
+An Accumulate is a kind of Value and has:
+> The sum of `value` over the elements of `list`, each named `variable`.
+  - variable: text
+  - list: identifier
+  - value: Value

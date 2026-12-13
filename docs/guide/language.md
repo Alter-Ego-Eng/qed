@@ -1162,6 +1162,40 @@ Frama-C to prove that the step never overflows. Hardware and WebAssembly
 components refuse it for now (`Refused: a value computed in rounds`). Calls
 of operations inside the step or the condition are refused (`L.Call`).
 
+### Sums over a list
+
+A sum adds a value computed for each element of a list:
+
+```tuml
+Model Crate, version 1.
+
+A Crate has:
+> Bottles in a crate by volume, and the deposit due for them.
+  - bottles: list of at most 12 integer from 0 to 150
+  - deposit: integer from 0 to 300, initially 0
+
+State machine Return for a Crate:
+  - states: Full (initial)
+  - on count, Full becomes Full, then set the deposit to (the sum, for each bottle of the bottles, of (25 if the bottle is greater than 100, otherwise 15))
+```
+
+The element is named like a parameter (`the bottle`) inside the value, and
+the sum of an empty list is 0. It is always written in parentheses. The value
+may read the element, the object's attributes and the event's parameters,
+and it may be any integer value: a conditional value counts the elements
+that meet a condition. `the sum of the bottles` remains the short form when
+the value is the element itself.
+
+The gate bounds a sum by the number of elements times the interval of the
+value for one element: here 0 to 12 times 15 to 25, 0 to 300. The value is
+checked for overflow with the element anywhere in the list's range. Services
+write it with an iterator, and no_std Rust with a function holding one loop.
+C writes a static function with one loop. Its ACSL contract requires the
+ranges of the elements, of the parameters and of the fields it reads. It
+ensures the result's interval, and its loop invariant bounds the partial sum
+by the position. Frama-C proves the conversions where the result is stored.
+Hardware and WebAssembly components refuse sums for now.
+
 ## What the gate finds in a model
 
 Besides refusing models that break a rule, the gate points at what a model

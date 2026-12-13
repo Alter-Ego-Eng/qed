@@ -1,0 +1,18 @@
+Model Basket, version 1.
+> Sums over a list (step 35c): the gate bounds a sum by the number of
+> elements times the interval of each element's value.
+
+A Basket has:
+> Items of a basket by weight, how many are heavy, and the load.
+  - items: list of at most 8 integer from 0 to 50
+  - heavy: integer from 0 to 8, initially 0
+  - load: integer from 0 to 900, initially 0
+
+Rule "a basket is light" for a Basket:
+  (the sum, for each item of the items, of the item) is at most 400.
+
+State machine Filling for a Basket:
+  - states: Open (initial)
+  - on put with weight (integer from 0 to 50), Open becomes Open if the number of the items is less than 8, then add the weight to the items
+  - on weigh, Open becomes Open, then set the heavy to (the sum, for each item of the items, of (1 if the item is greater than 30, otherwise 0)) and set the load to (the sum, for each item of the items, of the item times 2 plus 10)
+  - on empty, Open becomes Open, then clear the items

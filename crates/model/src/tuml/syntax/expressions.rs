@@ -384,6 +384,14 @@ impl<'t> Parser<'t> {
             Tok::LParen => {
                 self.bump();
                 self.probe(self.i, Expected::Word("starting".into()));
+                if self.is_word("the")
+                    && self.is_word_at(1, "sum")
+                    && matches!(self.peek_at(2), Tok::Comma)
+                {
+                    let e = self.accumulate()?;
+                    self.punct(Tok::RParen)?;
+                    return Ok(e);
+                }
                 if self.is_word("starting") && self.is_word_at(1, "at") {
                     let e = self.repeat()?;
                     self.punct(Tok::RParen)?;
@@ -503,6 +511,29 @@ impl<'t> Parser<'t> {
             Box::new(chosen),
             Box::new(other),
         ))
+    }
+
+    /// After `(`: `the sum, for each VAR of the LIST, of VALUE`; the closing
+    /// `)` is left to the caller.
+    pub(super) fn accumulate(&mut self) -> Result<Expr, Error> {
+        self.word("the")?;
+        self.word("sum")?;
+        self.punct(Tok::Comma)?;
+        self.word("for")?;
+        self.word("each")?;
+        let var = self.element_name()?;
+        let pos = self.pos();
+        let (list, object) = self.quantified_list(&var)?;
+        if object.is_some() || list.words.is_empty() {
+            return Err(Error::at(
+                pos,
+                "a sum is over a list of the object: \"for each VALUE of the LIST\"",
+            ));
+        }
+        self.punct(Tok::Comma)?;
+        self.word("of")?;
+        let value = self.value()?;
+        Ok(Expr::Accumulate(var, list, Box::new(value)))
     }
 
     /// After `(`: `starting at START, the VAR becomes STEP until CONDITION,

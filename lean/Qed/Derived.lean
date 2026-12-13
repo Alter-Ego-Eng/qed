@@ -25,7 +25,7 @@ def refs : Expr → List Id
   | .Length t => refs t
   | .Contains t p => refs t ++ refs p
   | .Exists _ _ b => refs b
-  | .ForAll _ _ b => refs b
+  | .ForAll _ _ b | .Accumulate _ _ b => refs b
   | .Choice c a b | .Repeat _ c a b _ => refs c ++ refs a ++ refs b
   | _ => []
 

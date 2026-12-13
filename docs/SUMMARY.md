@@ -55,6 +55,7 @@
   - [Step 35, one action language](roadmap/35-behaviour-language.md)
   - [Step 36, use cases and roles](roadmap/36-use-cases-and-roles.md)
   - [Step 37, synonyms and language hints](roadmap/37-synonyms-and-language-hints.md)
+  - [Step 38, instances and descriptors](roadmap/38-instances-and-descriptors.md)
 - [Testing](testing.md)
 - [Packaging and releases](packaging.md)
 - [Benchmarks at a glance](benchmarks/summary.md)

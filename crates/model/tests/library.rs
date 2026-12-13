@@ -221,3 +221,38 @@ fn values_computed_in_rounds_are_bounded_and_named_apart() {
         err(&taken)
     );
 }
+
+#[test]
+fn sums_over_lists_resolve_and_print_back() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/basket.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let Some(Expr::Binary { lhs, .. }) = model.classes[0].invariants.first().map(|i| &i.expr)
+    else {
+        panic!("a comparison")
+    };
+    let Expr::Accumulate { var, list, value } = lhs.as_ref() else {
+        panic!("a sum over a list")
+    };
+    assert_eq!((var.as_str(), list.as_str()), ("item", "Basket.items"));
+    assert!(matches!(value.as_ref(), Expr::ParamRef { name } if name == "item"));
+    assert_eq!(tuml::print(&model).unwrap(), text);
+}
+
+#[test]
+fn sums_are_over_lists_of_the_object() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let base = "Model M, version 1.\n\nA Box has:\n  - sizes: list of at most 4 integer from 0 to 9\n  - total: integer from 0 to 9, initially 0\n\nRule \"small\" for a Box:\n  ";
+    let missing = format!("{base}(the sum, for each size, of the size) is at most 9.\n");
+    assert!(
+        err(&missing).contains("for each VALUE of the LIST"),
+        "{}",
+        err(&missing)
+    );
+    let taken =
+        format!("{base}(the sum, for each total of the sizes, of the total) is at most 9.\n");
+    assert!(err(&taken).contains("already names"), "{}", err(&taken));
+}

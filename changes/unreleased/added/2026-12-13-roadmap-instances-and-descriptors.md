@@ -1,0 +1,1 @@
+- Roadmap step 38: instances of a model in JSON, YAML, XML, CSV and TOML, schemas generated from classes, serialisation stereotypes, and DevOps descriptors (pipelines, Helm, Terraform, `pyproject.toml`, `pom.xml`) as qed metamodels.

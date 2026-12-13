@@ -108,6 +108,9 @@ classDiagram
     var: text
     rounds: integer
   }
+  class Accumulate {
+    var: text
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -175,6 +178,9 @@ classDiagram
   Repeat *-- "1" Expr : start
   Repeat *-- "1" Expr : step
   Repeat *-- "1" Expr : stop
+  Expr <|-- Accumulate
+  Accumulate --> "1" Attribute : list
+  Accumulate *-- "1" Expr : value
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
@@ -190,6 +196,7 @@ classDiagram
   click Distinct href "#distinct" "#96;no two states have the same name#96;, #96;no two transitions such that its"
   click Invoke href "#invoke" "#96;the result of fault margin with (the raw)#96;: the value a library"
   click Repeat href "#repeat" "#96;(starting at the n, the x becomes the x minus 7 until the x is less"
+  click Accumulate href "#accumulate" "#96;(the sum, for each line of the lines, of the price of the line)#96;: the"
 ```
 
 ## UnaryOp
@@ -578,4 +585,18 @@ Attributes:
 - **step**: Expr
 - **stop**: Expr
 - **rounds**: integer
+
+## Accumulate
+
+*Class, a kind of [Expr](#expr).*
+
+`(the sum, for each line of the lines, of the price of the line)`: the
+sum of a value over the elements of a list, 0 when it is empty (step
+35c). The element is named in the value as in a quantifier.
+
+Attributes:
+
+- **var**: text
+- **list**: reference to Attribute
+- **value**: Expr
 

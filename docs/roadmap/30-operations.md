@@ -40,7 +40,8 @@ itself written in the model.
   packages (`Cargo.toml`, `pyproject.toml`, `package.json`, OCI images,
   SBOMs with licences), each deterministic, linted by its own tool in CI
   (`terraform validate`, `helm lint`, `otelcol validate`) and traced to its
-  model elements.
+  model elements. Since 2026-12-13, these formats are planned as metamodels
+  with one generic serialiser ([step 38](38-instances-and-descriptors.md)).
 - 30e. Reverse engineering: lift Compose files, Kubernetes manifests, Helm
   charts, Terraform, `Cargo.toml` and `pyproject.toml` into deployment and
   package models (step 20 style: assumptions marked, the result gated);

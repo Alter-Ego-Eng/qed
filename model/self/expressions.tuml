@@ -197,3 +197,11 @@ A Repeat is a kind of Expr and has:
   - step: Expr
   - stop: Expr
   - rounds: integer
+
+An Accumulate is a kind of Expr and has:
+> `(the sum, for each line of the lines, of the price of the line)`: the
+> sum of a value over the elements of a list, 0 when it is empty (step
+> 35c). The element is named in the value as in a quantifier.
+  - var: text
+  - list: reference to Attribute
+  - value: Expr

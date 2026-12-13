@@ -50,5 +50,8 @@ Plan, each part keeping what the gate proves today for bounded models:
   The gate follows the rounds with intervals, which proves both the range
   and that the maximum suffices; services generate a bounded loop.
 - 2026-12-13, second part of 35c: C (static function, ACSL invariant from
-  the rounds' intervals) and no_std Rust compute them too. Next:
-  accumulators over lists (`for each … of …`).
+  the rounds' intervals) and no_std Rust compute them too.
+- 2026-12-13, third part of 35c: sums over a list (`(the sum, for each V
+  of the LIST, of VALUE)`), bounded by the number of elements times the
+  value's interval (proved sound); services, C (contract proved by WP) and
+  no_std Rust generate them. Next: the rest of 35d.

@@ -313,6 +313,19 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             parts.push(format!("otherwise {}", value(element, e, 0)?));
             (format!("({})", parts.join(", ")), 3)
         }
+        Expr::Accumulate {
+            var,
+            list,
+            value: v,
+        } => (
+            format!(
+                "(the sum, for each {} of the {}, of {})",
+                words(var),
+                words(last_segment(list)),
+                value(element, v, 0)?
+            ),
+            3,
+        ),
         Expr::Repeat {
             var,
             start,

@@ -175,6 +175,31 @@ theorem rounds_fix {f : Val → Option Val} {x : Val} (h : f x = some x) :
   | 0 => rfl
   | n + 1 => by simp only [rounds, h, Option.bind_some]; exact rounds_fix h n
 
+/-- `f` of each value, when it has one for every value. -/
+def evalEach (f : Val → Option Val) : List Val → Option (List Val)
+  | [] => some []
+  | x :: xs => (f x).bind fun y => (evalEach f xs).map (y :: ·)
+
+theorem evalEach_length {f : Val → Option Val} :
+    ∀ (xs ys : List Val), evalEach f xs = some ys → ys.length = xs.length
+  | [], ys, h => by simp [evalEach] at h; subst h; rfl
+  | x :: xs, ys, h => by
+    simp only [evalEach, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨y, _, zs, hzs, rfl⟩ := h
+    simp [evalEach_length xs zs hzs]
+
+theorem evalEach_mem {f : Val → Option Val} :
+    ∀ (xs ys : List Val), evalEach f xs = some ys → ∀ y ∈ ys, ∃ x ∈ xs, f x = some y
+  | [], ys, h, y, hy => by simp [evalEach] at h; subst h; cases hy
+  | x :: xs, ys, h, y, hy => by
+    simp only [evalEach, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+    obtain ⟨z, hz, zs, hzs, rfl⟩ := h
+    cases hy with
+    | head => exact ⟨x, List.mem_cons_self .., hz⟩
+    | tail _ hy =>
+      obtain ⟨x', hx', h'⟩ := evalEach_mem xs zs hzs y hy
+      exact ⟨x', List.mem_cons_of_mem _ hx', h'⟩
+
 /-- Integer, boolean, text and enumeration expressions. Decimals are not
 evaluated here: ranges are integer ranges. -/
 def eval : Env → Expr → Option Val
@@ -235,6 +260,10 @@ def eval : Env → Expr → Option Val
     | some (.bool true) => eval ρ a
     | some (.bool false) => eval ρ b
     | _ => none
+  -- A sum over a list: of the value of each element.
+  | ρ, .Accumulate v a b =>
+    (ρ.list a).bind fun xs =>
+      (evalEach (fun x => eval (ρ.bind v x) b) xs).bind fun ys => (sumVals ys).map .int
   -- A value computed in rounds: each round, an integer stays once the stop
   -- condition holds, else becomes the step.
   | ρ, .Repeat v s st u n =>

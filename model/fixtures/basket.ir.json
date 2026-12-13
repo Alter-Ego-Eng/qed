@@ -1,0 +1,307 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Basket.items",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 8
+          },
+          "name": "items",
+          "range": {
+            "max": 50,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Basket.heavy",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "heavy",
+          "range": {
+            "max": 8,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Basket.load",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "load",
+          "range": {
+            "max": 900,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "Items of a basket by weight, how many are heavy, and the load.",
+      "id": "Basket",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Accumulate": {
+                  "list": "Basket.items",
+                  "value": {
+                    "ParamRef": {
+                      "name": "item"
+                    }
+                  },
+                  "var": "item"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "IntLit": {
+                  "value": 400
+                }
+              }
+            }
+          },
+          "id": "Basket.aBasketIsLight",
+          "name": "aBasketIsLight"
+        }
+      ],
+      "name": "Basket",
+      "statemachine": {
+        "description": null,
+        "id": "Basket.Filling",
+        "initial": "Basket.Filling.Open",
+        "name": "Filling",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Basket.Filling.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "put",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "weight",
+                  "range": {
+                    "max": 50,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Basket.items"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 8
+                  }
+                }
+              }
+            },
+            "id": "Basket.Filling[Open->Open on put]",
+            "source": "Basket.Filling.Open",
+            "target": "Basket.Filling.Open",
+            "updates": [
+              {
+                "op": "Append",
+                "target": "Basket.items",
+                "value": {
+                  "ParamRef": {
+                    "name": "weight"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Basket.heavy",
+                "value": {
+                  "Accumulate": {
+                    "list": "Basket.items",
+                    "value": {
+                      "Choice": {
+                        "chosen": {
+                          "IntLit": {
+                            "value": 1
+                          }
+                        },
+                        "condition": {
+                          "Binary": {
+                            "lhs": {
+                              "ParamRef": {
+                                "name": "item"
+                              }
+                            },
+                            "op": "Gt",
+                            "rhs": {
+                              "IntLit": {
+                                "value": 30
+                              }
+                            }
+                          }
+                        },
+                        "other": {
+                          "IntLit": {
+                            "value": 0
+                          }
+                        }
+                      }
+                    },
+                    "var": "item"
+                  }
+                }
+              },
+              {
+                "target": "Basket.load",
+                "value": {
+                  "Accumulate": {
+                    "list": "Basket.items",
+                    "value": {
+                      "Binary": {
+                        "lhs": {
+                          "Binary": {
+                            "lhs": {
+                              "ParamRef": {
+                                "name": "item"
+                              }
+                            },
+                            "op": "Mul",
+                            "rhs": {
+                              "IntLit": {
+                                "value": 2
+                              }
+                            }
+                          }
+                        },
+                        "op": "Add",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 10
+                          }
+                        }
+                      }
+                    },
+                    "var": "item"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "weigh",
+              "params": []
+            },
+            "guard": null,
+            "id": "Basket.Filling[Open->Open on weigh]",
+            "source": "Basket.Filling.Open",
+            "target": "Basket.Filling.Open",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "empty",
+              "params": []
+            },
+            "guard": null,
+            "id": "Basket.Filling[Open->Open on empty]",
+            "source": "Basket.Filling.Open",
+            "target": "Basket.Filling.Open",
+            "updates": [
+              {
+                "op": "Clear",
+                "target": "Basket.items",
+                "value": null
+              }
+            ]
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Sums over a list (step 35c): the gate bounds a sum by the number of\nelements times the interval of each element's value.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Basket",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

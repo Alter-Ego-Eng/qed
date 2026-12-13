@@ -731,6 +731,36 @@
             "Repeat"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(the sum, for each line of the lines, of the price of the line)`: the\nsum of a value over the elements of a list, 0 when it is empty (step\n35c). The element is named in the value as in a quantifier.",
+          "properties": {
+            "Accumulate": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "list",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Accumulate"
+          ],
+          "type": "object"
         }
       ]
     },

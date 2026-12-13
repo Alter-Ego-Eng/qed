@@ -429,6 +429,32 @@ theorem roundsBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String}
         | _ => simp [roundStep, hu] at hr
     | _ => simp [roundStep] at hr
 
+/-- The bounds of the value of each element of a list in a sum: the
+element named like a parameter, within the range of the list's elements. -/
+def Bounds.elemOf (B : Bounds) (v : String) (a : Id) : Bounds :=
+  { B with param := fun p => if p = v then B.elem a else B.param p,
+           plen := fun p => if p = v then none else B.plen p,
+           exprs := [] }
+
+theorem elemOf_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {a : Id}
+    {xs : List Val} {x : Val} (hxs : ρ.list a = some xs) (hx : x ∈ xs) :
+    Fits (B.elemOf v a) (ρ.bind v x) := by
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result⟩
+  · intro p i w hp hw
+    simp only [Bounds.elemOf, Env.bind] at hp hw
+    split at hp
+    next h =>
+      simp [h] at hw
+      subst hw
+      exact hB.elem a i xs hp hxs w hx
+    next hne => simp [hne] at hw; exact hB.param p i w hp hw
+  · intro p i s hp hs
+    simp only [Bounds.elemOf, Env.bind] at hp hs
+    split at hp
+    next => cases hp
+    next hne => simp [hne] at hs; exact hB.plen p i s hp hs
+  · intro e i w he; simp [Bounds.elemOf] at he
+
 def bound (B : Bounds) : Expr → Option Iv
   | .IntLit v => some ⟨v, v⟩
   | .AttrRef a => B.attr a
@@ -443,6 +469,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Length e => lengthBound B e
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
+  | .Accumulate v a b => lift2 sumIv (B.count a) (bound (B.elemOf v a) b)
   | .Repeat v s st u n =>
     (bound B s).bind (roundsBound B v (fun B' => bound B' st) u n.toNat)
   | _ => none
@@ -546,6 +573,27 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
   | DerivedRef _ => intro i v hb he; simp [eval] at he
   | Invoke o args _ => intro i v hb he; exact hB.result o args i v hb he
+  | Accumulate x a b ih =>
+    intro i v hb he
+    simp only [bound] at hb
+    obtain ⟨c, e, hc, he', rfl⟩ := lift2_some hb
+    simp only [eval, Option.bind_eq_some_iff, Option.map_eq_some_iff] at he
+    obtain ⟨xs, hxs, ys, hys, w, hw, hv⟩ := he
+    have hwv : w = v := by injection hv
+    rw [hwv] at hw
+    have hn := hB.count a c xs hc hxs
+    have hlen := evalEach_length xs ys hys
+    have hel : ∀ u, Val.int u ∈ ys → e.lo ≤ u ∧ u ≤ e.hi := by
+      intro u hu
+      obtain ⟨x', hx', hy⟩ := evalEach_mem xs ys hys _ hu
+      exact ih (elemOf_sound hB hxs hx') e u he' hy
+    have hs := sumVals_bounds ys v hw hel
+    rw [hlen] at hs
+    have hlo := mulIv_sound (j := ⟨e.lo, e.lo⟩) (y := e.lo) hn ⟨Int.le_refl _, Int.le_refl _⟩
+    have hhi := mulIv_sound (j := ⟨e.hi, e.hi⟩) (y := e.hi) hn ⟨Int.le_refl _, Int.le_refl _⟩
+    unfold sumIv Iv.has at *
+    simp only at *
+    omega
   | Repeat x s st u n ihs ihst _ =>
     intro i v hb he
     simp only [bound, Option.bind_eq_some_iff] at hb
@@ -616,7 +664,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
       | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
-      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ | Repeat _ _ _ _ _ =>
+      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>

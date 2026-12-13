@@ -119,9 +119,11 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .DerivedRef d => lookup env d
   -- Expanded into the operation's cases before the gate, as derived values.
   | .Invoke o _ => lookup env o
-  -- Fixed-size targets, whose procedures this gate compares, refuse values
-  -- computed in rounds.
+  -- Values computed in rounds and sums over lists are loops: outside this
+  -- semantics, like the loops of procedures (the lowering keeps them as
+  -- they are, which `lower_eval` checks).
   | .Repeat _ _ _ _ _ => none
+  | .Accumulate _ _ _ => none
   -- Never reached either: fixed-size objects hold no other objects.
   | .Member _ a => lookup env a
   -- Never reached either: fixed-size targets refuse optional values.
@@ -163,6 +165,7 @@ def evalV (now : Obj) (before : Option Obj) (env : Env) : Value → Option Val
   -- fixed-size targets, whose procedures this gate compares, refuse them.
   | .Apply o _ => lookup env o
   | .Repeat _ _ _ _ _ => none
+  | .Accumulate _ _ _ => none
   | .Unary op x => (evalV now before env x).bind (op1 op)
   | .Binary op l r => match evalV now before env l, evalV now before env r with
     | some a, some b => op2 op a b

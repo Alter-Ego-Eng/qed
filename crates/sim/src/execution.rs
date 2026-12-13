@@ -140,6 +140,20 @@ impl<'a> Sim<'a> {
             Value::Field { attribute } => obj.values.get(self.index(attribute)?)?.clone(),
             Value::Earlier { attribute } => before?.values.get(self.index(attribute)?)?.clone(),
             Value::Name { name } => scope.iter().rev().find(|(n, _)| n == name)?.1.clone(),
+            Value::Accumulate {
+                variable,
+                list: l,
+                value,
+            } => {
+                let mut inner = scope.clone();
+                let mut total = 0i64;
+                for item in list(l)? {
+                    inner.push((variable.clone(), item));
+                    total += int(self.value(obj, before, &inner, value)?)?;
+                    inner.pop();
+                }
+                Val::Int(total)
+            }
             // A value computed in rounds: at most `rounds` steps.
             Value::Repeat {
                 var,
@@ -490,6 +504,20 @@ impl<'a> Sim<'a> {
                 *extremum == qed_model::ir::Extremum::Largest,
                 *empty,
             )?),
+            Expr::Accumulate {
+                var,
+                list: l,
+                value,
+            } => {
+                let mut inner = scope.clone();
+                let mut total = 0i64;
+                for item in list(l)? {
+                    inner.push((var.clone(), item));
+                    total += int(self.eval(obj, &inner, value)?)?;
+                    inner.pop();
+                }
+                Val::Int(total)
+            }
             Expr::Exists { var, list: l, body } | Expr::ForAll { var, list: l, body } => {
                 let exists = matches!(e, Expr::Exists { .. });
                 let mut inner = scope.clone();

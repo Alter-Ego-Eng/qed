@@ -11,7 +11,8 @@ status=0
 for model in model/domain/shop.tuml model/fixtures/described.tuml \
              model/fixtures/shop-refunds.tuml model/fixtures/parts.tuml \
              model/domain/pump.tuml model/domain/sampler.tuml \
-             model/fixtures/dial.tuml model/fixtures/rounds.tuml; do
+             model/fixtures/dial.tuml model/fixtures/rounds.tuml \
+             model/fixtures/basket.tuml; do
   for profile in local cloud; do
     out=$work/$(basename "$model" .tuml)-$profile
     "$qed" gen "$profile" --model "$model" --out "$out" >/dev/null

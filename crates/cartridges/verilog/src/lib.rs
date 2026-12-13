@@ -726,6 +726,12 @@ impl<'a> Gen<'a> {
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
+            Value::Accumulate { .. } => {
+                return Err(unsupported(
+                    element,
+                    "a sum over a list is not unrolled for hardware yet",
+                ));
+            }
             Value::Repeat { .. } => {
                 return Err(unsupported(
                     element,

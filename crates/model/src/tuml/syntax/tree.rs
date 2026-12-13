@@ -433,4 +433,7 @@ pub enum Expr {
     /// `(starting at START, the VAR becomes STEP until CONDITION, at most N
     /// times)`: a value computed in rounds (step 35c).
     Repeat(Name, Box<Expr>, Box<Expr>, Box<Expr>, i64),
+    /// `(the sum, for each VAR of the LIST, of VALUE)`: a sum over a list
+    /// (step 35c).
+    Accumulate(Name, Name, Box<Expr>),
 }

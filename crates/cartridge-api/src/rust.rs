@@ -362,6 +362,40 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                     .to_string(),
             ));
         }
+        // A sum over a list: the iterator's sum of the value of each element.
+        Value::Accumulate {
+            variable: var,
+            list,
+            value,
+        } => {
+            idiom(element, Idiom::IteratorQuantifiers)?;
+            let (text, ty) = scope
+                .list(list)
+                .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
+            let local = ident(&snake(var));
+            let inner = Element {
+                inner: scope,
+                var,
+                local: local.clone(),
+                ty: ty.clone(),
+            };
+            let b = translate(element, value, &inner)?;
+            if b.ty != Ty::Int {
+                return Err(unsupported(
+                    element,
+                    "a sum of values that are not integers".to_string(),
+                ));
+            }
+            let pattern = if ty == Ty::Text {
+                local
+            } else {
+                format!("&{local}")
+            };
+            atom(
+                format!("{text}.iter().map(|{pattern}| {}).sum::<i64>()", b.text),
+                Ty::Int,
+            )
+        }
         // A value computed in rounds: a block with a bounded loop.
         Value::Repeat {
             var,

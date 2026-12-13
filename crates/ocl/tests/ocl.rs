@@ -59,6 +59,7 @@ fn every_model_round_trips() {
                     qed_model::ir::Expr::Reachable { .. }
                         | qed_model::ir::Expr::TextTest { .. }
                         | qed_model::ir::Expr::Repeat { .. }
+                        | qed_model::ir::Expr::Accumulate { .. }
                 )
             })
         });

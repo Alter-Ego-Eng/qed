@@ -103,6 +103,8 @@ def arithTerms : Expr → List Expr
   | .Choice c a b => arithTerms c ++ arithTerms a ++ arithTerms b
   -- The step and the stop condition are sites of their own (`bodies`).
   | .Repeat _ s _ _ _ => arithTerms s
+  -- The sum itself; the value of each element is a site of its own.
+  | .Accumulate v a b => [.Accumulate v a b]
   | _ => []
 
 /-- The bounds a quantifier's condition sees: its element is named like a
@@ -140,6 +142,7 @@ variable in every interval it takes. -/
 def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Exists v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .ForAll v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
+  | .Accumulate v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .Unary _ e => bodies B e
   | .Length e => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r

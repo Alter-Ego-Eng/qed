@@ -187,6 +187,10 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `(A if C, otherwise B)`: a condition, and two values of one type. -/
   | choice {Γ : Ctx} {c a b : Expr} {t : TypeRef} :
       HasType Γ c boolT → HasType Γ a t → HasType Γ b t → HasType Γ (.Choice c a b) t
+  /-- `(the sum, for each V of the LIST, of B)`: an integer value of each
+  element. -/
+  | accumulate {Γ : Ctx} {v : String} {a : Id} {b : Expr} {x : Attribute} :
+      Γ.listAttr a = some x → HasType (Γ.bind v x) b intT → HasType Γ (.Accumulate v a b) intT
   /-- `(starting at S, the V becomes T until C, at most N times)`: an
   integer start and step, and a stop condition, V an integer in both. -/
   | repeat_ {Γ : Ctx} {v : String} {s st u : Expr} {n : Int} :
@@ -289,6 +293,10 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Choice c a b =>
     match infer Γ a with
     | some t => if infer Γ c = some boolT ∧ infer Γ b = some t then some t else none
+    | none => none
+  | Γ, .Accumulate v a b =>
+    match Γ.listAttr a with
+    | some x => if infer (Γ.bind v x) b = some intT then some intT else none
     | none => none
   | Γ, .Repeat v s st u _ =>
     if infer Γ s = some intT ∧ infer (Γ.bindInt v) st = some intT ∧
@@ -463,6 +471,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     next u hu =>
       split at h
       next hk => cases h; exact .choice (ihc _ _ hk.1) (iha _ _ hu) (ihb _ _ hk.2)
+      next => cases h
+    next => cases h
+  | Accumulate v a b ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hb => cases h; exact .accumulate hx (ih _ _ hb)
       next => cases h
     next => cases h
   | Repeat v s st u n ihs ihst ihu =>

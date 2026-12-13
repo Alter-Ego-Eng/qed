@@ -1,0 +1,1 @@
+- Sums over a list, `(the sum, for each item of the items, of VALUE)`, in rules, guards and effects: the gate bounds them by the number of elements times the value's interval (proved sound in Lean), and services, embedded C (contract proved by Frama-C WP) and no_std Rust generate them.

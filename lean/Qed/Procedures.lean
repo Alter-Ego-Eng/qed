@@ -81,11 +81,12 @@ def lower : Expr → Value
   -- Never reached either: fixed-size targets refuse values computed in
   -- rounds (`Refused: a value computed in rounds`).
   | .Repeat v s st u n => .Repeat v (lower s) (lower st) (lower u) n
+  | .Accumulate v l b => .Accumulate v l (lower b)
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
   | .ParamRef q => q == p
-  | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x => names p x
+  | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x | .Accumulate _ _ x => names p x
   | .Binary _ l r | .Contains l r => names p l || names p r
   | .Choice c a b | .Repeat _ c a b _ => names p c || names p a || names p b
   | _ => false

@@ -246,6 +246,9 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
             );
         }
         E::Before { .. } => return Err("a finder has no value from before".to_string()),
+        E::Accumulate { .. } => {
+            return Err("a sum over a list has no SQL form here".to_string());
+        }
         E::Repeat { .. } => {
             return Err("a value computed in rounds has no SQL form here".to_string());
         }

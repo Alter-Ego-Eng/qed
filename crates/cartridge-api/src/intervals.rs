@@ -176,6 +176,10 @@ pub struct Rounds {
     pub variable: Iv,
     /// The value after the rounds.
     pub result: Iv,
+    /// Whether the rounds end before the maximum: no value is left to step.
+    pub ends: bool,
+    /// The variable's interval where the stop condition holds.
+    pub at_stop: Iv,
 }
 
 /// Run the rounds on intervals: each round, the values the stop condition
@@ -206,6 +210,8 @@ pub fn rounds(
             return Some(Rounds {
                 variable,
                 result: result.unwrap_or(t),
+                ends: true,
+                at_stop: narrow(var, stop, true, variable, leaf),
             });
         }
         let inner = |x: &Value| match x {
@@ -218,6 +224,8 @@ pub fn rounds(
     Some(Rounds {
         variable,
         result: keep(result, s).unwrap_or(s),
+        ends: false,
+        at_stop: narrow(var, stop, true, variable, leaf),
     })
 }
 
@@ -248,8 +256,11 @@ mod tests {
         let r = rounds("x", Iv { lo: 0, hi: 1000 }, &step, &stop, 150, &leaf).unwrap();
         assert_eq!(r.result, Iv { lo: 0, hi: 6 });
         assert_eq!(r.variable, Iv { lo: 0, hi: 1000 });
+        assert!(r.ends);
+        assert_eq!(r.at_stop, Iv { lo: 0, hi: 6 });
         // Too few rounds: what is left after 100 steps.
         let r = rounds("x", Iv { lo: 0, hi: 1000 }, &step, &stop, 100, &leaf).unwrap();
         assert_eq!(r.result, Iv { lo: 0, hi: 300 });
+        assert!(!r.ends);
     }
 }

@@ -382,6 +382,12 @@ pub enum Value {
         stop: Box<Value>,
         rounds: i64,
     },
+    /// The sum of `value` over the elements of `list`, each named `variable`.
+    Accumulate {
+        variable: String,
+        list: Id,
+        value: Box<Value>,
+    },
 }
 
 /// After a rewrite that stores a list as one value per position and a
@@ -413,6 +419,7 @@ impl Value {
             Value::Loop { condition, .. } => condition.as_deref().into_iter().collect(),
             Value::Apply { arguments, .. } => arguments.iter().collect(),
             Value::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
+            Value::Accumulate { value, .. } => vec![&**value],
             _ => Vec::new(),
         }
     }
@@ -431,6 +438,7 @@ impl Value {
             Value::Loop { condition, .. } => condition.as_deref_mut().into_iter().collect(),
             Value::Apply { arguments, .. } => arguments.iter_mut().collect(),
             Value::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
+            Value::Accumulate { value, .. } => vec![&mut **value],
             _ => Vec::new(),
         }
     }

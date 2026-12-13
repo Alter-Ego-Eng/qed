@@ -221,6 +221,12 @@ impl<'a> Core<'a> {
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
+            // A sum over a list of integers: a function with one loop.
+            Value::Accumulate {
+                variable: var,
+                list,
+                value,
+            } => self.accumulate(c, e, element, obj, (var, list, value))?,
             // A value computed in rounds: a function with a bounded loop.
             Value::Repeat {
                 var,
@@ -263,8 +269,99 @@ impl<'a> Core<'a> {
         (var, start, step, stop, rounds): (&String, &Value, &Value, &Value, i64),
     ) -> Result<(String, Ty, u8), CartridgeError> {
         let s = self.expr(c, e, element, start, obj)?;
+        let leaves = self.leaves(c, e, element, obj, &[step, stop], var)?;
+        self.scope.borrow_mut().push((var.clone(), Ty::Int));
+        let t = self.expr(c, e, element, step, obj);
+        let u = self.expr(c, e, element, stop, obj);
+        self.scope.borrow_mut().pop();
+        let (t, u) = (t?, u?);
+        let x = local(var);
+        let mut params: Vec<String> = leaves
+            .iter()
+            .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" }))
+            .collect();
+        params.push("start: i32".to_string());
+        let body = format!(
+            "\n/// A value computed in at most {rounds} rounds.\n{}    let mut {x} = start;\n    for _ in 0..{rounds} {{\n{}            break;\n        }}\n        let next = {};\n        {x} = next;\n    }}\n    {x}\n}}\n",
+            signature(0, "fn {NAME}", &params, " -> i32"),
+            branch(true, &u.0),
+            t.0
+        );
+        let name = self.helper("rounds", body);
+        let mut args: Vec<String> = leaves.into_iter().map(|(n, _)| n).collect();
+        args.push(s.0);
+        Ok((format!("{name}({})", args.join(", ")), Ty::Int, ATOM))
+    }
+
+    /// A function of the crate, once: `text` names it `{NAME}`; the name to
+    /// call is returned (`rounds_1`, `sum_2`).
+    fn helper(&self, kind: &str, text: String) -> String {
+        let mut helpers = self.helpers.borrow_mut();
+        if let Some((n, _)) = helpers
+            .iter()
+            .find(|(n, t)| *t == text.replace("{NAME}", n))
+        {
+            return n.clone();
+        }
+        let n = format!(
+            "{kind}_{}",
+            helpers.iter().filter(|(n, _)| n.starts_with(kind)).count() + 1
+        );
+        helpers.push((n.clone(), text.replace("{NAME}", &n)));
+        n
+    }
+
+    /// A sum over a list of integers: a function with one loop over the
+    /// list, called with the list and the integers and truths the value
+    /// reads.
+    fn accumulate(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        obj: &str,
+        (var, list, value): (&String, &String, &Value),
+    ) -> Result<(String, Ty, u8), CartridgeError> {
+        let v = self.list(c, element, list)?;
+        if !matches!(v.kind, Kind::IntKind { .. }) {
+            return Err(unsupported(element, "a sum over a list of integers"));
+        }
+        let leaves = self.leaves(c, e, element, obj, &[value], var)?;
+        self.scope.borrow_mut().push((var.clone(), Ty::Int));
+        let b = self.expr(c, e, element, value, obj);
+        self.scope.borrow_mut().pop();
+        let b = b?;
+        let x = local(var);
+        let mut params = vec![format!("values: &{}", value_type(self.model, v))];
+        params.extend(
+            leaves
+                .iter()
+                .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" })),
+        );
+        let body = format!(
+            "\n/// A sum over a list, which the gate proved fits.\n{}    let mut total = 0;\n    for &value in values.as_slice() {{\n        let {x} = i32::from(value);\n        total += {};\n    }}\n    total\n}}\n",
+            signature(0, "fn {NAME}", &params, " -> i32"),
+            b.0
+        );
+        let name = self.helper("sum", body);
+        let mut args = vec![format!("&{obj}.{}", ident(&snake(&v.attr.name)))];
+        args.extend(leaves.into_iter().map(|(n, _)| n));
+        Ok((format!("{name}({})", args.join(", ")), Ty::Int, ATOM))
+    }
+
+    /// The integers and truths values read, besides `var`, as named where
+    /// they are read: the arguments of a function the values move into.
+    fn leaves(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        obj: &str,
+        values: &[&Value],
+        var: &str,
+    ) -> Result<Vec<(String, Ty)>, CartridgeError> {
         let mut leaves: Vec<(String, Ty)> = Vec::new();
-        let mut pending: Vec<&Value> = vec![step, stop];
+        let mut pending: Vec<&Value> = values.to_vec();
         while let Some(v) = pending.pop() {
             let leaf = match v {
                 Value::Name { name } => name != var,
@@ -292,39 +389,6 @@ impl<'a> Core<'a> {
             }
         }
         leaves.sort_by(|a, b| a.0.cmp(&b.0));
-        self.scope.borrow_mut().push((var.clone(), Ty::Int));
-        let t = self.expr(c, e, element, step, obj);
-        let u = self.expr(c, e, element, stop, obj);
-        self.scope.borrow_mut().pop();
-        let (t, u) = (t?, u?);
-        let x = local(var);
-        let mut params: Vec<String> = leaves
-            .iter()
-            .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" }))
-            .collect();
-        params.push("start: i32".to_string());
-        let body = format!(
-            "\n/// A value computed in at most {rounds} rounds.\n{}    let mut {x} = start;\n    for _ in 0..{rounds} {{\n{}            break;\n        }}\n        let next = {};\n        {x} = next;\n    }}\n    {x}\n}}\n",
-            signature(0, "fn {NAME}", &params, " -> i32"),
-            branch(true, &u.0),
-            t.0
-        );
-        let name = {
-            let mut helpers = self.helpers.borrow_mut();
-            match helpers
-                .iter()
-                .find(|(n, text)| *text == body.replace("{NAME}", n))
-            {
-                Some((n, _)) => n.clone(),
-                None => {
-                    let n = format!("rounds_{}", helpers.len() + 1);
-                    helpers.push((n.clone(), body.replace("{NAME}", &n)));
-                    n
-                }
-            }
-        };
-        let mut args: Vec<String> = leaves.into_iter().map(|(n, _)| n).collect();
-        args.push(s.0);
-        Ok((format!("{name}({})", args.join(", ")), Ty::Int, ATOM))
+        Ok(leaves)
     }
 }
