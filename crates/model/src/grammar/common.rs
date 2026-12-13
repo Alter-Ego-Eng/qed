@@ -156,6 +156,8 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             seq(vec![
                 lit("Operation"),
                 r("name"),
+                // An operation of a class (step 35d).
+                opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
                 opt(seq(vec![
                     lit("with"),
                     r("bridge_parameter"),

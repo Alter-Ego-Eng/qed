@@ -53,14 +53,20 @@ partial def found : Json → List (String × Nat)
 /-- An operation that can be called in a value: a body, never refusing. -/
 def callable (o : Operation) : Bool := !o.cases.isEmpty && !o.refuses
 
-/-- `L.Call` for one call, at an element; `before`: the operations it may call. -/
-def callOk (element : Id) (before : List Operation) (c : String × Nat) : Option Diagnostic :=
+/-- `L.Call` for one call, at an element of the class `cls` (none: a library
+operation's body or a finder); `before`: the operations it may call. An
+operation of a class is called by that class's elements only (step 35d). -/
+def callOk (element : Id) (cls : Option Id) (before : List Operation) (c : String × Nat) :
+    Option Diagnostic :=
   match before.find? (·.id == c.1) with
   | none => some (err element ModelRule.LCall
       s!"the call of {words (lastSegment c.1)} names no operation written before it"
       "call only operations written earlier in the model; none may call itself")
   | some o =>
-    if !callable o then some (err element ModelRule.LCall
+    if o.context.isSome && o.context != cls then some (err element ModelRule.LCall
+      s!"{words o.name} is an operation of {(o.context.map lastSegment).getD ""}: it reads the attributes of its objects"
+      "call it from the rules, transitions, derived values and operations of its class")
+    else if !callable o then some (err element ModelRule.LCall
       s!"{words o.name} {if o.cases.isEmpty then "is a bridge to a library" else "may refuse"}: it is not a value"
       "set an attribute to its result in a transition instead")
     else if o.params.size != c.2 then some (err element ModelRule.LCall
@@ -76,11 +82,11 @@ def shape (m : Model) : List Diagnostic :=
     | [] => []
     | o :: rest =>
       let callee := if o.measure.isSome then seen ++ [o] else seen
-      (o.cases.toList.flatMap fun c => found (toJson c)).filterMap (callOk o.id callee)
+      (o.cases.toList.flatMap fun c => found (toJson c)).filterMap (callOk o.id o.context callee)
         ++ bodies (seen ++ [o]) rest
   bodies [] ops
-  ++ m.classes.toList.flatMap (fun c => (found (toJson c)).filterMap (callOk c.id ops))
-  ++ m.queries.toList.flatMap (fun q => (found (toJson q)).filterMap (callOk q.id ops))
+  ++ m.classes.toList.flatMap (fun c => (found (toJson c)).filterMap (callOk c.id (some c.id) ops))
+  ++ m.queries.toList.flatMap (fun q => (found (toJson q)).filterMap (callOk q.id q.context ops))
 
 /-! ## Calls with the bounds of the states they are evaluated in -/
 

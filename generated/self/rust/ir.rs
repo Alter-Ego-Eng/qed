@@ -276,6 +276,11 @@ pub struct Operation {
     /// operation itself (`decreasing the n`): an integer with a range, so
     /// the calls end. None for an operation that does not call itself.
     pub measure: Option<String>,
+    /// The class whose objects the operation is of (`Operation share for
+    /// a Pool …`): its body reads their attributes, and only that class's
+    /// rules, transitions, derived values and operations call it. None
+    /// for a library operation, which sees its parameters only.
+    pub context: Option<Id>,
 }
 
 /// One case of an operation's body (`- 0 if the value is less than 0`,

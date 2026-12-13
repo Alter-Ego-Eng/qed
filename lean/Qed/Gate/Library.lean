@@ -11,7 +11,8 @@ It is called like a bridge, and the bridge rules (B.*) apply to its calls;
 these rules prove that the body meets the contract, so calls need no check
 at run time.
 
-- L.Body: a body sees only the operation's parameters, each a single value;
+- L.Body: a body sees the operation's parameters, each a single value, and
+  the attributes of its class for an operation of a class (step 35d);
   every condition is a boolean; every result has the result's type; a case
   refuses only if the operation may refuse.
 - L.Cover: the last case is `otherwise`, and only the last: some case
@@ -155,7 +156,7 @@ def conditionOk (s : CaseSite) : Option Diagnostic :=
         "write a condition, such as \"the value is less than 0\"")
     | none => some (err s.op.id ModelRule.LBody
         s!"a condition of {opWhat s.op} is ill-typed: {why s.ctx g}"
-        "a body sees only the operation's parameters")
+        "a body sees the operation's parameters, and the attributes of its class if it has one")
 
 def resultTypeOk (s : CaseSite) : Option Diagnostic :=
   match s.case.result with
@@ -169,7 +170,7 @@ def resultTypeOk (s : CaseSite) : Option Diagnostic :=
         s!"give a value of type {typeName s.op.result.type}")
     | none => some (err s.op.id ModelRule.LBody
         s!"a case of {opWhat s.op} is ill-typed: {why s.ctx e}"
-        "a body sees only the operation's parameters")
+        "a body sees the operation's parameters, and the attributes of its class if it has one")
 
 def refusalOk (s : CaseSite) : Option Diagnostic :=
   if s.case.result = none → s.op.refuses = true then none

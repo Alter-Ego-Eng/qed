@@ -256,3 +256,50 @@ fn sums_are_over_lists_of_the_object() {
         format!("{base}(the sum, for each total of the sizes, of the total) is at most 9.\n");
     assert!(err(&taken).contains("already names"), "{}", err(&taken));
 }
+
+#[test]
+fn operations_of_a_class_read_its_attributes_and_print_back() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/pool.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let share = model.operations.iter().find(|o| o.id == "share").unwrap();
+    assert_eq!(share.context.as_deref(), Some("Pool"));
+    let Some(Expr::Binary { lhs, .. }) = &share.cases[1].result else {
+        panic!("the slots minus the extra")
+    };
+    assert!(matches!(lhs.as_ref(), Expr::AttrRef { attr } if attr == "Pool.slots"));
+    assert_eq!(tuml::print(&model).unwrap(), text);
+}
+
+#[test]
+fn operations_of_a_class_are_called_by_that_class_only() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let base = "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 9, initially 0\n\nA Pipe has:\n  - flow: integer from 0 to 9, initially 0\n\nOperation room for a Tank gives integer from 0 to 9:\n  - 9 minus the level if the level is at most 9\n  - 0 otherwise\n\n";
+    let library = format!(
+        "{base}Operation twice gives integer from 0 to 9:\n  - the result of room otherwise\n"
+    );
+    assert!(
+        err(&library).contains("is an operation of a Tank"),
+        "{}",
+        err(&library)
+    );
+    let other =
+        format!("{base}Rule \"slow\" for a Pipe:\n  the flow is at most the result of room.\n");
+    assert!(
+        err(&other).contains("is an operation of a Tank"),
+        "{}",
+        err(&other)
+    );
+    let own =
+        format!("{base}Rule \"some room\" for a Tank:\n  the result of room is at least 0.\n");
+    assert!(tuml::parse(&own).is_ok(), "{:?}", tuml::parse(&own).err());
+    let recursive = "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 9, initially 0\n\nOperation down for a Tank with n (integer from 0 to 9) gives integer from 0 to 9, decreasing the n:\n  - 0 if the n is equal to 0\n  - the result of down with (the n minus 1) otherwise\n";
+    assert!(
+        err(recursive).contains("does not call itself yet"),
+        "{}",
+        err(recursive)
+    );
+}

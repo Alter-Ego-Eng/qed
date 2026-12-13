@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// The longest conditional value written in place; longer ones are
+/// functions of their own.
+const CHOICE_WIDTH: usize = 60;
+
 impl<'a> Core<'a> {
     /// An expression in `i32` arithmetic: its text, type and precedence.
     pub(super) fn expr(
@@ -75,6 +79,21 @@ impl<'a> Core<'a> {
                     Operator::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
                     _ => return Err(unsupported(element, format!("{op:?} on one value"))),
                 }
+            }
+            // `x + 0`, `x - 0`, `x * 1`, left by expanding a call: `x`.
+            Value::Binary {
+                operator: Operator::Add | Operator::Sub,
+                left: lhs,
+                right: rhs,
+            } if matches!(rhs.as_ref(), Value::Constant { value: 0 }) => {
+                return self.expr(c, e, element, lhs, obj);
+            }
+            Value::Binary {
+                operator: Operator::Mul,
+                left: lhs,
+                right: rhs,
+            } if matches!(rhs.as_ref(), Value::Constant { value: 1 }) => {
+                return self.expr(c, e, element, lhs, obj);
             }
             Value::Binary {
                 operator: op,
@@ -202,6 +221,8 @@ impl<'a> Core<'a> {
                 chosen,
                 other,
             } => {
+                // Helpers made for the parts, dropped if the whole is one.
+                let mark = self.helpers.borrow().len();
                 let k = self.expr(c, e, element, condition, obj)?;
                 let a = self.expr(c, e, element, chosen, obj)?;
                 let b = self.expr(c, e, element, other, obj)?;
@@ -210,14 +231,20 @@ impl<'a> Core<'a> {
                 }
                 // An `if` expression binds loosest: in parentheses as an operand.
                 idiom(element, Idiom::Selections)?;
-                (
-                    format!(
-                        "core::hint::select_unpredictable({}, {}, {})",
-                        k.0, a.0, b.0
-                    ),
-                    a.1,
-                    ATOM,
-                )
+                let text = format!(
+                    "core::hint::select_unpredictable({}, {}, {})",
+                    k.0, a.0, b.0
+                );
+                // A long choice (expanded calls nest them) is a function of
+                // its own, whose layout rustfmt keeps.
+                if text.len() > CHOICE_WIDTH && a.1 == Ty::Int {
+                    let made = self.helpers.borrow_mut().split_off(mark);
+                    if let Some(call) = self.choice(c, e, element, x, obj)? {
+                        return Ok((call, Ty::Int, ATOM));
+                    }
+                    self.helpers.borrow_mut().extend(made);
+                }
+                (text, a.1, ATOM)
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
@@ -309,6 +336,68 @@ impl<'a> Core<'a> {
         );
         helpers.push((n.clone(), text.replace("{NAME}", &n)));
         n
+    }
+
+    /// An integer chosen by conditions, as a function with an `if` chain
+    /// called with the integers and truths it reads; none when it reads
+    /// anything else (lists, other objects).
+    fn choice(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        x: &Value,
+        obj: &str,
+    ) -> Result<Option<String>, CartridgeError> {
+        fn plain(v: &Value) -> bool {
+            matches!(
+                v,
+                Value::Name { .. }
+                    | Value::Field { .. }
+                    | Value::Constant { .. }
+                    | Value::Truth { .. }
+                    | Value::Unary { .. }
+                    | Value::Binary { .. }
+                    | Value::Choice { .. }
+            ) && v.children().into_iter().all(plain)
+        }
+        if !plain(x) {
+            return Ok(None);
+        }
+        let Ok(leaves) = self.leaves(c, e, element, obj, &[x], "") else {
+            return Ok(None);
+        };
+        let mut body = String::new();
+        let mut v = x;
+        let mut first = true;
+        while let Value::Choice {
+            condition,
+            chosen,
+            other,
+        } = v
+        {
+            let k = self.expr(c, e, element, condition, obj)?.0;
+            let a = self.expr(c, e, element, chosen, obj)?.0;
+            body.push_str(&format!(
+                "{}if {k} {{\n        {a}\n",
+                if first { "    " } else { "    } else " }
+            ));
+            first = false;
+            v = other;
+        }
+        let b = self.expr(c, e, element, v, obj)?.0;
+        body.push_str(&format!("    }} else {{\n        {b}\n    }}\n"));
+        let params: Vec<String> = leaves
+            .iter()
+            .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" }))
+            .collect();
+        let text = format!(
+            "\n/// A value chosen by conditions.\n{}{body}}}\n",
+            signature(0, "fn {NAME}", &params, " -> i32"),
+        );
+        let name = self.helper("choice", text);
+        let args: Vec<String> = leaves.into_iter().map(|(n, _)| n).collect();
+        Ok(Some(format!("{name}({})", args.join(", "))))
     }
 
     /// A sum over a list of integers: a function with one loop over the

@@ -255,6 +255,7 @@
   "operations": [
     {
       "cases": [],
+      "context": null,
       "description": null,
       "id": "scale",
       "measure": null,
@@ -301,6 +302,7 @@
     },
     {
       "cases": [],
+      "context": null,
       "description": null,
       "id": "pick",
       "measure": null,

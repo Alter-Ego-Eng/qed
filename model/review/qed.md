@@ -139,6 +139,7 @@ classDiagram
   Operation *-- "*" Parameter : params
   Operation *-- "1" Parameter : result
   Operation *-- "*" Case : cases
+  Operation --> "0..1" Class : context
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
   Query --> "0..1" Class : context
@@ -471,6 +472,13 @@ Attributes:
   The parameter that decreases at every call the body makes of the
   operation itself (`decreasing the n`): an integer with a range, so
   the calls end. None for an operation that does not call itself.
+
+- **context**: optional reference to Class
+
+  The class whose objects the operation is of (`Operation share for
+  a Pool …`): its body reads their attributes, and only that class's
+  rules, transitions, derived values and operations call it. None
+  for a library operation, which sees its parameters only.
 
 ## Case
 

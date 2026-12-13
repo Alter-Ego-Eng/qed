@@ -136,9 +136,16 @@ def main (args : List String) : IO UInt32 := do
     match decodeView (← IO.FS.readFile view), decodeModel (← IO.FS.readFile model),
         decodeProcedures (← IO.FS.readFile procedures) with
     | .ok v, .ok m, .ok p =>
-      -- `Qed.Procedures.sound`: no diagnostics means the procedures are
-      -- exactly those the model gives.
-      emit (Qed.Procedures.check v m p)
+      -- Calls of operations are expanded first, as for the gate: the view
+      -- and its procedures are made from the expanded model.
+      match fromJson? (Qed.Calls.expand m (toJson m)) with
+      | .error err =>
+        IO.eprintln s!"qed-check: cannot expand the calls of the model: {err}"
+        return 2
+      | .ok (expanded : Qed.IR.Model) =>
+        -- `Qed.Procedures.sound`: no diagnostics means the procedures are
+        -- exactly those the model gives.
+        emit (Qed.Procedures.check v expanded p)
     | .error err, _, _ | _, .error err, _ | _, _, .error err =>
       IO.eprintln s!"qed-check: cannot decode the procedures, their view or their model: {err}"
       return 2

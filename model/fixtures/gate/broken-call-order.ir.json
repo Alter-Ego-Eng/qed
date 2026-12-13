@@ -280,6 +280,7 @@
           }
         }
       ],
+      "context": null,
       "description": "How far a reading is from the nearer fault limit.",
       "id": "faultMargin",
       "measure": null,
@@ -356,6 +357,7 @@
           }
         }
       ],
+      "context": null,
       "description": "The fault margin of a reading that is not near zero.",
       "id": "safeMargin",
       "measure": null,

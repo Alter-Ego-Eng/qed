@@ -360,6 +360,11 @@ structure Operation where
     operation itself (`decreasing the n`): an integer with a range, so
     the calls end. None for an operation that does not call itself. -/
   measure : Option String
+  /-- The class whose objects the operation is of (`Operation share for
+    a Pool …`): its body reads their attributes, and only that class's
+    rules, transitions, derived values and operations call it. None
+    for a library operation, which sees its parameters only. -/
+  context : Option Id
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Operation where
@@ -371,7 +376,8 @@ instance : ToJson Operation where
     ("refuses", toJson x.refuses),
     ("description", (Json.ofOption toJson) x.description),
     ("cases", (Json.ofArray toJson) x.cases),
-    ("measure", (Json.ofOption toJson) x.measure)]
+    ("measure", (Json.ofOption toJson) x.measure),
+    ("context", (Json.ofOption toJson) x.context)]
 
 instance : FromJson Operation where
   fromJson? j := do
@@ -383,7 +389,8 @@ instance : FromJson Operation where
       refuses := (← j.getWith fromJson? "refuses"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       cases := (← j.getWith (Json.toArray fromJson?) "cases"),
-      measure := (← j.getWith (Json.toOption fromJson?) "measure") }
+      measure := (← j.getWith (Json.toOption fromJson?) "measure"),
+      context := (← j.getWith (Json.toOption fromJson?) "context") }
 
 /-- An element known only at the structure level: it exists in code, by
   its kind and its symbol, and can later be made precise (a contract, a

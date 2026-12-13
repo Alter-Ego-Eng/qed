@@ -45,7 +45,8 @@ wp() {
 
 status=0
 for model in model/domain/pump.tuml model/domain/sampler.tuml model/domain/probe.tuml \
-             model/fixtures/rounds.tuml model/fixtures/basket.tuml; do
+             model/fixtures/rounds.tuml model/fixtures/basket.tuml \
+             model/fixtures/pool.tuml; do
   name=$(basename "$model" .tuml)
   "$qed" gen embedded --model "$model" --out "$work/$name" >/dev/null
   if wp "$name/c-embedded" "$name.c"; then

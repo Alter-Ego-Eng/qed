@@ -1,0 +1,1 @@
+- no_std Rust writes a long conditional value as a function with an `if` chain, so the crate stays rustfmt-clean when calls expand into nested choices; services and no_std write `x - 0`, `x + 0` and `x * 1` as `x`.

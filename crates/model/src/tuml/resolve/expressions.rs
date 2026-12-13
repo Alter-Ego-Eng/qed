@@ -400,6 +400,20 @@ impl Resolver {
                         ),
                     ));
                 }
+                // An operation of a class is called by that class's elements.
+                if let Some(c) = &op.context
+                    && scope.class.map(|i| &scope.model.classes[i].id) != Some(c)
+                {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"{}\" is an operation of {} {c}: only the rules, transitions, derived values and operations of {} {c} call it",
+                            name.words.join(" "),
+                            crate::tuml::print::article(c, false),
+                            crate::tuml::print::article(c, false),
+                        ),
+                    ));
+                }
                 if args.len() != op.params.len() {
                     return Err(Error::at(
                         name.pos,

@@ -257,11 +257,22 @@ impl<'t> Parser<'t> {
             self.bump();
             return self.defined_in_code(CodeDeclKind::Operation, s, true, pos);
         }
-        let name = self.name("an operation name")?;
+        let mut name = self.name("an operation name")?;
         if self.is_word("is") {
             let text = name.words.join(" ");
             return self.defined_in_code(CodeDeclKind::Operation, text, false, name.pos);
         }
+        // `for` ends the name when a class follows: `… for a Pool`.
+        let context = if name.words.len() > 1
+            && name.words.last().is_some_and(|w| w == "for")
+            && (self.is_word("a") || self.is_word("an"))
+        {
+            name.words.pop();
+            self.lower_article()?;
+            Some(self.upper("a class name")?)
+        } else {
+            None
+        };
         let mut params = Vec::new();
         if self.eat_word("with") {
             loop {
@@ -326,6 +337,7 @@ impl<'t> Parser<'t> {
             result,
             refuses,
             measure,
+            context,
             description,
             cases,
         })

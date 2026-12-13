@@ -1,0 +1,426 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Pool.slots",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "slots",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Pool.tenants",
+          "initial": {
+            "IntLit": {
+              "value": 1
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "tenants",
+          "range": {
+            "max": 10,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Pool.reserved",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "reserved",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A pool of slots shared by a number of tenants.",
+      "id": "Pool",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Pool.reserved"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Pool.slots"
+                }
+              }
+            }
+          },
+          "id": "Pool.reservationsFit",
+          "name": "reservationsFit"
+        }
+      ],
+      "name": "Pool",
+      "statemachine": {
+        "description": null,
+        "id": "Pool.Use",
+        "initial": "Pool.Use.Open",
+        "name": "Use",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Pool.Use.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Pool.slots",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Pool.slots"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "ParamRef": {
+                        "name": "amount"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "grow",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "amount",
+                  "range": {
+                    "max": 100,
+                    "min": 1
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Pool.slots"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 900
+                  }
+                }
+              }
+            },
+            "id": "Pool.Use[Open->Open on grow]",
+            "source": "Pool.Use.Open",
+            "target": "Pool.Use.Open",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Pool.reserved",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Pool.reserved"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "Invoke": {
+                        "args": [
+                          {
+                            "IntLit": {
+                              "value": 0
+                            }
+                          }
+                        ],
+                        "operation": "share"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "reserve",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Pool.reserved"
+                      }
+                    },
+                    "op": "Le",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 900
+                      }
+                    }
+                  }
+                },
+                "op": "And",
+                "rhs": {
+                  "Binary": {
+                    "lhs": {
+                      "Invoke": {
+                        "args": [],
+                        "operation": "spare"
+                      }
+                    },
+                    "op": "Ge",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 18
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "id": "Pool.Use[Open->Open on reserve]",
+            "source": "Pool.Use.Open",
+            "target": "Pool.Use.Open",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Operations of a class (step 35d): their bodies read the attributes of the\nobject, and the class's rules and transitions call them.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Pool",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Pool.slots"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 19
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 10
+            }
+          }
+        },
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Pool.slots"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 9
+                }
+              }
+            }
+          },
+          "result": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Pool.slots"
+                }
+              },
+              "op": "Sub",
+              "rhs": {
+                "ParamRef": {
+                  "name": "extra"
+                }
+              }
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        }
+      ],
+      "context": "Pool",
+      "description": "The slots a reservation takes: 10, or what is left once the extra are\nkept aside in a small pool.",
+      "id": "share",
+      "measure": null,
+      "name": "share",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "extra",
+          "range": {
+            "max": 9,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 18,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": null,
+          "result": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Pool.slots"
+                }
+              },
+              "op": "Sub",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Pool.reserved"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "context": "Pool",
+      "description": "The slots not reserved.",
+      "id": "spare",
+      "measure": null,
+      "name": "spare",
+      "params": [],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 1000,
+          "min": -1000
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

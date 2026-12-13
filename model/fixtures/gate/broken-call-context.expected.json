@@ -1,0 +1,9 @@
+[
+  {
+    "element": "free",
+    "hint": "call it from the rules, transitions, derived values and operations of its class",
+    "message": "spare is an operation of Pool: it reads the attributes of its objects",
+    "rule": "L.Call",
+    "severity": "Error"
+  }
+]

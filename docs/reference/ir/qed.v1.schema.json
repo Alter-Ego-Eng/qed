@@ -486,6 +486,13 @@
           },
           "type": "array"
         },
+        "context": {
+          "description": "The class whose objects the operation is of (`Operation share for\na Pool …`): its body reads their attributes, and only that class's\nrules, transitions, derived values and operations call it. None\nfor a library operation, which sees its parameters only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "description": {
           "type": [
             "string",

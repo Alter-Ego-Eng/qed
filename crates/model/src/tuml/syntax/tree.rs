@@ -105,6 +105,8 @@ pub enum Decl {
         /// `decreasing the n`: the parameter that decreases at every call
         /// the body makes of the operation itself (step 35b).
         measure: Option<Name>,
+        /// `for a CLASS`: an operation of the class's objects (step 35d).
+        context: Option<Ident>,
         description: Option<String>,
         cases: Vec<CaseDecl>,
     },

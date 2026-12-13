@@ -1,0 +1,28 @@
+Model Pool, version 1.
+> Operations of a class (step 35d): their bodies read the attributes of the
+> object, and the class's rules and transitions call them.
+
+A Pool has:
+> A pool of slots shared by a number of tenants.
+  - slots: integer from 0 to 1000, initially 0
+  - tenants: integer from 1 to 10, initially 1
+  - reserved: integer from 0 to 1000, initially 0
+
+Operation share for a Pool with extra (integer from 0 to 9) gives integer from 0 to 18:
+> The slots a reservation takes: 10, or what is left once the extra are
+> kept aside in a small pool.
+  - 10 if the slots is at least 19
+  - the slots minus the extra if the slots is at least 9
+  - 0 otherwise
+
+Operation spare for a Pool gives integer from negative 1000 to 1000:
+> The slots not reserved.
+  - the slots minus the reserved otherwise
+
+Rule "reservations fit" for a Pool:
+  the reserved is at most the slots.
+
+State machine Use for a Pool:
+  - states: Open (initial)
+  - on grow with amount (integer from 1 to 100), Open becomes Open if the slots is at most 900, then set the slots to the slots plus the amount
+  - on reserve, Open becomes Open if the reserved is at most 900 and the result of spare is at least 18, then set the reserved to the reserved plus the result of share with (0)

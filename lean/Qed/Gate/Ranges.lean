@@ -73,7 +73,10 @@ theorem refineOpt_sound {B : Bounds} {ρ : Env} {g : Option Expr} (hB : Fits B �
 
 /-- What the body of an operation sees: its parameters, and no attributes. -/
 def opCtx (m : Model) (o : Operation) : Ctx :=
-  { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList }
+  -- An operation of a class (step 35d) reads the attributes of its objects.
+  match o.context.bind fun c => m.classes.toList.find? (·.id == c) with
+  | some k => classCtx m k o.params.toList
+  | none => { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList }
 
 /-- Each case of a body, with the bounds before its own condition: the
 conditions of the cases before it were false. -/

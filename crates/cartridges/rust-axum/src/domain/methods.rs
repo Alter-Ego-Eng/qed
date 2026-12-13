@@ -364,6 +364,25 @@ pub(super) fn gen_event(
             let (_, target_ty) = prim_type(view.model, &attr.r#type)
                 .ok_or_else(|| unsupported(&t.id, "only values can be assigned"))?;
             let (mut value, ty) = rust::expr(&t.id, &a.value, &scope)?;
+            // `x = x + y` is `x += y`, as clippy asks (`assign_op_pattern`).
+            if let Expr::Binary { op, lhs, rhs } = &a.value
+                && matches!(lhs.as_ref(), Expr::AttrRef { attr } if *attr == a.target)
+                && let Some(sym) = match op {
+                    qed_model::ir::BinaryOp::Add => Some("+="),
+                    qed_model::ir::BinaryOp::Sub => Some("-="),
+                    qed_model::ir::BinaryOp::Mul => Some("*="),
+                    _ => None,
+                }
+                && !f.column.nullable
+                && target_ty == ty
+                && matches!(ty, Ty::Int | Ty::Decimal)
+            {
+                let (r, rt) = rust::expr(&t.id, rhs, &scope)?;
+                if rt == ty {
+                    assigns.push((format!("self.{} {sym} ", f.ident), r, ";"));
+                    continue;
+                }
+            }
             if target_ty == Ty::Decimal && ty == Ty::Int {
                 value = format!("Decimal::from({value})");
             }

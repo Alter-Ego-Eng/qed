@@ -119,7 +119,10 @@ call          = "the" "result" "of" name [ "with" "(" value { "," value } ")" ] 
      Operation triangle with n (integer from 0 to 100) gives integer from 0 to 5050, decreasing the n:
        - 0 if the n is equal to 0
        - the n plus the result of triangle with (the n minus 1) otherwise *)
-bridge        = "Operation" name [ "with" bridgeparam { "and" bridgeparam } ]
+bridge        = "Operation" name [ "for" article UPPER ]
+                                                (* an operation of a class (step 35d):
+                                                   its body reads the class's attributes *)
+                [ "with" bridgeparam { "and" bridgeparam } ]
                 "gives" bridgetype [ "or" "refuses" ]
                 ( "." [ description ]
                 | [ "," "decreasing" "the" name ] ":" [ description ] case { case } ) ;

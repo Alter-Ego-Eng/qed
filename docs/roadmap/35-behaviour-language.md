@@ -54,4 +54,10 @@ Plan, each part keeping what the gate proves today for bounded models:
 - 2026-12-13, third part of 35c: sums over a list (`(the sum, for each V
   of the LIST, of VALUE)`), bounded by the number of elements times the
   value's interval (proved sound); services, C (contract proved by WP) and
-  no_std Rust generate them. Next: the rest of 35d.
+  no_std Rust generate them.
+- 2026-12-13, second part of 35d: operations of a class (`Operation spare
+  for a Pool …`), whose bodies read the object's attributes, called only
+  by that class's elements (parser and `L.Call`); expanded like library
+  calls, so C (proved by WP), no_std Rust and services take them. Next:
+  queries that recurse over associations, and operations of a class that
+  call themselves.

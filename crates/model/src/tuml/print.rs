@@ -44,7 +44,7 @@ fn err<T>(element: &str, message: impl Into<String>) -> Result<T> {
 /// "a" or "an", decided from spelling only (deterministic): "an" before a vowel,
 /// except before a "you" or "w" sound spelled U+consonant+vowel (Unary, Unit,
 /// User), "Eu" (Euro) or "One".
-fn article(name: &str, capital: bool) -> &'static str {
+pub(crate) fn article(name: &str, capital: bool) -> &'static str {
     let l: Vec<char> = name.chars().map(|c| c.to_ascii_lowercase()).collect();
     let vowel = |c: Option<&char>| matches!(c, Some('a' | 'e' | 'i' | 'o' | 'u'));
     let an = match l.first() {
@@ -196,24 +196,18 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         }
         blocks.push(s);
     }
-    for o in &model.operations {
-        // People and LLMs read a library operation by its contract: its
-        // body, proved to meet it, only at the full level.
-        let mut s = if detail == Detail::Full && !o.cases.is_empty() {
-            format!("{}\n", operation_head(o, ":"))
-        } else {
-            format!("{}\n", operation_line(o))
-        };
-        desc(&mut s, &o.description, "", detail);
-        if detail == Detail::Full {
-            for c in &o.cases {
-                s.push_str(&format!("  - {}\n", case_text(&o.id, c)?));
-            }
-        }
-        blocks.push(s);
+    // Library operations before the classes; an operation of a class right
+    // after its class (step 35d).
+    for o in model.operations.iter().filter(|o| o.context.is_none()) {
+        blocks.push(operation_block(o, detail)?);
     }
     for c in &model.classes {
         blocks.push(class(c, detail)?);
+        for o in &model.operations {
+            if o.context.as_ref() == Some(&c.id) {
+                blocks.push(operation_block(o, detail)?);
+            }
+        }
         for d in &c.derived {
             let mut s = format!("{}\n", derived_line(c, d)?);
             desc(&mut s, &d.description, "", detail);
@@ -255,6 +249,23 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
         blocks.push(s);
     }
     Ok(blocks.join("\n"))
+}
+
+/// An operation: people and LLMs read it by its contract; its body, proved
+/// to meet it, only at the full level.
+fn operation_block(o: &Operation, detail: Detail) -> Result<String> {
+    let mut s = if detail == Detail::Full && !o.cases.is_empty() {
+        format!("{}\n", operation_head(o, ":"))
+    } else {
+        format!("{}\n", operation_line(o))
+    };
+    desc(&mut s, &o.description, "", detail);
+    if detail == Detail::Full {
+        for c in &o.cases {
+            s.push_str(&format!("  - {}\n", case_text(&o.id, c)?));
+        }
+    }
+    Ok(s)
 }
 
 /// `Requirement "NAME" [for a CLASS][, refining "P" and "Q"]` then `:` when
@@ -575,6 +586,9 @@ fn case_text(element: &str, c: &Case) -> Result<String> {
 
 fn operation_head(o: &Operation, end: &str) -> String {
     let mut s = format!("Operation {}", words(&o.name));
+    if let Some(c) = &o.context {
+        s.push_str(&format!(" for {} {c}", article(c, false)));
+    }
     if !o.params.is_empty() {
         let ps: Vec<String> = o
             .params

@@ -238,6 +238,7 @@
           }
         }
       ],
+      "context": null,
       "description": "What is left of n after taking away 7 as many times as possible.",
       "id": "remainder",
       "measure": "n",
@@ -302,6 +303,7 @@
           }
         }
       ],
+      "context": null,
       "description": "The day of the week, Monday first, of a day counted from a Monday.",
       "id": "weekday",
       "measure": null,

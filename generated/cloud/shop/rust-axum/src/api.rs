@@ -8,7 +8,6 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router, middleware};
-use deadpool_postgres::Pool;
 use uuid::Uuid;
 
 use crate::auth::{self, Auth};
@@ -22,12 +21,12 @@ use crate::{store, telemetry};
 /// What every handler shares.
 #[derive(Clone)]
 pub struct App {
-    pub pool: Pool,
+    pub pool: deadpool_postgres::Pool,
     pub auth: Arc<Auth>,
 }
 
 impl App {
-    pub fn new(pool: Pool, auth: Auth) -> App {
+    pub fn new(pool: deadpool_postgres::Pool, auth: Auth) -> App {
         App {
             pool,
             auth: Arc::new(auth),

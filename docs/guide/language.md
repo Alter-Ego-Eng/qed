@@ -1063,8 +1063,8 @@ Rule "the margin is safe" for a Probe:
 ```
 
 An operation calls only those written before it, so calls always end; one
-calling itself is refused until recursion with a decreasing measure comes
-(step 35). The gate checks every call first (`L.Call`): each value passed
+that calls itself states what decreases (see [Operations that call
+themselves](#operations-that-call-themselves)). The gate checks every call first (`L.Call`): each value passed
 must lie within its parameter's range and length (`L.CallPre`), in every
 state where the call is evaluated. Inside a conditional value the condition
 counts: `(the result of half with (the level) if the level is at most 100,
@@ -1083,6 +1083,49 @@ In a transition, a call as the whole new value is written in parentheses,
 `set the weekday to (the result of weekday with (the day))`: without them,
 `set the X to the result of …` is the call of a bridge, whose result the
 event takes as it comes.
+
+### Operations of a class
+
+An operation can belong to a class. Its body then reads the attributes of
+the class's objects, as a rule does:
+
+```tuml
+Model Pool, version 1.
+
+A Pool has:
+> A pool of slots, some of them reserved.
+  - slots: integer from 0 to 1000, initially 0
+  - reserved: integer from 0 to 1000, initially 0
+
+Operation spare for a Pool gives integer from negative 1000 to 1000:
+> The slots not reserved.
+  - the slots minus the reserved otherwise
+
+Rule "reservations fit" for a Pool:
+  the result of spare is at least 0.
+
+State machine Use for a Pool:
+  - states: Open (initial)
+  - on grow with amount (integer from 1 to 100), Open becomes Open if the slots is at most 900, then set the slots to the slots plus the amount
+  - on reserve, Open becomes Open if the result of spare is at least 10 and the reserved is at most 990, then set the reserved to the reserved plus 10
+```
+
+`for a Pool` follows the operation's name. Only the class's own rules,
+transitions, derived values and operations call it, with the same `the
+result of …` as a library operation; the object is the one they are about.
+Elsewhere the parser refuses the call, and the gate refuses it too
+(`L.Call`) in a model that was not parsed from text. In a transition, the
+attributes the body reads are as they were before the event, as everywhere
+in an effect.
+
+The gate checks the body like a library operation's (`L.Body`, `L.Cover`,
+`L.Meets`), with the attributes within their ranges. It follows intervals,
+so it does not relate two attributes: `the slots minus the reserved` may be
+anything from negative 1000 to 1000 even where a rule says the reserved is
+at most the slots, and the contract above says so. Calls are expanded as
+library calls are, so every target that takes the expanded values takes
+operations of a class. An operation of a class does not call itself yet.
+The printer writes each operation of a class right after its class.
 
 ### Operations that call themselves
 

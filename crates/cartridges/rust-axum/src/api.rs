@@ -8,6 +8,17 @@ use qed_model::psm::{HttpMethod, Operation, OperationKind};
 use crate::domain::{ClassView, View, header_for, unsupported};
 use crate::layout::{self, WIDTH};
 
+/// Types of the generated service that a class must not be named after.
+const SERVICE_NAMES: [&str; 7] = [
+    "ApiError",
+    "App",
+    "Auth",
+    "Json",
+    "Router",
+    "StatusCode",
+    "Uuid",
+];
+
 fn method(m: &HttpMethod) -> &'static str {
     match m {
         HttpMethod::Get => "get",
@@ -219,7 +230,21 @@ pub fn api_rs(view: &View<'_>, metrics_or_logs: bool) -> Result<String, Cartridg
     methods.sort_unstable();
     methods.dedup();
     s.push_str(&format!("use axum::routing::{{{}}};\n", methods.join(", ")));
-    s.push_str("use axum::{Json, Router, middleware};\nuse deadpool_postgres::Pool;\n");
+    // Names the service takes for itself; deadpool's `Pool` is written in
+    // full, so a class may be called Pool.
+    for c in &view.classes {
+        if SERVICE_NAMES.contains(&c.name.as_str()) {
+            return Err(unsupported(
+                &c.name,
+                format!(
+                    "the class {} has the name of a type of the generated service ({}): rename the class",
+                    c.name,
+                    SERVICE_NAMES.join(", ")
+                ),
+            ));
+        }
+    }
+    s.push_str("use axum::{Json, Router, middleware};\n");
     if ops.iter().any(|o| o.kind != OperationKind::Health) {
         s.push_str("use uuid::Uuid;\n");
     }
@@ -257,12 +282,12 @@ pub fn api_rs(view: &View<'_>, metrics_or_logs: bool) -> Result<String, Cartridg
 /// What every handler shares.
 #[derive(Clone)]
 pub struct App {
-    pub pool: Pool,
+    pub pool: deadpool_postgres::Pool,
     pub auth: Arc<Auth>,
 }
 
 impl App {
-    pub fn new(pool: Pool, auth: Auth) -> App {
+    pub fn new(pool: deadpool_postgres::Pool, auth: Auth) -> App {
         App {
             pool,
             auth: Arc::new(auth),

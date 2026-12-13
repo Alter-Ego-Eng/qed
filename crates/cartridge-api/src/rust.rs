@@ -480,6 +480,22 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 prec: UNARY,
             }
         }
+        // `x + 0`, `x - 0`, `x * 1`: left by expanding a call with such an
+        // argument; written as `x` (clippy's `identity_op`).
+        Value::Binary {
+            operator: Operator::Add | Operator::Sub,
+            left: lhs,
+            right: rhs,
+        } if matches!(rhs.as_ref(), Value::Constant { value: 0 }) => {
+            translate(element, lhs, scope)?
+        }
+        Value::Binary {
+            operator: Operator::Mul,
+            left: lhs,
+            right: rhs,
+        } if matches!(rhs.as_ref(), Value::Constant { value: 1 }) => {
+            translate(element, lhs, scope)?
+        }
         Value::Binary {
             operator: op,
             left: lhs,
