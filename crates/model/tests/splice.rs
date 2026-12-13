@@ -84,3 +84,20 @@ fn rewordings_are_found_by_meaning() {
     assert!(tuml::reworded(&canonical, &changed).is_empty());
     assert!(tuml::reworded(MODEL, MODEL).is_empty());
 }
+
+#[test]
+fn fmt_keeps_accepted_phrases_and_canonical_fmt_does_not() {
+    let written = "Model T, version 1.\n\nA Pump has:\n  - level:   integer from 0 to 9, initially 0\n\nRule \"r\" for a Pump:\n  the level  does not exceed 5 and the level is at most 8 and\n  the level is different from 4.\n";
+    let formatted = tuml::format(written).unwrap();
+    assert_eq!(
+        formatted,
+        "Model T, version 1.\n\nA Pump has:\n  - level: integer from 0 to 9, initially 0\n\nRule \"r\" for a Pump:\n  the level does not exceed 5 and the level is at most 8 and the level is different from 4.\n"
+    );
+    assert_eq!(tuml::format(&formatted).unwrap(), formatted);
+    let m = tuml::parse(written).unwrap();
+    assert_eq!(tuml::parse(&formatted).unwrap(), m);
+    assert_eq!(
+        tuml::with_canonical_phrases(&formatted, false),
+        tuml::print(&m).unwrap()
+    );
+}

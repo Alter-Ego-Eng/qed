@@ -786,6 +786,10 @@ Rule "not full" for a Tank:
 tank.tuml:7:13: hint: "does not exceed" can be written "is at most", which is shorter
 ```
 
+`qed fmt` lays a model out canonically and keeps its accepted phrases;
+`qed fmt --canonical` writes the canonical phrases instead, and `qed fmt
+--check --canonical` in CI makes a project use them throughout.
+
 No text of the grammar contains an accepted phrase, so accepting it never
 changes the meaning of a sentence that already reads; `equals` and
 `exceeds` are reserved words, never parts of names.

@@ -26,8 +26,12 @@ use report::{Format, Sources};
 const USAGE: &str = "\
 usage:
   qed parse FILE.tuml       print the canonical IR JSON of a model
-  qed fmt FILE.tuml...      rewrite models in canonical form
-  qed fmt --check FILE...   fail if any model is not in canonical form
+  qed fmt [--canonical] FILE.tuml...
+                            rewrite models in canonical layout, keeping
+                            accepted phrases as written (--canonical: the
+                            canonical phrases too)
+  qed fmt --check [--canonical] FILE...
+                            fail if any model is not formatted so
   qed ir fmt FILE           rewrite an IR JSON file in canonical form
   qed ir check-fmt FILE...  fail if any IR JSON file is not canonical
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
@@ -175,8 +179,15 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         ["parse", file] => parse(file),
-        ["fmt", "--check", files @ ..] if !files.is_empty() => fmt(files, true),
-        ["fmt", files @ ..] if !files.is_empty() => fmt(files, false),
+        ["fmt", "--check", "--canonical", files @ ..]
+        | ["fmt", "--canonical", "--check", files @ ..]
+            if !files.is_empty() =>
+        {
+            fmt(files, true, true)
+        }
+        ["fmt", "--canonical", files @ ..] if !files.is_empty() => fmt(files, false, true),
+        ["fmt", "--check", files @ ..] if !files.is_empty() => fmt(files, true, false),
+        ["fmt", files @ ..] if !files.is_empty() => fmt(files, false, false),
         ["ir", "fmt", file] => ir_fmt(file),
         ["ir", "check-fmt", files @ ..] if !files.is_empty() => ir_check_fmt(files),
         ["ir", "compact", file] => ir_compact(file),
@@ -344,7 +355,9 @@ fn parse(file: &str) -> Result<()> {
     Ok(())
 }
 
-fn fmt(files: &[&str], check: bool) -> Result<()> {
+/// `qed fmt`: the canonical layout, keeping accepted phrases as written;
+/// `--canonical`: the canonical phrases too (step 29d).
+fn fmt(files: &[&str], check: bool, canonical: bool) -> Result<()> {
     let mut bad = Vec::new();
     for file in files {
         let text = std::fs::read_to_string(file)?;
@@ -355,8 +368,12 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
                 &tuml::transformation::parse(&text).map_err(|e| format!("{file}: {e}"))?,
             )
         } else {
-            let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
-            tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
+            if canonical {
+                let model = tuml::parse(&text).map_err(|e| format!("{file}: {e}"))?;
+                tuml::print(&model).map_err(|e| format!("{file}: {e}"))?
+            } else {
+                tuml::format(&text).map_err(|e| format!("{file}: {e}"))?
+            }
         };
         if printed != text {
             if check {
@@ -369,7 +386,12 @@ fn fmt(files: &[&str], check: bool) -> Result<()> {
     if bad.is_empty() {
         Ok(())
     } else {
-        Err(format!("not in canonical form: {}", bad.join(", ")).into())
+        let what = if canonical {
+            "not in canonical form"
+        } else {
+            "not formatted (run qed fmt)"
+        };
+        Err(format!("{what}: {}", bad.join(", ")).into())
     }
 }
 

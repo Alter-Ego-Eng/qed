@@ -39,14 +39,14 @@ jobs:
         working-directory: lean
         run: lake build
       - name: Rust tests that need the Lean gate (skipped above when it was not cached)
-        run: cargo test -p qed-cli --test translate --test lift_edits
+        run: cargo test -p qed-cli --test translate --test lift_edits --test variants
       - name: Rust and Lean agree on the IR
         run: cargo build -p qed-cli && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical
         run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json model/fixtures/*.psm.json model/fixtures/platform/*.psm.json model/fixtures/targets/*.target.json
       - name: Models are in canonical form and parse to the fixtures
         run: |
-          target/debug/qed fmt --check model/domain/*.tuml model/self/*.tuml model/targets/*.tuml model/fixtures/*.tuml model/fixtures/transform/*.tuml model/transformations/*.tuml
+          target/debug/qed fmt --check --canonical model/domain/*.tuml model/self/*.tuml model/targets/*.tuml model/fixtures/*.tuml model/fixtures/transform/*.tuml model/transformations/*.tuml
           for f in model/transformations/*.tuml; do target/debug/qed check "$f"; done
           target/debug/qed parse model/domain/shop.tuml | diff - model/fixtures/shop.ir.json
       - name: Lean gates (no sorry, valid models pass and lower, golden diagnostics)

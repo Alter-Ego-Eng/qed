@@ -82,7 +82,8 @@ backtracking).
   `L.Accepted` in the language gate.
 - 29d. Canonical form as an option: `qed fmt` normalises layout only by
   default; `qed fmt --canonical` rewrites to the preferred forms, and a
-  project setting lets CI require them.
+  project setting lets CI require them. Done (2026-12-13): the setting is
+  `qed fmt --check --canonical` in CI, as qed's own CI does.
 - 29e. Shortcuts: `every state is reachable`, `some transition …`, `no
   transition …`, `each transition's source` (when the singular names
   exactly one list of the class; otherwise an error listing the lists);

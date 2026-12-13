@@ -25,12 +25,15 @@ fn temp(name: &str) -> PathBuf {
     dir
 }
 
+/// The Lean gate, when it is built and knows the rule `L.Accepted` (CI runs
+/// these tests again after building it).
 fn gate() -> Option<PathBuf> {
     let p = Path::new(ROOT).join("lean/.lake/build/bin/qed-check");
-    if p.exists() {
+    let knows = std::fs::read(&p).is_ok_and(|b| b.windows(9).any(|w| w == b"LAccepted"));
+    if knows {
         Some(p)
     } else {
-        eprintln!("the Lean gate is not built: skipped");
+        eprintln!("the Lean gate is not built, or built before L.Accepted: skipped");
         None
     }
 }

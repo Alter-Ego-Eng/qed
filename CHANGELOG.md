@@ -11,6 +11,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   a patch does not change keep their text; added and replaced declarations
   keep the patch's text; the result is read back and must mean the patched
   model (otherwise the canonical print is written).
+- Step 29d: canonical form as an option. `qed fmt` keeps accepted phrases
+  and normalises the layout; `qed fmt --canonical` writes canonical
+  phrases, and `qed fmt --check --canonical` (used by qed's own CI) requires
+  them.
 - Step 29c: accepted phrases. Twenty phrases of the tolerated table (`is
   greater than or equal to`, `does not exceed`, `is different from`,
   `equals`, …) read as their canonical phrase wherever they stand and are

@@ -505,3 +505,69 @@ fn phrases(text: &str, patch: bool) -> Vec<Hint> {
         })
         .collect()
 }
+
+/// `qed fmt`: the canonical layout, with the accepted phrases people wrote
+/// kept (step 29d). Each declaration is printed canonically; where its
+/// tokens are those of the written declaration once its accepted phrases
+/// are read, the phrases are put back at their tokens. The result is read
+/// back and must mean the same model; otherwise the canonical print is
+/// returned (as `qed fmt --canonical` does).
+pub fn format(text: &str) -> Result<String, String> {
+    let model = parse(text).map_err(|e| e.to_string())?;
+    let printed = print(&model).map_err(|e| e.to_string())?;
+    let (written, canonical) = (blocks(text), blocks(&printed));
+    if written.len() != canonical.len() {
+        return Ok(printed);
+    }
+    let out: Vec<String> = written
+        .iter()
+        .zip(&canonical)
+        .map(|(w, p)| restore_phrases(w, p).unwrap_or_else(|| (*p).to_string()))
+        .collect();
+    let text = join(&out);
+    let same = parse(&text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(printed.as_str());
+    Ok(if same { text } else { printed })
+}
+
+/// The canonical block `printed` with the accepted phrases of the written
+/// block put back, or `None` when their tokens differ otherwise.
+fn restore_phrases(written: &str, printed: &str) -> Option<String> {
+    let raw = lexer::tokenize_written(written, false).ok()?;
+    let found = lexer::variants(&raw);
+    if found.is_empty() {
+        return None;
+    }
+    let read = lexer::accept_variants(raw);
+    let ours = lexer::tokenize_written(printed, false).ok()?;
+    if read.len() != ours.len() || read.iter().zip(&ours).any(|(a, b)| a.tok != b.tok) {
+        return None;
+    }
+    let mut lines: Vec<String> = printed.split('\n').map(str::to_string).collect();
+    let mut shift: isize = 0;
+    let mut edits = Vec::new();
+    for (start, n, v) in found {
+        let words = v.canonical.split(' ').count();
+        let at = (start as isize + shift) as usize;
+        shift += words as isize - n as isize;
+        let (first, last) = (&ours[at], &ours[at + words - 1]);
+        let lexer::Tok::Word(w) = &last.tok else {
+            return None;
+        };
+        if first.pos.line != last.pos.line {
+            return None;
+        }
+        let end = last.pos.column + w.chars().count() as u32;
+        edits.push((first.pos.line, first.pos.column, end, v.written));
+    }
+    for (line, from, to, phrase) in edits.into_iter().rev() {
+        let l = &mut lines[(line - 1) as usize];
+        let chars: Vec<char> = l.chars().collect();
+        *l = chars[..(from - 1) as usize]
+            .iter()
+            .copied()
+            .chain(phrase.chars())
+            .chain(chars[(to - 1) as usize..].iter().copied())
+            .collect();
+    }
+    Some(lines.join("\n"))
+}

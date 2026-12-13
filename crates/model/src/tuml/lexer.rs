@@ -405,7 +405,7 @@ pub fn variants(tokens: &[Token]) -> Vec<(usize, usize, Variant)> {
 
 /// The tokens with each accepted phrase replaced by the words of its
 /// canonical phrase, at the position of the phrase.
-fn accept_variants(tokens: Vec<Token>) -> Vec<Token> {
+pub(crate) fn accept_variants(tokens: Vec<Token>) -> Vec<Token> {
     let found = variants(&tokens);
     if found.is_empty() {
         return tokens;
