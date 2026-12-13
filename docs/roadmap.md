@@ -41,6 +41,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 27 | A more expressive language, still deterministic and unambiguous ([The model language](guide/language.md)): conditional values `(A if C, otherwise B)` (done; each case's condition narrows the gate's ranges); derived values (`The room of a Tank is the capacity minus the level.`, done; checked by the gate through their uses); tolerant reading (27d, done: common phrasings, `its`, a missing `is`, rewritten to the canonical sentence by automatic fixes kept only when the line then reads and resolves; the table is part of the language model and checked by the Lean language gate); time in state machines (27c, done: `after 30 seconds, Raised becomes Quiet`, lowered to a counter and a `time passes` event before the gate and the generators; services have no clock yet); `the largest of`, `the smallest of` (27e, done; an empty list has the end of the range); structural recursion over abstract classes; `the first of` (planned: it has no value for an empty list, so it needs a condition the gate can see, such as `if the number of the readings is greater than 0`) and `ordered by` for queries; navigation (step 28, moved ahead on 2026-12-12, see below). Never general loops, mutable variables or text formatting. With it, qed's own models generate more of qed: the catalogue of rules (`model/self/diagnostics.tuml`, done), queries generated into Rust and Lean, structural gate checks generated from rules, qed's processes as state machines, qed's own requirements | in progress |
 | 28 | Navigation: down through containment (28a), rules of qed's metamodels generating Lean and Rust checks (28b), hand-written structural checks replaced by them (28c), through associations in services (28d); see [Navigation](#navigation-step-28-from-2026-12-12) | in progress |
 | 29 | A friendlier language: accept many spellings and keep what was written (splicing apply, meaning-based diffs, variants with hints, canonical form as an option, shortcuts); see [Accept many, keep what was written](#accept-many-keep-what-was-written-step-29) | planned |
+| 30 | Operations as models: DevOps, SysOps and FinOps at every level of qed (language, validation, transformation, generation, reverse engineering, review); deployment and component models, stereotypes and annotations, cartridges for Terraform, Helm, OpenTelemetry and packages; see [Operations as models](#operations-as-models-step-30) | planned |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -53,6 +54,64 @@ levels of detail. Planned additions:
   (done: step 26);
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
+
+## Operations as models (step 30)
+
+Asked by the maintainer on 2026-12-13. Today the platform model
+(`model/self/psm.tuml`) already has components, Compose and Kubernetes
+deployments, OTLP observability, security, secrets and scaling, and the
+cartridges `deploy-compose` and `deploy-k8s` generate from it; but profiles
+are TOML, not models, and nothing covers infrastructure, packages, costs or
+the lifting of existing operations files. Step 30 makes operations a model
+like any other, at every level of qed. qed writes descriptors and plans; it
+never applies them (no `terraform apply`, no `helm install`, no publishing).
+
+- 30a. Language: deployment and component models in the controlled
+  language, read by people as sentences and drawn as UML deployment and
+  component diagrams (nodes, environments, artifacts, ports, links,
+  regions). Stereotypes (`a «database» component`) and annotations
+  (key-value metadata: owner, cost centre, data class, service level) on any
+  element, typed by a profile metamodel so that a misspelt key is an error,
+  not a silent label. Profiles become models (`Profile Cloud, version 1.`)
+  instead of TOML, checked like target models.
+- 30b. Validation: an operations gate in Lean. Every component is deployed
+  and every port it uses is exposed or linked; secrets never reach plain
+  configuration; data of a class stays in the regions allowed for it;
+  every service has health checks, telemetry and a service level; replica
+  ranges, resource requests and limits are consistent; a budget rule
+  (`the monthly cost of the environment Production is at most 400 EUR`) is
+  checked against the cost of the model, from price tables written as
+  models (like target models), with the tables' date shown.
+- 30c. Transformation: PIM to platform model to deployment model, as qed
+  transformations (`model/transformations/`), so that cloud, on-premises and
+  edge deployments of one PIM differ only by their profile; environments
+  (development, staging, production) as variants of one deployment model.
+- 30d. Generation: cartridges for Terraform or OpenTofu (one provider
+  first), Helm charts, OpenTelemetry Collector configuration with
+  dashboards and alerts derived from service levels, CI pipelines, and
+  packages (`Cargo.toml`, `pyproject.toml`, `package.json`, OCI images,
+  SBOMs with licences), each deterministic, linted by its own tool in CI
+  (`terraform validate`, `helm lint`, `otelcol validate`) and traced to its
+  model elements.
+- 30e. Reverse engineering: lift Compose files, Kubernetes manifests, Helm
+  charts, Terraform, `Cargo.toml` and `pyproject.toml` into deployment and
+  package models (step 20 style: assumptions marked, the result gated);
+  drift: compare the lifted model of what is deployed with the model, and
+  report the difference as a patch, never as an edit.
+- 30f. Review: deployment and component diagrams before and after, hazards
+  for operations (a port opened, a secret moved, a region added, a replica
+  minimum lowered), and the cost difference of a change ("adds about 35
+  EUR a month", from the price tables) next to the meaning-based diff.
+- 30g. SysOps behaviour: runbooks, backups, upgrades and incident responses
+  as state machines over components, so that the gate checks them like any
+  behaviour (every state reachable, no deadlock) and generators write the
+  automation and its documentation.
+
+Order: 30a and 30b first (the language and the gate), with Kubernetes and
+OpenTelemetry, which qed already generates; then Terraform and packages;
+FinOps after the price-table models; drift last. Benchmarks: lifting and
+regenerating public Helm charts and Terraform modules (round trip), and
+seeded misconfigurations the operations gate must catch.
 
 ## Accept many, keep what was written (step 29)
 
