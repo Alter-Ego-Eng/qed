@@ -147,6 +147,14 @@ impl<'a> Gen<'a> {
                 let f = list_field(c, element, list)?;
                 (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
             }
+            // `bounded::recursion` refuses operations that call themselves
+            // before anything is lowered.
+            Value::Apply { operation, .. } => {
+                return Err(unsupported(
+                    element,
+                    format!("{operation} calls itself, which C targets refuse"),
+                ));
+            }
             Value::Total { .. }
             | Value::Pick { .. }
             | Value::Exists { .. }

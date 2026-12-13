@@ -25,6 +25,9 @@ structure Bounds where
   plus the remaining is at most 5000` bounds that sum, which the intervals of
   its terms alone do not. -/
   exprs : List (Expr × Iv)
+  /-- The range of the result of each operation: what a call left after
+  expansion gives (step 35b). -/
+  result : Id → Option Iv := fun _ => none
 
 /-- A state respects the bounds: every bounded integer lies in its interval,
 every bounded list and text has a size within its interval, and the integer
@@ -37,6 +40,7 @@ structure Fits (B : Bounds) (ρ : Env) : Prop where
   len : ∀ a i s, B.len a = some i → ρ.attr a = some (.text s) → i.has s.length
   plen : ∀ p i s, B.plen p = some i → ρ.param p = some (.text s) → i.has s.length
   exprs : ∀ e i v, (e, i) ∈ B.exprs → eval ρ e = some (.int v) → i.has v
+  result : ∀ o args i v, B.result o = some i → ρ.call o args = some (.int v) → i.has v
 
 def lift2 (f : Iv → Iv → Iv) : Option Iv → Option Iv → Option Iv
   | some i, some j => some (f i j)
@@ -64,6 +68,9 @@ def narrow (op : BinaryOp) (k : Int) (i : Iv) : Iv :=
   | .Gt => ⟨max i.lo (k + 1), i.hi⟩
   | .Ge => ⟨max i.lo k, i.hi⟩
   | .Eq => ⟨max i.lo k, min i.hi k⟩
+  -- Different from an end of the interval: that end is left out (`the n is
+  -- equal to 0` false, for an n from 0 to 100, leaves 1 to 100).
+  | .Ne => if i.lo = k then ⟨k + 1, i.hi⟩ else if i.hi = k then ⟨i.lo, k - 1⟩ else i
   | _ => i
 
 /-- `k op v` is `v (flip op) k`. -/
@@ -81,7 +88,7 @@ instance (op : BinaryOp) : Decidable (Comparison op) := by unfold Comparison; in
 theorem narrow_sound {op : BinaryOp} {x k : Int} {i : Iv} (hi : i.has x)
     (h : intOp op x k = some (.bool true)) : (narrow op k i).has x := by
   unfold Iv.has at *
-  cases op <;> simp [intOp, narrow] at h ⊢ <;> omega
+  cases op <;> simp [intOp, narrow] at h ⊢ <;> (try split) <;> (try split) <;> simp_all <;> omega
 
 theorem flip_sound {op : BinaryOp} {x k : Int} (h : intOp op k x = some (.bool true)) :
     intOp (flip op) x k = some (.bool true) := by
@@ -98,7 +105,7 @@ def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
 
 theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
-  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
   intro x i v hx hv
   simp only [setAttr] at hx
   split at hx
@@ -112,7 +119,7 @@ theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fit
 theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
     Fits (setParam B p f) ρ := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
   intro x i v hx hv
   simp only [setParam] at hx
   split at hx
@@ -126,7 +133,7 @@ theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB 
 theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
     Fits (setCount B a f) ρ := by
-  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs⟩
+  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
   intro x i xs hx hxs
   simp only [setCount] at hx
   split at hx
@@ -143,6 +150,8 @@ def negOp : BinaryOp → Option BinaryOp
   | .Le => some .Gt
   | .Gt => some .Le
   | .Ge => some .Lt
+  | .Eq => some .Ne
+  | .Ne => some .Eq
   | _ => none
 
 theorem negOp_sound {op n : BinaryOp} (hn : negOp op = some n) {a b : Option Val}
@@ -151,9 +160,9 @@ theorem negOp_sound {op n : BinaryOp} (hn : negOp op = some n) {a b : Option Val
   | some (.int x), some (.int y) =>
     cases op <;> cases hn <;> simp only [binop, intOp, Option.some.injEq, Val.bool.injEq,
       decide_eq_false_iff_not, decide_eq_true_eq] at h ⊢ <;> omega
-  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp [binop, boolOp] at h
-  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
-  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp [binop, otherOp] at h
+  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp_all [binop, boolOp]
+  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp_all [binop, otherOp]
+  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp_all [binop, otherOp]
   | none, _ => simp [binop] at h
   | some (.int _), none | some (.bool _), none | some (.text _), none
   | some (.enum _), none => simp [binop] at h
@@ -310,6 +319,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Extreme a _ k => (B.elem a).map (hullIv · ⟨k, k⟩)
   | .Length e => lengthBound B e
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
+  | .Invoke o _ => B.result o
   | _ => none
 
 theorem lift2_some {f : Iv → Iv → Iv} {a b : Option Iv} {i : Iv} (h : lift2 f a b = some i) :
@@ -410,7 +420,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     exact ⟨Int.le_refl _, Int.le_refl _⟩
   | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
   | DerivedRef _ => intro i v hb he; simp [eval] at he
-  | Invoke _ _ _ => intro i v hb he; simp [eval] at he
+  | Invoke o args _ => intro i v hb he; exact hB.result o args i v hb he
   | Member _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
@@ -572,7 +582,7 @@ theorem addFact_sound {B : Bounds} {ρ : Env} {e : Expr} {f : Iv → Iv} (hB : F
   unfold addFact
   split
   next i hi =>
-    refine ⟨hB.attr, hB.param, hB.count, hB.elem, hB.len, hB.plen, ?_⟩
+    refine ⟨hB.attr, hB.param, hB.count, hB.elem, hB.len, hB.plen, ?_, hB.result⟩
     intro e' j v hm hv
     simp only [List.mem_cons, Prod.mk.injEq] at hm
     rcases hm with ⟨rfl, rfl⟩ | hm

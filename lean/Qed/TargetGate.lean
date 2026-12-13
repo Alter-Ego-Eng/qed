@@ -166,12 +166,14 @@ than 32 bits:
 together with `choose_total`, every integer a cartridge stores has a type.
 No construct is refused twice (one reason each). -/
 
-def mustRefuse : List Construct := [.UnrangedInteger, .WideRange]
+/-- Fixed-size targets lower values into bounded procedures, which have no
+calls: an operation that calls itself is refused too (step 35b). -/
+def mustRefuse : List Construct := [.UnrangedInteger, .WideRange, .Recursion]
 
 def allConstructs : List Construct :=
   [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier,
    .Reference, .OptionalValue, .SeveralValues, .UnboundedList, .Association, .Hierarchy,
-   .Bridge]
+   .Bridge, .Recursion]
 
 def refused (t : Target) : List Construct := t.refuses.toList.map (·.construct)
 
@@ -197,12 +199,14 @@ def constructWords : Construct → String
   | .Association => "an association"
   | .Hierarchy => "a class hierarchy"
   | .Bridge => "a call to an operation"
+  | .Recursion => "a recursive operation"
 
 def refusesOk (t : Target) (c : Construct) : Option Diagnostic :=
   require (RefusesOk t c)
     (err t.name TargetRule.TRefuses
-      s!"\"{constructWords c}\" must be refused exactly once (integers without a range \
-        and ranges wider than 32 bits are always refused; the others at most once)"
+      s!"\"{constructWords c}\" must be refused exactly once (integers without a range, \
+        ranges wider than 32 bits and recursive operations are always refused by fixed-size \
+        targets; the others at most once)"
       "state it once under \"Refused:\"")
 
 /-! ## T.Emulation: a rewrite is stated once, and what it needs holds

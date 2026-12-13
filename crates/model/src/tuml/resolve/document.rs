@@ -199,6 +199,7 @@ impl Resolver {
                 params,
                 result,
                 refuses,
+                measure,
                 description,
                 cases,
             } = decl
@@ -231,6 +232,37 @@ impl Resolver {
                     ps.push(q);
                 }
                 let result = r.ok(r.param(result));
+                // `decreasing the n`: a parameter of the operation; its body
+                // may then call the operation itself (the gate proves that
+                // the n decreases, `L.Measure`).
+                let measure = measure.as_ref().and_then(|n| {
+                    let m = r.ok(r.name(n))?;
+                    if ps.iter().any(|p| p.name == m) {
+                        Some(m)
+                    } else {
+                        r.note(Error::at(
+                            n.pos,
+                            format!(
+                                "the operation has no parameter \"{}\" to decrease",
+                                n.words.join(" ")
+                            ),
+                        ));
+                        None
+                    }
+                });
+                *r.recursive.borrow_mut() = match (&measure, &result) {
+                    (Some(m), Some(res)) => Some(Operation {
+                        id: id.clone(),
+                        name: id.clone(),
+                        params: ps.clone(),
+                        result: res.clone(),
+                        refuses: *refuses,
+                        measure: Some(m.clone()),
+                        description: None,
+                        cases: Vec::new(),
+                    }),
+                    _ => None,
+                };
                 // A body sees the operation's parameters only.
                 let scope = Scope {
                     model: &model,
@@ -247,6 +279,7 @@ impl Resolver {
                         body.push(Case { condition, result });
                     }
                 }
+                *r.recursive.borrow_mut() = None;
                 let Some(result) = result else {
                     continue;
                 };
@@ -256,6 +289,7 @@ impl Resolver {
                     params: ps,
                     result,
                     refuses: *refuses,
+                    measure,
                     description: description.clone(),
                     cases: body,
                 });

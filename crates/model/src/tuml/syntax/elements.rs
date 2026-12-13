@@ -289,6 +289,22 @@ impl<'t> Parser<'t> {
         } else {
             false
         };
+        // `, decreasing the n:`: a body that calls the operation itself.
+        let measure = if self.at(&Tok::Comma) {
+            self.bump();
+            self.word("decreasing")?;
+            self.word("the")?;
+            let n = self.name("a parameter name")?;
+            if !self.at(&Tok::Colon) {
+                return Err(Error::at(
+                    self.pos(),
+                    "expected \":\": only an operation with a body calls itself, so only one has a measure",
+                ));
+            }
+            Some(n)
+        } else {
+            None
+        };
         let mut cases = Vec::new();
         let description;
         if self.at(&Tok::Colon) {
@@ -309,6 +325,7 @@ impl<'t> Parser<'t> {
             params,
             result,
             refuses,
+            measure,
             description,
             cases,
         })

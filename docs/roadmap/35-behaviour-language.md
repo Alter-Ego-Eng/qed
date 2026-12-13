@@ -40,4 +40,8 @@ Plan, each part keeping what the gate proves today for bounded models:
   expansion.
 - 2026-12-13: the gate reads calls before expansion, checks them (`L.Call`,
   `L.CallPre`, proved sound) and expands them itself, back to back with the
-  Rust expansion. Next: recursion with a decreasing measure (35b).
+  Rust expansion.
+- 2026-12-13, 35b: operations that call themselves with a decreasing
+  measure (`L.Measure`, `L.CallType`), proved by induction on the measure
+  with calls known by their contract; services generate functions, the
+  simulator runs them, fixed-size targets refuse them. Next: loops (35c).

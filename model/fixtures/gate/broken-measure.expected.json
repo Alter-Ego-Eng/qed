@@ -1,0 +1,9 @@
+[
+  {
+    "element": "remainder",
+    "hint": "pass the n minus something positive, in a case whose condition keeps it above its lowest value",
+    "message": "cannot show that remainder calls itself with a smaller n",
+    "rule": "L.Measure",
+    "severity": "Error"
+  }
+]

@@ -160,6 +160,7 @@
       ],
       "description": null,
       "id": "half",
+      "measure": null,
       "name": "half",
       "params": [
         {

@@ -218,6 +218,14 @@ pub enum ModelRule {
     /// every value passed to a called operation is within its parameter's
     /// range and length, in every state where the call is evaluated
     LCallPre,
+    /// Element: operation, or the element whose value calls.
+    /// every value passed to a called operation has the type of its parameter
+    LCallType,
+    /// Element: operation.
+    /// an operation calling itself names an integer parameter with a range
+    /// (`decreasing the n`), and every call its body makes of itself passes a
+    /// smaller value for it, so the calls end
+    LMeasure,
     /// Element: query.
     /// what the query selects exists: a finder names a class; a query for a
     /// class names one of its lists
@@ -273,7 +281,7 @@ pub enum ModelRule {
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 60] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -319,6 +327,8 @@ impl ModelRule {
         Self::LMeets,
         Self::LCall,
         Self::LCallPre,
+        Self::LCallType,
+        Self::LMeasure,
         Self::QSource,
         Self::QType,
         Self::QProjection,
@@ -382,6 +392,8 @@ impl ModelRule {
             Self::LMeets => "LMeets",
             Self::LCall => "LCall",
             Self::LCallPre => "LCallPre",
+            Self::LCallType => "LCallType",
+            Self::LMeasure => "LMeasure",
             Self::QSource => "QSource",
             Self::QType => "QType",
             Self::QProjection => "QProjection",
@@ -523,6 +535,12 @@ impl ModelRule {
             }
             Self::LCallPre => {
                 "Element: operation, or the element whose value calls.\nevery value passed to a called operation is within its parameter's\nrange and length, in every state where the call is evaluated"
+            }
+            Self::LCallType => {
+                "Element: operation, or the element whose value calls.\nevery value passed to a called operation has the type of its parameter"
+            }
+            Self::LMeasure => {
+                "Element: operation.\nan operation calling itself names an integer parameter with a range\n(`decreasing the n`), and every call its body makes of itself passes a\nsmaller value for it, so the calls end"
             }
             Self::QSource => {
                 "Element: query.\nwhat the query selects exists: a finder names a class; a query for a\nclass names one of its lists"

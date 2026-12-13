@@ -86,6 +86,7 @@ classDiagram
     name: text
     refuses: boolean
     description: optional text
+    measure: optional text
   }
   class Case
   class CodeElement {
@@ -464,6 +465,12 @@ Attributes:
 
   The body of a library operation, proved to meet the contract: the
   first case whose condition holds decides. A bridge has none.
+
+- **measure**: optional text
+
+  The parameter that decreases at every call the body makes of the
+  operation itself (`decreasing the n`): an integer with a range, so
+  the calls end. None for an operation that does not call itself.
 
 ## Case
 

@@ -166,6 +166,9 @@ impl Scope for ListScope<'_, '_, '_> {
     fn literal(&self, id: &str) -> Option<(String, String)> {
         self.class.literal(id)
     }
+    fn call(&self, id: &str) -> Option<(String, Ty)> {
+        self.class.call(id)
+    }
 }
 
 fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, CartridgeError> {

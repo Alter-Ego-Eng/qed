@@ -114,10 +114,15 @@ call          = "the" "result" "of" name [ "with" "(" value { "," value } ")" ] 
      Operation clamp with value (integer from negative 100 to 5000) gives integer from 0 to 4095:
        - 0 if the value is less than 0
        - 4095 if the value is greater than 4095
-       - the value otherwise *)
+       - the value otherwise
+   A body that calls the operation itself states what decreases (step 35b):
+     Operation triangle with n (integer from 0 to 100) gives integer from 0 to 5050, decreasing the n:
+       - 0 if the n is equal to 0
+       - the n plus the result of triangle with (the n minus 1) otherwise *)
 bridge        = "Operation" name [ "with" bridgeparam { "and" bridgeparam } ]
                 "gives" bridgetype [ "or" "refuses" ]
-                ( "." [ description ] | ":" [ description ] case { case } ) ;
+                ( "." [ description ]
+                | [ "," "decreasing" "the" name ] ":" [ description ] case { case } ) ;
 case          = "-" ( "refuses" | value ) ( "otherwise" | "if" condition ) ;
                 (* the first case whose condition holds decides; the last is "otherwise" *)
 bridgeparam   = name "(" bridgetype ")" ;

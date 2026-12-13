@@ -63,6 +63,7 @@ inductive Construct where
   | Hierarchy
   | UnboundedList
   | Bridge
+  | Recursion
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Construct where
@@ -80,6 +81,7 @@ instance : ToJson Construct where
     | .Hierarchy => .str "Hierarchy"
     | .UnboundedList => .str "UnboundedList"
     | .Bridge => .str "Bridge"
+    | .Recursion => .str "Recursion"
 
 instance : FromJson Construct where
   fromJson?
@@ -96,11 +98,12 @@ instance : FromJson Construct where
     | .str "Hierarchy" => .ok .Hierarchy
     | .str "UnboundedList" => .ok .UnboundedList
     | .str "Bridge" => .ok .Bridge
+    | .str "Recursion" => .ok .Recursion
     | _ => .error "expected a Construct"
 
 /-- Every value, in the order of the model. -/
 def Construct.all : _root_.List Construct :=
-  [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier, .Reference, .OptionalValue, .SeveralValues, .Association, .Hierarchy, .UnboundedList, .Bridge]
+  [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier, .Reference, .OptionalValue, .SeveralValues, .Association, .Hierarchy, .UnboundedList, .Bridge, .Recursion]
 
 /-- The value's name in the model. -/
 def Construct.name : Construct → _root_.String
@@ -117,6 +120,7 @@ def Construct.name : Construct → _root_.String
   | .Hierarchy => "Hierarchy"
   | .UnboundedList => "UnboundedList"
   | .Bridge => "Bridge"
+  | .Recursion => "Recursion"
 
 /-- The value's description in the model (empty if it has none). -/
 def Construct.description : Construct → _root_.String
@@ -133,6 +137,7 @@ def Construct.description : Construct → _root_.String
   | .Hierarchy => ""
   | .UnboundedList => ""
   | .Bridge => ""
+  | .Recursion => ""
 
 inductive Outcome where
   | Ok

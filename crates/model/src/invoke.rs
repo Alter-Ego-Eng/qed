@@ -6,7 +6,9 @@
 //!
 //! An operation calls only the operations written before it (checked when
 //! the model is read), so expansion ends. A call is a value only for an
-//! operation with a body that never refuses.
+//! operation with a body that never refuses. An operation that calls itself
+//! (`decreasing the n`, step 35b) is never expanded: its calls stay calls,
+//! which the generators that accept them turn into function calls.
 
 use crate::ir::{Expr, Model, Operation};
 
@@ -41,7 +43,7 @@ pub fn expand(model: &Model) -> Model {
 /// The cases of an operation that always gives a result, as one value:
 /// `(A if C, B if D, otherwise E)`.
 fn body(o: &Operation) -> Option<Expr> {
-    if o.refuses || o.cases.is_empty() {
+    if o.refuses || o.cases.is_empty() || o.measure.is_some() {
         return None;
     }
     let mut cases = o.cases.iter().rev();

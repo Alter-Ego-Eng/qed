@@ -48,9 +48,13 @@ def lenBounds (attrs : List Attribute) (a : Id) : Option Iv :=
 def plenBounds (params : List Parameter) (p : String) : Option Iv :=
   (params.find? (·.name == p)).bind fun x => x.length.map (⟨0, ·⟩)
 
+/-- The range of each operation's result: what a call gives. -/
+def resultBounds (ops : List Operation) (o : Id) : Option Iv :=
+  (ops.find? (·.id == o)).bind (rangeOf ·.result.range)
+
 def ctxBounds (Γ : Ctx) : Bounds :=
   ⟨attrBounds Γ.attrs, paramBounds Γ.params, countBounds Γ.attrs, elemBounds Γ.attrs,
-    lenBounds Γ.attrs, plenBounds Γ.params, []⟩
+    lenBounds Γ.attrs, plenBounds Γ.params, [], resultBounds Γ.ops⟩
 
 /-- What holds when a transition's effects run: its condition was true. -/
 def GuardHolds (ρ : Env) : Option Expr → Prop
@@ -69,7 +73,7 @@ theorem refineOpt_sound {B : Bounds} {ρ : Env} {g : Option Expr} (hB : Fits B �
 
 /-- What the body of an operation sees: its parameters, and no attributes. -/
 def opCtx (m : Model) (o : Operation) : Ctx :=
-  { attrs := [], params := o.params.toList, literals := literals m }
+  { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList }
 
 /-- Each case of a body, with the bounds before its own condition: the
 conditions of the cases before it were false. -/
@@ -152,7 +156,8 @@ def eventParams (m : Model) : List (Transition × Parameter) :=
   (classTransitions m).flatMap fun p => p.2.event.params.toList.map (p.2, ·)
 
 /-- The context of an initial value: no attributes or parameters. -/
-def literalCtx (m : Model) : Ctx := { attrs := [], params := [], literals := literals m }
+def literalCtx (m : Model) : Ctx :=
+  { attrs := [], params := [], literals := literals m, ops := m.operations.toList }
 
 def IsLiteral : Expr → Prop
   | .BoolLit _ | .IntLit _ | .DecimalLit _ | .StringLit _ | .EnumLit _ => True

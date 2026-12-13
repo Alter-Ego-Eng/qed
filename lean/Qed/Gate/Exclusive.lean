@@ -174,9 +174,9 @@ theorem opposite_false {op n : BinaryOp} (hn : negOp op = some n) {a b : Option 
   | some (.int x), some (.int y) =>
     cases op <;> cases hn <;> simp only [binop, intOp, Option.some.injEq, Val.bool.injEq,
       decide_eq_true_eq] at h1 h2 <;> omega
-  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp [binop, boolOp] at h1
-  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp [binop, otherOp] at h1
-  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp [binop, otherOp] at h1
+  | some (.bool x), some (.bool y) => cases op <;> cases hn <;> simp_all [binop, boolOp]
+  | some (.text x), some (.text y) => cases op <;> cases hn <;> simp_all [binop, otherOp]
+  | some (.enum x), some (.enum y) => cases op <;> cases hn <;> simp_all [binop, otherOp]
   | none, _ => simp [binop] at h1
   | some (.int _), none | some (.bool _), none | some (.text _), none
   | some (.enum _), none => simp [binop] at h1

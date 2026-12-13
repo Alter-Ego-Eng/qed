@@ -63,6 +63,8 @@ Refused:
     > needs storage for links between objects; not supported on no_std Rust targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on no_std Rust targets yet
+  - a recursive operation
+    > calls itself: no_std targets keep a fixed stack, so recursion is left to service targets
 
 Idioms:
   - quantifiers as iterators

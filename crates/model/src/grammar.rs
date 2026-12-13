@@ -490,6 +490,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 phrase("an association"),
                 phrase("a class hierarchy"),
                 phrase("a call to an operation"),
+                phrase("a recursive operation"),
             ]),
         ),
         (

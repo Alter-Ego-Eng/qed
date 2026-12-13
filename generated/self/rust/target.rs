@@ -82,12 +82,13 @@ pub enum Construct {
     Hierarchy,
     UnboundedList,
     Bridge,
+    Recursion,
 }
 
 impl Construct {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::UnrangedInteger,
         Self::WideRange,
         Self::MissingInitialValue,
@@ -101,6 +102,7 @@ impl Construct {
         Self::Hierarchy,
         Self::UnboundedList,
         Self::Bridge,
+        Self::Recursion,
     ];
 
     /// The value's name in the model.
@@ -119,6 +121,7 @@ impl Construct {
             Self::Hierarchy => "Hierarchy",
             Self::UnboundedList => "UnboundedList",
             Self::Bridge => "Bridge",
+            Self::Recursion => "Recursion",
         }
     }
 
@@ -138,6 +141,7 @@ impl Construct {
             Self::Hierarchy => "",
             Self::UnboundedList => "",
             Self::Bridge => "",
+            Self::Recursion => "",
         }
     }
 }

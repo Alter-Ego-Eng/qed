@@ -171,7 +171,13 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             "bridge_end",
             alt(vec![
                 seq(vec![lit("."), d()]),
-                seq(vec![lit(":"), d(), plus(r("case"))]),
+                // `, decreasing the n:`: a body calling the operation itself.
+                seq(vec![
+                    opt(seq(vec![lit(","), phrase("decreasing the"), r("name")])),
+                    lit(":"),
+                    d(),
+                    plus(r("case")),
+                ]),
             ]),
         ),
         (

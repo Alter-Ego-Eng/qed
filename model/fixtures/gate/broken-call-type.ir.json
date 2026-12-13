@@ -1,0 +1,346 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Calendar.day",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "day",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Calendar.weekday",
+          "initial": {
+            "IntLit": {
+              "value": 1
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "weekday",
+          "range": {
+            "max": 7,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "Days counted from a Monday, with the day of the week of the last one.",
+      "id": "Calendar",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Calendar.weekday"
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "Invoke": {
+                  "args": [
+                    {
+                      "AttrRef": {
+                        "attr": "Calendar.day"
+                      }
+                    }
+                  ],
+                  "operation": "weekday"
+                }
+              }
+            }
+          },
+          "id": "Calendar.weekdayFollowsTheDay",
+          "name": "weekdayFollowsTheDay"
+        }
+      ],
+      "name": "Calendar",
+      "statemachine": {
+        "description": null,
+        "id": "Calendar.Days",
+        "initial": "Calendar.Days.Open",
+        "name": "Days",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Calendar.Days.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Calendar.day",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Calendar.day"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "target": "Calendar.weekday",
+                "value": {
+                  "Invoke": {
+                    "args": [
+                      {
+                        "Binary": {
+                          "lhs": {
+                            "AttrRef": {
+                              "attr": "Calendar.day"
+                            }
+                          },
+                          "op": "Add",
+                          "rhs": {
+                            "IntLit": {
+                              "value": 1
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "operation": "weekday"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "next",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Calendar.day"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 1000
+                  }
+                }
+              }
+            },
+            "id": "Calendar.Days[Open->Open on next]",
+            "source": "Calendar.Days.Open",
+            "target": "Calendar.Days.Open",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "An operation that calls itself (step 35b): the gate proves that its\nmeasure decreases and its contract by induction; services compute it with a\nfunction, fixed-size targets refuse it.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Dial",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "n"
+                }
+              },
+              "op": "Lt",
+              "rhs": {
+                "IntLit": {
+                  "value": 7
+                }
+              }
+            }
+          },
+          "result": {
+            "ParamRef": {
+              "name": "n"
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "Invoke": {
+              "args": [
+                {
+                  "Binary": {
+                    "lhs": {
+                      "ParamRef": {
+                        "name": "n"
+                      }
+                    },
+                    "op": "Sub",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 7
+                      }
+                    }
+                  }
+                }
+              ],
+              "operation": "remainder"
+            }
+          }
+        }
+      ],
+      "description": "What is left of n after taking away 7 as many times as possible.",
+      "id": "remainder",
+      "measure": "n",
+      "name": "remainder",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "n",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 6,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": null,
+          "result": {
+            "Binary": {
+              "lhs": {
+                "Invoke": {
+                  "args": [
+                    {
+                      "StringLit": {
+                        "value": "Monday"
+                      }
+                    }
+                  ],
+                  "operation": "remainder"
+                }
+              },
+              "op": "Add",
+              "rhs": {
+                "IntLit": {
+                  "value": 1
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "The day of the week, Monday first, of a day counted from a Monday.",
+      "id": "weekday",
+      "measure": null,
+      "name": "weekday",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "day",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 7,
+          "min": 1
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

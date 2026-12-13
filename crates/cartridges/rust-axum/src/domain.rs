@@ -14,6 +14,7 @@ use qed_model::psm::{Column, Platform, SqlType, Table};
 
 use crate::layout::{self, CALL, pad};
 
+mod functions;
 mod methods;
 use methods::*;
 
@@ -367,6 +368,9 @@ impl Scope for ClassScope<'_, '_> {
             format!("{}::{}", rust::pascal(&e.name), rust::pascal(&l.name)),
             e.id.clone(),
         ))
+    }
+    fn call(&self, id: &str) -> Option<(String, Ty)> {
+        functions::function(self.view.model, id)
     }
 }
 
@@ -783,6 +787,7 @@ pub fn model_rs(view: &View<'_>) -> Result<String, CartridgeError> {
     for e in &view.enums {
         s.push_str(&gen_enum(e));
     }
+    s.push_str(&functions::gen_functions(view)?);
     for c in &view.classes {
         s.push_str(&gen_struct(c));
         s.push_str(&gen_params(view, c)?);

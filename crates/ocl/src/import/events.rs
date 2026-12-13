@@ -197,6 +197,24 @@ pub(super) fn import_event(
                         value: Some(scope.expr(&args[0])?),
                     });
                 }
+                // `set the X to (the result of …)`: a call as a value, which
+                // OCL writes as a bridge call is; the model read says which.
+                X::Apply(path, _)
+                    if old_ts.iter().any(|t| {
+                        t.effect.iter().any(|e| {
+                            e.target == a.id
+                                && matches!(&e.value, Expr::Invoke { operation, .. }
+                                if old.operations.iter().any(|o| {
+                                    &o.id == operation && Some(&o.name) == path.last()
+                                }))
+                        })
+                    }) =>
+                {
+                    effect.push(Assignment {
+                        target: a.id.clone(),
+                        value: scope.expr(rhs)?,
+                    })
+                }
                 X::Apply(path, args) => {
                     let op_name = path.last().expect("a path has a name");
                     if path.len() == 2 && path[0] != old.name {

@@ -90,6 +90,11 @@ structure Env where
   /-- The values of attributes before the event (`the X before the event`,
   in a postcondition). -/
   pre : Id → Option Val := fun _ => none
+  /-- The value of a call of an operation that calls itself (step 35b), the
+  only calls left after expansion: any function of the call, so the gate's
+  results hold whatever the operation computes within its contract
+  (`Fits.result`). -/
+  call : Id → ExprList → Option Val := fun _ _ => none
 
 /-- The state seen by a quantifier's condition: the element named like a
 parameter. -/
@@ -168,8 +173,9 @@ def eval : Env → Expr → Option Val
   | _, .EnumLit l => some (.enum l)
   | _, .DecimalLit _ => none
   | _, .DerivedRef _ => none
-  -- Expanded into the operation's cases before the gate.
-  | _, .Invoke _ _ => none
+  -- A call of an operation that calls itself: known by its contract only
+  -- (others are expanded into their cases before the gate).
+  | ρ, .Invoke o args => ρ.call o args
   -- The gate's semantics speaks of one object: another one's values are
   -- unknown to it (navigation, step 28a, is typed, not evaluated).
   | _, .Member _ _ => none

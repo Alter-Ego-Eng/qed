@@ -120,6 +120,9 @@ struct Resolver {
     /// Types of other models named here before they are known: only
     /// references to them are allowed.
     forward: BTreeSet<String>,
+    /// The operation whose body is being read, when it states a measure:
+    /// its body may call it (step 35b).
+    recursive: RefCell<Option<Operation>>,
 }
 
 struct Scope<'m> {

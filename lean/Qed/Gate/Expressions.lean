@@ -38,6 +38,9 @@ structure Ctx where
   /-- The attributes of each class, with its superclasses': what `the X of
   the Y` reads on an object of that class (navigation, step 28a). -/
   members : List (Id × List Attribute) := []
+  /-- The model's operations: what a call left after expansion gives
+  (step 35b). -/
+  ops : List Operation := []
 
 /-- The type of an attribute's value as a condition reads it: a reference
 (`reference to State`) reads as the identifier of the object it names. -/
@@ -49,6 +52,10 @@ def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
   match Γ.attrs.find? (·.id == a) with
   | some x => if x.multiplicity.upper = some 1 then some (readType x) else none
   | none => none
+
+/-- The type of what an operation gives. -/
+def Ctx.opType (Γ : Ctx) (o : Id) : Option TypeRef :=
+  (Γ.ops.find? (·.id == o)).map (·.result.type)
 
 /-- `the X of the Y`: a single-valued attribute of an object of class `c`. -/
 def Ctx.member (Γ : Ctx) (c a : Id) : Option TypeRef :=
@@ -116,6 +123,10 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | enumLit {Γ : Ctx} {l e : Id} : Γ.literalEnum l = some e → HasType Γ (.EnumLit l) (.EnumTypeRef e)
   | attr {Γ : Ctx} {a : Id} {t : TypeRef} : Γ.attrType a = some t → HasType Γ (.AttrRef a) t
   | param {Γ : Ctx} {p : String} {t : TypeRef} : Γ.paramType p = some t → HasType Γ (.ParamRef p) t
+  /-- A call: of the type of what the operation gives; its arguments are
+  typed by `L.CallType`. -/
+  | invoke {Γ : Ctx} {o : Id} {args : ExprList} {t : TypeRef} :
+      Γ.opType o = some t → HasType Γ (.Invoke o args) t
   /-- `the X before the event`: only in a postcondition. -/
   | before {Γ : Ctx} {a : Id} {t : TypeRef} :
       Γ.post = true → Γ.attrType a = some t → HasType Γ (.Before a) t
@@ -198,9 +209,8 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Before a => if Γ.post then Γ.attrType a else none
   -- Untyped until expanded (`Qed.Derived.expand`).
   | _, .DerivedRef _ => none
-  -- Untyped: calls of library operations are expanded into their cases
-  -- before the gate reads the model (`qed_model::lowering`).
-  | _, .Invoke _ _ => none
+  -- Calls left after expansion: of an operation that calls itself.
+  | Γ, .Invoke o _ => Γ.opType o
   | Γ, .Unary op e =>
     match infer Γ e with
     | some a => unType op a
@@ -298,7 +308,7 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
   | AttrRef a => intro t h; exact .attr h
   | ParamRef p => intro t h; exact .param h
   | DerivedRef d => intro t h; cases h
-  | Invoke _ _ _ => intro t h; cases h
+  | Invoke o args _ => intro t h; exact .invoke h
   | nil => trivial
   | cons _ _ _ _ => trivial
   | Before a =>
@@ -459,7 +469,8 @@ def inheritedAttrs (m : Model) : Nat → Class → List Attribute
 
 def classCtx (m : Model) (c : Class) (params : List Parameter) : Ctx :=
   { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m,
-    members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k) }
+    members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
+    ops := m.operations.toList }
 
 def classInvariants (m : Model) : List (Class × Invariant) :=
   m.classes.toList.flatMap fun c => c.invariants.toList.map (c, ·)

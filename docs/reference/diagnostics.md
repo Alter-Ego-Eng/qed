@@ -217,6 +217,8 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `L.Meets` | operation | every value a case gives is within the contract's range and length, for all parameters within theirs, given that its condition holds and the conditions before it do not |
 | `L.Call` | operation, or the element whose value calls | a value calls an operation with a body that never refuses, with one value per parameter; an operation's body calls only operations written before it, so calls end; calls are followed in rules, guards, effects, calls and bodies |
 | `L.CallPre` | operation, or the element whose value calls | every value passed to a called operation is within its parameter's range and length, in every state where the call is evaluated |
+| `L.CallType` | operation, or the element whose value calls | every value passed to a called operation has the type of its parameter |
+| `L.Measure` | operation | an operation calling itself names an integer parameter with a range (`decreasing the n`), and every call its body makes of itself passes a smaller value for it, so the calls end |
 | `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
 | `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
 | `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |

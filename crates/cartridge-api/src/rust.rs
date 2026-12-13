@@ -70,6 +70,11 @@ pub trait Scope {
     fn before(&self, _id: &str) -> Option<(String, Ty)> {
         None
     }
+    /// An operation that calls itself (step 35b), by id: the function that
+    /// computes it and the type of its result.
+    fn call(&self, _id: &str) -> Option<(String, Ty)> {
+        None
+    }
 }
 
 /// The scope of a quantifier's condition: its element, named like a
@@ -100,6 +105,9 @@ impl Scope for Element<'_> {
     }
     fn before(&self, id: &str) -> Option<(String, Ty)> {
         self.inner.before(id)
+    }
+    fn call(&self, id: &str) -> Option<(String, Ty)> {
+        self.inner.call(id)
     }
 }
 
@@ -258,6 +266,22 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 .param(name)
                 .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
             atom(text, ty)
+        }
+        Value::Apply {
+            operation,
+            arguments,
+        } => {
+            let (function, ty) = scope.call(operation).ok_or_else(|| {
+                unsupported(
+                    element,
+                    format!("{operation} calls itself, which this target does not compute"),
+                )
+            })?;
+            let args = arguments
+                .iter()
+                .map(|a| translate(element, a, scope).map(|c| c.text))
+                .collect::<Result<Vec<_>, _>>()?;
+            atom(format!("{function}({})", args.join(", ")), ty)
         }
         Value::Count { list } | Value::Total { list } => {
             let (text, ty) = scope

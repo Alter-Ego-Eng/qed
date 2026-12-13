@@ -1,0 +1,16 @@
+[
+  {
+    "element": "weekday",
+    "hint": "pass a value of type integer",
+    "message": "the value passed to remainder for n is a text, but n is an integer",
+    "rule": "L.CallType",
+    "severity": "Error"
+  },
+  {
+    "element": "weekday",
+    "hint": "pass a value whose integers all have ranges; a call is not yet an argument",
+    "message": "cannot show that the value passed to remainder for n is within the parameter's range (from 0 to 1000)",
+    "rule": "L.CallPre",
+    "severity": "Error"
+  }
+]

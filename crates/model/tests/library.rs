@@ -135,3 +135,42 @@ fn calls_are_refused_where_they_could_not_end_or_refuse() {
         err(&arity)
     );
 }
+
+#[test]
+fn operations_that_call_themselves_name_a_measure_and_are_kept() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/dial.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let rem = &model.operations[0];
+    assert_eq!(rem.measure.as_deref(), Some("n"));
+    assert_eq!(tuml::print(&model).unwrap(), text);
+    // Calls of `remainder` stay calls; those of `weekday` are expanded.
+    let json = serde_json::to_string(&qed_model::lowering::lower(&model)).unwrap();
+    assert!(json.contains("\"operation\":\"remainder\""), "{json}");
+    assert!(!json.contains("\"operation\":\"weekday\""), "{json}");
+}
+
+#[test]
+fn measures_are_parameters_of_operations_with_a_body() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let head = "Model M, version 1.\n\n";
+    let missing = format!(
+        "{head}Operation f with x (integer from 0 to 9) gives integer from 0 to 9, decreasing the y:\n  - the x otherwise\n"
+    );
+    assert!(
+        err(&missing).contains("the operation has no parameter \"y\" to decrease"),
+        "{}",
+        err(&missing)
+    );
+    let bridge = format!(
+        "{head}Operation f with x (integer from 0 to 9) gives integer from 0 to 9, decreasing the x.\n"
+    );
+    assert!(
+        err(&bridge).contains("only an operation with a body calls itself"),
+        "{}",
+        err(&bridge)
+    );
+}

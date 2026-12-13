@@ -356,6 +356,10 @@ structure Operation where
   /-- The body of a library operation, proved to meet the contract: the
     first case whose condition holds decides. A bridge has none. -/
   cases : Array Case
+  /-- The parameter that decreases at every call the body makes of the
+    operation itself (`decreasing the n`): an integer with a range, so
+    the calls end. None for an operation that does not call itself. -/
+  measure : Option String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Operation where
@@ -366,7 +370,8 @@ instance : ToJson Operation where
     ("result", toJson x.result),
     ("refuses", toJson x.refuses),
     ("description", (Json.ofOption toJson) x.description),
-    ("cases", (Json.ofArray toJson) x.cases)]
+    ("cases", (Json.ofArray toJson) x.cases),
+    ("measure", (Json.ofOption toJson) x.measure)]
 
 instance : FromJson Operation where
   fromJson? j := do
@@ -377,7 +382,8 @@ instance : FromJson Operation where
       result := (← j.getWith fromJson? "result"),
       refuses := (← j.getWith fromJson? "refuses"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      cases := (← j.getWith (Json.toArray fromJson?) "cases") }
+      cases := (← j.getWith (Json.toArray fromJson?) "cases"),
+      measure := (← j.getWith (Json.toOption fromJson?) "measure") }
 
 /-- An element known only at the structure level: it exists in code, by
   its kind and its symbol, and can later be made precise (a contract, a

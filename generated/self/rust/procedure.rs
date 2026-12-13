@@ -366,6 +366,13 @@ pub enum Value {
         largest: bool,
         empty: i64,
     },
+    /// The value an operation that calls itself gives for these arguments
+    /// (step 35b): services compute it with a function of their own; fixed-size
+    /// targets refuse such operations.
+    Apply {
+        operation: Id,
+        arguments: Vec<Value>,
+    },
 }
 
 /// After a rewrite that stores a list as one value per position and a
@@ -395,6 +402,7 @@ impl Value {
             Value::ForAll { condition, .. } => vec![&**condition],
             Value::Choice { condition, chosen, other, .. } => vec![&**condition, &**chosen, &**other],
             Value::Loop { condition, .. } => condition.as_deref().into_iter().collect(),
+            Value::Apply { arguments, .. } => arguments.iter().collect(),
             _ => Vec::new(),
         }
     }
@@ -411,6 +419,7 @@ impl Value {
             Value::ForAll { condition, .. } => vec![&mut **condition],
             Value::Choice { condition, chosen, other, .. } => vec![&mut **condition, &mut **chosen, &mut **other],
             Value::Loop { condition, .. } => condition.as_deref_mut().into_iter().collect(),
+            Value::Apply { arguments, .. } => arguments.iter_mut().collect(),
             _ => Vec::new(),
         }
     }

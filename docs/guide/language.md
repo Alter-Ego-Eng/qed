@@ -1079,6 +1079,54 @@ bound it), calls are refused in postconditions and queries, and generated
 code repeats the operation's cases at each call instead of calling the
 function.
 
+In a transition, a call as the whole new value is written in parentheses,
+`set the weekday to (the result of weekday with (the day))`: without them,
+`set the X to the result of …` is the call of a bridge, whose result the
+event takes as it comes.
+
+### Operations that call themselves
+
+An operation may call itself when it says which of its parameters
+decreases: `, decreasing the n` before the colon.
+
+```tuml
+Model Dial, version 1.
+
+Operation remainder with n (integer from 0 to 1000) gives integer from 0 to 6, decreasing the n:
+> What is left of n after taking away 7 as many times as possible.
+  - the n if the n is less than 7
+  - the result of remainder with (the n minus 7) otherwise
+
+A Calendar has:
+  - day: integer from 0 to 1000, initially 0
+  - left: integer from 0 to 6, initially 0
+
+State machine Days for a Calendar:
+  - states: Open (initial)
+  - on next, Open becomes Open if the day is less than 1000, then set the day to the day plus 1 and set the left to (the result of remainder with (the day plus 1))
+```
+
+The gate proves that the calls end: the parameter is an integer with a
+range (`L.Measure`), every call the body makes of the operation passes a
+smaller value for it (`the n minus 7`, compared by linear arithmetic, so
+`the n` itself is refused), and that value stays within the range
+(`L.CallPre`, which needs the case's condition here: `the n minus 7` is at
+least 0 only because `the n is less than 7` does not hold). Each case is then
+proved to meet the contract assuming the calls in it do (`L.Meets`), which
+holds for every n by induction on it.
+
+So the contract must survive one step: a range that the recursion widens
+cannot be proved. `Operation triangle … gives integer from 0 to 5050` with
+`the n plus the result of triangle with (the n minus 1)` is refused, because
+from the contract alone the sum may reach 5150; results that stay within
+their range, as a remainder, a digit or a clamp do, are proved.
+
+Such an operation is never expanded into its callers. Services compute it
+with a Rust function of their own; fixed-size targets refuse it (MISRA C
+forbids recursion, hardware has no call stack: each target model says why,
+`Refused: a recursive operation`). An operation may call only itself, not
+another operation that calls it back.
+
 ## What the gate finds in a model
 
 Besides refusing models that break a rule, the gate points at what a model

@@ -724,6 +724,14 @@ impl<'a> Gen<'a> {
                 };
                 (format!("{} {sym} {}", operand(l), operand(r)), t, false)
             }
+            // `bounded::recursion` refuses operations that call themselves
+            // before anything is lowered.
+            Value::Apply { operation, .. } => {
+                return Err(unsupported(
+                    element,
+                    format!("{operation} calls itself, which hardware targets refuse"),
+                ));
+            }
             Value::Total { .. }
             | Value::Pick { .. }
             | Value::Exists { .. }

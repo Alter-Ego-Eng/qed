@@ -257,6 +257,7 @@
       "cases": [],
       "description": null,
       "id": "scale",
+      "measure": null,
       "name": "scale",
       "params": [
         {
@@ -302,6 +303,7 @@
       "cases": [],
       "description": null,
       "id": "pick",
+      "measure": null,
       "name": "pick",
       "params": [
         {

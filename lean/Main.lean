@@ -196,7 +196,7 @@ def main (args : List String) : IO UInt32 := do
       -- `Qed.Calls.pre_sound`), then expanded like derived values.
       let shape := Qed.Calls.shape called ++ Qed.Calls.followed called
       if !shape.isEmpty then return (← emit shape)
-      let pre := Qed.Calls.pre called
+      let pre := Qed.Calls.types called ++ Qed.Calls.measures called ++ Qed.Calls.pre called
       let model ← match fromJson? (Qed.Calls.expand called (toJson called)) with
         | .ok m => pure m
         | .error err =>

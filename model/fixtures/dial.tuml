@@ -1,0 +1,25 @@
+Model Dial, version 1.
+> An operation that calls itself (step 35b): the gate proves that its
+> measure decreases and its contract by induction; services compute it with a
+> function, fixed-size targets refuse it.
+
+Operation remainder with n (integer from 0 to 1000) gives integer from 0 to 6, decreasing the n:
+> What is left of n after taking away 7 as many times as possible.
+  - the n if the n is less than 7
+  - the result of remainder with (the n minus 7) otherwise
+
+Operation weekday with day (integer from 0 to 1000) gives integer from 1 to 7:
+> The day of the week, Monday first, of a day counted from a Monday.
+  - the result of remainder with (the day) plus 1 otherwise
+
+A Calendar has:
+> Days counted from a Monday, with the day of the week of the last one.
+  - day: integer from 0 to 1000, initially 0
+  - weekday: integer from 1 to 7, initially 1
+
+Rule "weekday follows the day" for a Calendar:
+  the weekday is equal to the result of weekday with (the day).
+
+State machine Days for a Calendar:
+  - states: Open (initial)
+  - on next, Open becomes Open if the day is less than 1000, then set the day to the day plus 1 and set the weekday to (the result of weekday with (the day plus 1))

@@ -272,6 +272,10 @@ pub struct Operation {
     /// The body of a library operation, proved to meet the contract: the
     /// first case whose condition holds decides. A bridge has none.
     pub cases: Vec<Case>,
+    /// The parameter that decreases at every call the body makes of the
+    /// operation itself (`decreasing the n`): an integer with a range, so
+    /// the calls end. None for an operation that does not call itself.
+    pub measure: Option<String>,
 }
 
 /// One case of an operation's body (`- 0 if the value is less than 0`,

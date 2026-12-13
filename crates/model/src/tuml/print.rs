@@ -587,6 +587,9 @@ fn operation_head(o: &Operation, end: &str) -> String {
     if o.refuses {
         s.push_str(" or refuses");
     }
+    if let Some(n) = &o.measure {
+        s.push_str(&format!(", decreasing the {}", words(n)));
+    }
     s.push_str(end);
     s
 }
@@ -618,11 +621,15 @@ fn guard_and_effects(t: &Transition) -> Result<String> {
         .effect
         .iter()
         .map(|a| {
-            Ok(format!(
-                "set the {} to {}",
-                words(last_segment(&a.target)),
-                value(&t.id, &a.value, 0)?
-            ))
+            let v = value(&t.id, &a.value, 0)?;
+            // A call as the whole value is in parentheses: without them it
+            // reads as the call of a bridge (`set the X to the result of …`).
+            let v = if matches!(a.value, crate::ir::Expr::Invoke { .. }) {
+                format!("({v})")
+            } else {
+                v
+            };
+            Ok(format!("set the {} to {v}", words(last_segment(&a.target))))
         })
         .collect::<Result<_>>()?;
     for c in &t.calls {

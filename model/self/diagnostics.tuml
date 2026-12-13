@@ -201,6 +201,14 @@ A ModelRule is one of:
     > Element: operation, or the element whose value calls.
     > every value passed to a called operation is within its parameter's
     > range and length, in every state where the call is evaluated
+  - LCallType
+    > Element: operation, or the element whose value calls.
+    > every value passed to a called operation has the type of its parameter
+  - LMeasure
+    > Element: operation.
+    > an operation calling itself names an integer parameter with a range
+    > (`decreasing the n`), and every call its body makes of itself passes a
+    > smaller value for it, so the calls end
   - QSource
     > Element: query.
     > what the query selects exists: a finder names a class; a query for a

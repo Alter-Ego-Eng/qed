@@ -140,6 +140,21 @@ impl<'a> Sim<'a> {
             Value::Field { attribute } => obj.values.get(self.index(attribute)?)?.clone(),
             Value::Earlier { attribute } => before?.values.get(self.index(attribute)?)?.clone(),
             Value::Name { name } => scope.iter().rev().find(|(n, _)| n == name)?.1.clone(),
+            // An operation that calls itself: its body, run on the
+            // arguments (its measure decreases, so this ends).
+            Value::Apply {
+                operation,
+                arguments,
+            } => {
+                let op = self.operation(operation)?;
+                let args: Scope = op
+                    .params
+                    .iter()
+                    .zip(arguments)
+                    .map(|(p, a)| go(a).map(|v| (p.name.clone(), v)))
+                    .collect::<Option<_>>()?;
+                self.cases(op, &args)??
+            }
             Value::Unary { operator, operand } => match (operator, go(operand)?) {
                 (Operator::Not, Val::Bool(b)) => Val::Bool(!b),
                 (Operator::Neg, Val::Int(n)) => Val::Int(-n),
@@ -478,11 +493,20 @@ impl<'a> Sim<'a> {
                 Val::Bool(false) => self.eval(obj, scope, other)?,
                 _ => return None,
             },
-            // The harness expands derived values and calls of library
-            // operations before simulating. Fixed-size objects hold no
-            // other objects.
+            // Calls left after expansion: of an operation that calls itself.
+            Expr::Invoke { operation, args } => {
+                let op = self.operation(operation)?;
+                let args: Scope = op
+                    .params
+                    .iter()
+                    .zip(args)
+                    .map(|(p, a)| self.eval(obj, scope, a).map(|v| (p.name.clone(), v)))
+                    .collect::<Option<_>>()?;
+                self.cases(op, &args)??
+            }
+            // The harness expands derived values before simulating.
+            // Fixed-size objects hold no other objects.
             Expr::DerivedRef { .. }
-            | Expr::Invoke { .. }
             | Expr::Member { .. }
             | Expr::Presence { .. }
             | Expr::ElementsOf { .. }

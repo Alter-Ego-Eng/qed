@@ -219,6 +219,14 @@ impl<'a> Core<'a> {
                     ATOM,
                 )
             }
+            // `bounded::recursion` refuses operations that call themselves
+            // before anything is lowered.
+            Value::Apply { operation, .. } => {
+                return Err(unsupported(
+                    element,
+                    format!("{operation} calls itself, which no_std targets refuse"),
+                ));
+            }
             Value::Element { .. } | Value::Loop { .. } => {
                 return Err(unsupported(
                     element,

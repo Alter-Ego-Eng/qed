@@ -224,3 +224,10 @@ A Pick is a kind of Value and has:
   - largest: boolean
     > The largest; otherwise the smallest.
   - empty: integer
+
+An Apply is a kind of Value and has:
+> The value an operation that calls itself gives for these arguments
+> (step 35b): services compute it with a function of their own; fixed-size
+> targets refuse such operations.
+  - operation: identifier
+  - arguments: list of Value

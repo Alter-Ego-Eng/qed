@@ -98,9 +98,25 @@ fn refuse(target: &Target, construct: Construct, element: &str, what: &str) -> C
     unsupported(element, format!("{what} {reason}"))
 }
 
+/// An operation that calls itself (`decreasing the n`, step 35b): its calls
+/// stay calls, which fixed-size procedures cannot hold; every fixed-size
+/// target refuses it (the target gate requires it).
+pub fn recursion(model: &Model, target: &Target) -> Result<(), CartridgeError> {
+    match model.operations.iter().find(|o| o.measure.is_some()) {
+        Some(o) => Err(refuse(
+            target,
+            Construct::Recursion,
+            &o.id,
+            &format!("the operation {}", words(&o.name)),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// The bounded view of a model for a target, or the first construct the
 /// target cannot store.
 pub fn view(model: &Model, target: &Target) -> Result<View, CartridgeError> {
+    recursion(model, target)?;
     if let Some(a) = model.associations.first() {
         return Err(refuse(
             target,
@@ -194,6 +210,7 @@ pub fn is_called(model: &Model, op: &str) -> bool {
 /// The operations of a model for a fixed-size target, with the kinds of
 /// their parameters and results.
 pub fn bridges<'a>(model: &'a Model, target: &Target) -> Result<Vec<Bridge<'a>>, CartridgeError> {
+    recursion(model, target)?;
     model
         .operations
         .iter()
@@ -478,6 +495,7 @@ pub fn queries<'a>(
     model: &'a Model,
     target: &Target,
 ) -> Result<Vec<BoundedQuery<'a>>, CartridgeError> {
+    recursion(model, target)?;
     model
         .queries
         .iter()

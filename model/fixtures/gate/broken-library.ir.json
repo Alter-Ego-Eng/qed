@@ -43,6 +43,7 @@
       ],
       "description": null,
       "id": "clamp",
+      "measure": null,
       "name": "clamp",
       "params": [
         {
@@ -111,6 +112,7 @@
       ],
       "description": null,
       "id": "early",
+      "measure": null,
       "name": "early",
       "params": [
         {
@@ -189,6 +191,7 @@
       ],
       "description": null,
       "id": "open",
+      "measure": null,
       "name": "open",
       "params": [
         {
@@ -287,6 +290,7 @@
       ],
       "description": null,
       "id": "big",
+      "measure": null,
       "name": "big",
       "params": [
         {

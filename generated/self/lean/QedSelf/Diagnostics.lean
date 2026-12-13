@@ -206,6 +206,14 @@ inductive ModelRule where
     every value passed to a called operation is within its parameter's
     range and length, in every state where the call is evaluated -/
   | LCallPre
+  /-- Element: operation, or the element whose value calls.
+    every value passed to a called operation has the type of its parameter -/
+  | LCallType
+  /-- Element: operation.
+    an operation calling itself names an integer parameter with a range
+    (`decreasing the n`), and every call its body makes of itself passes a
+    smaller value for it, so the calls end -/
+  | LMeasure
   /-- Element: query.
     what the query selects exists: a finder names a class; a query for a
     class names one of its lists -/
@@ -305,6 +313,8 @@ instance : ToJson ModelRule where
     | .LMeets => .str "LMeets"
     | .LCall => .str "LCall"
     | .LCallPre => .str "LCallPre"
+    | .LCallType => .str "LCallType"
+    | .LMeasure => .str "LMeasure"
     | .QSource => .str "QSource"
     | .QType => .str "QType"
     | .QProjection => .str "QProjection"
@@ -366,6 +376,8 @@ instance : FromJson ModelRule where
     | .str "LMeets" => .ok .LMeets
     | .str "LCall" => .ok .LCall
     | .str "LCallPre" => .ok .LCallPre
+    | .str "LCallType" => .ok .LCallType
+    | .str "LMeasure" => .ok .LMeasure
     | .str "QSource" => .ok .QSource
     | .str "QType" => .ok .QType
     | .str "QProjection" => .ok .QProjection
@@ -383,7 +395,7 @@ instance : FromJson ModelRule where
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -432,6 +444,8 @@ def ModelRule.name : ModelRule → _root_.String
   | .LMeets => "LMeets"
   | .LCall => "LCall"
   | .LCallPre => "LCallPre"
+  | .LCallType => "LCallType"
+  | .LMeasure => "LMeasure"
   | .QSource => "QSource"
   | .QType => "QType"
   | .QProjection => "QProjection"
@@ -493,6 +507,8 @@ def ModelRule.description : ModelRule → _root_.String
   | .LMeets => "Element: operation.\nevery value a case gives is within the contract's range and length,\nfor all parameters within theirs, given that its condition holds and\nthe conditions before it do not"
   | .LCall => "Element: operation, or the element whose value calls.\na value calls an operation with a body that never refuses, with one\nvalue per parameter; an operation's body calls only operations\nwritten before it, so calls end; calls are followed in rules, guards,\neffects, calls and bodies"
   | .LCallPre => "Element: operation, or the element whose value calls.\nevery value passed to a called operation is within its parameter's\nrange and length, in every state where the call is evaluated"
+  | .LCallType => "Element: operation, or the element whose value calls.\nevery value passed to a called operation has the type of its parameter"
+  | .LMeasure => "Element: operation.\nan operation calling itself names an integer parameter with a range\n(`decreasing the n`), and every call its body makes of itself passes a\nsmaller value for it, so the calls end"
   | .QSource => "Element: query.\nwhat the query selects exists: a finder names a class; a query for a\nclass names one of its lists"
   | .QType => "Element: query.\nthe condition is a true/false condition on the selected object (a\nfinder, as a rule reads it) or on the element, the parameters and the\nobject's values (a query for a class)"
   | .QProjection => "Element: query.\n`the X of each C` names a single-valued attribute of C, on a finder\nonly"

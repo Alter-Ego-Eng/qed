@@ -102,6 +102,9 @@ pub enum Decl {
         /// What it gives; named `result`.
         result: ParamDecl,
         refuses: bool,
+        /// `decreasing the n`: the parameter that decreases at every call
+        /// the body makes of the operation itself (step 35b).
+        measure: Option<Name>,
         description: Option<String>,
         cases: Vec<CaseDecl>,
     },

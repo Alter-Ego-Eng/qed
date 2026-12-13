@@ -282,6 +282,7 @@
       ],
       "description": "How far a reading is from the nearer fault limit.",
       "id": "faultMargin",
+      "measure": null,
       "name": "faultMargin",
       "params": [
         {
@@ -357,6 +358,7 @@
       ],
       "description": "The fault margin of a reading that is not near zero.",
       "id": "safeMargin",
+      "measure": null,
       "name": "safeMargin",
       "params": [
         {

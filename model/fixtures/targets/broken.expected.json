@@ -51,14 +51,21 @@
   {
     "element": "Broken",
     "hint": "state it once under \"Refused:\"",
-    "message": "\"a range wider than 32 bits\" must be refused exactly once (integers without a range and ranges wider than 32 bits are always refused; the others at most once)",
+    "message": "\"a range wider than 32 bits\" must be refused exactly once (integers without a range, ranges wider than 32 bits and recursive operations are always refused by fixed-size targets; the others at most once)",
     "rule": "T.Refuses",
     "severity": "Error"
   },
   {
     "element": "Broken",
     "hint": "state it once under \"Refused:\"",
-    "message": "\"a decimal\" must be refused exactly once (integers without a range and ranges wider than 32 bits are always refused; the others at most once)",
+    "message": "\"a decimal\" must be refused exactly once (integers without a range, ranges wider than 32 bits and recursive operations are always refused by fixed-size targets; the others at most once)",
+    "rule": "T.Refuses",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken",
+    "hint": "state it once under \"Refused:\"",
+    "message": "\"a recursive operation\" must be refused exactly once (integers without a range, ranges wider than 32 bits and recursive operations are always refused by fixed-size targets; the others at most once)",
     "rule": "T.Refuses",
     "severity": "Error"
   },

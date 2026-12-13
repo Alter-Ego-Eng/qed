@@ -6,17 +6,28 @@ then expanded: every call replaced by the operation's cases, the arguments put
 for the parameters, exactly as the Rust side does (`qed_model::invoke::expand`),
 so every rule and proof of the gate applies to the expanded model unchanged.
 
-Two rules of their own, on the model before expansion:
+Rules of their own, on the model before expansion:
 - `L.Call`: a value calls an operation with a body that never refuses, with
-  one value per parameter; a body calls only operations written before it, so
-  expansion ends. Every call is one the gate follows (in a rule, a guard, an
-  effect, a call's argument or a body): one elsewhere is refused.
+  one value per parameter; a body calls only operations written before it, or
+  itself when it states a measure, so expansion ends. Every call is one the
+  gate follows (in a rule, a guard, an effect, a call's argument or a body):
+  one elsewhere is refused.
+- `L.CallType`: every argument has the type of its parameter.
+- `L.Measure` (step 35b): an operation calling itself names an integer
+  parameter with a range, and every call its body makes of it passes a
+  strictly smaller value for that parameter (`measure_sound`). With
+  `L.CallPre` keeping that value within the range, the calls end: the
+  operation's contract, which `L.Meets` proves of each case assuming the
+  calls in it meet the contract, then holds by induction on the measure.
+  Such an operation is not expanded: its calls stay calls, known to the gate
+  by the contract (`Env.call`, `Fits.result`).
 - `L.CallPre`: every argument lies within its parameter's range and length,
   in every state that fits the bounds of the call's context, refined by the
   conditions of the conditional values it is chosen in (`pre_sound`).
 -/
 import Qed.Gate.Ranges
 import Qed.Gate.Lists
+import Qed.Gate.Post
 import Qed.Report
 
 namespace Qed.Calls
@@ -57,13 +68,15 @@ def callOk (element : Id) (before : List Operation) (c : String × Nat) : Option
       "pass one value per parameter, in order")
     else none
 
-/-- `L.Call`: bodies call earlier operations; classes and queries any. -/
+/-- `L.Call`: bodies call earlier operations, or themselves with a measure;
+classes and queries any. -/
 def shape (m : Model) : List Diagnostic :=
   let ops := m.operations.toList
   let rec bodies (seen : List Operation) : List Operation → List Diagnostic
     | [] => []
     | o :: rest =>
-      (o.cases.toList.flatMap fun c => found (toJson c)).filterMap (callOk o.id seen)
+      let callee := if o.measure.isSome then seen ++ [o] else seen
+      (o.cases.toList.flatMap fun c => found (toJson c)).filterMap (callOk o.id callee)
         ++ bodies (seen ++ [o]) rest
   bodies [] ops
   ++ m.classes.toList.flatMap (fun c => (found (toJson c)).filterMap (callOk c.id ops))
@@ -202,6 +215,135 @@ theorem pre_sound (m : Model) (h : pre m = []) : Spec m := by
   intro a ha
   exact ⟨rangeOk_sound (hr a ha), lengthOk_sound (hl a ha)⟩
 
+/-! ## Types of arguments (`L.CallType`) -/
+
+mutual
+/-- The calls in an expression, with the context they are typed in: a
+quantifier's condition sees its element (as `infer` does). -/
+def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
+  | .Invoke o args => (Γ, o, (ExprList.toArray args).toList) :: typedCallsList Γ args
+  | .Choice c a b => typedCalls Γ c ++ typedCalls Γ a ++ typedCalls Γ b
+  | .Unary _ x => typedCalls Γ x
+  | .Length x => typedCalls Γ x
+  | .Member x _ => typedCalls Γ x
+  | .Presence x _ => typedCalls Γ x
+  | .TextTest x _ => typedCalls Γ x
+  | .Binary _ l r => typedCalls Γ l ++ typedCalls Γ r
+  | .Contains l r => typedCalls Γ l ++ typedCalls Γ r
+  | .Reachable l r _ _ _ => typedCalls Γ l ++ typedCalls Γ r
+  | .Exists v a b =>
+    match Γ.listAttr a with
+    | some x => typedCalls (Γ.bind v x) b
+    | none => []
+  | .ForAll v a b =>
+    match Γ.listAttr a with
+    | some x => typedCalls (Γ.bind v x) b
+    | none => []
+  | .ElementsOf _ v o a b =>
+    typedCalls Γ o ++
+      match infer Γ o with
+      | some (.ClassTypeRef c) =>
+        match Γ.memberList c a with
+        | some x => typedCalls (Γ.bind v x) b
+        | none => []
+      | _ => []
+  | .Distinct v o a f s =>
+    match Γ.listAttr a with
+    | some x => typedCalls (Γ.bind v x) f ++ typedCalls ((Γ.bind v x).bind o x) s
+    | none => []
+  | _ => []
+def typedCallsList (Γ : Ctx) : ExprList → List (Ctx × Id × List Expr)
+  | .nil => []
+  | .cons h t => typedCalls Γ h ++ typedCallsList Γ t
+end
+
+/-- Every call the gate follows, with its element and context. An
+expression whose context cannot be found is refused by `E.Type` itself. -/
+def typedSites (m : Model) : List (Id × Ctx × Id × List Expr) :=
+  let at_ (el : Id) (Γ : Ctx) (e : Expr) := (typedCalls Γ e).map fun (Γ', o, a) => (el, Γ', o, a)
+  (classInvariants m).flatMap (fun p => at_ p.2.id (classCtx m p.1 []) p.2.expr)
+  ++ (classTransitions m).flatMap (fun p =>
+      let Γ := transitionCtx m p
+      p.2.guard.toList.flatMap (at_ p.2.id Γ)
+      ++ p.2.effect.toList.flatMap (fun a => at_ p.2.id Γ a.value)
+      ++ p.2.updates.toList.flatMap (fun u => u.value.toList.flatMap (at_ p.2.id Γ))
+      ++ p.2.calls.toList.flatMap (fun c => c.args.toList.flatMap (at_ p.2.id Γ)))
+  ++ m.operations.toList.flatMap (fun o =>
+      o.cases.toList.flatMap fun c =>
+        (c.condition.toList ++ c.result.toList).flatMap (at_ o.id (opCtx m o)))
+
+/-- `an integer`, `a text`: a type's name with its article. -/
+def aType (t : TypeRef) : String :=
+  let n := typeName t
+  if n.startsWith "a" || n.startsWith "e" || n.startsWith "i" || n.startsWith "o" || n.startsWith "u"
+  then s!"an {n}" else s!"a {n}"
+
+def typeOk (m : Model) (s : Id × Ctx × Id × List Expr) : List Diagnostic :=
+  match m.operations.toList.find? (·.id == s.2.2.1) with
+  | none => []
+  | some o =>
+    (o.params.toList.zip s.2.2.2).filterMap fun (p, a) =>
+      let what := s!"the value passed to {words o.name} for {words p.name}"
+      match infer s.2.1 a with
+      | none => some (err s.1 ModelRule.LCallType s!"{what} is ill-typed: {why s.2.1 a}"
+          "fix the value expression")
+      | some σ =>
+        if Assignable p.type σ then none
+        else some (err s.1 ModelRule.LCallType
+          s!"{what} is {aType σ}, but {words p.name} is {aType p.type}"
+          s!"pass a value of type {typeName p.type}")
+
+/-- `L.CallType`. -/
+def types (m : Model) : List Diagnostic := (typedSites m).flatMap (typeOk m)
+
+/-! ## Termination (`L.Measure`) -/
+
+/-- The parameter an operation names as its measure, when it is an integer
+with a range. -/
+def measureParam (o : Operation) : Option Parameter :=
+  o.measure.bind fun n =>
+    (o.params.toList.find? (·.name == n)).filter fun p => p.range.isSome && p.capacity.isNone
+
+def measureOk (o : Operation) : Option Diagnostic :=
+  match o.measure, measureParam o with
+  | some n, none => some (err o.id ModelRule.LMeasure
+      s!"{words o.name} decreases the {words n}, which is not one of its integer parameters with a range"
+      "name an integer parameter with a range (\"integer from 0 to 100\"), so the calls end")
+  | _, _ => none
+
+/-- A call an operation's body makes of the operation itself, with the value
+passed for its measure. -/
+def selfCalls (m : Model) : List (CallSite × Parameter × Expr) :=
+  (argSites m).filter fun a =>
+    a.1.element == a.1.op &&
+      match m.operations.toList.find? (·.id == a.1.op) with
+      | some o => o.measure == some a.2.1.name
+      | none => false
+
+def decreaseOk (a : CallSite × Parameter × Expr) : Option Diagnostic :=
+  if Post.cmpOk a.1.bounds .Lt a.2.2 (.ParamRef a.2.1.name) then none
+  else some (err a.1.element ModelRule.LMeasure
+    s!"cannot show that {words (lastSegment a.1.op)} calls itself with a smaller {words a.2.1.name}"
+    s!"pass the {words a.2.1.name} minus something positive, in a case whose condition keeps it above its lowest value")
+
+/-- `L.Measure`. -/
+def measures (m : Model) : List Diagnostic :=
+  report m.operations.toList measureOk ++ report (selfCalls m) decreaseOk
+
+/-- Every call an operation makes of itself passes a smaller measure, in
+every state where the call is evaluated. -/
+theorem measure_sound (m : Model) (h : report (selfCalls m) decreaseOk = []) :
+    ∀ a ∈ selfCalls m, ∀ ρ, Fits a.1.bounds ρ → ∀ x y,
+      eval ρ a.2.2 = some (.int x) → eval ρ (.ParamRef a.2.1.name) = some (.int y) → x < y := by
+  intro a ha ρ hB x y hx hy
+  have hd := report_sound h a ha
+  unfold decreaseOk at hd
+  split at hd
+  next hok =>
+    have := Post.cmpOk_sound hB hok hx hy (b := decide (x < y)) (by simp [intOp])
+    exact of_decide_eq_true this
+  next => cases hd
+
 /-! ## Expansion -/
 
 /-- The cases of an operation that always gives a result, as one value:
@@ -254,7 +396,7 @@ partial def replace (bodies : List (String × List String × Json)) : Json → J
 operations before it, then the whole model. Assumes `shape` holds. -/
 def expand (m : Model) (json : Json) : Json :=
   let bodies := m.operations.toList.foldl (fun acc o =>
-    if callable o then
+    if callable o && o.measure.isNone then
       match body o with
       | some b => acc ++ [(o.id, o.params.toList.map (·.name), replace acc (toJson b))]
       | none => acc

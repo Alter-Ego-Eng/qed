@@ -233,6 +233,10 @@ inductive Value where
   /-- The largest or smallest element of a list attribute of integers, or
     `empty` when it is empty. -/
   | Pick (list : Id) (largest : Bool) (empty : Int)
+  /-- The value an operation that calls itself gives for these arguments
+    (step 35b): services compute it with a function of their own; fixed-size
+    targets refuse such operations. -/
+  | Apply (operation : Id) (arguments : Array Value)
   deriving Repr, BEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
@@ -256,6 +260,7 @@ partial def Value.toJsonImpl : Value → Json
   | .Choice condition chosen other => .obj #[("Choice", .obj #[("condition", Value.toJsonImpl condition), ("chosen", Value.toJsonImpl chosen), ("other", Value.toJsonImpl other)])]
   | .Loop fold «variable» list condition captured start => .obj #[("Loop", .obj #[("fold", toJson fold), ("variable", (Json.ofOption toJson) «variable»), ("list", toJson list), ("condition", (Json.ofOption Value.toJsonImpl) condition), ("captured", (Json.ofArray toJson) captured), ("start", (Json.ofOption toJson) start)])]
   | .Pick list largest empty => .obj #[("Pick", .obj #[("list", toJson list), ("largest", toJson largest), ("empty", toJson empty)])]
+  | .Apply operation arguments => .obj #[("Apply", .obj #[("operation", toJson operation), ("arguments", (Json.ofArray Value.toJsonImpl) arguments)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -282,6 +287,7 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "Choice" => return .Choice (← body.getWith Value.fromJsonImpl "condition") (← body.getWith Value.fromJsonImpl "chosen") (← body.getWith Value.fromJsonImpl "other")
   | "Loop" => return .Loop (← body.getWith fromJson? "fold") (← body.getWith (Json.toOption fromJson?) "variable") (← body.getWith fromJson? "list") (← body.getWith (Json.toOption Value.fromJsonImpl) "condition") (← body.getWith (Json.toArray fromJson?) "captured") (← body.getWith (Json.toOption fromJson?) "start")
   | "Pick" => return .Pick (← body.getWith fromJson? "list") (← body.getWith fromJson? "largest") (← body.getWith fromJson? "empty")
+  | "Apply" => return .Apply (← body.getWith fromJson? "operation") (← body.getWith (Json.toArray Value.fromJsonImpl) "arguments")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩

@@ -25,7 +25,8 @@
         "Association",
         "Hierarchy",
         "UnboundedList",
-        "Bridge"
+        "Bridge",
+        "Recursion"
       ],
       "type": "string"
     },

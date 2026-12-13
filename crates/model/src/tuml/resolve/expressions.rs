@@ -364,12 +364,20 @@ impl Resolver {
             S::Invoke(name, args) => {
                 let id = self.name(name)?;
                 // Operations are read in order, so only those written before
-                // this one are in the model yet: calls end.
-                let Some(op) = scope.model.operations.iter().find(|o| o.id == id) else {
+                // this one are in the model yet: calls end. An operation
+                // with a measure may call itself (step 35b).
+                let this = self.recursive.borrow().clone().filter(|o| o.id == id);
+                let Some(op) = scope
+                    .model
+                    .operations
+                    .iter()
+                    .find(|o| o.id == id)
+                    .or(this.as_ref())
+                else {
                     return Err(Error::at(
                         name.pos,
                         format!(
-                            "there is no operation \"{}\" written before this value (an operation calls only those written before it)",
+                            "there is no operation \"{}\" written before this value (an operation calls only those written before it, or itself when it states what decreases: \", decreasing the n:\")",
                             name.words.join(" ")
                         ),
                     )
@@ -378,7 +386,7 @@ impl Resolver {
                         scope.model.operations.iter().map(|o| words(&o.name)),
                     ));
                 };
-                if op.cases.is_empty() || op.refuses {
+                if (op.cases.is_empty() && op.measure.is_none()) || op.refuses {
                     return Err(Error::at(
                         name.pos,
                         format!(

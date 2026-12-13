@@ -69,6 +69,8 @@ Refused:
     > needs storage for links between objects; not supported on C targets yet
   - a class hierarchy
     > is part of a class hierarchy, not supported on C targets yet
+  - a recursive operation
+    > calls itself, which MISRA C:2012 forbids (Rule 17.2: no recursion); C targets need its result computed without calls
 
 Emulated:
   - quantifiers as loops
