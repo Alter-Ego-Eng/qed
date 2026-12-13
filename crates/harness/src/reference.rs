@@ -1,0 +1,227 @@
+//! Commands that print or check reference material: the words of the language,
+//! the catalogue of rules, views, contexts, grammars and schemas.
+
+use super::*;
+
+/// `qed language [--format json|textmate|editor] [--check]`: the words of
+/// the language and their roles (computed from the grammar), the editor
+/// support generated from them, or the Lean language gate's verdict.
+pub(super) fn language(args: &[&str]) -> Result<()> {
+    let mut format = "json";
+    let mut check = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--format" => format = it.next().ok_or("--format needs a value")?,
+            "--check" => check = true,
+            other => return Err(format!("unexpected argument {other:?}").into()),
+        }
+    }
+    let language = qed_model::grammar::language();
+    if check {
+        let diagnostics = run_checker(&["--language"], &canonical::to_string(&language)?)?;
+        return report(&diagnostics, &Sources::default(), Format::Text);
+    }
+    match format {
+        "json" => print!("{}", canonical::to_string(&language)?),
+        "textmate" => print!("{}", qed_model::grammar::textmate(&language)),
+        "editor" => print!("{}", qed_model::grammar::editor_settings(&language)),
+        other => {
+            return Err(format!("unknown format {other:?}: use json, textmate or editor").into());
+        }
+    }
+    Ok(())
+}
+
+/// `qed rules`: the catalogue of rules (`model/self/diagnostics.tuml`), as
+/// text, JSON or Markdown; `--docs FILE [--check]` rewrites (or checks) the
+/// tables of a document between `<!-- qed rules LIST -->` markers.
+pub(super) fn rules(args: &[&str]) -> Result<()> {
+    let (mut format, mut docs, mut check) = ("text", None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match *a {
+            "--format" => format = it.next().ok_or("--format needs a value")?,
+            "--docs" => docs = Some(*it.next().ok_or("--docs needs a file")?),
+            "--check" => check = true,
+            other => return Err(format!("unexpected argument {other:?}").into()),
+        }
+    }
+    use qed_model::rules;
+    if let Some(file) = docs {
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let updated = rules::update_docs(&text).map_err(|e| format!("{file}: {e}"))?;
+        if check {
+            if updated != text {
+                return Err(format!(
+                    "{file}: the tables of rules differ from model/self/diagnostics.tuml; run `qed rules --docs {file}`"
+                )
+                .into());
+            }
+        } else if updated != text {
+            std::fs::write(file, updated).map_err(|e| format!("{file}: {e}"))?;
+            eprintln!("qed: rewrote the tables of rules in {file}");
+        }
+        return Ok(());
+    }
+    let all = rules::all();
+    match format {
+        "text" => {
+            for e in &all {
+                let kind = if e.warning { "warning" } else { "error" };
+                println!(
+                    "{:<18} {kind:<7} {}: {}",
+                    e.code, e.element, e.specification
+                );
+            }
+        }
+        "json" => {
+            let rows: Vec<_> = all
+                .iter()
+                .map(|e| {
+                    serde_json::json!({
+                        "list": e.list, "rule": e.code, "element": e.element,
+                        "severity": if e.warning { "Warning" } else { "Error" },
+                        "specification": e.specification,
+                    })
+                })
+                .collect();
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        "markdown" => {
+            let mut lists: Vec<&str> = all.iter().map(|e| e.list).collect();
+            lists.dedup();
+            for list in lists {
+                println!("### {list}\n\n{}", rules::markdown(list));
+            }
+        }
+        other => {
+            return Err(format!("unknown format {other:?}: use text, json or markdown").into());
+        }
+    }
+    Ok(())
+}
+
+/// Run the Lean target gate on a target model.
+pub(super) fn run_target_gate(target: &qed_model::target::Target) -> Result<Vec<Diagnostic>> {
+    run_checker(&["--target"], &canonical::to_string(target)?)
+}
+
+pub(super) fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
+    let ir = std::env::temp_dir().join(format!("qed-check-{}.json", std::process::id()));
+    std::fs::write(&ir, json)?;
+    let gate = gate_command();
+    let output = std::process::Command::new(&gate)
+        .args(args)
+        .arg(&ir)
+        .output();
+    let _ = std::fs::remove_file(&ir);
+    let output = output.map_err(|e| format!("cannot run the Lean gate {}: {e}", gate.display()))?;
+    if output.status.code() == Some(2) {
+        return Err(format!(
+            "the Lean gate failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    let stdout = String::from_utf8(output.stdout)?;
+    Ok(serde_json::from_str(&stdout)?)
+}
+
+/// The bounded view of a model for a fixed-size target, as JSON: what a
+/// cartridge for that target generates from (`model/self/bounded.tuml`).
+pub(super) fn view(file: &str, target: &str, procedures: bool, transformed: bool) -> Result<()> {
+    let t = qed_cartridge_api::targets::by_name(target).ok_or_else(|| {
+        format!("unknown target {target:?}: use c, rust, systemverilog, wit or lean")
+    })?;
+    let model = qed_model::lowering::lower(&load_model(file)?);
+    if procedures {
+        let p = if transformed {
+            qed_cartridge_api::procedure::transformed(&model, t)
+        } else {
+            qed_cartridge_api::procedure::procedures(&model, t)
+        }
+        .map_err(|e| format!("{file}: {e}"))?;
+        print!("{}", canonical::to_string(&p)?);
+        return Ok(());
+    }
+    let v = qed_cartridge_api::bounded::view(&model, t).map_err(|e| format!("{file}: {e}"))?;
+    print!("{}", canonical::to_string(&v)?);
+    Ok(())
+}
+
+pub(super) fn context(file: &str, level: &str) -> Result<()> {
+    let detail = match level {
+        "structure" => tuml::Detail::Structure,
+        "summary" => tuml::Detail::Summary,
+        "full" => tuml::Detail::Full,
+        other => {
+            return Err(
+                format!("unknown detail level {other:?}: use structure, summary or full").into(),
+            );
+        }
+    };
+    print!("{}", tuml::print_with(&load_model(file)?, detail)?);
+    Ok(())
+}
+
+pub(super) fn grammar(start: &str, flags: &[&str]) -> Result<()> {
+    use qed_model::grammar::{self, Start};
+    let start = match start {
+        "model" => Start::Model,
+        "patch" => Start::Patch,
+        "target" => Start::Target,
+        "transformation" => Start::Transformation,
+        other => {
+            return Err(format!(
+                "unknown start symbol {other:?}: use model, patch, target or transformation"
+            )
+            .into());
+        }
+    };
+    let (mut format, mut vocabulary) = ("ebnf", None);
+    let mut rest = flags.iter();
+    while let Some(flag) = rest.next() {
+        match (*flag, rest.next()) {
+            ("--format", Some(f)) => format = f,
+            ("--vocabulary", Some(file)) => vocabulary = Some(load_model(file)?),
+            _ => return Err(format!("unexpected argument {flag:?}").into()),
+        }
+    }
+    let rules = grammar::rules(start, vocabulary.as_ref());
+    let text = match format {
+        "ebnf" => grammar::ebnf(&rules),
+        "gbnf" => grammar::gbnf(&rules),
+        "lark" => grammar::lark(&rules),
+        other => {
+            return Err(format!("unknown format {other:?}: use ebnf, gbnf or lark").into());
+        }
+    };
+    print!("{text}");
+    Ok(())
+}
+
+/// `qed schema --dir DIR [--check]`: every published schema, the IR in one
+/// file per package (step 32c).
+pub(super) fn schema_dir(dir: &str, check: bool) -> Result<()> {
+    let mut stale = Vec::new();
+    for (path, text) in canonical::schema_files()? {
+        let path = std::path::Path::new(dir).join(path);
+        if check {
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                stale.push(path.display().to_string());
+            }
+        } else {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&path, text)?;
+            println!("wrote {}", path.display());
+        }
+    }
+    if stale.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("stale, run qed schema --dir {dir}: {}", stale.join(", ")).into())
+    }
+}

@@ -1,0 +1,424 @@
+//! The unresolved syntax tree the parser produces: documents, declarations,
+//! patches and expressions.
+
+use super::*;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ident {
+    pub text: String,
+    pub pos: Pos,
+}
+
+/// A multi-word lowercase name, e.g. `item count`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Name {
+    pub words: Vec<String>,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Document {
+    pub name: Ident,
+    pub version: i64,
+    /// `uses Catalog and Payments`: the models this one depends on.
+    pub uses: Vec<Ident>,
+    /// `and the library Stripe`: the libraries it uses.
+    pub libraries: Vec<Ident>,
+    pub description: Option<String>,
+    pub decls: Vec<Decl>,
+    /// The line each declaration starts on, as parsed (patches that change
+    /// `decls` leave it behind): tools that edit a text cut it here, never
+    /// where a canonical print would put a declaration.
+    pub lines: Vec<u32>,
+}
+
+/// What an element defined in code is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeDeclKind {
+    Type,
+    Operation,
+}
+
+/// An enumeration value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiteralDecl {
+    pub name: Ident,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decl {
+    Enum {
+        name: Ident,
+        literals: Vec<LiteralDecl>,
+        description: Option<String>,
+    },
+    Class {
+        name: Ident,
+        is_abstract: bool,
+        superclass: Option<Ident>,
+        attrs: Vec<AttrDecl>,
+        description: Option<String>,
+    },
+    Rule {
+        name: String,
+        name_pos: Pos,
+        context: Ident,
+        condition: Expr,
+        description: Option<String>,
+    },
+    StateMachine {
+        name: Ident,
+        context: Ident,
+        states: Vec<StateDecl>,
+        transitions: Vec<TransitionDecl>,
+        description: Option<String>,
+    },
+    Association {
+        name: Ident,
+        ends: Vec<EndDecl>,
+        description: Option<String>,
+    },
+    /// `A Basket is defined in code.`, `Operation place order is defined in
+    /// code.`: an element known only at the structure level. A symbol that is
+    /// not a valid name is written in quotes (`Operation "get_or_create" …`).
+    Code {
+        kind: CodeDeclKind,
+        /// The name as written: a type name, the words of an operation name
+        /// joined by spaces, or the quoted symbol.
+        name: String,
+        quoted: bool,
+        pos: Pos,
+        description: Option<String>,
+        /// `An Attribute is defined in Qed.`: declared by another model,
+        /// named here before it is known (step 32a); `None`: in code.
+        model: Option<Ident>,
+    },
+    /// `Operation NAME with P (T) and … gives T [or refuses].`: a bridge,
+    /// known only by its contract; with `:` and cases, a library operation.
+    Operation {
+        name: Name,
+        params: Vec<ParamDecl>,
+        /// What it gives; named `result`.
+        result: ParamDecl,
+        refuses: bool,
+        description: Option<String>,
+        cases: Vec<CaseDecl>,
+    },
+    Query(Box<QueryDecl>),
+    Requirement(Box<RequirementDecl>),
+    /// `The NAME of a CLASS is VALUE.`: a derived value.
+    Derived {
+        name: Name,
+        context: Ident,
+        value: Expr,
+        description: Option<String>,
+    },
+}
+
+/// `Requirement "NAME" [for a CLASS][, refining "P" and …]:` then the model
+/// elements that meet it, one per line; `.` when nothing meets it yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RequirementDecl {
+    pub name: String,
+    pub name_pos: Pos,
+    /// `for a Pump`: the class whose rules, attributes, states and
+    /// transitions the items name.
+    pub context: Option<Ident>,
+    /// `refining "safe infusion"`: the requirements this one details.
+    pub refines: Vec<(String, Pos)>,
+    pub items: Vec<TraceItem>,
+    pub description: Option<String>,
+}
+
+/// A model element that meets a requirement, as a requirement names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TraceItem {
+    /// `Pump`: a class, an enumeration or an association.
+    Element(Ident),
+    /// `the delivered`: an attribute of the requirement's class.
+    Attribute(Name),
+    /// `Rule "within limit"`.
+    Rule(String, Pos),
+    /// `State machine Infusion`.
+    StateMachine(Ident),
+    /// `state Alarm`.
+    State(Ident),
+    /// `on dose, Running becomes Running`.
+    Transition {
+        event: Name,
+        /// `after 30 seconds, …`: the milliseconds of a timed transition.
+        after: Option<i64>,
+        source: Ident,
+        target: Ident,
+        pos: Pos,
+    },
+    /// `operation median`.
+    Operation(Name),
+    /// `query high readings`.
+    Query(Name),
+}
+
+/// `Query NAME [for a CLASS] [with P (T) and …]: RESULT.`: a question about
+/// the objects of the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryDecl {
+    pub name: Name,
+    /// `for a Sampler`: the class whose list is read.
+    pub context: Option<Ident>,
+    pub params: Vec<ParamDecl>,
+    /// `the [distinct] NAME of each …`.
+    pub projection: Option<Name>,
+    pub distinct: bool,
+    /// `each Order`: a finder's class.
+    pub selects: Option<Ident>,
+    /// `each reading of the readings`: the element, then the list.
+    pub element: Option<Name>,
+    pub list: Option<Name>,
+    pub condition: Option<Expr>,
+    pub description: Option<String>,
+}
+
+/// `- VALUE if CONDITION`, `- refuses otherwise`: a case of a library
+/// operation's body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaseDecl {
+    /// None: `otherwise`.
+    pub condition: Option<Expr>,
+    /// None: `refuses`.
+    pub result: Option<Expr>,
+    pub pos: Pos,
+}
+
+/// A patch: changes to one model, written in the same language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Patch {
+    pub model: Ident,
+    pub version: i64,
+    pub ops: Vec<Op>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    /// `Add:` declarations; merged into existing elements of the same name.
+    Add(Vec<Decl>),
+    /// `Replace:` declarations; each replaces the existing element of the same name.
+    Replace(Vec<Decl>),
+    /// `Remove Customer.`: a class (with its rules and state machine), an
+    /// enumeration or an association.
+    RemoveElement(Ident),
+    /// `Remove operation parse level.`
+    RemoveOperation(Name),
+    /// `Remove query large orders.`
+    RemoveQuery(Name),
+    /// `Remove requirement "never overdose".`
+    RemoveRequirement(String, Pos),
+    /// `Remove from an Order:` / `Remove from a Currency:` followed by items.
+    RemoveFromType { ty: Ident, items: Vec<TypeItem> },
+    /// `Remove from state machine Lifecycle for an Order:` followed by items.
+    RemoveFromMachine {
+        machine: Ident,
+        context: Ident,
+        items: Vec<MachineItem>,
+    },
+    /// `Move State, Transition and StateMachine to Machines.` and, for a
+    /// new model, its description (step 32b): classes, enumerations and
+    /// associations go to another model of the directory, which this one
+    /// then uses. It changes two models, so it is a patch of its own.
+    Move {
+        names: Vec<Ident>,
+        to: Ident,
+        description: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypeItem {
+    Attribute(Name),
+    Rule(String, Pos),
+    Literal(Ident),
+    StateMachine(Ident),
+    /// `- the room`: a derived value of the class.
+    Derived(Name),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MachineItem {
+    /// A state, together with every transition into or out of it.
+    State(Ident),
+    /// A transition, written as in the model without condition and effects.
+    Transition {
+        event: Name,
+        /// `after 30 seconds, …`: the milliseconds of a timed transition.
+        after: Option<i64>,
+        source: Ident,
+        target: Ident,
+        pos: Pos,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mult {
+    One,
+    Optional,
+    List,
+    OneOrMore,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeSpec {
+    pub mult: Mult,
+    /// `list of at most N`: the most elements a list holds.
+    pub max: Option<i64>,
+    pub reference: bool,
+    pub ty: Ident,
+    /// `text of at most N characters`.
+    pub length: Option<i64>,
+}
+
+/// `from MIN to MAX`: inclusive integer bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RangeDecl {
+    pub min: i64,
+    pub max: i64,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttrDecl {
+    pub name: Name,
+    pub spec: TypeSpec,
+    pub range: Option<RangeDecl>,
+    /// `initially VALUE`.
+    pub initial: Option<Expr>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParamDecl {
+    pub name: Name,
+    pub ty: Ident,
+    pub range: Option<RangeDecl>,
+    /// `text of at most N characters`.
+    pub length: Option<i64>,
+    /// `list of at most N ...`: operations only.
+    pub capacity: Option<i64>,
+}
+
+/// `set the TARGET to the result of OPERATION with (ARG, …) [or refuse]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallDecl {
+    pub target: Name,
+    pub operation: Name,
+    pub args: Vec<Expr>,
+    pub refuse: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateDecl {
+    pub name: Ident,
+    pub initial: bool,
+    pub is_final: bool,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransitionDecl {
+    pub event: Name,
+    /// `after 30 seconds, …`: a timed transition, its milliseconds; its
+    /// event is `time passes`.
+    pub after: Option<i64>,
+    pub params: Vec<ParamDecl>,
+    pub source: Ident,
+    pub target: Ident,
+    pub guard: Option<Expr>,
+    pub effects: Vec<(Name, Expr)>,
+    /// `add VALUE to the LIST` (a value) and `clear the LIST` (none).
+    pub updates: Vec<(Name, Option<Expr>)>,
+    /// `set the X to the result of …`.
+    pub calls: Vec<CallDecl>,
+    /// `, afterwards CONDITION`: the postcondition.
+    pub afterwards: Option<Expr>,
+    pub pos: Pos,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndDecl {
+    pub name: Name,
+    pub mult: Mult,
+    pub participant: Ident,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BinOp {
+    Plus,
+    Minus,
+    Times,
+    Eq,
+    Ne,
+    Gt,
+    Lt,
+    Ge,
+    Le,
+    And,
+    Or,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expr {
+    Number(String, Pos),
+    Text(String),
+    Bool(bool),
+    /// An enumeration value such as `EUR`.
+    Upper(Ident),
+    /// `the <name>`: an attribute or an event parameter.
+    The(Name),
+    /// `the <name> before the event`: an attribute's value before the event,
+    /// in a postcondition.
+    Before(Name),
+    Negative(Box<Expr>),
+    Not(Box<Expr>),
+    Binary(BinOp, Box<Expr>, Box<Expr>),
+    /// `the number of the LIST`.
+    Count(Name),
+    /// `the sum of the LIST`.
+    Sum(Name),
+    /// `the largest of the readings` (true) or `the smallest of …` (false).
+    Extreme(bool, Name),
+    /// `the source of the transition`: an attribute of an object reached
+    /// from this one.
+    Member(Name, Box<Expr>),
+    /// `the length of VALUE`.
+    Length(Box<Expr>),
+    /// `TEXT contains PART`.
+    Contains(Box<Expr>, Box<Expr>),
+    /// `the upper of the multiplicity is absent` (false) or `… is present`.
+    Presence(Box<Expr>, bool),
+    /// `the name starts with a capital letter`, `… has only letters and digits`.
+    TextTest(Box<Expr>, crate::ir::TextShape),
+    /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
+    /// the TARGET`.
+    Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
+    /// `no two LIST [such that FILTER] have the same KEY [and the same …]`;
+    /// each key is a path of names, the attribute first (31a).
+    Distinct(Name, Option<Box<Expr>>, Vec<Vec<Name>>),
+    /// `the doses is empty` (true) or `… is not empty` (false): a list
+    /// without elements or a text without characters (step 29e).
+    Empty(Box<Expr>, bool),
+    /// `its NAME`: the NAME of the element of the innermost quantifier, or
+    /// the object's own NAME when there is none (step 29e).
+    Its(Name),
+    /// `there is a VAR of the LIST such that CONDITION`. An empty LIST is
+    /// the list whose elements are VARs (`some state is final`, step 29e).
+    Exists(Name, Name, Box<Expr>),
+    /// `for each VAR of the LIST, CONDITION`.
+    ForAll(Name, Name, Box<Expr>),
+    /// `for each end of the ends of the association, …` (true) or `there is
+    /// an end of the ends of the association such that …` (false).
+    ElementsOf(bool, Name, Name, Box<Expr>, Box<Expr>),
+    /// `(VALUE if CONDITION, otherwise VALUE)`: the condition, the chosen
+    /// value, the other.
+    Choice(Box<Expr>, Box<Expr>, Box<Expr>),
+}

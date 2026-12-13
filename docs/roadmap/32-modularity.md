@@ -72,6 +72,17 @@ Plan, each part with the same fixed point and byte-for-byte checks:
   declaration kind, resolver by expression family, cartridges by artifact,
   `Ranges.lean` by proof), with no file above about 1000 lines kept by a CI
   check.
+  Done (2026-12-13): 22 files split by concern into child modules (the
+  parser into declarations, classes, machines, expressions and the syntax
+  tree; the resolver into document, machines, requirements, queries and
+  expressions; the C, `no_std` Rust and SystemVerilog cartridges into
+  header, events, library calls, expressions and modules; the harness
+  commands; translation, lifting, the simulator, OCL import, the printer;
+  `Ranges.lean` into intervals and evaluation, bounds and facts, rules).
+  Moves only, no behaviour changed: every generated artifact is unchanged
+  byte for byte. `scripts/check-file-sizes.py` keeps every source file
+  within 1000 lines in CI; exceptions need a ceiling in
+  `scripts/file-sizes.allow` (none today).
 - 32f. Changelog fragments (`changes/unreleased/*.md`, joined at release)
   and roadmap steps in their own files, so parallel branches do not
   conflict.

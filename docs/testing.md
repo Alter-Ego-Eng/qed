@@ -42,3 +42,7 @@ Planned:
   target gate on every model and golden diagnostics for a broken one
   (`model/fixtures/targets/`), and byte-identical cartridge output
 - the self-hosting fixed point
+- housekeeping: no source file above 1000 lines (`scripts/check-file-sizes.py`,
+  exceptions with a ceiling in `scripts/file-sizes.allow`), changelog
+  fragments well formed (`scripts/changelog.py --check`), published schemas
+  up to date (`qed schema --dir docs/reference --check`)

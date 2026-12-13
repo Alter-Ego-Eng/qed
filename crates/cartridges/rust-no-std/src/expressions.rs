@@ -1,0 +1,236 @@
+//! Rust expressions from model values.
+
+use super::*;
+
+impl<'a> Core<'a> {
+    /// An expression in `i32` arithmetic: its text, type and precedence.
+    pub(super) fn expr(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        x: &Value,
+        obj: &str,
+    ) -> Result<(String, Ty, u8), CartridgeError> {
+        let wrap = |r: &(String, Ty, u8), min: u8| {
+            if r.2 >= min {
+                r.0.clone()
+            } else {
+                format!("({})", r.0)
+            }
+        };
+        Ok(match x {
+            Value::Constant { value } if *value < 0 => (int(*value), Ty::Int, UNARY),
+            Value::Constant { value } => (int(*value), Ty::Int, ATOM),
+            Value::Truth { value } => (value.to_string(), Ty::Bool, ATOM),
+            Value::Literal { literal } => {
+                let l = self
+                    .enum_literal(literal)
+                    .ok_or_else(|| unsupported(element, format!("unknown value {literal}")))?;
+                let owner = literal.rsplit_once('.').map_or("", |p| p.0).to_string();
+                (l, Ty::Enum(owner), ATOM)
+            }
+            Value::Field { attribute: attr } => {
+                let v = c
+                    .values
+                    .iter()
+                    .find(|v| v.attr.id == *attr)
+                    .ok_or_else(|| unsupported(element, format!("{attr} is not stored")))?;
+                match &v.kind {
+                    Kind::IntKind { .. } => (local(&v.attr.name), Ty::Int, ATOM),
+                    k => (
+                        format!("{obj}.{}", ident(&snake(&v.attr.name))),
+                        ty(k),
+                        ATOM,
+                    ),
+                }
+            }
+            Value::Earlier { .. } => {
+                return Err(unsupported(
+                    element,
+                    "a value before the event is read only in a postcondition",
+                ));
+            }
+            Value::Name { name } if self.scope.borrow().iter().any(|(v, _)| v == name) => {
+                let scope = self.scope.borrow();
+                let (_, t) = scope.iter().rev().find(|(v, _)| v == name).unwrap();
+                (local(name), t.clone(), ATOM)
+            }
+            Value::Name { name } => {
+                let e = e.ok_or_else(|| unsupported(element, "a parameter outside an event"))?;
+                let i = e
+                    .params
+                    .iter()
+                    .position(|p| p.name == *name)
+                    .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
+                (local(name), ty(&e.kinds[i]), ATOM)
+            }
+            Value::Unary {
+                operator: op,
+                operand,
+            } => {
+                let r = self.expr(c, e, element, operand, obj)?;
+                match op {
+                    Operator::Not => (format!("!{}", wrap(&r, UNARY)), Ty::Bool, UNARY),
+                    Operator::Neg => (format!("-{}", wrap(&r, UNARY)), r.1, UNARY),
+                    _ => return Err(unsupported(element, format!("{op:?} on one value"))),
+                }
+            }
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } if range_test(op, lhs, rhs).is_some() => {
+                // As clippy asks: `x < 50 || x > 4000` is `!(50..=4000).contains(&x)`.
+                let (inside, v, lo, hi) = range_test(op, lhs, rhs).expect("a range test");
+                let x = self.expr(c, e, element, v, obj)?;
+                let test = format!("({}..={}).contains(&{})", int(lo), int(hi), wrap(&x, UNARY));
+                if inside {
+                    (test, Ty::Bool, ATOM)
+                } else {
+                    (format!("!{test}"), Ty::Bool, UNARY)
+                }
+            }
+            Value::Binary {
+                operator: op,
+                left: lhs,
+                right: rhs,
+            } => {
+                let l = self.expr(c, e, element, lhs, obj)?;
+                let r = self.expr(c, e, element, rhs, obj)?;
+                let (sym, t, p) = match op {
+                    Operator::Add => ("+", Ty::Int, ADD),
+                    Operator::Sub => ("-", Ty::Int, ADD),
+                    Operator::Mul => ("*", Ty::Int, MUL),
+                    Operator::Eq => ("==", Ty::Bool, CMP),
+                    Operator::Ne => ("!=", Ty::Bool, CMP),
+                    Operator::Lt => ("<", Ty::Bool, CMP),
+                    Operator::Le => ("<=", Ty::Bool, CMP),
+                    Operator::Gt => (">", Ty::Bool, CMP),
+                    Operator::Ge => (">=", Ty::Bool, CMP),
+                    Operator::And => ("&&", Ty::Bool, AND),
+                    Operator::Or => ("||", Ty::Bool, OR),
+                    Operator::Not | Operator::Neg => {
+                        return Err(unsupported(element, format!("{op:?} on two values")));
+                    }
+                };
+                // Comparisons do not chain; the right operand of `-` binds tighter.
+                let lmin = if p == CMP { p + 1 } else { p };
+                (
+                    format!("{} {sym} {}", wrap(&l, lmin), wrap(&r, p + 1)),
+                    t,
+                    p,
+                )
+            }
+            Value::Count { list } | Value::Total { list } => {
+                let v = self.list(c, element, list)?;
+                let op = if matches!(x, Value::Count { .. }) {
+                    "count"
+                } else {
+                    "sum"
+                };
+                (
+                    format!("{obj}.{}.{op}()", ident(&snake(&v.attr.name))),
+                    Ty::Int,
+                    ATOM,
+                )
+            }
+            Value::Pick {
+                list,
+                largest,
+                empty,
+            } => {
+                let v = self.list(c, element, list)?;
+                let op = if *largest { "largest" } else { "smallest" };
+                (
+                    format!(
+                        "{obj}.{}.{op}({})",
+                        ident(&snake(&v.attr.name)),
+                        int(*empty)
+                    ),
+                    Ty::Int,
+                    ATOM,
+                )
+            }
+            Value::Exists {
+                variable: var,
+                list,
+                condition: body,
+            }
+            | Value::ForAll {
+                variable: var,
+                list,
+                condition: body,
+            } => {
+                let v = self.list(c, element, list)?;
+                let elements = if matches!(v.kind, Kind::IntKind { .. }) {
+                    "ints"
+                } else {
+                    "items"
+                };
+                self.scope.borrow_mut().push((var.clone(), ty(&v.kind)));
+                let b = self.expr(c, e, element, body, obj);
+                self.scope.borrow_mut().pop();
+                let b = b?;
+                let quantifier = if matches!(x, Value::Exists { .. }) {
+                    "any"
+                } else {
+                    "all"
+                };
+                // Plain loops on the list (no iterator adapters to
+                // instantiate per condition): `any_int` for integers.
+                let suffix = if elements == "ints" { "_int" } else { "" };
+                (
+                    format!(
+                        "{obj}.{}.{quantifier}{suffix}(|{}| {})",
+                        ident(&snake(&v.attr.name)),
+                        local(var),
+                        b.0
+                    ),
+                    Ty::Bool,
+                    ATOM,
+                )
+            }
+            Value::Length { .. } | Value::Contains { .. } => {
+                return Err(unsupported(
+                    element,
+                    "text is not supported on no_std targets",
+                ));
+            }
+            Value::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                let k = self.expr(c, e, element, condition, obj)?;
+                let a = self.expr(c, e, element, chosen, obj)?;
+                let b = self.expr(c, e, element, other, obj)?;
+                if a.1 != b.1 {
+                    return Err(unsupported(element, "a choice between values of two types"));
+                }
+                // An `if` expression binds loosest: in parentheses as an operand.
+                idiom(element, Idiom::Selections)?;
+                (
+                    format!(
+                        "core::hint::select_unpredictable({}, {}, {})",
+                        k.0, a.0, b.0
+                    ),
+                    a.1,
+                    ATOM,
+                )
+            }
+            Value::Element { .. } | Value::Loop { .. } => {
+                return Err(unsupported(
+                    element,
+                    "no_std targets read lists with iterators: they are not unrolled or written as loops",
+                ));
+            }
+            Value::Fraction { .. } | Value::Text { .. } => {
+                return Err(unsupported(
+                    element,
+                    "decimals and text are not supported on no_std targets",
+                ));
+            }
+        })
+    }
+}

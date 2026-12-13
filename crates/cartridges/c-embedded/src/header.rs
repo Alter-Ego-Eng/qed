@@ -1,0 +1,577 @@
+//! The header: types, bridges, classes, queries and event signatures, with ACSL contracts.
+
+use super::*;
+
+impl<'a> Gen<'a> {
+    pub(super) fn header(&self) -> Result<String, CartridgeError> {
+        let guard = format!("{}_H", self.prefix.to_ascii_uppercase());
+        let mut s = self.header_comment();
+        s.push_str(&format!(
+            "#ifndef {guard}\n#define {guard}\n\n#include <stdbool.h>\n#include <stdint.h>\n"
+        ));
+        if let Some(d) = &self.model.description {
+            s.push('\n');
+            s.push_str(&comment(d, ""));
+        }
+
+        // Status codes
+        s.push_str("\n/** The result of an operation. */\ntypedef enum {\n");
+        for st in &targets::c().statuses {
+            s.push_str(&format!(
+                "    {}_{}, /**< {} */\n",
+                self.prefix.to_ascii_uppercase(),
+                st.name,
+                st.description
+            ));
+        }
+        s.push_str(&format!("}} {};\n", self.status_type()));
+
+        // Enumerations
+        for e in &self.model.enums {
+            s.push('\n');
+            s.push_str(&comment(
+                &format!(
+                    "{}{}",
+                    e.description.as_deref().unwrap_or(&e.name),
+                    format_args!("\n\nModel element `{}`.", e.id)
+                ),
+                "",
+            ));
+            s.push_str("typedef enum {\n");
+            for l in &e.literals {
+                s.push_str(&format!(
+                    "    {},\n",
+                    self.enum_literal(&l.id).unwrap_or_default()
+                ));
+            }
+            s.push_str(&format!("}} {};\n", self.enum_type(&e.id)));
+        }
+
+        // Library operations are generated in the source; bridges are
+        // declared for the integrator.
+        for b in self.bridges.iter().filter(|b| b.op.cases.is_empty()) {
+            s.push_str(&self.bridge_header(b));
+        }
+        for c in &self.classes {
+            s.push_str(&self.class_header(c)?);
+        }
+        s.push_str(&format!("\n#endif /* {guard} */\n"));
+        Ok(s)
+    }
+
+    /// `probe_median`: the function of an operation, which the integrator
+    /// implements with a library.
+    pub(super) fn bridge_function(&self, b: &bounded::Bridge<'_>) -> String {
+        format!("{}_{}", self.prefix, c_ident(&snake(&b.op.name)))
+    }
+
+    pub(super) fn bridge_c_type(&self, k: &Kind) -> String {
+        match k {
+            Kind::IntKind { .. } => "int32_t".to_string(),
+            Kind::BoolKind => "bool".to_string(),
+            Kind::EnumKind { enumeration } => self.enum_type(enumeration),
+        }
+    }
+
+    pub(super) fn bridge_params(&self, b: &bounded::Bridge<'_>) -> Vec<String> {
+        let mut params = Vec::new();
+        for (p, k) in b.op.params.iter().zip(&b.kinds) {
+            let name = c_ident(&snake(&p.name));
+            let ty = self.bridge_c_type(k);
+            if p.capacity.is_some() {
+                params.push(format!("const {ty} {name}[]"));
+                params.push(format!("uint32_t {name}_count"));
+            } else {
+                params.push(format!("{ty} {name}"));
+            }
+        }
+        if b.op.refuses {
+            params.push(format!("{} *result", self.bridge_c_type(&b.result)));
+        }
+        params
+    }
+
+    /// The ACSL contract of an operation's function: its parameters'
+    /// ranges and arrays, what it writes, and (`proved`) its result range.
+    pub(super) fn bridge_acsl(&self, b: &bounded::Bridge<'_>, proved: bool) -> String {
+        let mut lines = Vec::new();
+        for p in &b.op.params {
+            let name = c_ident(&snake(&p.name));
+            match (p.capacity, &p.range) {
+                (Some(n), _) => {
+                    lines.push(format!("requires \\valid_read({name} + (0 .. {n} - 1));"))
+                }
+                (None, Some(r)) if matches!(p.r#type, TypeRef::PrimTypeRef { .. }) => {
+                    lines.push(format!(
+                        "requires {} <= {name} <= {};",
+                        int_lit(r.min).0,
+                        int_lit(r.max).0
+                    ))
+                }
+                _ => {}
+            }
+        }
+        let range = match (&b.result, &b.op.result.range) {
+            (Kind::IntKind { .. }, Some(r)) => Some((int_lit(r.min).0, int_lit(r.max).0)),
+            _ => None,
+        };
+        if b.op.refuses {
+            lines.push("requires \\valid(result);".to_string());
+            lines.push("assigns *result;".to_string());
+            if let (true, Some((lo, hi))) = (proved, &range) {
+                lines.push(format!("ensures \\result ==> {lo} <= *result <= {hi};"));
+            }
+        } else {
+            lines.push("assigns \\nothing;".to_string());
+            if let (true, Some((lo, hi))) = (proved, &range) {
+                lines.push(format!("ensures {lo} <= \\result <= {hi};"));
+            }
+        }
+        format!("/*@ {} */\n", lines.join("\n    "))
+    }
+
+    /// The declaration of an operation's function, with its contract.
+    pub(super) fn bridge_header(&self, b: &bounded::Bridge<'_>) -> String {
+        let mut text =
+            b.op.description
+                .clone()
+                .unwrap_or_else(|| format!("The operation `{}`.", tuml_words(&b.op.name)));
+        text.push_str(&format!(
+            "\n\nModel element `{}`. Provided by the integrator, with a library of the\ntarget; the generated code checks its result against the contract.",
+            b.op.id
+        ));
+        let bounds = |r: &Option<qed_model::ir::Range>| match r {
+            Some(r) => format!(" from {} to {}", words_num(r.min), words_num(r.max)),
+            None => String::new(),
+        };
+        let mut lines = Vec::new();
+        for p in &b.op.params {
+            let name = c_ident(&snake(&p.name));
+            if let Some(n) = p.capacity {
+                let each = match &p.range {
+                    Some(_) => format!(", each{}", bounds(&p.range)),
+                    None => String::new(),
+                };
+                lines.push(format!("@param {name} at most {n} values{each}"));
+                lines.push(format!("@param {name}_count how many values {name} holds"));
+            } else {
+                lines.push(format!("@param {name}{}", bounds(&p.range)));
+            }
+        }
+        if b.op.refuses {
+            lines.push(format!(
+                "@param result the result{}",
+                bounds(&b.op.result.range)
+            ));
+            lines.push(
+                "@return true with a result; false when it refuses (the event is then refused)"
+                    .to_string(),
+            );
+        } else {
+            lines.push(format!("@return the result{}", bounds(&b.op.result.range)));
+        }
+        text.push('\n');
+        for l in lines {
+            text.push_str(&format!("\n{l}"));
+        }
+        let ret = if b.op.refuses {
+            "bool".to_string()
+        } else {
+            self.bridge_c_type(&b.result)
+        };
+        format!(
+            "\n{}{}{ret} {}({});\n",
+            comment(&text, ""),
+            self.bridge_acsl(b, false),
+            self.bridge_function(b),
+            self.bridge_params(b).join(", ")
+        )
+    }
+
+    pub(super) fn class_header(&self, c: &ClassGen<'_>) -> Result<String, CartridgeError> {
+        let mut s = String::new();
+        if let Some(m) = c.machine {
+            s.push('\n');
+            s.push_str(&comment(
+                &format!(
+                    "{}\n\nModel element `{}`.",
+                    m.description
+                        .clone()
+                        .unwrap_or_else(|| format!("The states of {} {}.", m.name, c.class.name)),
+                    m.id
+                ),
+                "",
+            ));
+            s.push_str("typedef enum {\n");
+            for st in &m.states {
+                s.push_str(&format!("    {},\n", c.state_literal(&st.id)));
+            }
+            s.push_str(&format!("}} {};\n", c.state_type));
+        }
+        s.push('\n');
+        s.push_str(&comment(
+            &format!(
+                "{}\n\nModel element `{}`.",
+                c.class
+                    .description
+                    .clone()
+                    .unwrap_or_else(|| format!("A {}.", c.class.name)),
+                c.class.id
+            ),
+            "",
+        ));
+        s.push_str("typedef struct {\n");
+        // Members by alignment, widest first, so the struct has no padding
+        // between them; model order within a width. Enumerations last:
+        // their size is the target's (1 byte with the short enums of the
+        // Arm embedded ABI, 4 on most hosts).
+        let mut members: Vec<(u8, String)> = Vec::new();
+        for f in &c.fields {
+            let mut s = String::new();
+            let mut text = f.attr.description.clone().unwrap_or_default();
+            let bounds = match (&f.range, f.capacity) {
+                (Some(r), None) => format!("From {} to {}.", words_num(r.min), words_num(r.max)),
+                (Some(r), Some((n, _))) => format!(
+                    "At most {n} values, each from {} to {}: the first `{}` elements.",
+                    words_num(r.min),
+                    words_num(r.max),
+                    f.count()
+                ),
+                (None, Some((n, _))) => {
+                    format!("At most {n} values: the first `{}` elements.", f.count())
+                }
+                (None, None) => String::new(),
+            };
+            if !bounds.is_empty() {
+                if !text.is_empty() {
+                    text.push_str("\n\n");
+                }
+                text.push_str(&bounds);
+            }
+            if !text.is_empty() {
+                s.push_str(&comment(&text, "    "));
+            }
+            match f.capacity {
+                Some((n, count_type)) => {
+                    s.push_str(&format!("    {} {}[{n}];\n", f.c_type, f.ident));
+                    members.push((width_rank(&f.c_type), s));
+                    members.push((
+                        width_rank(count_type),
+                        format!("    {count_type} {};\n", f.count()),
+                    ));
+                }
+                None => {
+                    s.push_str(&format!("    {} {};\n", f.c_type, f.ident));
+                    members.push((width_rank(&f.c_type), s));
+                }
+            }
+        }
+        if c.machine.is_some() {
+            members.push((3, format!("    {} {};\n", c.state_type, c.state_field)));
+        }
+        members.sort_by_key(|m| m.0);
+        for (_, m) in members {
+            s.push_str(&m);
+        }
+        s.push_str(&format!("}} {}_t;\n", c.prefix));
+
+        let t = format!("{}_t", c.prefix);
+        s.push_str(&format!(
+            "\n/**\n * Set every value of a {} to its initial value{}.\n *\n * @retval {} the rules of the model hold for the initial values\n * @retval {} they do not\n * @retval {} `self` is NULL\n */\n{} {}_init({t} *self);\n",
+            c.class.name,
+            if c.machine.is_some() {
+                ", in the initial state"
+            } else {
+                ""
+            },
+            self.status(Outcome::Ok),
+            self.status(Outcome::RuleBroken),
+            self.status(Outcome::InvalidArgument),
+            self.status_type(),
+            c.prefix
+        ));
+        s.push_str(&format!(
+            "\n/**\n * Whether the ranges and rules of the model hold for a {}.\n */\nbool {}_rules_hold(const {t} *self);\n",
+            c.class.name, c.prefix
+        ));
+        for e in &c.events {
+            s.push('\n');
+            s.push_str(&self.event_doc(c.machine.unwrap(), e, self.procedure(c, e)?));
+            s.push_str(&format!("{};\n", self.event_signature(c, e)));
+        }
+        for q in self.queries.iter().filter(|q| q.class == c.class.id) {
+            s.push_str(&self.query_doc(c, q)?);
+            s.push_str(&format!("{};\n", self.query_signature(c, q)?));
+        }
+        Ok(s)
+    }
+
+    /// A query's C function: `const T *self`, its parameters, then the
+    /// array the values found are written to and their number.
+    pub(super) fn query_signature(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let f = list_field(c, &bq.query.id, bq.list)?;
+        let (n, count_type) = f.capacity.expect("a list field");
+        let mut params = vec![format!("const {}_t *self", c.prefix)];
+        for p in &bq.query.params {
+            params.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
+        }
+        params.push(format!("{} found_values[{n}]", f.c_type));
+        params.push(format!("{count_type} *found_count"));
+        Ok(format!(
+            "{} {}_{}({})",
+            self.status_type(),
+            c.prefix,
+            c_ident(&snake(&bq.query.name)),
+            params.join(", ")
+        ))
+    }
+
+    pub(super) fn query_doc(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let f = list_field(c, &q.id, bq.list)?;
+        let mut s = format!(
+            "\n/**\n * {}\n *\n * Model element `{}`: writes the {} that meet its condition to\n * `found_values`, in their order, and their number to `found_count`.\n",
+            q.description
+                .clone()
+                .unwrap_or_else(|| format!("The query `{}`.", tuml_words(&q.name)))
+                .replace('\n', "\n * "),
+            q.id,
+            tuml_words(&f.attr.name)
+        );
+        if !q.params.is_empty() {
+            s.push_str(" *\n");
+        }
+        for p in &q.params {
+            s.push_str(&format!(" * @param {}", self.param_ident(p)));
+            if let Some(r) = &p.range {
+                s.push_str(&format!(
+                    " from {} to {}",
+                    words_num(r.min),
+                    words_num(r.max)
+                ));
+            }
+            s.push('\n');
+        }
+        s.push_str(&format!(
+            " *\n * @retval {} the values are written\n",
+            self.status(Outcome::Ok)
+        ));
+        if q.params.iter().any(|p| p.range.is_some()) {
+            s.push_str(&format!(
+                " * @retval {} a parameter is outside its range\n",
+                self.status(Outcome::OutOfRange)
+            ));
+        }
+        s.push_str(&format!(
+            " * @retval {} a pointer is NULL\n */\n",
+            self.status(Outcome::InvalidArgument)
+        ));
+        Ok(s)
+    }
+
+    /// A query (step 24): the values of a list that meet a condition, in
+    /// their order, copied to the caller's array; the object is unchanged.
+    pub(super) fn query(
+        &self,
+        c: &ClassGen<'_>,
+        bq: &bounded::BoundedQuery<'_>,
+    ) -> Result<String, CartridgeError> {
+        let q = bq.query;
+        let f = list_field(c, &q.id, bq.list)?;
+        let (n, count_type) = f.capacity.expect("a list field");
+        let var = q.element.clone().unwrap_or_default();
+        let mut local = c_ident(&snake(&var));
+        if LOCALS.contains(&local.as_str()) {
+            local.push_str("_value");
+        }
+        let (elem, elem_ty) = match &f.ty {
+            CTy::Int => (
+                format!("(int32_t)self->{}[position]", f.ident),
+                "int32_t".to_string(),
+            ),
+            other => (
+                format!("self->{}[position]", f.ident),
+                self.scalar_c_type(other),
+            ),
+        };
+        let condition = q
+            .condition
+            .as_ref()
+            .map(|e| self.rewritten(&q.params, std::slice::from_ref(&var), &lower(e)));
+        let test = match &condition {
+            Some(v) => {
+                self.scope
+                    .borrow_mut()
+                    .push((var.clone(), local.clone(), f.ty.clone()));
+                let r = self.expr(c, &q.params, &q.id, v, "self->");
+                self.scope.borrow_mut().pop();
+                let (text, ty, _) = r?;
+                if ty != CTy::Bool {
+                    return Err(unsupported(&q.id, "a condition is true or false"));
+                }
+                Some(text)
+            }
+            None => None,
+        };
+        let mut s = format!(
+            "\n/*@ requires self == \\null || (\\valid_read(self) && {p}_valid(self));\n    requires found_values == \\null || \\valid(found_values + (0 .. {last}));\n    requires found_count == \\null || \\valid(found_count);\n    requires (self != \\null && found_values != \\null && found_count != \\null) ==> \\separated(found_values + (0 .. {last}), found_count, self);\n    assigns found_values[0 .. {last}], *found_count;\n    ensures (self == \\null || found_values == \\null || found_count == \\null) ==> \\result == {invalid};\n    ensures \\result == {ok} ==> *found_count <= {n}; */\n{}\n{{\n    {} status = {ok};\n",
+            self.query_signature(c, bq)?,
+            self.status_type(),
+            p = c.prefix,
+            last = n - 1,
+            invalid = self.status(Outcome::InvalidArgument),
+            ok = self.status(Outcome::Ok),
+        );
+        for p in &q.params {
+            if !condition
+                .as_ref()
+                .is_some_and(|v| procedure::uses_name(v, &p.name))
+                && p.range.is_none()
+            {
+                s.push_str(&format!("    (void){};\n", self.param_ident(p)));
+            }
+        }
+        s.push_str(&format!(
+            "    if ((self == NULL) || (found_values == NULL) || (found_count == NULL)) {{\n        status = {};\n",
+            self.status(Outcome::InvalidArgument)
+        ));
+        let mut range_checks = Vec::new();
+        for p in &q.params {
+            let Some(r) = &p.range else { continue };
+            let name = self.param_ident(p);
+            if r.min > INT32_MIN {
+                range_checks.push(format!("({name} < {})", int_lit(r.min).0));
+            }
+            if r.max < INT32_MAX {
+                range_checks.push(format!("({name} > {})", int_lit(r.max).0));
+            }
+        }
+        if !range_checks.is_empty() {
+            s.push_str(&format!(
+                "    }} else if ({}) {{\n        status = {};\n",
+                range_checks.join(" || "),
+                self.status(Outcome::OutOfRange)
+            ));
+        }
+        s.push_str(&format!(
+            "    }} else {{\n        {count_type} found = 0U;\n        /*@ loop invariant 0 <= position <= {n};\n            loop invariant 0 <= found <= position;\n            loop assigns position, found, found_values[0 .. {last}];\n            loop variant {n} - position; */\n        for ({count_type} position = 0U; (position < self->{}) && (position < {n}U); position++) {{\n",
+            f.count(),
+            last = n - 1
+        ));
+        let keep = format!(
+            "found_values[found] = self->{}[position];\n{pad}found++;\n",
+            f.ident,
+            pad = if test.is_some() {
+                "                "
+            } else {
+                "            "
+            }
+        );
+        match &test {
+            Some(t) => s.push_str(&format!(
+                "            const {elem_ty} {local} = {elem};\n            if ({t}) {{\n                {keep}            }}\n"
+            )),
+            None => s.push_str(&format!("            {keep}")),
+        }
+        s.push_str("        }\n        *found_count = found;\n    }\n    return status;\n}\n");
+        Ok(s)
+    }
+
+    pub(super) fn event_doc(&self, m: &StateMachine, e: &EventView<'_>, p: &Procedure) -> String {
+        let mut text = format!("The event `{}`.", tuml_words(&e.name));
+        for t in &e.transitions {
+            text.push_str(&format!("\n\n- `{}`", t.id));
+            if let Some(d) = &t.description {
+                // The description keeps its own line breaks, under the bullet.
+                text.push(':');
+                for line in doc::lines(d) {
+                    text.push_str(&format!("\n  {line}"));
+                }
+            }
+        }
+        if !e.params.is_empty() {
+            text.push('\n');
+            for p in e.params {
+                text.push_str(&format!("\n@param {}", self.param_ident(p)));
+                if let Some(r) = &p.range {
+                    text.push_str(&format!(
+                        " from {} to {}",
+                        words_num(r.min),
+                        words_num(r.max)
+                    ));
+                }
+            }
+        }
+        // Only the results this event can have.
+        let mut results = vec![(
+            Outcome::Ok,
+            "the event happened; otherwise the object is unchanged",
+        )];
+        if e.params.iter().any(|p| p.range.is_some()) {
+            results.push((Outcome::OutOfRange, "a parameter is outside its range"));
+        }
+        let sources: BTreeSet<&str> = p.branches.iter().map(|b| b.source.as_str()).collect();
+        if m.states.len() > sources.len() {
+            results.push((
+                Outcome::NotAllowed,
+                "the current state has no transition on this event",
+            ));
+        }
+        if procedure::refusable(p) {
+            results.push((Outcome::Refused, "no condition holds"));
+        }
+        results.push((
+            Outcome::RuleBroken,
+            "the result would break a range or a rule",
+        ));
+        results.push((Outcome::InvalidArgument, "`self` is NULL"));
+        text.push('\n');
+        for (outcome, why) in results {
+            text.push_str(&format!("\n@retval {} {why}", self.status(outcome)));
+        }
+        comment(&text, "")
+    }
+
+    pub(super) fn param_ident(&self, p: &Parameter) -> String {
+        let name = c_ident(&snake(&p.name));
+        if LOCALS.contains(&name.as_str()) {
+            format!("{name}_arg")
+        } else {
+            name
+        }
+    }
+
+    pub(super) fn param_c_type(&self, p: &Parameter) -> String {
+        match &p.r#type {
+            TypeRef::PrimTypeRef {
+                prim: PrimType::Int,
+            } => "int32_t".to_string(),
+            TypeRef::PrimTypeRef {
+                prim: PrimType::Bool,
+            } => "bool".to_string(),
+            TypeRef::EnumTypeRef { target } => self.enum_type(target),
+            _ => "int32_t".to_string(),
+        }
+    }
+
+    pub(super) fn event_signature(&self, c: &ClassGen<'_>, e: &EventView<'_>) -> String {
+        let mut params = vec![format!("{}_t *self", c.prefix)];
+        for p in e.params {
+            params.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
+        }
+        format!(
+            "{} {}({})",
+            self.status_type(),
+            e.function,
+            params.join(", ")
+        )
+    }
+}

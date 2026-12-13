@@ -1,0 +1,270 @@
+/-
+Intervals of integers and the meaning of expressions (`eval`), on which the
+range rules (`Qed.Gate.Ranges`) are proved sound.
+-/
+import Qed.Report
+import Qed.Model
+import Qed.Gate.Expressions
+
+namespace Qed.Ranges
+open Qed.Diagnostics (ModelRule)
+open Qed Qed.IR Qed.Expressions
+
+/-! ## Intervals -/
+
+structure Iv where
+  lo : Int
+  hi : Int
+  deriving DecidableEq, Repr
+
+def Iv.has (i : Iv) (v : Int) : Prop := i.lo ≤ v ∧ v ≤ i.hi
+
+/-- `i` lies within `j`. -/
+def Iv.within (i j : Iv) : Prop := j.lo ≤ i.lo ∧ i.hi ≤ j.hi
+
+instance (i j : Iv) : Decidable (i.within j) := by unfold Iv.within; infer_instance
+
+def ofRange (r : Range) : Iv := ⟨r.min, r.max⟩
+
+/-- 32-bit two's complement integers: the width of intermediate results. -/
+def int32 : Iv := ⟨-2147483648, 2147483647⟩
+
+def addIv (i j : Iv) : Iv := ⟨i.lo + j.lo, i.hi + j.hi⟩
+def subIv (i j : Iv) : Iv := ⟨i.lo - j.hi, i.hi - j.lo⟩
+def negIv (i : Iv) : Iv := ⟨-i.hi, -i.lo⟩
+def mulIv (i j : Iv) : Iv :=
+  ⟨min (min (i.lo * j.lo) (i.lo * j.hi)) (min (i.hi * j.lo) (i.hi * j.hi)),
+   max (max (i.lo * j.lo) (i.lo * j.hi)) (max (i.hi * j.lo) (i.hi * j.hi))⟩
+
+theorem mul_side (a b x y : Int) (h1 : a ≤ x) (h2 : x ≤ b) :
+    min (a * y) (b * y) ≤ x * y ∧ x * y ≤ max (a * y) (b * y) := by
+  rcases Int.le_total 0 y with hy | hy
+  · have p1 := Int.mul_le_mul_of_nonneg_right h1 hy
+    have p2 := Int.mul_le_mul_of_nonneg_right h2 hy
+    generalize a * y = p at *
+    generalize b * y = q at *
+    generalize x * y = r at *
+    omega
+  · have p1 := Int.mul_le_mul_of_nonpos_right h1 hy
+    have p2 := Int.mul_le_mul_of_nonpos_right h2 hy
+    generalize a * y = p at *
+    generalize b * y = q at *
+    generalize x * y = r at *
+    omega
+
+theorem mulIv_sound {i j : Iv} {x y : Int} (hx : i.has x) (hy : j.has y) :
+    (mulIv i j).has (x * y) := by
+  obtain ⟨hx1, hx2⟩ := hx
+  obtain ⟨hy1, hy2⟩ := hy
+  have A := mul_side i.lo i.hi x y hx1 hx2
+  have B := mul_side j.lo j.hi y i.lo hy1 hy2
+  have C := mul_side j.lo j.hi y i.hi hy1 hy2
+  rw [Int.mul_comm j.lo i.lo, Int.mul_comm j.hi i.lo, Int.mul_comm y i.lo] at B
+  rw [Int.mul_comm j.lo i.hi, Int.mul_comm j.hi i.hi, Int.mul_comm y i.hi] at C
+  unfold mulIv Iv.has
+  simp only
+  generalize i.lo * y = p at *
+  generalize i.hi * y = q at *
+  generalize x * y = r at *
+  generalize i.lo * j.lo = s1 at *
+  generalize i.lo * j.hi = s2 at *
+  generalize i.hi * j.lo = s3 at *
+  generalize i.hi * j.hi = s4 at *
+  omega
+
+/-! ## Values and evaluation (semantics) -/
+
+inductive Val where
+  | int (v : Int)
+  | bool (b : Bool)
+  | text (s : String)
+  | enum (l : Id)
+  deriving DecidableEq
+
+/-- A state: the values of attributes, of the event's parameters, and the
+elements of list attributes. -/
+structure Env where
+  attr : Id → Option Val
+  param : String → Option Val
+  list : Id → Option (List Val)
+  /-- The values of attributes before the event (`the X before the event`,
+  in a postcondition). -/
+  pre : Id → Option Val := fun _ => none
+
+/-- The state seen by a quantifier's condition: the element named like a
+parameter. -/
+def Env.bind (ρ : Env) (v : String) (x : Val) : Env :=
+  { ρ with param := fun p => if p = v then some x else ρ.param p }
+
+/-- The largest (smallest) of `m` and integers, by `max` (`min`). -/
+def extFrom (largest : Bool) : Int → List Val → Option Int
+  | m, [] => some m
+  | m, .int v :: xs => extFrom largest (if largest then max m v else min m v) xs
+  | _, _ :: _ => none
+
+/-- `the largest (smallest) of a list`: of its elements, `empty` when it has
+none. -/
+def extremeVals (largest : Bool) (empty : Int) : List Val → Option Int
+  | [] => some empty
+  | .int v :: xs => extFrom largest v xs
+  | _ :: _ => none
+
+/-- The sum of a list of integers; undefined if an element is not an integer. -/
+def sumVals : List Val → Option Int
+  | [] => some 0
+  | .int v :: xs => (sumVals xs).map (v + ·)
+  | _ :: _ => none
+
+/-- Whether `part` occurs in `text`. -/
+def textContains (text part : String) : Bool :=
+  part.isEmpty || (text.splitOn part).length > 1
+
+def intOp (op : BinaryOp) (x y : Int) : Option Val :=
+  match op with
+  | .Add => some (.int (x + y))
+  | .Sub => some (.int (x - y))
+  | .Mul => some (.int (x * y))
+  | .Lt => some (.bool (decide (x < y)))
+  | .Le => some (.bool (decide (x ≤ y)))
+  | .Gt => some (.bool (decide (x > y)))
+  | .Ge => some (.bool (decide (x ≥ y)))
+  | .Eq => some (.bool (decide (x = y)))
+  | .Ne => some (.bool (decide (x ≠ y)))
+  | .And | .Or => none
+
+def boolOp (op : BinaryOp) (x y : Bool) : Option Val :=
+  match op with
+  | .And => some (.bool (x && y))
+  | .Or => some (.bool (x || y))
+  | .Eq => some (.bool (decide (x = y)))
+  | .Ne => some (.bool (decide (x ≠ y)))
+  | _ => none
+
+def otherOp (op : BinaryOp) (x y : Val) : Option Val :=
+  match op with
+  | .Eq => some (.bool (decide (x = y)))
+  | .Ne => some (.bool (decide (x ≠ y)))
+  | _ => none
+
+def binop (op : BinaryOp) : Option Val → Option Val → Option Val
+  | some (.int x), some (.int y) => intOp op x y
+  | some (.bool x), some (.bool y) => boolOp op x y
+  | some (.text x), some (.text y) => otherOp op (.text x) (.text y)
+  | some (.enum x), some (.enum y) => otherOp op (.enum x) (.enum y)
+  | _, _ => none
+
+/-- Whether a text has a shape (`QedRules`, shared with generated rules). -/
+def textShape : TextShape → String → Bool
+  | .CapitalFirst, s => QedRules.capitalFirst s
+  | .LowercaseFirst, s => QedRules.lowercaseFirst s
+  | .LettersAndDigits, s => QedRules.lettersAndDigits s
+
+/-- Integer, boolean, text and enumeration expressions. Decimals are not
+evaluated here: ranges are integer ranges. -/
+def eval : Env → Expr → Option Val
+  | _, .IntLit v => some (.int v)
+  | _, .BoolLit b => some (.bool b)
+  | _, .StringLit s => some (.text s)
+  | _, .EnumLit l => some (.enum l)
+  | _, .DecimalLit _ => none
+  | _, .DerivedRef _ => none
+  -- The gate's semantics speaks of one object: another one's values are
+  -- unknown to it (navigation, step 28a, is typed, not evaluated).
+  | _, .Member _ _ => none
+  -- An optional value is given when it has a value; a new object's optional
+  -- value without an initial value is absent.
+  | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))
+  -- Another object's list: unknown here, like its values.
+  | _, .ElementsOf _ _ _ _ _ => none
+  -- Lists of objects are not in the gate's environment.
+  | _, .Reachable _ _ _ _ _ => none
+  | _, .Distinct _ _ _ _ _ => none
+  | ρ, .TextTest t sh =>
+    match eval ρ t with
+    | some (.text s) => some (.bool (textShape sh s))
+    | _ => none
+  | ρ, .AttrRef a => ρ.attr a
+  | ρ, .ParamRef p => ρ.param p
+  | ρ, .Before a => ρ.pre a
+  | ρ, .Unary .Neg e =>
+    match eval ρ e with
+    | some (.int v) => some (.int (-v))
+    | _ => none
+  | ρ, .Unary .Not e =>
+    match eval ρ e with
+    | some (.bool b) => some (.bool (!b))
+    | _ => none
+  | ρ, .Binary op l r => binop op (eval ρ l) (eval ρ r)
+  | ρ, .Count a => (ρ.list a).map fun xs => .int xs.length
+  | ρ, .Sum a => (ρ.list a).bind fun xs => (sumVals xs).map .int
+  | ρ, .Extreme a w k =>
+    (ρ.list a).bind fun xs => (extremeVals (w == .Largest) k xs).map .int
+  | ρ, .Length e =>
+    match eval ρ e with
+    | some (.text s) => some (.int s.length)
+    | _ => none
+  | ρ, .Contains t p =>
+    match eval ρ t, eval ρ p with
+    | some (.text a), some (.text b) => some (.bool (textContains a b))
+    | _, _ => none
+  | ρ, .Exists v a b =>
+    (ρ.list a).map fun xs => .bool (xs.any fun x => eval (ρ.bind v x) b == some (.bool true))
+  | ρ, .ForAll v a b =>
+    (ρ.list a).map fun xs => .bool (xs.all fun x => eval (ρ.bind v x) b == some (.bool true))
+  | ρ, .Choice c a b =>
+    match eval ρ c with
+    | some (.bool true) => eval ρ a
+    | some (.bool false) => eval ρ b
+    | _ => none
+
+theorem binop_int {op : BinaryOp} {a b : Option Val} {v : Int}
+    (h : binop op a b = some (.int v)) :
+    ∃ x y, a = some (.int x) ∧ b = some (.int y) ∧ intOp op x y = some (.int v) := by
+  match a, b with
+  | some (.int x), some (.int y) => exact ⟨x, y, rfl, rfl, h⟩
+  | some (.bool x), some (.bool y) => cases op <;> simp [binop, boolOp] at h
+  | some (.text x), some (.text y) => cases op <;> simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => cases op <;> simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+theorem binop_intR {op : BinaryOp} {a : Option Val} {k : Int} {t : Val}
+    (h : binop op a (some (.int k)) = some t) :
+    ∃ x, a = some (.int x) ∧ intOp op x k = some t := by
+  match a with
+  | some (.int x) => exact ⟨x, rfl, h⟩
+  | none | some (.bool _) | some (.text _) | some (.enum _) => simp [binop] at h
+
+theorem binop_intL {op : BinaryOp} {b : Option Val} {k : Int} {t : Val}
+    (h : binop op (some (.int k)) b = some t) :
+    ∃ y, b = some (.int y) ∧ intOp op k y = some t := by
+  match b with
+  | some (.int y) => exact ⟨y, rfl, h⟩
+  | none | some (.bool _) | some (.text _) | some (.enum _) => simp [binop] at h
+
+theorem binop_and {a b : Option Val} (h : binop .And a b = some (.bool true)) :
+    a = some (.bool true) ∧ b = some (.bool true) := by
+  match a, b with
+  | some (.bool x), some (.bool y) =>
+    cases x <;> cases y <;> simp [binop, boolOp] at h ⊢
+  | some (.int x), some (.int y) => simp [binop, intOp] at h
+  | some (.text x), some (.text y) => simp [binop, otherOp] at h
+  | some (.enum x), some (.enum y) => simp [binop, otherOp] at h
+  | none, _ => simp [binop] at h
+  | some (.int _), none | some (.bool _), none | some (.text _), none
+  | some (.enum _), none => simp [binop] at h
+  | some (.int _), some (.bool _) | some (.int _), some (.text _)
+  | some (.int _), some (.enum _) | some (.bool _), some (.int _)
+  | some (.bool _), some (.text _) | some (.bool _), some (.enum _)
+  | some (.text _), some (.int _) | some (.text _), some (.bool _)
+  | some (.text _), some (.enum _) | some (.enum _), some (.int _)
+  | some (.enum _), some (.bool _) | some (.enum _), some (.text _) => simp [binop] at h
+
+end Qed.Ranges

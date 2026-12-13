@@ -1,0 +1,446 @@
+//! Queries, and the list expressions they share with conditions (`each … of …
+//! such that …`, `the distinct …`, quantifiers).
+
+use super::*;
+
+impl Resolver {
+    /// `there is a VAR of the LIST such that BODY`, `for each VAR of the LIST,
+    /// BODY`: the element is named in the body like a parameter, with the
+    /// list's type, range and length.
+    /// A query: a finder (`each Order such that …`), its condition read on
+    /// each stored object of the class as a rule is; or the elements of a
+    /// list of a class (`for a Sampler: each reading of the readings such
+    /// that …`), the element read like a parameter.
+    pub(super) fn query(&self, model: &Model, q: &syntax::QueryDecl) -> Option<Query> {
+        let name = self.ok(self.name(&q.name))?;
+        let id = format!("query.{name}");
+        let mut params: Vec<Parameter> = Vec::new();
+        for p in &q.params {
+            let x = self.ok(self.param(p))?;
+            if params.iter().any(|o| o.name == x.name) {
+                self.note(Error::at(p.name.pos, "parameter declared twice"));
+                return None;
+            }
+            params.push(x);
+        }
+        let mut query = Query {
+            id,
+            name,
+            context: None,
+            params,
+            element: None,
+            selects: None,
+            list: None,
+            condition: None,
+            projection: None,
+            distinct: q.distinct,
+            description: q.description.clone(),
+        };
+        let class;
+        let mut scope_params = query.params.clone();
+        match (&q.selects, &q.element, &q.list) {
+            (Some(c), _, _) => {
+                if let Some(ctx) = &q.context {
+                    self.note(Error::at(
+                        ctx.pos,
+                        "a finder (\"each Order\") selects stored objects: it is not for a class",
+                    ));
+                    return None;
+                }
+                class = self.ok(self.class_index(c))?;
+                query.selects = Some(c.text.clone());
+                if let Some(p) = &q.projection {
+                    let n = self.ok(self.name(p))?;
+                    match self.find_attr(model, Some(class), &n) {
+                        Some(a) if a.multiplicity.upper == Some(1) => {
+                            query.projection = Some(a.id.clone());
+                        }
+                        _ => {
+                            let single: Vec<String> = self
+                                .attr_names(model, Some(class), false)
+                                .into_iter()
+                                .filter(|w| !self.attr_names(model, Some(class), true).contains(w))
+                                .collect();
+                            self.note(
+                                self.missing_attr(
+                                    model,
+                                    Some(class),
+                                    &n,
+                                    Error::at(
+                                        p.pos,
+                                        format!(
+                                            "{} has no single-valued attribute \"{}\"",
+                                            c.text,
+                                            p.words.join(" ")
+                                        ),
+                                    )
+                                    .about(p.words.join(" "), single),
+                                ),
+                            );
+                            return None;
+                        }
+                    }
+                }
+            }
+            (None, Some(element), Some(list)) => {
+                let Some(ctx) = &q.context else {
+                    self.note(Error::at(
+                        list.pos,
+                        "a query of a list says whose list it reads: \"Query NAME for a CLASS\"",
+                    ));
+                    return None;
+                };
+                class = self.ok(self.class_index(ctx))?;
+                if let Some(p) = &q.projection {
+                    self.note(Error::at(
+                        p.pos,
+                        "the elements of a list are values: they have no attributes",
+                    ));
+                    return None;
+                }
+                query.context = Some(ctx.text.clone());
+                let scope = Scope {
+                    model,
+                    class: Some(class),
+                    params: &query.params,
+                    post: false,
+                    bound: None,
+                };
+                let attr = self.ok(self.list_attr(&scope, list))?;
+                let v = self.ok(self.name(element))?;
+                if query.params.iter().any(|p| p.name == v)
+                    || self.find_attr(model, Some(class), &v).is_some()
+                {
+                    self.note(Error::at(
+                        element.pos,
+                        format!(
+                            "\"{}\" already names an attribute or parameter: give the element another name",
+                            element.words.join(" ")
+                        ),
+                    ));
+                    return None;
+                }
+                scope_params.push(Parameter {
+                    name: v.clone(),
+                    r#type: attr.r#type.clone(),
+                    range: attr.range.clone(),
+                    length: attr.length,
+                    capacity: None,
+                });
+                query.list = Some(attr.id.clone());
+                query.element = Some(v);
+            }
+            _ => return None,
+        }
+        if let Some(c) = &q.condition {
+            let scope = Scope {
+                model,
+                class: Some(class),
+                params: &scope_params,
+                post: false,
+                bound: None,
+            };
+            query.condition = Some(self.ok(self.expr(&scope, c))?);
+        }
+        Some(query)
+    }
+
+    /// The class of an object read by `the X of …`: an element of a list of
+    /// objects in a quantifier, or an attribute of a class type; references
+    /// are not followed.
+    pub(super) fn object_class(
+        &self,
+        scope: &Scope<'_>,
+        name: &Name,
+        object: &Expr,
+    ) -> Result<String, Error> {
+        let ty = match object {
+            Expr::ParamRef { name } => scope
+                .params
+                .iter()
+                .find(|p| &p.name == name)
+                .map(|p| p.r#type.clone()),
+            Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
+                .model
+                .classes
+                .iter()
+                .flat_map(|c| &c.attrs)
+                .find(|a| &a.id == attr)
+                .map(crate::expr::read_type),
+            _ => None,
+        };
+        if let Some(r) = references(object, scope) {
+            return Err(Error::at(
+                name.pos,
+                format!(
+                    "\"the {} of …\" follows {r}, a reference: a reference reads as the identifier of the object it names (compare it with \"the id of …\"); following it is navigation through associations, not generated yet",
+                    name.words.join(" ")
+                ),
+            ));
+        }
+        match ty {
+            Some(crate::ir::TypeRef::ClassTypeRef { target }) => Ok(target),
+            _ => Err(Error::at(
+                name.pos,
+                format!(
+                    "\"the {} of …\" reads an attribute of an object: what follows \"of\" is not one (only an element of a list of objects, or an attribute whose type is a class, has attributes)",
+                    name.words.join(" ")
+                ),
+            )),
+        }
+    }
+
+    /// `for each end of the ends of the association, …`: the variable, the
+    /// list attribute of the object's class, the object and the condition.
+    pub(super) fn quantified_of(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        list: &Name,
+        object: &syntax::Expr,
+        body: &syntax::Expr,
+    ) -> Result<(String, String, Expr, Expr), Error> {
+        let object = self.expr(scope, object)?;
+        let target = self.object_class(scope, list, &object)?;
+        let class = self.classes.get(&target).copied();
+        let n = self.name(list)?;
+        let attr = self
+            .find_attr(scope.model, class, &n)
+            .filter(|a| a.multiplicity.upper != Some(1))
+            .ok_or_else(|| {
+                Error::at(
+                    list.pos,
+                    format!("{target} has no list \"{}\"", list.words.join(" ")),
+                )
+                .about(
+                    list.words.join(" "),
+                    self.attr_names(scope.model, class, true),
+                )
+            })?;
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the element another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: crate::expr::read_type(attr),
+            range: attr.range.clone(),
+            length: attr.length,
+            capacity: None,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: Some(var.clone()),
+        };
+        Ok((v, attr.id.clone(), object, self.expr(&inner, body)?))
+    }
+
+    /// The one list of the object whose elements are of the class a
+    /// singular names (`every state …`: the list of State, step 29e).
+    pub(super) fn list_of<'m>(
+        &self,
+        scope: &Scope<'m>,
+        var: &Name,
+    ) -> Result<&'m Attribute, Error> {
+        let class: String = var
+            .words
+            .iter()
+            .map(|w| {
+                let mut c = w.chars();
+                c.next()
+                    .map(|f| f.to_ascii_uppercase().to_string() + c.as_str())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let mut found = Vec::new();
+        let mut cur = scope.class;
+        while let Some(i) = cur {
+            let c = &scope.model.classes[i];
+            found.extend(c.attrs.iter().filter(|a| {
+                a.multiplicity.upper != Some(1)
+                    && matches!(&a.r#type, TypeRef::ClassTypeRef { target } if *target == class)
+            }));
+            cur = c
+                .superclass
+                .as_ref()
+                .and_then(|s| self.classes.get(s).copied());
+        }
+        let singular = var.words.join(" ");
+        match found.as_slice() {
+            [one] => Ok(one),
+            [] => Err(Error::at(
+                var.pos,
+                format!(
+                    "no list here has elements of the class {class}: write \"for each {singular} of the LIST, …\""
+                ),
+            )),
+            many => Err(Error::at(
+                var.pos,
+                format!(
+                    "several lists have elements of the class {class} ({}): write \"for each {singular} of the LIST, …\"",
+                    many.iter()
+                        .map(|a| format!("the {}", words(&a.name)))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )),
+        }
+    }
+
+    /// `no two states such that … have the same name`: the elements are
+    /// named after their class (`the state`, and `the other state` for the
+    /// second one), the keys compared with `is equal to` (31a).
+    pub(super) fn distinct(
+        &self,
+        scope: &Scope<'_>,
+        list: &Name,
+        filter: Option<&syntax::Expr>,
+        keys: &[Vec<Name>],
+    ) -> Result<Expr, Error> {
+        let attr = self.list_attr(scope, list)?;
+        let TypeRef::ClassTypeRef { target } = &attr.r#type else {
+            return Err(Error::at(
+                list.pos,
+                format!(
+                    "\"no two {} have the same …\" compares objects, but the {} are values: write \"for each …\" instead",
+                    list.words.join(" "),
+                    list.words.join(" ")
+                ),
+            ));
+        };
+        let mut element = Vec::new();
+        for ch in target.chars() {
+            if ch.is_ascii_uppercase() || element.is_empty() {
+                element.push(String::new());
+            }
+            element.last_mut().unwrap().push(ch.to_ascii_lowercase());
+        }
+        let var = Name {
+            words: element.clone(),
+            pos: list.pos,
+        };
+        let other_words: Vec<String> = std::iter::once("other".to_string())
+            .chain(element)
+            .collect();
+        let v = self.name(&var)?;
+        let o = camel(&other_words);
+        for n in [&v, &o] {
+            if scope.params.iter().any(|p| p.name == *n)
+                || self.find_attr(scope.model, scope.class, n).is_some()
+            {
+                return Err(Error::at(
+                    list.pos,
+                    format!(
+                        "\"{n}\" already names an attribute or parameter here, so the elements of the {} cannot be named",
+                        list.words.join(" ")
+                    ),
+                ));
+            }
+        }
+        let param = |name: &str| Parameter {
+            name: name.to_string(),
+            r#type: crate::expr::read_type(attr),
+            range: attr.range.clone(),
+            length: attr.length,
+            capacity: None,
+        };
+        let mut params = scope.params.to_vec();
+        params.push(param(&v));
+        params.push(param(&o));
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: Some(var.clone()),
+        };
+        let filter = match filter {
+            Some(f) => self.expr(&inner, f)?,
+            None => Expr::BoolLit { value: true },
+        };
+        let mut same: Option<Expr> = None;
+        for path in keys {
+            let (last, outer) = path.split_last().expect("a key has a name");
+            let mut e = syntax::Expr::Its(last.clone());
+            for n in outer.iter().rev() {
+                e = syntax::Expr::Member(n.clone(), Box::new(e));
+            }
+            let mine = self.expr(&inner, &e)?;
+            let theirs = crate::expr::rename_param(&mine, &v, &o);
+            let eq = Expr::Binary {
+                op: BinaryOp::Eq,
+                lhs: Box::new(mine),
+                rhs: Box::new(theirs),
+            };
+            same = Some(match same {
+                None => eq,
+                Some(s) => Expr::Binary {
+                    op: BinaryOp::And,
+                    lhs: Box::new(s),
+                    rhs: Box::new(eq),
+                },
+            });
+        }
+        Ok(Expr::Distinct {
+            var: v,
+            other: o,
+            list: attr.id.clone(),
+            filter: Box::new(filter),
+            same: Box::new(same.expect("at least one key")),
+        })
+    }
+
+    pub(super) fn quantified(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        list: &Name,
+        body: &syntax::Expr,
+    ) -> Result<(String, String, Expr), Error> {
+        let attr = if list.words.is_empty() {
+            self.list_of(scope, var)?
+        } else {
+            self.list_attr(scope, list)?
+        };
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the element another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: crate::expr::read_type(attr),
+            range: attr.range.clone(),
+            length: attr.length,
+            capacity: None,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: Some(var.clone()),
+        };
+        Ok((v, attr.id.clone(), self.expr(&inner, body)?))
+    }
+}

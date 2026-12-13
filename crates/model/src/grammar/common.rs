@@ -1,0 +1,693 @@
+//! The rules every grammar shares: declarations, items, conditions and values.
+
+use super::*;
+
+pub(super) fn common_rules() -> Vec<(&'static str, G)> {
+    vec![
+        ("description", plus(r("DESCLINE"))),
+        (
+            "uses",
+            seq(vec![
+                lit("uses"),
+                alt(vec![
+                    seq(vec![
+                        r("UPPER"),
+                        star(seq(vec![alt(vec![lit(","), lit("and")]), r("UPPER")])),
+                        opt(seq(vec![lit("and"), r("libraries")])),
+                    ]),
+                    r("libraries"),
+                ]),
+            ]),
+        ),
+        (
+            "libraries",
+            seq(vec![
+                lit("the"),
+                alt(vec![lit("library"), lit("libraries")]),
+                r("UPPER"),
+                star(seq(vec![alt(vec![lit(","), lit("and")]), r("UPPER")])),
+            ]),
+        ),
+        (
+            "code_element",
+            seq(vec![
+                alt(vec![
+                    // `An Attribute is defined in Qed.`: a type of another
+                    // model, named before it is known (step 32a).
+                    seq(vec![
+                        r("article"),
+                        r("UPPER"),
+                        phrase("is defined in"),
+                        r("UPPER"),
+                        lit("."),
+                    ]),
+                    seq(vec![
+                        r("article"),
+                        alt(vec![r("UPPER"), r("STRING")]),
+                        phrase("is defined in code ."),
+                    ]),
+                    seq(vec![
+                        lit("Operation"),
+                        alt(vec![r("name"), r("STRING")]),
+                        phrase("is defined in code ."),
+                    ]),
+                ]),
+                d(),
+            ]),
+        ),
+        (
+            "declaration",
+            alt(vec![
+                r("enumeration"),
+                r("class"),
+                r("rule"),
+                r("derived"),
+                r("statemachine"),
+                r("association"),
+                r("bridge"),
+                r("query"),
+                r("requirement"),
+                r("code_element"),
+            ]),
+        ),
+        (
+            "query",
+            seq(vec![
+                lit("Query"),
+                r("name"),
+                opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+                opt(seq(vec![
+                    lit("with"),
+                    r("parameter"),
+                    star(seq(vec![lit("and"), r("parameter")])),
+                ])),
+                lit(":"),
+                r("selection"),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "requirement",
+            seq(vec![
+                lit("Requirement"),
+                r("STRING"),
+                opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
+                r("requirement_rest"),
+            ]),
+        ),
+        (
+            "requirement_rest",
+            seq(vec![
+                opt(seq(vec![
+                    lit(","),
+                    lit("refining"),
+                    r("STRING"),
+                    star(seq(vec![lit("and"), r("STRING")])),
+                ])),
+                alt(vec![
+                    seq(vec![lit("."), d()]),
+                    seq(vec![
+                        lit(":"),
+                        d(),
+                        plus(seq(vec![lit("-"), r("trace_item")])),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "trace_item",
+            alt(vec![
+                seq(vec![lit("Rule"), r("STRING")]),
+                seq(vec![phrase("State machine"), r("UPPER")]),
+                seq(vec![lit("state"), r("UPPER")]),
+                seq(vec![
+                    r("trigger"),
+                    lit(","),
+                    r("UPPER"),
+                    lit("becomes"),
+                    r("UPPER"),
+                ]),
+                seq(vec![lit("operation"), r("name")]),
+                seq(vec![lit("query"), r("name")]),
+                seq(vec![lit("the"), r("name")]),
+                r("UPPER"),
+            ]),
+        ),
+        (
+            "selection",
+            seq(vec![
+                opt(seq(vec![
+                    lit("the"),
+                    opt(lit("distinct")),
+                    r("name"),
+                    lit("of"),
+                ])),
+                lit("each"),
+                alt(vec![
+                    r("UPPER"),
+                    seq(vec![r("name"), lit("of"), lit("the"), r("name")]),
+                ]),
+                opt(seq(vec![phrase("such that"), r("condition")])),
+            ]),
+        ),
+        (
+            "bridge",
+            seq(vec![
+                lit("Operation"),
+                r("name"),
+                opt(seq(vec![
+                    lit("with"),
+                    r("bridge_parameter"),
+                    star(seq(vec![lit("and"), r("bridge_parameter")])),
+                ])),
+                lit("gives"),
+                r("bridge_type"),
+                opt(phrase("or refuses")),
+                r("bridge_end"),
+            ]),
+        ),
+        (
+            "bridge_end",
+            alt(vec![
+                seq(vec![lit("."), d()]),
+                seq(vec![lit(":"), d(), plus(r("case"))]),
+            ]),
+        ),
+        (
+            "case",
+            seq(vec![
+                lit("-"),
+                alt(vec![lit("refuses"), r("value")]),
+                alt(vec![lit("otherwise"), seq(vec![lit("if"), r("condition")])]),
+            ]),
+        ),
+        (
+            "bridge_parameter",
+            seq(vec![r("name"), lit("("), r("bridge_type"), lit(")")]),
+        ),
+        (
+            "bridge_type",
+            seq(vec![
+                opt(seq(vec![phrase("list of at most"), r("NUMBER")])),
+                r("typename"),
+                opt(r("range")),
+            ]),
+        ),
+        ("article", alt(vec![lit("A"), lit("An")])),
+        ("small_article", alt(vec![lit("a"), lit("an")])),
+        (
+            "enumeration",
+            seq(vec![
+                r("article"),
+                r("UPPER"),
+                phrase("is one of :"),
+                r("literals"),
+            ]),
+        ),
+        (
+            "literals",
+            alt(vec![
+                seq(vec![
+                    r("UPPER"),
+                    star(seq(vec![lit(","), r("UPPER")])),
+                    lit("."),
+                    d(),
+                ]),
+                seq(vec![d(), plus(seq(vec![lit("-"), r("UPPER"), d()]))]),
+            ]),
+        ),
+        (
+            "class",
+            seq(vec![r("article"), r("UPPER"), r("class_body")]),
+        ),
+        (
+            "class_body",
+            alt(vec![
+                seq(vec![lit("has"), lit(":"), d(), r("attributes")]),
+                seq(vec![
+                    lit("has"),
+                    lit("no"),
+                    lit("attributes"),
+                    lit("."),
+                    d(),
+                ]),
+                seq(vec![
+                    lit("is"),
+                    r("kind"),
+                    alt(vec![
+                        seq(vec![lit("and"), lit("has"), lit(":"), d(), r("attributes")]),
+                        seq(vec![lit("."), d()]),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "kind",
+            alt(vec![
+                lit("abstract"),
+                seq(vec![
+                    r("small_article"),
+                    opt(lit("abstract")),
+                    phrase("kind of"),
+                    r("UPPER"),
+                ]),
+            ]),
+        ),
+        ("attributes", plus(r("attribute"))),
+        (
+            "attribute",
+            seq(vec![
+                lit("-"),
+                r("name"),
+                lit(":"),
+                r("type"),
+                opt(r("range")),
+                opt(seq(vec![lit(","), lit("initially"), r("literal")])),
+                d(),
+            ]),
+        ),
+        (
+            "range",
+            seq(vec![lit("from"), r("bound"), lit("to"), r("bound")]),
+        ),
+        ("bound", seq(vec![opt(lit("negative")), r("NUMBER")])),
+        (
+            "literal",
+            alt(vec![
+                r("bound"),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                r("UPPER"),
+            ]),
+        ),
+        (
+            "type",
+            seq(vec![
+                opt(r("multiplicity")),
+                opt(seq(vec![
+                    alt(vec![lit("reference"), lit("references")]),
+                    lit("to"),
+                ])),
+                r("typename"),
+            ]),
+        ),
+        (
+            "multiplicity",
+            alt(vec![
+                lit("optional"),
+                seq(vec![
+                    phrase("list of"),
+                    opt(seq(vec![phrase("at most"), r("NUMBER")])),
+                ]),
+                phrase("one or more"),
+            ]),
+        ),
+        (
+            "typename",
+            alt(vec![
+                seq(vec![lit("text"), opt(r("text_length"))]),
+                lit("integer"),
+                lit("decimal"),
+                lit("boolean"),
+                lit("identifier"),
+                r("UPPER"),
+            ]),
+        ),
+        (
+            "text_length",
+            seq(vec![
+                lit("of"),
+                phrase("at most"),
+                r("NUMBER"),
+                lit("characters"),
+            ]),
+        ),
+        (
+            "derived",
+            seq(vec![
+                lit("The"),
+                r("name"),
+                lit("of"),
+                r("small_article"),
+                r("UPPER"),
+                lit("is"),
+                r("value"),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "rule",
+            seq(vec![
+                lit("Rule"),
+                r("STRING"),
+                lit("for"),
+                r("small_article"),
+                r("UPPER"),
+                lit(":"),
+                r("condition"),
+                lit("."),
+                d(),
+            ]),
+        ),
+        (
+            "statemachine",
+            seq(vec![r("machine_head"), r("states"), star(r("transition"))]),
+        ),
+        (
+            "machine_head",
+            seq(vec![
+                phrase("State machine"),
+                r("UPPER"),
+                lit("for"),
+                r("small_article"),
+                r("UPPER"),
+                lit(":"),
+                d(),
+            ]),
+        ),
+        (
+            "states",
+            seq(vec![
+                phrase("- states :"),
+                alt(vec![
+                    seq(vec![r("state"), star(seq(vec![lit(","), r("state")]))]),
+                    plus(seq(vec![lit("-"), r("state"), d()])),
+                ]),
+            ]),
+        ),
+        (
+            "state",
+            seq(vec![
+                r("UPPER"),
+                opt(seq(vec![
+                    lit("("),
+                    alt(vec![
+                        seq(vec![lit("initial"), opt(phrase("and final"))]),
+                        lit("final"),
+                    ]),
+                    lit(")"),
+                ])),
+            ]),
+        ),
+        (
+            "trigger",
+            alt(vec![
+                seq(vec![lit("on"), r("name")]),
+                seq(vec![lit("after"), r("duration")]),
+            ]),
+        ),
+        (
+            "duration",
+            seq(vec![
+                r("NUMBER"),
+                alt(crate::tuml::names::UNITS
+                    .iter()
+                    .flat_map(|(one, many, _)| [lit(one), lit(many)])
+                    .collect()),
+            ]),
+        ),
+        (
+            "transition",
+            seq(vec![
+                lit("-"),
+                alt(vec![
+                    seq(vec![
+                        lit("on"),
+                        r("name"),
+                        opt(seq(vec![
+                            lit("with"),
+                            r("parameter"),
+                            star(seq(vec![lit("and"), r("parameter")])),
+                        ])),
+                    ]),
+                    seq(vec![lit("after"), r("duration")]),
+                ]),
+                lit(","),
+                r("UPPER"),
+                lit("becomes"),
+                r("UPPER"),
+                opt(seq(vec![lit("if"), r("condition")])),
+                opt(seq(vec![
+                    lit(","),
+                    lit("then"),
+                    r("effect"),
+                    star(seq(vec![lit("and"), r("effect")])),
+                ])),
+                opt(seq(vec![lit(","), lit("afterwards"), r("condition")])),
+                d(),
+            ]),
+        ),
+        (
+            "parameter",
+            seq(vec![
+                r("name"),
+                lit("("),
+                r("typename"),
+                opt(r("range")),
+                lit(")"),
+            ]),
+        ),
+        (
+            "effect",
+            alt(vec![
+                seq(vec![
+                    lit("set"),
+                    lit("the"),
+                    r("name"),
+                    lit("to"),
+                    alt(vec![r("call"), r("value")]),
+                ]),
+                seq(vec![
+                    lit("add"),
+                    r("value"),
+                    lit("to"),
+                    lit("the"),
+                    r("name"),
+                ]),
+                seq(vec![lit("clear"), lit("the"), r("name")]),
+            ]),
+        ),
+        (
+            "call",
+            seq(vec![
+                phrase("the result of"),
+                r("name"),
+                opt(seq(vec![
+                    lit("with"),
+                    lit("("),
+                    r("value"),
+                    star(seq(vec![lit(","), r("value")])),
+                    lit(")"),
+                ])),
+                opt(phrase("or refuse")),
+            ]),
+        ),
+        (
+            "association",
+            seq(vec![
+                lit("Association"),
+                r("UPPER"),
+                lit(":"),
+                d(),
+                r("end"),
+                plus(r("end")),
+            ]),
+        ),
+        (
+            "end",
+            seq(vec![
+                lit("-"),
+                r("name"),
+                lit(":"),
+                opt(r("multiplicity")),
+                r("UPPER"),
+                d(),
+            ]),
+        ),
+        (
+            "condition",
+            seq(vec![
+                r("clause"),
+                opt(alt(vec![
+                    plus(seq(vec![lit("and"), r("clause")])),
+                    plus(seq(vec![lit("or"), r("clause")])),
+                ])),
+            ]),
+        ),
+        (
+            "clause",
+            alt(vec![
+                // The list may be left out: the one whose elements the
+                // name names (step 29e).
+                seq(vec![
+                    phrase("there is"),
+                    alt(vec![r("small_article"), lit("no")]),
+                    r("name"),
+                    opt(seq(vec![phrase("of the"), r("name")])),
+                    phrase("such that"),
+                    r("condition"),
+                ]),
+                seq(vec![
+                    phrase("for each"),
+                    r("name"),
+                    opt(seq(vec![phrase("of the"), r("name")])),
+                    lit(","),
+                    r("condition"),
+                ]),
+                // `no two states have the same name` (31a).
+                seq(vec![
+                    phrase("no two"),
+                    r("name"),
+                    opt(seq(vec![phrase("such that"), r("condition")])),
+                    lit("have"),
+                    r("same_key"),
+                    star(seq(vec![lit("and"), r("same_key")])),
+                ]),
+                seq(vec![lit("not"), lit("("), r("condition"), lit(")")]),
+                seq(vec![lit("("), r("condition"), lit(")")]),
+                r("comparison"),
+            ]),
+        ),
+        (
+            "same_key",
+            seq(vec![
+                phrase("the same"),
+                r("name"),
+                star(seq(vec![phrase("of the"), r("name")])),
+            ]),
+        ),
+        (
+            "comparison",
+            alt(vec![
+                seq(vec![r("value"), lit("is"), r("relation"), r("value")]),
+                // `the upper of the multiplicity is absent`: an optional value.
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    alt(vec![lit("present"), lit("absent")]),
+                ]),
+                // `… is reachable from the initial through the transitions
+                // from the source to the target`.
+                seq(vec![
+                    r("value"),
+                    phrase("is reachable from"),
+                    r("value"),
+                    phrase("through the"),
+                    r("name"),
+                    phrase("from the"),
+                    r("name"),
+                    phrase("to the"),
+                    r("name"),
+                ]),
+                seq(vec![r("value"), lit("contains"), r("value")]),
+                // `the name starts with a capital letter`.
+                seq(vec![
+                    r("value"),
+                    phrase("starts with"),
+                    alt(vec![lit("a"), lit("an")]),
+                    alt(vec![lit("capital"), lit("lowercase")]),
+                    lit("letter"),
+                ]),
+                seq(vec![r("value"), phrase("has only letters and digits")]),
+                // An accepted phrase for a comparison (`does not exceed`).
+                seq(vec![r("value"), r("accepted"), r("value")]),
+                // Compact comparisons (step 29e).
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
+                    lit("between"),
+                    r("value"),
+                    lit("and"),
+                    r("value"),
+                ]),
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
+                    alt(vec![lit("positive"), lit("empty")]),
+                ]),
+                seq(vec![
+                    r("value"),
+                    lit("is"),
+                    opt(lit("not")),
+                    phrase("one of"),
+                    r("value"),
+                    star(seq(vec![lit(","), r("literal")])),
+                ]),
+            ]),
+        ),
+        (
+            "relation",
+            alt(vec![
+                phrase("equal to"),
+                phrase("not equal to"),
+                phrase("greater than"),
+                phrase("less than"),
+                phrase("at least"),
+                phrase("at most"),
+            ]),
+        ),
+        (
+            // Step 29c: read as the canonical comparison (`tuml::fix::TOLERATED`).
+            "accepted",
+            alt(crate::tuml::fix::TOLERATED
+                .iter()
+                .filter(|(_, _, accepted)| *accepted)
+                .map(|(written, _, _)| phrase(written))
+                .collect()),
+        ),
+        (
+            "value",
+            seq(vec![
+                r("term"),
+                star(seq(vec![alt(vec![lit("plus"), lit("minus")]), r("term")])),
+            ]),
+        ),
+        (
+            "term",
+            seq(vec![
+                r("factor"),
+                star(seq(vec![lit("times"), r("factor")])),
+            ]),
+        ),
+        (
+            "factor",
+            alt(vec![
+                r("NUMBER"),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                seq(vec![lit("negative"), r("factor")]),
+                r("UPPER"),
+                seq(vec![phrase("the number of the"), r("name")]),
+                seq(vec![phrase("the sum of the"), r("name")]),
+                seq(vec![phrase("the largest of the"), r("name")]),
+                seq(vec![phrase("the smallest of the"), r("name")]),
+                seq(vec![phrase("the length of"), r("factor")]),
+                // `the source of the transition`: an attribute of an object.
+                seq(vec![lit("the"), r("name"), lit("of"), r("factor")]),
+                seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
+                // The element of the innermost quantifier, else the object.
+                seq(vec![lit("its"), r("name")]),
+                seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),
+            ]),
+        ),
+        // A conditional value: `(5 if …, 2 if …, otherwise 0)`.
+        (
+            "cases",
+            seq(vec![
+                lit("if"),
+                r("condition"),
+                lit(","),
+                star(seq(vec![r("value"), lit("if"), r("condition"), lit(",")])),
+                lit("otherwise"),
+                r("value"),
+            ]),
+        ),
+        ("name", plus(r("LOWER"))),
+    ]
+}

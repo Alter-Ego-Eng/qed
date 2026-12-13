@@ -1,0 +1,502 @@
+//! Conditions and values: names, literals, lists, comparisons and arithmetic,
+//! resolved to IR expressions.
+
+use super::*;
+
+impl Resolver {
+    pub(super) fn expr(&self, scope: &Scope<'_>, e: &syntax::Expr) -> Result<Expr, Error> {
+        use syntax::Expr as S;
+        Ok(match e {
+            S::Number(n, pos) => number(n, false, *pos)?,
+            S::Negative(inner) => match inner.as_ref() {
+                S::Number(n, pos) => number(n, true, *pos)?,
+                other => Expr::Unary {
+                    op: UnaryOp::Neg,
+                    operand: Box::new(self.expr(scope, other)?),
+                },
+            },
+            S::Text(s) => Expr::StringLit { value: s.clone() },
+            S::Bool(b) => Expr::BoolLit { value: *b },
+            S::Upper(id) => self.enum_literal(id)?,
+            S::The(name) => {
+                let n = self.name(name)?;
+                if scope.params.iter().any(|p| p.name == n) {
+                    Expr::ParamRef { name: n }
+                } else if let Some(attr) = self.find_attr(scope.model, scope.class, &n) {
+                    Expr::AttrRef {
+                        attr: attr.id.clone(),
+                    }
+                } else if let Some(d) = self.find_derived(scope.model, scope.class, &n) {
+                    Expr::DerivedRef {
+                        derived: d.id.clone(),
+                    }
+                } else if let Some(c) = scope.class {
+                    return Err(self.missing_attr(
+                        scope.model,
+                        scope.class,
+                        &n,
+                        Error::at(
+                            name.pos,
+                            format!(
+                                "{} has no attribute \"{}\"{}",
+                                scope.model.classes[c].name,
+                                name.words.join(" "),
+                                if scope.params.is_empty() {
+                                    ""
+                                } else {
+                                    " and the event has no such parameter"
+                                }
+                            ),
+                        )
+                        .about(
+                            name.words.join(" "),
+                            self.attr_names(scope.model, scope.class, false)
+                                .into_iter()
+                                .chain(scope.params.iter().map(|p| words(&p.name))),
+                        ),
+                    ));
+                } else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "the operation has no parameter \"{}\": its body sees only its parameters",
+                            name.words.join(" ")
+                        ),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        scope.params.iter().map(|p| words(&p.name)),
+                    ));
+                }
+            }
+            S::Before(name) => {
+                let n = self.name(name)?;
+                if !scope.post {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "\"the {} before the event\" is read only after \"afterwards\": elsewhere every value is the one before the event",
+                            name.words.join(" ")
+                        ),
+                    ));
+                }
+                match self.find_attr(scope.model, scope.class, &n) {
+                    Some(attr) if attr.multiplicity.upper == Some(1) => Expr::Before {
+                        attr: attr.id.clone(),
+                    },
+                    Some(_) => {
+                        return Err(Error::at(
+                            name.pos,
+                            format!(
+                                "\"{}\" is a list: only single attributes are read before the event",
+                                name.words.join(" ")
+                            ),
+                        ));
+                    }
+                    None => {
+                        return Err(Error::at(
+                            name.pos,
+                            format!(
+                                "no attribute \"{}\" to read before the event",
+                                name.words.join(" ")
+                            ),
+                        )
+                        .about(
+                            name.words.join(" "),
+                            self.attr_names(scope.model, scope.class, false),
+                        ));
+                    }
+                }
+            }
+            S::Not(inner) => Expr::Unary {
+                op: UnaryOp::Not,
+                operand: Box::new(self.expr(scope, inner)?),
+            },
+            S::Count(list) => Expr::Count {
+                list: self.list_attr(scope, list)?.id.clone(),
+            },
+            S::Sum(list) => Expr::Sum {
+                list: self.list_attr(scope, list)?.id.clone(),
+            },
+            S::Member(name, object) => {
+                let n = self.name(name)?;
+                let object = self.expr(scope, object)?;
+                let target = self.object_class(scope, name, &object)?;
+                let class = self.classes.get(&target).copied();
+                let Some(attr) = self.find_attr(scope.model, class, &n) else {
+                    return Err(Error::at(
+                        name.pos,
+                        format!("{} has no attribute \"{}\"", target, name.words.join(" ")),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        self.attr_names(scope.model, class, false),
+                    ));
+                };
+                if attr.multiplicity.upper != Some(1) {
+                    return Err(Error::at(
+                        name.pos,
+                        format!(
+                            "the {} of {} is a list: lists of another object are not read yet (only its single values)",
+                            name.words.join(" "),
+                            target
+                        ),
+                    ));
+                }
+                Expr::Member {
+                    object: Box::new(object),
+                    attr: attr.id.clone(),
+                }
+            }
+            S::Extreme(largest, list) => {
+                let attr = self.list_attr(scope, list)?;
+                let integer = matches!(
+                    attr.r#type,
+                    crate::ir::TypeRef::PrimTypeRef {
+                        prim: crate::ir::PrimType::Int
+                    }
+                );
+                let (Some(r), true) = (&attr.range, integer) else {
+                    return Err(Error::at(
+                        list.pos,
+                        format!(
+                            "the {} of a list needs integers with a range (\"list of at most 8 integer from 0 to 100\"): an empty list then has the lowest value of the range as its largest, the highest as its smallest",
+                            if *largest { "largest" } else { "smallest" }
+                        ),
+                    ));
+                };
+                Expr::Extreme {
+                    list: attr.id.clone(),
+                    extremum: if *largest {
+                        crate::ir::Extremum::Largest
+                    } else {
+                        crate::ir::Extremum::Smallest
+                    },
+                    empty: if *largest { r.min } else { r.max },
+                }
+            }
+            S::Length(text) => {
+                let inner = self.expr(scope, text)?;
+                // `the length of the road`: an object's attribute `length`
+                // when the object has one; otherwise the number of
+                // characters of a text (what the printer writes back).
+                let class = match &inner {
+                    Expr::ParamRef { name } => scope
+                        .params
+                        .iter()
+                        .find(|p| p.name == *name)
+                        .map(|p| p.r#type.clone()),
+                    other => crate::expr::type_of(scope.model, other),
+                };
+                let has_length = match &class {
+                    Some(TypeRef::ClassTypeRef { target }) => self
+                        .find_attr(scope.model, self.classes.get(target).copied(), "length")
+                        .is_some(),
+                    _ => false,
+                };
+                if has_length {
+                    let name = Name {
+                        words: vec!["length".to_string()],
+                        pos: syntax_pos(text),
+                    };
+                    self.expr(scope, &S::Member(name, text.clone()))?
+                } else {
+                    Expr::Length {
+                        text: Box::new(inner),
+                    }
+                }
+            }
+            S::Reachable(v, origin, edges, source, target) => {
+                let (value, origin) = self.both(self.expr(scope, v), self.expr(scope, origin))?;
+                let list = self.list_attr(scope, edges)?;
+                let element = match (&list.kind, &list.r#type) {
+                    (crate::ir::AttrKind::Value, crate::ir::TypeRef::ClassTypeRef { target }) => {
+                        target.clone()
+                    }
+                    _ => {
+                        return Err(Error::at(
+                            edges.pos,
+                            format!(
+                                "the {} are not objects: reachability goes through a list of objects, each from one of its attributes to another",
+                                edges.words.join(" ")
+                            ),
+                        ));
+                    }
+                };
+                let class = self.classes.get(&element).copied();
+                let end = |n: &Name| -> Result<&Attribute, Error> {
+                    let w = self.name(n)?;
+                    self.find_attr(scope.model, class, &w)
+                        .filter(|a| a.multiplicity.upper == Some(1))
+                        .ok_or_else(|| {
+                            Error::at(
+                                n.pos,
+                                format!(
+                                    "{element} has no single attribute \"{}\"",
+                                    n.words.join(" ")
+                                ),
+                            )
+                            .about(
+                                n.words.join(" "),
+                                self.attr_names(scope.model, class, false),
+                            )
+                        })
+                };
+                let (s, t) = (end(source)?, end(target)?);
+                if crate::expr::read_type(s) != crate::expr::read_type(t) {
+                    return Err(Error::at(
+                        target.pos,
+                        format!(
+                            "the {} and the {} of {element} have different types: an edge goes from a value to a value of the same type",
+                            source.words.join(" "),
+                            target.words.join(" ")
+                        ),
+                    ));
+                }
+                Expr::Reachable {
+                    value: Box::new(value),
+                    origin: Box::new(origin),
+                    edges: list.id.clone(),
+                    source: s.id.clone(),
+                    target: t.id.clone(),
+                }
+            }
+            S::TextTest(text, shape) => Expr::TextTest {
+                text: Box::new(self.expr(scope, text)?),
+                shape: shape.clone(),
+            },
+            S::Presence(v, present) => {
+                let value = self.expr(scope, v)?;
+                let optional = match &value {
+                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
+                        .model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| &a.id == attr)
+                        .is_some_and(|a| {
+                            a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)
+                        }),
+                    _ => false,
+                };
+                if !optional {
+                    return Err(Error::at(
+                        syntax_pos(v),
+                        format!(
+                            "only an optional value can be {}: declare it \"optional\", or remove the condition",
+                            if *present { "present" } else { "absent" }
+                        ),
+                    ));
+                }
+                Expr::Presence {
+                    value: Box::new(value),
+                    present: *present,
+                }
+            }
+            S::Contains(text, part) => {
+                let (text, part) = self.both(self.expr(scope, text), self.expr(scope, part))?;
+                Expr::Contains {
+                    text: Box::new(text),
+                    part: Box::new(part),
+                }
+            }
+            S::ElementsOf(all, var, list, object, body) => {
+                let (var, list, object, body) =
+                    self.quantified_of(scope, var, list, object, body)?;
+                Expr::ElementsOf {
+                    all: *all,
+                    var,
+                    object: Box::new(object),
+                    list,
+                    body: Box::new(body),
+                }
+            }
+            S::Distinct(list, filter, keys) => {
+                self.distinct(scope, list, filter.as_deref(), keys)?
+            }
+            S::Empty(value, empty) => {
+                // A list attribute: its number of elements; otherwise a text:
+                // its length.
+                let list = match value.as_ref() {
+                    S::The(name) => {
+                        let n = self.name(name)?;
+                        self.find_attr(scope.model, scope.class, &n)
+                            .filter(|a| a.multiplicity.upper != Some(1))
+                            .filter(|_| !scope.params.iter().any(|p| p.name == n))
+                            .map(|a| a.id.clone())
+                    }
+                    _ => None,
+                };
+                let measure = match list {
+                    Some(list) => Expr::Count { list },
+                    None => Expr::Length {
+                        text: Box::new(self.expr(scope, value)?),
+                    },
+                };
+                Expr::Binary {
+                    op: if *empty { BinaryOp::Eq } else { BinaryOp::Gt },
+                    lhs: Box::new(measure),
+                    rhs: Box::new(Expr::IntLit { value: 0 }),
+                }
+            }
+            S::Its(name) => match &scope.bound {
+                Some(v) => {
+                    self.expr(scope, &S::Member(name.clone(), Box::new(S::The(v.clone()))))?
+                }
+                None => self.expr(scope, &S::The(name.clone()))?,
+            },
+            S::Exists(var, list, body) => {
+                let (var, list, body) = self.quantified(scope, var, list, body)?;
+                Expr::Exists {
+                    var,
+                    list,
+                    body: Box::new(body),
+                }
+            }
+            S::ForAll(var, list, body) => {
+                let (var, list, body) = self.quantified(scope, var, list, body)?;
+                Expr::ForAll {
+                    var,
+                    list,
+                    body: Box::new(body),
+                }
+            }
+            S::Choice(c, a, b) => {
+                // In the order they are written: the chosen value, its
+                // condition, the other value.
+                let (chosen, condition) = match self.both(self.expr(scope, a), self.expr(scope, c))
+                {
+                    Ok(p) => (Ok(p.0), p.1),
+                    Err(e) => (Err(e), Expr::BoolLit { value: true }),
+                };
+                let (chosen, other) = self.both(chosen, self.expr(scope, b))?;
+                Expr::Choice {
+                    condition: Box::new(condition),
+                    chosen: Box::new(chosen),
+                    other: Box::new(other),
+                }
+            }
+            S::Binary(op, l, r) => {
+                let (lhs, rhs) = self.both(self.expr(scope, l), self.expr(scope, r))?;
+                Expr::Binary {
+                    op: match op {
+                        BinOp::Plus => BinaryOp::Add,
+                        BinOp::Minus => BinaryOp::Sub,
+                        BinOp::Times => BinaryOp::Mul,
+                        BinOp::Eq => BinaryOp::Eq,
+                        BinOp::Ne => BinaryOp::Ne,
+                        BinOp::Gt => BinaryOp::Gt,
+                        BinOp::Lt => BinaryOp::Lt,
+                        BinOp::Ge => BinaryOp::Ge,
+                        BinOp::Le => BinaryOp::Le,
+                        BinOp::And => BinaryOp::And,
+                        BinOp::Or => BinaryOp::Or,
+                    },
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                }
+            }
+        })
+    }
+
+    /// Both operands, or a problem; when both have one, the first is noted
+    /// and the second returned, so neither is lost.
+    pub(super) fn both(
+        &self,
+        a: Result<Expr, Error>,
+        b: Result<Expr, Error>,
+    ) -> Result<(Expr, Expr), Error> {
+        match (a, b) {
+            (Ok(a), Ok(b)) => Ok((a, b)),
+            (Err(a), Err(b)) => {
+                self.note(a);
+                Err(b)
+            }
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        }
+    }
+}
+
+impl Resolver {
+    pub(super) fn enum_literal(&self, id: &Ident) -> Result<Expr, Error> {
+        let owners: Vec<&String> = self
+            .enums
+            .iter()
+            .filter(|(_, ls)| ls.contains(&id.text))
+            .map(|(e, _)| e)
+            .collect();
+        match owners.as_slice() {
+            [owner] => Ok(Expr::EnumLit {
+                literal: format!("{owner}.{}", id.text),
+            }),
+            [] => Err(Error::at(
+                id.pos,
+                format!("{} is not a value of any enumeration", id.text),
+            )
+            .about(&id.text, self.enums.values().flatten().cloned())),
+            _ => Err(Error::at(
+                id.pos,
+                format!("{} is a value of several enumerations", id.text),
+            )),
+        }
+    }
+
+    /// An initial value: a literal (a number, text, true or false, or an
+    /// enumeration value).
+    pub(super) fn literal(&self, e: &syntax::Expr) -> Result<Expr, Error> {
+        use syntax::Expr as S;
+        match e {
+            S::Number(n, pos) => number(n, false, *pos),
+            S::Negative(inner) => match inner.as_ref() {
+                S::Number(n, pos) => number(n, true, *pos),
+                _ => Err(Error::at(Pos::default(), "an initial value is a literal")),
+            },
+            S::Text(s) => Ok(Expr::StringLit { value: s.clone() }),
+            S::Bool(b) => Ok(Expr::BoolLit { value: *b }),
+            S::Upper(id) => self.enum_literal(id),
+            S::The(name) => Err(Error::at(
+                name.pos,
+                "an initial value is a literal, such as 0, \"text\", true or an enumeration value",
+            )),
+            _ => Err(Error::at(Pos::default(), "an initial value is a literal")),
+        }
+    }
+
+    /// A list attribute named in a scope.
+    pub(super) fn list_attr<'m>(
+        &self,
+        scope: &Scope<'m>,
+        name: &Name,
+    ) -> Result<&'m Attribute, Error> {
+        let n = self.name(name)?;
+        let Some(attr) = self.find_attr(scope.model, scope.class, &n) else {
+            let owner = match scope.class {
+                Some(c) => scope.model.classes[c].name.clone(),
+                None => "an operation".to_string(),
+            };
+            return Err(self.missing_attr(
+                scope.model,
+                scope.class,
+                &n,
+                Error::at(
+                    name.pos,
+                    format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
+                )
+                .about(
+                    name.words.join(" "),
+                    self.attr_names(scope.model, scope.class, true),
+                ),
+            ));
+        };
+        if attr.multiplicity.upper == Some(1) {
+            return Err(Error::at(
+                name.pos,
+                format!(
+                    "the {} is not a list: only a list attribute (\"list of ...\") has elements",
+                    name.words.join(" ")
+                ),
+            ));
+        }
+        Ok(attr)
+    }
+}

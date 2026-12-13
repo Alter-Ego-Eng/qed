@@ -1,0 +1,371 @@
+//! Enumerations, classes, attributes, types and ranges, derived values and rules.
+
+use super::*;
+
+impl<'t> Parser<'t> {
+    pub(super) fn enum_or_class(&mut self) -> Result<Decl, Error> {
+        self.article()?;
+        if let Tok::Str(s) = self.peek().clone() {
+            let pos = self.pos();
+            self.bump();
+            return self.defined_in_code(CodeDeclKind::Type, s, true, pos);
+        }
+        let name = self.upper("a type name")?;
+        if self.is_word("is") && self.is_word_at(1, "defined") {
+            return self.defined_in_code(CodeDeclKind::Type, name.text, false, name.pos);
+        }
+        if self.eat_word("has") {
+            // `A Light has no attributes.`: a thing known by its state alone.
+            if self.eat_word("no") {
+                self.word("attributes")?;
+                self.punct(Tok::Period)?;
+                return Ok(Decl::Class {
+                    name,
+                    is_abstract: false,
+                    superclass: None,
+                    attrs: Vec::new(),
+                    description: self.description(),
+                });
+            }
+            self.punct(Tok::Colon)?;
+            let description = self.description();
+            let attrs = self.attributes()?;
+            return Ok(Decl::Class {
+                name,
+                is_abstract: false,
+                superclass: None,
+                attrs,
+                description,
+            });
+        }
+        self.word("is")?;
+        if self.eat_word("one") {
+            self.word("of")?;
+            self.punct(Tok::Colon)?;
+            let mut description = self.description();
+            let mut literals = Vec::new();
+            if self.at(&Tok::Dash) {
+                // Long form: one value per line, each with an optional description.
+                while self.at(&Tok::Dash) {
+                    self.bump();
+                    let name = self.upper("an enumeration value")?;
+                    literals.push(LiteralDecl {
+                        name,
+                        description: self.description(),
+                    });
+                }
+            } else {
+                if description.is_some() {
+                    return self.error("an enumeration value (a description of a one-line enumeration goes after its \".\")");
+                }
+                loop {
+                    literals.push(LiteralDecl {
+                        name: self.upper("an enumeration value")?,
+                        description: None,
+                    });
+                    if !self.at(&Tok::Comma) {
+                        break;
+                    }
+                    self.bump();
+                }
+                self.punct(Tok::Period)?;
+                description = self.description();
+            }
+            return Ok(Decl::Enum {
+                name,
+                literals,
+                description,
+            });
+        }
+        let (is_abstract, superclass) = if self.eat_word("abstract") {
+            (true, None)
+        } else if self.is_word("a") || self.is_word("an") {
+            self.lower_article()?;
+            let is_abstract = self.eat_word("abstract");
+            self.word("kind")?;
+            self.word("of")?;
+            (is_abstract, Some(self.upper("a type name")?))
+        } else {
+            return self.error("\"one of\", \"abstract\", \"a kind of\" or \"defined in code\"");
+        };
+        let (attrs, description) = if self.eat_word("and") {
+            self.word("has")?;
+            self.punct(Tok::Colon)?;
+            let description = self.description();
+            (self.attributes()?, description)
+        } else {
+            self.punct(Tok::Period)?;
+            (Vec::new(), self.description())
+        };
+        Ok(Decl::Class {
+            name,
+            is_abstract,
+            superclass,
+            attrs,
+            description,
+        })
+    }
+
+    pub(super) fn attributes(&mut self) -> Result<Vec<AttrDecl>, Error> {
+        let mut attrs = Vec::new();
+        loop {
+            let start = self.i;
+            match self.attribute() {
+                Ok(a) => attrs.push(a),
+                Err(e) if self.recover && start < self.i && *self.peek() != Tok::Eof => {
+                    self.errors.push(e);
+                    self.skip_item(start);
+                    self.mark_skipped(start);
+                }
+                Err(e) => return Err(e),
+            }
+            if !self.at(&Tok::Dash) {
+                return Ok(attrs);
+            }
+        }
+    }
+
+    pub(super) fn attribute(&mut self) -> Result<AttrDecl, Error> {
+        {
+            self.punct(Tok::Dash)?;
+            let name = self.name("an attribute name")?;
+            self.punct(Tok::Colon)?;
+            let spec = self.type_spec()?;
+            let range = self.range()?;
+            // After the type and range, a comma is always `, initially`: a
+            // missing word is reported (and repaired) where it belongs.
+            let initial = if self.at(&Tok::Comma) {
+                self.bump();
+                self.word("initially")?;
+                Some(self.factor()?)
+            } else {
+                None
+            };
+            let description = self.description();
+            Ok(AttrDecl {
+                name,
+                spec,
+                range,
+                initial,
+                description,
+            })
+        }
+    }
+
+    /// Note on the last error the lines skipped because of it: from the line
+    /// of token `start` to the line where parsing resumes (excluded).
+    pub(super) fn mark_skipped(&mut self, start: usize) {
+        let from = self.tokens[start.min(self.tokens.len() - 1)].pos.line;
+        let to = if *self.peek() == Tok::Eof {
+            u32::MAX
+        } else {
+            self.tokens[self.i].pos.line
+        };
+        if let Some(e) = self.errors.last_mut() {
+            e.skipped = Some((from, to));
+        }
+    }
+
+    /// After an error in a list item (an attribute, a transition) that began
+    /// at token `start`: skip to the next item of the same list (a "-" first
+    /// on its line, at the column of the failed one), or to the next
+    /// declaration (a word at column 1).
+    pub(super) fn skip_item(&mut self, start: usize) {
+        let column = self.tokens[start].pos.column;
+        if self.i == start {
+            self.bump();
+        }
+        while *self.peek() != Tok::Eof {
+            let t = &self.tokens[self.i];
+            let first_on_line = self.tokens[self.i - 1].pos.line < t.pos.line;
+            if first_on_line
+                && (t.tok == Tok::Dash && t.pos.column == column
+                    || t.pos.column == 1 && matches!(t.tok, Tok::Word(_)))
+            {
+                break;
+            }
+            self.bump();
+        }
+    }
+
+    /// `at most N`, after `list of` or `text of`: a whole number, at least
+    /// `least`.
+    pub(super) fn at_most(&mut self, least: i64, what: &str) -> Result<i64, Error> {
+        self.word("at")?;
+        self.word("most")?;
+        let pos = self.pos();
+        let n = self.bound()?;
+        if n < least {
+            return Err(Error::at(pos, format!("{what} holds at least {least}")));
+        }
+        Ok(n)
+    }
+
+    /// `of at most N characters`, after `text`.
+    pub(super) fn text_length(&mut self) -> Result<Option<i64>, Error> {
+        if !self.is_word("of") {
+            return Ok(None);
+        }
+        self.bump();
+        let n = self.at_most(1, "a text")?;
+        self.word("characters")?;
+        Ok(Some(n))
+    }
+
+    pub(super) fn multiplicity(&mut self) -> Result<Mult, Error> {
+        if self.eat_word("optional") {
+            Ok(Mult::Optional)
+        } else if self.is_word("list") {
+            self.bump();
+            self.word("of")?;
+            Ok(Mult::List)
+        } else if self.is_word("one") {
+            self.bump();
+            self.word("or")?;
+            self.word("more")?;
+            Ok(Mult::OneOrMore)
+        } else {
+            Ok(Mult::One)
+        }
+    }
+
+    /// `from [negative] N to [negative] M`, after an integer type.
+    pub(super) fn range(&mut self) -> Result<Option<RangeDecl>, Error> {
+        if !self.is_word("from") {
+            return Ok(None);
+        }
+        let pos = self.pos();
+        self.bump();
+        let min = self.bound()?;
+        self.word("to")?;
+        let max = self.bound()?;
+        Ok(Some(RangeDecl { min, max, pos }))
+    }
+
+    pub(super) fn bound(&mut self) -> Result<i64, Error> {
+        let negative = self.eat_word("negative");
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Number(n) if !n.contains('.') => {
+                self.bump();
+                let v: i64 = n.parse().map_err(|_| Error::at(pos, "number too large"))?;
+                Ok(if negative { -v } else { v })
+            }
+            _ => self.error("a whole number (a bound of the range)"),
+        }
+    }
+
+    pub(super) fn type_spec(&mut self) -> Result<TypeSpec, Error> {
+        let mult = self.multiplicity()?;
+        let max = if mult == Mult::List && self.is_word("at") {
+            // A list of at most 1 is an optional value.
+            Some(self.at_most(2, "a list (write \"optional\" for at most one)")?)
+        } else {
+            None
+        };
+        let plural = matches!(mult, Mult::List | Mult::OneOrMore);
+        let reference = if self.is_word("reference") || self.is_word("references") {
+            let pos = self.pos();
+            let used_plural = self.is_word("references");
+            self.bump();
+            if used_plural != plural {
+                let want = if plural { "references" } else { "reference" };
+                return Err(Error::at(pos, format!("write \"{want} to\" here")));
+            }
+            self.word("to")?;
+            true
+        } else {
+            false
+        };
+        let ty = self.type_name()?;
+        let length = if ty.text == "text" {
+            self.text_length()?
+        } else {
+            None
+        };
+        Ok(TypeSpec {
+            mult,
+            max,
+            reference,
+            ty,
+            length,
+        })
+    }
+
+    pub(super) fn type_name(&mut self) -> Result<Ident, Error> {
+        for w in ["text", "integer", "decimal", "boolean", "identifier"] {
+            self.probe(self.i, Expected::Word(w.into()));
+        }
+        self.probe(self.i, Expected::Upper("a type name".into()));
+        let pos = self.pos();
+        match self.peek().clone() {
+            Tok::Word(w)
+                if is_upper(&w)
+                    || ["text", "integer", "decimal", "boolean", "identifier"]
+                        .contains(&w.as_str()) =>
+            {
+                self.bump();
+                Ok(Ident { text: w, pos })
+            }
+            _ => self.error("a type (text, integer, decimal, boolean, identifier or a type name)"),
+        }
+    }
+
+    /// `The NAME of a CLASS is VALUE.`, then its description.
+    pub(super) fn derived(&mut self) -> Result<Decl, Error> {
+        self.word("The")?;
+        let name = self.element_name()?;
+        self.word("of")?;
+        self.lower_article()?;
+        let context = self.upper("a class name")?;
+        self.word("is")?;
+        let value = self.value()?;
+        self.punct(Tok::Period)?;
+        let description = self.description();
+        Ok(Decl::Derived {
+            name,
+            context,
+            value,
+            description,
+        })
+    }
+
+    pub(super) fn rule(&mut self) -> Result<Decl, Error> {
+        self.word("Rule")?;
+        let name_pos = self.pos();
+        let name = match self.peek().clone() {
+            Tok::Str(s) => {
+                self.bump();
+                s
+            }
+            _ => return self.error("the rule name in quotes"),
+        };
+        let ok = !name.is_empty()
+            && name
+                .split(' ')
+                .all(|w| !w.is_empty() && w.starts_with(|c: char| c.is_ascii_lowercase()))
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ');
+        if !ok {
+            return Err(Error::at(
+                name_pos,
+                "a rule name is lowercase words separated by single spaces",
+            ));
+        }
+        self.word("for")?;
+        self.lower_article()?;
+        let context = self.upper("a type name")?;
+        self.punct(Tok::Colon)?;
+        let condition = self.condition()?;
+        self.punct(Tok::Period)?;
+        let description = self.description();
+        Ok(Decl::Rule {
+            name,
+            name_pos,
+            context,
+            condition,
+            description,
+        })
+    }
+}
