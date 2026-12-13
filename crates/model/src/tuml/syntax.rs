@@ -66,6 +66,10 @@ pub struct Document {
     pub libraries: Vec<Ident>,
     pub description: Option<String>,
     pub decls: Vec<Decl>,
+    /// The line each declaration starts on, as parsed (patches that change
+    /// `decls` leave it behind): tools that edit a text cut it here, never
+    /// where a canonical print would put a declaration.
+    pub lines: Vec<u32>,
 }
 
 /// What an element defined in code is.
@@ -738,6 +742,7 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Period)?;
         let description = self.description();
         let mut decls = Vec::new();
+        let mut lines = Vec::new();
         loop {
             // Notes what may start a declaration, for completion.
             let _ = self.starts_declaration();
@@ -746,7 +751,10 @@ impl<'t> Parser<'t> {
             }
             let start = self.i;
             match self.declaration() {
-                Ok(d) => decls.push(d),
+                Ok(d) => {
+                    lines.push(self.tokens[start].pos.line);
+                    decls.push(d);
+                }
                 Err(e) if self.recover => {
                     self.errors.push(e);
                     if *self.peek() == Tok::Eof {
@@ -768,6 +776,7 @@ impl<'t> Parser<'t> {
             libraries,
             description,
             decls,
+            lines,
         })
     }
 

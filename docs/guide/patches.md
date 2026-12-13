@@ -116,9 +116,15 @@ patch does not change stays as it stands in the model, byte for byte, even
 when it is laid out differently from `qed fmt`; a declaration the patch adds
 or replaces is written as the patch wrote it. Only a declaration that
 merges the model's text with the patch's (items added to an existing class,
-for instance) is printed in the canonical form. Whatever is kept, the
-result is read back and must mean exactly the patched model; otherwise the
-whole model is printed in canonical form.
+for instance) is printed in the canonical form. Declarations keep the order
+and the blank lines they were written with: qed finds each one by what it
+declares (`class Order`, `rule Order "non negative total"`) at the lines
+the parser read it on, never by where `qed fmt` would put it; a new one goes
+after the declaration before it in the canonical order, and a changed one
+stays in its place. Whatever is kept, the result is read back and must mean
+exactly the patched model; otherwise the whole model is printed in
+canonical form. Moves, review pages and `qed fmt` pair declarations the same
+way.
 
 ## Errors
 

@@ -112,3 +112,23 @@ fn file_names_follow_the_model_name() {
     assert_eq!(moving::file_name("Machines"), "machines.tuml");
     assert_eq!(moving::file_name("StateMachines"), "state-machines.tuml");
 }
+
+#[test]
+fn what_is_written_stays_as_written() {
+    // Out of canonical order (an enumeration between classes), with a
+    // second blank line: the move cuts and pastes the text as written.
+    let shop = "Model Shop, version 1.\n> A shop.\n\nA Customer has:\n  - name: text\n\n\nA Size is one of: Small, Large.\n\nAn Item has:\n  - size: Size\n\nA Note has:\n  - text: text\n";
+    let d = dir(&[("shop.tuml", shop)]);
+    let mv = moving::of_patch("Patch for Shop, version 1.\n\nMove Item and Size to Items.\n")
+        .unwrap()
+        .unwrap();
+    let m = moving::apply(&d.join("shop.tuml"), shop, &mv).unwrap();
+    assert_eq!(
+        m.source_text,
+        "Model Shop, version 1, uses Items.\n> A shop.\n\nA Customer has:\n  - name: text\n\n\nA Note has:\n  - text: text\n"
+    );
+    assert_eq!(
+        m.target_text,
+        "Model Items, version 1.\n\nA Size is one of: Small, Large.\n\nAn Item has:\n  - size: Size\n"
+    );
+}

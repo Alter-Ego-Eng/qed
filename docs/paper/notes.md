@@ -222,3 +222,4 @@ that qed can fill:
   into a layering (Expressions, Types ← Machines ← Qed). Experiment idea:
   measure tokens an agent needs to change one package versus the whole
   metamodel (409 lines before, 254 for `qed.tuml` after).
+- 2026-12-13 (maintainer's rule): qed's algorithms never rely on the canonical wording or order of a model text. Text edits (patch splicing, moves, review rewordings, fmt) cut the text at the lines the parser read each declaration on and pair declarations by identity (kind, name, context); equivalence is decided on the IR (through its print), not on matching written blocks to printed ones by index. Found because index pairing rewrote a whole model in canonical order when a single blank line was missing between two declarations.

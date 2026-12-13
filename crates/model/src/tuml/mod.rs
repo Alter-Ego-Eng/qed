@@ -5,6 +5,7 @@
 //! `print` = the one canonical spelling of an IR model, so that
 //! `parse(print(m)) == m` for every model `parse` can produce.
 
+mod cut;
 pub mod fix;
 mod lexer;
 mod locate;
@@ -363,56 +364,70 @@ pub fn splice_with(
     let means = |text: &str| {
         parse(text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(canonical.as_str())
     };
+    // Declarations are paired by identity, never by place: what is written
+    // stays where and as it is written unless the patch changed its meaning.
     let Some(before) = parse(original).ok().and_then(|m| print(&m).ok()) else {
         return Ok(canonical);
     };
-    let written = blocks(original);
-    let printed = blocks(&before);
-    let mut kept: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
-    if written.len() == printed.len() {
-        for (p, w) in printed.iter().zip(&written) {
-            kept.entry(p).or_insert(w);
-        }
-    }
-    let mut out: Vec<String> = blocks(&canonical)
-        .into_iter()
-        .map(|b| {
-            kept.get(b)
-                .map_or_else(|| b.to_string(), |w| (*w).to_string())
-        })
-        .collect();
-    if let Some(patch) = patch {
-        let ours: Vec<usize> = blocks(&canonical)
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| !kept.contains_key(*b))
-            .map(|(i, _)| i)
-            .collect();
-        let theirs = patch_blocks(patch);
-        for i in ours {
-            for w in &theirs {
-                if *w == out[i] {
-                    break;
-                }
-                let mut trial = out.clone();
-                trial[i].clone_from(w);
-                if means(&join(&trial)) {
-                    out = trial;
-                    break;
-                }
+    let (Ok(written), Ok(was), Ok(now)) = (
+        cut::Cut::of(original),
+        cut::Cut::of(&before),
+        cut::Cut::of(&canonical),
+    ) else {
+        return Ok(canonical);
+    };
+    let (was_by, now_by) = (was.by_key(), now.by_key());
+    let theirs = patch
+        .map(|p| cut::patch_decls(&patch_blocks(p)))
+        .unwrap_or_default();
+    let candidate = |phrased: bool| -> String {
+        let new_text = |k: &str, canonical: &str| -> String {
+            match theirs.get(k) {
+                Some(t) if phrased => format!("{t}\n\n"),
+                _ => format!("{canonical}\n\n"),
+            }
+        };
+        let header = if was.header.trim_end() == now.header.trim_end() {
+            (written.header.clone(), false)
+        } else {
+            (format!("{}\n\n", now.header.trim_end()), true)
+        };
+        let mut out: Vec<(String, (String, bool))> = Vec::new();
+        for (_, k, text) in &written.decls {
+            let Some(c) = now_by.get(k.as_str()) else {
+                continue; // removed
+            };
+            if was_by.get(k.as_str()) == Some(c) {
+                out.push((k.clone(), (text.clone(), false)));
+            } else {
+                // In its place, with the blank lines written after it.
+                let gap = &text[text.trim_end().len()..];
+                let new = format!("{}{gap}", new_text(k, c).trim_end());
+                out.push((k.clone(), (new, false)));
             }
         }
+        // New declarations go after the one before them in the print.
+        let mut previous: Option<&str> = None;
+        for (_, k, c) in &now.decls {
+            if !out.iter().any(|(o, _)| o == k) {
+                let at = previous
+                    .and_then(|p| out.iter().position(|(o, _)| o == p))
+                    .map_or(0, |i| i + 1);
+                out.insert(at, (k.clone(), (new_text(k, c.trim_end()), true)));
+            }
+            previous = Some(k);
+        }
+        let mut blocks = vec![header];
+        blocks.extend(out.into_iter().map(|(_, t)| t));
+        cut::joined(&blocks)
+    };
+    for phrased in [true, false] {
+        let text = candidate(phrased);
+        if means(&text) {
+            return Ok(text);
+        }
     }
-    let text = join(&out);
-    Ok(if means(&text) { text } else { canonical })
-}
-
-/// The blank-line separated blocks of a model text, without trailing newlines.
-fn blocks(text: &str) -> Vec<&str> {
-    text.trim_end_matches('\n')
-        .split("\n\n")
-        .filter(|b| !b.trim().is_empty())
-        .collect()
+    Ok(canonical)
 }
 
 fn join(blocks: &[String]) -> String {
@@ -457,22 +472,27 @@ pub fn reworded(old_text: &str, new_text: &str) -> Vec<String> {
 
 /// [`reworded`] for a model that uses others (step 32a).
 pub fn reworded_with(old_text: &str, new_text: &str, used: &[Model]) -> Vec<String> {
-    let meanings = |text: &str| -> Option<Vec<(String, String)>> {
+    // Each declaration by identity: (its canonical form, as written).
+    let meanings = |text: &str| -> Option<Vec<(String, String, String)>> {
         let printed = print(&parse_with(text, used).ok()?).ok()?;
-        let (w, p) = (blocks(text), blocks(&printed));
-        (w.len() == p.len()).then(|| {
-            p.iter()
-                .zip(&w)
-                .map(|(p, w)| ((*p).to_string(), (*w).to_string()))
-                .collect()
-        })
+        let (w, p) = (cut::Cut::of(text).ok()?, cut::Cut::of(&printed).ok()?);
+        let by = p.by_key();
+        Some(
+            w.decls
+                .iter()
+                .filter_map(|(_, k, t)| {
+                    by.get(k.as_str())
+                        .map(|c| (k.clone(), (*c).to_string(), t.trim_end().to_string()))
+                })
+                .collect(),
+        )
     };
     let (Some(old), Some(new)) = (meanings(old_text), meanings(new_text)) else {
         return Vec::new();
     };
     new.iter()
-        .filter(|(p, w)| old.iter().any(|(q, v)| q == p && v != w))
-        .map(|(p, _)| p.lines().next().unwrap_or_default().to_string())
+        .filter(|(k, c, w)| old.iter().any(|(l, d, v)| l == k && d == c && v != w))
+        .map(|(_, c, _)| c.lines().next().unwrap_or_default().to_string())
         .collect()
 }
 
@@ -566,15 +586,23 @@ pub fn format_with(text: &str, used: &[Model]) -> Result<String, String> {
     let parse = |t: &str| parse_with(t, used);
     let model = parse(text).map_err(|e| e.to_string())?;
     let printed = print(&model).map_err(|e| e.to_string())?;
-    let (written, canonical) = (blocks(text), blocks(&printed));
-    if written.len() != canonical.len() {
+    // Each declaration where and as written, laid out and with its
+    // accepted phrases kept, paired with its canonical form by identity.
+    let (Ok(written), Ok(canonical)) = (cut::Cut::of(text), cut::Cut::of(&printed)) else {
         return Ok(printed);
+    };
+    let by = canonical.by_key();
+    let one = |w: &str, p: Option<&str>| {
+        p.and_then(|p| restore_phrases(w, p))
+            .unwrap_or_else(|| spaced(w))
+    };
+    let mut out = vec![one(
+        written.header.trim_end(),
+        Some(canonical.header.trim_end()),
+    )];
+    for (_, k, w) in &written.decls {
+        out.push(one(w.trim_end(), by.get(k.as_str()).copied()));
     }
-    let out: Vec<String> = written
-        .iter()
-        .zip(&canonical)
-        .map(|(w, p)| restore_phrases(w, p).unwrap_or_else(|| spaced(w)))
-        .collect();
     let text = join(&out);
     let same = parse(&text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(printed.as_str());
     Ok(if same { text } else { printed })

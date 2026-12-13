@@ -22,6 +22,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   together, in passes. Rules of a used class stay in its model. The self
   cartridge imports, re-exports (Rust) and exports (Lean) the packages a
   metamodel holds by value. Roadmap: step 32, modularity.
+- Tools never rely on the canonical wording or order of a model: `qed
+  apply`, `qed change`, moves, review pages (reworded declarations) and
+  `qed fmt` cut a model text at the lines its declarations were parsed on
+  and pair them by what they declare. A patch no longer reorders a model
+  whose declarations are not in canonical order, nor changes its blank
+  lines; a move pastes declarations as written.
 - `Move A, B and C to M.` patches (step 32b): classes, enumerations and
   associations move to another model of the directory, created when new;
   the model then uses it, what stays is named by forward declaration, and

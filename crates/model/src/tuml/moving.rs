@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use super::cut::{Cut, joined};
 use super::syntax::Op;
 use super::{Error, lexer, syntax, workspace};
 use crate::ir::{AttrKind, CodeElement, CodeKind, Model, TypeRef};
@@ -208,7 +209,7 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
     target
         .declared
         .retain(|d| d.model.is_none() || !moved.contains(&d.code));
-    target.declared.extend(forward);
+    target.declared.extend(forward.iter().cloned());
     // The models the moved declarations name, which the target uses.
     for u in &used {
         let ids: Vec<&str> = u
@@ -263,24 +264,58 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
             ));
         }
     }
-    // The texts: the blocks as written where they are unchanged.
-    let written = Written::of(text, &source);
+    // The texts: declarations cut and pasted as written, by the lines they
+    // were parsed on; only new sentences (a header, forward declarations)
+    // are printed.
     let target_used: Vec<Model> = used
         .iter()
         .filter(|u| u.name != target.name)
         .cloned()
         .collect();
-    let target_written = if created {
-        Written::default()
+    let cut_source = Cut::of(text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let pasted: Vec<String> = cut_source
+        .decls
+        .iter()
+        .filter(|(d, _, _)| owner(d).is_some_and(|o| moved.contains(o)))
+        .map(|(_, _, t)| t.trim_end().to_string())
+        .collect();
+    let new_lines: Vec<String> = forward.iter().map(super::print::code_line).collect();
+    let target_text = if created {
+        let mut head = target.clone();
+        head.enums.clear();
+        head.classes.clear();
+        head.associations.clear();
+        head.declared = forward.clone();
+        let mut t = print(&head)?.trim_end().to_string();
+        for p in &pasted {
+            t.push_str("\n\n");
+            t.push_str(p);
+        }
+        t + "\n"
     } else {
-        let t = std::fs::read_to_string(&target_file).map_err(|e| e.to_string())?;
-        Written::of(&t, &target)
+        let written = std::fs::read_to_string(&target_file).map_err(|e| e.to_string())?;
+        let cut = Cut::of(&written).map_err(|e| format!("{}: {e}", target_file.display()))?;
+        let before_uses = workspace::parse_file(&target_file)?.uses;
+        let mut blocks = vec![(
+            if before_uses == target.uses {
+                cut.header.clone()
+            } else {
+                cut.header_with(&super::print::header(&target))
+            },
+            false,
+        )];
+        blocks.extend(new_lines.iter().map(|l| (format!("{l}\n\n"), true)));
+        blocks.extend(
+            cut.decls
+                .iter()
+                .filter(|(d, _, _)| {
+                    !matches!(d, syntax::Decl::Code { name, model: Some(_), .. } if moved.contains(name))
+                })
+                .map(|(_, _, t)| (t.clone(), false)),
+        );
+        blocks.extend(pasted.iter().map(|p| (format!("{p}\n\n"), true)));
+        joined(&blocks)
     };
-    let target_text = kept(
-        &written.keep(&target_written.keep(&print(&target)?)),
-        &print(&target)?,
-        &target_used,
-    );
     let target_back = super::parse_with(&target_text, &target_used).map_err(|e| {
         format!(
             "{} after the move: {e} (move what it names too)",
@@ -293,11 +328,15 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
         .cloned()
         .collect();
     source_used.push(target_back.clone());
-    let source_text = kept(
-        &written.keep(&print(&after)?),
-        &print(&after)?,
-        &source_used,
+    let mut blocks = vec![(cut_source.header_with(&super::print::header(&after)), false)];
+    blocks.extend(
+        cut_source
+            .decls
+            .iter()
+            .filter(|(d, _, _)| !owner(d).is_some_and(|o| moved.contains(o)))
+            .map(|(_, _, t)| (t.clone(), false)),
     );
+    let source_text = joined(&blocks);
     let source_back = super::parse_with(&source_text, &source_used)
         .map_err(|e| format!("{} after the move: {e}", file.display()))?;
     workspace::forward_declarations_hold(&target_back, &target_used)?;
@@ -404,17 +443,6 @@ fn strings(source: &Model, moved: &BTreeSet<String>) -> Leaves {
     out
 }
 
-/// The text with the blocks as written if it means the canonical one, else
-/// the canonical one (blocks written out of the canonical order pair wrongly).
-fn kept(text: &str, canonical: &str, used: &[Model]) -> String {
-    let same = super::parse_with(text, used)
-        .ok()
-        .and_then(|m| super::print(&m).ok())
-        .as_deref()
-        == Some(canonical);
-    if same { text } else { canonical }.to_string()
-}
-
 fn print(model: &Model) -> Result<String, String> {
     super::print(model).map_err(|e| e.to_string())
 }
@@ -440,32 +468,16 @@ fn elements(m: &Model) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The blocks of a model as written, by their canonical form, so a moved or
-/// unchanged block keeps the author's phrases.
-#[derive(Default)]
-struct Written {
-    blocks: BTreeMap<String, String>,
-}
-
-impl Written {
-    fn of(text: &str, model: &Model) -> Written {
-        let mut blocks = BTreeMap::new();
-        if let Ok(printed) = super::print(model) {
-            let (w, p) = (super::blocks(text), super::blocks(&printed));
-            if w.len() == p.len() {
-                for (p, w) in p.iter().zip(&w) {
-                    blocks.insert((*p).to_string(), (*w).to_string());
-                }
-            }
+/// The class, enumeration or association a declaration belongs to.
+fn owner(d: &syntax::Decl) -> Option<&str> {
+    use syntax::Decl;
+    match d {
+        Decl::Enum { name, .. } | Decl::Class { name, .. } | Decl::Association { name, .. } => {
+            Some(&name.text)
         }
-        Written { blocks }
-    }
-
-    fn keep(&self, canonical: &str) -> String {
-        let out: Vec<String> = super::blocks(canonical)
-            .into_iter()
-            .map(|b| self.blocks.get(b).cloned().unwrap_or_else(|| b.to_string()))
-            .collect();
-        super::join(&out)
+        Decl::Rule { context, .. }
+        | Decl::StateMachine { context, .. }
+        | Decl::Derived { context, .. } => Some(&context.text),
+        _ => None,
     }
 }

@@ -102,3 +102,33 @@ fn fmt_keeps_accepted_phrases_and_canonical_fmt_does_not() {
         tuml::print(&m).unwrap()
     );
 }
+
+/// Declarations are paired by what they declare, never by where a canonical
+/// print would put them: an enumeration written between classes, a missing
+/// blank line and a wide gap all stay as written.
+const UNUSUAL: &str = "Model Shop, version 1.\n\nA Customer has:\n  - name: text\nA Size is one of: Small, Large.\n\nAn Item has:\n  - size: Size\n\n\n\nA Box has:\n  - width: integer from 1 to 9\n";
+
+#[test]
+fn a_patch_keeps_what_is_written_where_it_is_written() {
+    let patch = "Patch for Shop, version 1.\n\nAdd:\n  A Note has:\n    - text: text\n\nReplace:\n  An Item has:\n    - size: Size\n    - count: integer from 1 to 9\n";
+    let m = tuml::apply(UNUSUAL, patch).unwrap();
+    assert_eq!(
+        tuml::splice(UNUSUAL, Some(patch), &m).unwrap(),
+        "Model Shop, version 1.\n\nA Customer has:\n  - name: text\nA Size is one of: Small, Large.\n\nAn Item has:\n  - size: Size\n  - count: integer from 1 to 9\n\n\n\nA Box has:\n  - width: integer from 1 to 9\n\nA Note has:\n  - text: text\n"
+    );
+    let removed = "Patch for Shop, version 1.\n\nRemove Box.\n";
+    let m = tuml::apply(UNUSUAL, removed).unwrap();
+    assert_eq!(
+        tuml::splice(UNUSUAL, Some(removed), &m).unwrap(),
+        "Model Shop, version 1.\n\nA Customer has:\n  - name: text\nA Size is one of: Small, Large.\n\nAn Item has:\n  - size: Size\n"
+    );
+}
+
+#[test]
+fn formatting_keeps_the_written_order() {
+    let text = tuml::format(UNUSUAL).unwrap();
+    assert!(
+        text.find("A Customer has").unwrap() < text.find("A Size is one of").unwrap(),
+        "{text}"
+    );
+}
