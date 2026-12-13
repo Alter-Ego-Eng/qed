@@ -567,6 +567,7 @@ name = "qed-mda"
 version = "0.0.1"
 dependencies = [
  "qed-model",
+ "qed-transform",
  "serde",
  "serde_json",
  "toml",
@@ -621,7 +622,6 @@ name = "qed-transform"
 version = "0.0.1"
 dependencies = [
  "qed-cartridge-api",
- "qed-mda",
  "qed-model",
  "serde_json",
 ]

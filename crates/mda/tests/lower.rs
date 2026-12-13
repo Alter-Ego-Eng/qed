@@ -231,9 +231,19 @@ fn profiles_reject_unknown_keys_and_bad_scaling() {
 
 #[test]
 fn the_self_profile_cannot_lower_a_domain_model() {
+    // Every missing section is reported, not only the first.
     let e = lower(&model(&read("model/domain/shop.tuml")), &profile("self")).unwrap_err();
-    assert_eq!(
-        e.to_string(),
-        "profile self: the profile has no [deployment] section, so it cannot lower a domain model"
-    );
+    let sections: Vec<String> = [
+        "deployment",
+        "database",
+        "security",
+        "observability",
+        "scaling",
+    ]
+    .iter()
+    .map(|s| {
+        format!("profile self: the profile has no [{s}] section, so it cannot lower a domain model")
+    })
+    .collect();
+    assert_eq!(e.to_string(), sections.join("\n"));
 }

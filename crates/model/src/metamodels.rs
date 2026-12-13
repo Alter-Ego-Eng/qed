@@ -1,0 +1,85 @@
+//! qed's own metamodels (`model/self/`), built into the binary, for the
+//! transformations qed runs itself (`model/transformations/`): parsed once,
+//! the IR with its packages composed into one metamodel (32b).
+
+use std::sync::LazyLock;
+
+use crate::ir::Model;
+use crate::tuml;
+
+fn parse(name: &str, text: &str, used: &[Model]) -> Model {
+    tuml::parse_with(text, used).unwrap_or_else(|e| panic!("model/self/{name}.tuml: {e}"))
+}
+
+static QED: LazyLock<Model> = LazyLock::new(|| {
+    let expressions = parse(
+        "expressions",
+        include_str!("../../../model/self/expressions.tuml"),
+        &[],
+    );
+    let types = parse("types", include_str!("../../../model/self/types.tuml"), &[]);
+    let machines = parse(
+        "machines",
+        include_str!("../../../model/self/machines.tuml"),
+        &[expressions.clone(), types.clone()],
+    );
+    let packages = [expressions, types, machines];
+    let qed = parse(
+        "qed",
+        include_str!("../../../model/self/qed.tuml"),
+        &packages,
+    );
+    tuml::workspace::compose(&qed, &packages)
+});
+
+static BOUNDED: LazyLock<Model> = LazyLock::new(|| {
+    parse(
+        "bounded",
+        include_str!("../../../model/self/bounded.tuml"),
+        &[],
+    )
+});
+
+static PROCEDURE: LazyLock<Model> = LazyLock::new(|| {
+    parse(
+        "procedure",
+        include_str!("../../../model/self/procedure.tuml"),
+        &[],
+    )
+});
+
+static PROFILE: LazyLock<Model> = LazyLock::new(|| {
+    parse(
+        "profile",
+        include_str!("../../../model/self/profile.tuml"),
+        &[],
+    )
+});
+
+static PSM: LazyLock<Model> =
+    LazyLock::new(|| parse("psm", include_str!("../../../model/self/psm.tuml"), &[]));
+
+/// The IR (`qed.tuml` with its packages).
+pub fn qed() -> &'static Model {
+    &QED
+}
+
+/// The bounded view of fixed-size targets (`bounded.tuml`).
+pub fn bounded() -> &'static Model {
+    &BOUNDED
+}
+
+/// Procedures (`procedure.tuml`).
+pub fn procedure() -> &'static Model {
+    &PROCEDURE
+}
+
+/// Target profiles (`profile.tuml`).
+pub fn profile() -> &'static Model {
+    &PROFILE
+}
+
+/// The platform-specific model of a service (`psm.tuml`).
+pub fn psm() -> &'static Model {
+    &PSM
+}

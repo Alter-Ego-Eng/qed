@@ -1,14 +1,14 @@
-//! The lowering written in qed (`model/transformations/lowering.tuml`)
-//! agrees with the Rust lowering (`qed_mda::lower`), its oracle: on every
-//! model of the repository and both service profiles it makes the same
-//! platform, byte for byte, or refuses it with the Rust's reason among its
-//! own; and so on profiles and models with seeded faults. Its text is in
-//! canonical form.
+//! The lowering written in qed (`model/transformations/lowering.tuml`,
+//! run by [`qed_mda::lower`]) agrees with the Rust lowering
+//! ([`qed_mda::oracle::lower`]), its oracle: on every model of the
+//! repository and both service profiles it makes the same platform, or
+//! refuses it with the Rust's reason among its own; and so on profiles and
+//! models with seeded faults. Its text is in canonical form.
 
 use std::path::{Path, PathBuf};
 
 use qed_model::ir::Model;
-use qed_model::{canonical, tuml};
+use qed_model::tuml;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -31,68 +31,30 @@ fn models(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// A metamodel with its packages (`qed.tuml` uses `expressions.tuml`).
-fn meta(name: &str) -> Model {
-    let file = Path::new(ROOT).join(format!("model/self/{name}.tuml"));
-    let used = tuml::workspace::used_models(&file).unwrap();
-    tuml::workspace::compose(&tuml::workspace::parse_file(&file).unwrap(), &used)
+/// Whether the two lowerings agree on a model (as generators read it) and
+/// a profile; the difference otherwise.
+fn agrees(model: &Model, profile: &qed_mda::Profile) -> Result<(), String> {
+    let model = qed_model::lowering::lower(model);
+    match (
+        qed_mda::oracle::lower(&model, profile),
+        qed_mda::lower(&model, profile),
+    ) {
+        (Ok(rust), Ok(qed)) if rust == qed => Ok(()),
+        (Ok(rust), Ok(qed)) => Err(format!("different platforms:\n{rust:?}\n{qed:?}")),
+        (Err(e), Err(refusals)) => {
+            if refusals.to_string().lines().any(|l| l == e.to_string()) {
+                Ok(())
+            } else {
+                Err(format!("the Rust refuses \"{e}\", qed:\n{refusals}"))
+            }
+        }
+        (Ok(_), Err(refusals)) => Err(format!("only qed refuses:\n{refusals}")),
+        (Err(e), Ok(_)) => Err(format!("only the Rust refuses: {e}")),
+    }
 }
 
-struct Lowering {
-    t: qed_model::transformation::Transformation,
-    qed: Model,
-    profile: Model,
-    psm: Model,
-}
-
-impl Lowering {
-    fn new() -> Self {
-        let text = read("model/transformations/lowering.tuml");
-        Lowering {
-            t: tuml::transformation::parse(&text).unwrap_or_else(|e| panic!("{e:?}")),
-            qed: meta("qed"),
-            profile: meta("profile"),
-            psm: meta("psm"),
-        }
-    }
-
-    /// Whether the transformation agrees with the Rust on a model (as
-    /// generators read it) and a profile; the difference otherwise.
-    fn agrees(&self, model: &Model, profile: &qed_mda::Profile) -> Result<(), String> {
-        let model = qed_model::lowering::lower(model);
-        let input = |json: String| serde_json::from_str::<serde_json::Value>(&json).unwrap();
-        let ir = input(canonical::to_string(&model).unwrap());
-        let settings = input(canonical::to_string(&profile.to_model()).unwrap());
-        let qed = qed_transform::run(
-            &self.t,
-            &[&self.qed, &self.profile],
-            &self.psm,
-            &[ir, settings],
-        );
-        match (qed_mda::lower(&model, profile), qed) {
-            (Ok(platform), Ok(out)) => {
-                let rust = input(canonical::to_string(&platform).unwrap());
-                if rust == out {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "different platforms:\n{}\n{}",
-                        serde_json::to_string(&rust).unwrap(),
-                        serde_json::to_string(&out).unwrap()
-                    ))
-                }
-            }
-            (Err(e), Err(refusals)) => {
-                if refusals.lines().any(|l| l == e.to_string()) {
-                    Ok(())
-                } else {
-                    Err(format!("the Rust refuses \"{e}\", qed:\n{refusals}"))
-                }
-            }
-            (Ok(_), Err(refusals)) => Err(format!("only qed refuses:\n{refusals}")),
-            (Err(e), Ok(_)) => Err(format!("only the Rust refuses: {e}")),
-        }
-    }
+fn rust_refuses(model: &Model, p: &qed_mda::Profile) -> bool {
+    qed_mda::oracle::lower(&qed_model::lowering::lower(model), p).is_err()
 }
 
 fn profile(name: &str) -> qed_mda::Profile {
@@ -101,7 +63,6 @@ fn profile(name: &str) -> qed_mda::Profile {
 
 #[test]
 fn the_lowering_agrees_with_the_rust_on_every_model() {
-    let l = Lowering::new();
     let mut files = Vec::new();
     for dir in ["model/domain", "model/fixtures", "model/sessions"] {
         models(&Path::new(ROOT).join(dir), &mut files);
@@ -112,8 +73,8 @@ fn the_lowering_agrees_with_the_rust_on_every_model() {
             continue;
         };
         for p in [profile("local"), profile("cloud")] {
-            let ok = qed_mda::lower(&qed_model::lowering::lower(&model), &p).is_ok();
-            match l.agrees(&model, &p) {
+            let ok = !rust_refuses(&model, &p);
+            match agrees(&model, &p) {
                 Ok(()) if ok => lowered += 1,
                 Ok(()) => refused += 1,
                 Err(e) => wrong.push(format!("{} ({}): {e}", f.display(), p.name)),
@@ -131,7 +92,6 @@ fn the_lowering_agrees_with_the_rust_on_every_model() {
 
 #[test]
 fn faulty_profiles_are_refused_alike() {
-    let l = Lowering::new();
     let shop = tuml::parse(&read("model/domain/shop.tuml")).unwrap();
     let cloud = read("profiles/cloud.toml");
     let faults = [
@@ -148,18 +108,17 @@ fn faulty_profiles_are_refused_alike() {
     for (from, to) in faults {
         assert!(cloud.contains(from), "{from}");
         let p = qed_mda::Profile::parse(&cloud.replacen(from, to, 1)).unwrap();
-        assert!(qed_mda::lower(&shop, &p).is_err(), "{to} is accepted");
-        l.agrees(&shop, &p).unwrap_or_else(|e| panic!("{to}: {e}"));
+        assert!(rust_refuses(&shop, &p), "{to} is accepted");
+        agrees(&shop, &p).unwrap_or_else(|e| panic!("{to}: {e}"));
     }
     // A profile without the sections of services (as `embedded`).
     let p = profile("embedded");
-    assert!(qed_mda::lower(&shop, &p).is_err());
-    l.agrees(&shop, &p).unwrap();
+    assert!(rust_refuses(&shop, &p));
+    agrees(&shop, &p).unwrap();
 }
 
 #[test]
 fn faulty_models_are_refused_alike() {
-    let l = Lowering::new();
     let models = [
         // An operation path twice: `Box` and `Boxe` share `/api/boxes`.
         "Model Store, version 1.\n\nA Box has:\n  - label: text\n\nA Boxe has:\n  - label: text\n",
@@ -171,12 +130,8 @@ fn faulty_models_are_refused_alike() {
     for text in models {
         let model = tuml::parse(text).unwrap_or_else(|e| panic!("{e:?}\n{text}"));
         let p = profile("local");
-        assert!(
-            qed_mda::lower(&qed_model::lowering::lower(&model), &p).is_err(),
-            "accepted:\n{text}"
-        );
-        l.agrees(&model, &p)
-            .unwrap_or_else(|e| panic!("{e}\n{text}"));
+        assert!(rust_refuses(&model, &p), "accepted:\n{text}");
+        agrees(&model, &p).unwrap_or_else(|e| panic!("{e}\n{text}"));
     }
 }
 

@@ -177,11 +177,12 @@ qed profile local > local.json
 qed transform model/transformations/lowering.tuml --input shop.json --input local.json
 ```
 
-Its oracle is the Rust lowering (`crates/mda`): on every model of the
-repository and both service profiles, the two give the same platform byte
-for byte, or both refuse, the Rust's reason among the transformation's
-(`crates/transform/tests/lowering.rs`); and so on profiles and models with
-seeded faults.
+It is the lowering `qed lower` and `qed gen` run (`qed_mda::lower`). Its
+oracle is a second lowering written in Rust (`qed_mda::oracle`): on every
+model of the repository and both service profiles, the two give the same
+platform, or both refuse, the Rust's reason among the transformation's
+(`crates/mda/tests/oracle.rs`); and so on profiles and models with seeded
+faults.
 
 ## Running and checking
 

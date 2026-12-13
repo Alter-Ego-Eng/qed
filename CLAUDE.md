@@ -24,7 +24,7 @@ Core architectural principles:
 - `crates/` — Rust workspace:
   - `model/` — Shared IR (includes `generated/self/rust/ir.rs`), canonical JSON, `.tuml` parser/printer, patch parser and apply.
   - `harness/` — `qed` CLI: loop orchestration, Lean invocation, diagram/diff export.
-  - `mda/` — PIM-to-PSM lowering and cross-cutting passes (security, observability, scaling).
+  - `mda/` — PIM-to-PSM lowering and cross-cutting passes (security, observability, scaling): runs `model/transformations/lowering.tuml`; `oracle.rs` is the same lowering in Rust, kept back to back by `tests/oracle.rs`.
   - `codegen/` — Explicit cartridge registry and artifact writer.
   - `cartridge-api/` — `Cartridge` trait and deterministic in-memory `Emitter`.
   - `cartridges/<lang>-<stack>/` — One crate per generator (`self`, `sql-postgres`, `rust-axum`, `deploy-compose`, `deploy-k8s`, `c-embedded`, `verilog`, `rust-no-std`, `wasm-component`; later: `python-fastapi`, `typescript-fastify`, `java-spring`). Fixed-size targets share `cartridge-api/src/bounded.rs`. Shared Rust generation: `cartridge-api/src/rust.rs`.

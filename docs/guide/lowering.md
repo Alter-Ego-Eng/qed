@@ -12,10 +12,13 @@ qed lower shop.tuml --profile local                    # the PSM, as canonical J
 qed lower shop.tuml --profile cloud --format markdown  # the PSM, for review
 ```
 
-The lowering is also written in qed, in sentences
+The lowering is written in qed, in sentences
 (`model/transformations/lowering.tuml`, see
-[transformations](transformations.md#the-lowering)); it agrees with the
-Rust lowering on every model of the repository.
+[transformations](transformations.md#the-lowering)), and that is what `qed
+lower`, `qed gen` and `qed check --profile` run. A second lowering written in
+Rust (`qed_mda::oracle`) is kept as its oracle: the two agree on every model
+of the repository. When the platform cannot hold a model, every reason is
+reported, each at its element.
 
 `qed lower` runs the model gate first, then the lowering, then the
 [platform gate](../reference/diagnostics.md#platform-gate) on the result, and

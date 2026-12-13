@@ -187,8 +187,15 @@ pub(super) fn profile_diagnostics(model: &Model, name: &str) -> Result<Vec<Diagn
                 out.extend(run_platform_gate(&platform)?);
                 Some(platform)
             }
+            // Every reason, each at its element.
             Err(e) => {
-                out.push(error(&model.name, format!("Lower.{name}"), e.to_string()));
+                for problem in e.problems {
+                    out.push(error(
+                        &problem.element,
+                        format!("Lower.{name}"),
+                        problem.message,
+                    ));
+                }
                 return Ok(out);
             }
         }

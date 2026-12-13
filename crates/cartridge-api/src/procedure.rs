@@ -37,53 +37,13 @@ pub use qed_model::procedure::{
 use crate::CartridgeError;
 use crate::bounded::{self, BoundedClass};
 
-/// The transformation and its metamodels: Bounded and Qed, then Procedure.
-struct Compiled {
-    t: Transformation,
-    bounded: Model,
-    qed: Model,
-    procedure: Model,
-}
-
-static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
-    let meta = |name: &str, text: &str| {
-        tuml::parse(text).unwrap_or_else(|e| panic!("model/self/{name}.tuml: {e}"))
-    };
-    Compiled {
-        t: tuml::transformation::parse(include_str!(
-            "../../../model/transformations/procedures.tuml"
-        ))
-        .unwrap_or_else(|e| panic!("model/transformations/procedures.tuml: {e}")),
-        bounded: meta("bounded", include_str!("../../../model/self/bounded.tuml")),
-        // The IR with its packages, as one metamodel (32b).
-        qed: {
-            let with = |name: &str, text: &str, used: &[Model]| {
-                tuml::parse_with(text, used)
-                    .unwrap_or_else(|e| panic!("model/self/{name}.tuml: {e}"))
-            };
-            let expressions = meta(
-                "expressions",
-                include_str!("../../../model/self/expressions.tuml"),
-            );
-            let types = meta("types", include_str!("../../../model/self/types.tuml"));
-            let machines = with(
-                "machines",
-                include_str!("../../../model/self/machines.tuml"),
-                &[expressions.clone(), types.clone()],
-            );
-            let packages = [expressions, types, machines];
-            let qed = with(
-                "qed",
-                include_str!("../../../model/self/qed.tuml"),
-                &packages,
-            );
-            tuml::workspace::compose(&qed, &packages)
-        },
-        procedure: meta(
-            "procedure",
-            include_str!("../../../model/self/procedure.tuml"),
-        ),
-    }
+/// The procedure transformation, parsed once; its metamodels are
+/// [`qed_model::metamodels`]: Bounded and Qed, then Procedure.
+static TRANSFORMATION: LazyLock<Transformation> = LazyLock::new(|| {
+    tuml::transformation::parse(include_str!(
+        "../../../model/transformations/procedures.tuml"
+    ))
+    .unwrap_or_else(|e| panic!("model/transformations/procedures.tuml: {e}"))
 });
 
 /// The procedures of a model for a target, after the target's rewrites
@@ -96,14 +56,14 @@ pub fn procedures(model: &Model, target: &Target) -> Result<Procedures, Cartridg
 /// before the target's rewrites.
 pub fn transformed(model: &Model, target: &Target) -> Result<Procedures, CartridgeError> {
     let view = bounded::view(model, target)?;
-    let c = &*COMPILED;
+    use qed_model::metamodels;
     let json = |v: serde_json::Result<serde_json::Value>| {
         v.map_err(|e| CartridgeError::Transformation(e.to_string()))
     };
     let out = qed_transform::run(
-        &c.t,
-        &[&c.bounded, &c.qed],
-        &c.procedure,
+        &TRANSFORMATION,
+        &[metamodels::bounded(), metamodels::qed()],
+        metamodels::procedure(),
         &[
             json(serde_json::to_value(&view))?,
             json(serde_json::to_value(model))?,

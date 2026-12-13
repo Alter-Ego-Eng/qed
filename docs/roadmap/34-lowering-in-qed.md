@@ -61,4 +61,6 @@ has one (the two languages are meant to converge, step 35):
   every model of the repository and both service profiles, refusals
   included, and on seeded faults; it asked for `the last of`, `the number
   of`, `for each … of …, …`, `is a CLASS`, and the inputs named
-  everywhere. The switch of `qed gen` and `qed lower` to it remains.)
+  everywhere. Switched the same day: `qed_mda::lower` runs it, the Rust
+  is `qed_mda::oracle`, and every refusal is reported at its element.
+  Step 34 is complete.)
