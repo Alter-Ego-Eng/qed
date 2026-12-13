@@ -182,10 +182,33 @@ comparison    = value "is" relation value
                                                    attribute to another *)
               | value "contains" value          (* a text contains another *)
               | value "starts" "with" ( "a" | "an" ) ( "capital" | "lowercase" ) "letter"
-              | value "has" "only" "letters" "and" "digits" ; (* ASCII, true when empty *)
+              | value "has" "only" "letters" "and" "digits" (* ASCII, true when empty *)
+              | value accepted value ;          (* read as the canonical comparison *)
 relation      = "equal" "to" | "not" "equal" "to"
               | "greater" "than" | "less" "than"
               | "at" "least" | "at" "most" ;
+(* Accepted phrases (step 29c): read as their canonical phrase, kept as
+   written; the table is docs/guide/language.md, "Tolerant reading". *)
+accepted      = "is" "greater" "than" "or" "equal" "to"
+              | "is" "more" "than" "or" "equal" "to"
+              | "is" "less" "than" "or" "equal" "to"
+              | "is" "not" "greater" "than"
+              | "is" "not" "more" "than"
+              | "is" "not" "less" "than"
+              | "is" "no" "more" "than"
+              | "is" "no" "less" "than"
+              | "does" "not" "exceed"
+              | "is" "different" "from"
+              | "is" "more" "than"
+              | "is" "higher" "than"
+              | "is" "larger" "than"
+              | "is" "above"
+              | "is" "lower" "than"
+              | "is" "smaller" "than"
+              | "is" "fewer" "than"
+              | "is" "below"
+              | "exceeds"
+              | "equals" ;
 
 (* Values: usual precedence, "times" binds tighter than "plus" and "minus". *)
 value         = term { ( "plus" | "minus" ) term } ;

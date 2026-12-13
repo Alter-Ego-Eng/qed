@@ -998,6 +998,8 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     lit("letter"),
                 ]),
                 seq(vec![r("value"), phrase("has only letters and digits")]),
+                // An accepted phrase for a comparison (`does not exceed`).
+                seq(vec![r("value"), r("accepted"), r("value")]),
             ]),
         ),
         (
@@ -1010,6 +1012,15 @@ fn common_rules() -> Vec<(&'static str, G)> {
                 phrase("at least"),
                 phrase("at most"),
             ]),
+        ),
+        (
+            // Step 29c: read as the canonical comparison (`tuml::fix::TOLERATED`).
+            "accepted",
+            alt(crate::tuml::fix::TOLERATED
+                .iter()
+                .filter(|(_, _, accepted)| *accepted)
+                .map(|(written, _, _)| phrase(written))
+                .collect()),
         ),
         (
             "value",
