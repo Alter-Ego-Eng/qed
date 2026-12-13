@@ -626,6 +626,8 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
             map: Some(&map),
         };
         // The gate reads the model with the types it uses (step 32a).
+        tuml::workspace::forward_declarations_hold(&model, &used)
+            .map_err(|e| format!("{file}: {e}"))?;
         let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
         for p in profiles {
             diagnostics.extend(profile_diagnostics(&model, p)?);
@@ -696,6 +698,8 @@ fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Result<()> {
             patch: None,
             map: Some(&map),
         };
+        tuml::workspace::forward_declarations_hold(&model, &used)
+            .map_err(|e| format!("{path}: {e}"))?;
         let mut found = run_gate(&tuml::workspace::compose(&model, &used))?;
         for p in profiles {
             found.extend(profile_diagnostics(&model, p)?);

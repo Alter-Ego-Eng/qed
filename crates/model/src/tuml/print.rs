@@ -148,7 +148,8 @@ pub fn code_line(d: &crate::ir::CodeElement) -> String {
             let first = d
                 .code
                 .trim_start_matches(|c: char| !c.is_ascii_alphabetic());
-            format!("{} {name} is defined in code.", article(first, true))
+            let place = d.model.as_deref().unwrap_or("code");
+            format!("{} {name} is defined in {place}.", article(first, true))
         }
         crate::ir::CodeKind::Operation => match code_words(&d.code) {
             Some(w) => format!("Operation {} is defined in code.", w.join(" ")),

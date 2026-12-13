@@ -22,6 +22,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   together, in passes. Rules of a used class stay in its model. The self
   cartridge imports, re-exports (Rust) and exports (Lean) the packages a
   metamodel holds by value. Roadmap: step 32, modularity.
+- Forward declarations: `An Attribute is defined in Qed.` names a type of
+  another model, by reference only, so two models need not use each other
+  in a cycle (`CodeElement.model` in the IR; the gate accepts references to
+  such types; the loader checks the type exists when both are read).
 - Step 31a: `no two LIST [such that …] have the same KEY [and the same …]`
   (a new IR kind, `Distinct`, typed by the Lean gate, rendered as
   `List.Pairwise` in generated Lean and `isUnique`-style `forAll` in OCL).

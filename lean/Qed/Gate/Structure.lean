@@ -12,10 +12,13 @@ open Qed Qed.IR
 
 /-! ## Specifications -/
 
+/-- A class of the model, or a type another model declares, named here
+before it is known (`An Attribute is defined in Qed.`, step 32a); the
+resolver allows only references to such a type. -/
 def TypeRefResolves (m : Model) : TypeRef → Prop
   | .PrimTypeRef _ => True
   | .EnumTypeRef t => t ∈ enumIds m
-  | .ClassTypeRef t => t ∈ classIds m
+  | .ClassTypeRef t => t ∈ classIds m ∨ t ∈ forwardIds m
 
 instance (m : Model) (t : TypeRef) : Decidable (TypeRefResolves m t) := by
   cases t <;> unfold TypeRefResolves <;> infer_instance

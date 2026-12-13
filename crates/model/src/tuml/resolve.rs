@@ -127,6 +127,41 @@ impl Resolver {
                 }
             }
         }
+        // Types of other models named before they are known (`An Attribute
+        // is defined in Qed.`): classes without attributes, to refer to.
+        for decl in &doc.decls {
+            if let Decl::Code {
+                kind: syntax::CodeDeclKind::Type,
+                name,
+                pos,
+                model: Some(m),
+                ..
+            } = decl
+            {
+                if r.names.insert(name.clone()) {
+                    r.origin.insert(name.clone(), m.text.clone());
+                    r.forward.insert(name.clone());
+                    r.classes.insert(name.clone(), imported_classes.len());
+                    r.supers.insert(name.clone(), None);
+                    imported_classes.push(crate::ir::Class {
+                        id: name.clone(),
+                        name: name.clone(),
+                        r#abstract: false,
+                        superclass: None,
+                        attrs: Vec::new(),
+                        invariants: Vec::new(),
+                        statemachine: None,
+                        description: None,
+                        derived: Vec::new(),
+                    });
+                } else {
+                    r.note(Error::at(
+                        *pos,
+                        format!("{name} is already declared: it needs no declaration here"),
+                    ));
+                }
+            }
+        }
         let (n_enums, n_classes) = (imported_enums.len(), imported_classes.len());
         r.declare_types(doc, n_classes);
         for decl in &doc.decls {
@@ -202,6 +237,7 @@ impl Resolver {
                 quoted,
                 pos,
                 description,
+                model: elsewhere,
             } = decl
             {
                 let code = if *quoted || *kind == syntax::CodeDeclKind::Type {
@@ -234,6 +270,7 @@ impl Resolver {
                     kind,
                     code,
                     description: description.clone(),
+                    model: elsewhere.as_ref().map(|m| m.text.clone()),
                 });
             }
         }
@@ -541,6 +578,9 @@ struct Resolver {
     derived: BTreeSet<String>,
     /// Type name -> the used model that declares it (step 32a).
     origin: BTreeMap<String, String>,
+    /// Types of other models named here before they are known: only
+    /// references to them are allowed.
+    forward: BTreeSet<String>,
 }
 
 struct Scope<'m> {
@@ -741,6 +781,7 @@ impl Resolver {
                     kind: syntax::CodeDeclKind::Type,
                     name,
                     pos,
+                    model: None,
                     ..
                 } => {
                     if let Err(e) = self.declare_unique(name, *pos) {
@@ -882,6 +923,15 @@ impl Resolver {
         let r#type = self.type_ref(ty)?;
         if *reference && !matches!(r#type, TypeRef::ClassTypeRef { .. }) {
             return Err(Error::at(ty.pos, "only a class can be referred to"));
+        }
+        if !*reference && self.forward.contains(&ty.text) {
+            return Err(Error::at(
+                ty.pos,
+                format!(
+                    "{} is defined in {}, named here before it is known: write \"reference to {}\", or use {}",
+                    ty.text, self.origin[&ty.text], ty.text, self.origin[&ty.text]
+                ),
+            ));
         }
         Ok(Attribute {
             id: format!("{class}.{name}"),

@@ -782,6 +782,10 @@ pub struct CodeElement {
     /// Its exact symbol in the code (`bulk_create`, `QuerySet`).
     pub code: String,
     pub description: Option<String>,
+    /// The model that declares the element, for a type named in this one
+    /// before it is known (`An Attribute is defined in Qed.`, step 32a): it
+    /// may only be referred to. Absent: the element is defined in code.
+    pub model: Option<String>,
 }
 
 /// A question about the objects of the model, answered without changing

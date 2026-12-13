@@ -471,10 +471,26 @@ fn common_rules() -> Vec<(&'static str, G)> {
             "code_element",
             seq(vec![
                 alt(vec![
-                    seq(vec![r("article"), alt(vec![r("UPPER"), r("STRING")])]),
-                    seq(vec![lit("Operation"), alt(vec![r("name"), r("STRING")])]),
+                    // `An Attribute is defined in Qed.`: a type of another
+                    // model, named before it is known (step 32a).
+                    seq(vec![
+                        r("article"),
+                        r("UPPER"),
+                        phrase("is defined in"),
+                        r("UPPER"),
+                        lit("."),
+                    ]),
+                    seq(vec![
+                        r("article"),
+                        alt(vec![r("UPPER"), r("STRING")]),
+                        phrase("is defined in code ."),
+                    ]),
+                    seq(vec![
+                        lit("Operation"),
+                        alt(vec![r("name"), r("STRING")]),
+                        phrase("is defined in code ."),
+                    ]),
                 ]),
-                phrase("is defined in code ."),
                 d(),
             ]),
         ),

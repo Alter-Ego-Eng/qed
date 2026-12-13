@@ -303,6 +303,13 @@
         "kind": {
           "$ref": "#/$defs/CodeKind"
         },
+        "model": {
+          "description": "The model that declares the element, for a type named in this one\nbefore it is known (`An Attribute is defined in Qed.`, step 32a): it\nmay only be referred to. Absent: the element is defined in code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         }

@@ -149,3 +149,52 @@ fn two_files_of_one_name_matter_only_when_used() {
     let e = workspace::parse_file(&d.join("c.tuml")).unwrap_err();
     assert!(e.contains("both declare the model Shop"), "{e}");
 }
+
+#[test]
+fn a_forward_declaration_names_a_type_of_another_model_by_reference() {
+    let core = "Model Core, version 1, uses Exprs.
+
+An Attribute has:
+  - initial: optional Expr
+";
+    let exprs = "Model Exprs, version 1.
+
+An Attribute is defined in Core.
+
+An Expr is abstract.
+
+A Ref is a kind of Expr and has:
+  - attr: reference to Attribute
+";
+    let d = dir(&[("core.tuml", core), ("exprs.tuml", exprs)]);
+    let e = workspace::parse_file(&d.join("exprs.tuml")).unwrap();
+    assert_eq!(e.declared[0].model.as_deref(), Some("Core"));
+    // It prints back as written.
+    assert!(
+        qed_model::tuml::print(&e)
+            .unwrap()
+            .contains("An Attribute is defined in Core.\n")
+    );
+    let c = workspace::parse_file(&d.join("core.tuml")).unwrap();
+    let used = workspace::used_models(&d.join("core.tuml")).unwrap();
+    // Composed, the class replaces the declaration.
+    assert!(workspace::compose(&c, &used).declared.is_empty());
+    // Only by reference.
+    std::fs::write(
+        d.join("exprs.tuml"),
+        exprs.replace("reference to Attribute", "Attribute"),
+    )
+    .unwrap();
+    let err = workspace::parse_file(&d.join("exprs.tuml")).unwrap_err();
+    assert!(err.contains("write \"reference to Attribute\""), "{err}");
+    // A declaration that does not hold.
+    std::fs::write(d.join("exprs.tuml"), exprs).unwrap();
+    std::fs::write(d.join("core.tuml"), core.replace("An Attribute", "A Field")).unwrap();
+    let err = workspace::parse_file(&d.join("core.tuml")).unwrap_err();
+    assert!(
+        err.contains(
+            "Exprs says Attribute is defined in Core, but Core declares no class Attribute"
+        ),
+        "{err}"
+    );
+}

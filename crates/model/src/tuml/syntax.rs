@@ -126,6 +126,9 @@ pub enum Decl {
         quoted: bool,
         pos: Pos,
         description: Option<String>,
+        /// `An Attribute is defined in Qed.`: declared by another model,
+        /// named here before it is known (step 32a); `None`: in code.
+        model: Option<Ident>,
     },
     /// `Operation NAME with P (T) and … gives T [or refuses].`: a bridge,
     /// known only by its contract; with `:` and cases, a library operation.
@@ -800,7 +803,16 @@ impl<'t> Parser<'t> {
         self.word("is")?;
         self.word("defined")?;
         self.word("in")?;
-        self.word("code")?;
+        // A type of another model (a capitalised name), or code.
+        let model = if kind == CodeDeclKind::Type
+            && !quoted
+            && matches!(self.peek(), Tok::Word(w) if is_upper(w))
+        {
+            Some(self.upper("a model name")?)
+        } else {
+            self.word("code")?;
+            None
+        };
         self.punct(Tok::Period)?;
         Ok(Decl::Code {
             kind,
@@ -808,6 +820,7 @@ impl<'t> Parser<'t> {
             quoted,
             pos,
             description: self.description(),
+            model,
         })
     }
 

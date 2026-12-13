@@ -218,6 +218,7 @@ fn write_models(g: &Graph, out: &Path) -> Result<usize> {
                 kind,
                 code: symbol.to_string(),
                 description: describe(&c.doc),
+                model: None,
             });
         }
         let model = Model {

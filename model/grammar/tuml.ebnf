@@ -30,7 +30,11 @@ libraries     = "the" ( "library" | "libraries" ) UPPER { ( "," | "and" ) UPPER 
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
 declaration   = enumeration | class | rule | derived | statemachine | association | bridge | query | requirement
               | code_element ;
-code_element  = ( article ( UPPER | STRING ) | "Operation" ( name | STRING ) ) "is" "defined" "in" "code" "." [ description ] ;
+code_element  = ( article UPPER "is" "defined" "in" UPPER "."
+                (* a type of the model named last, named before it is known:
+                   only "reference to" it may be written, step 32a *)
+              | ( article ( UPPER | STRING ) | "Operation" ( name | STRING ) ) "is" "defined" "in" "code" "." )
+              [ description ] ;
                                                  (* known at the structure level only; STRING: a symbol
                                                     that is not a valid name, e.g. "get_or_create" *)
 article       = "A" | "An" ;                    (* canonical: "An" before a vowel *)

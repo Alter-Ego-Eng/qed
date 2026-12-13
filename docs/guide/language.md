@@ -1150,11 +1150,28 @@ Rule "priced" for an Order:
 - **What stays where it is declared.** Rules, derived values and the state
   machine of a class are written in the model that declares the class
   (`Product is declared by Catalog: write its rules … there`).
-- **Cycles.** Models may use each other (a metamodel split in packages
-  names an `Attribute` by reference from its expressions). They are read
-  together, in passes: type names, then attributes, then everything. The
-  assembly gate warns (`A.Cycle`); generated code imports only what a model
-  holds by value, so that a reference back needs no import.
+- **Forward declarations instead of cycles.** A model that only refers to
+  a class of another, without using its attributes, names it before it is
+  known: `An Attribute is defined in Qed.` It may then write `reference to
+  Attribute`, nothing else, and does not use `Qed`, so the two models form
+  no cycle. When both are read together, the class must exist in `Qed`.
+
+```tuml
+Model Expressions, version 1.
+
+An Attribute is defined in Qed.
+
+An Expr is abstract.
+
+An AttrRef is a kind of Expr and has:
+  - attr: reference to Attribute
+```
+
+- **Cycles.** Models that still use each other are read together, in
+  passes: type names, then attributes, then everything. The assembly gate
+  warns (`A.Cycle`): a dependency cycle is a quality problem to remove, with
+  a common model or a forward declaration. Generated code imports only what
+  a model holds by value.
 - **Checking and generating.** `qed check FILE` and `qed gen PROFILE --model
   FILE` read the model with the types it uses; `qed check DIR` checks every
   model of a directory, then the assembly. For qed's own metamodels, the

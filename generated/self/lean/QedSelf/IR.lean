@@ -1036,6 +1036,10 @@ structure CodeElement where
   /-- Its exact symbol in the code (`bulk_create`, `QuerySet`). -/
   code : String
   description : Option String
+  /-- The model that declares the element, for a type named in this one
+    before it is known (`An Attribute is defined in Qed.`, step 32a): it
+    may only be referred to. Absent: the element is defined in code. -/
+  model : Option String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson CodeElement where
@@ -1044,7 +1048,8 @@ instance : ToJson CodeElement where
     ("name", toJson x.name),
     ("kind", toJson x.kind),
     ("code", toJson x.code),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("model", (Json.ofOption toJson) x.model)]
 
 instance : FromJson CodeElement where
   fromJson? j := do
@@ -1053,7 +1058,8 @@ instance : FromJson CodeElement where
       name := (← j.getWith fromJson? "name"),
       kind := (← j.getWith fromJson? "kind"),
       code := (← j.getWith fromJson? "code"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      model := (← j.getWith (Json.toOption fromJson?) "model") }
 
 /-- A question about the objects of the model, answered without changing
   them (AndroMDA's finders, OCL's `select` and `collect`): the elements of

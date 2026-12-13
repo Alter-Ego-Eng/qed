@@ -10,6 +10,9 @@ open Qed.IR
 
 def classIds (m : Model) : List Id := m.classes.toList.map (·.id)
 def enumIds (m : Model) : List Id := m.enums.toList.map (·.id)
+/-- Types of other models named before they are known (step 32a). -/
+def forwardIds (m : Model) : List Id :=
+  (m.declared.toList.filter (·.model.isSome)).map (·.id)
 
 def allAttrs (m : Model) : List Attribute := m.classes.toList.flatMap (·.attrs.toList)
 

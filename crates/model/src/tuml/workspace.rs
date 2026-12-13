@@ -278,7 +278,30 @@ pub fn uses_of(text: &str) -> Vec<String> {
 pub fn parse_file(file: &Path) -> Result<Model, String> {
     let used = used_models(file)?;
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    super::parse_with(&text, &used).map_err(|e| format!("{}: {e}", file.display()))
+    let model = super::parse_with(&text, &used).map_err(|e| format!("{}: {e}", file.display()))?;
+    forward_declarations_hold(&model, &used).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(model)
+}
+
+/// Every type a model names as defined in another (`An Attribute is
+/// defined in Qed.`) is a class of that model, when that model is among
+/// those read together.
+pub fn forward_declarations_hold(model: &Model, used: &[Model]) -> Result<(), String> {
+    let all: Vec<&Model> = used.iter().chain(std::iter::once(model)).collect();
+    for m in &all {
+        for d in &m.declared {
+            let Some(owner) = &d.model else { continue };
+            if let Some(o) = all.iter().find(|o| o.name == *owner)
+                && !o.classes.iter().any(|c| c.name == d.code)
+            {
+                return Err(format!(
+                    "{} says {} is defined in {owner}, but {owner} declares no class {}",
+                    m.name, d.code, d.code
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The model with the classes and enumerations of the models it uses, as
@@ -291,6 +314,14 @@ pub fn compose(model: &Model, used: &[Model]) -> Model {
         *own = all;
     }
     let mut out = model.clone();
+    // A type named before it is known is replaced by the class itself.
+    let present: std::collections::BTreeSet<String> = used
+        .iter()
+        .chain(std::iter::once(model))
+        .flat_map(|m| m.classes.iter().map(|c| c.name.clone()))
+        .collect();
+    out.declared
+        .retain(|d| d.model.is_none() || !present.contains(&d.code));
     join(used, &mut out.enums, |m| &m.enums);
     join(used, &mut out.classes, |m| &m.classes);
     join(used, &mut out.associations, |m| &m.associations);
@@ -298,5 +329,7 @@ pub fn compose(model: &Model, used: &[Model]) -> Model {
     join(used, &mut out.queries, |m| &m.queries);
     join(used, &mut out.requirements, |m| &m.requirements);
     join(used, &mut out.declared, |m| &m.declared);
+    out.declared
+        .retain(|d| d.model.is_none() || !present.contains(&d.code));
     out
 }
