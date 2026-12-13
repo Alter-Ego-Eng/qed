@@ -71,8 +71,6 @@ Refused:
     > is part of a class hierarchy, not supported on C targets yet
   - a recursive operation
     > calls itself, which MISRA C:2012 forbids (Rule 17.2: no recursion); C targets need its result computed without calls
-  - a value computed in rounds
-    > is not yet written as a bounded loop in C (MISRA C allows one with a fixed number of rounds); services compute it
 
 Emulated:
   - quantifiers as loops

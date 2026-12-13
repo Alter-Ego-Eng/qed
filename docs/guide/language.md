@@ -1154,9 +1154,13 @@ which proves that the maximum is enough. Here 142 steps are needed. With
 `L.Meets` says so. The step and the condition are checked for overflow with
 the integer in every interval it takes.
 
-Services compute it with a bounded loop. Fixed-size targets refuse it for
-now (`Refused: a value computed in rounds`). Calls of operations inside the
-step or the condition are refused (`L.Call`).
+Every software target computes it with one bounded loop. Services and no_std
+Rust write it as a `for` loop over the rounds. C writes a static function
+with the loop, as MISRA C allows. Its ACSL contract requires the start's
+interval, and its loop invariant is the interval the integer stays in, for
+Frama-C to prove that the step never overflows. Hardware and WebAssembly
+components refuse it for now (`Refused: a value computed in rounds`). Calls
+of operations inside the step or the condition are refused (`L.Call`).
 
 ## What the gate finds in a model
 

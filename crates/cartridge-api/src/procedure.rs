@@ -95,6 +95,17 @@ pub fn argument<'p>(p: &'p Procedure, name: &str) -> Option<&'p Argument> {
     p.arguments.iter().find(|a| a.name == name)
 }
 
+/// Every name a value reads (parameters, elements, variables), in order,
+/// with repeats.
+pub fn names<'v>(v: &'v Value, f: &mut impl FnMut(&'v str)) {
+    if let Value::Name { name } = v {
+        f(name);
+    }
+    for c in v.children() {
+        names(c, f);
+    }
+}
+
 /// An expression of the model as a value of procedures: what the
 /// transformation's mappings from expressions do, for the printers of
 /// models that have no procedures (services).

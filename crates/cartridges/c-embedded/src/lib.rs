@@ -46,10 +46,10 @@ use qed_cartridge_api::bounded::{
 use qed_cartridge_api::procedure::{
     self, Fold, Invocation, Machine, Operator, Procedure, Value, lower,
 };
-use qed_cartridge_api::rewrite;
 use qed_cartridge_api::rust::snake;
 use qed_cartridge_api::targets::{self, Outcome};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
+use qed_cartridge_api::{intervals, rewrite};
 use qed_model::ir::{Attribute, Class, Expr, Model, Parameter, PrimType, StateMachine, TypeRef};
 
 mod header;

@@ -56,6 +56,9 @@ impl<'a> Core<'a> {
         for c in &self.classes {
             s.push_str(&self.class(c)?);
         }
+        for (_, text) in self.helpers.borrow().iter() {
+            s.push_str(text);
+        }
         Ok(s)
     }
 

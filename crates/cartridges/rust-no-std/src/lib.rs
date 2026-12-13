@@ -153,6 +153,8 @@ pub struct Core<'a> {
     bridges: Vec<bounded::Bridge<'a>>,
     /// The elements of the quantifiers being written, innermost last.
     scope: RefCell<Vec<(String, Ty)>>,
+    /// Functions of values computed in rounds, by name, in order.
+    helpers: RefCell<Vec<(String, String)>>,
     /// What each event does (`model/transformations/procedures.tuml`).
     machines: Vec<Machine>,
     /// The queries of the model (step 24): methods giving iterators.
@@ -170,6 +172,7 @@ impl<'a> Core<'a> {
             classes,
             bridges,
             scope: RefCell::new(Vec::new()),
+            helpers: RefCell::new(Vec::new()),
             machines,
             queries,
         };

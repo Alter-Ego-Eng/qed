@@ -149,12 +149,13 @@ impl<'a> Gen<'a> {
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
-            Value::Repeat { .. } => {
-                return Err(unsupported(
-                    element,
-                    "a value computed in rounds, which C targets refuse",
-                ));
-            }
+            Value::Repeat {
+                var,
+                start,
+                step,
+                stop,
+                rounds,
+            } => self.rounds(c, params, element, obj, (var, start, step, stop, *rounds))?,
             Value::Apply { operation, .. } => {
                 return Err(unsupported(
                     element,
@@ -372,4 +373,144 @@ impl<'a> Gen<'a> {
             }
         })
     }
+
+    /// A value computed in rounds: a static function with one bounded loop,
+    /// called with the object, the names the step and the condition read,
+    /// and the start. The variable's interval, as the gate follows the
+    /// rounds, is the loop invariant that shows the step never overflows.
+    fn rounds(
+        &self,
+        c: &ClassGen<'_>,
+        params: &[Parameter],
+        element: &str,
+        obj: &str,
+        (var, start, step, stop, rounds): (&String, &Value, &Value, &Value, i64),
+    ) -> Result<(String, CTy, bool), CartridgeError> {
+        let (s, st, _) = self.expr(c, params, element, start, obj)?;
+        if st != CTy::Int {
+            return Err(unsupported(
+                element,
+                "a value computed in rounds is an integer",
+            ));
+        }
+        // The names read besides the variable and the object, in order.
+        let mut names: Vec<&str> = Vec::new();
+        for v in [step, stop] {
+            procedure::names(v, &mut |n| {
+                if n != var && !names.contains(&n) {
+                    names.push(n);
+                }
+            });
+        }
+        // The object only when the step or the condition reads a field.
+        let fields = [step, stop].iter().any(|v| reads_field(v));
+        let mut args = Vec::new();
+        let mut decls = if fields {
+            vec![format!("const {}_t *self", c.prefix)]
+        } else {
+            Vec::new()
+        };
+        for n in &names {
+            let scope = self.scope.borrow();
+            if let Some((_, local, ty)) = scope.iter().rev().find(|(v, _, _)| v == n) {
+                args.push(local.clone());
+                decls.push(format!("{} {local}", self.scalar_c_type(ty)));
+            } else {
+                let p = params
+                    .iter()
+                    .find(|p| p.name == *n)
+                    .ok_or_else(|| unsupported(element, format!("unknown parameter {n}")))?;
+                args.push(self.param_ident(p));
+                decls.push(format!("{} {}", self.param_c_type(p), self.param_ident(p)));
+            }
+        }
+        let mut local = c_ident(&snake(var));
+        if LOCALS.contains(&local.as_str()) {
+            local.push_str("_value");
+        }
+        decls.push("int32_t start".to_string());
+        self.scope
+            .borrow_mut()
+            .push((var.clone(), local.clone(), CTy::Int));
+        let body = self
+            .expr(c, params, element, step, "self->")
+            .and_then(|a| Ok((a, self.expr(c, params, element, stop, "self->")?)));
+        self.scope.borrow_mut().pop();
+        let ((t, tt, _), (u, ut, _)) = body?;
+        if tt != CTy::Int || ut != CTy::Bool {
+            return Err(unsupported(
+                element,
+                "a value computed in rounds steps an integer until a condition holds",
+            ));
+        }
+        // The interval of the variable, from the ranges of what it reads.
+        let leaf = |x: &Value| match x {
+            Value::Field { attribute } => {
+                let r = c
+                    .fields
+                    .iter()
+                    .find(|f| f.attr.id == *attribute)?
+                    .range
+                    .as_ref()?;
+                Some(intervals::Iv {
+                    lo: r.min,
+                    hi: r.max,
+                })
+            }
+            Value::Name { name } => {
+                let r = params.iter().find(|p| p.name == *name)?.range.as_ref()?;
+                Some(intervals::Iv {
+                    lo: r.min,
+                    hi: r.max,
+                })
+            }
+            _ => None,
+        };
+        let ivs = intervals::bound(start, &leaf)
+            .and_then(|s0| intervals::rounds(var, s0, step, stop, rounds, &leaf).map(|r| (s0, r)));
+        let (from, invariant) = ivs.map_or((String::new(), String::new()), |(s0, r)| {
+            (
+                format!("requires {} <= start <= {};\n    ", s0.lo, s0.hi),
+                format!(
+                    "\n        loop invariant {} <= {local} <= {};",
+                    r.variable.lo, r.variable.hi
+                ),
+            )
+        });
+        let n = self
+            .helpers
+            .borrow()
+            .iter()
+            .filter(|(n, _)| n.contains("_rounds_"))
+            .count()
+            + 1;
+        let name = self.helper(
+            &format!("{}_rounds_{n}", c.prefix),
+            format!(
+                "\n/* {element}: a value computed in at most {rounds} rounds. */\n/*@ {requires}{from}assigns \\nothing; */\nstatic int32_t {{NAME}}({})\n{{\n    int32_t {local} = start;\n    /*@ loop invariant 0 <= round_index <= {rounds};{invariant}\n        loop assigns round_index, {local};\n        loop variant {rounds} - round_index; */\n    for (uint16_t round_index = 0U; round_index < {rounds}U; round_index++) {{\n        if ({u}) {{\n            break;\n        }}\n        {local} = {t};\n    }}\n    return {local};\n}}\n",
+                decls.join(", "),
+                requires = if fields {
+                    "requires \\valid_read(self);\n    "
+                } else {
+                    ""
+                },
+            ),
+        );
+        let mut call = if fields {
+            vec![pointer(obj)]
+        } else {
+            Vec::new()
+        };
+        call.extend(args);
+        call.push(s);
+        Ok((format!("{name}({})", call.join(", ")), CTy::Int, true))
+    }
+}
+
+/// Whether a value reads a field of the object.
+fn reads_field(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Field { .. } | Value::Count { .. } | Value::Total { .. } | Value::Pick { .. }
+    ) || v.children().into_iter().any(reads_field)
 }

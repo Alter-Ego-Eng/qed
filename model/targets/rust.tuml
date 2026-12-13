@@ -65,8 +65,6 @@ Refused:
     > is part of a class hierarchy, not supported on no_std Rust targets yet
   - a recursive operation
     > calls itself: no_std targets keep a fixed stack, so recursion is left to service targets
-  - a value computed in rounds
-    > is not yet written as a bounded loop in no_std Rust; services compute it
 
 Idioms:
   - quantifiers as iterators

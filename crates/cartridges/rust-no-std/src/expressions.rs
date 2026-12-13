@@ -221,12 +221,14 @@ impl<'a> Core<'a> {
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
-            Value::Repeat { .. } => {
-                return Err(unsupported(
-                    element,
-                    "a value computed in rounds, which no_std targets refuse",
-                ));
-            }
+            // A value computed in rounds: a function with a bounded loop.
+            Value::Repeat {
+                var,
+                start,
+                step,
+                stop,
+                rounds,
+            } => self.rounds(c, e, element, obj, (var, start, step, stop, *rounds))?,
             Value::Apply { operation, .. } => {
                 return Err(unsupported(
                     element,
@@ -246,5 +248,83 @@ impl<'a> Core<'a> {
                 ));
             }
         })
+    }
+
+    /// A value computed in rounds: a function with one bounded loop, called
+    /// with the integers and truths its step and condition read, then the
+    /// start. Its body is written where it is called, so it names them as
+    /// they are named there.
+    fn rounds(
+        &self,
+        c: &BoundedClass<'_>,
+        e: Option<&Event<'_>>,
+        element: &str,
+        obj: &str,
+        (var, start, step, stop, rounds): (&String, &Value, &Value, &Value, i64),
+    ) -> Result<(String, Ty, u8), CartridgeError> {
+        let s = self.expr(c, e, element, start, obj)?;
+        let mut leaves: Vec<(String, Ty)> = Vec::new();
+        let mut pending: Vec<&Value> = vec![step, stop];
+        while let Some(v) = pending.pop() {
+            let leaf = match v {
+                Value::Name { name } => name != var,
+                Value::Field { .. } => true,
+                _ => {
+                    pending.extend(v.children());
+                    false
+                }
+            };
+            if leaf {
+                let (text, t, _) = self.expr(c, e, element, v, obj)?;
+                if !text
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+                    || !matches!(t, Ty::Int | Ty::Bool)
+                {
+                    return Err(unsupported(
+                        element,
+                        "a value computed in rounds reads only integers and truths on no_std targets",
+                    ));
+                }
+                if !leaves.iter().any(|(n, _)| *n == text) {
+                    leaves.push((text, t));
+                }
+            }
+        }
+        leaves.sort_by(|a, b| a.0.cmp(&b.0));
+        self.scope.borrow_mut().push((var.clone(), Ty::Int));
+        let t = self.expr(c, e, element, step, obj);
+        let u = self.expr(c, e, element, stop, obj);
+        self.scope.borrow_mut().pop();
+        let (t, u) = (t?, u?);
+        let x = local(var);
+        let mut params: Vec<String> = leaves
+            .iter()
+            .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" }))
+            .collect();
+        params.push("start: i32".to_string());
+        let body = format!(
+            "\n/// A value computed in at most {rounds} rounds.\n{}    let mut {x} = start;\n    for _ in 0..{rounds} {{\n{}            break;\n        }}\n        let next = {};\n        {x} = next;\n    }}\n    {x}\n}}\n",
+            signature(0, "fn {NAME}", &params, " -> i32"),
+            branch(true, &u.0),
+            t.0
+        );
+        let name = {
+            let mut helpers = self.helpers.borrow_mut();
+            match helpers
+                .iter()
+                .find(|(n, text)| *text == body.replace("{NAME}", n))
+            {
+                Some((n, _)) => n.clone(),
+                None => {
+                    let n = format!("rounds_{}", helpers.len() + 1);
+                    helpers.push((n.clone(), body.replace("{NAME}", &n)));
+                    n
+                }
+            }
+        };
+        let mut args: Vec<String> = leaves.into_iter().map(|(n, _)| n).collect();
+        args.push(s.0);
+        Ok((format!("{name}({})", args.join(", ")), Ty::Int, ATOM))
     }
 }
