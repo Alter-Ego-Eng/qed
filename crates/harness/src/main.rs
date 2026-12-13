@@ -921,13 +921,21 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
         }
     }
     let old = load_model(old_file)?;
+    let old_text = std::fs::read_to_string(old_file)?;
+    let new_text;
     let new = match (new_file, patch) {
-        (Some(n), None) => load_model(n)?,
+        (Some(n), None) => {
+            new_text = std::fs::read_to_string(n)?;
+            load_model(n)?
+        }
         (None, Some(p)) => {
             let model_text = std::fs::read_to_string(old_file)?;
             let patch_text = std::fs::read_to_string(p)?;
             match tuml::apply_all(&model_text, &patch_text) {
-                Ok((m, _)) => m,
+                Ok((m, _)) => {
+                    new_text = tuml::splice(&model_text, Some(&patch_text), &m)?;
+                    m
+                }
                 Err(problems) => {
                     let r = report::Reading {
                         problems: &problems,
@@ -948,6 +956,8 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
     };
     // The rationale is the requester's, labelled as such: qed never writes it.
     let why = because.map(qed_review::rationale);
+    // Declarations worded differently with the same meaning (step 29b).
+    let reworded = tuml::reworded(&old_text, &new_text);
     match format {
         "json" => {
             let items = qed_review::change_set(&old, &new)?;
@@ -961,6 +971,7 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
                     "sentence": h.sentence,
                 })).collect::<Vec<_>>(),
                 "impact": impact.as_deref().map(impact::json),
+                "reworded": reworded,
             });
             println!("{}", serde_json::to_string_pretty(&out)?);
         }
@@ -976,6 +987,12 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
                 .and_then(|c| c.parse().ok())
                 .unwrap_or(100);
             print!("{}", why.unwrap_or_default());
+            if !reworded.is_empty() {
+                println!(
+                    "Meaning unchanged (worded differently): {}",
+                    reworded.join("; ")
+                );
+            }
             print!("{}", qed_review::term::review(&old, &new, paint, width)?);
             if let Some(i) = &impact {
                 print!("\n{}", impact::markdown(i));
@@ -988,7 +1005,7 @@ fn diff_command(old_file: &str, args: &[&str]) -> Result<()> {
                 extra += &impact::markdown(i);
                 extra.push('\n');
             }
-            let page = qed_review::review(&old, &new)?;
+            let page = qed_review::with_rewordings(&qed_review::review(&old, &new)?, &reworded);
             println!("{}", qed_review::with_preface(&page, &extra));
         }
         other => {
@@ -1037,11 +1054,15 @@ fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
         eprintln!("qed: the patched model does not pass the gate; {model_file} is unchanged");
         return report(&diagnostics, &sources, flags.format);
     }
+    let text = tuml::splice(&model_text, Some(&patch_text), &model)?;
     if let Some(page) = flags.review {
         let before = tuml::parse(&model_text).map_err(|e| format!("{model_file}: {e}"))?;
-        std::fs::write(page, format!("{}\n", qed_review::review(&before, &model)?))?;
+        let page_text = qed_review::with_rewordings(
+            &qed_review::review(&before, &model)?,
+            &tuml::reworded(&model_text, &text),
+        );
+        std::fs::write(page, format!("{page_text}\n"))?;
     }
-    let text = tuml::print(&model)?;
     if flags.dry_run {
         print!("{text}");
     } else {

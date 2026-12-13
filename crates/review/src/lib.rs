@@ -31,3 +31,37 @@ pub fn with_preface(page: &str, extra: &str) -> String {
 pub fn rationale(because: &str) -> String {
     format!("Why (as requested): {}\n\n", because.trim())
 }
+
+/// A review page with the declarations worded differently but meaning the
+/// same (`qed_model::tuml::reworded`) named under the title, so a reviewer
+/// knows they need no second look (step 29b).
+pub fn with_rewordings(page: &str, reworded: &[String]) -> String {
+    if reworded.is_empty() {
+        return page.to_string();
+    }
+    let list: Vec<String> = reworded.iter().map(|r| format!("- `{r}`")).collect();
+    let note = format!(
+        "**Meaning unchanged** (worded differently):\n\n{}\n\n",
+        list.join("\n")
+    );
+    let page = page.replacen("No changes.\n", "No change of meaning.\n", 1);
+    // Right under the title (`# Review of …`).
+    let at = page
+        .find("# Review of ")
+        .and_then(|t| page[t..].find("\n\n").map(|k| t + k + 2))
+        .unwrap_or(page.len());
+    format!("{}{note}{}", &page[..at], &page[at..])
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn rewordings_go_under_the_title() {
+        let page = "<!-- x -->\n\n# Review of T, version 1\n\nNo changes.\n";
+        assert_eq!(
+            super::with_rewordings(page, &["A Pump has:".to_string()]),
+            "<!-- x -->\n\n# Review of T, version 1\n\n**Meaning unchanged** (worded differently):\n\n- `A Pump has:`\n\nNo change of meaning.\n"
+        );
+        assert_eq!(super::with_rewordings(page, &[]), page);
+    }
+}

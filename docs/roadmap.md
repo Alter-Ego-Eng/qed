@@ -40,7 +40,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 25 | Visual model modification: change a model from its diagrams (add, rename or remove a state, class or attribute; draw, retarget or delete a transition; edit a condition or range in place), in a VS Code panel and the Pages model explorer. Every gesture produces a patch in the patch language, not a text edit: it goes through the grammar and the gate like any other, its problems are shown on the diagram with their fixes, and it gets the same review page. Layout (positions, routing) lives in a sidecar file next to the model, never in the model, so diagram moves make no model diff and the textual form stays canonical. The diagram, the text and an agent work on one model at once through patches | planned (after step 15) |
 | 27 | A more expressive language, still deterministic and unambiguous ([The model language](guide/language.md)): conditional values `(A if C, otherwise B)` (done; each case's condition narrows the gate's ranges); derived values (`The room of a Tank is the capacity minus the level.`, done; checked by the gate through their uses); tolerant reading (27d, done: common phrasings, `its`, a missing `is`, rewritten to the canonical sentence by automatic fixes kept only when the line then reads and resolves; the table is part of the language model and checked by the Lean language gate); time in state machines (27c, done: `after 30 seconds, Raised becomes Quiet`, lowered to a counter and a `time passes` event before the gate and the generators; services have no clock yet); `the largest of`, `the smallest of` (27e, done; an empty list has the end of the range); structural recursion over abstract classes; `the first of` (planned: it has no value for an empty list, so it needs a condition the gate can see, such as `if the number of the readings is greater than 0`) and `ordered by` for queries; navigation (step 28, moved ahead on 2026-12-12, see below). Never general loops, mutable variables or text formatting. With it, qed's own models generate more of qed: the catalogue of rules (`model/self/diagnostics.tuml`, done), queries generated into Rust and Lean, structural gate checks generated from rules, qed's processes as state machines, qed's own requirements | in progress |
 | 28 | Navigation: down through containment (28a), rules of qed's metamodels generating Lean and Rust checks (28b), hand-written structural checks replaced by them (28c), through associations in services (28d); see [Navigation](#navigation-step-28-from-2026-12-12) | in progress |
-| 29 | A friendlier language: accept many spellings, store one (tolerated phrases, quantifier shortcuts, pronouns, compact comparisons, a friendlier canonical form); see [Accept many, store one](#accept-many-store-one-step-29) | planned |
+| 29 | A friendlier language: accept many spellings and keep what was written (splicing apply, meaning-based diffs, variants with hints, canonical form as an option, shortcuts); see [Accept many, keep what was written](#accept-many-keep-what-was-written-step-29) | planned |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -54,37 +54,44 @@ levels of detail. Planned additions:
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
 
-## Accept many, store one (step 29)
+## Accept many, keep what was written (step 29)
 
-Decided on 2026-12-12 with the maintainer, after step 28. People and LLMs
-write the way that comes naturally; every variant becomes one meaning as it
-is read, and the model file, `qed fmt`, the review and the generated code
-show one form. The language stays deterministic: each variant is listed in
-the language model with its canonical form, and the Lean language gate
-checks that it is listed once, is made of words of the language, and that no
-two forms start alike, so the parser still chooses with one word of
-lookahead and never backtracks. The IR, the gate and the generators do not
-change.
+Decided on 2026-12-12 with the maintainer, revised on 2026-12-13: people
+and LLMs write the way that comes naturally, and find their own wording when
+they come back. Every accepted variant has one meaning, so the IR, the gate,
+determinism and the generated code do not depend on the spelling; the
+spelling lives in the text only. The language stays deterministic: each
+variant is listed in the language model with its preferred form, and the
+Lean language gate checks that it is listed once, is made of words of the
+language, and that no two forms start alike (one word of lookahead, no
+backtracking).
 
-1. The tolerated phrases (`is greater than or equal to`, `is different
-   from`, …) are accepted directly instead of being rewritten by `qed fix`.
-2. Quantifier shortcuts: `every state is reachable`, `some transition …`,
-   `no transition …`, `each transition's source`, when the singular names
-   exactly one list of the class (otherwise an error listing the lists).
-3. Pronouns with a fixed rule: `its source` is the element of the innermost
-   `for each` or `there is`, else the object (`its level` is `the level`);
-   the review shows the expansion.
-4. Compact comparisons: `is between 1 and 10`, `is one of Open, Closed`,
-   `is positive`, `is empty`, `has no doses`.
-5. A friendlier canonical form: where a short form is unambiguous, the
-   printer prints it, so that `qed fmt` does not turn natural text into
-   pedantic text.
+- 29a. `qed apply` splices instead of reprinting: declarations a patch does
+  not touch stay byte for byte; added and replaced declarations keep the
+  patch's wording. Done (2026-12-13): blocks are matched by their
+  canonical print, the result is read back and must mean the patched model.
+- 29b. Meaning-based diffs: the review compares the IR before and after
+  each changed declaration and marks a rewording "meaning unchanged". Done
+  (2026-12-13): `qed diff` (markdown, terminal, JSON `reworded`) and the
+  review pages of `qed apply` and `qed change`.
+- 29c. Variants accepted directly: the tolerated phrases (`is greater than
+  or equal to`, `is different from`, …) read as their meaning instead of
+  being refused; the gate and the editor give a hint where a preferred form
+  is shorter (a hint, never an error).
+- 29d. Canonical form as an option: `qed fmt` normalises layout only by
+  default; `qed fmt --canonical` rewrites to the preferred forms, and a
+  project setting lets CI require them.
+- 29e. Shortcuts: `every state is reachable`, `some transition …`, `no
+  transition …`, `each transition's source` (when the singular names
+  exactly one list of the class; otherwise an error listing the lists);
+  pronouns with a fixed rule (`its source` is the element of the innermost
+  `for each` or `there is`, else the object); compact comparisons (`is
+  between 1 and 10`, `is one of Open, Closed`, `is positive`, `is empty`).
 
-Not planned: dropping `the` (names are several words, and their end would
-need guessing), free word order, synonyms of a model's own names (domain
-vocabulary, not language). Measured by the fault and gate benchmarks:
-first-time acceptance of naturally phrased patches, and tokens spent on
-repairs.
+Text qed writes itself (translation, repairs, rendered pages) uses the
+preferred forms. Not planned: dropping `the`, free word order, synonyms of a
+model's own names. Measured by the fault and gate benchmarks: first-time
+acceptance of naturally phrased patches, and tokens spent on repairs.
 
 ## Navigation (step 28, from 2026-12-12)
 

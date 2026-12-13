@@ -257,7 +257,7 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
             usage: proposal.usage,
         });
         if let Some(m) = model {
-            accepted = Some(m);
+            accepted = Some((m, patch));
             break;
         }
         feedback = Some(fb);
@@ -273,19 +273,22 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         };
         std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&t)?))?;
     }
-    let Some(model) = accepted else {
+    let Some((model, patch)) = accepted else {
         eprintln!("qed: no patch passed; {model_file} is unchanged");
         return Err(Rejected.into());
     };
+    let text = tuml::splice(&model_text, Some(&patch), &model)?;
     if let Some(page) = o.review {
         // The request is the rationale, labelled as the requester's.
         let page_text = qed_review::with_preface(
-            &qed_review::review(&before, &model)?,
+            &qed_review::with_rewordings(
+                &qed_review::review(&before, &model)?,
+                &tuml::reworded(&model_text, &text),
+            ),
             &qed_review::rationale(&change),
         );
         std::fs::write(page, format!("{page_text}\n"))?;
     }
-    let text = tuml::print(&model)?;
     if o.dry_run {
         print!("{text}");
     } else {

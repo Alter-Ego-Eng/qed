@@ -88,6 +88,14 @@ documentation changes too.
 [Example: the refunds patch](review-example.md) (this book draws the Mermaid
 diagrams in the browser, as GitHub does).
 
+### Meaning unchanged
+
+The review compares meanings, not texts. A declaration worded or laid out
+differently but meaning the same is listed under the title as **Meaning
+unchanged** (worded differently), so it needs no second look; when nothing
+else changed, the page says "No change of meaning". The terminal review
+prints the same line, and `--json` lists those declarations as `reworded`.
+
 ## Hazards
 
 Before the list of changes, the review names what a reviewer must check:

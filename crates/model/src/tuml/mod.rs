@@ -308,3 +308,126 @@ pub use print::{
 pub fn print_with(model: &Model, detail: Detail) -> Result<String, PrintError> {
     print::print_with(model, detail)
 }
+
+/// The text of a patched model that keeps what people wrote (step 29a).
+///
+/// A declaration of `original` whose meaning a patch did not change keeps
+/// its text; a declaration the patch wrote keeps the patch's text. "Same
+/// meaning" is decided on canonical prints: a block of `original` stands for
+/// the canonical block at its place, and a block of the patch replaces a
+/// canonical block when the whole model then reads as `patched`. The result
+/// is checked by reading it back; whenever that fails, or the original is
+/// not laid out in blocks qed recognises, the canonical print is returned,
+/// so the text always means `patched`.
+pub fn splice(original: &str, patch: Option<&str>, patched: &Model) -> Result<String, PrintError> {
+    let canonical = print(patched)?;
+    let means = |text: &str| {
+        parse(text).ok().and_then(|m| print(&m).ok()).as_deref() == Some(canonical.as_str())
+    };
+    let Some(before) = parse(original).ok().and_then(|m| print(&m).ok()) else {
+        return Ok(canonical);
+    };
+    let written = blocks(original);
+    let printed = blocks(&before);
+    let mut kept: std::collections::BTreeMap<&str, &str> = std::collections::BTreeMap::new();
+    if written.len() == printed.len() {
+        for (p, w) in printed.iter().zip(&written) {
+            kept.entry(p).or_insert(w);
+        }
+    }
+    let mut out: Vec<String> = blocks(&canonical)
+        .into_iter()
+        .map(|b| {
+            kept.get(b)
+                .map_or_else(|| b.to_string(), |w| (*w).to_string())
+        })
+        .collect();
+    if let Some(patch) = patch {
+        let ours: Vec<usize> = blocks(&canonical)
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| !kept.contains_key(*b))
+            .map(|(i, _)| i)
+            .collect();
+        let theirs = patch_blocks(patch);
+        for i in ours {
+            for w in &theirs {
+                if *w == out[i] {
+                    break;
+                }
+                let mut trial = out.clone();
+                trial[i].clone_from(w);
+                if means(&join(&trial)) {
+                    out = trial;
+                    break;
+                }
+            }
+        }
+    }
+    let text = join(&out);
+    Ok(if means(&text) { text } else { canonical })
+}
+
+/// The blank-line separated blocks of a model text, without trailing newlines.
+fn blocks(text: &str) -> Vec<&str> {
+    text.trim_end_matches('\n')
+        .split("\n\n")
+        .filter(|b| !b.trim().is_empty())
+        .collect()
+}
+
+fn join(blocks: &[String]) -> String {
+    let mut s = blocks.join("\n\n");
+    s.push('\n');
+    s
+}
+
+/// The declarations written under `Add:` and `Replace:` in a patch, as they
+/// would stand in a model (two spaces of indentation less).
+fn patch_blocks(patch: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut inside = false;
+    let mut cur: Vec<&str> = Vec::new();
+    let flush = |cur: &mut Vec<&str>, out: &mut Vec<String>| {
+        if !cur.is_empty() {
+            out.push(cur.join("\n"));
+            cur.clear();
+        }
+    };
+    for line in patch.lines() {
+        if !line.starts_with(' ') && !line.is_empty() {
+            flush(&mut cur, &mut out);
+            inside = matches!(line.trim_end(), "Add:" | "Replace:");
+        } else if line.trim().is_empty() {
+            flush(&mut cur, &mut out);
+        } else if inside {
+            cur.push(line.strip_prefix("  ").unwrap_or(line));
+        }
+    }
+    flush(&mut cur, &mut out);
+    out
+}
+
+/// The declarations worded differently in `new_text` than in `old_text`
+/// while meaning the same (step 29b), by the first line of their canonical
+/// form (`A Pump has:`). Empty when either text does not read, or is not
+/// laid out in blocks qed recognises.
+pub fn reworded(old_text: &str, new_text: &str) -> Vec<String> {
+    let meanings = |text: &str| -> Option<Vec<(String, String)>> {
+        let printed = print(&parse(text).ok()?).ok()?;
+        let (w, p) = (blocks(text), blocks(&printed));
+        (w.len() == p.len()).then(|| {
+            p.iter()
+                .zip(&w)
+                .map(|(p, w)| ((*p).to_string(), (*w).to_string()))
+                .collect()
+        })
+    };
+    let (Some(old), Some(new)) = (meanings(old_text), meanings(new_text)) else {
+        return Vec::new();
+    };
+    new.iter()
+        .filter(|(p, w)| old.iter().any(|(q, v)| q == p && v != w))
+        .map(|(p, _)| p.lines().next().unwrap_or_default().to_string())
+        .collect()
+}

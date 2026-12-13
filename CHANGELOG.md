@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Step 29a: `qed apply` and `qed change` keep what was written. Declarations
+  a patch does not change keep their text; added and replaced declarations
+  keep the patch's text; the result is read back and must mean the patched
+  model (otherwise the canonical print is written).
+- Step 29b: meaning-based reviews. `qed diff`, `qed apply --review` and
+  `qed change --review` list declarations worded differently but meaning the
+  same as **Meaning unchanged**; `--json` has them as `reworded`.
 - Text tests: `the code starts with a capital letter`, `… starts with a
   lowercase letter`, `… has only letters and digits` (IR `TextTest`;
   `starts` and `has` are now reserved words): ASCII letters and digits,

@@ -76,6 +76,17 @@ with the elements they describe:
   If it already has one, the patch is rejected; use `Replace:` to change it.
 - `Replace:` replaces the element and its description together.
 
+## What is written stays written
+
+`qed apply` and `qed change` keep the text people wrote. A declaration the
+patch does not change stays as it stands in the model, byte for byte, even
+when it is laid out differently from `qed fmt`; a declaration the patch adds
+or replaces is written as the patch wrote it. Only a declaration that
+merges the model's text with the patch's (items added to an existing class,
+for instance) is printed in the canonical form. Whatever is kept, the
+result is read back and must mean exactly the patched model; otherwise the
+whole model is printed in canonical form.
+
 ## Errors
 
 Errors in a patch point into the patch (`patch line 4, column 5`). When a
