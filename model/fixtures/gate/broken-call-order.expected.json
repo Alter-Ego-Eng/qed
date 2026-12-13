@@ -1,0 +1,9 @@
+[
+  {
+    "element": "faultMargin",
+    "hint": "call only operations written earlier in the model; none may call itself",
+    "message": "the call of fault margin names no operation written before it",
+    "rule": "L.Call",
+    "severity": "Error"
+  }
+]

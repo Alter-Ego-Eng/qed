@@ -191,6 +191,16 @@ A ModelRule is one of:
     > every value a case gives is within the contract's range and length,
     > for all parameters within theirs, given that its condition holds and
     > the conditions before it do not
+  - LCall
+    > Element: operation, or the element whose value calls.
+    > a value calls an operation with a body that never refuses, with one
+    > value per parameter; an operation's body calls only operations
+    > written before it, so calls end; calls are followed in rules, guards,
+    > effects, calls and bodies
+  - LCallPre
+    > Element: operation, or the element whose value calls.
+    > every value passed to a called operation is within its parameter's
+    > range and length, in every state where the call is evaluated
   - QSource
     > Element: query.
     > what the query selects exists: a finder names a class; a query for a

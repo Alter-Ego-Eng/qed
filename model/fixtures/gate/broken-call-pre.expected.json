@@ -1,0 +1,9 @@
+[
+  {
+    "element": "Tank.small",
+    "hint": "choose the call only when the value fits, (\u2026 if the \u2026 is at most \u2026, otherwise \u2026), or narrow a range",
+    "message": "the value passed to half for x may be anything from 0 to 500, outside the parameter's range (from 0 to 100)",
+    "rule": "L.CallPre",
+    "severity": "Error"
+  }
+]

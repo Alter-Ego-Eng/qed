@@ -9,5 +9,12 @@ use crate::ir::Model;
 /// The model with derived values and calls expanded and timed transitions
 /// lowered.
 pub fn lower(model: &Model) -> Model {
-    crate::time::lower(&crate::invoke::expand(&crate::derived::expand(model)))
+    crate::invoke::expand(&for_gate(model))
+}
+
+/// The model as the Lean gate reads it: like [`lower`], but with the calls
+/// of library operations kept, for the gate checks their arguments before
+/// expanding them itself (`lean/Qed/Calls.lean`) exactly as [`lower`] does.
+pub fn for_gate(model: &Model) -> Model {
+    crate::time::lower(&crate::derived::expand(model))
 }

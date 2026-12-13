@@ -215,6 +215,8 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `L.Body` | operation | a library operation's body sees only its parameters, each a single value; every condition is a condition; every case gives a value of the result's type, or refuses only if the operation may refuse |
 | `L.Cover` | operation | the last case of a body says `otherwise`, and only the last: some case always decides |
 | `L.Meets` | operation | every value a case gives is within the contract's range and length, for all parameters within theirs, given that its condition holds and the conditions before it do not |
+| `L.Call` | operation, or the element whose value calls | a value calls an operation with a body that never refuses, with one value per parameter; an operation's body calls only operations written before it, so calls end; calls are followed in rules, guards, effects, calls and bodies |
+| `L.CallPre` | operation, or the element whose value calls | every value passed to a called operation is within its parameter's range and length, in every state where the call is evaluated |
 | `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
 | `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
 | `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |

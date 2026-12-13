@@ -1064,13 +1064,18 @@ Rule "the margin is safe" for a Probe:
 
 An operation calls only those written before it, so calls always end; one
 calling itself is refused until recursion with a decreasing measure comes
-(step 35). Before the gate, every call is replaced by the operation's cases,
-with the arguments put for the parameters, as derived values are: the gate
-proves the caller's ranges on what the operation really gives, not only on
-its contract. The model keeps the calls as written.
+(step 35). The gate checks every call first (`L.Call`): each value passed
+must lie within its parameter's range and length (`L.CallPre`), in every
+state where the call is evaluated. Inside a conditional value the condition
+counts: `(the result of half with (the level) if the level is at most 100,
+otherwise 0)` passes when `half` takes values up to 100, even if the level
+goes higher. Then every call is replaced by the operation's cases, with the
+arguments put for the parameters, as derived values are: the gate proves the
+caller's ranges on what the operation really gives, not only on its
+contract. The model keeps the calls as written.
 
-Limits: the ranges of the parameters are not yet checked at a call in a
-value (a call in a transition's effect is checked, `L.Pre`), and generated
+Limits: a call is not yet an argument of another call (the gate cannot
+bound it), calls are refused in postconditions and queries, and generated
 code repeats the operation's cases at each call instead of calling the
 function.
 

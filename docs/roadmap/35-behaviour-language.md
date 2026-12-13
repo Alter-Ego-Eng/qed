@@ -36,6 +36,8 @@ Plan, each part keeping what the gate proves today for bounded models:
   result of OPERATION with (…)`) in rules, guards, derived values and other
   operations' bodies. An operation calls only those written before it, so
   calls end without a measure; the model lowering expands each call into
-  the operation's cases, so the gate needs no new rule and proves the
-  caller's ranges on the expansion. Next: preconditions of calls in values,
-  then recursion with a decreasing measure (35b).
+  the operation's cases, so the gate proves the caller's ranges on the
+  expansion.
+- 2026-12-13: the gate reads calls before expansion, checks them (`L.Call`,
+  `L.CallPre`, proved sound) and expands them itself, back to back with the
+  Rust expansion. Next: recursion with a decreasing measure (35b).

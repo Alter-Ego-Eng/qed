@@ -47,7 +47,7 @@ def emit (diagnostics : List Diagnostic) : IO UInt32 := do
   return if diagnostics.any (·.severity == .Error) then 1 else 0
 
 def usage : String :=
-  "usage: qed-check IR.json | qed-check --roundtrip IR.json\n" ++
+  "usage: qed-check IR.json | qed-check --roundtrip IR.json | qed-check --expand IR.json\n" ++
   "       qed-check --platform PSM.json | qed-check --platform-roundtrip PSM.json\n" ++
   "       qed-check --target TARGET.json | qed-check --target-roundtrip TARGET.json\n" ++
   "       qed-check --view-roundtrip VIEW.json\n" ++
@@ -59,6 +59,22 @@ def usage : String :=
 
 def main (args : List String) : IO UInt32 := do
   match args with
+  | ["--expand", path] =>
+    -- Derived values and calls expanded, compactly; CI compares this with
+    -- `qed ir expand`, so the gate proves the model the generators read.
+    let text ← IO.FS.readFile path
+    match decodeModel text with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode IR from {path}: {err}"
+      return 2
+    | .ok raw =>
+      match (Json.parse text |>.map (Qed.Derived.expand raw)).bind fromJson? with
+      | .error err =>
+        IO.eprintln s!"qed-check: cannot expand {path}: {err}"
+        return 2
+      | .ok (called : Qed.IR.Model) =>
+        IO.println (Qed.Calls.expand called (toJson called)).compress
+        return 0
   | ["--roundtrip", path] =>
     -- Decode and re-encode compactly; CI compares this with `qed ir compact`.
     match decodeModel (← IO.FS.readFile path) with
@@ -170,17 +186,28 @@ def main (args : List String) : IO UInt32 := do
       let order := Qed.Derived.order raw ++ Qed.Derived.untimed raw
       if !order.isEmpty then return (← emit order)
       let expanded := Json.parse (← IO.FS.readFile path) |>.map (Qed.Derived.expand raw)
-      let model ← match expanded.bind fromJson? with
+      let called ← match expanded.bind fromJson? with
         | .ok m => pure m
         | .error err =>
           IO.eprintln s!"qed-check: cannot expand the derived values of {path}: {err}"
+          return 2
+      -- Calls of library operations in values: checked for order (`L.Call`),
+      -- their arguments proved within the parameters (`L.CallPre`,
+      -- `Qed.Calls.pre_sound`), then expanded like derived values.
+      let shape := Qed.Calls.shape called ++ Qed.Calls.followed called
+      if !shape.isEmpty then return (← emit shape)
+      let pre := Qed.Calls.pre called
+      let model ← match fromJson? (Qed.Calls.expand called (toJson called)) with
+        | .ok m => pure m
+        | .error err =>
+          IO.eprintln s!"qed-check: cannot expand the calls of {path}: {err}"
           return 2
       -- `Qed.gate_sound`: no error means the model meets `Qed.Spec`;
       -- `Qed.Exclusive.advice_sound`: no warning means rival transitions
       -- never both can happen. `Qed.Coherence`: each of its warnings is a
       -- true finding (`ruleNever_sound`, `transitionNever_sound`,
       -- `stuck_sound`, `progress_sound`).
-      emit (Qed.gate model ++ Qed.Derived.types model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model
+      emit (pre ++ Qed.gate model ++ Qed.Derived.types model ++ Qed.Exclusive.advice model ++ Qed.Coherence.advice model
         ++ Qed.Requirements.advice model)
   | _ =>
     IO.eprintln usage

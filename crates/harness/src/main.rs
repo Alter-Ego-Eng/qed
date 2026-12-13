@@ -44,6 +44,7 @@ usage:
   qed ir fmt FILE           rewrite an IR JSON file in canonical form
   qed ir check-fmt FILE...  fail if any IR JSON file is not canonical
   qed ir compact FILE       print an IR JSON file compactly with sorted keys
+  qed ir expand FILE        the same with derived values and calls expanded
   qed gen PROFILE [--model MODEL] [--out DIR] [--check]
                             generate artifacts for profiles/PROFILE.toml; a
                             deployment profile lowers MODEL (gates included)
@@ -205,6 +206,7 @@ fn main() -> ExitCode {
         ["ir", "fmt", file] => ir_fmt(file),
         ["ir", "check-fmt", files @ ..] if !files.is_empty() => ir_check_fmt(files),
         ["ir", "compact", file] => ir_compact(file),
+        ["ir", "expand", file] => ir_expand(file),
         ["gen", profile, rest @ ..] => gen_command(profile, rest),
         ["apply", model, patch, flags @ ..] => match parse_flags(flags) {
             Some(f) => apply(model, patch, f),
@@ -355,6 +357,15 @@ fn ir_compact(file: &str) -> Result<()> {
         serde_json::to_value(canonical::from_str::<Model>(&text)?)?
     };
     println!("{}", serde_json::to_string(&value)?);
+    Ok(())
+}
+
+/// The model with derived values and calls expanded, compactly: what
+/// `qed-check --expand` gives (the IR agreement script compares them).
+fn ir_expand(file: &str) -> Result<()> {
+    let model = canonical::from_str::<Model>(&std::fs::read_to_string(file)?)?;
+    let model = qed_model::invoke::expand(&qed_model::derived::expand(&model));
+    println!("{}", serde_json::to_string(&serde_json::to_value(&model)?)?);
     Ok(())
 }
 
@@ -743,8 +754,9 @@ fn render_page(file: &str) -> Result<()> {
 
 /// Run the Lean gate on a model and return its diagnostics.
 fn run_gate(model: &Model) -> Result<Vec<Diagnostic>> {
-    // The gate reads derived values where they are used.
-    let model = &qed_model::lowering::lower(model);
+    // The gate reads derived values where they are used; it checks and
+    // expands calls of library operations itself.
+    let model = &qed_model::lowering::for_gate(model);
     let mut diagnostics = run_checker(&[], &canonical::to_string(model)?)?;
     // QED_HINTS=generic keeps the Lean gate's own hints (for benchmarks).
     if std::env::var("QED_HINTS").as_deref() != Ok("generic") {

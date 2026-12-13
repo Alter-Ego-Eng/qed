@@ -34,4 +34,15 @@ for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json \
     echo "DISAGREE: $f"; status=1
   fi
 done
+# The gate expands derived values and calls itself: it must read the model
+# the generators read (`qed ir expand`). Broken fixtures are refused before
+# expansion (out of order derived values or calls), so they are left out.
+for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json; do
+  case $f in */broken-*) continue ;; esac
+  if diff <("$qed" ir expand "$f") <("$check" --expand "$f") >/dev/null; then
+    echo "expansions agree: $f"
+  else
+    echo "EXPANSIONS DISAGREE: $f"; status=1
+  fi
+done
 exit $status

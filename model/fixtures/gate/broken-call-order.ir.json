@@ -1,0 +1,398 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Probe.raw",
+          "initial": {
+            "IntLit": {
+              "value": 100
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "raw",
+          "range": {
+            "max": 4095,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Probe.margin",
+          "initial": {
+            "IntLit": {
+              "value": 50
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "margin",
+          "range": {
+            "max": 2000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Probe",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Probe.margin"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "Invoke": {
+                  "args": [
+                    {
+                      "AttrRef": {
+                        "attr": "Probe.raw"
+                      }
+                    }
+                  ],
+                  "operation": "safeMargin"
+                }
+              }
+            }
+          },
+          "id": "Probe.theMarginIsSafe",
+          "name": "theMarginIsSafe"
+        }
+      ],
+      "name": "Probe",
+      "statemachine": {
+        "description": null,
+        "id": "Probe.Reading",
+        "initial": "Probe.Reading.Idle",
+        "name": "Reading",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Probe.Reading.Idle",
+            "name": "Idle"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [
+              {
+                "args": [
+                  {
+                    "ParamRef": {
+                      "name": "value"
+                    }
+                  }
+                ],
+                "operation": "safeMargin",
+                "refuse": false,
+                "target": "Probe.margin"
+              }
+            ],
+            "description": null,
+            "effect": [
+              {
+                "target": "Probe.raw",
+                "value": {
+                  "ParamRef": {
+                    "name": "value"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "read",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "value",
+                  "range": {
+                    "max": 4095,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Invoke": {
+                    "args": [
+                      {
+                        "ParamRef": {
+                          "name": "value"
+                        }
+                      }
+                    ],
+                    "operation": "safeMargin"
+                  }
+                },
+                "op": "Ge",
+                "rhs": {
+                  "IntLit": {
+                    "value": 10
+                  }
+                }
+              }
+            },
+            "id": "Probe.Reading[Idle->Idle on read]",
+            "source": "Probe.Reading.Idle",
+            "target": "Probe.Reading.Idle",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Library operations called in values (step 35d): an operation calling one\nwritten before it, a rule and a guard calling it.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Sensor",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "raw"
+                    }
+                  },
+                  "op": "Lt",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 50
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "raw"
+                    }
+                  },
+                  "op": "Gt",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 4000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "raw"
+                }
+              },
+              "op": "Lt",
+              "rhs": {
+                "IntLit": {
+                  "value": 2050
+                }
+              }
+            }
+          },
+          "result": {
+            "Invoke": {
+              "args": [
+                {
+                  "ParamRef": {
+                    "name": "raw"
+                  }
+                }
+              ],
+              "operation": "faultMargin"
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "Binary": {
+              "lhs": {
+                "IntLit": {
+                  "value": 4000
+                }
+              },
+              "op": "Sub",
+              "rhs": {
+                "ParamRef": {
+                  "name": "raw"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "How far a reading is from the nearer fault limit.",
+      "id": "faultMargin",
+      "name": "faultMargin",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "raw",
+          "range": {
+            "max": 4095,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 2000,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "raw"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 100
+                }
+              }
+            }
+          },
+          "result": {
+            "Invoke": {
+              "args": [
+                {
+                  "ParamRef": {
+                    "name": "raw"
+                  }
+                }
+              ],
+              "operation": "faultMargin"
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        }
+      ],
+      "description": "The fault margin of a reading that is not near zero.",
+      "id": "safeMargin",
+      "name": "safeMargin",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "raw",
+          "range": {
+            "max": 4095,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 2000,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

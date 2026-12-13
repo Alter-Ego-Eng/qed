@@ -1,0 +1,201 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Tank.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 500,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Tank",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Invoke": {
+                  "args": [
+                    {
+                      "AttrRef": {
+                        "attr": "Tank.level"
+                      }
+                    }
+                  ],
+                  "operation": "half"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "IntLit": {
+                  "value": 50
+                }
+              }
+            }
+          },
+          "id": "Tank.small",
+          "name": "small"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Choice": {
+                  "chosen": {
+                    "Invoke": {
+                      "args": [
+                        {
+                          "AttrRef": {
+                            "attr": "Tank.level"
+                          }
+                        }
+                      ],
+                      "operation": "half"
+                    }
+                  },
+                  "condition": {
+                    "Binary": {
+                      "lhs": {
+                        "AttrRef": {
+                          "attr": "Tank.level"
+                        }
+                      },
+                      "op": "Le",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 100
+                        }
+                      }
+                    }
+                  },
+                  "other": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "IntLit": {
+                  "value": 50
+                }
+              }
+            }
+          },
+          "id": "Tank.guarded",
+          "name": "guarded"
+        }
+      ],
+      "name": "Tank",
+      "statemachine": null,
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Bad",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "x"
+                }
+              },
+              "op": "Lt",
+              "rhs": {
+                "IntLit": {
+                  "value": 2
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "IntLit": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "half",
+      "name": "half",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "x",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 50,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

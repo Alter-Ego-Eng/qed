@@ -208,6 +208,16 @@ pub enum ModelRule {
     /// for all parameters within theirs, given that its condition holds and
     /// the conditions before it do not
     LMeets,
+    /// Element: operation, or the element whose value calls.
+    /// a value calls an operation with a body that never refuses, with one
+    /// value per parameter; an operation's body calls only operations
+    /// written before it, so calls end; calls are followed in rules, guards,
+    /// effects, calls and bodies
+    LCall,
+    /// Element: operation, or the element whose value calls.
+    /// every value passed to a called operation is within its parameter's
+    /// range and length, in every state where the call is evaluated
+    LCallPre,
     /// Element: query.
     /// what the query selects exists: a finder names a class; a query for a
     /// class names one of its lists
@@ -263,7 +273,7 @@ pub enum ModelRule {
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -307,6 +317,8 @@ impl ModelRule {
         Self::LBody,
         Self::LCover,
         Self::LMeets,
+        Self::LCall,
+        Self::LCallPre,
         Self::QSource,
         Self::QType,
         Self::QProjection,
@@ -368,6 +380,8 @@ impl ModelRule {
             Self::LBody => "LBody",
             Self::LCover => "LCover",
             Self::LMeets => "LMeets",
+            Self::LCall => "LCall",
+            Self::LCallPre => "LCallPre",
             Self::QSource => "QSource",
             Self::QType => "QType",
             Self::QProjection => "QProjection",
@@ -503,6 +517,12 @@ impl ModelRule {
             }
             Self::LMeets => {
                 "Element: operation.\nevery value a case gives is within the contract's range and length,\nfor all parameters within theirs, given that its condition holds and\nthe conditions before it do not"
+            }
+            Self::LCall => {
+                "Element: operation, or the element whose value calls.\na value calls an operation with a body that never refuses, with one\nvalue per parameter; an operation's body calls only operations\nwritten before it, so calls end; calls are followed in rules, guards,\neffects, calls and bodies"
+            }
+            Self::LCallPre => {
+                "Element: operation, or the element whose value calls.\nevery value passed to a called operation is within its parameter's\nrange and length, in every state where the call is evaluated"
             }
             Self::QSource => {
                 "Element: query.\nwhat the query selects exists: a finder names a class; a query for a\nclass names one of its lists"
