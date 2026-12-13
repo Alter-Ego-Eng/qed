@@ -92,6 +92,12 @@ with the list's type, range and length. -/
 def elemParam (x : Attribute) (v : String) : Parameter :=
   { name := v, type := readType x, range := x.range, length := x.length, capacity := none }
 
+/-- The context of the step and the stop condition of a value computed in
+rounds: its variable, an integer, comes first. -/
+def Ctx.bindInt (Γ : Ctx) (v : String) : Ctx :=
+  { Γ with params := { name := v, type := intT, range := none, length := none,
+                       capacity := none } :: Γ.params }
+
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=
   { Γ with params := elemParam x v :: Γ.params }
@@ -181,6 +187,11 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `(A if C, otherwise B)`: a condition, and two values of one type. -/
   | choice {Γ : Ctx} {c a b : Expr} {t : TypeRef} :
       HasType Γ c boolT → HasType Γ a t → HasType Γ b t → HasType Γ (.Choice c a b) t
+  /-- `(starting at S, the V becomes T until C, at most N times)`: an
+  integer start and step, and a stop condition, V an integer in both. -/
+  | repeat_ {Γ : Ctx} {v : String} {s st u : Expr} {n : Int} :
+      HasType Γ s intT → HasType (Γ.bindInt v) st intT → HasType (Γ.bindInt v) u boolT →
+      HasType Γ (.Repeat v s st u n) intT
 
 /-! ## Type inference (checker) -/
 
@@ -279,6 +290,10 @@ def infer : Ctx → Expr → Option TypeRef
     match infer Γ a with
     | some t => if infer Γ c = some boolT ∧ infer Γ b = some t then some t else none
     | none => none
+  | Γ, .Repeat v s st u _ =>
+    if infer Γ s = some intT ∧ infer (Γ.bindInt v) st = some intT ∧
+        infer (Γ.bindInt v) u = some boolT
+    then some intT else none
 
 theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
   unfold unType at h
@@ -449,6 +464,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
       split at h
       next hk => cases h; exact .choice (ihc _ _ hk.1) (iha _ _ hu) (ihb _ _ hk.2)
       next => cases h
+    next => cases h
+  | Repeat v s st u n ihs ihst ihu =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .repeat_ (ihs _ _ hk.1) (ihst _ _ hk.2.1) (ihu _ _ hk.2.2)
     next => cases h
 
 /-! ## Contexts of a model -/

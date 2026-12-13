@@ -429,6 +429,12 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                 "reachability through {edges} has no OCL form in qed's subset (OCL's ->closure builds a collection)"
             ));
         }
+        Expr::Repeat { .. } => {
+            return Err(
+                "a value computed in rounds has no OCL form in qed's subset yet (OCL writes it with ->iterate)"
+                    .to_string(),
+            );
+        }
         Expr::Presence { value, present } => format!(
             "{}->{}()",
             atom(value, pre)?,

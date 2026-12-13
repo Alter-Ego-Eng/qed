@@ -185,3 +185,15 @@ An Invoke is a kind of Expr and has:
 > calls them, so calls end (step 35d).
   - operation: reference to Operation
   - args: list of Expr
+
+A Repeat is a kind of Expr and has:
+> `(starting at the n, the x becomes the x minus 7 until the x is less
+> than 7, at most 150 times)`: a value computed in rounds (step 35c). The
+> variable starts at the start; each round, it stays once the stop
+> condition holds, else becomes the step. After the stated number of
+> rounds the value is the variable's.
+  - var: text
+  - start: Expr
+  - step: Expr
+  - stop: Expr
+  - rounds: integer

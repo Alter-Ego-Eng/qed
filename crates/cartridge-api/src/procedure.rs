@@ -144,6 +144,19 @@ pub fn lower(e: &Expr) -> Value {
         // `qed_model::lowering` expands calls of library operations into
         // their cases; only those of an operation that calls itself are
         // left, which fixed-size targets refuse (`bounded::recursion`).
+        Expr::Repeat {
+            var,
+            start,
+            step,
+            stop,
+            rounds,
+        } => Value::Repeat {
+            var: var.clone(),
+            start: b(start),
+            step: b(step),
+            stop: b(stop),
+            rounds: *rounds,
+        },
         Expr::Invoke { operation, args } => Value::Apply {
             operation: operation.clone(),
             arguments: args.iter().map(lower).collect(),

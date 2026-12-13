@@ -44,3 +44,5 @@ Refused:
     > calls an operation of a library: components import nothing yet, so the operation cannot be bound to the host; set the value from an event's parameter
   - a recursive operation
     > calls itself: components compute only fixed-size procedures yet
+  - a value computed in rounds
+    > is not yet computed by components; services compute it

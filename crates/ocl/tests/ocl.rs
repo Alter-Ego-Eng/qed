@@ -56,7 +56,9 @@ fn every_model_round_trips() {
             qed_model::expr::any(&r.expr, &|e| {
                 matches!(
                     e,
-                    qed_model::ir::Expr::Reachable { .. } | qed_model::ir::Expr::TextTest { .. }
+                    qed_model::ir::Expr::Reachable { .. }
+                        | qed_model::ir::Expr::TextTest { .. }
+                        | qed_model::ir::Expr::Repeat { .. }
                 )
             })
         });

@@ -78,13 +78,16 @@ def lower : Expr → Value
   | .TextTest _ _ => .Truth false
   -- Expanded before the gate reads the model, like derived values.
   | .Invoke o _ => .Name o
+  -- Never reached either: fixed-size targets refuse values computed in
+  -- rounds (`Refused: a value computed in rounds`).
+  | .Repeat v s st u n => .Repeat v (lower s) (lower st) (lower u) n
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
   | .ParamRef q => q == p
   | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x => names p x
   | .Binary _ l r | .Contains l r => names p l || names p r
-  | .Choice c a b => names p c || names p a || names p b
+  | .Choice c a b | .Repeat _ c a b _ => names p c || names p a || names p b
   | _ => false
 
 /-! ## Branches, procedures, machines -/

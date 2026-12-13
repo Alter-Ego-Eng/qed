@@ -373,6 +373,15 @@ pub enum Value {
         operation: Id,
         arguments: Vec<Value>,
     },
+    /// A value computed in rounds: `var` starts at `start`; each round it
+    /// stays once `stop` holds, else becomes `step`; at most `rounds` rounds.
+    Repeat {
+        var: String,
+        start: Box<Value>,
+        step: Box<Value>,
+        stop: Box<Value>,
+        rounds: i64,
+    },
 }
 
 /// After a rewrite that stores a list as one value per position and a
@@ -403,6 +412,7 @@ impl Value {
             Value::Choice { condition, chosen, other, .. } => vec![&**condition, &**chosen, &**other],
             Value::Loop { condition, .. } => condition.as_deref().into_iter().collect(),
             Value::Apply { arguments, .. } => arguments.iter().collect(),
+            Value::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
             _ => Vec::new(),
         }
     }
@@ -420,6 +430,7 @@ impl Value {
             Value::Choice { condition, chosen, other, .. } => vec![&mut **condition, &mut **chosen, &mut **other],
             Value::Loop { condition, .. } => condition.as_deref_mut().into_iter().collect(),
             Value::Apply { arguments, .. } => arguments.iter_mut().collect(),
+            Value::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
             _ => Vec::new(),
         }
     }

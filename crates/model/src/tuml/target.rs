@@ -667,7 +667,7 @@ pub fn fact_words(f: &LanguageFact) -> String {
 }
 
 /// The constructs a target may refuse, in words.
-const CONSTRUCTS: [(Construct, &str); 14] = [
+const CONSTRUCTS: [(Construct, &str); 15] = [
     (Construct::UnrangedInteger, "an integer without a range"),
     (Construct::WideRange, "a range wider than 32 bits"),
     (
@@ -685,6 +685,7 @@ const CONSTRUCTS: [(Construct, &str); 14] = [
     (Construct::Association, "an association"),
     (Construct::Hierarchy, "a class hierarchy"),
     (Construct::Recursion, "a recursive operation"),
+    (Construct::Rounds, "a value computed in rounds"),
 ];
 
 /// The idioms a language may have, in words.

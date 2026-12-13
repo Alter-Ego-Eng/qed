@@ -140,6 +140,26 @@ impl<'a> Sim<'a> {
             Value::Field { attribute } => obj.values.get(self.index(attribute)?)?.clone(),
             Value::Earlier { attribute } => before?.values.get(self.index(attribute)?)?.clone(),
             Value::Name { name } => scope.iter().rev().find(|(n, _)| n == name)?.1.clone(),
+            // A value computed in rounds: at most `rounds` steps.
+            Value::Repeat {
+                var,
+                start,
+                step,
+                stop,
+                rounds,
+            } => {
+                let mut x = go(start)?;
+                for _ in 0..*rounds {
+                    let mut inner = scope.clone();
+                    inner.push((var.clone(), x.clone()));
+                    match self.value(obj, before, &inner, stop)? {
+                        Val::Bool(true) => break,
+                        Val::Bool(false) => x = self.value(obj, before, &inner, step)?,
+                        _ => return None,
+                    }
+                }
+                x
+            }
             // An operation that calls itself: its body, run on the
             // arguments (its measure decreases, so this ends).
             Value::Apply {
@@ -493,6 +513,25 @@ impl<'a> Sim<'a> {
                 Val::Bool(false) => self.eval(obj, scope, other)?,
                 _ => return None,
             },
+            Expr::Repeat {
+                var,
+                start,
+                step,
+                stop,
+                rounds,
+            } => {
+                let mut x = self.eval(obj, scope, start)?;
+                for _ in 0..*rounds {
+                    let mut inner = scope.clone();
+                    inner.push((var.clone(), x.clone()));
+                    match self.eval(obj, &inner, stop)? {
+                        Val::Bool(true) => break,
+                        Val::Bool(false) => x = self.eval(obj, &inner, step)?,
+                        _ => return None,
+                    }
+                }
+                x
+            }
             // Calls left after expansion: of an operation that calls itself.
             Expr::Invoke { operation, args } => {
                 let op = self.operation(operation)?;

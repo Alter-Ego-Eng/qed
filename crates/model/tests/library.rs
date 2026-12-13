@@ -174,3 +174,50 @@ fn measures_are_parameters_of_operations_with_a_body() {
         err(&bridge)
     );
 }
+
+#[test]
+fn values_computed_in_rounds_resolve_and_print_back() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/rounds.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let Some(Expr::Repeat {
+        var, rounds, stop, ..
+    }) = &model.operations[0].cases[0].result
+    else {
+        panic!("a value computed in rounds")
+    };
+    assert_eq!((var.as_str(), *rounds), ("x", 150));
+    assert!(matches!(
+        stop.as_ref(),
+        Expr::Binary {
+            op: BinaryOp::Lt,
+            ..
+        }
+    ));
+    assert_eq!(tuml::print(&model).unwrap(), text);
+}
+
+#[test]
+fn values_computed_in_rounds_are_bounded_and_named_apart() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let op = |body: &str| {
+        format!(
+            "Model M, version 1.\n\nOperation f with n (integer from 0 to 9) gives integer from 0 to 9:\n  - {body} otherwise\n"
+        )
+    };
+    let many = op(
+        "(starting at the n, the x becomes the x minus 1 until the x is less than 1, at most 20000 times)",
+    );
+    assert!(err(&many).contains("1 to 10000 rounds"), "{}", err(&many));
+    let taken = op(
+        "(starting at the n, the n becomes the n minus 1 until the n is less than 1, at most 9 times)",
+    );
+    assert!(
+        err(&taken).contains("already names an attribute or parameter"),
+        "{}",
+        err(&taken)
+    );
+}

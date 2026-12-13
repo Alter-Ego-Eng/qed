@@ -26,7 +26,7 @@ def refs : Expr → List Id
   | .Contains t p => refs t ++ refs p
   | .Exists _ _ b => refs b
   | .ForAll _ _ b => refs b
-  | .Choice c a b => refs c ++ refs a ++ refs b
+  | .Choice c a b | .Repeat _ c a b _ => refs c ++ refs a ++ refs b
   | _ => []
 
 /-- The derived values of a model, in the order written. -/

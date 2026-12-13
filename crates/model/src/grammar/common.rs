@@ -692,6 +692,24 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 // The element of the innermost quantifier, else the object.
                 seq(vec![lit("its"), r("name")]),
                 seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),
+                // A value computed in rounds (step 35c).
+                seq(vec![
+                    lit("("),
+                    phrase("starting at"),
+                    r("value"),
+                    lit(","),
+                    lit("the"),
+                    r("name"),
+                    lit("becomes"),
+                    r("value"),
+                    lit("until"),
+                    r("condition"),
+                    lit(","),
+                    phrase("at most"),
+                    r("NUMBER"),
+                    lit("times"),
+                    lit(")"),
+                ]),
             ]),
         ),
         // A conditional value: `(5 if …, 2 if …, otherwise 0)`.

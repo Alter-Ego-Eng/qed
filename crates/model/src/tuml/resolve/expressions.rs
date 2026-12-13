@@ -420,6 +420,9 @@ impl Resolver {
                     args: values,
                 }
             }
+            S::Repeat(var, start, step, until, rounds) => {
+                self.repeat(scope, var, start, step, until, *rounds)?
+            }
             S::Choice(c, a, b) => {
                 // In the order they are written: the chosen value, its
                 // condition, the other value.

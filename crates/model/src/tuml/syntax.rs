@@ -48,6 +48,9 @@ pub const RESERVED: &[&str] = &[
     "starts",
     "has",
     "have",
+    // A value computed in rounds (step 35c): `the x becomes … until …`.
+    "becomes",
+    "until",
     // Accepted phrases of one word, read as `is equal to` and `is greater
     // than` wherever they stand (step 29c).
     "equals",

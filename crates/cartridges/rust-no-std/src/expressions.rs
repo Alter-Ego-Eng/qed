@@ -221,6 +221,12 @@ impl<'a> Core<'a> {
             }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
+            Value::Repeat { .. } => {
+                return Err(unsupported(
+                    element,
+                    "a value computed in rounds, which no_std targets refuse",
+                ));
+            }
             Value::Apply { operation, .. } => {
                 return Err(unsupported(
                     element,

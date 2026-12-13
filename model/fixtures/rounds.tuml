@@ -1,0 +1,20 @@
+Model Rounds, version 1.
+> Values computed in rounds (step 35c): the gate follows the rounds, interval
+> by interval, so it proves the result's range and that the stated number of
+> rounds suffices; services compute them with a bounded loop.
+
+Operation remainder with n (integer from 0 to 1000) gives integer from 0 to 6:
+> What is left of n after taking away 7 as many times as possible.
+  - (starting at the n, the x becomes the x minus 7 until the x is less than 7, at most 150 times) otherwise
+
+A Counter has:
+> A count that wraps around a dial of 7 positions.
+  - count: integer from 0 to 1000, initially 0
+  - position: integer from 0 to 6, initially 0
+
+Rule "position follows the count" for a Counter:
+  the position is equal to (starting at the count, the p becomes the p minus 7 until the p is less than 7, at most 150 times).
+
+State machine Counting for a Counter:
+  - states: Open (initial)
+  - on tick, Open becomes Open if the count is less than 1000, then set the count to the count plus 1 and set the position to (starting at the count plus 1, the p becomes the p minus 7 until the p is less than 7, at most 150 times)

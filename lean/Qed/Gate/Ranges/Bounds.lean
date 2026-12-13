@@ -306,6 +306,129 @@ def known (B : Bounds) (e : Expr) (base : Option Iv) : Option Iv :=
     | none => p.2)
   | none => base
 
+/-! ## Values computed in rounds -/
+
+/-- The bounds within a round: the variable in `S`. Facts about whole
+expressions are dropped, since they may read the variable, and so is a
+text length its name had. -/
+def Bounds.enter (B : Bounds) (v : String) (S : Iv) : Bounds :=
+  { B with param := fun p => if p = v then some S else B.param p,
+           plen := fun p => if p = v then none else B.plen p,
+           exprs := [] }
+
+theorem enter_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {S : Iv} {x : Val}
+    (hx : ∀ w, x = .int w → S.has w) : Fits (B.enter v S) (ρ.bind v x) := by
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result⟩
+  · intro p i w hp hw
+    simp only [Bounds.enter, Env.bind] at hp hw
+    split at hp
+    next h => cases hp; simp [h] at hw; exact hx w (by simp_all)
+    next hne => simp [hne] at hw; exact hB.param p i w hp hw
+  · intro p i s hp hs
+    simp only [Bounds.enter, Env.bind] at hp hs
+    split at hp
+    next => cases hp
+    next hne => simp [hne] at hs; exact hB.plen p i s hp hs
+  · intro e i w he; simp [Bounds.enter] at he
+
+/-- The interval of the variable in bounds, `S` when they have none. -/
+def varIv (B : Bounds) (v : String) (S : Iv) : Iv := (B.param v).getD S
+
+theorem varIv_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {S : Iv} {w : Int}
+    (hρ : ρ.param v = some (.int w)) (hS : S.has w) : (varIv B v S).has w := by
+  unfold varIv
+  cases h : B.param v with
+  | none => exact hS
+  | some i => exact hB.param v i w h hρ
+
+/-- The interval of a value computed in at most `k` more rounds from `S`:
+round by round, the values the stop condition keeps (`T`), and the steps of
+the others; when none goes on (`F` empty), the rounds end there. `step`
+bounds the step within given bounds. -/
+def roundsBound (B : Bounds) (v : String) (step : Bounds → Option Iv) (stop : Expr) :
+    Nat → Iv → Option Iv
+  | 0, S => some S
+  | k + 1, S =>
+    let B' := B.enter v S
+    let T := varIv (assume B' stop) v S
+    let F := varIv (assumeNot B' stop) v S
+    if F.hi < F.lo then some T
+    else
+      let after := (step (assumeNot B' stop)).bind (roundsBound B v step stop k)
+      if T.hi < T.lo then after else after.map (hullIv T)
+
+theorem roundsBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String}
+    {step : Bounds → Option Iv} {st u : Expr}
+    (hstep : ∀ (B' : Bounds) (ρ' : Env) (i : Iv) (w : Int), Fits B' ρ' → step B' = some i →
+      eval ρ' st = some (.int w) → i.has w) :
+    ∀ (k : Nat) (S R : Iv) (x : Val) (w : Int), (∀ a, x = .int a → S.has a) →
+      roundsBound B v step u k S = some R → rounds (roundStep ρ v st u) k x = some (.int w) →
+      R.has w := by
+  intro k
+  induction k with
+  | zero =>
+    intro S R x w hx hR hr
+    simp only [roundsBound, Option.some.injEq] at hR
+    simp only [rounds, Option.some.injEq] at hr
+    subst hR; exact hx w hr
+  | succ k ih =>
+    intro S R x w hx hR hr
+    simp only [rounds] at hr
+    cases x with
+    | int a =>
+      have ha := hx a rfl
+      have hB' := enter_sound (v := v) hB hx
+      have hρ : (ρ.bind v (.int a)).param v = some (.int a) := by simp [Env.bind]
+      simp only [roundsBound] at hR
+      cases hu : eval (ρ.bind v (.int a)) u with
+      | none => simp [roundStep, hu] at hr
+      | some b =>
+        cases b with
+        | bool b =>
+          cases b with
+          | true =>
+            have hfix : roundStep ρ v st u (.int a) = some (.int a) := by simp [roundStep, hu]
+            simp only [hfix, Option.bind_some, rounds_fix hfix k, Option.some.injEq,
+              Val.int.injEq] at hr
+            subst hr
+            have hT := varIv_sound (assume_sound u _ hB' hu) hρ ha
+            split at hR
+            next => cases hR; exact hT
+            next =>
+              split at hR
+              next h => unfold Iv.has at hT; omega
+              next =>
+                simp only [Option.map_eq_some_iff, Option.bind_eq_some_iff] at hR
+                obtain ⟨R', _, rfl⟩ := hR
+                unfold hullIv Iv.has at *; simp only at *; omega
+          | false =>
+            have hF := varIv_sound (assumeNot_sound u _ hB' hu) hρ ha
+            have hst : roundStep ρ v st u (.int a) = eval (ρ.bind v (.int a)) st := by
+              simp [roundStep, hu]
+            rw [hst] at hr
+            split at hR
+            next h => unfold Iv.has at hF; omega
+            next =>
+              simp only [Option.bind_eq_some_iff] at hr
+              obtain ⟨x', hx', hr⟩ := hr
+              have hx'S : ∀ (S' : Iv), step (assumeNot (B.enter v S) u) = some S' →
+                  ∀ b, x' = .int b → S'.has b := by
+                intro S' hS' b hb
+                subst hb
+                exact hstep _ _ S' b (assumeNot_sound u _ hB' hu) hS' hx'
+              split at hR
+              next =>
+                simp only [Option.bind_eq_some_iff] at hR
+                obtain ⟨S', hS', hR⟩ := hR
+                exact ih S' R x' w (hx'S S' hS') hR hr
+              next =>
+                simp only [Option.map_eq_some_iff, Option.bind_eq_some_iff] at hR
+                obtain ⟨R', ⟨S', hS', hR'⟩, rfl⟩ := hR
+                have := ih S' R' x' w (hx'S S' hS') hR' hr
+                unfold hullIv Iv.has at *; simp only at *; omega
+        | _ => simp [roundStep, hu] at hr
+    | _ => simp [roundStep] at hr
+
 def bound (B : Bounds) : Expr → Option Iv
   | .IntLit v => some ⟨v, v⟩
   | .AttrRef a => B.attr a
@@ -320,6 +443,8 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Length e => lengthBound B e
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
+  | .Repeat v s st u n =>
+    (bound B s).bind (roundsBound B v (fun B' => bound B' st) u n.toNat)
   | _ => none
 
 theorem lift2_some {f : Iv → Iv → Iv} {a b : Option Iv} {i : Iv} (h : lift2 f a b = some i) :
@@ -409,7 +534,7 @@ theorem known_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {base : 
 theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     ∀ (e : Expr) (i : Iv) (v : Int), bound B e = some i → eval ρ e = some (.int v) → i.has v := by
   intro e
-  induction e using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) generalizing B with
+  induction e using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) generalizing B ρ with
   | nil => trivial
   | cons _ _ _ _ => trivial
   | IntLit k =>
@@ -421,6 +546,15 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | AttrRef a => intro i v hb he; exact hB.attr a i v hb he
   | DerivedRef _ => intro i v hb he; simp [eval] at he
   | Invoke o args _ => intro i v hb he; exact hB.result o args i v hb he
+  | Repeat x s st u n ihs ihst _ =>
+    intro i v hb he
+    simp only [bound, Option.bind_eq_some_iff] at hb
+    obtain ⟨S, hS, hR⟩ := hb
+    rw [eval_repeat] at he
+    simp only [Option.bind_eq_some_iff] at he
+    obtain ⟨x0, hx0, he⟩ := he
+    exact roundsBound_sound hB (fun B' ρ' i w hB' h1 h2 => ihst hB' i w h1 h2) n.toNat S i x0 v
+      (fun a ha => by subst ha; exact ihs hB S a hS hx0) hR he
   | Member _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
@@ -482,7 +616,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
       | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
-      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ =>
+      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ | Repeat _ _ _ _ _ =>
         simp [lengthBound] at hb
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>

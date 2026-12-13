@@ -131,3 +131,10 @@ Make a Choice from a Choice:
   - condition: a Value from the condition of the choice
   - chosen: a Value from the chosen of the choice
   - other: a Value from the other of the choice
+
+Make a Repeat from a Repeat:
+  - var: the var of the repeat
+  - start: a Value from the start of the repeat
+  - step: a Value from the step of the repeat
+  - stop: a Value from the stop of the repeat
+  - rounds: the rounds of the repeat

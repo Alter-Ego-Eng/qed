@@ -101,13 +101,65 @@ fn refuse(target: &Target, construct: Construct, element: &str, what: &str) -> C
 /// An operation that calls itself (`decreasing the n`, step 35b): its calls
 /// stay calls, which fixed-size procedures cannot hold; every fixed-size
 /// target refuses it (the target gate requires it).
+///
+/// A value computed in rounds (step 35c) is refused by the targets whose
+/// model says so (`Refused: a value computed in rounds`).
 pub fn recursion(model: &Model, target: &Target) -> Result<(), CartridgeError> {
-    match model.operations.iter().find(|o| o.measure.is_some()) {
-        Some(o) => Err(refuse(
+    if let Some(o) = model.operations.iter().find(|o| o.measure.is_some()) {
+        return Err(refuse(
             target,
             Construct::Recursion,
             &o.id,
             &format!("the operation {}", words(&o.name)),
+        ));
+    }
+    let refused = target
+        .refuses
+        .iter()
+        .any(|r| r.construct == Construct::Rounds);
+    if !refused {
+        return Ok(());
+    }
+    // Each element as JSON text: a repeated value anywhere in it shows.
+    let json = |x: Result<String, serde_json::Error>| x.unwrap_or_default();
+    let mut elements: Vec<(&str, String)> = Vec::new();
+    for c in &model.classes {
+        elements.extend(
+            c.invariants
+                .iter()
+                .map(|i| (i.id.as_str(), json(serde_json::to_string(i)))),
+        );
+        elements.extend(
+            c.derived
+                .iter()
+                .map(|d| (d.id.as_str(), json(serde_json::to_string(d)))),
+        );
+        if let Some(m) = &c.statemachine {
+            elements.extend(
+                m.transitions
+                    .iter()
+                    .map(|t| (t.id.as_str(), json(serde_json::to_string(t)))),
+            );
+        }
+    }
+    elements.extend(
+        model
+            .operations
+            .iter()
+            .map(|o| (o.id.as_str(), json(serde_json::to_string(o)))),
+    );
+    elements.extend(
+        model
+            .queries
+            .iter()
+            .map(|q| (q.id.as_str(), json(serde_json::to_string(q)))),
+    );
+    match elements.iter().find(|(_, x)| x.contains("{\"Repeat\":")) {
+        Some((id, _)) => Err(refuse(
+            target,
+            Construct::Rounds,
+            id,
+            "a value computed in rounds",
         )),
         None => Ok(()),
     }

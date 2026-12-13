@@ -173,7 +173,7 @@ def mustRefuse : List Construct := [.UnrangedInteger, .WideRange, .Recursion]
 def allConstructs : List Construct :=
   [.UnrangedInteger, .WideRange, .MissingInitialValue, .Decimal, .Text, .Identifier,
    .Reference, .OptionalValue, .SeveralValues, .UnboundedList, .Association, .Hierarchy,
-   .Bridge, .Recursion]
+   .Bridge, .Recursion, .Rounds]
 
 def refused (t : Target) : List Construct := t.refuses.toList.map (·.construct)
 
@@ -200,6 +200,7 @@ def constructWords : Construct → String
   | .Hierarchy => "a class hierarchy"
   | .Bridge => "a call to an operation"
   | .Recursion => "a recursive operation"
+  | .Rounds => "a value computed in rounds"
 
 def refusesOk (t : Target) (c : Construct) : Option Diagnostic :=
   require (RefusesOk t c)

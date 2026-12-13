@@ -20,7 +20,7 @@
      lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
-       such contains gives otherwise
+       such contains gives otherwise becomes until
 *)
 
 model         = "Model" UPPER "," "version" NUMBER [ "," uses ] "." [ description ] { declaration } ;
@@ -262,7 +262,14 @@ factor        = NUMBER | STRING | "true" | "false"
               | "its" name                      (* the attribute of the element of the
                                                    innermost quantifier, else of the
                                                    object (step 29e) *)
-              | "(" value [ cases ] ")" ;
+              | "(" value [ cases ] ")"
+              | "(" "starting" "at" value "," "the" name "becomes" value
+                "until" condition "," "at" "most" NUMBER "times" ")" ;
+                                                (* a value computed in rounds (step 35c):
+                                                   the integer named starts at the first
+                                                   value and, each round, stays once the
+                                                   condition holds, else becomes the second;
+                                                   1 to 10000 rounds *)
 (* A conditional value: the first case whose condition holds gives the value,
    e.g. (5 if the total is less than 50, 2 if the total is less than 200,
    otherwise 0). Always in parentheses, so its "if" and its commas never

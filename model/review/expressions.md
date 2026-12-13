@@ -104,6 +104,10 @@ classDiagram
     other: text
   }
   class Invoke
+  class Repeat {
+    var: text
+    rounds: integer
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -167,6 +171,10 @@ classDiagram
   Expr <|-- Invoke
   Invoke --> "1" Operation : operation
   Invoke *-- "*" Expr : args
+  Expr <|-- Repeat
+  Repeat *-- "1" Expr : start
+  Repeat *-- "1" Expr : step
+  Repeat *-- "1" Expr : stop
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
@@ -181,6 +189,7 @@ classDiagram
   click TextTest href "#texttest" "#96;the name starts with a capital letter#96;, #96;the name has only letters and"
   click Distinct href "#distinct" "#96;no two states have the same name#96;, #96;no two transitions such that its"
   click Invoke href "#invoke" "#96;the result of fault margin with (the raw)#96;: the value a library"
+  click Repeat href "#repeat" "#96;(starting at the n, the x becomes the x minus 7 until the x is less"
 ```
 
 ## UnaryOp
@@ -551,4 +560,22 @@ Attributes:
 
 - **operation**: reference to Operation
 - **args**: list of Expr
+
+## Repeat
+
+*Class, a kind of [Expr](#expr).*
+
+`(starting at the n, the x becomes the x minus 7 until the x is less
+than 7, at most 150 times)`: a value computed in rounds (step 35c). The
+variable starts at the start; each round, it stays once the stop
+condition holds, else becomes the step. After the stated number of
+rounds the value is the variable's.
+
+Attributes:
+
+- **var**: text
+- **start**: Expr
+- **step**: Expr
+- **stop**: Expr
+- **rounds**: integer
 

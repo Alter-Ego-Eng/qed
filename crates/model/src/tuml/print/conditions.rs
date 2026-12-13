@@ -313,6 +313,22 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             parts.push(format!("otherwise {}", value(element, e, 0)?));
             (format!("({})", parts.join(", ")), 3)
         }
+        Expr::Repeat {
+            var,
+            start,
+            step,
+            stop,
+            rounds,
+        } => (
+            format!(
+                "(starting at {}, the {} becomes {} until {}, at most {rounds} times)",
+                value(element, start, 0)?,
+                words(var),
+                value(element, step, 0)?,
+                condition(element, stop)?
+            ),
+            3,
+        ),
         _ => return err(element, "a condition cannot be used as a value"),
     };
     Ok(if prec < min {

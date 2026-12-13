@@ -692,6 +692,45 @@
             "Invoke"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(starting at the n, the x becomes the x minus 7 until the x is less\nthan 7, at most 150 times)`: a value computed in rounds (step 35c). The\nvariable starts at the start; each round, it stays once the stop\ncondition holds, else becomes the step. After the stated number of\nrounds the value is the variable's.",
+          "properties": {
+            "Repeat": {
+              "additionalProperties": false,
+              "properties": {
+                "rounds": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "start": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "step": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "stop": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "start",
+                "step",
+                "stop",
+                "rounds"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Repeat"
+          ],
+          "type": "object"
         }
       ]
     },

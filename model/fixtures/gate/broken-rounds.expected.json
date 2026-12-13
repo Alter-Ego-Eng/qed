@@ -1,0 +1,9 @@
+[
+  {
+    "element": "remainder",
+    "hint": "add a case for the values outside, before it, or widen the contract's range",
+    "message": "the \"otherwise\" case of remainder may give anything from 0 to 300, but the contract promises from 0 to 6",
+    "rule": "L.Meets",
+    "severity": "Error"
+  }
+]

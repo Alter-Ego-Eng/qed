@@ -253,6 +253,12 @@ inductive Expr where
     never refuse, and only those written before the operation or rule that
     calls them, so calls end (step 35d). -/
   | Invoke (operation : Id) (args : ExprList)
+  /-- `(starting at the n, the x becomes the x minus 7 until the x is less
+    than 7, at most 150 times)`: a value computed in rounds (step 35c). The
+    variable starts at the start; each round, it stays once the stop
+    condition holds, else becomes the step. After the stated number of
+    rounds the value is the variable's. -/
+  | Repeat (var : String) (start : Expr) (step : Expr) (stop : Expr) (rounds : Int)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -297,6 +303,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .TextTest text shape => .obj #[("TextTest", .obj #[("text", Expr.toJsonImpl text), ("shape", toJson shape)])]
   | .Distinct var other list filter same => .obj #[("Distinct", .obj #[("var", toJson var), ("other", toJson other), ("list", toJson list), ("filter", Expr.toJsonImpl filter), ("same", Expr.toJsonImpl same)])]
   | .Invoke operation args => .obj #[("Invoke", .obj #[("operation", toJson operation), ("args", (fun xs => Json.ofArray Expr.toJsonImpl (ExprList.toArray xs)) args)])]
+  | .Repeat var start step stop rounds => .obj #[("Repeat", .obj #[("var", toJson var), ("start", Expr.toJsonImpl start), ("step", Expr.toJsonImpl step), ("stop", Expr.toJsonImpl stop), ("rounds", toJson rounds)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -329,6 +336,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "TextTest" => return .TextTest (← body.getWith Expr.fromJsonImpl "text") (← body.getWith fromJson? "shape")
   | "Distinct" => return .Distinct (← body.getWith fromJson? "var") (← body.getWith fromJson? "other") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "filter") (← body.getWith Expr.fromJsonImpl "same")
   | "Invoke" => return .Invoke (← body.getWith fromJson? "operation") (← body.getWith (fun j => ExprList.ofArray <$> Json.toArray Expr.fromJsonImpl j) "args")
+  | "Repeat" => return .Repeat (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "start") (← body.getWith Expr.fromJsonImpl "step") (← body.getWith Expr.fromJsonImpl "stop") (← body.getWith fromJson? "rounds")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

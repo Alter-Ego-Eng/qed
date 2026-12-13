@@ -1,0 +1,337 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Counter.count",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "count",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Counter.position",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "position",
+          "range": {
+            "max": 6,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A count that wraps around a dial of 7 positions.",
+      "id": "Counter",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Counter.position"
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "Repeat": {
+                  "rounds": 150,
+                  "start": {
+                    "AttrRef": {
+                      "attr": "Counter.count"
+                    }
+                  },
+                  "step": {
+                    "Binary": {
+                      "lhs": {
+                        "ParamRef": {
+                          "name": "p"
+                        }
+                      },
+                      "op": "Sub",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 7
+                        }
+                      }
+                    }
+                  },
+                  "stop": {
+                    "Binary": {
+                      "lhs": {
+                        "ParamRef": {
+                          "name": "p"
+                        }
+                      },
+                      "op": "Lt",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 7
+                        }
+                      }
+                    }
+                  },
+                  "var": "p"
+                }
+              }
+            }
+          },
+          "id": "Counter.positionFollowsTheCount",
+          "name": "positionFollowsTheCount"
+        }
+      ],
+      "name": "Counter",
+      "statemachine": {
+        "description": null,
+        "id": "Counter.Counting",
+        "initial": "Counter.Counting.Open",
+        "name": "Counting",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Counter.Counting.Open",
+            "name": "Open"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Counter.count",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Counter.count"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "target": "Counter.position",
+                "value": {
+                  "Repeat": {
+                    "rounds": 150,
+                    "start": {
+                      "Binary": {
+                        "lhs": {
+                          "AttrRef": {
+                            "attr": "Counter.count"
+                          }
+                        },
+                        "op": "Add",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 1
+                          }
+                        }
+                      }
+                    },
+                    "step": {
+                      "Binary": {
+                        "lhs": {
+                          "ParamRef": {
+                            "name": "p"
+                          }
+                        },
+                        "op": "Sub",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 7
+                          }
+                        }
+                      }
+                    },
+                    "stop": {
+                      "Binary": {
+                        "lhs": {
+                          "ParamRef": {
+                            "name": "p"
+                          }
+                        },
+                        "op": "Lt",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 7
+                          }
+                        }
+                      }
+                    },
+                    "var": "p"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "tick",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Counter.count"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 1000
+                  }
+                }
+              }
+            },
+            "id": "Counter.Counting[Open->Open on tick]",
+            "source": "Counter.Counting.Open",
+            "target": "Counter.Counting.Open",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Values computed in rounds (step 35c): the gate follows the rounds, interval\nby interval, so it proves the result's range and that the stated number of\nrounds suffices; services compute them with a bounded loop.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Rounds",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": null,
+          "result": {
+            "Repeat": {
+              "rounds": 150,
+              "start": {
+                "ParamRef": {
+                  "name": "n"
+                }
+              },
+              "step": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "x"
+                    }
+                  },
+                  "op": "Sub",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 7
+                    }
+                  }
+                }
+              },
+              "stop": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "x"
+                    }
+                  },
+                  "op": "Lt",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 7
+                    }
+                  }
+                }
+              },
+              "var": "x"
+            }
+          }
+        }
+      ],
+      "description": "What is left of n after taking away 7 as many times as possible.",
+      "id": "remainder",
+      "measure": null,
+      "name": "remainder",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "n",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 6,
+          "min": 0
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

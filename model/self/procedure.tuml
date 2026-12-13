@@ -231,3 +231,12 @@ An Apply is a kind of Value and has:
 > targets refuse such operations.
   - operation: identifier
   - arguments: list of Value
+
+A Repeat is a kind of Value and has:
+> A value computed in rounds: `var` starts at `start`; each round it
+> stays once `stop` holds, else becomes `step`; at most `rounds` rounds.
+  - var: text
+  - start: Value
+  - step: Value
+  - stop: Value
+  - rounds: integer

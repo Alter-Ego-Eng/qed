@@ -164,6 +164,17 @@ def textShape : TextShape → String → Bool
   | .LowercaseFirst, s => QedRules.lowercaseFirst s
   | .LettersAndDigits, s => QedRules.lettersAndDigits s
 
+/-- `n` rounds of `f` from `x`: what a value computed in rounds reaches. -/
+def rounds (f : Val → Option Val) : Nat → Val → Option Val
+  | 0, x => some x
+  | n + 1, x => (f x).bind (rounds f n)
+
+/-- A round reaches a value it stays at: then every later round stays. -/
+theorem rounds_fix {f : Val → Option Val} {x : Val} (h : f x = some x) :
+    ∀ n, rounds f n x = some x
+  | 0 => rfl
+  | n + 1 => by simp only [rounds, h, Option.bind_some]; exact rounds_fix h n
+
 /-- Integer, boolean, text and enumeration expressions. Decimals are not
 evaluated here: ranges are integer ranges. -/
 def eval : Env → Expr → Option Val
@@ -224,6 +235,33 @@ def eval : Env → Expr → Option Val
     | some (.bool true) => eval ρ a
     | some (.bool false) => eval ρ b
     | _ => none
+  -- A value computed in rounds: each round, an integer stays once the stop
+  -- condition holds, else becomes the step.
+  | ρ, .Repeat v s st u n =>
+    (eval ρ s).bind (rounds (fun x =>
+      match x with
+      | .int _ =>
+        match eval (ρ.bind v x) u with
+        | some (.bool true) => some x
+        | some (.bool false) => eval (ρ.bind v x) st
+        | _ => none
+      | _ => none) n.toNat)
+
+/-- One round of a value computed in rounds (`eval` of `Repeat`). -/
+def roundStep (ρ : Env) (v : String) (st u : Expr) : Val → Option Val
+  | .int a =>
+    match eval (ρ.bind v (.int a)) u with
+    | some (.bool true) => some (.int a)
+    | some (.bool false) => eval (ρ.bind v (.int a)) st
+    | _ => none
+  | _ => none
+
+theorem eval_repeat {ρ : Env} {v : String} {s st u : Expr} {n : Int} :
+    eval ρ (.Repeat v s st u n) = (eval ρ s).bind (rounds (roundStep ρ v st u) n.toNat) := by
+  simp only [eval]
+  congr
+  funext x
+  cases x <;> rfl
 
 theorem binop_int {op : BinaryOp} {a b : Option Val} {v : Int}
     (h : binop op a b = some (.int v)) :

@@ -28,6 +28,8 @@ fn rename_in(e: &mut Expr, from: &str, to: &str) {
         Expr::ParamRef { name } if name == from => *name = to.to_string(),
         Expr::Exists { var, .. } | Expr::ForAll { var, .. } if var == from => {}
         Expr::ElementsOf { var, object, .. } if var == from => rename_in(object, from, to),
+        // The variable of a repeated value is bound in its step and condition.
+        Expr::Repeat { var, start, .. } if var == from => rename_in(start, from, to),
         Expr::Distinct { var, other, .. } if var == from || other == from => {}
         _ => {
             for c in children_mut(e) {
@@ -93,7 +95,9 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::ForAll { .. }
         | Expr::ElementsOf { .. }
         | Expr::Distinct { .. } => prim(P::Bool),
-        Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } => prim(P::Int),
+        Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } | Expr::Repeat { .. } => {
+            prim(P::Int)
+        }
         Expr::DecimalLit { .. } => prim(P::Decimal),
         Expr::StringLit { .. } => prim(P::String),
         Expr::EnumLit { literal } => {

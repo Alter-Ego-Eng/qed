@@ -335,6 +335,18 @@ pub enum Expr {
         operation: Id,
         args: Vec<Expr>,
     },
+    /// `(starting at the n, the x becomes the x minus 7 until the x is less
+    /// than 7, at most 150 times)`: a value computed in rounds (step 35c). The
+    /// variable starts at the start; each round, it stays once the stop
+    /// condition holds, else becomes the step. After the stated number of
+    /// rounds the value is the variable's.
+    Repeat {
+        var: String,
+        start: Box<Expr>,
+        step: Box<Expr>,
+        stop: Box<Expr>,
+        rounds: i64,
+    },
 }
 
 impl Expr {
@@ -356,6 +368,7 @@ impl Expr {
             Expr::TextTest { text, .. } => vec![&**text],
             Expr::Distinct { filter, same, .. } => vec![&**filter, &**same],
             Expr::Invoke { args, .. } => args.iter().collect(),
+            Expr::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
             _ => Vec::new(),
         }
     }
@@ -378,6 +391,7 @@ impl Expr {
             Expr::TextTest { text, .. } => vec![&mut **text],
             Expr::Distinct { filter, same, .. } => vec![&mut **filter, &mut **same],
             Expr::Invoke { args, .. } => args.iter_mut().collect(),
+            Expr::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
             _ => Vec::new(),
         }
     }

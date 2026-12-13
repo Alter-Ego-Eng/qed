@@ -443,4 +443,66 @@ impl Resolver {
         };
         Ok((v, attr.id.clone(), self.expr(&inner, body)?))
     }
+
+    /// `(starting at START, the VAR becomes STEP until CONDITION, at most N
+    /// times)`: VAR, an integer, is named in the step and the condition.
+    pub(super) fn repeat(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        start: &syntax::Expr,
+        step: &syntax::Expr,
+        until: &syntax::Expr,
+        rounds: i64,
+    ) -> Result<Expr, Error> {
+        if !(1..=MAX_ROUNDS).contains(&rounds) {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "a value is computed in 1 to {MAX_ROUNDS} rounds, so that the gate can follow them; {rounds} is too many"
+                ),
+            ));
+        }
+        let start = self.expr(scope, start)?;
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the value computed another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: TypeRef::PrimTypeRef {
+                prim: crate::ir::PrimType::Int,
+            },
+            range: None,
+            length: None,
+            capacity: None,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: scope.bound.clone(),
+        };
+        let (step, until) = self.both(self.expr(&inner, step), self.expr(&inner, until))?;
+        Ok(Expr::Repeat {
+            var: v,
+            start: Box::new(start),
+            step: Box::new(step),
+            stop: Box::new(until),
+            rounds,
+        })
+    }
 }
+
+/// The most rounds a value may be computed in: the gate follows each.
+pub const MAX_ROUNDS: i64 = 10_000;

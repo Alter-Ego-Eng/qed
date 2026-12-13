@@ -101,6 +101,8 @@ def arithTerms : Expr → List Expr
   | .Sum a => [.Sum a]
   | .Length e => [.Length e]
   | .Choice c a b => arithTerms c ++ arithTerms a ++ arithTerms b
+  -- The step and the stop condition are sites of their own (`bodies`).
+  | .Repeat _ s _ _ _ => arithTerms s
   | _ => []
 
 /-- The bounds a quantifier's condition sees: its element is named like a
@@ -111,7 +113,30 @@ def bindVar (B : Bounds) (v : String) (a : Id) : Bounds :=
            -- The facts may name the element's name for something else.
            exprs := [] }
 
-/-- The conditions of the quantifiers in an expression, with their bounds. -/
+/-- The intervals of a value computed in rounds, round by round: the
+variable's on entering the round, and where the step runs (the stop
+condition false), as `roundsBound` follows them. -/
+def roundIvs (B : Bounds) (v : String) (step : Bounds → Option Iv) (stop : Expr) :
+    Nat → Iv → List (Iv × Iv)
+  | 0, _ => []
+  | k + 1, S =>
+    let F := varIv (assumeNot (B.enter v S) stop) v S
+    if F.hi < F.lo then [(S, F)]
+    else (S, F) :: match step (assumeNot (B.enter v S) stop) with
+      | some S' => roundIvs B v step stop k S'
+      | none => []
+
+/-- The smallest interval holding all, ignoring empty ones. -/
+def hullAll : List Iv → Option Iv
+  | [] => none
+  | i :: is =>
+    match hullAll is with
+    | none => if i.hi < i.lo then none else some i
+    | some j => if i.hi < i.lo then some j else some (hullIv i j)
+
+/-- The conditions of the quantifiers in an expression, with their bounds;
+the step and the stop condition of a value computed in rounds, with the
+variable in every interval it takes. -/
 def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Exists v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .ForAll v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
@@ -120,6 +145,16 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Binary _ l r => bodies B l ++ bodies B r
   | .Contains l r => bodies B l ++ bodies B r
   | .Choice c a b => bodies B c ++ bodies B a ++ bodies B b
+  | .Repeat v s st u n =>
+    bodies B s ++
+      match bound B s with
+      | none => []
+      | some S =>
+        let ivs := roundIvs B v (fun B' => bound B' st) u n.toNat S
+        let atStop := (hullAll (ivs.map (·.1))).map fun H => B.enter v H
+        let atStep := (hullAll (ivs.map (·.2))).map fun H => B.enter v H
+        (atStop.toList.flatMap fun B' => (B', u) :: bodies B' u)
+          ++ (atStep.toList.flatMap fun B' => (B', st) :: bodies B' st)
   | _ => []
 
 /-- An expression that runs: a rule, a condition or a value set by an effect,

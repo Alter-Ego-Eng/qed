@@ -362,6 +362,32 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                     .to_string(),
             ));
         }
+        // A value computed in rounds: a block with a bounded loop.
+        Value::Repeat {
+            var,
+            start,
+            step,
+            stop,
+            rounds,
+        } => {
+            let s = translate(element, start, scope)?;
+            let local = ident(&snake(var));
+            let inner = Element {
+                inner: scope,
+                var,
+                local: local.clone(),
+                ty: Ty::Int,
+            };
+            let u = translate(element, stop, &inner)?;
+            let t = translate(element, step, &inner)?;
+            atom(
+                format!(
+                    "{{ let mut {local} = {}; for _ in 0..{rounds} {{ if {} {{ break; }} let next = {}; {local} = next; }} {local} }}",
+                    s.text, u.text, t.text
+                ),
+                Ty::Int,
+            )
+        }
         Value::Exists {
             variable: var,
             list,

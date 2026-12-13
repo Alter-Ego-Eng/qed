@@ -1127,6 +1127,37 @@ forbids recursion, hardware has no call stack: each target model says why,
 `Refused: a recursive operation`). An operation may call only itself, not
 another operation that calls it back.
 
+### Values computed in rounds
+
+A value can be computed in rounds, with a stated maximum number of rounds:
+
+```tuml
+Model Dial, version 1.
+
+Operation remainder with n (integer from 0 to 1000) gives integer from 0 to 6:
+> What is left of n after taking away 7 as many times as possible.
+  - (starting at the n, the x becomes the x minus 7 until the x is less than 7, at most 150 times) otherwise
+```
+
+The integer named (`the x`) starts at the first value. Each round, it stays
+as it is once the condition holds, otherwise it becomes the step. After the
+stated number of rounds (1 to 10000), the value is the integer's. It is
+always written in parentheses, and its name must not be one of an attribute
+or parameter.
+
+The gate follows the rounds one by one, with intervals. It starts from the
+interval of the start (here 0 to 1000). Each round, it keeps the values for
+which the condition holds (0 to 6) and steps the others (7 to 1000 become 0
+to 993). When no value is left to step, the rounds end before the maximum,
+which proves that the maximum is enough. Here 142 steps are needed. With
+`at most 100 times`, the result may be anything from 0 to 300, and
+`L.Meets` says so. The step and the condition are checked for overflow with
+the integer in every interval it takes.
+
+Services compute it with a bounded loop. Fixed-size targets refuse it for
+now (`Refused: a value computed in rounds`). Calls of operations inside the
+step or the condition are refused (`L.Call`).
+
 ## What the gate finds in a model
 
 Besides refusing models that break a rule, the gate points at what a model

@@ -26,7 +26,8 @@
         "Hierarchy",
         "UnboundedList",
         "Bridge",
-        "Recursion"
+        "Recursion",
+        "Rounds"
       ],
       "type": "string"
     },

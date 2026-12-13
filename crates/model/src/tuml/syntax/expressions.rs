@@ -383,6 +383,12 @@ impl<'t> Parser<'t> {
             }
             Tok::LParen => {
                 self.bump();
+                self.probe(self.i, Expected::Word("starting".into()));
+                if self.is_word("starting") && self.is_word_at(1, "at") {
+                    let e = self.repeat()?;
+                    self.punct(Tok::RParen)?;
+                    return Ok(e);
+                }
                 let e = self.value()?;
                 self.probe(self.i, Expected::Word("if".into()));
                 let e = if self.is_word("if") { self.choice(e)? } else { e };
@@ -496,6 +502,41 @@ impl<'t> Parser<'t> {
             Box::new(condition),
             Box::new(chosen),
             Box::new(other),
+        ))
+    }
+
+    /// After `(`: `starting at START, the VAR becomes STEP until CONDITION,
+    /// at most N times`; the closing `)` is left to the caller.
+    pub(super) fn repeat(&mut self) -> Result<Expr, Error> {
+        self.word("starting")?;
+        self.word("at")?;
+        let start = self.value()?;
+        self.punct(Tok::Comma)?;
+        self.word("the")?;
+        let var = self.name("the name of the value computed")?;
+        self.word("becomes")?;
+        let step = self.value()?;
+        self.word("until")?;
+        let until = self.condition()?;
+        self.punct(Tok::Comma)?;
+        self.word("at")?;
+        self.word("most")?;
+        let pos = self.pos();
+        let rounds: i64 = match self.peek().clone() {
+            Tok::Number(n) if !n.contains('.') => {
+                self.bump();
+                n.parse()
+                    .map_err(|_| Error::at(pos, "this number of rounds is too large"))?
+            }
+            _ => return self.error("a whole number of rounds"),
+        };
+        self.word("times")?;
+        Ok(Expr::Repeat(
+            var,
+            Box::new(start),
+            Box::new(step),
+            Box::new(until),
+            rounds,
         ))
     }
 

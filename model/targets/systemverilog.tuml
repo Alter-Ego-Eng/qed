@@ -71,6 +71,8 @@ Refused:
     > calls an operation of a library, which SystemVerilog targets cannot bind yet: compute the value in the model, or set it from an event's parameter
   - a recursive operation
     > calls itself: hardware has no call stack
+  - a value computed in rounds
+    > would need one copy of the step per round in hardware, which is not generated yet
 
 Emulated:
   - lists unrolled

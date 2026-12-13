@@ -239,7 +239,7 @@ theorem lengthBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {i
   | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
   | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
   | Distinct _ _ _ _ _
-  | TextTest _ _ | Invoke _ _ =>
+  | TextTest _ _ | Invoke _ _ | Repeat _ _ _ _ _ =>
     simp [lengthBound] at hb
 
 theorem fullCheck_sound {Γ : Ctx} {t : Transition} {u : ListUpdate} {n : Int}

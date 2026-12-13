@@ -44,4 +44,10 @@ Plan, each part keeping what the gate proves today for bounded models:
 - 2026-12-13, 35b: operations that call themselves with a decreasing
   measure (`L.Measure`, `L.CallType`), proved by induction on the measure
   with calls known by their contract; services generate functions, the
-  simulator runs them, fixed-size targets refuse them. Next: loops (35c).
+  simulator runs them, fixed-size targets refuse them.
+- 2026-12-13, first part of 35c: values computed in rounds with a stated
+  maximum (`(starting at …, the x becomes … until …, at most N times)`).
+  The gate follows the rounds with intervals, which proves both the range
+  and that the maximum suffices; services generate a bounded loop. Next:
+  the bounded loop in C and no_std Rust, then accumulators over lists
+  (`for each … of …`).

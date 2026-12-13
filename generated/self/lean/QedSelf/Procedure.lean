@@ -237,6 +237,9 @@ inductive Value where
     (step 35b): services compute it with a function of their own; fixed-size
     targets refuse such operations. -/
   | Apply (operation : Id) (arguments : Array Value)
+  /-- A value computed in rounds: `var` starts at `start`; each round it
+    stays once `stop` holds, else becomes `step`; at most `rounds` rounds. -/
+  | Repeat (var : String) (start : Value) (step : Value) (stop : Value) (rounds : Int)
   deriving Repr, BEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
@@ -261,6 +264,7 @@ partial def Value.toJsonImpl : Value → Json
   | .Loop fold «variable» list condition captured start => .obj #[("Loop", .obj #[("fold", toJson fold), ("variable", (Json.ofOption toJson) «variable»), ("list", toJson list), ("condition", (Json.ofOption Value.toJsonImpl) condition), ("captured", (Json.ofArray toJson) captured), ("start", (Json.ofOption toJson) start)])]
   | .Pick list largest empty => .obj #[("Pick", .obj #[("list", toJson list), ("largest", toJson largest), ("empty", toJson empty)])]
   | .Apply operation arguments => .obj #[("Apply", .obj #[("operation", toJson operation), ("arguments", (Json.ofArray Value.toJsonImpl) arguments)])]
+  | .Repeat var start step stop rounds => .obj #[("Repeat", .obj #[("var", toJson var), ("start", Value.toJsonImpl start), ("step", Value.toJsonImpl step), ("stop", Value.toJsonImpl stop), ("rounds", toJson rounds)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -288,6 +292,7 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "Loop" => return .Loop (← body.getWith fromJson? "fold") (← body.getWith (Json.toOption fromJson?) "variable") (← body.getWith fromJson? "list") (← body.getWith (Json.toOption Value.fromJsonImpl) "condition") (← body.getWith (Json.toArray fromJson?) "captured") (← body.getWith (Json.toOption fromJson?) "start")
   | "Pick" => return .Pick (← body.getWith fromJson? "list") (← body.getWith fromJson? "largest") (← body.getWith fromJson? "empty")
   | "Apply" => return .Apply (← body.getWith fromJson? "operation") (← body.getWith (Json.toArray Value.fromJsonImpl) "arguments")
+  | "Repeat" => return .Repeat (← body.getWith fromJson? "var") (← body.getWith Value.fromJsonImpl "start") (← body.getWith Value.fromJsonImpl "step") (← body.getWith Value.fromJsonImpl "stop") (← body.getWith fromJson? "rounds")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩

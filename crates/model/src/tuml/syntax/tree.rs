@@ -430,4 +430,7 @@ pub enum Expr {
     /// `the result of OPERATION [with (ARG, …)]`: the value of a library
     /// operation (step 35d).
     Invoke(Name, Vec<Expr>),
+    /// `(starting at START, the VAR becomes STEP until CONDITION, at most N
+    /// times)`: a value computed in rounds (step 35c).
+    Repeat(Name, Box<Expr>, Box<Expr>, Box<Expr>, i64),
 }
