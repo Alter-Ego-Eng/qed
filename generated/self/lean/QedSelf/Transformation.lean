@@ -63,6 +63,44 @@ def Relation.description : Relation → _root_.String
   | .AtLeast => ""
   | .AtMost => ""
 
+/-- The naming conventions of the platform (`docs/guide/lowering.md`):
+  `itemCount` in snake case is `item_count`, in kebab case `item-count`;
+  the plural of `order_line` is `order_lines`. -/
+inductive Naming where
+  | SnakeCase
+  | KebabCase
+  | Plural
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Naming where
+  toJson
+    | .SnakeCase => .str "SnakeCase"
+    | .KebabCase => .str "KebabCase"
+    | .Plural => .str "Plural"
+
+instance : FromJson Naming where
+  fromJson?
+    | .str "SnakeCase" => .ok .SnakeCase
+    | .str "KebabCase" => .ok .KebabCase
+    | .str "Plural" => .ok .Plural
+    | _ => .error "expected a Naming"
+
+/-- Every value, in the order of the model. -/
+def Naming.all : _root_.List Naming :=
+  [.SnakeCase, .KebabCase, .Plural]
+
+/-- The value's name in the model. -/
+def Naming.name : Naming → _root_.String
+  | .SnakeCase => "SnakeCase"
+  | .KebabCase => "KebabCase"
+  | .Plural => "Plural"
+
+/-- The value's description in the model (empty if it has none). -/
+def Naming.description : Naming → _root_.String
+  | .SnakeCase => ""
+  | .KebabCase => ""
+  | .Plural => ""
+
 /-- A value: an object, a list, a number, a text or a truth value. Conditions
   are terms whose value is a truth value (`whether ...` writes one where a
   value is expected). -/
@@ -99,6 +137,16 @@ inductive Term where
   /-- `nothing`: no value, for an optional attribute, or no element, for a
     list. -/
   | Nothing
+  /-- `"/api/" followed by the plural of the table`: texts joined into one
+    text; otherwise a list of the parts, where a list adds its elements and
+    nothing adds none. -/
+  | Join (parts : Array Term)
+  /-- `the snake case of the name of the class`: a text by a naming
+    convention. -/
+  | Named (naming : Naming) (text : Term)
+  /-- `(A if C, B if D, otherwise E)`: the value of the first case whose
+    condition holds, otherwise the last. -/
+  | Cases (values : Array Term) (conditions : Array Term) (other : Term)
   deriving Repr, BEq, Inhabited
 
 partial def Term.toJsonImpl : Term → Json
@@ -118,6 +166,9 @@ partial def Term.toJsonImpl : Term → Json
   | .Compare lhs relation rhs => .obj #[("Compare", .obj #[("lhs", Term.toJsonImpl lhs), ("relation", toJson relation), ("rhs", Term.toJsonImpl rhs)])]
   | .Exists «variable» «class» list condition => .obj #[("Exists", .obj #[("variable", toJson «variable»), ("class", (Json.ofOption toJson) «class»), ("list", Term.toJsonImpl list), ("condition", Term.toJsonImpl condition)])]
   | .Nothing => .str "Nothing"
+  | .Join parts => .obj #[("Join", .obj #[("parts", (Json.ofArray Term.toJsonImpl) parts)])]
+  | .Named naming text => .obj #[("Named", .obj #[("naming", toJson naming), ("text", Term.toJsonImpl text)])]
+  | .Cases values conditions other => .obj #[("Cases", .obj #[("values", (Json.ofArray Term.toJsonImpl) values), ("conditions", (Json.ofArray Term.toJsonImpl) conditions), ("other", Term.toJsonImpl other)])]
 
 instance : ToJson Term := ⟨Term.toJsonImpl⟩
 
@@ -140,6 +191,9 @@ partial def Term.fromJsonImpl (j : Json) : Except String Term := do
   | "Compare" => return .Compare (← body.getWith Term.fromJsonImpl "lhs") (← body.getWith fromJson? "relation") (← body.getWith Term.fromJsonImpl "rhs")
   | "Exists" => return .Exists (← body.getWith fromJson? "variable") (← body.getWith (Json.toOption fromJson?) "class") (← body.getWith Term.fromJsonImpl "list") (← body.getWith Term.fromJsonImpl "condition")
   | "Nothing" => return .Nothing
+  | "Join" => return .Join (← body.getWith (Json.toArray Term.fromJsonImpl) "parts")
+  | "Named" => return .Named (← body.getWith fromJson? "naming") (← body.getWith Term.fromJsonImpl "text")
+  | "Cases" => return .Cases (← body.getWith (Json.toArray Term.fromJsonImpl) "values") (← body.getWith (Json.toArray Term.fromJsonImpl) "conditions") (← body.getWith Term.fromJsonImpl "other")
   | t => throw s!"unknown Term variant {t}"
 
 instance : FromJson Term := ⟨Term.fromJsonImpl⟩

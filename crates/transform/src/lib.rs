@@ -14,7 +14,8 @@
 use std::collections::BTreeMap;
 
 use qed_model::ir::{AttrKind, Attribute, Class, Model, PrimType, TypeRef};
-use qed_model::transformation::{Derived, Mapping, Relation, Term, Transformation};
+use qed_model::naming;
+use qed_model::transformation::{Derived, Mapping, Naming, Relation, Term, Transformation};
 use qed_model::tuml::names::words;
 use qed_model::tuml::transformation::variable;
 use serde_json::{Map, Value};
@@ -71,7 +72,14 @@ struct Run<'a> {
     models: Vec<&'a Model>,
     /// Objects with an id, by metamodel, class (and every superclass) and id.
     ids: BTreeMap<(usize, &'a str), BTreeMap<String, V<'a>>>,
+    /// How deep derived attributes are evaluated within one another: a
+    /// derived attribute may call itself (the superclass chain), and a
+    /// cycle stops at [`DEPTH`] with an error rather than overflowing.
+    depth: std::cell::Cell<usize>,
 }
+
+/// The deepest derived attributes may call one another.
+pub const DEPTH: usize = 64;
 
 type Scope<'a> = Vec<(String, V<'a>)>;
 
@@ -112,6 +120,7 @@ fn prepare<'a>(
         t,
         models,
         ids: BTreeMap::new(),
+        depth: std::cell::Cell::new(0),
     })
 }
 
@@ -407,8 +416,26 @@ impl<'a> Run<'a> {
                 });
                 match d {
                     Some(d) => {
+                        let depth = self.depth.get();
+                        if depth >= DEPTH {
+                            return Err(format!(
+                                "\"the {} of\" a {} is computed from itself more than {DEPTH} deep: a cycle?",
+                                words(name),
+                                d.class
+                            ));
+                        }
+                        self.depth.set(depth + 1);
                         let scope = vec![(variable(&d.class), obj.clone())];
-                        self.eval(&d.value, &scope)
+                        let v = self.eval(&d.value, &scope);
+                        self.depth.set(depth);
+                        // `are` gives a list: one value is a list of one,
+                        // nothing an empty list.
+                        match (v?, d.many) {
+                            (V::List(xs), _) => Ok(V::List(xs)),
+                            (V::Null, true) => Ok(V::List(Vec::new())),
+                            (x, true) => Ok(V::List(vec![x])),
+                            (x, false) => Ok(x),
+                        }
                     }
                     None => Err(format!("a {class} has no \"{}\"", words(name))),
                 }
@@ -532,6 +559,39 @@ impl<'a> Run<'a> {
                 }
             }
             Term::Nothing => V::Null,
+            Term::Join { parts } => {
+                let vs: Vec<V<'a>> = parts
+                    .iter()
+                    .map(|p| self.eval(p, scope))
+                    .collect::<Result<_, _>>()?;
+                join(vs)?
+            }
+            Term::Named { naming, text } => match self.eval(text, scope)? {
+                V::Text(t) => V::Text(match naming {
+                    Naming::SnakeCase => naming::snake(&t),
+                    Naming::KebabCase => naming::kebab(&t),
+                    Naming::Plural => naming::plural(&t),
+                }),
+                V::Null => V::Null,
+                other => {
+                    return Err(format!(
+                        "a naming convention needs a text, found {}",
+                        shape(&other)
+                    ));
+                }
+            },
+            Term::Cases {
+                values,
+                conditions,
+                other,
+            } => {
+                for (v, c) in values.iter().zip(conditions) {
+                    if self.truth(c, scope)? {
+                        return self.eval(v, scope);
+                    }
+                }
+                self.eval(other, scope)?
+            }
             Term::IntTerm { value } => V::Int(*value),
             Term::TextTerm { value } => V::Text(value.clone()),
             Term::TruthTerm { value } => V::Bool(*value),
@@ -790,4 +850,39 @@ impl<'a> Run<'a> {
             }
         }
     }
+}
+
+/// `A followed by B`: texts (and numbers among texts) joined into one text;
+/// otherwise a list, where a list adds its elements and nothing adds none.
+fn join(parts: Vec<V<'_>>) -> Result<V<'_>, String> {
+    let texts = parts.iter().any(|p| matches!(p, V::Text(_)))
+        && parts
+            .iter()
+            .all(|p| matches!(p, V::Text(_) | V::Int(_) | V::Null));
+    if texts {
+        let mut out = String::new();
+        for p in parts {
+            match p {
+                V::Text(t) => out.push_str(&t),
+                V::Int(n) => out.push_str(&n.to_string()),
+                _ => {}
+            }
+        }
+        return Ok(V::Text(out));
+    }
+    let mut out = Vec::new();
+    for p in parts {
+        match p {
+            V::List(xs) => out.extend(xs),
+            V::Null => {}
+            V::Text(_) | V::Int(_) | V::Bool(_) => {
+                return Err(format!(
+                    "\"followed by\" joins texts, or lists and objects, not {} with them",
+                    shape(&p)
+                ));
+            }
+            x => out.push(x),
+        }
+    }
+    Ok(V::List(out))
 }

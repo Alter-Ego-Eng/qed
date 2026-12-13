@@ -14,6 +14,7 @@ pub type Decimal = String;
 #[rustfmt::skip]
 pub const DECLARED: &[&str] = &[
     "Relation",
+    "Naming",
     "Transformation",
     "Derived",
     "Mapping",
@@ -65,6 +66,44 @@ impl Relation {
             Self::Greater => "",
             Self::AtLeast => "",
             Self::AtMost => "",
+        }
+    }
+}
+
+/// The naming conventions of the platform (`docs/guide/lowering.md`):
+/// `itemCount` in snake case is `item_count`, in kebab case `item-count`;
+/// the plural of `order_line` is `order_lines`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Naming {
+    SnakeCase,
+    KebabCase,
+    Plural,
+}
+
+impl Naming {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 3] = [
+        Self::SnakeCase,
+        Self::KebabCase,
+        Self::Plural,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::SnakeCase => "SnakeCase",
+            Self::KebabCase => "KebabCase",
+            Self::Plural => "Plural",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::SnakeCase => "",
+            Self::KebabCase => "",
+            Self::Plural => "",
         }
     }
 }
@@ -210,6 +249,25 @@ pub enum Term {
     /// `nothing`: no value, for an optional attribute, or no element, for a
     /// list.
     Nothing,
+    /// `"/api/" followed by the plural of the table`: texts joined into one
+    /// text; otherwise a list of the parts, where a list adds its elements and
+    /// nothing adds none.
+    Join {
+        parts: Vec<Term>,
+    },
+    /// `the snake case of the name of the class`: a text by a naming
+    /// convention.
+    Named {
+        naming: Naming,
+        text: Box<Term>,
+    },
+    /// `(A if C, B if D, otherwise E)`: the value of the first case whose
+    /// condition holds, otherwise the last.
+    Cases {
+        values: Vec<Term>,
+        conditions: Vec<Term>,
+        other: Box<Term>,
+    },
 }
 
 impl Term {
@@ -228,6 +286,9 @@ impl Term {
             Term::Has { object, .. } => vec![&**object],
             Term::Compare { lhs, rhs, .. } => vec![&**lhs, &**rhs],
             Term::Exists { list, condition, .. } => vec![&**list, &**condition],
+            Term::Join { parts, .. } => parts.iter().collect(),
+            Term::Named { text, .. } => vec![&**text],
+            Term::Cases { values, conditions, other, .. } => values.iter().chain(conditions.iter()).chain(std::iter::once(&**other)).collect(),
             _ => Vec::new(),
         }
     }
@@ -247,6 +308,9 @@ impl Term {
             Term::Has { object, .. } => vec![&mut **object],
             Term::Compare { lhs, rhs, .. } => vec![&mut **lhs, &mut **rhs],
             Term::Exists { list, condition, .. } => vec![&mut **list, &mut **condition],
+            Term::Join { parts, .. } => parts.iter_mut().collect(),
+            Term::Named { text, .. } => vec![&mut **text],
+            Term::Cases { values, conditions, other, .. } => values.iter_mut().chain(conditions.iter_mut()).chain(std::iter::once(&mut **other)).collect(),
             _ => Vec::new(),
         }
     }

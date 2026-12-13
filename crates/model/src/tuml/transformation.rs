@@ -19,7 +19,9 @@
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
 use super::names::{camel, words};
-use crate::transformation::{Derived, Item, Mapping, Relation, Source, Term, Transformation};
+use crate::transformation::{
+    Derived, Item, Mapping, Naming, Relation, Source, Term, Transformation,
+};
 
 /// The words that end a name.
 pub const STOP: &[&str] = &[
@@ -34,10 +36,12 @@ pub const STOP: &[&str] = &[
     "equal",
     "false",
     "first",
+    "followed",
     "from",
     "greater",
     "has",
     "identified",
+    "if",
     "is",
     "least",
     "less",
@@ -47,6 +51,7 @@ pub const STOP: &[&str] = &[
     "nothing",
     "of",
     "or",
+    "otherwise",
     "negative",
     "such",
     "than",
@@ -349,8 +354,65 @@ impl Parser {
         })
     }
 
+    /// A value: primaries joined by `followed by` (step 34b).
     fn term(&mut self) -> Result<Term, Error> {
+        let first = self.primary()?;
+        if !self.is_word("followed") {
+            return Ok(first);
+        }
+        let mut parts = vec![first];
+        while self.is_word("followed") {
+            self.words("followed by")?;
+            parts.push(self.primary()?);
+        }
+        Ok(Term::Join { parts })
+    }
+
+    /// `(A if C, B if D, otherwise E)`, after its `(`.
+    fn cases(&mut self) -> Result<Term, Error> {
+        let (mut values, mut conditions) = (Vec::new(), Vec::new());
+        loop {
+            values.push(self.term()?);
+            self.word("if")?;
+            conditions.push(self.condition()?);
+            self.tok(Tok::Comma, "\",\" and another case, or \"otherwise\"")?;
+            if self.is_word("otherwise") {
+                self.next();
+                let other = self.term()?;
+                self.tok(Tok::RParen, "\")\"")?;
+                return Ok(Term::Cases {
+                    values,
+                    conditions,
+                    other: Box::new(other),
+                });
+            }
+        }
+    }
+
+    /// Whether the `(` at the current token opens a conditional value
+    /// rather than a group of conditions: a bounded scan to its `)` for
+    /// `otherwise`, which only a conditional value has at its own depth.
+    fn paren_is_value(&self) -> bool {
+        let mut depth = 0usize;
+        for k in 0.. {
+            match self.peek_at(k) {
+                Tok::LParen => depth += 1,
+                Tok::RParen if depth <= 1 => return false,
+                Tok::RParen => depth -= 1,
+                Tok::Eof => return false,
+                Tok::Word(w) if depth == 1 && w == "otherwise" => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn primary(&mut self) -> Result<Term, Error> {
         match self.peek().clone() {
+            Tok::LParen => {
+                self.next();
+                self.cases()
+            }
             Tok::Number(_) => Ok(Term::IntTerm {
                 value: self.number()?,
             }),
@@ -394,7 +456,7 @@ impl Parser {
                     if self.is_upper() {
                         let class = self.upper()?;
                         self.words("identified by")?;
-                        let ids = self.term()?;
+                        let ids = self.primary()?;
                         return Ok(Term::Lookup {
                             class,
                             ids: Box::new(ids),
@@ -403,7 +465,7 @@ impl Parser {
                     }
                     let variable = self.name()?;
                     self.word("of")?;
-                    let list = self.term()?;
+                    let list = self.primary()?;
                     let condition = if self.is_word("such") {
                         self.words("such that")?;
                         Some(Box::new(self.condition()?))
@@ -422,13 +484,27 @@ impl Parser {
                         self.next();
                         self.word("of")?;
                         return Ok(Term::First {
-                            list: Box::new(self.term()?),
+                            list: Box::new(self.primary()?),
                         });
+                    }
+                    for (phrase, naming) in [
+                        ("snake case of", Naming::SnakeCase),
+                        ("kebab case of", Naming::KebabCase),
+                        ("plural of", Naming::Plural),
+                    ] {
+                        let ws: Vec<&str> = phrase.split(' ').collect();
+                        if ws.iter().enumerate().all(|(k, w)| self.is_word_at(k, w)) {
+                            self.words(phrase)?;
+                            return Ok(Term::Named {
+                                naming,
+                                text: Box::new(self.primary()?),
+                            });
+                        }
                     }
                     if self.is_upper() {
                         let class = self.upper()?;
                         self.words("identified by")?;
-                        let ids = self.term()?;
+                        let ids = self.primary()?;
                         return Ok(Term::Lookup {
                             class,
                             ids: Box::new(ids),
@@ -442,7 +518,7 @@ impl Parser {
                     let name = self.name()?;
                     if self.is_word("of") {
                         self.next();
-                        let object = self.term()?;
+                        let object = self.primary()?;
                         Ok(Term::Nav {
                             name,
                             object: Box::new(object),
@@ -497,7 +573,7 @@ impl Parser {
                 part: Box::new(part),
             });
         }
-        if *self.peek() == Tok::LParen {
+        if *self.peek() == Tok::LParen && !self.paren_is_value() {
             self.next();
             let c = self.condition()?;
             self.tok(Tok::RParen, "\")\"")?;
@@ -681,6 +757,32 @@ fn term(t: &Term) -> String {
         Term::TextTerm { value } => format!("\"{value}\""),
         Term::TruthTerm { value } => value.to_string(),
         Term::Nothing => "nothing".to_string(),
+        Term::Join { parts } => parts
+            .iter()
+            .map(term)
+            .collect::<Vec<_>>()
+            .join(" followed by "),
+        Term::Named { naming, text } => format!(
+            "the {} of {}",
+            match naming {
+                Naming::SnakeCase => "snake case",
+                Naming::KebabCase => "kebab case",
+                Naming::Plural => "plural",
+            },
+            term(text)
+        ),
+        Term::Cases {
+            values,
+            conditions,
+            other,
+        } => {
+            let cases: Vec<String> = values
+                .iter()
+                .zip(conditions)
+                .map(|(v, c)| format!("{} if {}", term(v), condition_text(c)))
+                .collect();
+            format!("({}, otherwise {})", cases.join(", "), term(other))
+        }
         other => format!("whether {}", condition_text(other)),
     }
 }

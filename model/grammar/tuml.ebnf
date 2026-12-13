@@ -337,17 +337,22 @@ mapping        = "Make" article UPPER "from" source { "and" source } ":" [ descr
 source         = article UPPER [ "of" UPPER ] ;  (* "of": the source metamodel, when an
                                                     earlier one has a class of that name *)
 item           = "-" name ":" term [ description ] ;
-term           = NUMBER | "negative" NUMBER | STRING | "true" | "false" | "nothing"
+term           = primary { "followed" "by" primary } ;  (* texts joined, or lists *)
+primary        = NUMBER | "negative" NUMBER | STRING | "true" | "false" | "nothing"
                | "whether" tcondition
+               | "(" term "if" tcondition "," { term "if" tcondition "," }
+                 "otherwise" term ")"                   (* a value chosen by conditions *)
                | article UPPER "from" term { "," "and" term }
-               | "each" ( UPPER "identified" "by" term
-                        | name "of" term [ "such" "that" tcondition ] )
-               | "the" ( "first" "of" term
-                       | UPPER "identified" "by" term
-                       | [ "distinct" ] name "of" term
+               | "each" ( UPPER "identified" "by" primary
+                        | name "of" primary [ "such" "that" tcondition ] )
+               | "the" ( "first" "of" primary
+                       | ( "snake" "case" | "kebab" "case" | "plural" ) "of" primary
+                       | UPPER "identified" "by" primary
+                       | [ "distinct" ] name "of" primary
                        | name ) ;                  (* a source, or an element of a list *)
 tcondition     = tclause ( { "and" tclause } | { "or" tclause } ) ;
-tclause        = "not" "(" tcondition ")" | "(" tcondition ")"
+tclause        = "not" "(" tcondition ")"
+               | "(" tcondition ")"                  (* when no "otherwise" is inside *)
                | "there" "is" article ( UPPER "within" term | name "of" term )
                  "such" "that" tcondition
                | term "has" ( article | "no" ) name

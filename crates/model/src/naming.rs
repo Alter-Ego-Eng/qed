@@ -1,5 +1,6 @@
 //! Naming conventions of the platform. Deterministic, documented in
-//! `docs/guide/lowering.md`.
+//! `docs/guide/lowering.md`. Shared by the lowering in Rust (`qed-mda`) and
+//! the transformation language (`the snake case of …`, step 34b).
 
 /// `itemCount` or `OrderLine` to `item_count` or `order_line`.
 pub fn snake(name: &str) -> String {
@@ -43,6 +44,11 @@ pub fn plural(name: &str) -> String {
     } else {
         format!("{name}s")
     }
+}
+
+/// `itemCount` to `item-count`: snake case with hyphens.
+pub fn kebab(name: &str) -> String {
+    snake(name).replace('_', "-")
 }
 
 #[cfg(test)]

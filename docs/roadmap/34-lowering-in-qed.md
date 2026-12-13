@@ -36,6 +36,10 @@ has one (the two languages are meant to converge, step 35):
   `docs/guide/lowering.md`.
 - **34c. Conditional values** `(A if C, otherwise B)`, as in models, and
   lists joined (`… followed by …`).
+- (34b to 34d done 2026-12-13: `followed by`, `the snake case of`, `the
+  kebab case of`, `the plural of`, conditional values, and recursive
+  derived attributes with a depth limit of 64; the naming conventions moved
+  to `qed_model::naming`, shared with `crates/mda`.)
 - **34d. Recursion with a proof of termination or a bound.** Derived
   attributes that call themselves (`The chain of a Class is …`): the
   superclass chain, ancestors first. The interpreter stops with an error

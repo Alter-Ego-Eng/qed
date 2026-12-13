@@ -13,9 +13,8 @@
 //! Platform decisions are taken here, once; cartridges only print the PSM.
 
 mod lower;
-mod names;
 pub mod profile;
 
 pub use lower::{LowerError, lower};
-pub use names::{plural, snake};
 pub use profile::Profile;
+pub use qed_model::naming::{plural, snake};

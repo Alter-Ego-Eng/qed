@@ -12,8 +12,8 @@ use qed_model::psm::{
     Table,
 };
 
-use crate::names::{plural, snake};
 use crate::profile::{self, Profile};
+use qed_model::naming::{plural, snake};
 
 /// The model or the profile asks for something the platform cannot provide.
 #[derive(Debug, Clone, PartialEq, Eq)]

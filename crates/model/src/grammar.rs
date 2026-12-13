@@ -171,7 +171,25 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "term",
+            seq(vec![
+                r("primary"),
+                star(seq(vec![phrase("followed by"), r("primary")])),
+            ]),
+        ),
+        (
+            "tcases",
+            seq(vec![
+                lit("("),
+                plus(seq(vec![r("term"), lit("if"), r("tcondition"), lit(",")])),
+                lit("otherwise"),
+                r("term"),
+                lit(")"),
+            ]),
+        ),
+        (
+            "primary",
             alt(vec![
+                r("tcases"),
                 r("NUMBER"),
                 seq(vec![lit("negative"), r("NUMBER")]),
                 r("STRING"),
@@ -189,11 +207,11 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 seq(vec![
                     lit("each"),
                     alt(vec![
-                        seq(vec![r("UPPER"), phrase("identified by"), r("term")]),
+                        seq(vec![r("UPPER"), phrase("identified by"), r("primary")]),
                         seq(vec![
                             r("name"),
                             lit("of"),
-                            r("term"),
+                            r("primary"),
                             opt(seq(vec![phrase("such that"), r("tcondition")])),
                         ]),
                     ]),
@@ -201,9 +219,23 @@ fn transformation_rules() -> Vec<(&'static str, G)> {
                 seq(vec![
                     lit("the"),
                     alt(vec![
-                        seq(vec![lit("first"), lit("of"), r("term")]),
-                        seq(vec![r("UPPER"), phrase("identified by"), r("term")]),
-                        seq(vec![opt(lit("distinct")), r("name"), lit("of"), r("term")]),
+                        seq(vec![lit("first"), lit("of"), r("primary")]),
+                        seq(vec![
+                            alt(vec![
+                                phrase("snake case"),
+                                phrase("kebab case"),
+                                lit("plural"),
+                            ]),
+                            lit("of"),
+                            r("primary"),
+                        ]),
+                        seq(vec![r("UPPER"), phrase("identified by"), r("primary")]),
+                        seq(vec![
+                            opt(lit("distinct")),
+                            r("name"),
+                            lit("of"),
+                            r("primary"),
+                        ]),
                         r("name"),
                     ]),
                 ]),

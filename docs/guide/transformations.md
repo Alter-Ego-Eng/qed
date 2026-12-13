@@ -53,6 +53,14 @@ Make a Branch from a Transition:
 | `whether ...` | a condition as a truth value |
 | `12`, `negative 3`, `"text"`, `true`, `false` | literals |
 | `nothing` | no value, for an optional attribute; no element, for a list |
+| `"/api/" followed by the plural of the table` | texts joined into one text (a number among texts is written in digits); otherwise a list of the parts, where a list adds its elements and nothing adds none |
+| `the snake case of ...`, `the kebab case of ...`, `the plural of ...` | the naming conventions of the platform: `itemCount` is `item_count`, `item-count`; the plural of `order_line` is `order_lines` ([lowering](lowering.md)) |
+| `("large" if the size of the kind is greater than 10, otherwise "small")` | the value of the first case whose condition holds, otherwise the last; as in models |
+
+Inside a value, `followed by` joins whole values: `the name of the class
+followed by "_id"` is the name, then `_id`. The object of `the ... of`, the
+list of `each ... of` and the ids of `identified by` are single values, so
+they never take a `followed by` that comes after them.
 
 **Derived attributes** add a name to a source class for the whole
 transformation:
@@ -60,6 +68,18 @@ transformation:
 ```text
 The moves of an Event are each Transition identified by the transitions of the event.
 ```
+
+One written with `are` is a list: a single value is a list of one, nothing
+an empty list. A derived attribute may use itself, as the chain of a
+class's ancestors does:
+
+```text
+The chain of a Kind are (the chain of the Kind identified by the parent of the kind followed by the kind if the kind has a parent, otherwise the kind).
+```
+
+A cycle (a kind that is its own ancestor) stops with an error after 64
+derived attributes computed within one another, rather than running
+forever.
 
 ## Kinds
 
@@ -151,13 +171,13 @@ Five checks keep the procedure transformation honest:
 
 ## Limits
 
-- No arithmetic or text operations yet: transformations only build objects
-  from objects. The rewrites that target models choose (step 21d,
+- No arithmetic yet, and texts are only joined and named (step 34b):
+  transformations mostly build objects from objects. The rewrites that target models choose (step 21d,
   [targets](targets.md)) need positions and arithmetic, so they are written
   in Rust (`qed_cartridge_api::rewrite`) and checked back to back by
   `qed-sim`.
-- Mappings cannot call themselves through a chain of derived attributes in a
-  loop that never ends: the interpreter has no fuel limit yet.
+- Recursion is bounded by depth (64), not proved to terminate: step 35b
+  plans structural recursion checked by the gate.
 - Printers are Rust: they translate procedures, values included, to C,
   Rust and SystemVerilog (steps 21b and 21c), and decide nothing about what
   an event does.

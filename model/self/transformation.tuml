@@ -9,6 +9,11 @@ Model Transformation, version 1.
 
 A Relation is one of: Equal, NotEqual, Less, Greater, AtLeast, AtMost.
 
+A Naming is one of: SnakeCase, KebabCase, Plural.
+> The naming conventions of the platform (`docs/guide/lowering.md`):
+> `itemCount` in snake case is `item_count`, in kebab case `item-count`;
+> the plural of `order_line` is `order_lines`.
+
 A Transformation has:
   - name: text
   - version: integer
@@ -134,3 +139,25 @@ An Exists is a kind of Term and has:
 A Nothing is a kind of Term.
 > `nothing`: no value, for an optional attribute, or no element, for a
 > list.
+
+A Join is a kind of Term and has:
+> `"/api/" followed by the plural of the table`: texts joined into one
+> text; otherwise a list of the parts, where a list adds its elements and
+> nothing adds none.
+  - parts: list of Term
+
+A Named is a kind of Term and has:
+> `the snake case of the name of the class`: a text by a naming
+> convention.
+  - naming: Naming
+  - text: Term
+
+A Cases is a kind of Term and has:
+> `(A if C, B if D, otherwise E)`: the value of the first case whose
+> condition holds, otherwise the last.
+  - values: list of Term
+    > The value of each case, in order.
+  - conditions: list of Term
+    > The condition of each case, in the same order.
+  - other: Term
+    > The value when no condition holds.

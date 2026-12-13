@@ -74,6 +74,7 @@ pub mod derived;
 pub mod expr;
 pub mod grammar;
 pub mod lowering;
+pub mod naming;
 pub mod rules;
 pub mod time;
 pub mod tuml;
