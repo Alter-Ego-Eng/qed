@@ -42,6 +42,7 @@ Milestone 0, an end-to-end vertical slice. Plan document:
 | 28 | Navigation: down through containment (28a), rules of qed's metamodels generating Lean and Rust checks (28b), hand-written structural checks replaced by them (28c), through associations in services (28d); see [Navigation](#navigation-step-28-from-2026-12-12) | in progress |
 | 29 | A friendlier language: accept many spellings and keep what was written (splicing apply, meaning-based diffs, variants with hints, canonical form as an option, shortcuts); see [Accept many, keep what was written](#accept-many-keep-what-was-written-step-29) | done |
 | 30 | Operations as models: DevOps, SysOps and FinOps at every level of qed (language, validation, transformation, generation, reverse engineering, review), and qed running them: CI/CD, canary releases, monitoring, drift, security patching, under an action policy in the model; see [Operations as models](#operations-as-models-step-30) | planned |
+| 31 | Natural language, still deterministic: comparison of pairs (unique names, determinism), kind tests and relative clauses, coordination, elision and contractions, discourse markers, modality, passive effects, a closed list of metonymies; see [More natural language](#more-natural-language-step-31) | in progress |
 | 17 | Review user study: does the review page, and its hazards, help developers and domain experts find what a change does that was not asked? Within subjects, text diff vs review page vs review page with hazards, six tasks that all pass the gate, with an anchoring and a false-alarm check | protocol and materials ready (`docs/study/protocol.md`, `scripts/study-materials.sh`); pilot not run |
 
 ## The model is the whole context
@@ -54,6 +55,57 @@ levels of detail. Planned additions:
   (done: step 26);
 - the profile and platform settings of the target;
 - slices: only the elements a change touches, plus their neighbours.
+
+## More natural language (step 31)
+
+Asked by the maintainer on 2026-12-13, before step 30: finish the language
+features the remaining hand-written checks need, and evaluate more natural
+constructions, accepting only those with one reading. Every construction
+below is read into the IR the gate already checks, is listed in the
+language model, and is kept as written (step 29); `qed fmt --canonical`
+writes its long form. What cannot be given one reading is refused with the
+reason and the way to say it.
+
+Missing features first:
+
+- 31a. Pairs: `no two states have the same name`, `no two transitions such
+  that its guard is absent have the same source and the same name of the
+  event`. A new IR kind (distinct keys over a list, with a filter); Lean
+  decides it with `List.Pairwise`, OCL has it as `isUnique`. Gives
+  `SM.Deterministic` and per-list uniqueness of names from rules. Ids stay
+  readable qualified names (`Pump.Life.Running`), never generated ones.
+- 31b. Kinds and relative clauses: `the type is a ClassTypeRef whose target
+  is …`, `a transition whose source is Idle`, `the transitions that have a
+  guard`. A kind test narrows the value, and the relative clause reads its
+  attributes. Relatives need `that`, `which`, `who` or `whose`; there are
+  no zero relatives (`the transitions Idle has`), no non-restrictive
+  relatives (between commas), and a relative clause attaches to the noun
+  right before it. Gives `S.TypeResolves`.
+
+Evaluated constructions, with the verdict:
+
+| Construction | Verdict | Reading, and the rule that keeps it single |
+| --- | --- | --- |
+| Metonymy | a closed list | `the pump is Running` for the state of its machine (a state name after `is` where no enumeration value has that name); `the readings are fewer than 8` for the number of a list's elements (a list compared with a number). Each is decided by types; an open figure of speech is refused |
+| Subordinate clauses | accepted, right-associated | `R unless C` is `C or R`; `when` is `if` in transitions; `A if B if C` is refused (one subordinate per clause; nest with parentheses). Right association is documented and the review shows the parentheses |
+| Relative clauses | accepted (31b) | explicit `that`, `which`, `who`, `whose`; restrictive only; attached to the nearest noun |
+| Contractions | accepted phrases | `isn't`, `aren't`, `doesn't`, `can't`, `won't` read as their full forms, like step 29c |
+| Elision in coordination | accepted | `the level is at least 1 and at most 9`: a conjunct that starts with a comparison word keeps the subject before it; a conjunct cannot start that way otherwise, so it reads once |
+| Discourse markers | accepted, without meaning | `However,`, `Furthermore,`, `Also,`, `Note that` at the start of a rule; never words with a meaning in the language (`otherwise`, `then`, `therefore` is refused as it suggests an inference the gate does not make) |
+| Articles | a rule, mostly in place | `a`/`an` introduce (a quantified element, a new object), `the` refers to what exists; `an X` where nothing is introduced is an error with the hint `the X` |
+| Ranges over values | accepted | `the day is from Monday to Friday`: between two values of an enumeration, in the declared order |
+| `either … or`, `both … and`, `neither … nor` | accepted | `either A or B` is exactly one of them (plain `or` stays inclusive); `both A and B` is `A and B`; `neither A nor B` is `not A and not B` |
+| Lists in effects | accepted | `set the a and the b to 0`, `add 1, 2 and 3 to the readings`: one verb distributed over its objects; a list is `A, B and C` (one `and`, before the last) |
+| Passive voice | accepted for effects | `the level is set to 0`, `1 is added to the readings`, `the readings are cleared` after `then`; conditions keep the active voice, so `is set` never reads as a comparison |
+| Dative shift | accepted, with the first verbs that take a recipient | `send a cancel to the order` and `send the order a cancel` read as one form (asked by the maintainer for a better experience, even before such verbs exist): the recipient is an object and the thing given a value, so types decide which noun phrase is which; two phrases of the same kind are refused with the hint to use `to` |
+| Modality and tense | accepted, with meaning | rules: `must`/`shall` a constraint (error), `should` a recommendation (a warning); transitions: `may become` is the present `becomes`; postconditions: `was` is `… before the event` (`the level was 5`); `will` is an intention: a requirement, traced, not checked |
+| Negation | accepted, double negation refused | `is never`, `no …`, `not (…)`; `not (… not …)` gets a hint, `is not not` is refused |
+
+Determinism is checked where the language model is: each construction is
+listed with its long form, and the Lean language gate checks that no two
+forms start alike at a place where both may stand. Measured with the fault
+and gate benchmarks (first-time acceptance of natural patches) and a
+readability study of rules written both ways.
 
 ## Operations as models (step 30)
 
