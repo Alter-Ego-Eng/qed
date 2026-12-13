@@ -114,24 +114,31 @@ instance : FromJson Word where
       grammars := (← j.getWith (Json.toArray fromJson?) "grammars") }
 
 /-- A phrase people and LLMs write for one of the language's (`equals` for
-  `is equal to`). It is rewritten to the canonical phrase by a
-  machine-applicable fix, reported, and kept only when the line then reads
-  and its names resolve; the grammar itself never accepts it. -/
+  `is equal to`). An accepted phrase is read as its canonical phrase
+  wherever it stands, outside quotes, and the text keeps it (step 29c); a
+  hint names the canonical phrase when it is shorter. Any other phrase is
+  rewritten to the canonical one by a machine-applicable fix, reported,
+  and kept only when the line then reads and its names resolve. -/
 structure Tolerance where
   written : String
   canonical : String
+  /-- Read as the canonical phrase without a fix: a phrase no text of the
+    grammar contains, whose canonical phrase is no tolerated phrase. -/
+  accepted : Bool
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Tolerance where
   toJson x := .obj #[
     ("written", toJson x.written),
-    ("canonical", toJson x.canonical)]
+    ("canonical", toJson x.canonical),
+    ("accepted", toJson x.accepted)]
 
 instance : FromJson Tolerance where
   fromJson? j := do
     return {
       written := (← j.getWith fromJson? "written"),
-      canonical := (← j.getWith fromJson? "canonical") }
+      canonical := (← j.getWith fromJson? "canonical"),
+      accepted := (← j.getWith fromJson? "accepted") }
 
 /-- The language: its words, and how editors recognise its files. -/
 structure Language where

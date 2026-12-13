@@ -833,6 +833,10 @@ inductive LanguageRule where
   /-- Element: tolerance.
     every word of a canonical phrase is a word of the language -/
   | LCanonical
+  /-- Element: tolerance.
+    an accepted phrase reads as a phrase of the language in one step: its
+    canonical phrase is no tolerated phrase -/
+  | LAccepted
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson LanguageRule where
@@ -844,6 +848,7 @@ instance : ToJson LanguageRule where
     | .LValues => .str "LValues"
     | .LTolerated => .str "LTolerated"
     | .LCanonical => .str "LCanonical"
+    | .LAccepted => .str "LAccepted"
 
 instance : FromJson LanguageRule where
   fromJson?
@@ -854,11 +859,12 @@ instance : FromJson LanguageRule where
     | .str "LValues" => .ok .LValues
     | .str "LTolerated" => .ok .LTolerated
     | .str "LCanonical" => .ok .LCanonical
+    | .str "LAccepted" => .ok .LAccepted
     | _ => .error "expected a LanguageRule"
 
 /-- Every value, in the order of the model. -/
 def LanguageRule.all : _root_.List LanguageRule :=
-  [.LUnique, .LSpelling, .LGrammars, .LTypes, .LValues, .LTolerated, .LCanonical]
+  [.LUnique, .LSpelling, .LGrammars, .LTypes, .LValues, .LTolerated, .LCanonical, .LAccepted]
 
 /-- The value's name in the model. -/
 def LanguageRule.name : LanguageRule → _root_.String
@@ -869,6 +875,7 @@ def LanguageRule.name : LanguageRule → _root_.String
   | .LValues => "LValues"
   | .LTolerated => "LTolerated"
   | .LCanonical => "LCanonical"
+  | .LAccepted => "LAccepted"
 
 /-- The value's description in the model (empty if it has none). -/
 def LanguageRule.description : LanguageRule → _root_.String
@@ -879,6 +886,7 @@ def LanguageRule.description : LanguageRule → _root_.String
   | .LValues => "Element: language.\nthe value words are exactly `true` and `false`"
   | .LTolerated => "Element: tolerance.\na tolerated phrase is listed once and differs from its canonical\nphrase"
   | .LCanonical => "Element: tolerance.\nevery word of a canonical phrase is a word of the language"
+  | .LAccepted => "Element: tolerance.\nan accepted phrase reads as a phrase of the language in one step: its\ncanonical phrase is no tolerated phrase"
 
 /-- The rules of the assembly gate (`lean/Qed/AssemblyGate.lean`), on the
   models of a directory together. -/

@@ -11,6 +11,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   a patch does not change keep their text; added and replaced declarations
   keep the patch's text; the result is read back and must mean the patched
   model (otherwise the canonical print is written).
+- Step 29c: accepted phrases. Twenty phrases of the tolerated table (`is
+  greater than or equal to`, `does not exceed`, `is different from`,
+  `equals`, …) read as their canonical phrase wherever they stand and are
+  kept as written (`Tolerance.accepted` in the language model; `equals` and
+  `exceeds` are reserved). `qed check` and the language server give a hint,
+  with a quick fix, where the canonical phrase is shorter. The language gate
+  checks that an accepted phrase reaches the language in one step
+  (`L.Accepted`). Fixes now stop once a line reads.
 - Step 29b: meaning-based reviews. `qed diff`, `qed apply --review` and
   `qed change --review` list declarations worded differently but meaning the
   same as **Meaning unchanged**; `--json` has them as `reworded`.

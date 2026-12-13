@@ -431,3 +431,77 @@ pub fn reworded(old_text: &str, new_text: &str) -> Vec<String> {
         .map(|(p, _)| p.lines().next().unwrap_or_default().to_string())
         .collect()
 }
+
+/// A hint: an accepted phrase whose canonical phrase is shorter (step 29c).
+/// Never an error; editors offer the canonical phrase as a quick fix.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hint {
+    pub pos: lexer::Pos,
+    /// Characters from `pos` to the end of the phrase, when it is on one line.
+    pub len: Option<u32>,
+    pub written: &'static str,
+    pub canonical: &'static str,
+}
+
+impl Hint {
+    pub fn message(&self) -> String {
+        format!(
+            "\"{}\" can be written \"{}\", which is shorter",
+            self.written, self.canonical
+        )
+    }
+}
+
+/// The hints of a model or patch text.
+pub fn hints(text: &str, patch: bool) -> Vec<Hint> {
+    phrases(text, patch)
+        .into_iter()
+        .filter(|h| h.canonical.len() < h.written.len())
+        .collect()
+}
+
+/// `text` with every accepted phrase written on one line replaced by its
+/// canonical phrase (`qed fmt --canonical`, step 29d).
+pub fn with_canonical_phrases(text: &str, patch: bool) -> String {
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    for h in phrases(text, patch).iter().rev() {
+        let Some(len) = h.len else { continue };
+        let line = &mut lines[(h.pos.line - 1) as usize];
+        let chars: Vec<char> = line.chars().collect();
+        let (a, b) = (
+            (h.pos.column - 1) as usize,
+            (h.pos.column - 1 + len) as usize,
+        );
+        *line = chars[..a]
+            .iter()
+            .chain(h.canonical.chars().collect::<Vec<_>>().iter())
+            .chain(chars[b..].iter())
+            .collect();
+    }
+    lines.join("\n")
+}
+
+/// Every accepted phrase of a text, as hints.
+fn phrases(text: &str, patch: bool) -> Vec<Hint> {
+    let Ok(tokens) = lexer::tokenize_written(text, patch) else {
+        return Vec::new();
+    };
+    lexer::variants(&tokens)
+        .into_iter()
+        .map(|(start, n, v)| {
+            let last = &tokens[start + n - 1];
+            let len = match &last.tok {
+                lexer::Tok::Word(w) if last.pos.line == v.pos.line => {
+                    Some(last.pos.column + w.chars().count() as u32 - v.pos.column)
+                }
+                _ => None,
+            };
+            Hint {
+                pos: v.pos,
+                len,
+                written: v.written,
+                canonical: v.canonical,
+            }
+        })
+        .collect()
+}

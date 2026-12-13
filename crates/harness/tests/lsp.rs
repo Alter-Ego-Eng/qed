@@ -352,3 +352,35 @@ fn quick_fixes() {
     c.request("shutdown", Value::Null);
     c.notify("exit", Value::Null);
 }
+
+#[test]
+fn a_shorter_phrase_is_a_hint_with_a_quick_fix() {
+    let mut c = Client::start();
+    c.request("initialize", json!({"rootUri": null, "capabilities": {}}));
+    let uri = "file:///tmp/qed-lsp-test/hint.tuml";
+    let text = format!(
+        "{LAMP}\nRule \"dim\" for a Lamp:\n  the brightness level is less than or equal to 9.\n"
+    );
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument": {"uri": uri, "languageId": "tuml", "version": 1, "text": text}}),
+    );
+    let d = c.diagnostics();
+    let hint = d
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["severity"] == 4)
+        .unwrap_or_else(|| panic!("no hint in {d}"));
+    let actions = c.request(
+        "textDocument/codeAction",
+        json!({"textDocument": {"uri": uri}, "range": hint["range"], "context": {"diagnostics": [hint]}}),
+    );
+    let a = &actions[0];
+    assert_eq!(a["title"], "Write \"is at most\"");
+    let fixed = apply_edit(&text, &a["edit"]["changes"][uri][0]);
+    assert!(
+        fixed.ends_with("  the brightness level is at most 9.\n"),
+        "{fixed}"
+    );
+}

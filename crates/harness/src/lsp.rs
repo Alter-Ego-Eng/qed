@@ -367,6 +367,25 @@ impl Server {
                 })
             })
             .collect();
+        // Hints (step 29c): a shorter canonical phrase, offered as a fix.
+        for h in tuml::hints(&text, doc.patch) {
+            let start = lsp_position(&text, h.pos.line, h.pos.column);
+            let end = lsp_position(&text, h.pos.line, h.pos.column + h.len.unwrap_or(1));
+            let fixes = h.len.map_or_else(Vec::new, |_| {
+                vec![json!({
+                    "title": format!("Write \"{}\"", h.canonical),
+                    "preferred": true,
+                    "edit": {"range": {"start": start, "end": end}, "newText": h.canonical},
+                })]
+            });
+            out.push(json!({
+                "range": {"start": start, "end": end},
+                "severity": 4,
+                "source": "qed",
+                "message": h.message(),
+                "data": {"fixes": fixes},
+            }));
+        }
         if problems.is_empty() && !doc.patch {
             if let Ok(parsed) = tuml::parse_located(&text) {
                 if with_gate {

@@ -902,12 +902,16 @@ pub enum LanguageRule {
     /// Element: tolerance.
     /// every word of a canonical phrase is a word of the language
     LCanonical,
+    /// Element: tolerance.
+    /// an accepted phrase reads as a phrase of the language in one step: its
+    /// canonical phrase is no tolerated phrase
+    LAccepted,
 }
 
 impl LanguageRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::LUnique,
         Self::LSpelling,
         Self::LGrammars,
@@ -915,6 +919,7 @@ impl LanguageRule {
         Self::LValues,
         Self::LTolerated,
         Self::LCanonical,
+        Self::LAccepted,
     ];
 
     /// The value's name in the model.
@@ -927,6 +932,7 @@ impl LanguageRule {
             Self::LValues => "LValues",
             Self::LTolerated => "LTolerated",
             Self::LCanonical => "LCanonical",
+            Self::LAccepted => "LAccepted",
         }
     }
 
@@ -949,6 +955,9 @@ impl LanguageRule {
             }
             Self::LCanonical => {
                 "Element: tolerance.\nevery word of a canonical phrase is a word of the language"
+            }
+            Self::LAccepted => {
+                "Element: tolerance.\nan accepted phrase reads as a phrase of the language in one step: its\ncanonical phrase is no tolerated phrase"
             }
         }
     }

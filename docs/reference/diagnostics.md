@@ -368,6 +368,7 @@ support is generated. Proved sound in `lean/Qed/LanguageGate.lean`.
 | `L.Values` | language | the value words are exactly `true` and `false` |
 | `L.Tolerated` | tolerance | a tolerated phrase is listed once and differs from its canonical phrase |
 | `L.Canonical` | tolerance | every word of a canonical phrase is a word of the language |
+| `L.Accepted` | tolerance | an accepted phrase reads as a phrase of the language in one step: its canonical phrase is no tolerated phrase |
 <!-- end qed rules -->
 
 ## Assembly gate

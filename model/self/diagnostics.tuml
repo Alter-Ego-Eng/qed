@@ -388,6 +388,10 @@ A LanguageRule is one of:
   - LCanonical
     > Element: tolerance.
     > every word of a canonical phrase is a word of the language
+  - LAccepted
+    > Element: tolerance.
+    > an accepted phrase reads as a phrase of the language in one step: its
+    > canonical phrase is no tolerated phrase
 
 An AssemblyRule is one of:
 > The rules of the assembly gate (`lean/Qed/AssemblyGate.lean`), on the

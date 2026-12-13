@@ -115,12 +115,17 @@ pub struct Word {
 }
 
 /// A phrase people and LLMs write for one of the language's (`equals` for
-/// `is equal to`). It is rewritten to the canonical phrase by a
-/// machine-applicable fix, reported, and kept only when the line then reads
-/// and its names resolve; the grammar itself never accepts it.
+/// `is equal to`). An accepted phrase is read as its canonical phrase
+/// wherever it stands, outside quotes, and the text keeps it (step 29c); a
+/// hint names the canonical phrase when it is shorter. Any other phrase is
+/// rewritten to the canonical one by a machine-applicable fix, reported,
+/// and kept only when the line then reads and its names resolve.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Tolerance {
     pub written: String,
     pub canonical: String,
+    /// Read as the canonical phrase without a fix: a phrase no text of the
+    /// grammar contains, whose canonical phrase is no tolerated phrase.
+    pub accepted: bool,
 }

@@ -58,9 +58,14 @@ const CASES: &[(&str, &str)] = &[
 #[test]
 fn each_tolerated_sentence_gives_the_canonical_model() {
     for (written, canonical) in CASES {
+        // A sentence of accepted phrases reads as it is (step 29c); the
+        // others are fixed, and a fix stops once the line reads.
+        let reads = tuml::parse(&rule(written)).is_ok();
         let (fixed, applied) = fix::auto_model(&rule(written));
-        assert!(!applied.is_empty(), "nothing applied to {written:?}");
-        assert_eq!(fixed, rule(canonical), "{written:?}");
+        assert!(
+            reads != !applied.is_empty(),
+            "{written:?}: reads {reads}, fixed {applied:?}"
+        );
         assert_eq!(
             tuml::parse(&fixed).unwrap(),
             tuml::parse(&rule(canonical)).unwrap(),
@@ -75,9 +80,7 @@ fn rewrites_are_reported() {
     let titles: Vec<&str> = applied.iter().map(|f| f.title.as_str()).collect();
     assert_eq!(
         titles,
-        [
-            "write \"its\" as \"the\", then \"must not be\" as \"is not\", then \"is not greater than\" as \"is at most\""
-        ]
+        ["write \"its\" as \"the\", then \"must not be\" as \"is not\""]
     );
 }
 
@@ -136,11 +139,11 @@ fn the_guide_lists_every_tolerated_phrase() {
     let guide = include_str!("../../../docs/guide/language.md");
     let rows: Vec<String> = fix::TOLERATED
         .iter()
-        .map(|(w, c)| format!("| `{w}` | `{c}` |"))
+        .map(|(w, c, a)| format!("| `{w}` | `{c}` | {} |", if *a { "yes" } else { "no" }))
         .collect();
     let table: Vec<&str> = guide
         .lines()
-        .skip_while(|l| *l != "| Written | Canonical |")
+        .skip_while(|l| *l != "| Written | Canonical | Accepted |")
         .skip(2)
         .take_while(|l| l.starts_with('|'))
         .collect();

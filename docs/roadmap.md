@@ -77,7 +77,9 @@ backtracking).
 - 29c. Variants accepted directly: the tolerated phrases (`is greater than
   or equal to`, `is different from`, …) read as their meaning instead of
   being refused; the gate and the editor give a hint where a preferred form
-  is shorter (a hint, never an error).
+  is shorter (a hint, never an error). Done (2026-12-13): twenty phrases,
+  read by the lexer; hints in `qed check` and the language server;
+  `L.Accepted` in the language gate.
 - 29d. Canonical form as an option: `qed fmt` normalises layout only by
   default; `qed fmt --canonical` rewrites to the preferred forms, and a
   project setting lets CI require them.

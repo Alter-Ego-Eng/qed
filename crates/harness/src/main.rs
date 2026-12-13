@@ -596,7 +596,19 @@ fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()> {
         for p in profiles {
             diagnostics.extend(profile_diagnostics(&model, p)?);
         }
-        report(&diagnostics, &sources, format)
+        let result = report(&diagnostics, &sources, format);
+        // Hints (step 29c): shorter canonical phrases, never errors.
+        if format == Format::Text {
+            for h in tuml::hints(&text, false) {
+                println!(
+                    "{file}:{}:{}: hint: {}",
+                    h.pos.line,
+                    h.pos.column,
+                    h.message()
+                );
+            }
+        }
+        result
     } else {
         report(&run_gate(&load_model(file)?)?, &Sources::default(), format)
     }

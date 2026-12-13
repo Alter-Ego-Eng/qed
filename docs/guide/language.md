@@ -5,8 +5,9 @@ Its semantics are kept within OMG fUML, the semantics behind Alf, and its
 conditions and values within a two-valued subset of OCL
 ([qed and OCL](ocl.md)). Three rules shape it:
 
-- **One spelling per meaning.** There are no synonyms and no optional words.
-  `qed fmt` prints the canonical form.
+- **One meaning per spelling.** Every construct has a canonical spelling,
+  which `qed fmt` prints; a few common phrases are accepted for it
+  ([Tolerant reading](#tolerant-reading)) and kept as written.
 - **One reading per sentence.** `and` and `or` are never mixed without
   parentheses, and arithmetic follows the usual precedence.
 - **Names are words.** `item count` in the model is `itemCount` in the IR. The
@@ -761,13 +762,40 @@ traceability](requirements.md) shows what qed does with them.
 ## Tolerant reading
 
 Every construct has one canonical spelling, and that is what `qed fmt`
-prints and what models store. People and LLMs also write other common
-phrases (`equals`, `must be`, `its level`, `the level at most 90`). qed
-rewrites these into the canonical phrase with an automatic fix and reports
-each rewrite:
+prints. People and LLMs also write other common phrases. qed reads them in
+one of two ways.
+
+**Accepted phrases** (`is greater than or equal to`, `does not exceed`,
+`is different from`, `equals`, …) read as their canonical phrase wherever
+they stand, outside quotes and descriptions. The model keeps them as
+written: `qed apply` and `qed change` do not reprint them, and a review of a
+rewording says "meaning unchanged". When the canonical phrase is shorter,
+`qed check` and editors give a hint, with a quick fix in editors:
+
+```tuml
+Model Tank, version 1.
+
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+
+Rule "not full" for a Tank:
+  the level does not exceed 100 and the level is different from 101.
+```
 
 ```text
-qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "is not", then "is not greater than" as "is at most"
+tank.tuml:7:13: hint: "does not exceed" can be written "is at most", which is shorter
+```
+
+No text of the grammar contains an accepted phrase, so accepting it never
+changes the meaning of a sentence that already reads; `equals` and
+`exceeds` are reserved words, never parts of names.
+
+**Other phrases** (`must be`, `its level`, `the level at most 90`) need the
+context to be read. qed rewrites these into the canonical phrase with an
+automatic fix and reports each rewrite:
+
+```text
+qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "is not"
 ```
 
 - The grammar never accepts these phrases itself. A rewrite is kept only if
@@ -775,49 +803,53 @@ qed: corrected the patch, line 5: write "its" as "the", then "must not be" as "i
   get a second meaning. `the level is Open` stays an error when `Open` is no
   value of the level.
 - Rewrites may chain, and several phrases on one line are rewritten
-  together. Text in quotes is never rewritten.
+  together, until the line reads: `its level must not be greater than 5`
+  becomes `the level is not greater than 5`, whose accepted phrase stays.
+  Text in quotes is never rewritten.
 - `qed fix FILE` applies the rewrites to a model. `qed apply --fix`, the
   `apply` tool of the MCP server and `qed change` apply them to patches.
   Editors offer them as quick fixes.
 - The table is part of the language model (`qed language`). The Lean
   language gate checks that each phrase is listed once and differs from its
-  canonical phrase (`L.Tolerated`), and that every canonical phrase is made
-  of words of the language (`L.Canonical`).
+  canonical phrase (`L.Tolerated`), that every canonical phrase is made of
+  words of the language (`L.Canonical`), and that the canonical phrase of
+  an accepted phrase is no tolerated phrase, so reading it never chains
+  (`L.Accepted`).
 
-| Written | Canonical |
-| --- | --- |
-| `is greater than or equal to` | `is at least` |
-| `is more than or equal to` | `is at least` |
-| `is less than or equal to` | `is at most` |
-| `is not greater than` | `is at most` |
-| `is not more than` | `is at most` |
-| `is not less than` | `is at least` |
-| `is no more than` | `is at most` |
-| `is no less than` | `is at least` |
-| `does not exceed` | `is at most` |
-| `is different from` | `is not equal to` |
-| `is more than` | `is greater than` |
-| `is higher than` | `is greater than` |
-| `is larger than` | `is greater than` |
-| `is above` | `is greater than` |
-| `is lower than` | `is less than` |
-| `is smaller than` | `is less than` |
-| `is fewer than` | `is less than` |
-| `is below` | `is less than` |
-| `exceeds` | `is greater than` |
-| `equals` | `is equal to` |
-| `must not be` | `is not` |
-| `must be` | `is` |
-| `should be` | `is` |
-| `is not` | `is not equal to` |
-| `is` | `is equal to` |
-| `its` | `the` |
-| `not equal to` | `is not equal to` |
-| `equal to` | `is equal to` |
-| `greater than` | `is greater than` |
-| `less than` | `is less than` |
-| `at least` | `is at least` |
-| `at most` | `is at most` |
+| Written | Canonical | Accepted |
+| --- | --- | --- |
+| `is greater than or equal to` | `is at least` | yes |
+| `is more than or equal to` | `is at least` | yes |
+| `is less than or equal to` | `is at most` | yes |
+| `is not greater than` | `is at most` | yes |
+| `is not more than` | `is at most` | yes |
+| `is not less than` | `is at least` | yes |
+| `is no more than` | `is at most` | yes |
+| `is no less than` | `is at least` | yes |
+| `does not exceed` | `is at most` | yes |
+| `is different from` | `is not equal to` | yes |
+| `is more than` | `is greater than` | yes |
+| `is higher than` | `is greater than` | yes |
+| `is larger than` | `is greater than` | yes |
+| `is above` | `is greater than` | yes |
+| `is lower than` | `is less than` | yes |
+| `is smaller than` | `is less than` | yes |
+| `is fewer than` | `is less than` | yes |
+| `is below` | `is less than` | yes |
+| `exceeds` | `is greater than` | yes |
+| `equals` | `is equal to` | yes |
+| `must not be` | `is not` | no |
+| `must be` | `is` | no |
+| `should be` | `is` | no |
+| `is not` | `is not equal to` | no |
+| `is` | `is equal to` | no |
+| `its` | `the` | no |
+| `not equal to` | `is not equal to` | no |
+| `equal to` | `is equal to` | no |
+| `greater than` | `is greater than` | no |
+| `less than` | `is less than` | no |
+| `at least` | `is at least` | no |
+| `at most` | `is at most` | no |
 
 ## Bridges: operations of libraries
 

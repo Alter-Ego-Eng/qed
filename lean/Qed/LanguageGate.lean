@@ -144,6 +144,21 @@ def canonOk (l : Language) (t : Tolerance) : Option Diagnostic :=
       s!"the canonical phrase \"{t.canonical}\" uses words that are not words of the language"
       "rewrite tolerated phrases only to phrases of the language")
 
+/-- An accepted phrase is read as its canonical phrase wherever it stands
+(step 29c): that phrase is no tolerated phrase, so one replacement reaches
+the language and the reading never chains. -/
+def AcceptedOk (l : Language) (t : Tolerance) : Prop :=
+  t.accepted = true → t.canonical ∉ writtens l
+
+instance (l : Language) (t : Tolerance) : Decidable (AcceptedOk l t) := by
+  unfold AcceptedOk; infer_instance
+
+def acceptedOk (l : Language) (t : Tolerance) : Option Diagnostic :=
+  require (AcceptedOk l t)
+    (err (at_ l t.written) LanguageRule.LAccepted
+      s!"the accepted phrase \"{t.written}\" is read as \"{t.canonical}\", which is itself a tolerated phrase"
+      "accept only phrases whose canonical phrase is a phrase of the language")
+
 /-! ## The language gate -/
 
 def Spec (l : Language) : Prop :=
@@ -154,6 +169,7 @@ def Spec (l : Language) : Prop :=
   ∧ Exactly (withRole l .Value) valueWords
   ∧ (∀ t ∈ tolerances l, TolOk l t)
   ∧ (∀ t ∈ tolerances l, CanonOk l t)
+  ∧ (∀ t ∈ tolerances l, AcceptedOk l t)
 
 /-- Every violation. -/
 def gate (l : Language) : List Diagnostic :=
@@ -164,12 +180,13 @@ def gate (l : Language) : List Diagnostic :=
   ++ report [l] valuesOk
   ++ report (tolerances l) (tolOk l)
   ++ report (tolerances l) (canonOk l)
+  ++ report (tolerances l) (acceptedOk l)
 
 theorem language_gate_sound (l : Language) (h : gate l = []) : Spec l := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨hU, hS⟩, hG⟩, hT⟩, hV⟩, hTo⟩, hC⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨hU, hS⟩, hG⟩, hT⟩, hV⟩, hTo⟩, hC⟩, hA⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun s hs => require_sound (report_sound hU s (List.mem_eraseDups.mpr hs))
   · exact fun w hw => require_sound (report_sound hS w hw)
   · exact fun w hw => require_sound (report_sound hG w hw)
@@ -177,6 +194,7 @@ theorem language_gate_sound (l : Language) (h : gate l = []) : Spec l := by
   · exact require_sound (report_sound hV l (List.mem_singleton.mpr rfl))
   · exact fun t ht => require_sound (report_sound hTo t ht)
   · exact fun t ht => require_sound (report_sound hC t ht)
+  · exact fun t ht => require_sound (report_sound hA t ht)
 
 /-- What the generated syntax colouring relies on: a capitalised word at the
 start of a line is an opener, and no opener is a type or value word. -/

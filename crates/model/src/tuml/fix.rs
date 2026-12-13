@@ -319,44 +319,47 @@ fn line_clean(text: &str, other: &str, e: &Error) -> bool {
         .all(|p| p.pos.patch != patch || p.pos.line != line)
 }
 
-/// Phrases people and LLMs write for one of the language's, and the
-/// canonical phrase (`docs/guide/language.md`, "Tolerant reading"). Longer
-/// phrases first. A rewrite is kept only when the line then reads and its
-/// names resolve, so a phrase is never taken for something it is not.
-pub const TOLERATED: &[(&str, &str)] = &[
-    ("is greater than or equal to", "is at least"),
-    ("is more than or equal to", "is at least"),
-    ("is less than or equal to", "is at most"),
-    ("is not greater than", "is at most"),
-    ("is not more than", "is at most"),
-    ("is not less than", "is at least"),
-    ("is no more than", "is at most"),
-    ("is no less than", "is at least"),
-    ("does not exceed", "is at most"),
-    ("is different from", "is not equal to"),
-    ("is more than", "is greater than"),
-    ("is higher than", "is greater than"),
-    ("is larger than", "is greater than"),
-    ("is above", "is greater than"),
-    ("is lower than", "is less than"),
-    ("is smaller than", "is less than"),
-    ("is fewer than", "is less than"),
-    ("is below", "is less than"),
-    ("exceeds", "is greater than"),
-    ("equals", "is equal to"),
-    ("must not be", "is not"),
-    ("must be", "is"),
-    ("should be", "is"),
-    ("is not", "is not equal to"),
-    ("is", "is equal to"),
-    ("its", "the"),
+/// Phrases people and LLMs write for one of the language's, the canonical
+/// phrase, and whether the phrase is accepted (`docs/guide/language.md`,
+/// "Tolerant reading"). Longer phrases first. An accepted phrase is read as
+/// the canonical one wherever it stands (`lexer::tokenize_in`, step 29c): no
+/// text of the grammar contains it. Any other is rewritten by a fix, kept
+/// only when the line then reads and its names resolve, so a phrase is never
+/// taken for something it is not.
+pub const TOLERATED: &[(&str, &str, bool)] = &[
+    ("is greater than or equal to", "is at least", true),
+    ("is more than or equal to", "is at least", true),
+    ("is less than or equal to", "is at most", true),
+    ("is not greater than", "is at most", true),
+    ("is not more than", "is at most", true),
+    ("is not less than", "is at least", true),
+    ("is no more than", "is at most", true),
+    ("is no less than", "is at least", true),
+    ("does not exceed", "is at most", true),
+    ("is different from", "is not equal to", true),
+    ("is more than", "is greater than", true),
+    ("is higher than", "is greater than", true),
+    ("is larger than", "is greater than", true),
+    ("is above", "is greater than", true),
+    ("is lower than", "is less than", true),
+    ("is smaller than", "is less than", true),
+    ("is fewer than", "is less than", true),
+    ("is below", "is less than", true),
+    ("exceeds", "is greater than", true),
+    ("equals", "is equal to", true),
+    ("must not be", "is not", false),
+    ("must be", "is", false),
+    ("should be", "is", false),
+    ("is not", "is not equal to", false),
+    ("is", "is equal to", false),
+    ("its", "the", false),
     // A missing "is" before a comparison: `the level at most 90`.
-    ("not equal to", "is not equal to"),
-    ("equal to", "is equal to"),
-    ("greater than", "is greater than"),
-    ("less than", "is less than"),
-    ("at least", "is at least"),
-    ("at most", "is at most"),
+    ("not equal to", "is not equal to", false),
+    ("equal to", "is equal to", false),
+    ("greater than", "is greater than", false),
+    ("less than", "is less than", false),
+    ("at least", "is at least", false),
+    ("at most", "is at most", false),
 ];
 
 /// The tolerated phrases of `line`, as (start byte, phrase, canonical):
@@ -384,13 +387,13 @@ fn tolerated_in(line: &str) -> Vec<(usize, &'static str, &'static str)> {
     // read whole and the `is` of `is at most` is not read on its own.
     let mut phrases: Vec<(&'static str, Option<&'static str>)> = TOLERATED
         .iter()
-        .map(|(from, to)| (*from, Some(*to)))
+        .map(|(from, to, _)| (*from, Some(*to)))
         .collect();
     phrases.extend(
         TOLERATED
             .iter()
-            .map(|(_, to)| *to)
-            .filter(|to| TOLERATED.iter().all(|(from, _)| from != to))
+            .map(|(_, to, _)| *to)
+            .filter(|to| TOLERATED.iter().all(|(from, _, _)| from != to))
             .map(|to| (to, None)),
     );
     phrases.sort_by_key(|(p, _)| std::cmp::Reverse(p.len()));

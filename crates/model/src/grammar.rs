@@ -1489,10 +1489,13 @@ pub fn language() -> Language {
         description_marker: ">".into(),
         tolerances: crate::tuml::fix::TOLERATED
             .iter()
-            .map(|(written, canonical)| crate::language::Tolerance {
-                written: (*written).to_string(),
-                canonical: (*canonical).to_string(),
-            })
+            .map(
+                |(written, canonical, accepted)| crate::language::Tolerance {
+                    written: (*written).to_string(),
+                    canonical: (*canonical).to_string(),
+                    accepted: *accepted,
+                },
+            )
             .collect(),
         words: words
             .into_iter()

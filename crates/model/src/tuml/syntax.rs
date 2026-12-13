@@ -36,6 +36,10 @@ pub const RESERVED: &[&str] = &[
     "through",
     "starts",
     "has",
+    // Accepted phrases of one word, read as `is equal to` and `is greater
+    // than` wherever they stand (step 29c).
+    "equals",
+    "exceeds",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

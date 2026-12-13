@@ -51,6 +51,11 @@ pub fn tokenize(text: &str) -> Result<Vec<Token>, Error> {
 
 /// Tokenize, marking positions as patch positions when `patch` is true.
 pub fn tokenize_in(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
+    tokenize_written(text, patch).map(accept_variants)
+}
+
+/// The tokens as written: accepted phrases not yet replaced.
+pub fn tokenize_written(text: &str, patch: bool) -> Result<Vec<Token>, Error> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let (mut i, mut line, mut col) = (0usize, 1u32, 1u32);
@@ -349,4 +354,72 @@ fn description(chars: &[char], i: usize) -> (String, usize, u32) {
         .position(|l| !l.is_empty())
         .unwrap_or(lines.len());
     (lines[first..].join("\n"), k - i, breaks)
+}
+
+/// An accepted phrase (`crate::tuml::fix::TOLERATED`, step 29c) found in
+/// a token stream: where it starts, as written, and its canonical phrase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Variant {
+    pub pos: Pos,
+    pub written: &'static str,
+    pub canonical: &'static str,
+}
+
+/// The accepted phrases of a token stream, longest first at each place;
+/// quoted text and descriptions are tokens of their own and never match.
+pub fn variants(tokens: &[Token]) -> Vec<(usize, usize, Variant)> {
+    let mut phrases: Vec<(Vec<&'static str>, &'static str, &'static str)> =
+        crate::tuml::fix::TOLERATED
+            .iter()
+            .filter(|(_, _, accepted)| *accepted)
+            .map(|(w, c, _)| (w.split(' ').collect(), *w, *c))
+            .collect();
+    phrases.sort_by_key(|(words, _, _)| std::cmp::Reverse(words.len()));
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < tokens.len() {
+        let found = phrases.iter().find(|(words, _, _)| {
+            words.len() <= tokens.len() - i
+                && words
+                    .iter()
+                    .zip(&tokens[i..])
+                    .all(|(w, t)| matches!(&t.tok, Tok::Word(x) if x == w))
+        });
+        if let Some((words, written, canonical)) = found {
+            out.push((
+                i,
+                words.len(),
+                Variant {
+                    pos: tokens[i].pos,
+                    written,
+                    canonical,
+                },
+            ));
+            i += words.len();
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The tokens with each accepted phrase replaced by the words of its
+/// canonical phrase, at the position of the phrase.
+fn accept_variants(tokens: Vec<Token>) -> Vec<Token> {
+    let found = variants(&tokens);
+    if found.is_empty() {
+        return tokens;
+    }
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut next = 0;
+    for (start, len, v) in found {
+        out.extend_from_slice(&tokens[next..start]);
+        out.extend(v.canonical.split(' ').map(|w| Token {
+            tok: Tok::Word(w.to_string()),
+            pos: v.pos,
+        }));
+        next = start + len;
+    }
+    out.extend_from_slice(&tokens[next..]);
+    out
 }
