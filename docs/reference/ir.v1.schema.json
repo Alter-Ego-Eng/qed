@@ -1029,6 +1029,44 @@
             "TextTest"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`no two states have the same name`, `no two transitions such that its\nguard is absent have the same source and the same name of the event`:\nfor two elements at different places of a list that both meet the\nfilter, the condition `same` is false. `same` compares the keys of the\ntwo elements, named `var` and `other`; the filter is `true` when the\nsentence has none.",
+          "properties": {
+            "Distinct": {
+              "additionalProperties": false,
+              "properties": {
+                "filter": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "list": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                },
+                "same": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "other",
+                "list",
+                "filter",
+                "same"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Distinct"
+          ],
+          "type": "object"
         }
       ]
     },
