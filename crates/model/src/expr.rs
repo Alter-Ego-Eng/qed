@@ -28,11 +28,68 @@ pub fn children(e: &Expr) -> Vec<&Expr> {
         Expr::Reachable { value, origin, .. } => vec![value, origin],
         Expr::ElementsOf { object, body, .. } => vec![object, body],
         Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
+        Expr::Distinct { filter, same, .. } => vec![filter, same],
         Expr::Choice {
             condition,
             chosen,
             other,
         } => vec![condition, chosen, other],
+    }
+}
+
+/// The direct subexpressions of an expression, to change them.
+pub fn children_mut(e: &mut Expr) -> Vec<&mut Expr> {
+    match e {
+        Expr::BoolLit { .. }
+        | Expr::IntLit { .. }
+        | Expr::DecimalLit { .. }
+        | Expr::StringLit { .. }
+        | Expr::EnumLit { .. }
+        | Expr::AttrRef { .. }
+        | Expr::ParamRef { .. }
+        | Expr::Before { .. }
+        | Expr::DerivedRef { .. }
+        | Expr::Count { .. }
+        | Expr::Sum { .. }
+        | Expr::Extreme { .. } => Vec::new(),
+        Expr::Unary { operand, .. } => vec![operand],
+        Expr::Member { object, .. } => vec![object],
+        Expr::Length { text } => vec![text],
+        Expr::Binary { lhs, rhs, .. } => vec![lhs, rhs],
+        Expr::Contains { text, part } => vec![text, part],
+        Expr::Presence { value, .. } => vec![value],
+        Expr::TextTest { text, .. } => vec![text],
+        Expr::Reachable { value, origin, .. } => vec![value, origin],
+        Expr::ElementsOf { object, body, .. } => vec![object, body],
+        Expr::Exists { body, .. } | Expr::ForAll { body, .. } => vec![body],
+        Expr::Distinct { filter, same, .. } => vec![filter, same],
+        Expr::Choice {
+            condition,
+            chosen,
+            other,
+        } => vec![condition, chosen, other],
+    }
+}
+
+/// The expression with the parameter `from` read as `to`. Binders that
+/// rebind `from` are left alone.
+pub fn rename_param(e: &Expr, from: &str, to: &str) -> Expr {
+    let mut out = e.clone();
+    rename_in(&mut out, from, to);
+    out
+}
+
+fn rename_in(e: &mut Expr, from: &str, to: &str) {
+    match e {
+        Expr::ParamRef { name } if name == from => *name = to.to_string(),
+        Expr::Exists { var, .. } | Expr::ForAll { var, .. } if var == from => {}
+        Expr::ElementsOf { var, object, .. } if var == from => rename_in(object, from, to),
+        Expr::Distinct { var, other, .. } if var == from || other == from => {}
+        _ => {
+            for c in children_mut(e) {
+                rename_in(c, from, to);
+            }
+        }
     }
 }
 
@@ -58,7 +115,8 @@ fn collect_lists<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
     | Expr::Sum { list }
     | Expr::Extreme { list, .. }
     | Expr::Exists { list, .. }
-    | Expr::ForAll { list, .. } = e
+    | Expr::ForAll { list, .. }
+    | Expr::Distinct { list, .. } = e
     {
         out.push(list);
     }
@@ -87,7 +145,10 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::Presence { .. }
         | Expr::Reachable { .. }
         | Expr::TextTest { .. } => prim(P::Bool),
-        Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. } => prim(P::Bool),
+        Expr::Exists { .. }
+        | Expr::ForAll { .. }
+        | Expr::ElementsOf { .. }
+        | Expr::Distinct { .. } => prim(P::Bool),
         Expr::IntLit { .. } | Expr::Count { .. } | Expr::Length { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),
         Expr::StringLit { .. } => prim(P::String),

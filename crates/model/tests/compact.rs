@@ -168,3 +168,67 @@ fn positive_and_empty_mean_their_comparisons() {
         doses("the length of the note is equal to 0")
     );
 }
+
+const MACHINES: &str = "Model Machines, version 1.
+
+An Event has:
+  - name: identifier
+
+A State has:
+  - name: identifier
+
+A Transition has:
+  - source: identifier
+  - event: Event
+  - guard: optional text of at most 40 characters
+
+A Machine has:
+  - states: list of State
+  - transitions: list of Transition
+  - readings: list of at most 4 integer from 0 to 9
+";
+
+fn machines(rule: &str) -> Result<qed_model::ir::Model, String> {
+    tuml::parse(&format!(
+        "{MACHINES}\nRule \"r\" for a Machine:\n  {rule}.\n"
+    ))
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn no_two_elements_have_the_same_keys() {
+    use qed_model::ir::Expr;
+    for rule in [
+        "no two states have the same name",
+        "no two transitions such that the guard of the transition is absent have the same source and the same name of the event",
+        "no two transitions such that its guard is absent have the same source and the same name of the event",
+    ] {
+        let m = machines(rule).unwrap_or_else(|e| panic!("{rule}: {e}"));
+        let inv = &m.classes[3].invariants[0].expr;
+        let Expr::Distinct { var, other, .. } = inv else {
+            panic!("{rule}: {inv:?}")
+        };
+        assert_eq!(
+            other,
+            &format!("other{}{}", var[..1].to_uppercase(), &var[1..])
+        );
+        // The canonical print reads back as the same model.
+        let printed = tuml::print(&m).unwrap();
+        assert_eq!(tuml::parse(&printed).unwrap(), m, "{printed}");
+    }
+    assert_eq!(
+        machines("no two transitions such that its guard is absent have the same source")
+            .unwrap(),
+        machines("no two transitions such that the guard of the transition is absent have the same source")
+            .unwrap()
+    );
+}
+
+#[test]
+fn no_two_needs_a_list_of_objects() {
+    let e = machines("no two readings have the same value").unwrap_err();
+    assert!(
+        e.contains("compares objects, but the readings are values"),
+        "{e}"
+    );
+}

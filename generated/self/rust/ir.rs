@@ -693,6 +693,19 @@ pub enum Expr {
         text: Box<Expr>,
         shape: TextShape,
     },
+    /// `no two states have the same name`, `no two transitions such that its
+    /// guard is absent have the same source and the same name of the event`:
+    /// for two elements at different places of a list that both meet the
+    /// filter, the condition `same` is false. `same` compares the keys of the
+    /// two elements, named `var` and `other`; the filter is `true` when the
+    /// sentence has none.
+    Distinct {
+        var: String,
+        other: String,
+        list: Id,
+        filter: Box<Expr>,
+        same: Box<Expr>,
+    },
 }
 
 /// A gate finding, phrased with model words.

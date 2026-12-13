@@ -230,6 +230,11 @@ Rule "the name of a state machine is an identifier" for a StateMachine:
 > Like `Order`: no markup or other stray character reaches generated code
 > (catalogue entry S.Identifier).
 
+Rule "transitions are deterministic" for a StateMachine:
+  no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
+> Two transitions from one state on one event without a condition would
+> leave the next state to chance.
+
 A State has:
   - id: identifier
   - name: text
@@ -546,3 +551,20 @@ A TextTest is a kind of Expr and has:
 > digits`: a condition on the characters of a text.
   - text: Expr
   - shape: TextShape
+
+A Distinct is a kind of Expr and has:
+> `no two states have the same name`, `no two transitions such that its
+> guard is absent have the same source and the same name of the event`:
+> for two elements at different places of a list that both meet the
+> filter, the condition `same` is false. `same` compares the keys of the
+> two elements, named `var` and `other`; the filter is `true` when the
+> sentence has none.
+  - var: text
+    > The first element's name in the filter and in `same`.
+  - other: text
+    > The second element's name in `same`.
+  - list: reference to Attribute
+  - filter: Expr
+  - same: Expr
+    > The keys are equal: `the name of var is equal to the name of other`,
+    > joined with `and` for several keys.

@@ -153,6 +153,11 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | reachable {Γ : Ctx} {v o : Expr} {l s t c : Id} {x : Attribute} {ty : TypeRef} :
       HasType Γ v ty → HasType Γ o ty → Γ.listAttr l = some x → readType x = .ClassTypeRef c →
       Γ.member c s = some ty → Γ.member c t = some ty → HasType Γ (.Reachable v o l s t) boolT
+  /-- `no two LIST such that FILTER have the same KEY`: the filter is a
+  condition on one element, `same` on two (step 31a). -/
+  | distinct {Γ : Ctx} {v o : String} {a : Id} {f s : Expr} {x : Attribute} :
+      Γ.listAttr a = some x → HasType (Γ.bind v x) f boolT →
+      HasType ((Γ.bind v x).bind o x) s boolT → HasType Γ (.Distinct v o a f s) boolT
   /-- `TEXT starts with a capital letter`, `TEXT has only letters and digits`. -/
   | textTest {Γ : Ctx} {t : Expr} {sh : TextShape} :
       HasType Γ t textT → HasType Γ (.TextTest t sh) boolT
@@ -250,6 +255,12 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .ForAll v a b =>
     match Γ.listAttr a with
     | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
+    | none => none
+  | Γ, .Distinct v o a f s =>
+    match Γ.listAttr a with
+    | some x =>
+      if infer (Γ.bind v x) f = some boolT ∧ infer ((Γ.bind v x).bind o x) s = some boolT
+      then some boolT else none
     | none => none
   | Γ, .Choice c a b =>
     match infer Γ a with
@@ -403,6 +414,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     next x hx =>
       split at h
       next hb => cases h; exact .forAll hx (ih _ _ hb)
+      next => cases h
+    next => cases h
+  | Distinct v o a f s ihf ihs =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hk => cases h; exact .distinct hx (ihf _ _ hk.1) (ihs _ _ hk.2)
       next => cases h
     next => cases h
   | Choice c a b ihc iha ihb =>

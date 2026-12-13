@@ -960,9 +960,26 @@ fn common_rules() -> Vec<(&'static str, G)> {
                     lit(","),
                     r("condition"),
                 ]),
+                // `no two states have the same name` (31a).
+                seq(vec![
+                    phrase("no two"),
+                    r("name"),
+                    opt(seq(vec![phrase("such that"), r("condition")])),
+                    lit("have"),
+                    r("same_key"),
+                    star(seq(vec![lit("and"), r("same_key")])),
+                ]),
                 seq(vec![lit("not"), lit("("), r("condition"), lit(")")]),
                 seq(vec![lit("("), r("condition"), lit(")")]),
                 r("comparison"),
+            ]),
+        ),
+        (
+            "same_key",
+            seq(vec![
+                phrase("the same"),
+                r("name"),
+                star(seq(vec![phrase("of the"), r("name")])),
             ]),
         ),
         (

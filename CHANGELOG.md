@@ -15,6 +15,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   of A, B`, and their negations, read as the comparisons they stand for and
   kept as written; `qed fmt` keeps a declaration written with them,
   normalising its spacing. Exported grammars and the EBNF have them.
+- Step 31a: `no two LIST [such that …] have the same KEY [and the same …]`
+  (a new IR kind, `Distinct`, typed by the Lean gate, rendered as
+  `List.Pairwise` in generated Lean and `isUnique`-style `forAll` in OCL).
+  `SM.Deterministic` is now generated from the rule "transitions are
+  deterministic" of `model/self/qed.tuml`, with the same diagnostics. `have`
+  is reserved. Roadmap: step 31 (more natural language under one reading,
+  with lists and ranges of values, 31c, and the proposals of a survey of
+  ACE, Inform 7, PENG, Gherkin and AppleScript, 31d,
+  `docs/research/controlled-languages.md`).
 - Step 29e (third part): `is positive`, `is empty` (a list without
   elements, a text without characters) and their negations.
 - Step 29e (second part): quantifiers may leave out their list (`for each

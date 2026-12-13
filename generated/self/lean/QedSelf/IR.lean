@@ -507,6 +507,13 @@ inductive Expr where
   /-- `the name starts with a capital letter`, `the name has only letters and
     digits`: a condition on the characters of a text. -/
   | TextTest (text : Expr) (shape : TextShape)
+  /-- `no two states have the same name`, `no two transitions such that its
+    guard is absent have the same source and the same name of the event`:
+    for two elements at different places of a list that both meet the
+    filter, the condition `same` is false. `same` compares the keys of the
+    two elements, named `var` and `other`; the filter is `true` when the
+    sentence has none. -/
+  | Distinct (var : String) (other : String) (list : Id) (filter : Expr) (same : Expr)
   deriving Repr, BEq, DecidableEq, Inhabited
 
 partial def Expr.toJsonImpl : Expr → Json
@@ -534,6 +541,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .ElementsOf all var object list body => .obj #[("ElementsOf", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
   | .Reachable value origin edges source target => .obj #[("Reachable", .obj #[("value", Expr.toJsonImpl value), ("origin", Expr.toJsonImpl origin), ("edges", toJson edges), ("source", toJson source), ("target", toJson target)])]
   | .TextTest text shape => .obj #[("TextTest", .obj #[("text", Expr.toJsonImpl text), ("shape", toJson shape)])]
+  | .Distinct var other list filter same => .obj #[("Distinct", .obj #[("var", toJson var), ("other", toJson other), ("list", toJson list), ("filter", Expr.toJsonImpl filter), ("same", Expr.toJsonImpl same)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -564,6 +572,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "ElementsOf" => return .ElementsOf (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
   | "Reachable" => return .Reachable (← body.getWith Expr.fromJsonImpl "value") (← body.getWith Expr.fromJsonImpl "origin") (← body.getWith fromJson? "edges") (← body.getWith fromJson? "source") (← body.getWith fromJson? "target")
   | "TextTest" => return .TextTest (← body.getWith Expr.fromJsonImpl "text") (← body.getWith fromJson? "shape")
+  | "Distinct" => return .Distinct (← body.getWith fromJson? "var") (← body.getWith fromJson? "other") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "filter") (← body.getWith Expr.fromJsonImpl "same")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -1394,6 +1403,16 @@ def StateMachine.theNameOfAStateMachineIsAnIdentifier (x : StateMachine) : Prop 
 
 instance (x : StateMachine) : Decidable (StateMachine.theNameOfAStateMachineIsAnIdentifier x) := by
   unfold StateMachine.theNameOfAStateMachineIsAnIdentifier; infer_instance
+
+/-- Rule "transitions are deterministic": no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
+
+  Two transitions from one state on one event without a condition would
+  leave the next state to chance. -/
+def StateMachine.transitionsAreDeterministic (x : StateMachine) : Prop :=
+  (x.transitions.toList.Pairwise (fun transition otherTransition => (transition.guard.isNone = true) → (otherTransition.guard.isNone = true) → ¬ ((transition.source = otherTransition.source) ∧ (transition.event.name = otherTransition.event.name))))
+
+instance (x : StateMachine) : Decidable (StateMachine.transitionsAreDeterministic x) := by
+  unfold StateMachine.transitionsAreDeterministic; infer_instance
 
 /-- Rule "the name of a state is an identifier": the name starts with a capital letter and the name has only letters and digits.
 

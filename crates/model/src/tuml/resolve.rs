@@ -1859,6 +1859,109 @@ impl Resolver {
         }
     }
 
+    /// `no two states such that … have the same name`: the elements are
+    /// named after their class (`the state`, and `the other state` for the
+    /// second one), the keys compared with `is equal to` (31a).
+    fn distinct(
+        &self,
+        scope: &Scope<'_>,
+        list: &Name,
+        filter: Option<&syntax::Expr>,
+        keys: &[Vec<Name>],
+    ) -> Result<Expr, Error> {
+        let attr = self.list_attr(scope, list)?;
+        let TypeRef::ClassTypeRef { target } = &attr.r#type else {
+            return Err(Error::at(
+                list.pos,
+                format!(
+                    "\"no two {} have the same …\" compares objects, but the {} are values: write \"for each …\" instead",
+                    list.words.join(" "),
+                    list.words.join(" ")
+                ),
+            ));
+        };
+        let mut element = Vec::new();
+        for ch in target.chars() {
+            if ch.is_ascii_uppercase() || element.is_empty() {
+                element.push(String::new());
+            }
+            element.last_mut().unwrap().push(ch.to_ascii_lowercase());
+        }
+        let var = Name {
+            words: element.clone(),
+            pos: list.pos,
+        };
+        let other_words: Vec<String> = std::iter::once("other".to_string())
+            .chain(element)
+            .collect();
+        let v = self.name(&var)?;
+        let o = camel(&other_words);
+        for n in [&v, &o] {
+            if scope.params.iter().any(|p| p.name == *n)
+                || self.find_attr(scope.model, scope.class, n).is_some()
+            {
+                return Err(Error::at(
+                    list.pos,
+                    format!(
+                        "\"{n}\" already names an attribute or parameter here, so the elements of the {} cannot be named",
+                        list.words.join(" ")
+                    ),
+                ));
+            }
+        }
+        let param = |name: &str| Parameter {
+            name: name.to_string(),
+            r#type: crate::expr::read_type(attr),
+            range: attr.range.clone(),
+            length: attr.length,
+            capacity: None,
+        };
+        let mut params = scope.params.to_vec();
+        params.push(param(&v));
+        params.push(param(&o));
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: Some(var.clone()),
+        };
+        let filter = match filter {
+            Some(f) => self.expr(&inner, f)?,
+            None => Expr::BoolLit { value: true },
+        };
+        let mut same: Option<Expr> = None;
+        for path in keys {
+            let (last, outer) = path.split_last().expect("a key has a name");
+            let mut e = syntax::Expr::Its(last.clone());
+            for n in outer.iter().rev() {
+                e = syntax::Expr::Member(n.clone(), Box::new(e));
+            }
+            let mine = self.expr(&inner, &e)?;
+            let theirs = crate::expr::rename_param(&mine, &v, &o);
+            let eq = Expr::Binary {
+                op: BinaryOp::Eq,
+                lhs: Box::new(mine),
+                rhs: Box::new(theirs),
+            };
+            same = Some(match same {
+                None => eq,
+                Some(s) => Expr::Binary {
+                    op: BinaryOp::And,
+                    lhs: Box::new(s),
+                    rhs: Box::new(eq),
+                },
+            });
+        }
+        Ok(Expr::Distinct {
+            var: v,
+            other: o,
+            list: attr.id.clone(),
+            filter: Box::new(filter),
+            same: Box::new(same.expect("at least one key")),
+        })
+    }
+
     fn quantified(
         &self,
         scope: &Scope<'_>,
@@ -2207,6 +2310,9 @@ impl Resolver {
                     list,
                     body: Box::new(body),
                 }
+            }
+            S::Distinct(list, filter, keys) => {
+                self.distinct(scope, list, filter.as_deref(), keys)?
             }
             S::Empty(value, empty) => {
                 // A list attribute: its number of elements; otherwise a text:

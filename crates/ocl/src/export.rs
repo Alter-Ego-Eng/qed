@@ -483,6 +483,33 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
             last_segment(list),
             expr(body, pre)?
         ),
+        Expr::Distinct {
+            var,
+            other,
+            list,
+            filter,
+            same,
+        } => {
+            let l = format!("self.{}{at}", last_segment(list));
+            let f = |v: &str| -> Result<String, String> {
+                Ok(
+                    if matches!(filter.as_ref(), Expr::BoolLit { value: true }) {
+                        "true".to_string()
+                    } else {
+                        expr(&qed_model::expr::rename_param(filter, var, v), pre)?
+                    },
+                )
+            };
+            // Two different elements that both meet the filter are not the
+            // same: OCL compares the elements, not their places, so a list
+            // with the same object twice fails as in qed.
+            format!(
+                "{l}->forAll({var}, {other} | ({var} <> {other} and {} and {}) implies not ({}))",
+                f(var)?,
+                f(other)?,
+                expr(same, pre)?
+            )
+        }
         Expr::ElementsOf {
             all,
             var,

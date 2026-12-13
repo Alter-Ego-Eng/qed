@@ -693,6 +693,33 @@ impl<'m> Meta<'m> {
                     go(body)?
                 )
             }
+            Expr::Distinct {
+                var,
+                other,
+                list,
+                filter,
+                same,
+            } => {
+                // Two elements at different places that both meet the
+                // filter are not the same: `List.Pairwise`, decided in core.
+                let a = self.list_attr(c, list, rule)?;
+                let same = go(same)?;
+                let pair = if matches!(filter.as_ref(), Expr::BoolLit { value: true }) {
+                    format!("¬ {same}")
+                } else {
+                    format!(
+                        "{} → {} → ¬ {same}",
+                        go(filter)?,
+                        go(&qed_model::expr::rename_param(filter, var, other))?
+                    )
+                };
+                format!(
+                    "(x.{}.toList.Pairwise (fun {} {} => {pair}))",
+                    lean_ident(&a.name),
+                    lean_ident(var),
+                    lean_ident(other)
+                )
+            }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 let q = if matches!(e, Expr::ForAll { .. }) {

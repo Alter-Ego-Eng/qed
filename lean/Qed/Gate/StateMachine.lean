@@ -35,20 +35,17 @@ abbrev EndpointsOk := StateMachine.transitionEndsAreStates
 `model/self/qed.tuml`. -/
 abbrev NoExitFromFinal := StateMachine.noExitFromAFinalState
 
-/-- An unguarded transition has no rival with the same source and event. -/
-def Deterministic (sm : StateMachine) (t : Transition) : Prop :=
-  t.guard = none → ∀ u ∈ sm.transitions.toList,
-    u.id ≠ t.id → u.source = t.source → u.event.name = t.event.name → u.guard ≠ none
-
-instance (sm : StateMachine) (t : Transition) : Decidable (Deterministic sm t) := by
-  unfold Deterministic; infer_instance
+/-- No two transitions without a condition have the same source and event.
+Generated from the rule "transitions are deterministic" of
+`model/self/qed.tuml` (`no two transitions such that … have the same …`). -/
+abbrev Deterministic := StateMachine.transitionsAreDeterministic
 
 def Spec (m : Model) : Prop :=
   (∀ sm ∈ machines m, InitialOk sm)
   ∧ (∀ p ∈ smTransitions m, EndpointsOk p.1 p.2)
   ∧ (∀ p ∈ smStates m, Reachable p.1 p.2.id)
   ∧ (∀ p ∈ smTransitions m, NoExitFromFinal p.1 p.2)
-  ∧ (∀ p ∈ smTransitions m, Deterministic p.1 p.2)
+  ∧ (∀ sm ∈ machines m, Deterministic sm)
 
 /-! ## Reachability -/
 
@@ -82,18 +79,39 @@ def noExitFromFinal (p : StateMachine × Transition) : Option Diagnostic :=
     (err p.2.id ModelRule.SMFinalNoExit s!"{sentence p.2} leaves the final state {lastSegment p.2.source}"
       "remove the transition, or make its source state not final")
 
-def deterministic (p : StateMachine × Transition) : Option Diagnostic :=
-  require (Deterministic p.1 p.2)
-    (err p.2.id ModelRule.SMDeterministic
-      s!"{sentence p.2} has no \"if\" condition, but another transition from {lastSegment p.2.source} on {p.2.event.name} competes with it"
-      "add an \"if\" condition to one of them, or merge them")
+/-- The transitions without a condition that another one without a condition
+competes with (same source, same event), in order: what the diagnostics name.
+Only their text depends on it; `deterministic_sound` needs none of it. -/
+def rivals (sm : StateMachine) : List Transition :=
+  let ts := sm.transitions.toList.zipIdx
+  let alone (t : Transition) := t.guard.isNone
+  (ts.filter fun (t, i) => alone t && ts.any fun (u, j) =>
+    i != j && alone u && u.source == t.source && u.event.name == t.event.name).map (·.1)
+
+/-- One error per competing transition; at the machine if none is found. -/
+def deterministic (sm : StateMachine) : List Diagnostic :=
+  if Deterministic sm then []
+  else
+    let hint := "add an \"if\" condition to one of them, or merge them"
+    match rivals sm with
+    | [] => [err sm.id ModelRule.SMDeterministic
+        s!"two transitions of {sm.name} without an \"if\" condition leave one state on one event" hint]
+    | u :: us => (u :: us).map fun u => err u.id ModelRule.SMDeterministic
+        s!"{sentence u} has no \"if\" condition, but another transition from {lastSegment u.source} on {u.event.name} competes with it" hint
+
+theorem deterministic_sound {sm : StateMachine} (h : deterministic sm = []) : Deterministic sm := by
+  unfold deterministic at h
+  split at h
+  next hd => exact hd
+  next =>
+    split at h <;> simp at h
 
 def check (m : Model) : List Diagnostic :=
   report (machines m) initialExists
   ++ report (smTransitions m) endpoints
   ++ report (smStates m) reachable
   ++ report (smTransitions m) noExitFromFinal
-  ++ report (smTransitions m) deterministic
+  ++ (machines m).flatMap deterministic
 
 /-! ## Soundness -/
 
@@ -137,6 +155,6 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
       (initial_mem (require_sound (report_sound h1 p.1 (smStates_machine hp))))
       (report_sound h3 p hp),
     fun p hp => require_sound (report_sound h4 p hp),
-    fun p hp => require_sound (report_sound h5 p hp)⟩
+    fun sm hs => deterministic_sound (List.flatMap_eq_nil_iff.mp h5 sm hs)⟩
 
 end Qed.StateMachines

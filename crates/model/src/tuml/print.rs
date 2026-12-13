@@ -829,6 +829,72 @@ fn clause(element: &str, e: &Expr) -> Result<String> {
                 )
             })
         }
+        Expr::Distinct {
+            var,
+            list,
+            filter,
+            same,
+            ..
+        } => {
+            // `same` is `K1 of var = K1 of other and …`: each key is the
+            // chain of attributes read from the first element.
+            fn keys<'e>(e: &'e Expr, out: &mut Vec<&'e Expr>) -> bool {
+                match e {
+                    Expr::Binary {
+                        op: BinaryOp::And,
+                        lhs,
+                        rhs,
+                    } => keys(lhs, out) && keys(rhs, out),
+                    Expr::Binary {
+                        op: BinaryOp::Eq,
+                        lhs,
+                        ..
+                    } => {
+                        out.push(lhs);
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            fn path(e: &Expr, var: &str) -> Option<Vec<String>> {
+                match e {
+                    Expr::Member { object, attr } => {
+                        let mut p = vec![words(last_segment(attr))];
+                        if !matches!(object.as_ref(), Expr::ParamRef { name } if name == var) {
+                            p.extend(path(object, var)?);
+                        }
+                        Some(p)
+                    }
+                    _ => None,
+                }
+            }
+            let mut found = Vec::new();
+            let mut parts = Vec::new();
+            if keys(same, &mut found) {
+                for k in found {
+                    match path(k, var) {
+                        Some(p) => parts.push(format!("the same {}", p.join(" of the "))),
+                        None => {
+                            return err(
+                                element,
+                                "a key of \"no two\" must be read from the element",
+                            );
+                        }
+                    }
+                }
+            } else {
+                return err(element, "\"no two\" compares keys with \"is equal to\"");
+            }
+            let filter = match filter.as_ref() {
+                Expr::BoolLit { value: true } => String::new(),
+                f => format!(" such that {}", condition(element, f)?),
+            };
+            Ok(format!(
+                "no two {}{filter} have {}",
+                words(last_segment(list)),
+                parts.join(" and ")
+            ))
+        }
         Expr::ForAll { var, list, body } => Ok(format!(
             "for each {} of the {}, {}",
             words(var),

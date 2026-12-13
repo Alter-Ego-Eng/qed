@@ -166,6 +166,10 @@ end           = "-" name ":" multiplicity UPPER [ description ] ;
 condition     = clause ( { "and" clause } | { "or" clause } ) ;
 clause        = "there" "is" ( "a" | "an" | "no" ) name [ "of" "the" name ] "such" "that" condition
               | "for" "each" name [ "of" "the" name ] "," condition
+              | "no" "two" name [ "such" "that" condition ] "have" same_key { "and" same_key }
+              (* no two elements of the list NAME (a list of objects) have equal
+                 keys; the elements are named after their class ("the
+                 transition") in the condition, step 31a *)
               (* without "of the LIST": the one list whose elements are of the
                  class the name names ("for each state, ..."), step 29e *)
                 (* quantifiers over a list: the first name is its element, read
@@ -176,6 +180,7 @@ clause        = "there" "is" ( "a" | "an" | "no" ) name [ "of" "the" name ] "suc
                                                    "is", "plus", "minus" or "times": then the
                                                    "(" starts the value of a comparison *)
               | comparison ;
+same_key      = "the" "same" name { "of" "the" name } ;
 comparison    = value "is" relation value
               | value "is" ( "present" | "absent" ) (* an optional value is given or not *)
               | value "is" "reachable" "from" value "through" "the" name

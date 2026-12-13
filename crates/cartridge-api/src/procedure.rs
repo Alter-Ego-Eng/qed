@@ -150,6 +150,10 @@ pub fn lower(e: &Expr) -> Value {
         Expr::ElementsOf { list, .. } => {
             unreachable!("the list {list} of another object is refused before lowering")
         }
+        // Pairs are over lists of objects, which these targets refuse.
+        Expr::Distinct { list, .. } => {
+            unreachable!("the pairs of the list {list} are refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -412,6 +416,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
                         | Expr::ElementsOf { .. }
                         | Expr::Reachable { .. }
                         | Expr::TextTest { .. }
+                        | Expr::Distinct { .. }
                 )
             })
         {

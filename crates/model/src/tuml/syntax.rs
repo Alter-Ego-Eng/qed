@@ -36,6 +36,7 @@ pub const RESERVED: &[&str] = &[
     "through",
     "starts",
     "has",
+    "have",
     // Accepted phrases of one word, read as `is equal to` and `is greater
     // than` wherever they stand (step 29c).
     "equals",
@@ -424,6 +425,9 @@ pub enum Expr {
     /// `VALUE is reachable from ORIGIN through the EDGES from the SOURCE to
     /// the TARGET`.
     Reachable(Box<Expr>, Box<Expr>, Name, Name, Name),
+    /// `no two LIST [such that FILTER] have the same KEY [and the same …]`;
+    /// each key is a path of names, the attribute first (31a).
+    Distinct(Name, Option<Box<Expr>>, Vec<Vec<Name>>),
     /// `the doses is empty` (true) or `… is not empty` (false): a list
     /// without elements or a text without characters (step 29e).
     Empty(Box<Expr>, bool),
@@ -2125,7 +2129,44 @@ impl<'t> Parser<'t> {
         Ok((list, object))
     }
 
+    /// `no two states [such that …] have the same name [and the same name
+    /// of the event]`: no two elements of a list share their keys (31a).
+    fn distinct(&mut self) -> Result<Expr, Error> {
+        self.word("no")?;
+        self.word("two")?;
+        let list = self.element_name()?;
+        let filter = if self.eat_word("such") {
+            self.word("that")?;
+            Some(Box::new(self.condition()?))
+        } else {
+            None
+        };
+        self.word("have")?;
+        let mut keys = Vec::new();
+        loop {
+            self.word("the")?;
+            self.word("same")?;
+            // `name of the event`: the name, then the objects it is read
+            // through, innermost last.
+            let mut path = vec![self.element_name()?];
+            while self.is_word("of") && self.is_word_at(1, "the") {
+                self.bump();
+                self.bump();
+                path.push(self.element_name()?);
+            }
+            keys.push(path);
+            if !(self.is_word("and") && self.is_word_at(1, "the") && self.is_word_at(2, "same")) {
+                break;
+            }
+            self.bump();
+        }
+        Ok(Expr::Distinct(list, filter, keys))
+    }
+
     fn clause(&mut self) -> Result<Expr, Error> {
+        if self.is_word("no") && self.is_word_at(1, "two") {
+            return self.distinct();
+        }
         if self.is_word("there") && self.is_word_at(1, "is") {
             self.bump();
             self.bump();

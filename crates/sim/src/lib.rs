@@ -1026,6 +1026,7 @@ impl<'a> Sim<'a> {
             | Expr::ElementsOf { .. }
             | Expr::Reachable { .. }
             | Expr::TextTest { .. }
+            | Expr::Distinct { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

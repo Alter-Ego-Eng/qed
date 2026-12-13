@@ -317,6 +317,46 @@ road such that its start is equal to …` it is the road's start. The model
 keeps these forms as written; `qed fmt --canonical` writes them out (`the
 name of the place`).
 
+### No two alike
+
+`no two LIST have the same KEY` says that no two elements of a list of
+objects share a value: names that must be unique, or two transitions that
+would compete. Several keys are joined with `and the same`, and a key may be
+read through another object (`the same name of the event`). A condition
+after `such that` keeps only some elements; in it, the element is named
+after its class (`the transition`) or `its`.
+
+```tuml
+Model Machines, version 1.
+
+An Event has:
+  - name: identifier
+
+A State has:
+  - name: identifier
+
+A Transition has:
+  - source: identifier
+  - event: Event
+  - guard: optional text of at most 40 characters
+
+A Machine has:
+  - states: list of State
+  - transitions: list of Transition
+
+Rule "state names are unique" for a Machine:
+  no two states have the same name.
+
+Rule "transitions are deterministic" for a Machine:
+  no two transitions such that its guard is absent have the same source and the same name of the event.
+```
+
+Two elements are two places of the list: the same object listed twice is
+two alike. The list must hold objects (`no two readings …` on a list of
+integers is refused); identifiers stay the readable names the model gives,
+never generated numbers. qed's own rule that transitions are deterministic
+(`SM.Deterministic`) is written this way in `model/self/qed.tuml`.
+
 ### Optional values
 
 An optional value (`nickname: optional text`) may be missing. `is present`

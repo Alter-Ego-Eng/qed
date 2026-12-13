@@ -258,6 +258,10 @@ classDiagram
   class TextTest {
     shape: TextShape
   }
+  class Distinct {
+    var: text
+    other: text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -375,6 +379,10 @@ classDiagram
   Reachable --> "1" Attribute : target
   Expr <|-- TextTest
   TextTest *-- "1" Expr : text
+  Expr <|-- Distinct
+  Distinct --> "1" Attribute : list
+  Distinct *-- "1" Expr : filter
+  Distinct *-- "1" Expr : same
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
@@ -401,6 +409,7 @@ classDiagram
   click ElementsOf href "#elementsof" "#96;for each end of the ends of the association, …#96; (all true) and #96;there is"
   click Reachable href "#reachable" "#96;the id of the state is reachable from the initial through the transitions"
   click TextTest href "#texttest" "#96;the name starts with a capital letter#96;, #96;the name has only letters and"
+  click Distinct href "#distinct" "#96;no two states have the same name#96;, #96;no two transitions such that its"
 ```
 
 ## PrimType
@@ -833,6 +842,11 @@ Rules:
 
   Like `Order`: no markup or other stray character reaches generated code
   (catalogue entry S.Identifier).
+
+- **transitions are deterministic**: no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
+
+  Two transitions from one state on one event without a condition would
+  leave the next state to chance.
 
 ## State
 
@@ -1449,4 +1463,34 @@ Attributes:
 
 - **text**: Expr
 - **shape**: TextShape
+
+## Distinct
+
+*Class, a kind of [Expr](#expr).*
+
+`no two states have the same name`, `no two transitions such that its
+guard is absent have the same source and the same name of the event`:
+for two elements at different places of a list that both meet the
+filter, the condition `same` is false. `same` compares the keys of the
+two elements, named `var` and `other`; the filter is `true` when the
+sentence has none.
+
+Attributes:
+
+- **var**: text
+
+  The first element's name in the filter and in `same`.
+
+- **other**: text
+
+  The second element's name in `same`.
+
+- **list**: reference to Attribute
+
+- **filter**: Expr
+
+- **same**: Expr
+
+  The keys are equal: `the name of var is equal to the name of other`,
+  joined with `and` for several keys.
 
