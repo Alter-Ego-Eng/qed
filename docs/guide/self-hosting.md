@@ -84,10 +84,10 @@ transition as an argument, so that the gate reports each failing transition.
 The gate's checker uses the proposition as its specification: `require`
 makes the decidable check and proves it sound, and the checker keeps the
 message and hint of its catalogue entry, which name the element and say how
-to repair it. Fourteen checks of the gates are written this way so far:
+to repair it. Fifteen checks of the gates are written this way so far:
 `S.Identifier` (eleven rules, one per kind of named element),
 `SM.Initial`, `SM.Endpoints`, `SM.Reachable`, `SM.FinalNoExit`, `S.AssociationEnds`,
-`S.Multiplicity`, `S.Superclass`, `S.AssociationEnd` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
+`S.Multiplicity`, `S.Superclass`, `S.Inheritance`, `S.AssociationEnd` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
 `P.PrimaryKey`, `P.Replicas`, `P.Column` (rules of `psm.tuml`, the platform
 gate). An optional value is an `Option` in Lean: `is absent` is `isNone`, and
 a comparison that reads it is `Option.any`, true only when it is present.
@@ -111,6 +111,43 @@ AssociationEnd`), which is true of every model qed reads and leaves the check
 undecided for that list, instead of a special mode for metamodels. A reference
 (`reference to State`) reads as the identifier of the state, as in the
 generated IR.
+
+### The same rules as Rust checks
+
+The self cartridge also turns each rule into a Rust method of the generated
+type, returning whether the rule holds (`generated/self/rust/machines.rs`:
+`StateMachine::every_state_is_reachable(&self, state: &State) -> bool`), with
+the same arguments as the Lean proposition. The terms they call
+(`qed_model::rule_terms`: `reaches`, `capital_first`, `pairwise`, …) are the
+Rust twins of `QedRules`. A test runs both on every IR fixture
+(`crates/model/tests/self_rules.rs`): the generated Rust rules fail exactly
+where the gate reports their catalogue entries, and every rule is seen
+failing on some broken fixture.
+
+Where qed already had a hand-written Rust check, it stays as the oracle the
+rule is compared with. Inheritance is the first such rule: the parser refused
+a class that is a kind of itself, but the gate did not, so an IR file with a
+circle of superclasses passed it. The rule
+
+```tuml
+Model Qed, version 1.
+
+A Class has:
+  - id: identifier
+  - superclass: optional reference to Class
+
+A Model has:
+  - classes: list of Class
+
+Rule "inheritance has no circles" for a Model:
+  for each class of the classes, the superclass of the class is absent or (for each parent of the classes, the superclass of the class is not equal to the id of the parent or not (the id of the class is reachable from the id of the parent through the classes from the id to the superclass)).
+```
+
+now generates the gate's `S.Inheritance` check and a Rust method. The test
+compares the method with the parser's check
+(`qed_model::inheritance::circle`) on every fixture. A class whose ancestor
+is on a circle without being on it is not reported. Reachability follows an
+optional target (`the superclass`): an element without one is no edge.
 
 ## Transformations written in qed
 

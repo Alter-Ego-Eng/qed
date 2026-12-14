@@ -1,0 +1,106 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "A.x",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "x",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "A",
+      "invariants": [],
+      "name": "A",
+      "statemachine": null,
+      "superclass": "B"
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "B.y",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "y",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "B",
+      "invariants": [],
+      "name": "B",
+      "statemachine": null,
+      "superclass": "A"
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "C.z",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "z",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "C",
+      "invariants": [],
+      "name": "C",
+      "statemachine": null,
+      "superclass": "A"
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "M",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

@@ -255,6 +255,12 @@ Rules:
   Each end of an association is played by a class of the model (catalogue
   entry S.AssociationEnd).
 
+- **inheritance has no circles**: for each class of the classes, the superclass of the class is absent or (for each parent of the classes, the superclass of the class is not equal to the id of the parent or not (the id of the class is reachable from the id of the parent through the classes from the id to the superclass)).
+
+  No class is a kind of itself, directly or through other classes: the
+  class its superclass names never leads back to it (catalogue entry
+  S.Inheritance).
+
 ## Enum
 
 *Class.*

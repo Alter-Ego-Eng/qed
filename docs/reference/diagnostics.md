@@ -175,6 +175,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `S.Identifier` | any named element | the name is an identifier: `Order` (capital, letters and digits) or `itemCount` (lowercase first) |
 | `S.UniqueId` | any element | every id is used by exactly one element |
 | `S.Superclass` | class | `is a kind of` names a declared class |
+| `S.Inheritance` | class | no class is a kind of itself, directly or through other classes |
 | `S.TypeResolves` | attribute | the type is a primitive or a declared enumeration or class |
 | `S.Multiplicity` | attribute | `0 ≤ lower`, and `1 ≤ upper` and `lower ≤ upper` when bounded |
 | `S.AssociationEnds` | association | at least two ends |

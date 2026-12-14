@@ -102,3 +102,19 @@ pub struct Parameter {
     /// most 8 integer`); events take single values.
     pub capacity: Option<i64>,
 }
+
+#[rustfmt::skip]
+impl Multiplicity {
+    /// Rule "a multiplicity is a range": the lower is at least 0 and (the upper is absent or (the upper is at least 1 and the lower is at most the upper)).
+    pub fn a_multiplicity_is_a_range(&self) -> bool {
+        (self.lower >= 0) && (self.upper.is_none() || (self.upper.as_ref().is_some_and(|v| *v >= 1) && self.upper.as_ref().is_some_and(|v| self.lower <= *v)))
+    }
+}
+
+#[rustfmt::skip]
+impl Parameter {
+    /// Rule "the name of a parameter is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+    pub fn the_name_of_a_parameter_is_an_identifier(&self) -> bool {
+        crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}

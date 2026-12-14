@@ -70,3 +70,9 @@ Plan, each part keeping what the gate proves today for bounded models:
   like library ones (the object's attributes stay the same through the
   calls); services make them methods of the class, fixed-size targets
   refuse them as other recursion. Next: 35e.
+- 2026-12-14, first part of 35e: the self cartridge generates each rule of
+  the metamodels as a Rust check too, back to back with the Lean gate on
+  every fixture. The first rule with a hand-written Rust oracle,
+  "inheritance has no circles", gave the gate a check it lacked
+  (`S.Inheritance`), compared with the parser's check on every fixture.
+  Next: the naming conventions, then the walks of `qed_model::expr`.

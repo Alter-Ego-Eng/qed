@@ -33,6 +33,7 @@ def Spec (m : Model) : Prop :=
   ∧ (∀ x ∈ m.associations.toList, Association.anAssociationHasTwoEnds x)
   ∧ (∀ x ∈ m.associations.toList, ∀ e ∈ x.ends.toList,
        Model.associationEndsNameClasses m x e ∧ MultiplicityOk e.multiplicity)
+  ∧ (∀ c ∈ m.classes.toList, Model.inheritanceHasNoCircles m c)
 
 /-! ## Checker -/
 
@@ -46,6 +47,13 @@ def superclassResolves (m : Model) (c : Class) : Option Diagnostic :=
   require (Model.aSuperclassIsAClass m c)
     (err c.id ModelRule.SSuperclass s!"{c.name} is a kind of {c.superclass.getD "?"}, which is not a class"
       "declare that class, or fix the name after \"is a kind of\"")
+
+/-- Generated from the rule "inheritance has no circles" of
+`model/self/qed.tuml` (step 35e); the Rust oracle is `qed_model::inheritance`. -/
+def inheritanceOk (m : Model) (c : Class) : Option Diagnostic :=
+  require (Model.inheritanceHasNoCircles m c)
+    (err c.id ModelRule.SInheritance s!"{c.name} is a kind of itself, through {c.superclass.getD "?"}"
+      "remove one \"is a kind of\" on the circle")
 
 def attributeOk (m : Model) (a : Attribute) : Option Diagnostic :=
   match require (TypeRefResolves m a.type) (err a.id ModelRule.STypeResolves
@@ -79,6 +87,7 @@ def check (m : Model) : List Diagnostic :=
   ++ report (allAttrs m) (attributeOk m)
   ++ report m.associations.toList associationEnds
   ++ report (assocEnds m) (endOk m)
+  ++ report m.classes.toList (inheritanceOk m)
 
 /-! ## Soundness -/
 
@@ -91,12 +100,14 @@ theorem attributeOk_sound {m : Model} {a : Attribute} (h : attributeOk m a = non
 
 theorem sound (m : Model) (h : check m = []) : Spec m := by
   unfold check at h
-  have h5 := append_eq_nil_right h
-  have h4 := append_eq_nil_right (append_eq_nil_left h)
-  have h3 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h))
-  have h2 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h)))
-  have h1 := append_eq_nil_left (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h)))
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  have h6 := append_eq_nil_right h
+  have h' := append_eq_nil_left h
+  have h5 := append_eq_nil_right h'
+  have h4 := append_eq_nil_right (append_eq_nil_left h')
+  have h3 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left h'))
+  have h2 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h')))
+  have h1 := append_eq_nil_left (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h')))
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro x hx
     exact require_sound (report_sound h1 x (List.mem_eraseDups.mpr hx))
   · intro c hc
@@ -108,5 +119,7 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
   · intro x hx e he
     exact require_sound (report_sound h5 (x, e)
       (List.mem_flatMap.mpr ⟨x, hx, List.mem_map.mpr ⟨e, he, rfl⟩⟩))
+  · intro c hc
+    exact require_sound (report_sound h6 c hc)
 
 end Qed.Structure

@@ -382,3 +382,91 @@ pub struct Derived {
     pub value: Expr,
     pub description: Option<String>,
 }
+
+#[rustfmt::skip]
+impl Model {
+    /// Rule "a superclass is a class": for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).
+    pub fn a_superclass_is_a_class(&self, class: &Class) -> bool {
+        class.superclass.is_none() || self.classes.iter().any(|parent| class.superclass.as_ref().is_some_and(|v| parent.id == *v))
+    }
+}
+
+#[rustfmt::skip]
+impl Model {
+    /// Rule "association ends name classes": for each association of the associations, for each end of the ends of the association, there is a class of the classes such that the id of the class is equal to the participant of the end.
+    pub fn association_ends_name_classes(&self, _association: &Association, end: &AssociationEnd) -> bool {
+        self.classes.iter().any(|class| class.id == end.participant)
+    }
+}
+
+#[rustfmt::skip]
+impl Model {
+    /// Rule "inheritance has no circles": for each class of the classes, the superclass of the class is absent or (for each parent of the classes, the superclass of the class is not equal to the id of the parent or not (the id of the class is reachable from the id of the parent through the classes from the id to the superclass)).
+    pub fn inheritance_has_no_circles(&self, class: &Class) -> bool {
+        class.superclass.is_none() || self.classes.iter().all(|parent| class.superclass.as_ref().is_some_and(|v| *v != parent.id) || (!crate::rule_terms::reaches(self.classes.iter().filter_map(|e| e.superclass.as_ref().map(|t| (&e.id, t))), &parent.id, &class.id)))
+    }
+}
+
+#[rustfmt::skip]
+impl Enum {
+    /// Rule "the name of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_an_enumeration_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl EnumLiteral {
+    /// Rule "the name of a value of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_a_value_of_an_enumeration_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl Class {
+    /// Rule "the name of a class is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_a_class_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl Attribute {
+    /// Rule "the name of an attribute is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+    pub fn the_name_of_an_attribute_is_an_identifier(&self) -> bool {
+        crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl Association {
+    /// Rule "an association has two ends": the number of the ends is at least 2.
+    pub fn an_association_has_two_ends(&self) -> bool {
+        (self.ends.len() as i64) >= 2
+    }
+}
+
+#[rustfmt::skip]
+impl Association {
+    /// Rule "the name of an association is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_an_association_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl AssociationEnd {
+    /// Rule "the name of an association end is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+    pub fn the_name_of_an_association_end_is_an_identifier(&self) -> bool {
+        crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl Invariant {
+    /// Rule "the name of a rule is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+    pub fn the_name_of_a_rule_is_an_identifier(&self) -> bool {
+        crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}

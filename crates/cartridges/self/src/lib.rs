@@ -47,7 +47,7 @@ impl Cartridge for SelfCartridge {
         let module = module(input.model);
         out.emit(
             format!("rust/{}.rs", module.to_ascii_lowercase()),
-            meta.rust(),
+            meta.rust() + &meta.rust_rules()?,
         )?;
         out.emit(format!("lean/QedSelf/{module}.lean"), meta.lean()?)?;
         Ok(())
@@ -823,6 +823,7 @@ impl Meta<'_> {
 }
 
 mod lean_rules;
+mod rust_rules;
 mod spelling;
 use qed_cartridge_api::rust::{ident as rust_ident, snake};
 use spelling::*;

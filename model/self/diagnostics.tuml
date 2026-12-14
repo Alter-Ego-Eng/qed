@@ -21,6 +21,9 @@ A ModelRule is one of:
   - SSuperclass
     > Element: class.
     > `is a kind of` names a declared class
+  - SInheritance
+    > Element: class.
+    > no class is a kind of itself, directly or through other classes
   - STypeResolves
     > Element: attribute.
     > the type is a primitive or a declared enumeration or class

@@ -145,3 +145,67 @@ pub struct Call {
     /// event.
     pub refuse: bool,
 }
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "transition ends are states": for each transition of the transitions, (there is a state of the states such that the id of the state is equal to the source of the transition) and (there is a state of the states such that the id of the state is equal to the target of the transition).
+    pub fn transition_ends_are_states(&self, transition: &Transition) -> bool {
+        self.states.iter().any(|state| state.id == transition.source) && self.states.iter().any(|state| state.id == transition.target)
+    }
+}
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "no exit from a final state": for each transition of the transitions, for each state of the states, the id of the state is not equal to the source of the transition or the final of the state is equal to false.
+    pub fn no_exit_from_a_final_state(&self, transition: &Transition) -> bool {
+        self.states.iter().all(|state| (state.id != transition.source) || (!state.r#final))
+    }
+}
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "the initial state is a state": there is a state of the states such that the id of the state is equal to the initial.
+    pub fn the_initial_state_is_a_state(&self) -> bool {
+        self.states.iter().any(|state| state.id == self.initial)
+    }
+}
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "every state is reachable": for each state of the states, the id of the state is reachable from the initial through the transitions from the source to the target.
+    pub fn every_state_is_reachable(&self, state: &State) -> bool {
+        crate::rule_terms::reaches(self.transitions.iter().map(|e| (&e.source, &e.target)), &self.initial, &state.id)
+    }
+}
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "the name of a state machine is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_a_state_machine_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl StateMachine {
+    /// Rule "transitions are deterministic": no two transitions such that the guard of the transition is absent have the same source and the same name of the event.
+    pub fn transitions_are_deterministic(&self) -> bool {
+        crate::rule_terms::pairwise(&self.transitions, |transition, other_transition| !(transition.guard.is_none() && other_transition.guard.is_none() && ((transition.source == other_transition.source) && (transition.event.name == other_transition.event.name))))
+    }
+}
+
+#[rustfmt::skip]
+impl State {
+    /// Rule "the name of a state is an identifier": the name starts with a capital letter and the name has only letters and digits.
+    pub fn the_name_of_a_state_is_an_identifier(&self) -> bool {
+        crate::rule_terms::capital_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}
+
+#[rustfmt::skip]
+impl Event {
+    /// Rule "the name of an event is an identifier": the name starts with a lowercase letter and the name has only letters and digits.
+    pub fn the_name_of_an_event_is_an_identifier(&self) -> bool {
+        crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
+    }
+}

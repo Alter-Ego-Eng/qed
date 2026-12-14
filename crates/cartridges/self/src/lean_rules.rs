@@ -296,11 +296,30 @@ impl<'m> Meta<'m> {
                 let l = self.list_attr(c, edges, rule)?;
                 let s = self.member_attr(source, rule)?;
                 let t = self.member_attr(target, rule)?;
+                let optional = |a: &Attribute| a.multiplicity.lower == 0;
+                // An element whose source or target is absent is no edge.
+                let edges = match (optional(s), optional(t)) {
+                    (false, false) => format!(
+                        "x.{}.toList.map fun qedEdge => (qedEdge.{}, qedEdge.{})",
+                        lean_ident(&l.name),
+                        lean_ident(&s.name),
+                        lean_ident(&t.name)
+                    ),
+                    (false, true) => format!(
+                        "x.{}.toList.filterMap fun qedEdge => qedEdge.{}.map fun qedEnd => (qedEdge.{}, qedEnd)",
+                        lean_ident(&l.name),
+                        lean_ident(&t.name),
+                        lean_ident(&s.name)
+                    ),
+                    _ => {
+                        return Err(unsupported(
+                            rule,
+                            "edges from an optional value (only the target may be absent)",
+                        ));
+                    }
+                };
                 format!(
-                    "(QedRules.Reaches (x.{}.toList.map fun qedEdge => (qedEdge.{}, qedEdge.{})) {} {})",
-                    lean_ident(&l.name),
-                    lean_ident(&s.name),
-                    lean_ident(&t.name),
+                    "(QedRules.Reaches ({edges}) {} {})",
                     go(origin)?,
                     go(value)?
                 )

@@ -38,6 +38,9 @@ pub enum ModelRule {
     /// Element: class.
     /// `is a kind of` names a declared class
     SSuperclass,
+    /// Element: class.
+    /// no class is a kind of itself, directly or through other classes
+    SInheritance,
     /// Element: attribute.
     /// the type is a primitive or a declared enumeration or class
     STypeResolves,
@@ -286,10 +289,11 @@ pub enum ModelRule {
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
+        Self::SInheritance,
         Self::STypeResolves,
         Self::SMultiplicity,
         Self::SAssociationEnds,
@@ -356,6 +360,7 @@ impl ModelRule {
             Self::SIdentifier => "SIdentifier",
             Self::SUniqueId => "SUniqueId",
             Self::SSuperclass => "SSuperclass",
+            Self::SInheritance => "SInheritance",
             Self::STypeResolves => "STypeResolves",
             Self::SMultiplicity => "SMultiplicity",
             Self::SAssociationEnds => "SAssociationEnds",
@@ -425,6 +430,9 @@ impl ModelRule {
             }
             Self::SUniqueId => "Element: any element.\nevery id is used by exactly one element",
             Self::SSuperclass => "Element: class.\n`is a kind of` names a declared class",
+            Self::SInheritance => {
+                "Element: class.\nno class is a kind of itself, directly or through other classes"
+            }
             Self::STypeResolves => {
                 "Element: attribute.\nthe type is a primitive or a declared enumeration or class"
             }

@@ -644,6 +644,17 @@ def Model.associationEndsNameClasses (x : Model) (_ : Association) («end» : As
 instance (x : Model) (association : Association) («end» : AssociationEnd) : Decidable (Model.associationEndsNameClasses x association «end») := by
   unfold Model.associationEndsNameClasses; infer_instance
 
+/-- Rule "inheritance has no circles": for each class of the classes, the superclass of the class is absent or (for each parent of the classes, the superclass of the class is not equal to the id of the parent or not (the id of the class is reachable from the id of the parent through the classes from the id to the superclass)).
+
+  No class is a kind of itself, directly or through other classes: the
+  class its superclass names never leads back to it (catalogue entry
+  S.Inheritance). -/
+def Model.inheritanceHasNoCircles (x : Model) («class» : Class) : Prop :=
+  ((«class».superclass.isNone = true) ∨ (∀ parent ∈ x.classes.toList, ((Option.any (fun v => decide (v ≠ parent.id)) «class».superclass = true) ∨ (¬ (QedRules.Reaches (x.classes.toList.filterMap fun qedEdge => qedEdge.superclass.map fun qedEnd => (qedEdge.id, qedEnd)) parent.id «class».id)))))
+
+instance (x : Model) («class» : Class) : Decidable (Model.inheritanceHasNoCircles x «class») := by
+  unfold Model.inheritanceHasNoCircles; infer_instance
+
 /-- Rule "the name of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
 
   Like `Order`: no markup or other stray character reaches generated code

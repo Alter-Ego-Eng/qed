@@ -146,7 +146,7 @@ impl Resolver {
                 _ => {}
             }
         }
-        r.check_inheritance(&model);
+        r.check_inheritance(&model, doc);
         // Elements defined in code: known by their kind and symbol only.
         for decl in &doc.decls {
             if let Decl::Code {

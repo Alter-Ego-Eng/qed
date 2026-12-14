@@ -1,0 +1,338 @@
+//! The rules of a metamodel as Rust checks (step 35e): the same rules the
+//! Lean propositions of `lean_rules.rs` state, so that qed's Rust code and
+//! its Lean gate check one source. A test runs both on every fixture
+//! (`crates/model/tests/self_rules.rs`).
+
+use super::*;
+
+impl<'m> Meta<'m> {
+    /// Each rule as a method of its class's type returning whether it
+    /// holds; leading `for each` quantifiers become arguments, as in Lean, so
+    /// that a check reports each failing element. The bodies are laid out on
+    /// one line each, outside rustfmt.
+    pub(super) fn rust_rules(&self) -> Result<String, CartridgeError> {
+        let mut s = String::new();
+        for c in &self.model.classes {
+            for r in &c.invariants {
+                if c.r#abstract || self.is_variant(c) {
+                    return Err(unsupported(
+                        &r.id,
+                        "a rule of an abstract class or of a kind of one (only of a structure, for now)",
+                    ));
+                }
+                let sentence = qed_model::tuml::condition_text(&r.expr)
+                    .map_err(|e| unsupported(&r.id, &e.to_string()))?;
+                let mut binders: Vec<(String, String)> = Vec::new();
+                let mut e = &r.expr;
+                loop {
+                    match e {
+                        Expr::ForAll { var, list, body } if binders.is_empty() => {
+                            let a = self.list_attr(c, list, &r.id)?;
+                            binders.push((rust_ident(&snake(var)), base_type(a, true)));
+                            e = body;
+                        }
+                        Expr::ElementsOf {
+                            all: true,
+                            var,
+                            object,
+                            list,
+                            body,
+                        } if matches!(&**object, Expr::ParamRef { name }
+                            if binders.iter().any(|(b, _)| *b == rust_ident(&snake(name)))) =>
+                        {
+                            let a = self.any_list(list, &r.id)?;
+                            binders.push((rust_ident(&snake(var)), base_type(a, true)));
+                            e = body;
+                        }
+                        _ => break,
+                    }
+                }
+                let body = bare(self.rust_term(c, e, &r.id)?);
+                let used = |v: &str| {
+                    body.match_indices(v).any(|(i, _)| {
+                        let before = body[..i].chars().next_back();
+                        let after = body[i + v.len()..].chars().next();
+                        !before.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                            && !after.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                    })
+                };
+                let mut params = vec!["&self".to_string()];
+                for (v, t) in &binders {
+                    let v = if used(v) { v.clone() } else { format!("_{v}") };
+                    params.push(format!("{v}: &{t}"));
+                }
+                let name = rust_ident(&snake(&last(&r.id)));
+                s.push_str(&format!(
+                    "\n#[rustfmt::skip]\nimpl {} {{\n    /// Rule \"{}\": {sentence}.\n    pub fn {name}({}) -> bool {{\n        {body}\n    }}\n}}\n",
+                    c.name,
+                    qed_model::tuml::names::words(&r.name),
+                    params.join(", ")
+                ));
+            }
+        }
+        Ok(s)
+    }
+
+    /// A value read by a rule, not optional.
+    fn rust_plain(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
+        if self.optional(e) {
+            return Err(unsupported(
+                rule,
+                "an optional value is read only by a comparison or by \"is present\" / \"is absent\"",
+            ));
+        }
+        self.rust_term(c, e, rule)
+    }
+
+    /// A condition or value as a Rust expression over `self`; every compound
+    /// term is in parentheses. Elements of lists are references.
+    fn rust_term(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
+        use qed_model::ir::{BinaryOp as B, UnaryOp as U};
+        let go = |e: &Expr| self.rust_plain(c, e, rule);
+        // An object whose field is read: an element is a reference already.
+        let object = |e: &Expr| match e {
+            Expr::ParamRef { name } => Ok(rust_ident(&snake(name))),
+            _ => go(e),
+        };
+        Ok(match e {
+            Expr::BoolLit { value } => value.to_string(),
+            Expr::IntLit { value } => value.to_string(),
+            Expr::StringLit { value } => format!("{value:?}"),
+            Expr::EnumLit { literal } => {
+                let (e, l) = literal.rsplit_once('.').ok_or_else(|| {
+                    unsupported(rule, "an enumeration value without its enumeration")
+                })?;
+                format!("{}::{l}", last(e))
+            }
+            Expr::ParamRef { name } => format!("(*{})", rust_ident(&snake(name))),
+            Expr::AttrRef { attr } => {
+                let a = self.member_attr(attr, rule)?;
+                format!("self.{}", rust_ident(&snake(&a.name)))
+            }
+            Expr::Member { object: o, attr } => {
+                let a = self.member_attr(attr, rule)?;
+                format!("{}.{}", object(o)?, rust_ident(&snake(&a.name)))
+            }
+            Expr::Count { list } => {
+                let a = self.list_attr(c, list, rule)?;
+                format!("(self.{}.len() as i64)", rust_ident(&snake(&a.name)))
+            }
+            Expr::Unary {
+                op: U::Not,
+                operand,
+            } => format!("(!{})", go(operand)?),
+            Expr::Unary {
+                op: U::Neg,
+                operand,
+            } => format!("(-{})", go(operand)?),
+            // A comparison with an optional value holds when the value is
+            // present and compares so.
+            Expr::Binary { op, lhs, rhs }
+                if !matches!(op, B::And | B::Or) && (self.optional(lhs) || self.optional(rhs)) =>
+            {
+                let o = rust_comparison(op);
+                match (self.optional(lhs), self.optional(rhs)) {
+                    (true, false) => format!(
+                        "{}.as_ref().is_some_and(|v| *v {o} {})",
+                        self.rust_term(c, lhs, rule)?,
+                        go(rhs)?
+                    ),
+                    (false, true) => format!(
+                        "{}.as_ref().is_some_and(|v| {} {o} *v)",
+                        self.rust_term(c, rhs, rule)?,
+                        go(lhs)?
+                    ),
+                    _ => {
+                        return Err(unsupported(
+                            rule,
+                            "a comparison of two optional values (compare one of them after \"is present\")",
+                        ));
+                    }
+                }
+            }
+            Expr::Presence { value, present } => {
+                if !self.optional(value) {
+                    return Err(unsupported(
+                        rule,
+                        "presence of a value that is not optional",
+                    ));
+                }
+                format!(
+                    "{}.{}()",
+                    self.rust_term(c, value, rule)?,
+                    if *present { "is_some" } else { "is_none" }
+                )
+            }
+            // `the final is equal to false`: `!x` (clippy's
+            // `bool_comparison`).
+            Expr::Binary {
+                op: op @ (B::Eq | B::Ne),
+                lhs,
+                rhs,
+            } if matches!(rhs.as_ref(), Expr::BoolLit { .. }) => {
+                let Expr::BoolLit { value } = rhs.as_ref() else {
+                    unreachable!("matched a literal")
+                };
+                if *value == matches!(op, B::Eq) {
+                    go(lhs)?
+                } else {
+                    format!("(!{})", go(lhs)?)
+                }
+            }
+            Expr::Binary { op, lhs, rhs } => {
+                let o = match op {
+                    B::Add => "+",
+                    B::Sub => "-",
+                    B::Mul => "*",
+                    B::And => "&&",
+                    B::Or => "||",
+                    _ => rust_comparison(op),
+                };
+                format!("({} {o} {})", go(lhs)?, go(rhs)?)
+            }
+            Expr::TextTest { text, shape } => format!(
+                "crate::rule_terms::{}(&{})",
+                match shape {
+                    qed_model::ir::TextShape::CapitalFirst => "capital_first",
+                    qed_model::ir::TextShape::LowercaseFirst => "lowercase_first",
+                    qed_model::ir::TextShape::LettersAndDigits => "letters_and_digits",
+                },
+                go(text)?
+            ),
+            Expr::Reachable {
+                value,
+                origin,
+                edges,
+                source,
+                target,
+            } => {
+                let l = self.list_attr(c, edges, rule)?;
+                let s = self.member_attr(source, rule)?;
+                let t = self.member_attr(target, rule)?;
+                let optional = |a: &Attribute| a.multiplicity.lower == 0;
+                // An element whose target is absent is no edge.
+                let edges = match (optional(s), optional(t)) {
+                    (false, false) => format!(
+                        "self.{}.iter().map(|e| (&e.{}, &e.{}))",
+                        rust_ident(&snake(&l.name)),
+                        rust_ident(&snake(&s.name)),
+                        rust_ident(&snake(&t.name))
+                    ),
+                    (false, true) => format!(
+                        "self.{}.iter().filter_map(|e| e.{}.as_ref().map(|t| (&e.{}, t)))",
+                        rust_ident(&snake(&l.name)),
+                        rust_ident(&snake(&t.name)),
+                        rust_ident(&snake(&s.name))
+                    ),
+                    _ => {
+                        return Err(unsupported(
+                            rule,
+                            "edges from an optional value (only the target may be absent)",
+                        ));
+                    }
+                };
+                format!(
+                    "crate::rule_terms::reaches({edges}, &{}, &{})",
+                    go(origin)?,
+                    go(value)?
+                )
+            }
+            Expr::ElementsOf {
+                all,
+                var,
+                object: o,
+                list,
+                body,
+            } => {
+                let a = self.any_list(list, rule)?;
+                format!(
+                    "{}.{}.iter().{}(|{}| {})",
+                    object(o)?,
+                    rust_ident(&snake(&a.name)),
+                    if *all { "all" } else { "any" },
+                    rust_ident(&snake(var)),
+                    bare(go(body)?)
+                )
+            }
+            Expr::Distinct {
+                var,
+                other,
+                list,
+                filter,
+                same,
+            } => {
+                let a = self.list_attr(c, list, rule)?;
+                let same = go(same)?;
+                let both = if matches!(filter.as_ref(), Expr::BoolLit { value: true }) {
+                    same
+                } else {
+                    format!(
+                        "{} && {} && {same}",
+                        go(filter)?,
+                        go(&qed_model::expr::rename_param(filter, var, other))?
+                    )
+                };
+                format!(
+                    "crate::rule_terms::pairwise(&self.{}, |{}, {}| !({both}))",
+                    rust_ident(&snake(&a.name)),
+                    rust_ident(&snake(var)),
+                    rust_ident(&snake(other))
+                )
+            }
+            Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
+                let a = self.list_attr(c, list, rule)?;
+                format!(
+                    "self.{}.iter().{}(|{}| {})",
+                    rust_ident(&snake(&a.name)),
+                    if matches!(e, Expr::ForAll { .. }) {
+                        "all"
+                    } else {
+                        "any"
+                    },
+                    rust_ident(&snake(var)),
+                    bare(go(body)?)
+                )
+            }
+            _ => {
+                return Err(unsupported(
+                    rule,
+                    "a value that generated rules do not translate yet (attributes, elements of lists, comparisons, and, or, not, counts)",
+                ));
+            }
+        })
+    }
+}
+
+/// A term without its outer parentheses, when they enclose all of it.
+fn bare(t: String) -> String {
+    if !(t.starts_with('(') && t.ends_with(')')) {
+        return t;
+    }
+    let mut depth = 0i32;
+    for (i, ch) in t.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 && i + 1 < t.len() {
+                    return t;
+                }
+            }
+            _ => {}
+        }
+    }
+    t[1..t.len() - 1].to_string()
+}
+
+fn rust_comparison(op: &qed_model::ir::BinaryOp) -> &'static str {
+    use qed_model::ir::BinaryOp as B;
+    match op {
+        B::Eq => "==",
+        B::Ne => "!=",
+        B::Lt => "<",
+        B::Le => "<=",
+        B::Gt => ">",
+        B::Ge => ">=",
+        _ => "==",
+    }
+}

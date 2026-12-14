@@ -26,6 +26,9 @@ inductive ModelRule where
   /-- Element: class.
     `is a kind of` names a declared class -/
   | SSuperclass
+  /-- Element: class.
+    no class is a kind of itself, directly or through other classes -/
+  | SInheritance
   /-- Element: attribute.
     the type is a primitive or a declared enumeration or class -/
   | STypeResolves
@@ -276,6 +279,7 @@ instance : ToJson ModelRule where
     | .SIdentifier => .str "SIdentifier"
     | .SUniqueId => .str "SUniqueId"
     | .SSuperclass => .str "SSuperclass"
+    | .SInheritance => .str "SInheritance"
     | .STypeResolves => .str "STypeResolves"
     | .SMultiplicity => .str "SMultiplicity"
     | .SAssociationEnds => .str "SAssociationEnds"
@@ -340,6 +344,7 @@ instance : FromJson ModelRule where
     | .str "SIdentifier" => .ok .SIdentifier
     | .str "SUniqueId" => .ok .SUniqueId
     | .str "SSuperclass" => .ok .SSuperclass
+    | .str "SInheritance" => .ok .SInheritance
     | .str "STypeResolves" => .ok .STypeResolves
     | .str "SMultiplicity" => .ok .SMultiplicity
     | .str "SAssociationEnds" => .ok .SAssociationEnds
@@ -402,13 +407,14 @@ instance : FromJson ModelRule where
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
   | .SIdentifier => "SIdentifier"
   | .SUniqueId => "SUniqueId"
   | .SSuperclass => "SSuperclass"
+  | .SInheritance => "SInheritance"
   | .STypeResolves => "STypeResolves"
   | .SMultiplicity => "SMultiplicity"
   | .SAssociationEnds => "SAssociationEnds"
@@ -473,6 +479,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .SIdentifier => "Element: any named element.\nthe name is an identifier: `Order` (capital, letters and digits) or\n`itemCount` (lowercase first)"
   | .SUniqueId => "Element: any element.\nevery id is used by exactly one element"
   | .SSuperclass => "Element: class.\n`is a kind of` names a declared class"
+  | .SInheritance => "Element: class.\nno class is a kind of itself, directly or through other classes"
   | .STypeResolves => "Element: attribute.\nthe type is a primitive or a declared enumeration or class"
   | .SMultiplicity => "Element: attribute.\n`0 ≤ lower`, and `1 ≤ upper` and `lower ≤ upper` when bounded"
   | .SAssociationEnds => "Element: association.\nat least two ends"

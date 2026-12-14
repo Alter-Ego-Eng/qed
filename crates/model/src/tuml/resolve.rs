@@ -540,19 +540,33 @@ impl Resolver {
         }
     }
 
-    fn check_inheritance(&self, model: &Model) {
+    /// A class that is a kind of itself, directly or through others, is
+    /// refused at its `is a kind of` (the rule "inheritance has no circles";
+    /// `crate::inheritance` is its Rust oracle).
+    fn check_inheritance(&self, model: &Model, doc: &Document) {
         for class in &model.classes {
-            let mut seen = BTreeSet::from([class.name.clone()]);
-            let mut cur = class.superclass.clone();
-            while let Some(s) = cur {
-                if !seen.insert(s.clone()) {
-                    self.note(Error::at(
-                        Pos::default(),
-                        format!("{} inherits from itself", class.name),
-                    ));
-                    break;
-                }
-                cur = self.supers.get(&s).cloned().flatten();
+            if let Some(path) = crate::inheritance::circle(model, &class.id) {
+                let pos = doc
+                    .decls
+                    .iter()
+                    .find_map(|d| match d {
+                        Decl::Class {
+                            name,
+                            superclass: Some(s),
+                            ..
+                        } if name.text == class.name => Some(s.pos),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let mut chain = path.join(" is a kind of ");
+                chain.push_str(&format!(" is a kind of {}", class.name));
+                self.note(Error::at(
+                    pos,
+                    format!(
+                        "{} is a kind of itself: {chain}; remove one \"is a kind of\"",
+                        class.name
+                    ),
+                ));
             }
         }
     }

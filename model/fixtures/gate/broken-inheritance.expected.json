@@ -1,0 +1,16 @@
+[
+  {
+    "element": "A",
+    "hint": "remove one \"is a kind of\" on the circle",
+    "message": "A is a kind of itself, through B",
+    "rule": "S.Inheritance",
+    "severity": "Error"
+  },
+  {
+    "element": "B",
+    "hint": "remove one \"is a kind of\" on the circle",
+    "message": "B is a kind of itself, through A",
+    "rule": "S.Inheritance",
+    "severity": "Error"
+  }
+]

@@ -602,3 +602,43 @@ pub struct Setting {
     pub value: Option<String>,
     pub secret: Option<String>,
 }
+
+#[rustfmt::skip]
+impl Platform {
+    /// Rule "a cluster serves over tls": the target of the deployment is not equal to Kubernetes or the tls of the security is equal to true.
+    pub fn a_cluster_serves_over_tls(&self) -> bool {
+        (self.deployment.target != DeployTarget::Kubernetes) || self.security.tls
+    }
+}
+
+#[rustfmt::skip]
+impl Platform {
+    /// Rule "replicas are a range": the min replicas of the scaling is at least 1 and the min replicas of the scaling is at most the max replicas of the scaling.
+    pub fn replicas_are_a_range(&self) -> bool {
+        (self.scaling.min_replicas >= 1) && (self.scaling.min_replicas <= self.scaling.max_replicas)
+    }
+}
+
+#[rustfmt::skip]
+impl Table {
+    /// Rule "a table has a primary key": there is a column of the columns such that the primary key of the column is equal to true.
+    pub fn a_table_has_a_primary_key(&self) -> bool {
+        self.columns.iter().any(|column| column.primary_key)
+    }
+}
+
+#[rustfmt::skip]
+impl Column {
+    /// Rule "arrays and lengths are sizes": (the max elements is absent or (the max elements is at least 2 and the primary key is equal to false)) and (the max length is absent or (the max length is at least 1 and the type is equal to Text)).
+    pub fn arrays_and_lengths_are_sizes(&self) -> bool {
+        (self.max_elements.is_none() || (self.max_elements.as_ref().is_some_and(|v| *v >= 2) && (!self.primary_key))) && (self.max_length.is_none() || (self.max_length.as_ref().is_some_and(|v| *v >= 1) && (self.r#type == SqlType::Text)))
+    }
+}
+
+#[rustfmt::skip]
+impl Operation {
+    /// Rule "an operation is authenticated": the kind is equal to Health or the authenticated is equal to true.
+    pub fn an_operation_is_authenticated(&self) -> bool {
+        (self.kind == OperationKind::Health) || self.authenticated
+    }
+}
