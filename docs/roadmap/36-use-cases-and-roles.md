@@ -37,5 +37,8 @@ Plan:
   allowed call succeeds, each other call is refused with 403, for every
   role, in the end-to-end services test.
 
+Authentication itself (how a caller proves who they are, second factors
+included) is step 39; this step is who may do what.
+
 Kept out: permissions computed at run time from data other than
 ownership, and roles defined outside the model.
