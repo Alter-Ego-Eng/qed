@@ -20,8 +20,26 @@ def TypeRefResolves (m : Model) : TypeRef → Prop
   | .EnumTypeRef t => t ∈ enumIds m
   | .ClassTypeRef t => t ∈ classIds m ∨ t ∈ forwardIds m
 
-instance (m : Model) (t : TypeRef) : Decidable (TypeRefResolves m t) := by
-  cases t <;> unfold TypeRefResolves <;> infer_instance
+/-- The operation "resolves" of `model/self/qed.tuml`, generated (step 27),
+decides this specification: the checker calls the generated code. -/
+theorem resolves_iff (m : Model) (t : TypeRef) : resolves m t = true ↔ TypeRefResolves m t := by
+  cases t with
+  | ClassTypeRef t =>
+    simp only [resolves, TypeRefResolves, classIds, forwardIds, List.mem_map, List.mem_filter,
+      Array.mem_toList_iff]
+    constructor
+    · intro h
+      simp at h
+      rcases h with ⟨c, hc, he⟩ | ⟨d, hd, he, hs⟩
+      · exact Or.inl ⟨c, hc, he⟩
+      · exact Or.inr ⟨d, ⟨hd, hs⟩, he⟩
+    · rintro (⟨c, hc, he⟩ | ⟨d, ⟨hd, hs⟩, he⟩)
+      · simp; exact Or.inl ⟨c, hc, he⟩
+      · simp; exact Or.inr ⟨d, hd, he, hs⟩
+  | _ => simp [resolves, TypeRefResolves, enumIds]
+
+instance (m : Model) (t : TypeRef) : Decidable (TypeRefResolves m t) :=
+  decidable_of_iff _ (resolves_iff m t)
 
 /-- Generated from the rule "a multiplicity is a range" of `model/self/qed.tuml`. -/
 abbrev MultiplicityOk := Multiplicity.aMultiplicityIsARange

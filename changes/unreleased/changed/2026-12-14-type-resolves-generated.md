@@ -1,0 +1,1 @@
+- The gate's check that a type resolves (S.TypeResolves) runs code generated from `qed.tuml`: an operation `resolves` with a case for each kind of type, proved to decide the gate's specification (`resolves_iff`) and compared with the gate on every fixture in Rust. The self cartridge generates operations and rules that read classes and attributes of the models a metamodel uses.

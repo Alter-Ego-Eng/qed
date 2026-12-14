@@ -404,6 +404,17 @@ pub struct Ordering {
     pub descending: bool,
 }
 
+/// Operation "resolves".
+///
+/// Whether a type names a built-in type, an enumeration or a class of the
+/// model, or a type another model declares and this one names before it is
+/// known (catalogue entry S.TypeResolves). The gate checks the type of every
+/// attribute with it.
+#[rustfmt::skip]
+pub fn resolves(m: &Model, t: &TypeRef) -> bool {
+    matches!(t, TypeRef::PrimTypeRef { .. }) || matches!(t, TypeRef::EnumTypeRef { target: t_target, .. } if m.enums.iter().any(|enumeration| enumeration.id == (*t_target))) || matches!(t, TypeRef::ClassTypeRef { target: t_target, .. } if m.classes.iter().any(|class| class.id == (*t_target))) || matches!(t, TypeRef::ClassTypeRef { target: t_target, .. } if m.declared.iter().any(|declaration| (declaration.id == (*t_target)) && declaration.model.is_some()))
+}
+
 #[rustfmt::skip]
 impl Model {
     /// Rule "a superclass is a class": for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).

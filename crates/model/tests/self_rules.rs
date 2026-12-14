@@ -49,7 +49,10 @@ fn failures(m: &Model) -> BTreeSet<(String, String)> {
             if !a.the_name_of_an_attribute_is_an_identifier() {
                 fail("S.Identifier", &a.id);
             }
-            if !a.multiplicity.a_multiplicity_is_a_range() {
+            // The gate reports a multiplicity only once the type resolves.
+            if !qed_model::ir::resolves(m, &a.r#type) {
+                fail("S.TypeResolves", &a.id);
+            } else if !a.multiplicity.a_multiplicity_is_a_range() {
                 fail("S.Multiplicity", &a.id);
             }
         }
@@ -142,6 +145,7 @@ fn generated_rules_agree_with_the_gate_on_every_fixture() {
         "S.Superclass",
         "S.Inheritance",
         "S.Multiplicity",
+        "S.TypeResolves",
         "S.AssociationEnds",
         "S.AssociationEnd",
         "SM.Initial",

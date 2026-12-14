@@ -40,8 +40,18 @@ impl<'m> Meta<'m> {
         let TypeRef::ClassTypeRef { target } = &p.r#type else {
             return None;
         };
-        let c = self.model.classes.iter().find(|c| &c.id == target)?;
+        let c = self.any_class(target)?;
         Some((self.leak(n), c))
+    }
+
+    /// A class by id, of the metamodel or of a model it uses (`TypeRef` of
+    /// `types.tuml`, read by an operation of `qed.tuml`).
+    pub(super) fn any_class(&self, id: &str) -> Option<&'m Class> {
+        let model: &'m Model = self.model;
+        std::iter::once(model)
+            .chain(self.used.iter())
+            .flat_map(|m| &m.classes)
+            .find(|c| c.id == id)
     }
 
     fn leak(&self, n: &str) -> &'m str {
@@ -105,10 +115,7 @@ impl<'m> Meta<'m> {
             .measure_class(o)
             .ok_or_else(|| unsupported(&o.id, "a kind test without a decreasing object"))?;
         let v = self
-            .model
-            .classes
-            .iter()
-            .find(|c| &c.id == kind)
+            .any_class(kind)
             .ok_or_else(|| unsupported(&o.id, "a kind that is not in the metamodel"))?;
         let fields = self.fields(v);
         let mut used: Vec<&'m Attribute> = Vec::new();

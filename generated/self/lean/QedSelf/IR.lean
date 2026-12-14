@@ -656,6 +656,29 @@ instance : FromJson Diagnostic where
       message := (← j.getWith fromJson? "message"),
       hint := (← j.getWith (Json.toOption fromJson?) "hint") }
 
+/-! ## Operations -/
+
+/-- Operation "resolves".
+
+  Whether a type names a built-in type, an enumeration or a class of the
+  model, or a type another model declares and this one names before it is
+  known (catalogue entry S.TypeResolves). The gate checks the type of every
+  attribute with it. -/
+def resolves (m : Model) (t : TypeRef) : Bool :=
+  (let rest := (let rest := (let rest := (let rest := false
+  match t with
+  | .ClassTypeRef t_target => if (∃ declaration ∈ m.declared.toList, ((declaration.id = t_target) ∧ (declaration.model.isSome = true))) then true else rest
+  | _ => rest)
+  match t with
+  | .ClassTypeRef t_target => if (∃ «class» ∈ m.classes.toList, («class».id = t_target)) then true else rest
+  | _ => rest)
+  match t with
+  | .EnumTypeRef t_target => if (∃ enumeration ∈ m.enums.toList, (enumeration.id = t_target)) then true else rest
+  | _ => rest)
+  match t with
+  | .PrimTypeRef _ => true
+  | _ => rest)
+
 /-! ## Rules -/
 
 /-- Rule "a superclass is a class": for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).

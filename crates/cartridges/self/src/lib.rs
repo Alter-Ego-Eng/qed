@@ -118,7 +118,10 @@ impl<'m> Meta<'m> {
     fn fields(&self, c: &'m Class) -> Vec<&'m Attribute> {
         let mut out = Vec::new();
         if let Some(sup) = &c.superclass
-            && let Some(parent) = self.model.classes.iter().find(|p| &p.name == sup)
+            && let Some(parent) = std::iter::once(self.model)
+                .chain(self.used.iter())
+                .flat_map(|m| &m.classes)
+                .find(|p| &p.name == sup)
         {
             out.extend(parent.attrs.iter());
         }
