@@ -1,0 +1,16 @@
+[
+  {
+    "element": "Sensor.theLatestIsTheLastReading",
+    "hint": "read it where a condition shows the list is not empty, such as \"if the number of the readings is greater than 0\"",
+    "message": "the readings may be empty here, and an empty list has no first or last element",
+    "rule": "R.ListEnd",
+    "severity": "Error"
+  },
+  {
+    "element": "Sensor.Life[Watching->Watching on note]",
+    "hint": "read it where a condition shows the list is not empty, such as \"if the number of the readings is greater than 0\"",
+    "message": "the readings may be empty here, and an empty list has no first or last element",
+    "rule": "R.ListEnd",
+    "severity": "Error"
+  }
+]

@@ -9,7 +9,7 @@ import QedRules
 namespace Qed.Machines
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
-export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape Expr)
+export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape ListEnd Expr)
 export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
 
 

@@ -87,6 +87,8 @@ def lower : Expr → Value
   -- Never reached either: fixed-size targets refuse texts made from texts
   -- (step 35e).
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => .Truth false
+  -- Not yet lowered: targets refuse the ends of lists (step 27).
+  | .EndOf _ _ => .Truth false
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

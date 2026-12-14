@@ -335,6 +335,14 @@ impl<'a> Scope<'a> {
                         empty: if largest { r.min } else { r.max },
                     }
                 }
+                ("first" | "last", None, []) => Expr::EndOf {
+                    list: self.list(l)?,
+                    which: if op == "first" {
+                        qed_model::ir::ListEnd::First
+                    } else {
+                        qed_model::ir::ListEnd::Last
+                    },
+                },
                 ("exists" | "forAll", Some(v), [body]) => {
                     if self.params.contains(v)
                         || self

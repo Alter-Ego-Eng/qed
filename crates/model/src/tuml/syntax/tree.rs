@@ -401,6 +401,10 @@ pub enum Expr {
     Sum(Name),
     /// `the largest of the readings` (true) or `the smallest of …` (false).
     Extreme(bool, Name),
+    /// `the first of the readings` (true) or `the last of …` (false), step
+    /// 27; `the first of the pair` is an attribute `first` of an object when
+    /// the name is not a list (the resolver decides).
+    EndOf(bool, Name),
     /// `the source of the transition`: an attribute of an object reached
     /// from this one.
     Member(Name, Box<Expr>),

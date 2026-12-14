@@ -707,6 +707,9 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("the sum of the"), r("name")]),
                 seq(vec![phrase("the largest of the"), r("name")]),
                 seq(vec![phrase("the smallest of the"), r("name")]),
+                // The ends of a list (step 27).
+                seq(vec![phrase("the first of the"), r("name")]),
+                seq(vec![phrase("the last of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
                 // Texts made from texts (step 35e).
                 seq(vec![phrase("the lowercase of"), r("factor")]),

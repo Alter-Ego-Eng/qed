@@ -1,0 +1,17 @@
+Model Ends, version 1.
+> The first and last readings of a sensor (step 27).
+
+A Sensor has:
+> A sensor that keeps its latest readings.
+  - readings: list of at most 8 integer from 0 to 100
+  - latest: integer from 0 to 100, initially 0
+  - first seen: integer from 0 to 100, initially 0
+
+Rule "the latest is the last reading" for a Sensor:
+  the number of the readings is equal to 0 or the latest is equal to the last of the readings.
+
+State machine Life for a Sensor:
+  - states: Watching (initial)
+  - on read with value (integer from 0 to 100), Watching becomes Watching if the number of the readings is less than 8, then set the latest to the value and add the value to the readings
+  - on note, Watching becomes Watching if the number of the readings is greater than 0, then set the first seen to the first of the readings
+  - on peek, Watching becomes Watching, then set the first seen to (the first of the readings if the number of the readings is at least 1, otherwise 0)

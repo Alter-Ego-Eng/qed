@@ -486,7 +486,9 @@ impl<'t> Parser<'t> {
                         self.bump();
                         return Ok(Expr::Lowercase(Box::new(self.factor()?)));
                     }
-                    const AGGREGATES: [&str; 5] = ["number", "sum", "largest", "smallest", "length"];
+                    const AGGREGATES: [&str; 7] = [
+                        "number", "sum", "largest", "smallest", "length", "first", "last",
+                    ];
                     for w in AGGREGATES {
                         self.probe(self.i, Expected::Word(w.into()));
                     }
@@ -502,6 +504,8 @@ impl<'t> Parser<'t> {
                             Tok::Word(w) if w == "number" => Expr::Count(list),
                             Tok::Word(w) if w == "largest" => Expr::Extreme(true, list),
                             Tok::Word(w) if w == "smallest" => Expr::Extreme(false, list),
+                            Tok::Word(w) if w == "first" => Expr::EndOf(true, list),
+                            Tok::Word(w) if w == "last" => Expr::EndOf(false, list),
                             _ => Expr::Sum(list),
                         });
                     }

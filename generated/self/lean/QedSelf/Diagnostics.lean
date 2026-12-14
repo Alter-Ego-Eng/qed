@@ -272,6 +272,11 @@ inductive ModelRule where
     a timed transition reaches the gate lowered: qed gives its class a
     `time in state` attribute and a `time passes` event first -/
   | SMTimed
+  /-- Element: rule, transition, operation.
+    the first or last element of a list (`the first of`, `the last of`)
+    is read only where a condition shows the list is not empty, such as
+    `if the number of the readings is greater than 0` -/
+  | RListEnd
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -338,6 +343,7 @@ instance : ToJson ModelRule where
     | .EDerivedOrder => .str "EDerivedOrder"
     | .EDerivedType => .str "EDerivedType"
     | .SMTimed => .str "SMTimed"
+    | .RListEnd => .str "RListEnd"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -403,11 +409,12 @@ instance : FromJson ModelRule where
     | .str "EDerivedOrder" => .ok .EDerivedOrder
     | .str "EDerivedType" => .ok .EDerivedType
     | .str "SMTimed" => .ok .SMTimed
+    | .str "RListEnd" => .ok .RListEnd
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -473,6 +480,7 @@ def ModelRule.name : ModelRule → _root_.String
   | .EDerivedOrder => "EDerivedOrder"
   | .EDerivedType => "EDerivedType"
   | .SMTimed => "SMTimed"
+  | .RListEnd => "RListEnd"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -538,6 +546,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .EDerivedOrder => "Element: derived value.\na derived value uses only the derived values written before it, so\nnone depends on itself"
   | .EDerivedType => "Element: derived value.\nthe value of a derived value is well typed"
   | .SMTimed => "Element: transition.\na timed transition reaches the gate lowered: qed gives its class a\n`time in state` attribute and a `time passes` event first"
+  | .RListEnd => "Element: rule, transition, operation.\nthe first or last element of a list (`the first of`, `the last of`)\nis read only where a condition shows the list is not empty, such as\n`if the number of the readings is greater than 0`"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

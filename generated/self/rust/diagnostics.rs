@@ -284,12 +284,17 @@ pub enum ModelRule {
     /// a timed transition reaches the gate lowered: qed gives its class a
     /// `time in state` attribute and a `time passes` event first
     SMTimed,
+    /// Element: rule, transition, operation.
+    /// the first or last element of a list (`the first of`, `the last of`)
+    /// is read only where a condition shows the list is not empty, such as
+    /// `if the number of the readings is greater than 0`
+    RListEnd,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 62] = [
+    pub const ALL: [Self; 63] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -352,6 +357,7 @@ impl ModelRule {
         Self::EDerivedOrder,
         Self::EDerivedType,
         Self::SMTimed,
+        Self::RListEnd,
     ];
 
     /// The value's name in the model.
@@ -419,6 +425,7 @@ impl ModelRule {
             Self::EDerivedOrder => "EDerivedOrder",
             Self::EDerivedType => "EDerivedType",
             Self::SMTimed => "SMTimed",
+            Self::RListEnd => "RListEnd",
         }
     }
 
@@ -596,6 +603,9 @@ impl ModelRule {
             }
             Self::SMTimed => {
                 "Element: transition.\na timed transition reaches the gate lowered: qed gives its class a\n`time in state` attribute and a `time passes` event first"
+            }
+            Self::RListEnd => {
+                "Element: rule, transition, operation.\nthe first or last element of a list (`the first of`, `the last of`)\nis read only where a condition shows the list is not empty, such as\n`if the number of the readings is greater than 0`"
             }
         }
     }

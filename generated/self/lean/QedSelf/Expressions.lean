@@ -194,6 +194,37 @@ def TextShape.description : TextShape → _root_.String
   | .LettersAndDigits => "`has only letters and digits` (true of an empty text)"
   | .DigitFirst => "`starts with a digit`"
 
+/-- Which end of a list an `EndOf` reads. -/
+inductive ListEnd where
+  | First
+  | Last
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson ListEnd where
+  toJson
+    | .First => .str "First"
+    | .Last => .str "Last"
+
+instance : FromJson ListEnd where
+  fromJson?
+    | .str "First" => .ok .First
+    | .str "Last" => .ok .Last
+    | _ => .error "expected a ListEnd"
+
+/-- Every value, in the order of the model. -/
+def ListEnd.all : _root_.List ListEnd :=
+  [.First, .Last]
+
+/-- The value's name in the model. -/
+def ListEnd.name : ListEnd → _root_.String
+  | .First => "First"
+  | .Last => "Last"
+
+/-- The value's description in the model (empty if it has none). -/
+def ListEnd.description : ListEnd → _root_.String
+  | .First => ""
+  | .Last => ""
+
 mutual
 /-- A side-effect-free expression of the bounded action language. -/
 inductive Expr where
@@ -293,6 +324,11 @@ inductive Expr where
     counted from 1; the result is these texts one after the other, empty
     when the text is. -/
   | Spell (var : String) (index : String) (text : Expr) (value : Expr)
+  /-- `the first of the readings`, `the last of the readings`: the first or
+    last element of a list of values (step 27). An empty list has none,
+    so the gate accepts it only where a condition shows the list is not
+    empty, such as `if the number of the readings is greater than 0`. -/
+  | EndOf (list : Id) (which : ListEnd)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -344,6 +380,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Slice text start «end» => .obj #[("Slice", .obj #[("text", Expr.toJsonImpl text), ("start", Expr.toJsonImpl start), ("end", Expr.toJsonImpl «end»)])]
   | .Lowercase text => .obj #[("Lowercase", .obj #[("text", Expr.toJsonImpl text)])]
   | .Spell var index text value => .obj #[("Spell", .obj #[("var", toJson var), ("index", toJson index), ("text", Expr.toJsonImpl text), ("value", Expr.toJsonImpl value)])]
+  | .EndOf list which => .obj #[("EndOf", .obj #[("list", toJson list), ("which", toJson which)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -383,6 +420,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Slice" => return .Slice (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "start") (← body.getWith Expr.fromJsonImpl "end")
   | "Lowercase" => return .Lowercase (← body.getWith Expr.fromJsonImpl "text")
   | "Spell" => return .Spell (← body.getWith fromJson? "var") (← body.getWith fromJson? "index") (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "value")
+  | "EndOf" => return .EndOf (← body.getWith fromJson? "list") (← body.getWith fromJson? "which")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -478,7 +516,7 @@ mutual
   an aggregate or a quantifier, in itself or in any of its parts
   (`qed_model::expr::reads_list`). -/
 def reads (e : Expr) (list : String) : Bool :=
-  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (if ((match e with
+  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (if ((match e with
       | .Unary _ part2 => decide ((reads part2 list) = true)
       | .Binary _ part2 part3 => decide ((reads part2 list) = true) || decide ((reads part3 list) = true)
       | .Length part1 => decide ((reads part1 list) = true)
@@ -513,6 +551,9 @@ def reads (e : Expr) (list : String) : Bool :=
   | _ => rest)
   match e with
   | .Exists _ e_list _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .EndOf e_list _ => if (e_list = list) then true else rest
   | _ => rest)
   match e with
   | .Extreme e_list _ _ => if (e_list = list) then true else rest

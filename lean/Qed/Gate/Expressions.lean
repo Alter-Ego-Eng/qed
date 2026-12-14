@@ -84,6 +84,11 @@ def Ctx.paramType (Γ : Ctx) (p : String) : Option TypeRef :=
 def Ctx.literalEnum (Γ : Ctx) (l : Id) : Option Id :=
   (Γ.literals.find? (·.1 == l)).map (·.2)
 
+/-- The type of objects of a class. -/
+def _root_.Qed.Types.TypeRef.isClass : TypeRef → Bool
+  | .ClassTypeRef _ => true
+  | _ => false
+
 /-- A list attribute (`list of ...`), for aggregates and quantifiers. -/
 def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
   match Γ.attrs.find? (·.id == a) with
@@ -178,6 +183,10 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `the largest (smallest) of the LIST`, for a list of integers. -/
   | extreme {Γ : Ctx} {a : Id} {w : Extremum} {k : Int} {x : Attribute} :
       Γ.listAttr a = some x → x.type = intT → HasType Γ (.Extreme a w k) intT
+  /-- `the first (last) of the LIST`, for a list of values, not of objects
+  (step 27): an element, of the list's type. -/
+  | endOf {Γ : Ctx} {a : Id} {w : ListEnd} {x : Attribute} :
+      Γ.listAttr a = some x → x.type.isClass = false → HasType Γ (.EndOf a w) x.type
   /-- `the length of TEXT`: an integer. -/
   | length {Γ : Ctx} {e : Expr} : HasType Γ e textT → HasType Γ (.Length e) intT
   /-- `TEXT contains PART`. -/
@@ -296,6 +305,10 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Extreme a _ _ =>
     match Γ.listAttr a with
     | some x => if x.type = intT then some intT else none
+    | none => none
+  | Γ, .EndOf a _ =>
+    match Γ.listAttr a with
+    | some x => if x.type.isClass = false then some x.type else none
     | none => none
   | Γ, .Length e => if infer Γ e = some textT then some intT else none
   | Γ, .Contains t p =>
@@ -441,6 +454,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     next x hx =>
       split at h
       next hi => cases h; exact .extreme hx hi
+      next => cases h
+    next => cases h
+  | EndOf a w =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hi => cases h; exact .endOf hx hi
       next => cases h
     next => cases h
   | Length e ih =>

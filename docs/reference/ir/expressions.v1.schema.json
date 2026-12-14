@@ -907,6 +907,32 @@
             "Spell"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the first of the readings`, `the last of the readings`: the first or\nlast element of a list of values (step 27). An empty list has none,\nso the gate accepts it only where a condition shows the list is not\nempty, such as `if the number of the readings is greater than 0`.",
+          "properties": {
+            "EndOf": {
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "type": "string"
+                },
+                "which": {
+                  "$ref": "#/$defs/ListEnd"
+                }
+              },
+              "required": [
+                "list",
+                "which"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "EndOf"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -915,6 +941,14 @@
       "enum": [
         "Largest",
         "Smallest"
+      ],
+      "type": "string"
+    },
+    "ListEnd": {
+      "description": "Which end of a list an `EndOf` reads.",
+      "enum": [
+        "First",
+        "Last"
       ],
       "type": "string"
     },

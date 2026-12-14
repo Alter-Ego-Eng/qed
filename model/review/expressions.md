@@ -45,6 +45,11 @@ classDiagram
     LettersAndDigits
     DigitFirst
   }
+  class ListEnd {
+    <<enumeration>>
+    First
+    Last
+  }
   class Expr {
     <<abstract>>
   }
@@ -122,6 +127,9 @@ classDiagram
   class Spell {
     var: text
     index: text
+  }
+  class EndOf {
+    which: ListEnd
   }
   Expr <|-- BoolLit
   Expr <|-- IntLit
@@ -208,8 +216,11 @@ classDiagram
   Expr <|-- Spell
   Spell *-- "1" Expr : text
   Spell *-- "1" Expr : value
+  Expr <|-- EndOf
+  EndOf --> "1" Attribute : list
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
+  click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
   click Before href "#before" "The value of an attribute before the event (#96;the delivered before the"
   click Choice href "#choice" "A conditional value (#96;(5 if the total is less than 50, otherwise 0)#96;):"
@@ -229,6 +240,7 @@ classDiagram
   click Slice href "#slice" "#96;the characters 1 to 3 of the name#96;, #96;the character 2 of the name#96;: the"
   click Lowercase href "#lowercase" "#96;the lowercase of the name#96;: the text with each capital letter A to Z"
   click Spell href "#spell" "#96;(the concatenation, for each character c at position i of the name,"
+  click EndOf href "#endof" "#96;the first of the readings#96;, #96;the last of the readings#96;: the first or"
 ```
 
 ## UnaryOp
@@ -284,6 +296,15 @@ What a text test asks of a text.
 - **DigitFirst**
 
   `starts with a digit`
+
+## ListEnd
+
+*Enumeration.*
+
+Which end of a list an `EndOf` reads.
+
+- **First**
+- **Last**
 
 ## Expr
 
@@ -708,4 +729,18 @@ Attributes:
 - **index**: text
 - **text**: Expr
 - **value**: Expr
+
+## EndOf
+
+*Class, a kind of [Expr](#expr).*
+
+`the first of the readings`, `the last of the readings`: the first or
+last element of a list of values (step 27). An empty list has none,
+so the gate accepts it only where a condition shows the list is not
+empty, such as `if the number of the readings is greater than 0`.
+
+Attributes:
+
+- **list**: reference to Attribute
+- **which**: ListEnd
 

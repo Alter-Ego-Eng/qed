@@ -511,6 +511,16 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                 qed_model::ir::Extremum::Smallest => "min",
             }
         ),
+        // OCL's first() and last() are invalid on an empty sequence; the gate
+        // accepts qed's only where the list is shown not to be empty.
+        Expr::EndOf { list, which } => format!(
+            "self.{}{at}->{}()",
+            last_segment(list),
+            match which {
+                qed_model::ir::ListEnd::First => "first",
+                qed_model::ir::ListEnd::Last => "last",
+            }
+        ),
         Expr::Length { text } => format!("{}.size()", atom(text, pre)?),
         Expr::Contains { text, part } => {
             format!("({}.indexOf({}) > 0)", atom(text, pre)?, expr(part, pre)?)

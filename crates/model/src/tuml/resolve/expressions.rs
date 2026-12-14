@@ -175,6 +175,45 @@ impl Resolver {
                     empty: if *largest { r.min } else { r.max },
                 }
             }
+            S::EndOf(first, list) => {
+                let end = if *first { "first" } else { "last" };
+                // `the first of the pair`: an attribute `first` of an object,
+                // when the name is no list attribute.
+                let n = self.name(list)?;
+                let is_list = self
+                    .find_attr(scope.model, scope.class, &n)
+                    .is_some_and(|a| a.multiplicity.upper != Some(1));
+                if !is_list {
+                    let member = S::Member(
+                        Name {
+                            words: vec![end.to_string()],
+                            pos: list.pos,
+                        },
+                        Box::new(S::The(list.clone())),
+                    );
+                    return match self.expr(scope, &member) {
+                        Ok(e) => Ok(e),
+                        Err(member) => Err(self.list_attr(scope, list).err().unwrap_or(member)),
+                    };
+                }
+                let attr = self.list_attr(scope, list)?;
+                if matches!(attr.r#type, crate::ir::TypeRef::ClassTypeRef { .. }) {
+                    return Err(Error::at(
+                        list.pos,
+                        format!(
+                            "the {end} of a list of objects is not in the language yet: only lists of values (integers, texts, enumeration values) have a {end} element"
+                        ),
+                    ));
+                }
+                Expr::EndOf {
+                    list: attr.id.clone(),
+                    which: if *first {
+                        crate::ir::ListEnd::First
+                    } else {
+                        crate::ir::ListEnd::Last
+                    },
+                }
+            }
             S::Length(text) => {
                 let inner = self.expr(scope, text)?;
                 // `the length of the road`: an object's attribute `length`

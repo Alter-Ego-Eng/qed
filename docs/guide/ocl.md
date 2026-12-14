@@ -32,6 +32,7 @@ says what qed's *actions* mean. This page says what its *expressions* mean.
 | `C and D`, `C or D`, `not (C)` | `C and D`, `C or D`, `not C` | qed never mixes `and` and `or` without parentheses. OCL's precedence never matters, because the export writes every group in parentheses |
 | `the number of the readings` | `self.readings->size()` | |
 | `the sum of the readings` | `self.readings->sum()` | 0 when empty, in both |
+| `the first of the readings`, `the last of the readings` | `self.readings->first()`, `self.readings->last()` | invalid on an empty sequence in OCL; qed's gate accepts them only where the list is shown not to be empty |
 | `the length of T` | `T.size()` | |
 | `T contains U` | `T.indexOf(U) > 0` | OCL 2.4 `String::indexOf` |
 | `there is a reading of the readings such that C` | `self.readings->exists(reading \| C)` | |

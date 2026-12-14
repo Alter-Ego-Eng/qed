@@ -416,6 +416,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Count a => B.count a
   | .Sum a => lift2 sumIv (B.count a) (B.elem a)
   | .Extreme a _ k => (B.elem a).map (hullIv · ⟨k, k⟩)
+  | .EndOf a _ => B.elem a
   | .Length e => lengthBound B e
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
@@ -596,6 +597,15 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     rw [hsv] at hs
     have := extremeVals_bounds _ k xs v hs (hB.elem a e xs he' hxs)
     unfold hullIv Iv.has; simp only; omega
+  | EndOf a w =>
+    intro i v hb he
+    simp only [bound] at hb
+    simp only [eval, Option.bind_eq_some_iff] at he
+    obtain ⟨xs, hxs, hv⟩ := he
+    apply hB.elem a i xs hb hxs
+    split at hv
+    · exact List.mem_of_mem_head? hv
+    · exact List.mem_of_getLast? hv
   | Length e _ =>
     intro i v hb he
     simp only [bound] at hb

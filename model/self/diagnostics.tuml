@@ -267,6 +267,11 @@ A ModelRule is one of:
     > Element: transition.
     > a timed transition reaches the gate lowered: qed gives its class a
     > `time in state` attribute and a `time passes` event first
+  - RListEnd
+    > Element: rule, transition, operation.
+    > the first or last element of a list (`the first of`, `the last of`)
+    > is read only where a condition shows the list is not empty, such as
+    > `if the number of the readings is greater than 0`
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

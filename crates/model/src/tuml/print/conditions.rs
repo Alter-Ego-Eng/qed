@@ -267,6 +267,17 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             ),
             3,
         ),
+        Expr::EndOf { list, which } => (
+            format!(
+                "the {} of the {}",
+                match which {
+                    crate::ir::ListEnd::First => "first",
+                    crate::ir::ListEnd::Last => "last",
+                },
+                words(last_segment(list))
+            ),
+            3,
+        ),
         Expr::Extreme { list, extremum, .. } => (
             format!(
                 "the {} of the {}",

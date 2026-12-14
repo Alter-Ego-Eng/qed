@@ -31,6 +31,9 @@ A TextShape is one of:
   - DigitFirst
     > `starts with a digit`
 
+A ListEnd is one of: First, Last.
+> Which end of a list an `EndOf` reads.
+
 Operation uses with e (Expr) and name (text of at most 200 characters) gives boolean, decreasing the e:
 > Whether the expression reads the parameter named so, in itself or in
 > any of its parts (`qed_model::expr::uses_param`).
@@ -52,6 +55,7 @@ Operation reads with e (Expr) and list (identifier) gives boolean, decreasing th
   - true if the e is a Count and the list of the e is equal to the list
   - true if the e is a Sum and the list of the e is equal to the list
   - true if the e is an Extreme and the list of the e is equal to the list
+  - true if the e is an EndOf and the list of the e is equal to the list
   - true if the e is an Exists and the list of the e is equal to the list
   - true if the e is a ForAll and the list of the e is equal to the list
   - true if the e is an Accumulate and the list of the e is equal to the list
@@ -294,3 +298,11 @@ A Spell is a kind of Expr and has:
   - index: text
   - text: Expr
   - value: Expr
+
+An EndOf is a kind of Expr and has:
+> `the first of the readings`, `the last of the readings`: the first or
+> last element of a list of values (step 27). An empty list has none,
+> so the gate accepts it only where a condition shows the list is not
+> empty, such as `if the number of the readings is greater than 0`.
+  - list: reference to Attribute
+  - which: ListEnd

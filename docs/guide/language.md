@@ -200,6 +200,7 @@ State machine Life for a Logger:
 | `the number of the readings` | how many values the list holds |
 | `the sum of the readings` | the sum of a list of integers |
 | `the largest of the readings`, `the smallest of the readings` | the largest (smallest) value of a list of integers with a range; with no values, the lowest (highest) value of the range |
+| `the first of the readings`, `the last of the readings` | the first (last) value of a list of values, read only where a condition shows the list is not empty |
 | `the length of the name` | the number of characters of a text |
 | `the name contains "p"` | one text occurs in another |
 | `there is a reading of the readings such that …` | true if the condition holds for some value |
@@ -227,6 +228,36 @@ State machine Life for a Probe:
 Without the condition, the gate refuses `summarise` (`R.EffectRange`): with
 no readings, the spread would be 10 minus 4000.
 
+An empty list has no first or last value, so `the first of` and `the last
+of` are read only where a condition shows the list is not empty: the
+transition's condition, an operation case's condition, the condition of a
+conditional value, or the left side of `and` (of `or`, when it is false):
+
+```tuml
+Model Sensor, version 1.
+
+A Sensor has:
+  - readings: list of at most 8 integer from 0 to 100
+  - latest: integer from 0 to 100, initially 0
+  - first seen: integer from 0 to 100, initially 0
+
+Rule "the latest is the last reading" for a Sensor:
+  the number of the readings is equal to 0 or the latest is equal to the last of the readings.
+
+State machine Life for a Sensor:
+  - states: Watching (initial)
+  - on read with value (integer from 0 to 100), Watching becomes Watching if the number of the readings is less than 8, then set the latest to the value and add the value to the readings
+  - on note, Watching becomes Watching if the number of the readings is greater than 0, then set the first seen to the first of the readings
+  - on peek, Watching becomes Watching, then set the first seen to (the first of the readings if the number of the readings is at least 1, otherwise 0)
+```
+
+Without its condition, the gate refuses `note` (**R.ListEnd**: the readings
+may be empty there). `the first of the pair`, where the pair is an object
+with an attribute `first`, still reads that attribute. Lists of objects
+have no first or last element in the language yet, and the code generators
+refuse `the first of` for now; the simulator and OCL (`->first()`,
+`->last()`) read it.
+
 In a quantifier, the element (`reading`, `value`) is read like a parameter,
 with the list's type and range; its name may not be the name of an attribute
 or parameter. Write a quantifier inside parentheses when it is combined with
@@ -240,6 +271,8 @@ The gate proves that these bounds hold like ranges:
   as for `set`.
 - **R.TextLength**: a text set to an attribute fits its length; so does an
   initial text.
+- **R.ListEnd**: the first or last value of a list is read only where the
+  list is shown not to be empty.
 - **R.Aggregate**: a count, sum or length never leaves 32-bit integers (the
   sum of 8 values from 0 to 100 is between 0 and 800).
 

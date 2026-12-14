@@ -1,0 +1,1 @@
+- `the first of the readings` and `the last of the readings`: the ends of a list of values. The gate accepts them only where a condition shows the list is not empty (new rule R.ListEnd, proved sound) and reports any it does not follow; the simulator and OCL (`->first()`, `->last()`) read them; code generators refuse them for now.

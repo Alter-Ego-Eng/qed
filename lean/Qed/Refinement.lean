@@ -135,6 +135,8 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .TextTest _ _ => some (.bool false)
   -- Never reached either: fixed-size targets refuse texts made from texts.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => some (.bool false)
+  -- Not yet lowered: targets refuse the ends of lists (step 27).
+  | .EndOf _ _ => some (.bool false)
   | .Unary op x => (evalE now before env x).bind (op1 (unary op))
   | .Binary op l r => match evalE now before env l, evalE now before env r with
     | some a, some b => op2 (binary op) a b

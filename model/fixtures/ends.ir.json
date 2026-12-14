@@ -1,0 +1,310 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Sensor.readings",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 8
+          },
+          "name": "readings",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Sensor.latest",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "latest",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Sensor.firstSeen",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "firstSeen",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A sensor that keeps its latest readings.",
+      "id": "Sensor",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "Count": {
+                      "list": "Sensor.readings"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Sensor.latest"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "EndOf": {
+                      "list": "Sensor.readings",
+                      "which": "Last"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Sensor.theLatestIsTheLastReading",
+          "name": "theLatestIsTheLastReading"
+        }
+      ],
+      "name": "Sensor",
+      "statemachine": {
+        "description": null,
+        "id": "Sensor.Life",
+        "initial": "Sensor.Life.Watching",
+        "name": "Life",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Sensor.Life.Watching",
+            "name": "Watching"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Sensor.latest",
+                "value": {
+                  "ParamRef": {
+                    "name": "value"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "read",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "value",
+                  "range": {
+                    "max": 100,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Sensor.readings"
+                  }
+                },
+                "op": "Lt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 8
+                  }
+                }
+              }
+            },
+            "id": "Sensor.Life[Watching->Watching on read]",
+            "source": "Sensor.Life.Watching",
+            "target": "Sensor.Life.Watching",
+            "updates": [
+              {
+                "op": "Append",
+                "target": "Sensor.readings",
+                "value": {
+                  "ParamRef": {
+                    "name": "value"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Sensor.firstSeen",
+                "value": {
+                  "EndOf": {
+                    "list": "Sensor.readings",
+                    "which": "First"
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "note",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Count": {
+                    "list": "Sensor.readings"
+                  }
+                },
+                "op": "Gt",
+                "rhs": {
+                  "IntLit": {
+                    "value": 0
+                  }
+                }
+              }
+            },
+            "id": "Sensor.Life[Watching->Watching on note]",
+            "source": "Sensor.Life.Watching",
+            "target": "Sensor.Life.Watching",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Sensor.firstSeen",
+                "value": {
+                  "Choice": {
+                    "chosen": {
+                      "EndOf": {
+                        "list": "Sensor.readings",
+                        "which": "First"
+                      }
+                    },
+                    "condition": {
+                      "Binary": {
+                        "lhs": {
+                          "Count": {
+                            "list": "Sensor.readings"
+                          }
+                        },
+                        "op": "Ge",
+                        "rhs": {
+                          "IntLit": {
+                            "value": 1
+                          }
+                        }
+                      }
+                    },
+                    "other": {
+                      "IntLit": {
+                        "value": 0
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "peek",
+              "params": []
+            },
+            "guard": null,
+            "id": "Sensor.Life[Watching->Watching on peek]",
+            "source": "Sensor.Life.Watching",
+            "target": "Sensor.Life.Watching",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "The first and last readings of a sensor (step 27).",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Ends",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

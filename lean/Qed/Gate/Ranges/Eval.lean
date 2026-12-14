@@ -256,6 +256,10 @@ def eval : Env → Expr → Option Val
   | ρ, .Sum a => (ρ.list a).bind fun xs => (sumVals xs).map .int
   | ρ, .Extreme a w k =>
     (ρ.list a).bind fun xs => (extremeVals (w == .Largest) k xs).map .int
+  -- No element of an empty list: the gate accepts `the first of` only where
+  -- a condition shows the list is not empty (step 27).
+  | ρ, .EndOf a w =>
+    (ρ.list a).bind fun xs => if w == .First then xs.head? else xs.getLast?
   | ρ, .Length e =>
     match eval ρ e with
     | some (.text s) => some (.int s.length)

@@ -114,7 +114,9 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         Expr::AttrRef { attr: a } | Expr::Before { attr: a } | Expr::Member { attr: a, .. } => {
             Some(read_type(attr(a)?))
         }
-        Expr::Sum { list } | Expr::Extreme { list, .. } => Some(attr(list)?.r#type.clone()),
+        Expr::Sum { list } | Expr::Extreme { list, .. } | Expr::EndOf { list, .. } => {
+            Some(attr(list)?.r#type.clone())
+        }
         Expr::ParamRef { .. } => None,
         Expr::DerivedRef { derived } => {
             let d = model

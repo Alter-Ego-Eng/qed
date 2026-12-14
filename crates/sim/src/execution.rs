@@ -515,6 +515,14 @@ impl<'a> Sim<'a> {
                 *extremum == qed_model::ir::Extremum::Largest,
                 *empty,
             )?),
+            // None on an empty list, which the gate rules out (step 27).
+            Expr::EndOf { list: l, which } => {
+                let items = list(l)?;
+                match which {
+                    qed_model::ir::ListEnd::First => items.into_iter().next()?,
+                    qed_model::ir::ListEnd::Last => items.into_iter().last()?,
+                }
+            }
             Expr::Accumulate {
                 var,
                 list: l,

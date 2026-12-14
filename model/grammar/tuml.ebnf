@@ -263,6 +263,11 @@ factor        = NUMBER | STRING | "true" | "false"
                                                 (* of a list of integers with a range;
                                                    when empty, the range's lowest (highest)
                                                    value *)
+              | "the" ( "first" | "last" ) "of" "the" name
+                                                (* the first or last element of a
+                                                   list of values (step 27), read only
+                                                   where a condition shows the list is
+                                                   not empty (rule R.ListEnd) *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
               | "the" "lowercase" "of" factor   (* capital letters A to Z in lowercase *)
               | "the" "character" position "of" factor

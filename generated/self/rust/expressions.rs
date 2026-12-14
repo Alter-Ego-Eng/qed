@@ -17,6 +17,7 @@ pub const DECLARED: &[&str] = &[
     "BinaryOp",
     "Extremum",
     "TextShape",
+    "ListEnd",
     "Expr",
 ];
 
@@ -190,6 +191,38 @@ impl TextShape {
             Self::LowercaseFirst => "`starts with a lowercase letter`",
             Self::LettersAndDigits => "`has only letters and digits` (true of an empty text)",
             Self::DigitFirst => "`starts with a digit`",
+        }
+    }
+}
+
+/// Which end of a list an `EndOf` reads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ListEnd {
+    First,
+    Last,
+}
+
+impl ListEnd {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::First,
+        Self::Last,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::First => "First",
+            Self::Last => "Last",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::First => "",
+            Self::Last => "",
         }
     }
 }
@@ -403,6 +436,14 @@ pub enum Expr {
         text: Box<Expr>,
         value: Box<Expr>,
     },
+    /// `the first of the readings`, `the last of the readings`: the first or
+    /// last element of a list of values (step 27). An empty list has none,
+    /// so the gate accepts it only where a condition shows the list is not
+    /// empty, such as `if the number of the readings is greater than 0`.
+    EndOf {
+        list: Id,
+        which: ListEnd,
+    },
 }
 
 impl Expr {
@@ -490,7 +531,7 @@ pub fn calls(e: &Expr, operation: &str) -> bool {
 /// (`qed_model::expr::reads_list`).
 #[rustfmt::skip]
 pub fn reads(e: &Expr, list: &str) -> bool {
-    matches!(e, Expr::Count { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Sum { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Extreme { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Exists { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::ForAll { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Accumulate { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Distinct { list: e_list, .. } if (*e_list) == (*list)) || e.children().into_iter().any(|part| reads(part, list))
+    matches!(e, Expr::Count { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Sum { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Extreme { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::EndOf { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Exists { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::ForAll { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Accumulate { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Distinct { list: e_list, .. } if (*e_list) == (*list)) || e.children().into_iter().any(|part| reads(part, list))
 }
 
 /// Operation "binds".

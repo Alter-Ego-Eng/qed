@@ -169,6 +169,7 @@ pub fn recursion(model: &Model, target: &Target) -> Result<(), CartridgeError> {
 /// target cannot store.
 pub fn view(model: &Model, target: &Target) -> Result<View, CartridgeError> {
     recursion(model, target)?;
+    crate::procedure::refuse_made_texts(model)?;
     if let Some(a) = model.associations.first() {
         return Err(refuse(
             target,
