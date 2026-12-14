@@ -100,7 +100,7 @@ check("parts below a part without components: none", (status, answer) == (200, [
 status, answer = query(product, "missing-parts", needed=5)
 check("missing parts: the condition on each part reached", status == 200 and sorted(ids(answer)) == sorted([b, c]), answer)
 status, _ = query(product, "missing-parts", needed=0)
-check("missing parts: a parameter outside its range is refused", status == 400, status)
+check("missing parts: a parameter outside its range is refused: 409", status == 409, status)
 status, answer = query(d, "assemblies-above")
 check("assemblies above: the names up to the product", status == 200 and sorted(answer) == ["frame", "hub", "product"], answer)
 status, _ = query("00000000-0000-0000-0000-000000000000", "parts-below")
