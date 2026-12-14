@@ -40,8 +40,16 @@ profile's lowering, platform gate and generators: their refusals come back in
 the same report as the gate's (`model/sessions/pump-patient`: a text the
 embedded targets cannot store is refused in round 1).
 
-After `--rounds N` refused proposals (3 by default), qed stops, the model is
-unchanged, and the exit status is 1.
+After `--rounds N` refused proposals (3 by default, at most 20), qed stops,
+the model is unchanged, and the exit status is 1.
+
+The loop itself is a model: the state machine `Progress` of
+[`model/self/process.tuml`](../../model/self/process.tuml), generated into
+Rust (`qed_model::process`) and Lean (`Qed.Process`). `qed change` fires its
+events as it goes (`propose`, `accept`, `refuse`, `exhaust`, `run out`), so
+the round limit is the model's condition, and `lean/Qed/Process.lean`
+proves from the generated functions that a proposal counts one round and
+never passes the limit, and that an accepted or abandoned run moves no more.
 
 ## Sources
 

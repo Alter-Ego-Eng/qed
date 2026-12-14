@@ -252,6 +252,24 @@ every class of the repository's models and fixtures
 (`crates/model/tests/self_rules.rs`). Queries with parameters or an
 ordering, and finders, are refused for now, with the reason.
 
+### qed's processes as state machines
+
+A process of qed is a class with a state machine in a self model
+(step 27): the change loop is `Change` in
+[`model/self/process.tuml`](../../model/self/process.tuml), with the rounds
+proposed, their limit, and the states Proposing, Checking, Accepted and
+Abandoned. The gate checks it as any model (every state reachable, the
+round within its range, which made the limit's condition say `the round is
+at most 19`). The self cartridge lowers a machine to an enumeration of its
+states and an attribute holding the current one, so the structure and its
+JSON come from the usual code, and generates the events: in Rust, a method
+that fires the first transition whose state and condition hold and says
+whether one did; in Lean, a function giving the object after it, or none.
+The effects are computed from the values before the transition, as in the
+simulator. `qed change` drives the generated `Change`; the theorems of
+`lean/Qed/Process.lean` are proved from the generated functions. Events
+with parameters, lists, calls or times are refused for now.
+
 ## Transformations written in qed
 
 Model transformations are written in qed's own language

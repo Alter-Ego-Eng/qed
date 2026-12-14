@@ -42,12 +42,19 @@ impl Cartridge for SelfCartridge {
         &["self"]
     }
     fn generate(&self, input: &Input<'_>, out: &mut Emitter) -> Result<(), CartridgeError> {
-        let mut meta = Meta::new(input.model)?;
+        // qed's processes: each state machine as its states and the
+        // attribute holding the current one (`machines.rs`).
+        let lowered = machines::lower(input.model)?;
+        let mut meta = Meta::new(&lowered)?;
         meta.used = input.used;
         let module = module(input.model);
         out.emit(
             format!("rust/{}.rs", module.to_ascii_lowercase()),
-            meta.rust() + &meta.rust_ops()? + &meta.rust_rules()? + &meta.rust_queries()?,
+            meta.rust()
+                + &meta.rust_ops()?
+                + &meta.rust_rules()?
+                + &meta.rust_queries()?
+                + &meta.rust_machines()?,
         )?;
         out.emit(format!("lean/QedSelf/{module}.lean"), meta.lean()?)?;
         Ok(())
@@ -630,6 +637,7 @@ impl<'m> Meta<'m> {
         s.push_str(&self.lean_ops()?);
         s.push_str(&self.lean_rules()?);
         s.push_str(&self.lean_queries()?);
+        s.push_str(&self.lean_machines()?);
         s.push_str(&format!("\nend Qed.{module}\n"));
         Ok(s)
     }
@@ -852,6 +860,7 @@ impl Meta<'_> {
 }
 
 mod lean_rules;
+mod machines;
 mod ops;
 mod queries;
 mod rust_rules;
@@ -869,6 +878,23 @@ mod tests {
         assert_eq!(rust_ident("type"), "r#type");
         assert_eq!(rust_ident("abstract"), "r#abstract");
         assert_eq!(rust_ident("name"), "name");
+    }
+
+    /// A process whose event has parameters is refused with the reason.
+    #[test]
+    fn processes_it_cannot_generate_are_refused() {
+        let text = "Model M, version 1.\n\nA Run has:\n  - count: integer from 0 to 9, initially 0\n\nState machine Life for a Run:\n  - states: Idle (initial), Busy\n  - on start with n (integer from 0 to 9), Idle becomes Busy\n";
+        let model = qed_model::tuml::parse(text).unwrap();
+        let lowered = machines::lower(&model).unwrap();
+        assert_eq!(lowered.enums[0].name, "Life");
+        assert_eq!(lowered.classes[0].attrs[1].name, "life");
+        let meta = Meta::new(&lowered).unwrap();
+        match meta.rust_machines() {
+            Err(CartridgeError::Unsupported { reason, .. }) => {
+                assert!(reason.contains("parameters"), "{reason}");
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// Queries the self cartridge does not generate yet are refused with

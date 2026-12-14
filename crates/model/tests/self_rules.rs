@@ -555,3 +555,34 @@ fn generated_queries_agree_with_the_gate_on_every_fixture() {
         "{classes} classes, {lists} lists"
     );
 }
+
+/// The change loop of `model/self/process.tuml` (step 27), generated: the
+/// events fire as its transitions say, and the round limit is a guard.
+#[test]
+fn the_generated_change_loop_follows_its_state_machine() {
+    use qed_model::process::{Change, Progress};
+    let mut run = Change {
+        limit: 2,
+        ..Change::initial()
+    };
+    assert_eq!((run.round, run.progress.clone()), (0, Progress::Proposing));
+    assert!(!run.accept(), "nothing to accept before a proposal");
+    assert!(!run.exhaust(), "rounds are left");
+    assert!(run.propose());
+    assert!(!run.propose(), "one proposal at a time");
+    assert!(run.refuse());
+    assert!(run.propose());
+    assert_eq!(run.round, 2);
+    assert!(run.refuse());
+    assert!(!run.propose(), "the limit is reached");
+    assert!(run.exhaust());
+    assert_eq!(run.progress, Progress::Abandoned);
+    assert!(
+        !run.propose() && !run.run_out(),
+        "an abandoned run stays so"
+    );
+    let mut run = Change::initial();
+    assert!(run.propose() && run.accept());
+    assert_eq!(run.progress, Progress::Accepted);
+    assert!(run.rounds_stay_within_the_limit());
+}

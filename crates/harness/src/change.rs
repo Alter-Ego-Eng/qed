@@ -18,6 +18,7 @@
 use qed_adapters::{CommandSource, FileSource, PatchSource, Request, Usage};
 use qed_model::grammar::{self, Start};
 use qed_model::ir::{Diagnostic, Severity};
+use qed_model::process::{Change, Progress};
 use qed_model::tuml;
 use serde::Serialize;
 
@@ -66,8 +67,8 @@ fn options<'a>(args: &[&'a str]) -> Result<Options<'a>> {
                 o.rounds = value(it.next(), flag)?
                     .parse()
                     .ok()
-                    .filter(|n| *n > 0)
-                    .ok_or("--rounds needs a positive number")?;
+                    .filter(|n| (1..=20).contains(n))
+                    .ok_or("--rounds needs a number from 1 to 20 (the limit of model/self/process.tuml)")?;
             }
             "--transcript" => o.transcript = Some(value(it.next(), flag)?),
             "--review" => o.review = Some(value(it.next(), flag)?),
@@ -167,7 +168,17 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
     let mut rounds = Vec::new();
     let mut feedback: Option<String> = None;
     let mut accepted = None;
-    for round in 1..=o.rounds {
+    // The loop is the state machine of `model/self/process.tuml`, generated:
+    // each step fires its event, and the round limit is the model's guard.
+    let mut run = Change {
+        limit: i64::from(o.rounds),
+        ..Change::initial()
+    };
+    loop {
+        if run.exhaust() {
+            break;
+        }
+        let round = u32::try_from(run.round + 1).expect("the round is within 1 to 20");
         let request = Request {
             round,
             change: &change,
@@ -177,8 +188,10 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         };
         let Some(proposal) = src.propose(&request)? else {
             eprintln!("qed: round {round}: the source has no more patches");
+            run.run_out();
             break;
         };
+        assert!(run.propose(), "a round within the limit");
         let patch_name = format!("patch, round {round}");
         let (patch, fixes) = tuml::fix::auto_patch(&model_text, &proposal.patch);
         let corrected: Vec<String> = fixes
@@ -258,18 +271,24 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
             usage: proposal.usage,
         });
         if let Some(m) = model {
+            run.accept();
             accepted = Some((m, patch));
             break;
         }
+        run.refuse();
         feedback = Some(fb);
     }
+    debug_assert!(matches!(
+        run.progress,
+        Progress::Accepted | Progress::Abandoned
+    ));
 
     if let Some(path) = o.transcript {
         let t = Transcript {
             model: model_file,
             change: &change,
             source: &source_name,
-            accepted: accepted.is_some(),
+            accepted: run.progress == Progress::Accepted,
             rounds,
         };
         std::fs::write(path, format!("{}\n", serde_json::to_string_pretty(&t)?))?;

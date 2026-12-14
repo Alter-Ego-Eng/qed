@@ -1,0 +1,25 @@
+Model Process, version 1.
+
+A Change has:
+> One run of the change loop (`qed change`, step 27): a source proposes
+> patches for a requested change, qed checks each against the grammar and
+> the gates, and answers a refused one with every problem, until a patch
+> passes or the rounds run out. The model file is written only once the
+> change is accepted.
+  - round: integer from 0 to 20, initially 0
+    > The rounds proposed so far.
+  - limit: integer from 1 to 20, initially 3
+    > The most rounds the source is given (`--rounds`).
+
+Rule "rounds stay within the limit" for a Change:
+  the round is at most the limit.
+> A source is never asked for more patches than it was given rounds.
+
+State machine Progress for a Change:
+> Where the run of the loop is.
+  - states: Proposing (initial), Checking, Accepted (final), Abandoned (final)
+  - on propose, Proposing becomes Checking if the round is less than the limit and the round is at most 19, then set the round to the round plus 1
+  - on accept, Checking becomes Accepted
+  - on refuse, Checking becomes Proposing
+  - on exhaust, Proposing becomes Abandoned if the round is equal to the limit
+  - on run out, Proposing becomes Abandoned

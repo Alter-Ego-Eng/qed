@@ -83,6 +83,10 @@ pub mod naming;
 /// 35e), generated; `naming` calls them.
 #[path = "../../../generated/self/rust/naming.rs"]
 pub mod conventions;
+/// qed's own processes as state machines (`model/self/process.tuml`, step
+/// 27), generated: the change loop of `qed change` drives `Change`.
+#[path = "../../../generated/self/rust/process.rs"]
+pub mod process;
 pub mod rule_terms;
 pub mod rules;
 pub mod time;
