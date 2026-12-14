@@ -42,9 +42,9 @@ and 5 faults: 160 samples per fault count.
 | Faults | Shown in first report | Noise | `qed fix` restores | Faults `qed fix` repairs | Wrong fixes | Rounds, first only | Rounds, all at once | Rounds after `qed fix` |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 100% | 0 | 100% | 100% | 0% | 1.00 | 1.00 | 0.00 |
-| 2 | 99% | 0 | 100% | 100% | 0% | 2.00 | 1.01 | 0.00 |
-| 3 | 100% | 0 | 100% | 100% | 0% | 3.00 | 1.01 | 0.00 |
-| 5 | 99% | 0 | 100% | 100% | 0% | 5.00 | 1.07 | 0.00 |
+| 2 | 100% | 0 | 100% | 100% | 0% | 2.00 | 1.01 | 0.00 |
+| 3 | 100% | 0 | 100% | 100% | 0% | 3.00 | 1.00 | 0.00 |
+| 5 | 99% | 0 | 100% | 100% | 0% | 5.00 | 1.04 | 0.00 |
 
 Since 2026-12-12 the pump has requirements (step 26), so faults also land on
 requirement lines and the samples moved. Three changes kept or raised every
@@ -58,6 +58,11 @@ used. One figure is lower: with five faults, rounds with every problem at
 once are 1.07 (1.04 before), because a requirement whose class name is
 misspelled hides the problems of its items until the class is corrected, as
 a rule does.
+
+On 2026-12-14 the probe gained its drift (`the last of the samples minus
+the first of the samples`), so the samples moved again; every share is
+unchanged, and rounds with every problem at once are 1.04 with five
+faults.
 
 By kind, for single faults, `qed fix` restores attributes, enumeration
 values, types (91% before), operations, dropped keywords (53% before) and
