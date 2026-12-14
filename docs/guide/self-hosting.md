@@ -270,6 +270,22 @@ simulator. `qed change` drives the generated `Change`; the theorems of
 `lean/Qed/Process.lean` are proved from the generated functions. Events
 with parameters, lists, calls or times are refused for now.
 
+### qed's own requirements
+
+qed states what it must meet as requirements of its self models (step 27),
+written and checked like any model's ([Requirements and
+traceability](requirements.md)): `QED-SYS-1 a change ends` with
+`QED-SRS-1` and `QED-SRS-2` in `process.tuml`, `QED-SYS-2 well-formed
+models` with `QED-SRS-3` and `QED-SRS-4` in `qed.tuml`, and `QED-SYS-3
+sound state machines` with `QED-SRS-5` in `machines.tuml`. Each names the
+rules, operations, queries, states and transitions that meet it, so the
+gate refuses a change that would leave one pointing at nothing, and the
+documentation page of each model (`qed render`) has their traceability
+table. The evidence is cited by label: the Lean theorems and Rust tests
+that back a requirement name it, and a test checks that every software
+requirement of qed is cited by one and that every label cited is written
+(`crates/model/tests/self_rules.rs`).
+
 ## Transformations written in qed
 
 Model transformations are written in qed's own language

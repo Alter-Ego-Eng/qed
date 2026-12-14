@@ -23,3 +23,27 @@ State machine Progress for a Change:
   - on refuse, Checking becomes Proposing
   - on exhaust, Proposing becomes Abandoned if the round is equal to the limit
   - on run out, Proposing becomes Abandoned
+
+Requirement "QED-SYS-1 a change ends".
+> A change requested of qed ends, and changes the model only when it is
+> right: a source is asked for a bounded number of patches, and the model
+> is written only once a patch passes the grammar and the gates (system
+> requirement of qed itself, step 27).
+
+Requirement "QED-SRS-1 rounds within the limit" for a Change, refining "QED-SYS-1 a change ends":
+> A source is asked for one patch per round, and for no more rounds than
+> it was given; when they run out, the change is abandoned.
+  - Rule "rounds stay within the limit"
+  - the round
+  - the limit
+  - on propose, Proposing becomes Checking
+  - on exhaust, Proposing becomes Abandoned
+  - on run out, Proposing becomes Abandoned
+
+Requirement "QED-SRS-2 written only when accepted" for a Change, refining "QED-SYS-1 a change ends":
+> A refused patch goes back to the source with every problem; only an
+> accepted one ends the change with a new model, and nothing moves after.
+  - on accept, Checking becomes Accepted
+  - on refuse, Checking becomes Proposing
+  - state Accepted
+  - state Abandoned

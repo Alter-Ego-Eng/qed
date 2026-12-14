@@ -11,7 +11,8 @@ import QedSelf.Process
 namespace Qed.ProcessFacts
 open Qed.Process
 
-/-- A proposal counts one round and stays within the limit. -/
+/-- A proposal counts one round and stays within the limit
+(QED-SRS-1 rounds within the limit). -/
 theorem propose_counts {x y : Change} (h : x.propose = some y) :
     y.round = x.round + 1 ∧ y.round ≤ y.limit ∧ y.limit = x.limit := by
   unfold Change.propose at h
@@ -29,7 +30,8 @@ theorem limit_kept {x y : Change}
     simp only [Change.propose, Change.accept, Change.refuse, Change.exhaust, Change.runOut] at h <;>
     split at h <;> cases h <;> rfl
 
-/-- An accepted or abandoned run takes no event. -/
+/-- An accepted or abandoned run takes no event (QED-SRS-2 written only
+when accepted). -/
 theorem final_stays {x : Change} (hf : x.progress = .Accepted ∨ x.progress = .Abandoned) :
     x.propose = none ∧ x.accept = none ∧ x.refuse = none ∧ x.exhaust = none
       ∧ x.runOut = none := by

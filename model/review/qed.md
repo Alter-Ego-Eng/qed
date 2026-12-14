@@ -676,6 +676,51 @@ Attributes:
 
   `highest first`; otherwise the lowest first.
 
+## Requirements
+
+### QED-SYS-2 well-formed models
+
+*Detailed by QED-SRS-3 types and classes resolve, QED-SRS-4 names are identifiers.*
+
+qed generates only from models whose names, types and inheritance mean
+one thing: every name is an identifier, every type is declared, and no
+class is a kind of itself (system requirement of qed itself, step 27).
+
+### QED-SRS-3 types and classes resolve
+
+*For [Model](#model). Refines QED-SYS-2 well-formed models.*
+
+Every type an attribute names is built in, declared here or declared by
+another model; superclasses and association ends name classes, and
+inheritance has no circles.
+
+Met by:
+
+- operation resolves
+- Rule "a superclass is a class"
+- Rule "association ends name classes"
+- Rule "inheritance has no circles"
+
+### QED-SRS-4 names are identifiers
+
+*For [Class](#class). Refines QED-SYS-2 well-formed models.*
+
+The name of a class becomes a name in generated code, and its lists are
+known to every step that reads them.
+
+Met by:
+
+- Rule "the name of a class is an identifier"
+- query list attributes
+
+### Traceability
+
+| Requirement | Refines | Met by |
+| --- | --- | --- |
+| QED-SYS-2 well-formed models | — | — |
+| QED-SRS-3 types and classes resolve | QED-SYS-2 well-formed models | operation resolves<br>Rule "a superclass is a class"<br>Rule "association ends name classes"<br>Rule "inheritance has no circles" |
+| QED-SRS-4 names are identifiers | QED-SYS-2 well-formed models | Rule "the name of a class is an identifier"<br>query list attributes |
+
 ## Queries
 
 - **list attributes for a Class**: each attribute of the attrs such that the upper of the multiplicity of the attribute is absent or the upper of the multiplicity of the attribute is not equal to 1.

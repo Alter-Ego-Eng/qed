@@ -97,7 +97,8 @@ def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
 
 /-- The query `list attributes` of qed's metamodel (`model/self/qed.tuml`,
 generated into `QedSelf/IR.lean`) gives the attributes the gate takes for
-lists: those whose upper bound is not 1 (step 27). -/
+lists: those whose upper bound is not 1 (step 27; QED-SRS-4 names are
+identifiers). -/
 theorem listAttributes_are_lists {c : Class} {a : Attribute} :
     a ∈ c.listAttributes ↔ a ∈ c.attrs ∧ a.multiplicity.upper ≠ some 1 := by
   rw [Class.listAttributes_mem]

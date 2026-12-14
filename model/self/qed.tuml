@@ -306,3 +306,23 @@ Query list attributes for a Class:
 > The attributes of the class that hold several values: lists, bounded or
 > not (step 27). The resolver names them when a list is expected, and the
 > Lean theorem `Class.listAttributes_mem` says which attributes it gives.
+
+Requirement "QED-SYS-2 well-formed models".
+> qed generates only from models whose names, types and inheritance mean
+> one thing: every name is an identifier, every type is declared, and no
+> class is a kind of itself (system requirement of qed itself, step 27).
+
+Requirement "QED-SRS-3 types and classes resolve" for a Model, refining "QED-SYS-2 well-formed models":
+> Every type an attribute names is built in, declared here or declared by
+> another model; superclasses and association ends name classes, and
+> inheritance has no circles.
+  - operation resolves
+  - Rule "a superclass is a class"
+  - Rule "association ends name classes"
+  - Rule "inheritance has no circles"
+
+Requirement "QED-SRS-4 names are identifiers" for a Class, refining "QED-SYS-2 well-formed models":
+> The name of a class becomes a name in generated code, and its lists are
+> known to every step that reads them.
+  - Rule "the name of a class is an identifier"
+  - query list attributes

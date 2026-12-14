@@ -249,3 +249,38 @@ Attributes:
   The call says `or refuse`: if the operation refuses, so does the
   event.
 
+## Requirements
+
+### QED-SYS-3 sound state machines
+
+*Detailed by QED-SRS-5 states and transitions.*
+
+The state machines qed generates behave as written: they start in one
+of their states, reach every state, never leave a final one, and never
+leave the next state to chance (system requirement of qed itself,
+step 27).
+
+### QED-SRS-5 states and transitions
+
+*For [StateMachine](#statemachine). Refines QED-SYS-3 sound state machines.*
+
+The initial state and the ends of every transition are states of the
+machine, each state is reached from the initial one, nothing leaves a
+final state, and two transitions without a condition never share a
+state and an event.
+
+Met by:
+
+- Rule "the initial state is a state"
+- Rule "transition ends are states"
+- Rule "every state is reachable"
+- Rule "no exit from a final state"
+- Rule "transitions are deterministic"
+
+### Traceability
+
+| Requirement | Refines | Met by |
+| --- | --- | --- |
+| QED-SYS-3 sound state machines | — | — |
+| QED-SRS-5 states and transitions | QED-SYS-3 sound state machines | Rule "the initial state is a state"<br>Rule "transition ends are states"<br>Rule "every state is reachable"<br>Rule "no exit from a final state"<br>Rule "transitions are deterministic" |
+

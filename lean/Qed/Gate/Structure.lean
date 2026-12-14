@@ -21,7 +21,8 @@ def TypeRefResolves (m : Model) : TypeRef → Prop
   | .ClassTypeRef t => t ∈ classIds m ∨ t ∈ forwardIds m
 
 /-- The operation "resolves" of `model/self/qed.tuml`, generated (step 27),
-decides this specification: the checker calls the generated code. -/
+decides this specification: the checker calls the generated code
+(QED-SRS-3 types and classes resolve). -/
 theorem resolves_iff (m : Model) (t : TypeRef) : resolves m t = true ↔ TypeRefResolves m t := by
   cases t with
   | ClassTypeRef t =>
