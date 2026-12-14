@@ -34,6 +34,7 @@ fn rename_in(e: &mut Expr, from: &str, to: &str) {
                 rename_in(object, from, to)
             }
             Expr::Repeat { start, .. } => rename_in(start, from, to),
+            Expr::Spell { text, .. } => rename_in(text, from, to),
             _ => {}
         },
         _ => {
@@ -99,7 +100,11 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::Repeat { .. }
         | Expr::Accumulate { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),
-        Expr::StringLit { .. } => prim(P::String),
+        Expr::StringLit { .. }
+        | Expr::Concat { .. }
+        | Expr::Slice { .. }
+        | Expr::Lowercase { .. }
+        | Expr::Spell { .. } => prim(P::String),
         Expr::EnumLit { literal } => {
             let (owner, _) = literal.rsplit_once('.')?;
             Some(T::EnumTypeRef {
@@ -170,5 +175,26 @@ pub fn text_shape(shape: &crate::ir::TextShape, s: &str) -> bool {
         T::CapitalFirst => s.chars().next().is_some_and(|c| c.is_ascii_uppercase()),
         T::LowercaseFirst => s.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
         T::LettersAndDigits => s.chars().all(|c| c.is_ascii_alphanumeric()),
+        T::DigitFirst => s.chars().next().is_some_and(|c| c.is_ascii_digit()),
     }
+}
+
+/// The meaning of `the characters START to END of TEXT` (step 35e):
+/// positions counted from 1, both included; those outside the text are
+/// left out. As `QedRules.slice` defines it in Lean.
+pub fn slice(s: &str, start: i64, end: i64) -> String {
+    s.chars()
+        .enumerate()
+        .filter(|(k, _)| {
+            let p = *k as i64 + 1;
+            start <= p && p <= end
+        })
+        .map(|(_, c)| c)
+        .collect()
+}
+
+/// The meaning of `the lowercase of TEXT` (step 35e): the capital letters
+/// A to Z as lowercase letters, other characters unchanged.
+pub fn lowercase(s: &str) -> String {
+    s.to_ascii_lowercase()
 }

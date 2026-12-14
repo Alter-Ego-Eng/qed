@@ -78,6 +78,11 @@ pub mod invoke;
 pub mod lowering;
 pub mod metamodels;
 pub mod naming;
+
+/// The naming conventions written in qed (`model/self/naming.tuml`, step
+/// 35e), generated; `naming` calls them.
+#[path = "../../../generated/self/rust/naming.rs"]
+pub mod conventions;
 pub mod rule_terms;
 pub mod rules;
 pub mod time;

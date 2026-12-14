@@ -163,6 +163,7 @@ def textShape : TextShape → String → Bool
   | .CapitalFirst, s => QedRules.capitalFirst s
   | .LowercaseFirst, s => QedRules.lowercaseFirst s
   | .LettersAndDigits, s => QedRules.lettersAndDigits s
+  | .DigitFirst, s => QedRules.digitFirst s
 
 /-- `n` rounds of `f` from `x`: what a value computed in rounds reaches. -/
 def rounds (f : Val → Option Val) : Nat → Val → Option Val
@@ -199,6 +200,17 @@ theorem evalEach_mem {f : Val → Option Val} :
     | tail _ hy =>
       obtain ⟨x', hx', h'⟩ := evalEach_mem xs zs hzs y hy
       exact ⟨x', List.mem_cons_of_mem _ hx', h'⟩
+
+/-- The texts made for each character and its position, one after the other
+(`(the concatenation, for each character …)`, step 35e). -/
+def spellEach (f : Char → Int → Option String) : List (Char × Nat) → Option String
+  | [] => some ""
+  | (c, k) :: r => (f c k).bind fun x => (spellEach f r).map (x ++ ·)
+
+/-- The text a value gives, if it gives one. -/
+def asText : Option Val → Option String
+  | some (.text s) => some s
+  | _ => none
 
 /-- Integer, boolean, text and enumeration expressions. Decimals are not
 evaluated here: ranges are integer ranges. -/
@@ -252,6 +264,27 @@ def eval : Env → Expr → Option Val
     match eval ρ t, eval ρ p with
     | some (.text a), some (.text b) => some (.bool (textContains a b))
     | _, _ => none
+  -- Texts made from texts (step 35e).
+  | ρ, .Concat a b =>
+    match eval ρ a, eval ρ b with
+    | some (.text x), some (.text y) => some (.text (x ++ y))
+    | _, _ => none
+  | ρ, .Slice t s e =>
+    match eval ρ t, eval ρ s, eval ρ e with
+    | some (.text x), some (.int i), some (.int j) => some (.text (QedRules.slice x i j))
+    | _, _, _ => none
+  | ρ, .Lowercase t =>
+    match eval ρ t with
+    | some (.text x) => some (.text (QedRules.lowercase x))
+    | _ => none
+  -- A text made character by character: the value for each character (a
+  -- text of one character) and its position, counted from 1.
+  | ρ, .Spell v i t b =>
+    match eval ρ t with
+    | some (.text x) =>
+      (spellEach (fun c k => asText (eval ((ρ.bind v (.text (String.singleton c))).bind i (.int k)) b))
+        (x.toList.zipIdx 1)).map .text
+    | _ => none
   | ρ, .Exists v a b =>
     (ρ.list a).map fun xs => .bool (xs.any fun x => eval (ρ.bind v x) b == some (.bool true))
   | ρ, .ForAll v a b =>

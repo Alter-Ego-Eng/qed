@@ -236,6 +236,10 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::Presence { .. }
         | E::ElementsOf { .. }
         | E::Parts { .. }
+        | E::Concat { .. }
+        | E::Slice { .. }
+        | E::Lowercase { .. }
+        | E::Spell { .. }
         | E::Reachable { .. }
         | E::TextTest { .. }
         | E::Distinct { .. }

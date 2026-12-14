@@ -3,62 +3,12 @@ The interval of each expression from declared ranges (`bound`), narrowed by
 what a true or false condition establishes (`refine`, `refineFalse`), with
 their soundness proofs.
 -/
-import Qed.Gate.Ranges.Eval
+import Qed.Gate.Ranges.Lengths
 
 namespace Qed.Ranges
 open Qed.Diagnostics (ModelRule)
 open Qed Qed.IR Qed.Expressions
 
-/-! ## Bounds from declared ranges (checker) -/
-
-/-- The declared (or narrowed) interval of each attribute and parameter, of
-the number of elements and the elements of each list, and of the length of
-each text. -/
-structure Bounds where
-  attr : Id → Option Iv
-  param : String → Option Iv
-  count : Id → Option Iv
-  elem : Id → Option Iv
-  len : Id → Option Iv
-  plen : String → Option Iv
-  /-- Intervals of whole expressions that a condition bounds: `the delivered
-  plus the remaining is at most 5000` bounds that sum, which the intervals of
-  its terms alone do not. -/
-  exprs : List (Expr × Iv)
-  /-- The range of the result of each operation: what a call left after
-  expansion gives (step 35b). -/
-  result : Id → Option Iv := fun _ => none
-
-/-- A state respects the bounds: every bounded integer lies in its interval,
-every bounded list and text has a size within its interval, and the integer
-elements of a list lie in their interval. -/
-structure Fits (B : Bounds) (ρ : Env) : Prop where
-  attr : ∀ a i v, B.attr a = some i → ρ.attr a = some (.int v) → i.has v
-  param : ∀ p i v, B.param p = some i → ρ.param p = some (.int v) → i.has v
-  count : ∀ a i xs, B.count a = some i → ρ.list a = some xs → i.has xs.length
-  elem : ∀ a i xs, B.elem a = some i → ρ.list a = some xs → ∀ v, .int v ∈ xs → i.has v
-  len : ∀ a i s, B.len a = some i → ρ.attr a = some (.text s) → i.has s.length
-  plen : ∀ p i s, B.plen p = some i → ρ.param p = some (.text s) → i.has s.length
-  exprs : ∀ e i v, (e, i) ∈ B.exprs → eval ρ e = some (.int v) → i.has v
-  result : ∀ o args i v, B.result o = some i → ρ.call o args = some (.int v) → i.has v
-
-def lift2 (f : Iv → Iv → Iv) : Option Iv → Option Iv → Option Iv
-  | some i, some j => some (f i j)
-  | _, _ => none
-
-/-- The sum of `k` elements each in `e`, for `k` in `c` (never negative):
-between `k` times the smallest and `k` times the largest element. -/
-def sumIv (c e : Iv) : Iv := ⟨(mulIv c ⟨e.lo, e.lo⟩).lo, (mulIv c ⟨e.hi, e.hi⟩).hi⟩
-
-/-- The length of a text: of a text attribute or parameter with a stated
-length, or of a literal. -/
-def lengthBound (B : Bounds) : Expr → Option Iv
-  | .AttrRef a => B.len a
-  | .ParamRef p => B.plen p
-  | .StringLit s => some ⟨s.length, s.length⟩
-  | _ => none
-
-/-! ## Facts from a condition -/
 
 /-- Narrow an interval by `v op k` (the variable on the left). -/
 def narrow (op : BinaryOp) (k : Int) (i : Iv) : Iv :=
@@ -654,21 +604,11 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     next s hs =>
       simp only [Option.some.injEq, Val.int.injEq] at he
       subst he
-      cases e with
-      | AttrRef a => exact hB.len a i s hb hs
-      | ParamRef p => exact hB.plen p i s hb hs
-      | StringLit s0 =>
-        simp only [lengthBound, Option.some.injEq] at hb
-        simp only [eval, Option.some.injEq, Val.text.injEq] at hs
-        subst hb; subst hs
-        exact ⟨Int.le_refl _, Int.le_refl _⟩
-      | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
-      | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
-      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _
-      | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ =>
-        simp [lengthBound] at hb
+      exact lengthBound_sound hB hb hs
     next => cases he
   | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ =>
+    intro i v hb _; simp [bound] at hb
+  | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _ =>
     intro i v hb _; simp [bound] at hb
   | Choice c a b _ iha ihb =>
     intro i v hb he

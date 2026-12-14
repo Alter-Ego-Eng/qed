@@ -255,6 +255,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             | Expr::Repeat { var, .. }
             | Expr::Parts { var, .. } => var == name,
             Expr::Distinct { var, other, .. } => var == name || other == name,
+            Expr::Spell { var, index, .. } => var == name || index == name,
             _ => false,
         }
     }
@@ -269,6 +270,9 @@ fn generated_walks_agree_with_the_hand_written_ones() {
                 rename(object, from, to)
             }
             Expr::Repeat { var, start, .. } if var == from => rename(start, from, to),
+            Expr::Spell {
+                var, index, text, ..
+            } if var == from || index == from => rename(text, from, to),
             Expr::Distinct { var, other, .. } if var == from || other == from => {}
             _ => {
                 for c in e.children_mut() {
@@ -292,6 +296,10 @@ fn generated_walks_agree_with_the_hand_written_ones() {
         }
         if let Expr::Distinct { other, .. } = e {
             out.insert(other.clone());
+        }
+        if let Expr::Spell { var, index, .. } = e {
+            out.insert(var.clone());
+            out.insert(index.clone());
         }
         if let Expr::Exists { var, .. }
         | Expr::ForAll { var, .. }
@@ -360,4 +368,142 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             held[k]
         );
     }
+}
+
+/// The naming conventions of `model/self/naming.tuml` (`snake`, `plural`,
+/// `kebab`), generated (step 35e), back to back with the hand-written Rust
+/// they replaced, on every name of every fixture and self model and on
+/// names chosen for their edges (acronyms, digits, endings).
+#[test]
+fn generated_naming_agrees_with_the_hand_written_one() {
+    fn snake(name: &str) -> String {
+        let mut out = String::new();
+        let chars: Vec<char> = name.chars().collect();
+        for (i, &c) in chars.iter().enumerate() {
+            if c.is_ascii_uppercase() {
+                let prev_lower =
+                    i > 0 && (chars[i - 1].is_ascii_lowercase() || chars[i - 1].is_ascii_digit());
+                let acronym_end = i > 0
+                    && chars[i - 1].is_ascii_uppercase()
+                    && chars.get(i + 1).is_some_and(|n| n.is_ascii_lowercase());
+                if prev_lower || acronym_end {
+                    out.push('_');
+                }
+                out.push(c.to_ascii_lowercase());
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    }
+    fn plural(name: &str) -> String {
+        let vowel = |c: char| "aeiou".contains(c);
+        let chars: Vec<char> = name.chars().collect();
+        let n = chars.len();
+        if n >= 2 && chars[n - 1] == 'y' && !vowel(chars[n - 2]) {
+            format!("{}ies", &name[..name.len() - 1])
+        } else if ["s", "x", "z", "ch", "sh"]
+            .iter()
+            .any(|e| name.ends_with(e))
+        {
+            format!("{name}es")
+        } else {
+            format!("{name}s")
+        }
+    }
+    fn names(v: &serde_json::Value, out: &mut BTreeSet<String>) {
+        match v {
+            serde_json::Value::String(s) => {
+                for part in s.split(['.', ' ']) {
+                    if !part.is_empty() && part.len() <= 200 {
+                        out.insert(part.to_string());
+                    }
+                }
+            }
+            serde_json::Value::Array(xs) => xs.iter().for_each(|x| names(x, out)),
+            serde_json::Value::Object(m) => m.iter().for_each(|(k, x)| {
+                out.insert(k.clone());
+                names(x, out)
+            }),
+            _ => {}
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model");
+    let mut all = BTreeSet::new();
+    for dir in ["fixtures", "fixtures/gate"] {
+        for f in std::fs::read_dir(root.join(dir)).unwrap() {
+            let p = f.unwrap().path();
+            if p.to_string_lossy().ends_with(".ir.json") {
+                let v: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+                names(&v, &mut all);
+            }
+        }
+    }
+    // Every word of the models, and pairs of them joined in camel case.
+    for dir in ["self", "domain"] {
+        for f in std::fs::read_dir(root.join(dir)).unwrap() {
+            let p = f.unwrap().path();
+            if !p.to_string_lossy().ends_with(".tuml") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&p).unwrap();
+            let words: Vec<&str> = text
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter(|w| !w.is_empty())
+                .collect();
+            for pair in words.windows(2) {
+                all.insert(pair[0].to_string());
+                let mut second = pair[1].to_string();
+                if let Some(first) = second.get(..1) {
+                    second = first.to_ascii_uppercase() + &second[1..];
+                }
+                all.insert(format!("{}{second}", pair[0]));
+            }
+        }
+    }
+    for name in [
+        "",
+        "a",
+        "A",
+        "y",
+        "ay",
+        "by",
+        "IRVersion",
+        "HTTPServer",
+        "address2Line",
+        "itemCount",
+        "OrderLine",
+        "box",
+        "church",
+        "wish",
+        "quiz",
+        "bus",
+        "day",
+        "category",
+        "x1Y",
+        "ABC",
+        "aBC",
+        "Ab",
+        "é",
+        "Éa",
+        "a_b",
+        "already_snake",
+    ] {
+        all.insert(name.to_string());
+    }
+    let mut compared = 0;
+    for n in &all {
+        assert_eq!(qed_model::naming::snake(n), snake(n), "snake of {n:?}");
+        assert_eq!(
+            qed_model::naming::kebab(n),
+            snake(n).replace('_', "-"),
+            "kebab of {n:?}"
+        );
+        let s = snake(n);
+        assert_eq!(qed_model::naming::plural(&s), plural(&s), "plural of {s:?}");
+        assert_eq!(qed_model::naming::plural(n), plural(n), "plural of {n:?}");
+        compared += 1;
+    }
+    assert!(compared > 1000, "{compared} names compared");
 }

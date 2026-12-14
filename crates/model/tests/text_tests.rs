@@ -45,5 +45,5 @@ fn shapes_are_ascii_letters_and_digits() {
 fn a_shape_is_named_after_starts_with() {
     let text = CATALOGUE.replace("starts with a capital letter", "starts with a small letter");
     let e = tuml::parse(&text).unwrap_err().to_string();
-    assert!(e.contains("\"capital\" or \"lowercase\""), "{e}");
+    assert!(e.contains("\"capital\", \"lowercase\" or \"digit\""), "{e}");
 }

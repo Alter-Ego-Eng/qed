@@ -21,6 +21,7 @@
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
        such contains gives otherwise becomes until
+     and a name ends before the words "followed by".
 *)
 
 model         = "Model" UPPER "," "version" NUMBER [ "," uses ] "." [ description ] { declaration } ;
@@ -211,6 +212,7 @@ comparison    = value "is" relation value
                                                    attribute to another *)
               | value "contains" value          (* a text contains another *)
               | value "starts" "with" ( "a" | "an" ) ( "capital" | "lowercase" ) "letter"
+              | value "starts" "with" "a" "digit"
               | value "has" "only" "letters" "and" "digits" (* ASCII, true when empty *)
               | value accepted value            (* read as the canonical comparison *)
               | value "is" [ "not" ] "between" value "and" value
@@ -249,7 +251,8 @@ accepted      = "is" "greater" "than" "or" "equal" "to"
               | "equals" ;
 
 (* Values: usual precedence, "times" binds tighter than "plus" and "minus". *)
-value         = term { ( "plus" | "minus" ) term } ;
+value         = term { ( "plus" | "minus" | "followed" "by" ) term } ;
+                                                (* "followed by": two texts joined *)
 term          = factor { "times" factor } ;
 factor        = NUMBER | STRING | "true" | "false"
               | "negative" factor
@@ -261,6 +264,12 @@ factor        = NUMBER | STRING | "true" | "false"
                                                    when empty, the range's lowest (highest)
                                                    value *)
               | "the" "length" "of" factor      (* the number of characters of a text *)
+              | "the" "lowercase" "of" factor   (* capital letters A to Z in lowercase *)
+              | "the" "character" position "of" factor
+              | "the" "characters" position "to" position "of" factor
+                                                (* the characters at these positions,
+                                                   counted from 1; positions outside the
+                                                   text are left out (step 35e) *)
               | "the" "result" "of" name [ "with" "(" value { "," value } ")" ]
                                                 (* the value of a library operation written
                                                    before, that never refuses; expanded into
@@ -283,6 +292,12 @@ factor        = NUMBER | STRING | "true" | "false"
                                                    value and, each round, stays once the
                                                    condition holds, else becomes the second;
                                                    1 to 10000 rounds *)
+              | "(" "the" "concatenation" "," "for" "each" "character" name
+                "at" "position" name "of" factor "," "of" value ")"
+                                                (* a text made character by character
+                                                   (step 35e): the value for each
+                                                   character, read as the first name, at
+                                                   its position, the second name *)
               | "(" "the" "sum" "," "for" "each" name "of" "the" name ","
                 "of" value ")"                  (* a sum over a list (step 35c): the value
                                                    of each element, added; 0 when the list
@@ -291,6 +306,7 @@ factor        = NUMBER | STRING | "true" | "false"
    e.g. (5 if the total is less than 50, 2 if the total is less than 200,
    otherwise 0). Always in parentheses, so its "if" and its commas never
    meet a guard's or an effect's. *)
+position      = NUMBER | "(" value ")" | "the" name ;  (* "of" follows it *)
 cases         = "if" condition "," { value "if" condition "," } "otherwise" value ;
 
 (* ---------------------------------------------------------------------------

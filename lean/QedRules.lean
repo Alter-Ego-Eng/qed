@@ -141,4 +141,33 @@ def lowercaseFirst (s : String) : Bool :=
 
 def lettersAndDigits (s : String) : Bool := s.toList.all Char.isAlphanum
 
+def digitFirst (s : String) : Bool :=
+  match s.toList with
+  | c :: _ => c.isDigit
+  | [] => false
+
+/-- The characters `p` occur in `cs`, in order and together. -/
+def occurs (p : List Char) : List Char → Bool
+  | [] => p.isEmpty
+  | c :: cs => p.isPrefixOf (c :: cs) || occurs p cs
+
+/-- The part occurs in the text (an empty part occurs in every text). -/
+def contains (text part : String) : Bool := occurs part.toList text.toList
+
+/-- `the characters START to END of TEXT` (step 35e): the characters at the
+positions from `start` to `end`, counted from 1, both included; positions
+outside the text are left out. -/
+def slice (text : String) (start stop : Int) : String :=
+  String.ofList ((text.toList.zipIdx 1).filterMap fun (c, k) =>
+    if start ≤ (k : Int) ∧ (k : Int) ≤ stop then some c else none)
+
+/-- `the lowercase of TEXT`: the capital letters A to Z as lowercase ones. -/
+def lowercase (text : String) : String := String.ofList (text.toList.map Char.toLower)
+
+/-- `(the concatenation, for each character c at position i of TEXT, of
+VALUE)`: the values for each character, as a text of one character, and its
+position, counted from 1, one after the other. -/
+def spell (text : String) (value : String → Int → String) : String :=
+  String.join ((text.toList.zipIdx 1).map fun (c, k) => value (String.singleton c) k)
+
 end QedRules

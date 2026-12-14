@@ -87,3 +87,15 @@ Plan, each part keeping what the gate proves today for bounded models:
   generated function agrees with the hand-written one on every expression
   of every fixture. Next: the other walks (`lists`, renaming), then the
   naming conventions (character-level text operations).
+- 2026-12-14, third part of 35e: the walks `calls`, `reads` and `binds`
+  are written in the metamodel and generated; renaming asks `binds`.
+- 2026-12-14, end of 35e: texts made from texts (`followed by`, `the
+  characters I to J of X`, `the lowercase of X`, `(the concatenation, for
+  each character c at position i of X, of …)`), typed by the gate, which
+  proves their length bounds. The naming conventions are the model
+  `model/self/naming.tuml`, generated in Rust (`qed_model::conventions`,
+  which `qed_model::naming` calls) and in Lean (examples checked by the
+  kernel), and compared with the hand-written functions on every word of
+  the repository. With the walks of the first parts and the rules of the
+  metamodels (inheritance without circles, reachability), step 35e is
+  done.

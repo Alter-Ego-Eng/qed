@@ -453,6 +453,12 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                     .to_string(),
             );
         }
+        Expr::Concat { .. } | Expr::Slice { .. } | Expr::Lowercase { .. } | Expr::Spell { .. } => {
+            return Err(
+                "texts made from texts (followed by, characters, lowercase, concatenation) have no OCL form in qed's subset yet (OCL's substring refuses positions outside the text)"
+                    .to_string(),
+            );
+        }
         Expr::Parts { .. } => {
             return Err(
                 "the parts of an object have no OCL form in qed's subset (OCL has no generic containment walk)"

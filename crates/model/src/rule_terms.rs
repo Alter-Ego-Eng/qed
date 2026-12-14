@@ -40,6 +40,46 @@ pub fn letters_and_digits(s: &str) -> bool {
     s.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// The text starts with a digit: `QedRules.digitFirst`.
+pub fn digit_first(s: &str) -> bool {
+    s.chars().next().is_some_and(|c| c.is_ascii_digit())
+}
+
+/// The number of characters: `String.length` in Lean.
+pub fn length(s: &str) -> i64 {
+    s.chars().count() as i64
+}
+
+/// The part occurs in the text: `QedRules.contains`.
+pub fn contains(text: &str, part: &str) -> bool {
+    text.contains(part)
+}
+
+/// `A followed by B` (step 35e): `String.append` in Lean.
+pub fn concat(a: &str, b: &str) -> String {
+    format!("{a}{b}")
+}
+
+/// `the characters START to END of TEXT`: `QedRules.slice`.
+pub fn slice(text: &str, start: i64, end: i64) -> String {
+    crate::expr::slice(text, start, end)
+}
+
+/// `the lowercase of TEXT`: `QedRules.lowercase`.
+pub fn lowercase(text: &str) -> String {
+    crate::expr::lowercase(text)
+}
+
+/// `(the concatenation, for each character c at position i of TEXT, of
+/// VALUE)`: `QedRules.spell`, positions counted from 1.
+pub fn spell(text: &str, value: impl Fn(&str, &i64) -> String) -> String {
+    let mut out = String::new();
+    for (k, c) in text.chars().enumerate() {
+        out.push_str(&value(c.encode_utf8(&mut [0; 4]), &(k as i64 + 1)));
+    }
+    out
+}
+
 /// No two elements at different places are the same: `List.Pairwise` of
 /// the negation, as the Lean rules state it.
 pub fn pairwise<T>(items: &[T], differ: impl Fn(&T, &T) -> bool) -> bool {
@@ -68,6 +108,14 @@ mod tests {
         assert!(capital_first("Order") && !capital_first("order") && !capital_first(""));
         assert!(lowercase_first("itemCount") && !lowercase_first("Item"));
         assert!(letters_and_digits("a1B") && !letters_and_digits("a-b"));
+        assert!(digit_first("2x") && !digit_first("x2") && !digit_first(""));
+        assert_eq!(slice("order", 2, 4), "rde");
+        assert_eq!(slice("order", 0, 1), "o");
+        assert_eq!(slice("order", 5, 9), "r");
+        assert_eq!(slice("order", 4, 2), "");
+        assert_eq!(lowercase("ItemÉ2"), "itemÉ2");
+        assert_eq!(concat("a", "b"), "ab");
+        assert_eq!(spell("ab", |c, i| format!("{c}{i}")), "a1b2");
         assert!(pairwise(&[1, 2, 3], |a, b| a != b) && !pairwise(&[1, 2, 1], |a, b| a != b));
     }
 }

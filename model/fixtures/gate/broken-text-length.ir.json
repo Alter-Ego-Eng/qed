@@ -1,0 +1,282 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Label.code",
+          "initial": null,
+          "kind": "Value",
+          "length": 20,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "code",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Label.slug",
+          "initial": null,
+          "kind": "Value",
+          "length": 20,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "slug",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A label with a code and its slug.",
+      "id": "Label",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Label.slug"
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "Lowercase": {
+                  "text": {
+                    "AttrRef": {
+                      "attr": "Label.code"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Label.theSlugIsTheCodeInLowercase",
+          "name": "theSlugIsTheCodeInLowercase"
+        }
+      ],
+      "name": "Label",
+      "statemachine": null,
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Texts made from texts (step 35e): joined, cut, lowercased, and made\ncharacter by character. The gate bounds their lengths.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Texts",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": null,
+          "kind": null,
+          "result": {
+            "Spell": {
+              "index": "i",
+              "text": {
+                "ParamRef": {
+                  "name": "name"
+                }
+              },
+              "value": {
+                "Choice": {
+                  "chosen": {
+                    "Concat": {
+                      "first": {
+                        "ParamRef": {
+                          "name": "c"
+                        }
+                      },
+                      "second": {
+                        "StringLit": {
+                          "value": "."
+                        }
+                      }
+                    }
+                  },
+                  "condition": {
+                    "TextTest": {
+                      "shape": "CapitalFirst",
+                      "text": {
+                        "ParamRef": {
+                          "name": "c"
+                        }
+                      }
+                    }
+                  },
+                  "other": {
+                    "StringLit": {
+                      "value": ""
+                    }
+                  }
+                }
+              },
+              "var": "c"
+            }
+          }
+        }
+      ],
+      "context": null,
+      "description": "The capital letters of a name, each followed by a dot.",
+      "id": "initials",
+      "measure": null,
+      "name": "initials",
+      "params": [
+        {
+          "capacity": null,
+          "length": 40,
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": 80,
+        "name": "result",
+        "range": null,
+        "type": {
+          "PrimTypeRef": {
+            "prim": "String"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "TextTest": {
+              "shape": "DigitFirst",
+              "text": {
+                "ParamRef": {
+                  "name": "name"
+                }
+              }
+            }
+          },
+          "kind": null,
+          "result": {
+            "Concat": {
+              "first": {
+                "Concat": {
+                  "first": {
+                    "StringLit": {
+                      "value": "#"
+                    }
+                  },
+                  "second": {
+                    "Lowercase": {
+                      "text": {
+                        "Slice": {
+                          "end": {
+                            "IntLit": {
+                              "value": 3
+                            }
+                          },
+                          "start": {
+                            "IntLit": {
+                              "value": 1
+                            }
+                          },
+                          "text": {
+                            "ParamRef": {
+                              "name": "name"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "second": {
+                "StringLit": {
+                  "value": "-d"
+                }
+              }
+            }
+          }
+        },
+        {
+          "condition": null,
+          "kind": null,
+          "result": {
+            "Concat": {
+              "first": {
+                "StringLit": {
+                  "value": "#"
+                }
+              },
+              "second": {
+                "Lowercase": {
+                  "text": {
+                    "ParamRef": {
+                      "name": "name"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "context": null,
+      "description": "A tag: the first three characters of the name in lowercase, then its\nlength if it starts with a digit.",
+      "id": "tag",
+      "measure": null,
+      "name": "tag",
+      "params": [
+        {
+          "capacity": null,
+          "length": 40,
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": 42,
+        "name": "result",
+        "range": null,
+        "type": {
+          "PrimTypeRef": {
+            "prim": "String"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

@@ -157,6 +157,8 @@ inductive TextShape where
   | LowercaseFirst
   /-- `has only letters and digits` (true of an empty text) -/
   | LettersAndDigits
+  /-- `starts with a digit` -/
+  | DigitFirst
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson TextShape where
@@ -164,29 +166,33 @@ instance : ToJson TextShape where
     | .CapitalFirst => .str "CapitalFirst"
     | .LowercaseFirst => .str "LowercaseFirst"
     | .LettersAndDigits => .str "LettersAndDigits"
+    | .DigitFirst => .str "DigitFirst"
 
 instance : FromJson TextShape where
   fromJson?
     | .str "CapitalFirst" => .ok .CapitalFirst
     | .str "LowercaseFirst" => .ok .LowercaseFirst
     | .str "LettersAndDigits" => .ok .LettersAndDigits
+    | .str "DigitFirst" => .ok .DigitFirst
     | _ => .error "expected a TextShape"
 
 /-- Every value, in the order of the model. -/
 def TextShape.all : _root_.List TextShape :=
-  [.CapitalFirst, .LowercaseFirst, .LettersAndDigits]
+  [.CapitalFirst, .LowercaseFirst, .LettersAndDigits, .DigitFirst]
 
 /-- The value's name in the model. -/
 def TextShape.name : TextShape → _root_.String
   | .CapitalFirst => "CapitalFirst"
   | .LowercaseFirst => "LowercaseFirst"
   | .LettersAndDigits => "LettersAndDigits"
+  | .DigitFirst => "DigitFirst"
 
 /-- The value's description in the model (empty if it has none). -/
 def TextShape.description : TextShape → _root_.String
   | .CapitalFirst => "`starts with a capital letter`"
   | .LowercaseFirst => "`starts with a lowercase letter`"
   | .LettersAndDigits => "`has only letters and digits` (true of an empty text)"
+  | .DigitFirst => "`starts with a digit`"
 
 mutual
 /-- A side-effect-free expression of the bounded action language. -/
@@ -269,6 +275,24 @@ inductive Expr where
     35e). An operation that calls itself on such a part ends, as each part
     is smaller than the object. -/
   | Parts (all : Bool) (var : String) (object : Expr) (body : Expr)
+  /-- `the name followed by "s"`: the characters of the first text, then
+    those of the second (step 35e). -/
+  | Concat (first : Expr) (second : Expr)
+  /-- `the characters 1 to 3 of the name`, `the character 2 of the name`: the
+    characters of a text from one position to another, counted from 1 and
+    both included (step 35e). Positions outside the text are left out, so
+    the slice is empty when none is inside. -/
+  | Slice (text : Expr) (start : Expr) («end» : Expr)
+  /-- `the lowercase of the name`: the text with each capital letter A to Z
+    written as its lowercase letter, other characters unchanged (step 35e). -/
+  | Lowercase (text : Expr)
+  /-- `(the concatenation, for each character c at position i of the name,
+    of VALUE)`: a text made character by character (step 35e). For each
+    character of the text, in order, the value is a text in which `the c`
+    is that character (a text of one character) and `the i` its position,
+    counted from 1; the result is these texts one after the other, empty
+    when the text is. -/
+  | Spell (var : String) (index : String) (text : Expr) (value : Expr)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -316,6 +340,10 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Repeat var start step stop rounds => .obj #[("Repeat", .obj #[("var", toJson var), ("start", Expr.toJsonImpl start), ("step", Expr.toJsonImpl step), ("stop", Expr.toJsonImpl stop), ("rounds", toJson rounds)])]
   | .Accumulate var list value => .obj #[("Accumulate", .obj #[("var", toJson var), ("list", toJson list), ("value", Expr.toJsonImpl value)])]
   | .Parts all var object body => .obj #[("Parts", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("body", Expr.toJsonImpl body)])]
+  | .Concat first second => .obj #[("Concat", .obj #[("first", Expr.toJsonImpl first), ("second", Expr.toJsonImpl second)])]
+  | .Slice text start «end» => .obj #[("Slice", .obj #[("text", Expr.toJsonImpl text), ("start", Expr.toJsonImpl start), ("end", Expr.toJsonImpl «end»)])]
+  | .Lowercase text => .obj #[("Lowercase", .obj #[("text", Expr.toJsonImpl text)])]
+  | .Spell var index text value => .obj #[("Spell", .obj #[("var", toJson var), ("index", toJson index), ("text", Expr.toJsonImpl text), ("value", Expr.toJsonImpl value)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -351,6 +379,10 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Repeat" => return .Repeat (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "start") (← body.getWith Expr.fromJsonImpl "step") (← body.getWith Expr.fromJsonImpl "stop") (← body.getWith fromJson? "rounds")
   | "Accumulate" => return .Accumulate (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "value")
   | "Parts" => return .Parts (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith Expr.fromJsonImpl "body")
+  | "Concat" => return .Concat (← body.getWith Expr.fromJsonImpl "first") (← body.getWith Expr.fromJsonImpl "second")
+  | "Slice" => return .Slice (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "start") (← body.getWith Expr.fromJsonImpl "end")
+  | "Lowercase" => return .Lowercase (← body.getWith Expr.fromJsonImpl "text")
+  | "Spell" => return .Spell (← body.getWith fromJson? "var") (← body.getWith fromJson? "index") (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "value")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -381,6 +413,10 @@ def uses (e : Expr) (name : String) : Bool :=
       | .Repeat _ part2 part3 part4 _ => decide ((uses part2 name) = true) || decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
       | .Accumulate _ _ part3 => decide ((uses part3 name) = true)
       | .Parts _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
+      | .Concat part1 part2 => decide ((uses part1 name) = true) || decide ((uses part2 name) = true)
+      | .Slice part1 part2 part3 => decide ((uses part1 name) = true) || decide ((uses part2 name) = true) || decide ((uses part3 name) = true)
+      | .Lowercase part1 => decide ((uses part1 name) = true)
+      | .Spell _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -418,6 +454,10 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .Repeat _ part2 part3 part4 _ => decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
       | .Accumulate _ _ part3 => decide ((calls part3 operation) = true)
       | .Parts _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
+      | .Concat part1 part2 => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true)
+      | .Slice part1 part2 part3 => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true)
+      | .Lowercase part1 => decide ((calls part1 operation) = true)
+      | .Spell _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -456,6 +496,10 @@ def reads (e : Expr) (list : String) : Bool :=
       | .Repeat _ part2 part3 part4 _ => decide ((reads part2 list) = true) || decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
       | .Accumulate _ _ part3 => decide ((reads part3 list) = true)
       | .Parts _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
+      | .Concat part1 part2 => decide ((reads part1 list) = true) || decide ((reads part2 list) = true)
+      | .Slice part1 part2 part3 => decide ((reads part1 list) = true) || decide ((reads part2 list) = true) || decide ((reads part3 list) = true)
+      | .Lowercase part1 => decide ((reads part1 list) = true)
+      | .Spell _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -493,7 +537,13 @@ end
   that reads the name reads that variable, not a parameter of the same
   name (`qed_model::expr::rename_param` leaves such parts alone). -/
 def binds (e : Expr) (name : String) : Bool :=
-  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := false
+  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := false
+  match e with
+  | .Spell _ e_index _ _ => if (e_index = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Spell e_var _ _ _ => if (e_var = name) then true else rest
+  | _ => rest)
   match e with
   | .Distinct _ e_other _ _ _ => if (e_other = name) then true else rest
   | _ => rest)

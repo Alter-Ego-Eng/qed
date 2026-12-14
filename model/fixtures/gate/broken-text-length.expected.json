@@ -1,0 +1,9 @@
+[
+  {
+    "element": "tag",
+    "hint": "give a shorter text, or widen the contract's length",
+    "message": "a case of tag may give 43 characters, but the contract promises at most 42",
+    "rule": "L.Meets",
+    "severity": "Error"
+  }
+]

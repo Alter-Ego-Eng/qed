@@ -451,6 +451,26 @@ impl Resolver {
                     value: Box::new(value),
                 }
             }
+            S::Concat(a, b) => {
+                let (first, second) = self.both(self.expr(scope, a), self.expr(scope, b))?;
+                Expr::Concat {
+                    first: Box::new(first),
+                    second: Box::new(second),
+                }
+            }
+            S::Slice(text, start, end) => {
+                let text = self.expr(scope, text)?;
+                let (start, end) = self.both(self.expr(scope, start), self.expr(scope, end))?;
+                Expr::Slice {
+                    text: Box::new(text),
+                    start: Box::new(start),
+                    end: Box::new(end),
+                }
+            }
+            S::Lowercase(text) => Expr::Lowercase {
+                text: Box::new(self.expr(scope, text)?),
+            },
+            S::Spell(var, index, text, value) => self.spell(scope, var, index, text, value)?,
             S::Repeat(var, start, step, until, rounds) => {
                 self.repeat(scope, var, start, step, until, *rounds)?
             }

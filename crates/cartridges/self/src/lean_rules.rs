@@ -283,6 +283,7 @@ impl<'m> Meta<'m> {
                     qed_model::ir::TextShape::CapitalFirst => "capitalFirst",
                     qed_model::ir::TextShape::LowercaseFirst => "lowercaseFirst",
                     qed_model::ir::TextShape::LettersAndDigits => "lettersAndDigits",
+                    qed_model::ir::TextShape::DigitFirst => "digitFirst",
                 },
                 go(text)?
             ),
@@ -375,6 +376,47 @@ impl<'m> Meta<'m> {
                 object,
                 body,
             } => self.lean_parts(c, *all, var, object, body, rule)?,
+            // Texts (step 35e), with the functions of `QedRules`.
+            Expr::Length { text } => format!("({}.length : Int)", go(text)?),
+            Expr::Contains { text, part } => {
+                format!("(QedRules.contains {} {} = true)", go(text)?, go(part)?)
+            }
+            Expr::Concat { first, second } => format!("({} ++ {})", go(first)?, go(second)?),
+            Expr::Slice { text, start, end } => {
+                format!("(QedRules.slice {} {} {})", go(text)?, go(start)?, go(end)?)
+            }
+            Expr::Lowercase { text } => format!("(QedRules.lowercase {})", go(text)?),
+            Expr::Spell {
+                var,
+                index,
+                text,
+                value,
+            } => {
+                let bound = |n: &str| {
+                    if qed_model::expressions::uses(value, n) {
+                        lean_ident(n)
+                    } else {
+                        "_".to_string()
+                    }
+                };
+                format!(
+                    "(QedRules.spell {} (fun {} {} => {}))",
+                    go(text)?,
+                    bound(var),
+                    bound(index),
+                    go(value)?
+                )
+            }
+            Expr::Choice {
+                condition,
+                chosen,
+                other,
+            } => format!(
+                "(if {} then {} else {})",
+                go(condition)?,
+                go(chosen)?,
+                go(other)?
+            ),
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 let q = if matches!(e, Expr::ForAll { .. }) {

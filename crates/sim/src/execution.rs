@@ -595,7 +595,11 @@ impl<'a> Sim<'a> {
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }
-            | Expr::Contains { .. } => return None,
+            | Expr::Contains { .. }
+            | Expr::Concat { .. }
+            | Expr::Slice { .. }
+            | Expr::Lowercase { .. }
+            | Expr::Spell { .. } => return None,
         })
     }
 

@@ -16,3 +16,4 @@ import QedSelf.Bounded
 import QedSelf.Language
 import QedSelf.Procedure
 import QedSelf.Transformation
+import Qed.Naming

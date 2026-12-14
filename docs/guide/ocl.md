@@ -101,6 +101,7 @@ navigation and iteration. Their mappings correspond to QVT Operational
 | `the move has a guard`, `the move has no guard` | `move.guard->notEmpty()`, `move.guard->isEmpty()` | the only way to test an optional value; navigating from nothing stops the run |
 | `there is a Call within L such that C` | `L->closure(oclContents())->select(oclIsKindOf(Call))->exists(call \| C)` | `oclContents()` is Eclipse OCL's containment operation; OCL 2.4 has none |
 | `there is a part of the parts of the e such that C`, `if the e is a Binary` | none: the export refuses it | the direct contents of an object (Eclipse OCL's `oclContents()`) and `oclIsKindOf` would read it; OCL 2.4 has no containment operation |
+| `A followed by B`, `the characters I to J of X`, `the lowercase of X`, `(the concatenation, for each character …)` | none: the export refuses it | `concat`, `substring` and `toLowerCase` would read the first three, but OCL's `substring` is invalid outside the text where qed leaves such positions out; the fourth would need `->iterate` over characters |
 | `whether C` | `C` | |
 | `The moves of an Event are T.` | `context Event def: moves : Sequence(Transition) = T` | |
 | `a Bounds from the range of the parameter` | QVTo `self.range.map toBounds()` | nothing when the range is absent: the optional attribute is left empty, as with `->collect` on an empty value |

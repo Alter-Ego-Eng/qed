@@ -1,0 +1,1 @@
+- The gate's call checks now follow calls inside sums over a list and values computed in rounds, as they do in other values.

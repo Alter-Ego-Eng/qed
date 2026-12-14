@@ -60,11 +60,22 @@ impl<'m> Meta<'m> {
     fn term_class(&self, o: &Operation) -> Result<&'m Class, CartridgeError> {
         match self.measure_class(o) {
             Some((_, c)) => Ok(c),
-            None => self
-                .model
-                .classes
-                .first()
-                .ok_or_else(|| unsupported(&o.id, "an operation of a metamodel with no class")),
+            // Operations of a model without classes (the naming
+            // conventions) read only their parameters.
+            None => Ok(self.model.classes.first().unwrap_or_else(|| {
+                static NONE: std::sync::OnceLock<Class> = std::sync::OnceLock::new();
+                NONE.get_or_init(|| Class {
+                    id: String::new(),
+                    name: String::new(),
+                    r#abstract: false,
+                    superclass: None,
+                    attrs: Vec::new(),
+                    invariants: Vec::new(),
+                    statemachine: None,
+                    description: None,
+                    derived: Vec::new(),
+                })
+            })),
         }
     }
 
@@ -147,10 +158,13 @@ impl<'m> Meta<'m> {
                 TypeRef::PrimTypeRef {
                     prim: PrimType::Int,
                 } => "i64",
+                TypeRef::PrimTypeRef {
+                    prim: PrimType::String,
+                } => "String",
                 _ => {
                     return Err(unsupported(
                         &o.id,
-                        "a result that is not a boolean or an integer",
+                        "a result that is not a boolean, an integer or a text",
                     ));
                 }
             };
@@ -169,7 +183,14 @@ impl<'m> Meta<'m> {
                     Expr::BoolLit { value } => Some(*value),
                     _ => None,
                 };
-                let value = bare(self.rust_term(c, value, &o.id)?);
+                let value_expr = value;
+                let value = self.rust_term(c, value_expr, &o.id)?;
+                // A text given is owned (`String`), whatever its term is.
+                let value = if result == "String" {
+                    super::rust_rules::owned_text(value_expr, value)
+                } else {
+                    bare(value)
+                };
                 let condition = condition
                     .as_ref()
                     .map(|g| self.rust_term(c, g, &o.id).map(bare))
@@ -353,10 +374,13 @@ impl<'m> Meta<'m> {
                 TypeRef::PrimTypeRef {
                     prim: PrimType::Int,
                 } => ("Int", false),
+                TypeRef::PrimTypeRef {
+                    prim: PrimType::String,
+                } => ("String", false),
                 _ => {
                     return Err(unsupported(
                         &o.id,
-                        "a result that is not a boolean or an integer",
+                        "a result that is not a boolean, an integer or a text",
                     ));
                 }
             };

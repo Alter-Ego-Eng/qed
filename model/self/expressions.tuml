@@ -28,6 +28,8 @@ A TextShape is one of:
     > `starts with a lowercase letter`
   - LettersAndDigits
     > `has only letters and digits` (true of an empty text)
+  - DigitFirst
+    > `starts with a digit`
 
 Operation uses with e (Expr) and name (text of at most 200 characters) gives boolean, decreasing the e:
 > Whether the expression reads the parameter named so, in itself or in
@@ -69,6 +71,8 @@ Operation binds with e (Expr) and name (text of at most 200 characters) gives bo
   - true if the e is a Parts and the var of the e is equal to the name
   - true if the e is a Distinct and the var of the e is equal to the name
   - true if the e is a Distinct and the other of the e is equal to the name
+  - true if the e is a Spell and the var of the e is equal to the name
+  - true if the e is a Spell and the index of the e is equal to the name
   - false otherwise
 
 An Expr is abstract.
@@ -258,3 +262,35 @@ A Parts is a kind of Expr and has:
   - var: text
   - object: Expr
   - body: Expr
+
+A Concat is a kind of Expr and has:
+> `the name followed by "s"`: the characters of the first text, then
+> those of the second (step 35e).
+  - first: Expr
+  - second: Expr
+
+A Slice is a kind of Expr and has:
+> `the characters 1 to 3 of the name`, `the character 2 of the name`: the
+> characters of a text from one position to another, counted from 1 and
+> both included (step 35e). Positions outside the text are left out, so
+> the slice is empty when none is inside.
+  - text: Expr
+  - start: Expr
+  - end: Expr
+
+A Lowercase is a kind of Expr and has:
+> `the lowercase of the name`: the text with each capital letter A to Z
+> written as its lowercase letter, other characters unchanged (step 35e).
+  - text: Expr
+
+A Spell is a kind of Expr and has:
+> `(the concatenation, for each character c at position i of the name,
+> of VALUE)`: a text made character by character (step 35e). For each
+> character of the text, in order, the value is a text in which `the c`
+> is that character (a text of one character) and `the i` its position,
+> counted from 1; the result is these texts one after the other, empty
+> when the text is.
+  - var: text
+  - index: text
+  - text: Expr
+  - value: Expr

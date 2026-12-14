@@ -406,6 +406,7 @@ Letters and digits are ASCII ones, like those of the language's own names;
 `has only letters and digits` holds for an empty text. The gate evaluates
 these tests (a new product above has a valid code). Fixed-size targets
 refuse them, as they refuse texts; services and OCL do not have them yet.
+`starts with a digit` tests the first character for a digit.
 
 ### Reachability
 
@@ -1359,6 +1360,53 @@ ranges of the elements, of the parameters and of the fields it reads. It
 ensures the result's interval, and its loop invariant bounds the partial sum
 by the position. Frama-C proves the conversions where the result is stored.
 Hardware and WebAssembly components refuse sums for now.
+
+### Texts made from texts
+
+Four values make texts from texts (step 35e):
+
+- `A followed by B` joins two texts.
+- `the character I of X` is the character at position I, and `the
+  characters I to J of X` those from I to J. Positions are counted from 1;
+  those outside the text are left out, so `the character 0 of the name` is
+  empty.
+- `the lowercase of X` writes the capital letters A to Z in lowercase.
+- `(the concatenation, for each character c at position i of X, of VALUE)`
+  makes a text character by character. For each character of X, in
+  order, VALUE is a text in which `the c` is that character and `the i` its
+  position. The result is these texts one after the other.
+
+A position is a number, `the NAME`, or any other value in parentheses,
+because `of` follows it: `the character (the i minus 1) of the name`.
+
+```tuml
+Model Labels, version 1.
+
+Operation initials with name (text of at most 40 characters) gives text of at most 80 characters:
+> The capital letters of a name, each followed by a dot.
+  - (the concatenation, for each character c at position i of the name, of (the c followed by "." if the c starts with a capital letter, otherwise "")) otherwise
+
+Operation tag with name (text of at most 40 characters) gives text of at most 45 characters:
+> `#` and the first three characters of the name in lowercase.
+  - "#" followed by the lowercase of the characters 1 to 3 of the name otherwise
+
+A Label has:
+  - code: text of at most 20 characters
+  - slug: text of at most 20 characters
+
+Rule "the slug is the code in lowercase" for a Label:
+  the slug is equal to the lowercase of the code.
+```
+
+The gate types these values and bounds their lengths. A text made of two
+has at most the sum of their lengths, a slice or a lowercase text at most
+the length of the text it reads, and a concatenation at most the number of
+characters times the longest text made for one. So an operation that gives
+`text of at most 80 characters` is proved to keep its promise
+(`L.Meets`), and the same proof bounds what a rule sets. qed's own naming
+conventions are written this way ([Self-hosting](self-hosting.md)). The
+self cartridge generates them in Rust and Lean. Services, fixed-size
+targets and OCL refuse them for now, with the element that uses one.
 
 ## What the gate finds in a model
 

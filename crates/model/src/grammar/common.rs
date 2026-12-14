@@ -627,6 +627,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     alt(vec![lit("capital"), lit("lowercase")]),
                     lit("letter"),
                 ]),
+                seq(vec![r("value"), phrase("starts with a digit")]),
                 seq(vec![r("value"), phrase("has only letters and digits")]),
                 // An accepted phrase for a comparison (`does not exceed`).
                 seq(vec![r("value"), r("accepted"), r("value")]),
@@ -680,7 +681,10 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             "value",
             seq(vec![
                 r("term"),
-                star(seq(vec![alt(vec![lit("plus"), lit("minus")]), r("term")])),
+                star(seq(vec![
+                    alt(vec![lit("plus"), lit("minus"), phrase("followed by")]),
+                    r("term"),
+                ])),
             ]),
         ),
         (
@@ -704,6 +708,22 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 seq(vec![phrase("the largest of the"), r("name")]),
                 seq(vec![phrase("the smallest of the"), r("name")]),
                 seq(vec![phrase("the length of"), r("factor")]),
+                // Texts made from texts (step 35e).
+                seq(vec![phrase("the lowercase of"), r("factor")]),
+                seq(vec![
+                    phrase("the character"),
+                    r("position"),
+                    lit("of"),
+                    r("factor"),
+                ]),
+                seq(vec![
+                    phrase("the characters"),
+                    r("position"),
+                    lit("to"),
+                    r("position"),
+                    lit("of"),
+                    r("factor"),
+                ]),
                 // A library operation that never refuses (step 35d).
                 seq(vec![
                     phrase("the result of"),
@@ -740,6 +760,22 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     lit("times"),
                     lit(")"),
                 ]),
+                // A text made character by character (step 35e).
+                seq(vec![
+                    lit("("),
+                    phrase("the concatenation"),
+                    lit(","),
+                    phrase("for each character"),
+                    r("name"),
+                    phrase("at position"),
+                    r("name"),
+                    lit("of"),
+                    r("factor"),
+                    lit(","),
+                    lit("of"),
+                    r("value"),
+                    lit(")"),
+                ]),
                 // A sum over a list (step 35c).
                 seq(vec![
                     lit("("),
@@ -755,6 +791,15 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     r("value"),
                     lit(")"),
                 ]),
+            ]),
+        ),
+        // A position in a text (step 35e): `of` follows it.
+        (
+            "position",
+            alt(vec![
+                r("NUMBER"),
+                seq(vec![lit("("), r("value"), lit(")")]),
+                seq(vec![lit("the"), r("name")]),
             ]),
         ),
         // A conditional value: `(5 if …, 2 if …, otherwise 0)`.

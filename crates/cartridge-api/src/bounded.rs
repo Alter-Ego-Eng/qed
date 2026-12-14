@@ -290,6 +290,7 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
     // a literal alone (`"Ab" starts with a capital letter`) is refused too.
     let tests = |e: &qed_model::ir::Expr| {
         qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::TextTest { .. }))
+            || crate::procedure::makes_text(e)
     };
     let mut conditions: Vec<(&str, &qed_model::ir::Expr)> = c
         .invariants

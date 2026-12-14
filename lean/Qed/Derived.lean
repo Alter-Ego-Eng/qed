@@ -27,6 +27,10 @@ def refs : Expr → List Id
   | .Exists _ _ b => refs b
   | .ForAll _ _ b | .Accumulate _ _ b => refs b
   | .Choice c a b | .Repeat _ c a b _ => refs c ++ refs a ++ refs b
+  | .Concat a b => refs a ++ refs b
+  | .Slice t s e => refs t ++ refs s ++ refs e
+  | .Lowercase t => refs t
+  | .Spell _ _ t b => refs t ++ refs b
   | _ => []
 
 /-- The derived values of a model, in the order written. -/

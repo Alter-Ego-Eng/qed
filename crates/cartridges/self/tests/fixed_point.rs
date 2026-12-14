@@ -19,7 +19,8 @@ fn generated_self_is_a_fixed_point() {
     for rel in models {
         let file = std::path::PathBuf::from(format!("{root}/{rel}"));
         let used = workspace::used_models(&file).unwrap();
-        let model = workspace::parse_file(&file).unwrap();
+        // As `qed gen` reads it: calls of library operations expanded.
+        let model = qed_model::lowering::lower(&workspace::parse_file(&file).unwrap());
         let mut out = Emitter::default();
         SelfCartridge
             .generate(

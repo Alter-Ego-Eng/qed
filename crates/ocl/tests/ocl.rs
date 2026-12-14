@@ -70,7 +70,13 @@ fn every_model_round_trips() {
                     qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::Parts { .. }))
                 })
         });
-        if timed || reaches || walks {
+        // Texts made from texts (step 35e), anywhere in the model.
+        let texts = qed_model::canonical::to_string(&m).is_ok_and(|j| {
+            ["\"Concat\"", "\"Slice\"", "\"Lowercase\"", "\"Spell\""]
+                .iter()
+                .any(|k| j.contains(k))
+        });
+        if timed || reaches || walks || texts {
             // OCL has no time, and no reachability or containment walk in
             // qed's subset: the export refuses, saying so.
             let e = qed_ocl::export(&m).unwrap_err();

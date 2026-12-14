@@ -795,6 +795,118 @@
             "Parts"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the name followed by \"s\"`: the characters of the first text, then\nthose of the second (step 35e).",
+          "properties": {
+            "Concat": {
+              "additionalProperties": false,
+              "properties": {
+                "first": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "second": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "first",
+                "second"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Concat"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the characters 1 to 3 of the name`, `the character 2 of the name`: the\ncharacters of a text from one position to another, counted from 1 and\nboth included (step 35e). Positions outside the text are left out, so\nthe slice is empty when none is inside.",
+          "properties": {
+            "Slice": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "start": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text",
+                "start",
+                "end"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Slice"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the lowercase of the name`: the text with each capital letter A to Z\nwritten as its lowercase letter, other characters unchanged (step 35e).",
+          "properties": {
+            "Lowercase": {
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Lowercase"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(the concatenation, for each character c at position i of the name,\nof VALUE)`: a text made character by character (step 35e). For each\ncharacter of the text, in order, the value is a text in which `the c`\nis that character (a text of one character) and `the i` its position,\ncounted from 1; the result is these texts one after the other, empty\nwhen the text is.",
+          "properties": {
+            "Spell": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "type": "string"
+                },
+                "text": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "index",
+                "text",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Spell"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -822,6 +934,11 @@
         {
           "const": "LettersAndDigits",
           "description": "`has only letters and digits` (true of an empty text)",
+          "type": "string"
+        },
+        {
+          "const": "DigitFirst",
+          "description": "`starts with a digit`",
           "type": "string"
         }
       ]

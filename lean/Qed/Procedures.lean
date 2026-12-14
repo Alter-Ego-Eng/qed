@@ -84,6 +84,9 @@ def lower : Expr → Value
   -- rounds (`Refused: a value computed in rounds`).
   | .Repeat v s st u n => .Repeat v (lower s) (lower st) (lower u) n
   | .Accumulate v l b => .Accumulate v l (lower b)
+  -- Never reached either: fixed-size targets refuse texts made from texts
+  -- (step 35e).
+  | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => .Truth false
 
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool

@@ -101,6 +101,15 @@ def Ctx.bindInt (Γ : Ctx) (v : String) : Ctx :=
   { Γ with params := { name := v, type := intT, range := none, length := none,
                        capacity := none } :: Γ.params }
 
+/-- The context of the value of `(the concatenation, for each character V at
+position I of …, of …)` (step 35e): the character, a text, then its
+position, an integer, come first. -/
+def Ctx.bindSpell (Γ : Ctx) (v i : String) : Ctx :=
+  { Γ with params := { name := i, type := intT, range := none, length := none,
+                       capacity := none } ::
+                     { name := v, type := textT, range := none, length := some 1,
+                       capacity := none } :: Γ.params }
+
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=
   { Γ with params := elemParam x v :: Γ.params }
@@ -215,6 +224,18 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | repeat_ {Γ : Ctx} {v : String} {s st u : Expr} {n : Int} :
       HasType Γ s intT → HasType (Γ.bindInt v) st intT → HasType (Γ.bindInt v) u boolT →
       HasType Γ (.Repeat v s st u n) intT
+  /-- `A followed by B` (step 35e): two texts. -/
+  | concat {Γ : Ctx} {a b : Expr} :
+      HasType Γ a textT → HasType Γ b textT → HasType Γ (.Concat a b) textT
+  /-- `the characters S to E of T`: a text and two integer positions. -/
+  | slice {Γ : Ctx} {t s e : Expr} :
+      HasType Γ t textT → HasType Γ s intT → HasType Γ e intT → HasType Γ (.Slice t s e) textT
+  /-- `the lowercase of T`. -/
+  | lowercase {Γ : Ctx} {t : Expr} : HasType Γ t textT → HasType Γ (.Lowercase t) textT
+  /-- `(the concatenation, for each character V at position I of T, of B)`:
+  a text, and a text for each character and its position. -/
+  | spell {Γ : Ctx} {v i : String} {t b : Expr} :
+      HasType Γ t textT → HasType (Γ.bindSpell v i) b textT → HasType Γ (.Spell v i t b) textT
 
 /-! ## Type inference (checker) -/
 
@@ -326,6 +347,13 @@ def infer : Ctx → Expr → Option TypeRef
     if infer Γ s = some intT ∧ infer (Γ.bindInt v) st = some intT ∧
         infer (Γ.bindInt v) u = some boolT
     then some intT else none
+  | Γ, .Concat a b => if infer Γ a = some textT ∧ infer Γ b = some textT then some textT else none
+  | Γ, .Slice t s e =>
+    if infer Γ t = some textT ∧ infer Γ s = some intT ∧ infer Γ e = some intT
+    then some textT else none
+  | Γ, .Lowercase t => if infer Γ t = some textT then some textT else none
+  | Γ, .Spell v i t b =>
+    if infer Γ t = some textT ∧ infer (Γ.bindSpell v i) b = some textT then some textT else none
 
 theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
   unfold unType at h
@@ -520,6 +548,30 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next hk => cases h; exact .repeat_ (ihs _ _ hk.1) (ihst _ _ hk.2.1) (ihu _ _ hk.2.2)
+    next => cases h
+  | Concat a b iha ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .concat (iha _ _ hk.1) (ihb _ _ hk.2)
+    next => cases h
+  | Slice x s e ihx ihs ihe =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .slice (ihx _ _ hk.1) (ihs _ _ hk.2.1) (ihe _ _ hk.2.2)
+    next => cases h
+  | Lowercase x ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .lowercase (ih _ _ hk)
+    next => cases h
+  | Spell v i x b ihx ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .spell (ihx _ _ hk.1) (ihb _ _ hk.2)
     next => cases h
 
 /-! ## Contexts of a model -/

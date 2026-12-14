@@ -56,6 +56,7 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
                 crate::ir::TextShape::CapitalFirst => "starts with a capital letter",
                 crate::ir::TextShape::LowercaseFirst => "starts with a lowercase letter",
                 crate::ir::TextShape::LettersAndDigits => "has only letters and digits",
+                crate::ir::TextShape::DigitFirst => "starts with a digit",
             }
         )),
         Expr::Presence { value: v, present } => Ok(format!(
@@ -219,6 +220,19 @@ pub fn value_text(e: &Expr) -> Result<String> {
 
 /// A value; `min` is the precedence the context requires
 /// (0 any, 1 plus/minus, 2 times, 3 a single factor).
+/// A position in `the character AT of …` (step 35e): a whole number or
+/// `the NAME` as it is, any other value in parentheses, so that the `of`
+/// after it is never read as part of the value.
+fn position(element: &str, e: &Expr) -> Result<String> {
+    Ok(match e {
+        Expr::IntLit { value } if *value >= 0 => value.to_string(),
+        Expr::AttrRef { .. } | Expr::DerivedRef { .. } | Expr::ParamRef { .. } => {
+            value(element, e, 3)?
+        }
+        _ => format!("({})", value(element, e, 0)?),
+    })
+}
+
 pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
     let (text, prec) = match e {
         Expr::BoolLit { value } => (value.to_string(), 3),
@@ -357,6 +371,48 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
                 words(var),
                 value(element, step, 0)?,
                 condition(element, stop)?
+            ),
+            3,
+        ),
+        Expr::Concat { first, second } => (
+            format!(
+                "{} followed by {}",
+                value(element, first, 1)?,
+                value(element, second, 2)?
+            ),
+            1,
+        ),
+        Expr::Slice { text, start, end } => {
+            let t = value(element, text, 3)?;
+            if start == end {
+                (
+                    format!("the character {} of {t}", position(element, start)?),
+                    3,
+                )
+            } else {
+                (
+                    format!(
+                        "the characters {} to {} of {t}",
+                        position(element, start)?,
+                        position(element, end)?
+                    ),
+                    3,
+                )
+            }
+        }
+        Expr::Lowercase { text } => (format!("the lowercase of {}", value(element, text, 3)?), 3),
+        Expr::Spell {
+            var,
+            index,
+            text,
+            value: v,
+        } => (
+            format!(
+                "(the concatenation, for each character {} at position {} of {}, of {})",
+                words(var),
+                words(index),
+                value(element, text, 3)?,
+                value(element, v, 0)?
             ),
             3,
         ),

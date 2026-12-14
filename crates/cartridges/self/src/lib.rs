@@ -149,9 +149,13 @@ impl<'m> Meta<'m> {
         if !self.value_imports().is_empty() {
             s.push('\n');
         }
+        // A package of operations only (the naming conventions) derives
+        // nothing.
+        if !self.model.enums.is_empty() || !self.model.classes.is_empty() {
+            s.push_str("use schemars::JsonSchema;\nuse serde::{Deserialize, Serialize};\n\n");
+        }
         s.push_str(
-            "use schemars::JsonSchema;\nuse serde::{Deserialize, Serialize};\n\n\
-             /// Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`.\n\
+            "/// Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`.\n\
              pub type Id = String;\n\n\
              /// Exact decimal literal, kept as text.\n\
              pub type Decimal = String;\n",
@@ -456,14 +460,31 @@ impl<'m> Meta<'m> {
                 .map(|m| format!("import QedSelf.{}\n", crate::module(m)))
                 .collect::<String>(),
             // Closures (`… is reachable from …`) are decided by `QedRules`.
+            // Texts too: shapes, parts and texts made from texts (step 35e).
             if self
                 .model
                 .classes
                 .iter()
                 .flat_map(|c| &c.invariants)
+                .map(|r| &r.expr)
+                .chain(
+                    self.model
+                        .operations
+                        .iter()
+                        .flat_map(|o| &o.cases)
+                        .flat_map(|c| c.condition.iter().chain(&c.result)),
+                )
                 .any(|r| {
-                    qed_model::expr::any(&r.expr, &|e| {
-                        matches!(e, Expr::Reachable { .. } | Expr::TextTest { .. })
+                    qed_model::expr::any(r, &|e| {
+                        matches!(
+                            e,
+                            Expr::Reachable { .. }
+                                | Expr::TextTest { .. }
+                                | Expr::Contains { .. }
+                                | Expr::Slice { .. }
+                                | Expr::Lowercase { .. }
+                                | Expr::Spell { .. }
+                        )
                     })
                 })
             {

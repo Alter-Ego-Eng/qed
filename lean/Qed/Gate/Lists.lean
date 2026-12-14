@@ -225,23 +225,6 @@ theorem updateCheck_sound {Γ : Ctx} {o : Id} {u : ListUpdate} (h : updateCheck 
     · cases h
     · cases h
 
-theorem lengthBound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {e : Expr} {i : Iv} {s : String}
-    (hb : lengthBound B e = some i) (hs : eval ρ e = some (.text s)) : i.has s.length := by
-  cases e with
-  | AttrRef a => exact hB.len a i s hb hs
-  | ParamRef p => exact hB.plen p i s hb hs
-  | StringLit s0 =>
-    simp only [lengthBound, Option.some.injEq] at hb
-    simp only [eval, Option.some.injEq, Val.text.injEq] at hs
-    subst hb; subst hs
-    exact ⟨Int.le_refl _, Int.le_refl _⟩
-  | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
-  | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
-  | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _
-  | Distinct _ _ _ _ _
-  | TextTest _ _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ =>
-    simp [lengthBound] at hb
-
 theorem fullCheck_sound {Γ : Ctx} {t : Transition} {u : ListUpdate} {n : Int}
     (h : fullCheck Γ t u n = none) :
     ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →

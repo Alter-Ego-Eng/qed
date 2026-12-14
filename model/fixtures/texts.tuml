@@ -1,0 +1,21 @@
+Model Texts, version 1.
+> Texts made from texts (step 35e): joined, cut, lowercased, and made
+> character by character. The gate bounds their lengths.
+
+Operation initials with name (text of at most 40 characters) gives text of at most 80 characters:
+> The capital letters of a name, each followed by a dot.
+  - (the concatenation, for each character c at position i of the name, of (the c followed by "." if the c starts with a capital letter, otherwise "")) otherwise
+
+Operation tag with name (text of at most 40 characters) gives text of at most 45 characters:
+> A tag: the first three characters of the name in lowercase, then its
+> length if it starts with a digit.
+  - "#" followed by the lowercase of the characters 1 to 3 of the name followed by "-d" if the name starts with a digit
+  - "#" followed by the lowercase of the name otherwise
+
+A Label has:
+> A label with a code and its slug.
+  - code: text of at most 20 characters
+  - slug: text of at most 20 characters
+
+Rule "the slug is the code in lowercase" for a Label:
+  the slug is equal to the lowercase of the code.

@@ -444,4 +444,14 @@ pub enum Expr {
     /// `(the sum, for each VAR of the LIST, of VALUE)`: a sum over a list
     /// (step 35c).
     Accumulate(Name, Name, Box<Expr>),
+    /// `TEXT followed by TEXT` (step 35e).
+    Concat(Box<Expr>, Box<Expr>),
+    /// `the characters START to END of TEXT`, or `the character AT of TEXT`
+    /// with START and END both AT (step 35e).
+    Slice(Box<Expr>, Box<Expr>, Box<Expr>),
+    /// `the lowercase of TEXT` (step 35e).
+    Lowercase(Box<Expr>),
+    /// `(the concatenation, for each character VAR at position INDEX of
+    /// TEXT, of VALUE)` (step 35e).
+    Spell(Name, Name, Box<Expr>, Box<Expr>),
 }

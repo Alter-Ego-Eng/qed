@@ -121,6 +121,12 @@ def arithTerms : Expr → List Expr
   | .Repeat _ s _ _ _ => arithTerms s
   -- The sum itself; the value of each element is a site of its own.
   | .Accumulate v a b => [.Accumulate v a b]
+  -- The positions of texts made from texts (step 35e); the value made for
+  -- each character is a site of its own.
+  | .Concat a b => arithTerms a ++ arithTerms b
+  | .Slice t s e => arithTerms t ++ arithTerms s ++ arithTerms e
+  | .Lowercase t => arithTerms t
+  | .Spell _ _ t _ => arithTerms t
   | _ => []
 
 /-- The bounds a quantifier's condition sees: its element is named like a
@@ -166,6 +172,17 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Binary _ l r => bodies B l ++ bodies B r
   | .Contains l r => bodies B l ++ bodies B r
   | .Choice c a b => bodies B c ++ bodies B a ++ bodies B b
+  | .Concat a b => bodies B a ++ bodies B b
+  | .Slice t s e => bodies B t ++ bodies B s ++ bodies B e
+  | .Lowercase t => bodies B t
+  -- The value made for each character: its position has no interval, so
+  -- the arithmetic on it is bounded by the gate only where it can be.
+  | .Spell v i t b =>
+    let B' := { B with param := fun p => if p = i ∨ p = v then none else B.param p,
+                       plen := fun p => if p = v then some ⟨1, 1⟩
+                                        else if p = i then none else B.plen p,
+                       exprs := [] }
+    bodies B t ++ (B', b) :: bodies B' b
   | .Repeat v s st u n =>
     bodies B s ++
       match bound B s with

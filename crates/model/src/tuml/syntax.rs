@@ -287,6 +287,11 @@ impl<'t> Parser<'t> {
             if !is_name_word(w) {
                 break;
             }
+            // Texts joined (step 35e): a name ends before `followed by`,
+            // so `followed` alone stays a word of names.
+            if w == "followed" && matches!(self.peek_at(1), Tok::Word(b) if b == "by") {
+                break;
+            }
             words.push(w.clone());
             self.bump();
         }

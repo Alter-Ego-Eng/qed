@@ -184,6 +184,19 @@ impl<'m> Meta<'m> {
                     format!("(!{})", go(lhs)?)
                 }
             }
+            // A text compared with a literal: `c == "_"`, both `&str`.
+            Expr::Binary {
+                op: op @ (B::Eq | B::Ne),
+                lhs,
+                rhs,
+            } if matches!(rhs.as_ref(), Expr::StringLit { .. })
+                || matches!(lhs.as_ref(), Expr::StringLit { .. }) =>
+            {
+                let side = |e: &Expr| -> Result<String, CartridgeError> {
+                    Ok(text_arg(go(e)?).trim_start_matches('&').to_string())
+                };
+                format!("({} {} {})", side(lhs)?, rust_comparison(op), side(rhs)?)
+            }
             Expr::Binary { op, lhs, rhs } => {
                 let o = match op {
                     B::Add => "+",
@@ -196,13 +209,14 @@ impl<'m> Meta<'m> {
                 format!("({} {o} {})", go(lhs)?, go(rhs)?)
             }
             Expr::TextTest { text, shape } => format!(
-                "crate::rule_terms::{}(&{})",
+                "crate::rule_terms::{}({})",
                 match shape {
                     qed_model::ir::TextShape::CapitalFirst => "capital_first",
                     qed_model::ir::TextShape::LowercaseFirst => "lowercase_first",
                     qed_model::ir::TextShape::LettersAndDigits => "letters_and_digits",
+                    qed_model::ir::TextShape::DigitFirst => "digit_first",
                 },
-                go(text)?
+                text_arg(go(text)?)
             ),
             Expr::Reachable {
                 value,
@@ -298,6 +312,71 @@ impl<'m> Meta<'m> {
                 rust_ident(&snake(var)),
                 bare(go(body)?)
             ),
+            // Texts (step 35e), through the functions of `rule_terms`, which
+            // take any text by reference.
+            Expr::Length { text } => {
+                format!("crate::rule_terms::length({})", text_arg(go(text)?))
+            }
+            Expr::Contains { text, part } => format!(
+                "crate::rule_terms::contains({}, {})",
+                text_arg(go(text)?),
+                text_arg(go(part)?)
+            ),
+            Expr::Concat { first, second } => format!(
+                "crate::rule_terms::concat({}, {})",
+                text_arg(go(first)?),
+                text_arg(go(second)?)
+            ),
+            Expr::Slice { text, start, end } => format!(
+                "crate::rule_terms::slice({}, {}, {})",
+                text_arg(go(text)?),
+                bare(go(start)?),
+                bare(go(end)?)
+            ),
+            Expr::Lowercase { text } => {
+                format!("crate::rule_terms::lowercase({})", text_arg(go(text)?))
+            }
+            Expr::Spell {
+                var,
+                index,
+                text,
+                value,
+            } => {
+                // A name the value does not read starts with `_`.
+                let bound = |n: &str| {
+                    let ident = rust_ident(&snake(n));
+                    if qed_model::expressions::uses(value, n) {
+                        ident
+                    } else {
+                        format!("_{ident}")
+                    }
+                };
+                format!(
+                    "crate::rule_terms::spell({}, |{}, {}| {})",
+                    text_arg(go(text)?),
+                    bound(var),
+                    bound(index),
+                    owned_text(value, go(value)?)
+                )
+            }
+            // A text chosen is owned, whatever each value is.
+            Expr::Choice {
+                condition,
+                chosen,
+                other,
+            } => {
+                let (a, b) = (go(chosen)?, go(other)?);
+                if makes_text(e) {
+                    format!(
+                        "(if {} {{ {} }} else {{ {} }})",
+                        bare(go(condition)?),
+                        owned_text(chosen, a),
+                        owned_text(other, b)
+                    )
+                } else {
+                    format!("(if {} {{ {a} }} else {{ {b} }})", bare(go(condition)?))
+                }
+            }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 format!(
@@ -319,6 +398,49 @@ impl<'m> Meta<'m> {
                 ));
             }
         })
+    }
+}
+
+/// A text passed to a function of `rule_terms` (which take `&str`): a
+/// parameter (`(*name)`, a `&str` already) and a literal as they are, any
+/// other text borrowed.
+pub(super) fn text_arg(term: String) -> String {
+    if let Some(x) = term.strip_prefix("(*").and_then(|t| t.strip_suffix(')'))
+        && x.chars().all(|ch| ch.is_alphanumeric() || ch == '_')
+    {
+        return x.to_string();
+    }
+    if term.starts_with('"') {
+        return term;
+    }
+    format!("&{term}")
+}
+
+/// A text value made owned (`String`), unless its term gives one already.
+pub(super) fn owned_text(e: &Expr, term: String) -> String {
+    let owned = matches!(
+        e,
+        Expr::Concat { .. } | Expr::Slice { .. } | Expr::Lowercase { .. } | Expr::Spell { .. }
+    ) || (matches!(e, Expr::Choice { .. }) && makes_text(e));
+    if owned {
+        bare(term)
+    } else {
+        format!("{}.to_string()", text_arg(term).trim_start_matches('&'))
+    }
+}
+
+/// Whether a value is a text by its form: a literal, a text made from
+/// texts, or a choice between such values (step 35e). Generated Rust owns
+/// such values when the branches of a choice could differ in type.
+pub(super) fn makes_text(e: &Expr) -> bool {
+    match e {
+        Expr::StringLit { .. }
+        | Expr::Concat { .. }
+        | Expr::Slice { .. }
+        | Expr::Lowercase { .. }
+        | Expr::Spell { .. } => true,
+        Expr::Choice { chosen, other, .. } => makes_text(chosen) || makes_text(other),
+        _ => false,
     }
 }
 

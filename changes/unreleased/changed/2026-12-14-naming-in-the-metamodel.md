@@ -1,0 +1,1 @@
+- qed's naming conventions (snake case, plural, kebab case) are written in `model/self/naming.tuml` and generated in Rust and Lean; `qed_model::naming` calls the generated functions, compared with the former hand-written ones on every word of the repository.

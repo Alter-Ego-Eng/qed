@@ -147,6 +147,10 @@ pub fn lower(e: &Expr) -> Value {
         // Only operations over objects read the parts of one; generators
         // refuse such operations (their parameters are objects).
         Expr::Parts { .. } => unreachable!("the parts of an object are refused before lowering"),
+        // Texts made from texts are refused by `refuse_made_texts`.
+        Expr::Concat { .. } | Expr::Slice { .. } | Expr::Lowercase { .. } | Expr::Spell { .. } => {
+            unreachable!("texts made from texts are refused before lowering")
+        }
         // Pairs are over lists of objects, which these targets refuse.
         Expr::Distinct { list, .. } => {
             unreachable!("the pairs of the list {list} are refused before lowering")
@@ -459,6 +463,52 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         Some(element) => Err(crate::CartridgeError::Unsupported {
             element,
             reason: "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet".into(),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// Whether the expression makes a text from texts (`followed by`, `the
+/// characters … of`, `the lowercase of`, `(the concatenation, …)`, step
+/// 35e).
+pub fn makes_text(e: &Expr) -> bool {
+    qed_model::expr::any(e, &|x| {
+        matches!(
+            x,
+            Expr::Concat { .. } | Expr::Slice { .. } | Expr::Lowercase { .. } | Expr::Spell { .. }
+        )
+    })
+}
+
+/// Services and fixed-size targets do not generate texts made from texts
+/// yet (step 35e writes qed's own naming conventions with them): the first
+/// element that uses one is refused with that reason.
+pub fn refuse_made_texts(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
+    let mut sites: Vec<(&str, &Expr)> = Vec::new();
+    for c in &model.classes {
+        sites.extend(c.invariants.iter().map(|r| (r.id.as_str(), &r.expr)));
+        sites.extend(c.derived.iter().map(|d| (d.id.as_str(), &d.value)));
+        if let Some(sm) = &c.statemachine {
+            for t in &sm.transitions {
+                sites.extend(t.guard.iter().map(|g| (t.id.as_str(), g)));
+                sites.extend(t.effect.iter().map(|a| (t.id.as_str(), &a.value)));
+                sites.extend(t.afterwards.iter().map(|p| (t.id.as_str(), p)));
+            }
+        }
+    }
+    for q in &model.queries {
+        sites.extend(q.condition.iter().map(|e| (q.id.as_str(), e)));
+    }
+    for o in &model.operations {
+        for case in &o.cases {
+            sites.extend(case.condition.iter().map(|e| (o.id.as_str(), e)));
+            sites.extend(case.result.iter().map(|e| (o.id.as_str(), e)));
+        }
+    }
+    match sites.into_iter().find(|(_, e)| makes_text(e)) {
+        Some((element, _)) => Err(crate::CartridgeError::Unsupported {
+            element: element.to_string(),
+            reason: "a text made from texts (\"followed by\", \"the characters … of\", \"the lowercase of\", \"the concatenation\") is not generated for this target yet".into(),
         }),
         None => Ok(()),
     }

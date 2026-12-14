@@ -628,5 +628,68 @@ impl Resolver {
     }
 }
 
+impl Resolver {
+    /// `(the concatenation, for each character VAR at position INDEX of
+    /// TEXT, of VALUE)` (step 35e): VAR a text, INDEX an integer, both
+    /// read in VALUE only.
+    pub(super) fn spell(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        index: &Name,
+        text: &syntax::Expr,
+        value: &syntax::Expr,
+    ) -> Result<Expr, Error> {
+        let text = self.expr(scope, text)?;
+        let (v, i) = (self.name(var)?, self.name(index)?);
+        for (n, name) in [(var, &v), (index, &i)] {
+            if scope.params.iter().any(|p| &p.name == name)
+                || self.find_attr(scope.model, scope.class, name).is_some()
+            {
+                return Err(Error::at(
+                    n.pos,
+                    format!(
+                        "\"{}\" already names an attribute or parameter: give the character or its position another name",
+                        n.words.join(" ")
+                    ),
+                ));
+            }
+        }
+        if v == i {
+            return Err(Error::at(
+                index.pos,
+                "the character and its position need two names",
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        for (name, prim) in [
+            (&v, crate::ir::PrimType::String),
+            (&i, crate::ir::PrimType::Int),
+        ] {
+            params.push(Parameter {
+                name: name.clone(),
+                r#type: TypeRef::PrimTypeRef { prim },
+                range: None,
+                length: None,
+                capacity: None,
+            });
+        }
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: scope.bound.clone(),
+        };
+        let value = self.expr(&inner, value)?;
+        Ok(Expr::Spell {
+            var: v,
+            index: i,
+            text: Box::new(text),
+            value: Box::new(value),
+        })
+    }
+}
+
 /// The most rounds a value may be computed in: the gate follows each.
 pub const MAX_ROUNDS: i64 = 10_000;

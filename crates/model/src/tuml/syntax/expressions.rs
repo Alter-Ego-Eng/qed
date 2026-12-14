@@ -198,12 +198,18 @@ impl<'t> Parser<'t> {
         if self.eat_word("starts") {
             self.word("with")?;
             self.lower_article()?;
+            if self.eat_word("digit") {
+                return Ok(Expr::TextTest(
+                    Box::new(lhs),
+                    crate::ir::TextShape::DigitFirst,
+                ));
+            }
             let shape = if self.eat_word("capital") {
                 crate::ir::TextShape::CapitalFirst
             } else if self.eat_word("lowercase") {
                 crate::ir::TextShape::LowercaseFirst
             } else {
-                return self.error("\"capital\" or \"lowercase\"");
+                return self.error("\"capital\", \"lowercase\" or \"digit\"");
             };
             self.word("letter")?;
             return Ok(Expr::TextTest(Box::new(lhs), shape));
@@ -349,6 +355,15 @@ impl<'t> Parser<'t> {
     pub(super) fn value(&mut self) -> Result<Expr, Error> {
         let mut e = self.term()?;
         loop {
+            if matches!(self.peek(), Tok::Word(w) if w == "followed")
+                && matches!(self.peek_at(1), Tok::Word(b) if b == "by")
+            {
+                self.bump();
+                self.bump();
+                let rhs = self.term()?;
+                e = Expr::Concat(Box::new(e), Box::new(rhs));
+                continue;
+            }
             let op = if self.eat_word("plus") {
                 BinOp::Plus
             } else if self.eat_word("minus") {
@@ -389,6 +404,14 @@ impl<'t> Parser<'t> {
                     && matches!(self.peek_at(2), Tok::Comma)
                 {
                     let e = self.accumulate()?;
+                    self.punct(Tok::RParen)?;
+                    return Ok(e);
+                }
+                if self.is_word("the")
+                    && self.is_word_at(1, "concatenation")
+                    && matches!(self.peek_at(2), Tok::Comma)
+                {
+                    let e = self.spell()?;
                     self.punct(Tok::RParen)?;
                     return Ok(e);
                 }
@@ -438,6 +461,30 @@ impl<'t> Parser<'t> {
                             self.punct(Tok::RParen)?;
                         }
                         return Ok(Expr::Invoke(operation, args));
+                    }
+                    // `the character AT of TEXT`, `the characters START to
+                    // END of TEXT` (step 35e): a position follows, never
+                    // `of`, so `the character of the player` stays a name.
+                    if (self.is_word("character") || self.is_word("characters"))
+                        && (matches!(self.peek_at(1), Tok::Number(_) | Tok::LParen)
+                            || self.is_word_at(1, "the"))
+                    {
+                        let several = self.is_word("characters");
+                        self.bump();
+                        let start = self.position()?;
+                        let end = if several {
+                            self.word("to")?;
+                            self.position()?
+                        } else {
+                            start.clone()
+                        };
+                        let text = self.factor()?;
+                        return Ok(Expr::Slice(Box::new(text), Box::new(start), Box::new(end)));
+                    }
+                    if self.is_word("lowercase") && self.is_word_at(1, "of") {
+                        self.bump();
+                        self.bump();
+                        return Ok(Expr::Lowercase(Box::new(self.factor()?)));
                     }
                     const AGGREGATES: [&str; 5] = ["number", "sum", "largest", "smallest", "length"];
                     for w in AGGREGATES {
@@ -534,6 +581,59 @@ impl<'t> Parser<'t> {
         self.word("of")?;
         let value = self.value()?;
         Ok(Expr::Accumulate(var, list, Box::new(value)))
+    }
+
+    /// A position in a text, then `of` (step 35e): a whole number, a value
+    /// in parentheses, or `the NAME`, whose name ends before `of`.
+    pub(super) fn position(&mut self) -> Result<Expr, Error> {
+        let e = if self.is_word("the") {
+            self.bump();
+            let mut name = self.name("a parameter or attribute name")?;
+            if name.words.len() > 1 && name.words.last().is_some_and(|w| w == "of") {
+                name.words.pop();
+                return Ok(Expr::The(name));
+            }
+            Expr::The(name)
+        } else {
+            self.factor()?
+        };
+        if !self.is_word("to") {
+            self.word("of")?;
+        }
+        Ok(e)
+    }
+
+    /// After `(`: `the concatenation, for each character VAR at position
+    /// INDEX of TEXT, of VALUE`; the closing `)` is left to the caller.
+    pub(super) fn spell(&mut self) -> Result<Expr, Error> {
+        self.word("the")?;
+        self.word("concatenation")?;
+        self.punct(Tok::Comma)?;
+        self.word("for")?;
+        self.word("each")?;
+        self.word("character")?;
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            if w == "at" || !is_name_word(&w) {
+                break;
+            }
+            self.bump();
+            words.push(w);
+        }
+        if words.is_empty() {
+            return self.error("the name of the character");
+        }
+        let var = Name { words, pos };
+        self.word("at")?;
+        self.word("position")?;
+        let index = self.element_name()?;
+        self.word("of")?;
+        let text = self.factor()?;
+        self.punct(Tok::Comma)?;
+        self.word("of")?;
+        let value = self.value()?;
+        Ok(Expr::Spell(var, index, Box::new(text), Box::new(value)))
     }
 
     /// After `(`: `starting at START, the VAR becomes STEP until CONDITION,

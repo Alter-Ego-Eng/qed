@@ -49,7 +49,9 @@ so a typo cannot silently change a platform decision.
 Names: classes become tables named in snake case (`OrderLine` becomes
 `order_line`), attributes become columns (`item count` becomes `item_count`),
 and resources are plural in kebab case (`/api/order-lines`). Generated SQL
-always quotes identifiers, so a table may be called `order`.
+always quotes identifiers, so a table may be called `order`. These
+conventions are written in qed, in
+[`model/self/naming.tuml`](../../model/self/naming.tuml), and generated.
 
 **1. Storage.**
 - Each concrete class gets a table, with a `uuid` key `id`. The columns are its

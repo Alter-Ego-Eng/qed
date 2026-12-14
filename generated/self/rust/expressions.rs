@@ -159,15 +159,18 @@ pub enum TextShape {
     LowercaseFirst,
     /// `has only letters and digits` (true of an empty text)
     LettersAndDigits,
+    /// `starts with a digit`
+    DigitFirst,
 }
 
 impl TextShape {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 4] = [
         Self::CapitalFirst,
         Self::LowercaseFirst,
         Self::LettersAndDigits,
+        Self::DigitFirst,
     ];
 
     /// The value's name in the model.
@@ -176,6 +179,7 @@ impl TextShape {
             Self::CapitalFirst => "CapitalFirst",
             Self::LowercaseFirst => "LowercaseFirst",
             Self::LettersAndDigits => "LettersAndDigits",
+            Self::DigitFirst => "DigitFirst",
         }
     }
 
@@ -185,6 +189,7 @@ impl TextShape {
             Self::CapitalFirst => "`starts with a capital letter`",
             Self::LowercaseFirst => "`starts with a lowercase letter`",
             Self::LettersAndDigits => "`has only letters and digits` (true of an empty text)",
+            Self::DigitFirst => "`starts with a digit`",
         }
     }
 }
@@ -366,6 +371,38 @@ pub enum Expr {
         object: Box<Expr>,
         body: Box<Expr>,
     },
+    /// `the name followed by "s"`: the characters of the first text, then
+    /// those of the second (step 35e).
+    Concat {
+        first: Box<Expr>,
+        second: Box<Expr>,
+    },
+    /// `the characters 1 to 3 of the name`, `the character 2 of the name`: the
+    /// characters of a text from one position to another, counted from 1 and
+    /// both included (step 35e). Positions outside the text are left out, so
+    /// the slice is empty when none is inside.
+    Slice {
+        text: Box<Expr>,
+        start: Box<Expr>,
+        end: Box<Expr>,
+    },
+    /// `the lowercase of the name`: the text with each capital letter A to Z
+    /// written as its lowercase letter, other characters unchanged (step 35e).
+    Lowercase {
+        text: Box<Expr>,
+    },
+    /// `(the concatenation, for each character c at position i of the name,
+    /// of VALUE)`: a text made character by character (step 35e). For each
+    /// character of the text, in order, the value is a text in which `the c`
+    /// is that character (a text of one character) and `the i` its position,
+    /// counted from 1; the result is these texts one after the other, empty
+    /// when the text is.
+    Spell {
+        var: String,
+        index: String,
+        text: Box<Expr>,
+        value: Box<Expr>,
+    },
 }
 
 impl Expr {
@@ -390,6 +427,10 @@ impl Expr {
             Expr::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
             Expr::Accumulate { value, .. } => vec![&**value],
             Expr::Parts { object, body, .. } => vec![&**object, &**body],
+            Expr::Concat { first, second, .. } => vec![&**first, &**second],
+            Expr::Slice { text, start, end, .. } => vec![&**text, &**start, &**end],
+            Expr::Lowercase { text, .. } => vec![&**text],
+            Expr::Spell { text, value, .. } => vec![&**text, &**value],
             _ => Vec::new(),
         }
     }
@@ -415,6 +456,10 @@ impl Expr {
             Expr::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
             Expr::Accumulate { value, .. } => vec![&mut **value],
             Expr::Parts { object, body, .. } => vec![&mut **object, &mut **body],
+            Expr::Concat { first, second, .. } => vec![&mut **first, &mut **second],
+            Expr::Slice { text, start, end, .. } => vec![&mut **text, &mut **start, &mut **end],
+            Expr::Lowercase { text, .. } => vec![&mut **text],
+            Expr::Spell { text, value, .. } => vec![&mut **text, &mut **value],
             _ => Vec::new(),
         }
     }
@@ -455,5 +500,5 @@ pub fn reads(e: &Expr, list: &str) -> bool {
 /// name (`qed_model::expr::rename_param` leaves such parts alone).
 #[rustfmt::skip]
 pub fn binds(e: &Expr, name: &str) -> bool {
-    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name))
+    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name)) || matches!(e, Expr::Spell { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Spell { index: e_index, .. } if (*e_index) == (*name))
 }

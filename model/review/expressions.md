@@ -43,6 +43,7 @@ classDiagram
     CapitalFirst
     LowercaseFirst
     LettersAndDigits
+    DigitFirst
   }
   class Expr {
     <<abstract>>
@@ -114,6 +115,13 @@ classDiagram
   class Parts {
     all: boolean
     var: text
+  }
+  class Concat
+  class Slice
+  class Lowercase
+  class Spell {
+    var: text
+    index: text
   }
   Expr <|-- BoolLit
   Expr <|-- IntLit
@@ -188,6 +196,18 @@ classDiagram
   Expr <|-- Parts
   Parts *-- "1" Expr : object
   Parts *-- "1" Expr : body
+  Expr <|-- Concat
+  Concat *-- "1" Expr : first
+  Concat *-- "1" Expr : second
+  Expr <|-- Slice
+  Slice *-- "1" Expr : text
+  Slice *-- "1" Expr : start
+  Slice *-- "1" Expr : end
+  Expr <|-- Lowercase
+  Lowercase *-- "1" Expr : text
+  Expr <|-- Spell
+  Spell *-- "1" Expr : text
+  Spell *-- "1" Expr : value
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
@@ -205,6 +225,10 @@ classDiagram
   click Repeat href "#repeat" "#96;(starting at the n, the x becomes the x minus 7 until the x is less"
   click Accumulate href "#accumulate" "#96;(the sum, for each line of the lines, of the price of the line)#96;: the"
   click Parts href "#parts" "#96;there is a part of the parts of the e such that …#96;, #96;for each part of"
+  click Concat href "#concat" "#96;the name followed by #quot;s#quot;#96;: the characters of the first text, then"
+  click Slice href "#slice" "#96;the characters 1 to 3 of the name#96;, #96;the character 2 of the name#96;: the"
+  click Lowercase href "#lowercase" "#96;the lowercase of the name#96;: the text with each capital letter A to Z"
+  click Spell href "#spell" "#96;(the concatenation, for each character c at position i of the name,"
 ```
 
 ## UnaryOp
@@ -256,6 +280,10 @@ What a text test asks of a text.
 - **LettersAndDigits**
 
   `has only letters and digits` (true of an empty text)
+
+- **DigitFirst**
+
+  `starts with a digit`
 
 ## Expr
 
@@ -624,4 +652,60 @@ Attributes:
 - **var**: text
 - **object**: Expr
 - **body**: Expr
+
+## Concat
+
+*Class, a kind of [Expr](#expr).*
+
+`the name followed by "s"`: the characters of the first text, then
+those of the second (step 35e).
+
+Attributes:
+
+- **first**: Expr
+- **second**: Expr
+
+## Slice
+
+*Class, a kind of [Expr](#expr).*
+
+`the characters 1 to 3 of the name`, `the character 2 of the name`: the
+characters of a text from one position to another, counted from 1 and
+both included (step 35e). Positions outside the text are left out, so
+the slice is empty when none is inside.
+
+Attributes:
+
+- **text**: Expr
+- **start**: Expr
+- **end**: Expr
+
+## Lowercase
+
+*Class, a kind of [Expr](#expr).*
+
+`the lowercase of the name`: the text with each capital letter A to Z
+written as its lowercase letter, other characters unchanged (step 35e).
+
+Attributes:
+
+- **text**: Expr
+
+## Spell
+
+*Class, a kind of [Expr](#expr).*
+
+`(the concatenation, for each character c at position i of the name,
+of VALUE)`: a text made character by character (step 35e). For each
+character of the text, in order, the value is a text in which `the c`
+is that character (a text of one character) and `the i` its position,
+counted from 1; the result is these texts one after the other, empty
+when the text is.
+
+Attributes:
+
+- **var**: text
+- **index**: text
+- **text**: Expr
+- **value**: Expr
 

@@ -1,0 +1,1 @@
+- Texts made from texts: `A followed by B`, `the character I of X`, `the characters I to J of X`, `the lowercase of X`, `starts with a digit`, and `(the concatenation, for each character c at position i of X, of VALUE)`. The gate types them and proves their length bounds; the self cartridge generates them in Rust and Lean; services, fixed-size targets and OCL refuse them for now.

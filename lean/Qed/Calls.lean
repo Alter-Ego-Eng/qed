@@ -112,6 +112,12 @@ def callsIn (el : Id) (B : Bounds) : Expr → List CallSite
   | .Presence v _ => callsIn el B v
   | .TextTest t _ => callsIn el B t
   | .Reachable v o _ _ _ => callsIn el B v ++ callsIn el B o
+  -- Texts made from texts (step 35e); the value made for each character is
+  -- a site of its own (`Ranges.bodies`).
+  | .Concat a b => callsIn el B a ++ callsIn el B b
+  | .Slice t s e => callsIn el B t ++ callsIn el B s ++ callsIn el B e
+  | .Lowercase t => callsIn el B t
+  | .Spell _ _ t _ => callsIn el B t
   | _ => []
 def callsInList (el : Id) (B : Bounds) : ExprList → List CallSite
   | .nil => []
@@ -262,6 +268,17 @@ def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
     match Γ.listAttr a with
     | some x => typedCalls (Γ.bind v x) f ++ typedCalls ((Γ.bind v x).bind o x) s
     | none => []
+  | .Accumulate v a b =>
+    match Γ.listAttr a with
+    | some x => typedCalls (Γ.bind v x) b
+    | none => []
+  | .Repeat v s st u _ =>
+    typedCalls Γ s ++ typedCalls (Γ.bindInt v) st ++ typedCalls (Γ.bindInt v) u
+  -- Texts made from texts (step 35e).
+  | .Concat a b => typedCalls Γ a ++ typedCalls Γ b
+  | .Slice t s e => typedCalls Γ t ++ typedCalls Γ s ++ typedCalls Γ e
+  | .Lowercase t => typedCalls Γ t
+  | .Spell v i t b => typedCalls Γ t ++ typedCalls (Γ.bindSpell v i) b
   | _ => []
 def typedCallsList (Γ : Ctx) : ExprList → List (Ctx × Id × List Expr)
   | .nil => []
