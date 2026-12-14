@@ -71,6 +71,8 @@ fn samples_are_filtered_then_converted() {
     p.filter(&Board).unwrap();
     assert_eq!(p.reading(), R::Converting);
     assert_eq!(p.filtered(), 2047);
+    // The last sample minus the first.
+    assert_eq!(p.drift(), 2000);
     assert_eq!(p.samples(), []);
     p.convert(&Board).unwrap();
     assert_eq!(p.reading(), R::Sampling);
@@ -87,6 +89,7 @@ fn library_operations_detect_a_faulty_sensor() {
     let mut p = ready([0, 4, 9, 2000, 7]);
     p.filter(&Board).unwrap();
     assert_eq!(p.filtered(), 7);
+    assert_eq!(p.drift(), 7);
     p.convert(&Board).unwrap();
     assert_eq!((p.status(), p.margin(), p.temperature()), (Status::Faulty, 0, -40));
 }

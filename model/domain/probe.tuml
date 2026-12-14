@@ -34,11 +34,14 @@ A Probe has:
   - status: Status, initially Measuring
   - margin: integer from 0 to 2000, initially 0
     > How far the last filtered reading was from a fault limit.
+  - drift: integer from negative 4095 to 4095, initially 0
+    > How much the raw value moved across the last window: its last sample
+    > minus its first.
 
 State machine Reading for a Probe:
   - states: Sampling (initial), Filtering, Converting
   - on sample with raw (integer from 0 to 4095), Sampling becomes Sampling if the number of the samples is less than 4, then add the raw to the samples
   - on sample with raw (integer from 0 to 4095), Sampling becomes Filtering if the number of the samples is equal to 4, then add the raw to the samples
-  - on filter, Filtering becomes Converting, then set the filtered to the result of median with (the samples) or refuse and clear the samples
+  - on filter, Filtering becomes Converting, then set the drift to (the last of the samples minus the first of the samples if the number of the samples is greater than 0, otherwise 0) and set the filtered to the result of median with (the samples) or refuse and clear the samples
   - on fail, Filtering becomes Sampling, then set the status to Faulty and clear the samples
   - on convert, Converting becomes Sampling, then set the status to the result of classify with (the filtered) and set the margin to the result of fault margin with (the filtered) and set the temperature to the result of celsius with (the filtered)

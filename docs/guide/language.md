@@ -254,9 +254,14 @@ State machine Life for a Sensor:
 Without its condition, the gate refuses `note` (**R.ListEnd**: the readings
 may be empty there). `the first of the pair`, where the pair is an object
 with an attribute `first`, still reads that attribute. Lists of objects
-have no first or last element in the language yet, and the code generators
-refuse `the first of` for now; the simulator and OCL (`->first()`,
-`->last()`) read it.
+have no first or last element in the language yet. Services read
+`first()` and `last()` of the list, and evaluate a conditional value that
+reads one lazily. Embedded C reads the array only when the count is
+between 1 and the capacity, and `no_std` Rust matches on the slice, so
+neither can read outside the list even without the gate's proof (Frama-C
+proves the C). Hardware targets refuse it, as they refuse lists read
+without being unrolled. The simulator and OCL (`->first()`, `->last()`)
+read it too.
 
 In a quantifier, the element (`reading`, `value`) is read like a parameter,
 with the list's type and range; its name may not be the name of an attribute

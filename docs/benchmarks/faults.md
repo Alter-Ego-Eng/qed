@@ -175,11 +175,17 @@ gate` injects five such faults at every site:
 
 | Fault | Sites | Rejected by the gate | Hints concrete | Repaired as written | Passing the gate | Warned | Hazard says what changed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| comparison reversed (`is at most` into `is greater than`) | 14 | 8 | 67% | 2 of 8 | 6 | 4 | 6 of 6 |
-| bound moved one step the weak way (`is less than 7` into `8`) | 12 | 4 | 100% | 2 of 4 | 8 | 4 | 8 of 8 |
+| comparison reversed (`is at most` into `is greater than`) | 15 | 9 | 62% | 2 of 9 | 6 | 4 | 6 of 6 |
+| bound moved one step the weak way (`is less than 7` into `8`) | 13 | 5 | 83% | 2 of 5 | 8 | 4 | 8 of 8 |
 | transition to another state of its machine | 30 | 12 | 71% | 3 of 12 | 18 | 0 | 18 of 18 |
 | `otherwise` case removed | 2 | 2 | 0% | 0 of 2 | 0 | | |
 | transition removed | 30 | 10 | 71% | 0 of 10 | 20 | 4 | 20 of 20 |
+
+The probe's drift (2026-12-14, `the last of the samples minus the first of
+the samples if the number of the samples is greater than 0`) added one site
+of each: both faults are rejected (`R.ListEnd`: the samples may be empty),
+but the hint says what the condition must show rather than the text to
+write, so the literal repairer does not apply it.
 
 **Rejected** faults are measured as above. A transition to the wrong state is
 rejected when another state can no longer be reached (`SM.Reachable`); the

@@ -25,7 +25,9 @@ fn operations_and_calls_resolve() {
     assert_eq!(call.operation, "median");
     assert!(call.refuse);
     assert_eq!(call.args.len(), 1);
-    assert!(filter.effect.is_empty());
+    // The drift (step 27) is the filter's one effect besides the call.
+    assert_eq!(filter.effect.len(), 1);
+    assert_eq!(filter.effect[0].target, "Probe.drift");
     let convert = &sm.transitions[4];
     assert!(!convert.calls[0].refuse);
     assert!(convert.effect.is_empty());

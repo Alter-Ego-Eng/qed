@@ -80,6 +80,12 @@ def total : Option Val → Option Val
     (xs.mapM fun (v : Val) => match v with | .int n => some n | _ => none).map fun (ns : List Int) => Val.int ns.sum
   | _ => none
 
+/-- The first or last element of a list; none when it is empty, which the
+gate rules out where the model reads it (rule R.ListEnd). -/
+def item (last : Bool) : Option Val → Option Val
+  | some (.list xs) => if last then xs.getLast? else xs.head?
+  | _ => none
+
 /-- The largest (smallest) of a list of integers, `empty` when it has none. -/
 def pick (largest : Bool) (empty : Int) : Option Val → Option Val
   | some (.list xs) =>
@@ -135,8 +141,6 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .TextTest _ _ => some (.bool false)
   -- Never reached either: fixed-size targets refuse texts made from texts.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => some (.bool false)
-  -- Not yet lowered: targets refuse the ends of lists (step 27).
-  | .EndOf _ _ => some (.bool false)
   | .Unary op x => (evalE now before env x).bind (op1 (unary op))
   | .Binary op l r => match evalE now before env l, evalE now before env r with
     | some a, some b => op2 (binary op) a b
@@ -144,6 +148,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .Count l => count (now.get l)
   | .Sum l => total (now.get l)
   | .Extreme l w k => pick (w == .Largest) k (now.get l)
+  | .EndOf l w => item (w == .Last) (now.get l)
   | .Length t => length (evalE now before env t)
   | .Contains t p => contains (evalE now before env t) (evalE now before env p)
   | .Exists v l b => match now.get l with
@@ -178,6 +183,7 @@ def evalV (now : Obj) (before : Option Obj) (env : Env) : Value → Option Val
   | .Count l => count (now.get l)
   | .Total l => total (now.get l)
   | .Pick l b k => pick b k (now.get l)
+  | .Item l b => item b (now.get l)
   | .Length t => length (evalV now before env t)
   | .Contains t p => contains (evalV now before env t) (evalV now before env p)
   | .Exists v l b => match now.get l with

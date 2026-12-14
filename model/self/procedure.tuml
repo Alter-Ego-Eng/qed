@@ -246,3 +246,10 @@ An Accumulate is a kind of Value and has:
   - variable: text
   - list: identifier
   - value: Value
+
+An Item is a kind of Value and has:
+> The first or last element of a list attribute (step 27): the gate
+> proved the list is not empty wherever it is read (rule R.ListEnd).
+  - list: identifier
+  - last: boolean
+    > The last element; otherwise the first.

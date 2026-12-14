@@ -110,6 +110,10 @@ Make a Pick from an Extreme:
   - largest: whether the extremum of the extreme is equal to "Largest"
   - empty: the empty of the extreme
 
+Make an Item from an EndOf (the end):
+  - list: the list of the end
+  - last: whether the which of the end is equal to "Last"
+
 Make a Length from a Length:
   - text: a Value from the text of the length
 

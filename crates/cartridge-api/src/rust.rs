@@ -118,6 +118,8 @@ struct Code {
     prec: u8,
 }
 
+/// An `if` expression: in parentheses as any operand.
+const IF: u8 = 0;
 const OR: u8 = 1;
 const AND: u8 = 2;
 const CMP: u8 = 3;
@@ -299,6 +301,20 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 atom(format!("{text}.iter().sum::<{sum}>()"), ty)
             }
         }
+        // The gate proved the list is not empty where this is read (rule
+        // R.ListEnd).
+        Value::Item { list, last } => {
+            let (text, ty) = scope
+                .list(list)
+                .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
+            atom(
+                format!(
+                    "{text}.{}().cloned().expect(\"not empty: rule R.ListEnd\")",
+                    if *last { "last" } else { "first" }
+                ),
+                ty,
+            )
+        }
         Value::Pick {
             list,
             largest,
@@ -344,6 +360,16 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                     element,
                     "a choice between values of two types".to_string(),
                 ));
+            }
+            // A branch that reads the end of a list runs only when chosen:
+            // the list may be empty otherwise (rule R.ListEnd).
+            let item = |v: &Value| crate::procedure::any(v, &|y| matches!(y, Value::Item { .. }));
+            if item(chosen) || item(other) {
+                return Ok(Code {
+                    text: format!("if {} {{ {} }} else {{ {} }}", k.text, a.text, b.text),
+                    ty: a.ty,
+                    prec: IF,
+                });
             }
             // An `if` expression binds loosest: in parentheses as an operand.
             idiom(element, Idiom::Selections)?;

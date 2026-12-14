@@ -388,6 +388,12 @@ pub enum Value {
         list: Id,
         value: Box<Value>,
     },
+    /// The first or last element of a list attribute (step 27): the gate
+    /// proved the list is not empty wherever it is read (rule R.ListEnd).
+    Item {
+        list: Id,
+        last: bool,
+    },
 }
 
 /// After a rewrite that stores a list as one value per position and a

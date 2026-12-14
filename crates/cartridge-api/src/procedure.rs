@@ -147,13 +147,12 @@ pub fn lower(e: &Expr) -> Value {
         // Only operations over objects read the parts of one; generators
         // refuse such operations (their parameters are objects).
         Expr::Parts { .. } => unreachable!("the parts of an object are refused before lowering"),
-        // Texts made from texts and the ends of lists are refused by
-        // `refuse_made_texts`.
-        Expr::Concat { .. }
-        | Expr::Slice { .. }
-        | Expr::Lowercase { .. }
-        | Expr::Spell { .. }
-        | Expr::EndOf { .. } => {
+        Expr::EndOf { list, which } => Value::Item {
+            list: list.clone(),
+            last: *which == qed_model::ir::ListEnd::Last,
+        },
+        // Texts made from texts are refused by `refuse_made_texts`.
+        Expr::Concat { .. } | Expr::Slice { .. } | Expr::Lowercase { .. } | Expr::Spell { .. } => {
             unreachable!("texts made from texts are refused before lowering")
         }
         // Pairs are over lists of objects, which these targets refuse.
@@ -485,15 +484,9 @@ pub fn makes_text(e: &Expr) -> bool {
     })
 }
 
-/// Whether the expression reads the first or last element of a list
-/// (step 27).
-pub fn reads_an_end(e: &Expr) -> bool {
-    qed_model::expr::any(e, &|x| matches!(x, Expr::EndOf { .. }))
-}
-
 /// Services and fixed-size targets do not generate texts made from texts
-/// (step 35e) or the ends of lists (step 27)
-/// yet: the first element that uses one is refused with that reason.
+/// (step 35e) yet: the first element that uses one is refused with that
+/// reason.
 pub fn refuse_made_texts(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
     let mut sites: Vec<(&str, &Expr)> = Vec::new();
     for c in &model.classes {
@@ -516,16 +509,10 @@ pub fn refuse_made_texts(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             sites.extend(case.result.iter().map(|e| (o.id.as_str(), e)));
         }
     }
-    if let Some((element, _)) = sites.iter().find(|(_, e)| makes_text(e)) {
-        return Err(crate::CartridgeError::Unsupported {
-            element: element.to_string(),
-            reason: "a text made from texts (\"followed by\", \"the characters … of\", \"the lowercase of\", \"the concatenation\") is not generated for this target yet".into(),
-        });
-    }
-    match sites.into_iter().find(|(_, e)| reads_an_end(e)) {
+    match sites.into_iter().find(|(_, e)| makes_text(e)) {
         Some((element, _)) => Err(crate::CartridgeError::Unsupported {
             element: element.to_string(),
-            reason: "the first or last element of a list (\"the first of\", \"the last of\") is not generated for this target yet".into(),
+            reason: "a text made from texts (\"followed by\", \"the characters … of\", \"the lowercase of\", \"the concatenation\") is not generated for this target yet".into(),
         }),
         None => Ok(()),
     }

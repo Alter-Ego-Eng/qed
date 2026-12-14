@@ -193,6 +193,13 @@ within the elements' range.
   generated into the crate with only the operations the model uses;
   `readings()` returns a slice; quantifiers are `self.readings.ints().any(|reading| ...)`.
   Two lists are equal when their values are, whatever was cleared before.
+- `the first of the readings` and `the last of the readings` are read only
+  where the gate proved the list is not empty (`R.ListEnd`). The code does
+  not rely on that proof alone: C reads `readings[0]` or `readings[readings_count
+  - 1U]` only when the count is between 1 and the capacity, and Rust matches
+  on the slice; otherwise both give the lowest value of the range. Frama-C
+  proves every read stays in the array. The probe
+  (`model/domain/probe.tuml`) records its drift across a window this way.
 
 Texts are not stored on embedded targets yet.
 

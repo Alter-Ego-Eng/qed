@@ -252,6 +252,10 @@ impl<'a> Core<'a> {
                             uses.borrow_mut()
                                 .insert(if *largest { "largest" } else { "smallest" });
                         }
+                        Value::Item { last, .. } => {
+                            uses.borrow_mut()
+                                .insert(if *last { "last" } else { "first" });
+                        }
                         Value::Exists { list, .. } | Value::ForAll { list, .. } => {
                             let int = c.values.iter().any(|v| {
                                 v.attr.id == *list && matches!(v.kind, Kind::IntKind { .. })
@@ -290,6 +294,10 @@ impl<'a> Core<'a> {
                         Value::Pick { largest, .. } => {
                             uses.borrow_mut()
                                 .insert(if *largest { "largest" } else { "smallest" });
+                        }
+                        Value::Item { last, .. } => {
+                            uses.borrow_mut()
+                                .insert(if *last { "last" } else { "first" });
                         }
                         _ => {}
                     }
@@ -394,7 +402,9 @@ impl<'a> Core<'a> {
             }
         }
         s.push_str("}\n");
-        let int_ops = ["ints", "sum", "largest", "smallest", "any_int", "all_int"];
+        let int_ops = [
+            "ints", "sum", "largest", "smallest", "first", "last", "any_int", "all_int",
+        ];
         if int_ops.iter().any(|o| uses.contains(o)) {
             s.push_str("\nimpl<T: Copy, const N: usize> List<T, N>\nwhere\n    i32: From<T>,\n{");
             // After `{` a newline; each text ends with one, so between two
@@ -421,6 +431,16 @@ impl<'a> Core<'a> {
                         &mut s,
                         &format!(
                             "    /// The {op} value, or `empty` when there is none.\n    #[inline]\n    /// Every value lies within the range whose end is `empty`.\n    fn {op}(&self, empty: i32) -> i32 {{\n        let mut best = empty;\n        for &x in self.as_slice() {{\n            let x = i32::from(x);\n            if x {keep} best {{\n                best = x;\n            }}\n        }}\n        best\n    }}\n"
+                        ),
+                    );
+                }
+            }
+            for (op, end) in [("first", "first"), ("last", "last")] {
+                if uses.contains(op) {
+                    put(
+                        &mut s,
+                        &format!(
+                            "    /// The {op} value, which the gate proved exists (rule `R.ListEnd`),\n    /// or `empty` when there is none.\n    #[inline]\n    fn {op}(&self, empty: i32) -> i32 {{\n        match self.as_slice().{end}() {{\n            Some(&x) => i32::from(x),\n            None => empty,\n        }}\n    }}\n"
                         ),
                     );
                 }

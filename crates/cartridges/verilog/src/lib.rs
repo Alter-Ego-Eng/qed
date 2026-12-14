@@ -746,6 +746,7 @@ impl<'a> Gen<'a> {
             }
             Value::Total { .. }
             | Value::Pick { .. }
+            | Value::Item { .. }
             | Value::Exists { .. }
             | Value::ForAll { .. }
             | Value::Loop { .. } => {

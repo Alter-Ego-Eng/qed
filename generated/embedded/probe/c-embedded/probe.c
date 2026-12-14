@@ -54,7 +54,9 @@ static int32_t probe_fault_margin(int32_t raw)
       && ((int32_t)self->filtered <= 4095)
       && ((int32_t)self->temperature >= -40)
       && ((int32_t)self->temperature <= 125)
-      && ((int32_t)self->margin <= 2000); */
+      && ((int32_t)self->margin <= 2000)
+      && ((int32_t)self->drift >= -4095)
+      && ((int32_t)self->drift <= 4095); */
 
 /*@ requires self == \null || \valid_read(self);
     assigns \nothing;
@@ -83,6 +85,9 @@ bool probe_rules_hold(const probe_t *self)
         holds = holds && ((int32_t)self->temperature <= 125);
         /* Probe.margin: from 0 to 2000 */
         holds = holds && ((int32_t)self->margin <= 2000);
+        /* Probe.drift: from negative 4095 to 4095 */
+        holds = holds && ((int32_t)self->drift >= -4095);
+        holds = holds && ((int32_t)self->drift <= 4095);
     }
     return holds;
 }
@@ -108,6 +113,7 @@ probe_status_t probe_init(probe_t *self)
         self->temperature = 0;
         self->status = STATUS_MEASURING;
         self->margin = 0U;
+        self->drift = 0;
         self->reading = PROBE_READING_SAMPLING;
         if (!probe_rules_hold(self)) {
             status = PROBE_RULE_BROKEN;
@@ -128,6 +134,7 @@ probe_status_t probe_init(probe_t *self)
         && self->temperature == \old(self->temperature)
         && self->status == \old(self->status)
         && self->margin == \old(self->margin)
+        && self->drift == \old(self->drift)
         && self->reading == \old(self->reading)); */
 probe_status_t probe_sample(probe_t *self, int32_t raw)
 {
@@ -192,6 +199,7 @@ probe_status_t probe_sample(probe_t *self, int32_t raw)
         && self->temperature == \old(self->temperature)
         && self->status == \old(self->status)
         && self->margin == \old(self->margin)
+        && self->drift == \old(self->drift)
         && self->reading == \old(self->reading)); */
 probe_status_t probe_filter(probe_t *self)
 {
@@ -203,6 +211,7 @@ probe_status_t probe_filter(probe_t *self)
         next = *self;
         if ((self->reading == PROBE_READING_FILTERING)) {
             /* Probe.Reading[Filtering->Converting on filter] */
+            next.drift = (int16_t)(((int32_t)self->samples_count > 0) ? ((((0U < self->samples_count) && (self->samples_count <= 5U)) ? (int32_t)self->samples[self->samples_count - 1U] : 0) - (((0U < self->samples_count) && (self->samples_count <= 5U)) ? (int32_t)self->samples[0U] : 0)) : 0);
             next.reading = PROBE_READING_CONVERTING;
             status = PROBE_OK;
             next.samples_count = 0U;
@@ -250,6 +259,7 @@ probe_status_t probe_filter(probe_t *self)
         && self->temperature == \old(self->temperature)
         && self->status == \old(self->status)
         && self->margin == \old(self->margin)
+        && self->drift == \old(self->drift)
         && self->reading == \old(self->reading)); */
 probe_status_t probe_fail(probe_t *self)
 {
@@ -292,6 +302,7 @@ probe_status_t probe_fail(probe_t *self)
         && self->temperature == \old(self->temperature)
         && self->status == \old(self->status)
         && self->margin == \old(self->margin)
+        && self->drift == \old(self->drift)
         && self->reading == \old(self->reading)); */
 probe_status_t probe_convert(probe_t *self)
 {

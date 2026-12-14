@@ -101,6 +101,13 @@ typedef struct {
      * From 0 to 2000.
      */
     uint16_t margin;
+    /**
+     * How much the raw value moved across the last window: its last sample
+     * minus its first.
+     *
+     * From negative 4095 to 4095.
+     */
+    int16_t drift;
     uint8_t samples_count;
     /**
      * The last temperature, in degrees Celsius.

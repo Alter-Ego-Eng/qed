@@ -154,6 +154,28 @@ impl<'a> Core<'a> {
                     ATOM,
                 )
             }
+            // The first or last value, which the gate proved exists (rule
+            // R.ListEnd); the method still gives the range's lowest value
+            // for an empty list, so that it never panics.
+            Value::Item { list, last } => {
+                let v = self.list(c, element, list)?;
+                let Kind::IntKind { range } = &v.kind else {
+                    return Err(unsupported(
+                        element,
+                        "the first or last value of a list that is not of integers",
+                    ));
+                };
+                let op = if *last { "last" } else { "first" };
+                (
+                    format!(
+                        "{obj}.{}.{op}({})",
+                        ident(&snake(&v.attr.name)),
+                        int(range.min)
+                    ),
+                    Ty::Int,
+                    ATOM,
+                )
+            }
             Value::Pick {
                 list,
                 largest,
@@ -359,14 +381,31 @@ impl<'a> Core<'a> {
                     | Value::Unary { .. }
                     | Value::Binary { .. }
                     | Value::Choice { .. }
+                    | Value::Count { .. }
+                    | Value::Item { .. }
             ) && v.children().into_iter().all(plain)
         }
         if !plain(x) {
             return Ok(None);
         }
-        let Ok(leaves) = self.leaves(c, e, element, obj, &[x], "") else {
+        let Ok(mut leaves) = self.leaves(c, e, element, obj, &[x], "") else {
             return Ok(None);
         };
+        // The lists the choice reads (`the number of`, `the first of`):
+        // arguments of the function, passed by reference.
+        let mut lists: Vec<(String, String)> = Vec::new();
+        let mut pending = vec![x];
+        while let Some(v) = pending.pop() {
+            let (Value::Count { list } | Value::Item { list, .. }) = v else {
+                pending.extend(v.children());
+                continue;
+            };
+            let l = self.list(c, element, list)?;
+            let field = ident(&snake(&l.attr.name));
+            if !lists.iter().any(|(f, _)| *f == field) {
+                lists.push((field, value_type(self.model, l)));
+            }
+        }
         let mut body = String::new();
         let mut v = x;
         let mut first = true;
@@ -387,16 +426,28 @@ impl<'a> Core<'a> {
         }
         let b = self.expr(c, e, element, v, obj)?.0;
         body.push_str(&format!("    }} else {{\n        {b}\n    }}\n"));
-        let params: Vec<String> = leaves
+        for (field, _) in &lists {
+            body = body.replace(&format!("{obj}.{field}."), &format!("{field}."));
+        }
+        // Each argument: its parameter, then what the call passes; the
+        // lists first.
+        let mut args: Vec<(String, String)> = lists
             .iter()
-            .map(|(n, t)| format!("{n}: {}", if *t == Ty::Int { "i32" } else { "bool" }))
+            .map(|(f, t)| (format!("{f}: &{t}"), format!("&{obj}.{f}")))
             .collect();
+        args.extend(leaves.drain(..).map(|(n, t)| {
+            (
+                format!("{n}: {}", if t == Ty::Int { "i32" } else { "bool" }),
+                n,
+            )
+        }));
+        let params: Vec<String> = args.iter().map(|(p, _)| p.clone()).collect();
         let text = format!(
             "\n/// A value chosen by conditions.\n{}{body}}}\n",
             signature(0, "fn {NAME}", &params, " -> i32"),
         );
         let name = self.helper("choice", text);
-        let args: Vec<String> = leaves.into_iter().map(|(n, _)| n).collect();
+        let args: Vec<String> = args.into_iter().map(|(_, a)| a).collect();
         Ok(Some(format!("{name}({})", args.join(", "))))
     }
 

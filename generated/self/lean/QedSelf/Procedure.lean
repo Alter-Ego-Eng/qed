@@ -242,6 +242,9 @@ inductive Value where
   | Repeat (var : String) (start : Value) (step : Value) (stop : Value) (rounds : Int)
   /-- The sum of `value` over the elements of `list`, each named `variable`. -/
   | Accumulate («variable» : String) (list : Id) (value : Value)
+  /-- The first or last element of a list attribute (step 27): the gate
+    proved the list is not empty wherever it is read (rule R.ListEnd). -/
+  | Item (list : Id) (last : Bool)
   deriving Repr, BEq, Inhabited
 
 partial def Value.toJsonImpl : Value → Json
@@ -268,6 +271,7 @@ partial def Value.toJsonImpl : Value → Json
   | .Apply operation arguments => .obj #[("Apply", .obj #[("operation", toJson operation), ("arguments", (Json.ofArray Value.toJsonImpl) arguments)])]
   | .Repeat var start step stop rounds => .obj #[("Repeat", .obj #[("var", toJson var), ("start", Value.toJsonImpl start), ("step", Value.toJsonImpl step), ("stop", Value.toJsonImpl stop), ("rounds", toJson rounds)])]
   | .Accumulate «variable» list value => .obj #[("Accumulate", .obj #[("variable", toJson «variable»), ("list", toJson list), ("value", Value.toJsonImpl value)])]
+  | .Item list last => .obj #[("Item", .obj #[("list", toJson list), ("last", toJson last)])]
 
 instance : ToJson Value := ⟨Value.toJsonImpl⟩
 
@@ -297,6 +301,7 @@ partial def Value.fromJsonImpl (j : Json) : Except String Value := do
   | "Apply" => return .Apply (← body.getWith fromJson? "operation") (← body.getWith (Json.toArray Value.fromJsonImpl) "arguments")
   | "Repeat" => return .Repeat (← body.getWith fromJson? "var") (← body.getWith Value.fromJsonImpl "start") (← body.getWith Value.fromJsonImpl "step") (← body.getWith Value.fromJsonImpl "stop") (← body.getWith fromJson? "rounds")
   | "Accumulate" => return .Accumulate (← body.getWith fromJson? "variable") (← body.getWith fromJson? "list") (← body.getWith Value.fromJsonImpl "value")
+  | "Item" => return .Item (← body.getWith fromJson? "list") (← body.getWith fromJson? "last")
   | t => throw s!"unknown Value variant {t}"
 
 instance : FromJson Value := ⟨Value.fromJsonImpl⟩

@@ -164,6 +164,34 @@ impl<'a> Gen<'a> {
                 let f = list_field(c, element, list)?;
                 (format!("(int32_t){obj}{}", f.count()), CTy::Int, true)
             }
+            // The first or last value, which the gate proved exists (rule
+            // R.ListEnd); an empty list still gives the range's lowest value
+            // here, so that no read is outside the array.
+            Value::Item { list, last } => {
+                let f = list_field(c, element, list)?;
+                let (n, _) = f.capacity.unwrap();
+                let Some(r) = f.range.as_ref() else {
+                    return Err(unsupported(
+                        element,
+                        "the first or last value of a list that is not of integers",
+                    ));
+                };
+                let count = format!("{obj}{}", f.count());
+                let at = if *last {
+                    format!("{count} - 1U")
+                } else {
+                    "0U".to_string()
+                };
+                (
+                    format!(
+                        "(((0U < {count}) && ({count} <= {n}U)) ? (int32_t){obj}{}[{at}] : {})",
+                        f.ident,
+                        int_lit(r.min).0
+                    ),
+                    CTy::Int,
+                    true,
+                )
+            }
             // `bounded::recursion` refuses operations that call themselves
             // before anything is lowered.
             Value::Accumulate {
@@ -707,6 +735,10 @@ fn fields_read<'v>(v: &'v Value, out: &mut Vec<&'v str>) {
 fn reads_field(v: &Value) -> bool {
     matches!(
         v,
-        Value::Field { .. } | Value::Count { .. } | Value::Total { .. } | Value::Pick { .. }
+        Value::Field { .. }
+            | Value::Count { .. }
+            | Value::Total { .. }
+            | Value::Pick { .. }
+            | Value::Item { .. }
     ) || v.children().into_iter().any(reads_field)
 }

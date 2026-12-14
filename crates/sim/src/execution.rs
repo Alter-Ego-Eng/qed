@@ -229,6 +229,15 @@ impl<'a> Sim<'a> {
                 largest,
                 empty,
             } => Val::Int(extreme(list(l)?, *largest, *empty)?),
+            // None on an empty list, which the gate rules out (R.ListEnd).
+            Value::Item { list: l, last } => {
+                let items = list(l)?;
+                if *last {
+                    items.into_iter().last()?
+                } else {
+                    items.into_iter().next()?
+                }
+            }
             Value::Exists {
                 variable,
                 list: l,

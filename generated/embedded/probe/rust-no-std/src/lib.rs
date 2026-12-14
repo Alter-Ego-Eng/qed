@@ -83,6 +83,26 @@ where
         self.as_slice().iter().copied().map(i32::from)
     }
 
+    /// The first value, which the gate proved exists (rule `R.ListEnd`),
+    /// or `empty` when there is none.
+    #[inline]
+    fn first(&self, empty: i32) -> i32 {
+        match self.as_slice().first() {
+            Some(&x) => i32::from(x),
+            None => empty,
+        }
+    }
+
+    /// The last value, which the gate proved exists (rule `R.ListEnd`),
+    /// or `empty` when there is none.
+    #[inline]
+    fn last(&self, empty: i32) -> i32 {
+        match self.as_slice().last() {
+            Some(&x) => i32::from(x),
+            None => empty,
+        }
+    }
+
     /// Whether every value meets `f` (`for each`).
     #[inline]
     fn all_int(&self, f: impl Fn(i32) -> bool) -> bool {
@@ -184,6 +204,7 @@ pub struct Probe {
     temperature: i8,       // Probe.temperature
     status: Status,        // Probe.status
     margin: u16,           // Probe.margin
+    drift: i16,            // Probe.drift
     reading: ProbeReading, // Probe.Reading
 }
 
@@ -200,6 +221,7 @@ impl Probe {
             temperature: 0,
             status: Status::Measuring,
             margin: 0,
+            drift: 0,
             reading: ProbeReading::Sampling,
         };
         if probe.rules_hold() {
@@ -257,6 +279,17 @@ impl Probe {
         self.margin
     }
 
+    /// How much the raw value moved across the last window: its last sample
+    /// minus its first.
+    ///
+    /// From negative 4095 to 4095.
+    ///
+    /// Model element `Probe.drift`.
+    #[must_use]
+    pub fn drift(&self) -> i16 {
+        self.drift
+    }
+
     /// The current state of `Reading`.
     ///
     /// Model element `Probe.Reading`.
@@ -271,6 +304,7 @@ impl Probe {
         let filtered = i32::from(self.filtered);
         let temperature = i32::from(self.temperature);
         let margin = i32::from(self.margin);
+        let drift = i32::from(self.drift);
         let mut holds = true;
         // Probe.samples: from 0 to 4095
         holds &= self.samples.all_int(|x| x <= 4095);
@@ -280,6 +314,8 @@ impl Probe {
         holds &= (-40..=125).contains(&temperature);
         // Probe.margin: from 0 to 2000
         holds &= margin <= 2000;
+        // Probe.drift: from negative 4095 to 4095
+        holds &= (-4095..=4095).contains(&drift);
         holds
     }
 
@@ -334,6 +370,7 @@ impl Probe {
         if self.reading == ProbeReading::Filtering {
             // Probe.Reading[Filtering->Converting on filter]
             next.reading = ProbeReading::Converting;
+            next.drift = fit(choice_1(&self.samples))?;
             let median_result = library
                 .median(self.samples.ints())
                 .ok_or(Refusal::Refused)?;
@@ -415,5 +452,14 @@ impl Probe {
         } else {
             Err(Refusal::RuleBroken)
         }
+    }
+}
+
+/// A value chosen by conditions.
+fn choice_1(samples: &List<u16, 5>) -> i32 {
+    if samples.count() > 0 {
+        samples.last(0) - samples.first(0)
+    } else {
+        0
     }
 }

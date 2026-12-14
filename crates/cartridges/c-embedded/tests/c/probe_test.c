@@ -90,6 +90,7 @@ int main(void)
     CHECK(probe_filter(&p) == PROBE_OK);
     CHECK(p.reading == PROBE_READING_CONVERTING);
     CHECK(p.filtered == 2047U);
+    CHECK(p.drift == 2000); /* the last sample minus the first */
     CHECK(p.samples_count == 0U);
     CHECK(probe_convert(&p) == PROBE_OK);
     CHECK(p.reading == PROBE_READING_SAMPLING);
@@ -107,6 +108,7 @@ int main(void)
         ready(&p, open);
         CHECK(probe_filter(&p) == PROBE_OK);
         CHECK(p.filtered == 7U);
+        CHECK(p.drift == 7);
         CHECK(probe_convert(&p) == PROBE_OK);
         CHECK((p.status == STATUS_FAULTY) && (p.margin == 0U) && (p.temperature == -40));
     }
