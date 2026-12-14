@@ -1,0 +1,251 @@
+{
+  "associations": [
+    {
+      "description": "A part is made of its components; a component goes into at most one\nassembly.",
+      "ends": [
+        {
+          "description": null,
+          "id": "Assembly.assembly",
+          "multiplicity": {
+            "lower": 0,
+            "upper": 1
+          },
+          "name": "assembly",
+          "participant": "Part"
+        },
+        {
+          "description": null,
+          "id": "Assembly.components",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "components",
+          "participant": "Part"
+        }
+      ],
+      "id": "Assembly",
+      "name": "Assembly"
+    },
+    {
+      "description": "A part may be replaced by newer parts, and replace older ones.",
+      "ends": [
+        {
+          "description": null,
+          "id": "Succession.replaced",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "replaced",
+          "participant": "Part"
+        },
+        {
+          "description": null,
+          "id": "Succession.replacements",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "replacements",
+          "participant": "Part"
+        }
+      ],
+      "id": "Succession",
+      "name": "Succession"
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Part.name",
+          "initial": null,
+          "kind": "Value",
+          "length": 40,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Part.stock",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "stock",
+          "range": {
+            "max": 10000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Part.weight",
+          "initial": {
+            "IntLit": {
+              "value": 1
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "weight",
+          "range": {
+            "max": 1000,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A part of a product, made of other parts.",
+      "id": "Part",
+      "invariants": [],
+      "name": "Part",
+      "statemachine": null,
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Bom",
+  "operations": [],
+  "queries": [
+    {
+      "condition": null,
+      "context": "Part",
+      "description": "Every part the part is made of, at any depth.",
+      "distinct": false,
+      "element": null,
+      "follows": "Assembly.components",
+      "id": "query.partsBelow",
+      "list": null,
+      "name": "partsBelow",
+      "params": [],
+      "projection": null,
+      "selects": "Part"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Part.stock"
+            }
+          },
+          "op": "Lt",
+          "rhs": {
+            "ParamRef": {
+              "name": "needed"
+            }
+          }
+        }
+      },
+      "context": "Part",
+      "description": "The parts at any depth below the part that lack stock for a build.",
+      "distinct": false,
+      "element": null,
+      "follows": "Assembly.components",
+      "id": "query.missingParts",
+      "list": null,
+      "name": "missingParts",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "needed",
+          "range": {
+            "max": 100,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": "Part"
+    },
+    {
+      "condition": null,
+      "context": "Part",
+      "description": "The names of the assemblies the part goes into, up to the product.",
+      "distinct": false,
+      "element": null,
+      "follows": "Assembly.assembly",
+      "id": "query.assembliesAbove",
+      "list": null,
+      "name": "assembliesAbove",
+      "params": [],
+      "projection": "Part.name",
+      "selects": "Part"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Part.stock"
+            }
+          },
+          "op": "Gt",
+          "rhs": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        }
+      },
+      "context": "Part",
+      "description": "The parts in stock that replace the part, directly or through other\nreplacements.",
+      "distinct": false,
+      "element": null,
+      "follows": "Succession.replacements",
+      "id": "query.successors",
+      "list": null,
+      "name": "successors",
+      "params": [],
+      "projection": null,
+      "selects": "Part"
+    }
+  ],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

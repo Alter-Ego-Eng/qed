@@ -222,6 +222,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `Q.Source` | query | what the query selects exists: a finder names a class; a query for a class names one of its lists |
 | `Q.Type` | query | the condition is a true/false condition on the selected object (a finder, as a rule reads it) or on the element, the parameters and the object's values (a query for a class) |
 | `Q.Projection` | query | `the X of each C` names a single-valued attribute of C, on a finder only |
+| `Q.Through` | query | `each C reachable through the E` is a query for the class C, and E is an end of an association whose ends are all of class C, so every object reached is again a C |
 | `RQ.Name` | requirement | the name is words of letters, digits and hyphens separated by single spaces (`SRS-12 never overdose`), so it reaches comments and reports safely |
 | `RQ.Unique` | requirement | no two requirements share a name |
 | `RQ.Element` | requirement | every element the requirement names exists in the model |

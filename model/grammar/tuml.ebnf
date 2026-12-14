@@ -139,14 +139,20 @@ bridgetype    = [ "list" "of" "at" "most" NUMBER ] typename [ range ] ;
        the distinct currency of each Order.
      Query high readings for a Sampler with floor (integer from 0 to 1000):
        each reading of the readings such that the reading is greater than the floor.
+     Query parts below for a Part:
+       each Part reachable through the components.
    A finder ("each Order") selects the stored objects of a class: its condition
    is read on each, as a rule is. A query for a class selects the elements of
    one of its lists: its condition names the element, as a quantifier's does.
+   A query for a class that follows an association ("each Part reachable
+   through the components", step 35d) selects every object reached in one or
+   more steps, each once; the association's ends are all of that class.
    "the [distinct] NAME of" gives one attribute of each selected object
-   (finders only); "distinct" gives equal answers once. *)
+   (finders and associations only); "distinct" gives equal answers once. *)
 query         = "Query" name [ "for" article UPPER ] [ "with" parameter { "and" parameter } ] ":"
                 selection "." [ description ] ;
-selection     = [ "the" [ "distinct" ] name "of" ] "each" ( UPPER | name "of" "the" name )
+selection     = [ "the" [ "distinct" ] name "of" ] "each"
+                ( UPPER [ "reachable" "through" "the" name ] | name "of" "the" name )
                 [ "such" "that" condition ] ;
 
 (* A requirement: what the model must meet, in words (its description,

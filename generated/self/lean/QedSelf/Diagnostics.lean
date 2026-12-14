@@ -227,6 +227,11 @@ inductive ModelRule where
     `the X of each C` names a single-valued attribute of C, on a finder
     only -/
   | QProjection
+  /-- Element: query.
+    `each C reachable through the E` is a query for the class C, and E is
+    an end of an association whose ends are all of class C, so every
+    object reached is again a C -/
+  | QThrough
   /-- Element: requirement.
     the name is words of letters, digits and hyphens separated by single
     spaces (`SRS-12 never overdose`), so it reaches comments and reports
@@ -318,6 +323,7 @@ instance : ToJson ModelRule where
     | .QSource => .str "QSource"
     | .QType => .str "QType"
     | .QProjection => .str "QProjection"
+    | .QThrough => .str "QThrough"
     | .RQName => .str "RQName"
     | .RQUnique => .str "RQUnique"
     | .RQElement => .str "RQElement"
@@ -381,6 +387,7 @@ instance : FromJson ModelRule where
     | .str "QSource" => .ok .QSource
     | .str "QType" => .ok .QType
     | .str "QProjection" => .ok .QProjection
+    | .str "QThrough" => .ok .QThrough
     | .str "RQName" => .ok .RQName
     | .str "RQUnique" => .ok .RQUnique
     | .str "RQElement" => .ok .RQElement
@@ -395,7 +402,7 @@ instance : FromJson ModelRule where
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -449,6 +456,7 @@ def ModelRule.name : ModelRule → _root_.String
   | .QSource => "QSource"
   | .QType => "QType"
   | .QProjection => "QProjection"
+  | .QThrough => "QThrough"
   | .RQName => "RQName"
   | .RQUnique => "RQUnique"
   | .RQElement => "RQElement"
@@ -512,6 +520,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .QSource => "Element: query.\nwhat the query selects exists: a finder names a class; a query for a\nclass names one of its lists"
   | .QType => "Element: query.\nthe condition is a true/false condition on the selected object (a\nfinder, as a rule reads it) or on the element, the parameters and the\nobject's values (a query for a class)"
   | .QProjection => "Element: query.\n`the X of each C` names a single-valued attribute of C, on a finder\nonly"
+  | .QThrough => "Element: query.\n`each C reachable through the E` is a query for the class C, and E is\nan end of an association whose ends are all of class C, so every\nobject reached is again a C"
   | .RQName => "Element: requirement.\nthe name is words of letters, digits and hyphens separated by single\nspaces (`SRS-12 never overdose`), so it reaches comments and reports\nsafely"
   | .RQUnique => "Element: requirement.\nno two requirements share a name"
   | .RQElement => "Element: requirement.\nevery element the requirement names exists in the model"

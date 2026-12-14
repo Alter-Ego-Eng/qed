@@ -212,9 +212,15 @@ impl<'t> Parser<'t> {
             self.word("of")?;
         }
         self.word("each")?;
-        let (mut selects, mut element, mut list) = (None, None, None);
+        let (mut selects, mut element, mut list, mut follows) = (None, None, None, None);
         if matches!(self.peek(), Tok::Word(w) if is_upper(w)) {
             selects = Some(self.upper("a class name")?);
+            // `each Part reachable through the components`: the end followed.
+            if self.eat_word("reachable") {
+                self.word("through")?;
+                self.word("the")?;
+                follows = Some(self.name("an association end name")?);
+            }
         } else {
             let start = self.i;
             element = Some(self.name_before_of("the name of an element")?);
@@ -242,6 +248,7 @@ impl<'t> Parser<'t> {
             projection,
             distinct,
             selects,
+            follows,
             element,
             list,
             condition,

@@ -303,3 +303,67 @@ fn operations_of_a_class_are_called_by_that_class_only() {
         err(recursive)
     );
 }
+
+#[test]
+fn queries_follow_associations_of_their_class_and_print_back() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/bom.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let below = model
+        .queries
+        .iter()
+        .find(|q| q.id == "query.partsBelow")
+        .unwrap();
+    assert_eq!(below.context.as_deref(), Some("Part"));
+    assert_eq!(below.selects.as_deref(), Some("Part"));
+    assert_eq!(below.follows.as_deref(), Some("Assembly.components"));
+    let above = model
+        .queries
+        .iter()
+        .find(|q| q.id == "query.assembliesAbove")
+        .unwrap();
+    assert_eq!(above.follows.as_deref(), Some("Assembly.assembly"));
+    assert_eq!(above.projection.as_deref(), Some("Part.name"));
+    assert_eq!(tuml::print(&model).unwrap(), text);
+}
+
+#[test]
+fn queries_follow_only_associations_of_their_class_with_itself() {
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let base = "Model M, version 1.\n\nA Part has:\n  - stock: integer from 0 to 9, initially 0\n\nA Supplier has:\n  - rating: integer from 0 to 9, initially 0\n\nAssociation Assembly:\n  - assembly: optional Part\n  - components: list of Part\n\nAssociation Supply:\n  - supplier: optional Supplier\n  - supplies: list of Part\n\n";
+    let other =
+        format!("{base}Query suppliers for a Part:\n  each Part reachable through the supplier.\n");
+    assert!(
+        err(&other).contains("is not an end of an association of a Part with itself")
+            && err(&other).contains("assembly, components"),
+        "{}",
+        err(&other)
+    );
+    let finder = format!("{base}Query below:\n  each Part reachable through the components.\n");
+    assert!(
+        err(&finder).contains("starts from an object"),
+        "{}",
+        err(&finder)
+    );
+    let class = format!(
+        "{base}Query below for a Part:\n  each Supplier reachable through the components.\n"
+    );
+    assert!(
+        err(&class).contains("write \"each Part\""),
+        "{}",
+        err(&class)
+    );
+    let none = "Model M, version 1.\n\nA Part has:\n  - stock: integer from 0 to 9, initially 0\n\nQuery below for a Part:\n  each Part reachable through the components.\n";
+    assert!(
+        err(none).contains("no association relates a Part with other Part objects"),
+        "{}",
+        err(none)
+    );
+    let ok = format!(
+        "{base}Query below for a Part:\n  each Part reachable through the components such that the stock is equal to 0.\n"
+    );
+    assert!(tuml::parse(&ok).is_ok(), "{:?}", tuml::parse(&ok).err());
+}

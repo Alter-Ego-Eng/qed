@@ -370,7 +370,15 @@ pub fn query_text(q: &Query) -> Result<String> {
         s.push_str(&format!("the {distinct}{} of ", words(last_segment(p))));
     }
     match (&q.selects, &q.element, &q.list) {
-        (Some(c), _, _) => s.push_str(&format!("each {c}")),
+        (Some(c), _, _) => {
+            s.push_str(&format!("each {c}"));
+            if let Some(e) = &q.follows {
+                s.push_str(&format!(
+                    " reachable through the {}",
+                    words(last_segment(e))
+                ));
+            }
+        }
         (None, Some(e), Some(l)) => {
             s.push_str(&format!(
                 "each {} of the {}",

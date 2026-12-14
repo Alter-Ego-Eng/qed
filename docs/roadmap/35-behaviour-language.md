@@ -58,6 +58,11 @@ Plan, each part keeping what the gate proves today for bounded models:
 - 2026-12-13, second part of 35d: operations of a class (`Operation spare
   for a Pool …`), whose bodies read the object's attributes, called only
   by that class's elements (parser and `L.Call`); expanded like library
-  calls, so C (proved by WP), no_std Rust and services take them. Next:
-  queries that recurse over associations, and operations of a class that
-  call themselves.
+  calls, so C (proved by WP), no_std Rust and services take them.
+- 2026-12-14, third part of 35d: queries that follow an association of a
+  class with itself again and again (`each Part reachable through the
+  components`), every object reached once, so circles end; checked by the
+  gate (`Q.Through`), answered by services with a recursive SQL query
+  (checked end to end against PostgreSQL, circles included), exported as
+  OCL's `closure`, refused by fixed-size targets. Next: operations of a
+  class that call themselves, then 35e.

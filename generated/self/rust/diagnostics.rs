@@ -239,6 +239,11 @@ pub enum ModelRule {
     /// `the X of each C` names a single-valued attribute of C, on a finder
     /// only
     QProjection,
+    /// Element: query.
+    /// `each C reachable through the E` is a query for the class C, and E is
+    /// an end of an association whose ends are all of class C, so every
+    /// object reached is again a C
+    QThrough,
     /// Element: requirement.
     /// the name is words of letters, digits and hyphens separated by single
     /// spaces (`SRS-12 never overdose`), so it reaches comments and reports
@@ -281,7 +286,7 @@ pub enum ModelRule {
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -332,6 +337,7 @@ impl ModelRule {
         Self::QSource,
         Self::QType,
         Self::QProjection,
+        Self::QThrough,
         Self::RQName,
         Self::RQUnique,
         Self::RQElement,
@@ -397,6 +403,7 @@ impl ModelRule {
             Self::QSource => "QSource",
             Self::QType => "QType",
             Self::QProjection => "QProjection",
+            Self::QThrough => "QThrough",
             Self::RQName => "RQName",
             Self::RQUnique => "RQUnique",
             Self::RQElement => "RQElement",
@@ -550,6 +557,9 @@ impl ModelRule {
             }
             Self::QProjection => {
                 "Element: query.\n`the X of each C` names a single-valued attribute of C, on a finder\nonly"
+            }
+            Self::QThrough => {
+                "Element: query.\n`each C reachable through the E` is a query for the class C, and E is\nan end of an association whose ends are all of class C, so every\nobject reached is again a C"
             }
             Self::RQName => {
                 "Element: requirement.\nthe name is words of letters, digits and hyphens separated by single\nspaces (`SRS-12 never overdose`), so it reaches comments and reports\nsafely"

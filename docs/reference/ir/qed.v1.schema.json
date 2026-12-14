@@ -577,6 +577,13 @@
             "null"
           ]
         },
+        "follows": {
+          "description": "The association end followed again and again from the object\n(`each Part reachable through the components`): the query selects\nevery object reached in one or more steps, each once, even when the\nlinks go round in a circle. None for other queries.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },

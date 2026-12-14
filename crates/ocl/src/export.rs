@@ -285,9 +285,23 @@ fn operation(s: &mut String, m: &Model, o: &Operation) -> Result<(), String> {
 
 /// A query as a side-effect-free operation with a `body`: a finder selects
 /// from `allInstances()`, its condition reading each object through the
-/// iterator; a query for a class selects from one of its lists.
+/// iterator; a query for a class selects from one of its lists or, when it
+/// follows an association, from the closure of that end.
 fn query(s: &mut String, m: &Model, q: &Query) -> Result<(), String> {
     let (owner, source, var, element) = match (&q.selects, &q.context, &q.list, &q.element) {
+        // `each Part reachable through the components`: OCL's `closure`,
+        // the objects reached in one or more steps, each once.
+        (Some(c), Some(_), _, _) if q.follows.is_some() => {
+            let end = last_segment(q.follows.as_deref().unwrap_or_default());
+            let mut v = last_segment(c).to_string();
+            v[..1].make_ascii_lowercase();
+            (
+                last_segment(c).to_string(),
+                format!("self.{end}->closure({v} | {v}.{end})"),
+                v,
+                last_segment(c).to_string(),
+            )
+        }
         (Some(c), _, _, _) => {
             let mut v = last_segment(c).to_string();
             v[..1].make_ascii_lowercase();
@@ -338,6 +352,10 @@ fn query(s: &mut String, m: &Model, q: &Query) -> Result<(), String> {
         body.push_str("->asOrderedSet()");
         "OrderedSet"
     } else {
+        if q.follows.is_some() {
+            // The closure is a set; qed answers in a sequence (by id).
+            body.push_str("->asSequence()");
+        }
         "Sequence"
     };
     s.push_str(&format!(

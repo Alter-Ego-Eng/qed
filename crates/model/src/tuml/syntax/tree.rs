@@ -177,6 +177,9 @@ pub struct QueryDecl {
     pub distinct: bool,
     /// `each Order`: a finder's class.
     pub selects: Option<Ident>,
+    /// `each Part reachable through the components`: the association end
+    /// followed again and again from the object of a query for a class.
+    pub follows: Option<Name>,
     /// `each reading of the readings`: the element, then the list.
     pub element: Option<Name>,
     pub list: Option<Name>,

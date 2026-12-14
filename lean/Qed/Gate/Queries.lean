@@ -9,6 +9,14 @@ The gate checks that the source exists, that the condition is a true/false
 condition in that context, that a projection (`the currency of each Order`)
 is a single-valued attribute of the selected class, and that the ranges of
 the parameters are well formed, as an event's are.
+
+A query that follows an association (`each Part reachable through the
+components`, step 35d) starts from an object of its class and reads its
+condition on every object reached, as a finder does. The gate checks that the
+end it follows belongs to an association whose ends are all of that class,
+so every object reached is again one of its objects (`Q.Through`). The
+objects reached form a finite set, each taken once, so the search ends even
+when the links go round in a circle.
 -/
 import Qed.Gate.Expressions
 import Qed.Gate.Ranges
@@ -35,13 +43,24 @@ def projectionOk (Γ : Ctx) (q : Query) : Bool :=
   | none => true
   | some p => q.selects.isSome && (Γ.attrType p).isSome
 
+/-- An end followed again and again belongs to an association of the query's
+class with itself, and the query is for that class. -/
+def followsOk (m : Model) (q : Query) : Bool :=
+  match q.follows with
+  | none => true
+  | some e =>
+    q.selects.isSome && q.context == q.selects &&
+      m.associations.toList.any fun a =>
+        a.ends.toList.any (·.id == e) && a.ends.toList.all fun x => some x.participant == q.selects
+
 /-- Every parameter of every query, with its query. -/
 def queryParams (m : Model) : List (Query × Parameter) :=
   m.queries.toList.flatMap fun q => q.params.toList.map (q, ·)
 
 def Spec (m : Model) : Prop :=
   (∀ q ∈ m.queries.toList, ∃ Γ, ctx m q = some Γ
-    ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true)
+    ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true
+    ∧ followsOk m q = true)
   ∧ (∀ q ∈ queryParams m, ∀ r, q.2.range = some r → Ranges.WellFormed q.2.type r)
 
 /-- A parameter's range is well formed (`R.RangeEmpty`, `R.RangeType`). -/
@@ -51,6 +70,10 @@ def paramOk (q : Query × Parameter) : Option Diagnostic :=
   | some r => Ranges.wellFormedCheck q.1.id s!"the parameter {words q.2.name}" q.2.type r
 
 def queryOk (m : Model) (q : Query) : Option Diagnostic :=
+  if !followsOk m q then some (err q.id ModelRule.QThrough
+      s!"query \"{words q.name}\" follows an end that does not lead back to its class: only an association whose ends are all of the query's class is followed again and again"
+      "declare an association with two ends of the class (`- assembly: optional Part`, `- components: list of Part`), write the query for that class and select it: `Query NAME for a Part: each Part reachable through the components.`")
+  else
   match ctx m q with
   | none => some (err q.id ModelRule.QSource
       s!"query \"{words q.name}\" selects nothing that exists: a finder names a class, a query for a class one of its lists"
@@ -70,15 +93,20 @@ def queryOk (m : Model) (q : Query) : Option Diagnostic :=
 
 theorem queryOk_sound {m : Model} {q : Query} (h : queryOk m q = none) :
     ∃ Γ, ctx m q = some Γ
-      ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true := by
+      ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true
+      ∧ followsOk m q = true := by
   unfold queryOk at h
+  split at h
+  next => cases h
+  next hf =>
+  have hf : followsOk m q = true := by simpa using hf
   split at h
   next => cases h
   next Γ hΓ =>
     refine ⟨Γ, hΓ, ?_⟩
     split at h
     next hp =>
-      refine ⟨?_, hp⟩
+      refine ⟨?_, hp, hf⟩
       intro g hg
       rw [hg] at h
       simp only at h

@@ -118,6 +118,23 @@ impl<'a> Gen<'a> {
                     _ => return Err(unsupported(element, format!("{op:?} on one value"))),
                 }
             }
+            // `x + 0`, `x - 0`, `x * 1`: left by expanding a call with such
+            // an argument; written as `x` (MISRA C:2012 rule 2.2, no dead
+            // code).
+            Value::Binary {
+                operator: Operator::Add | Operator::Sub,
+                left: lhs,
+                right: rhs,
+            } if matches!(rhs.as_ref(), Value::Constant { value: 0 }) => {
+                self.expr(c, params, element, lhs, obj)?
+            }
+            Value::Binary {
+                operator: Operator::Mul,
+                left: lhs,
+                right: rhs,
+            } if matches!(rhs.as_ref(), Value::Constant { value: 1 }) => {
+                self.expr(c, params, element, lhs, obj)?
+            }
             Value::Binary {
                 operator: op,
                 left: lhs,

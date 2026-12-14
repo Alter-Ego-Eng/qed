@@ -30,6 +30,7 @@ impl Resolver {
             params,
             element: None,
             selects: None,
+            follows: None,
             list: None,
             condition: None,
             projection: None,
@@ -40,15 +41,39 @@ impl Resolver {
         let mut scope_params = query.params.clone();
         match (&q.selects, &q.element, &q.list) {
             (Some(c), _, _) => {
-                if let Some(ctx) = &q.context {
-                    self.note(Error::at(
-                        ctx.pos,
-                        "a finder (\"each Order\") selects stored objects: it is not for a class",
-                    ));
-                    return None;
+                match (&q.context, &q.follows) {
+                    (Some(ctx), None) => {
+                        self.note(Error::at(
+                            ctx.pos,
+                            "a finder (\"each Order\") selects stored objects: it is not for a class",
+                        ));
+                        return None;
+                    }
+                    (None, Some(end)) => {
+                        self.note(Error::at(
+                            end.pos,
+                            "a query that follows an association starts from an object: \"Query NAME for a CLASS\"",
+                        ));
+                        return None;
+                    }
+                    (Some(ctx), Some(_)) if ctx.text != c.text => {
+                        self.note(Error::at(
+                            c.pos,
+                            format!(
+                                "the query follows an association from a {}: it reaches {} objects, so write \"each {}\"",
+                                ctx.text, ctx.text, ctx.text
+                            ),
+                        ));
+                        return None;
+                    }
+                    _ => {}
                 }
                 class = self.ok(self.class_index(c))?;
                 query.selects = Some(c.text.clone());
+                if let Some(end) = &q.follows {
+                    query.context = Some(c.text.clone());
+                    query.follows = Some(self.ok(self.followed_end(model, &c.text, end))?);
+                }
                 if let Some(p) = &q.projection {
                     let n = self.ok(self.name(p))?;
                     match self.find_attr(model, Some(class), &n) {
@@ -143,6 +168,42 @@ impl Resolver {
             query.condition = Some(self.ok(self.expr(&scope, c))?);
         }
         Some(query)
+    }
+
+    /// The end followed by `each Part reachable through the components`: an
+    /// end of an association whose ends are all of the class, so every
+    /// object reached is again one of its objects.
+    fn followed_end(&self, model: &Model, class: &str, end: &Name) -> Result<String, Error> {
+        let n = self.name(end)?;
+        let ok = |a: &&Association| a.ends.iter().all(|e| e.participant == class);
+        if let Some(e) = model
+            .associations
+            .iter()
+            .filter(ok)
+            .flat_map(|a| a.ends.iter())
+            .find(|e| e.name == n)
+        {
+            return Ok(e.id.clone());
+        }
+        let known: Vec<String> = model
+            .associations
+            .iter()
+            .filter(ok)
+            .flat_map(|a| a.ends.iter())
+            .map(|e| crate::tuml::names::words(&e.name))
+            .collect();
+        let reason = if known.is_empty() {
+            format!(
+                "no association relates a {class} with other {class} objects: declare one with two ends of class {class}"
+            )
+        } else {
+            format!(
+                "\"{}\" is not an end of an association of a {class} with itself; the ends are: {}",
+                end.words.join(" "),
+                known.join(", ")
+            )
+        };
+        Err(Error::at(end.pos, reason).about(end.words.join(" "), known))
     }
 
     /// The class of an object read by `the X of …`: an element of a list of

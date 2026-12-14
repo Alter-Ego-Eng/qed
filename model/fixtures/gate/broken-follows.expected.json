@@ -1,0 +1,9 @@
+[
+  {
+    "element": "query.suppliers",
+    "hint": "declare an association with two ends of the class (`- assembly: optional Part`, `- components: list of Part`), write the query for that class and select it: `Query NAME for a Part: each Part reachable through the components.`",
+    "message": "query \"suppliers\" follows an end that does not lead back to its class: only an association whose ends are all of the query's class is followed again and again",
+    "rule": "Q.Through",
+    "severity": "Error"
+  }
+]

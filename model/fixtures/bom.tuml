@@ -1,0 +1,35 @@
+Model Bom, version 1.
+
+A Part has:
+> A part of a product, made of other parts.
+  - name: text of at most 40 characters
+  - stock: integer from 0 to 10000, initially 0
+  - weight: integer from 1 to 1000, initially 1
+
+Association Assembly:
+> A part is made of its components; a component goes into at most one
+> assembly.
+  - assembly: optional Part
+  - components: list of Part
+
+Association Succession:
+> A part may be replaced by newer parts, and replace older ones.
+  - replaced: list of Part
+  - replacements: list of Part
+
+Query parts below for a Part:
+  each Part reachable through the components.
+> Every part the part is made of, at any depth.
+
+Query missing parts for a Part with needed (integer from 1 to 100):
+  each Part reachable through the components such that the stock is less than the needed.
+> The parts at any depth below the part that lack stock for a build.
+
+Query assemblies above for a Part:
+  the name of each Part reachable through the assembly.
+> The names of the assemblies the part goes into, up to the product.
+
+Query successors for a Part:
+  each Part reachable through the replacements such that the stock is greater than 0.
+> The parts in stock that replace the part, directly or through other
+> replacements.

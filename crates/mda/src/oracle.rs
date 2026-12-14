@@ -589,10 +589,17 @@ fn api(ctx: &Ctx<'_>) -> Result<Api> {
                 ops.push(op);
             }
         }
-        // Queries: a finder answers on the collection, a query of a list on
-        // one object; both read, so both are GET.
+        // Queries: a finder answers on the collection, a query of a list or
+        // one that follows an association on one object; all read, so all
+        // are GET.
         for q in &ctx.model.queries {
-            let at = if q.selects.as_deref() == Some(c.id.as_str()) {
+            let at = if q.follows.is_some() {
+                if q.context.as_deref() == Some(c.id.as_str()) {
+                    &item
+                } else {
+                    continue;
+                }
+            } else if q.selects.as_deref() == Some(c.id.as_str()) {
                 &collection
             } else if q.context.as_deref() == Some(c.id.as_str()) {
                 &item

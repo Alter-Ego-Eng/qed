@@ -365,20 +365,6 @@ impl Resolver {
             });
         }
         for decl in &doc.decls {
-            if let Decl::Query(q) = decl
-                && let Some(query) = r.query(&model, q)
-            {
-                if model.queries.iter().any(|o| o.id == query.id) {
-                    r.note(Error::at(
-                        q.name.pos,
-                        format!("query \"{}\" is already declared", q.name.words.join(" ")),
-                    ));
-                } else {
-                    model.queries.push(query);
-                }
-            }
-        }
-        for decl in &doc.decls {
             match decl {
                 Decl::Rule {
                     name,
@@ -496,6 +482,21 @@ impl Resolver {
                 | Decl::Requirement(_)
                 | Decl::Derived { .. }
                 | Decl::Code { .. } => {}
+            }
+        }
+        // Queries after the associations they follow.
+        for decl in &doc.decls {
+            if let Decl::Query(q) = decl
+                && let Some(query) = r.query(&model, q)
+            {
+                if model.queries.iter().any(|o| o.id == query.id) {
+                    r.note(Error::at(
+                        q.name.pos,
+                        format!("query \"{}\" is already declared", q.name.words.join(" ")),
+                    ));
+                } else {
+                    model.queries.push(query);
+                }
             }
         }
         // Requirements last: they name every other kind of element.

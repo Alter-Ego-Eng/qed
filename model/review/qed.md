@@ -148,6 +148,7 @@ classDiagram
   Query --> "0..1" Attribute : list
   Query *-- "0..1" Expr : condition
   Query --> "0..1" Attribute : projection
+  Query --> "0..1" AssociationEnd : follows
   Requirement --> "0..1" Class : context
   Requirement --> "*" Requirement : refines
   Derived *-- "1" Expr : value
@@ -577,6 +578,13 @@ Attributes:
   order they first appear.
 
 - **description**: optional text
+
+- **follows**: optional reference to AssociationEnd
+
+  The association end followed again and again from the object
+  (`each Part reachable through the components`): the query selects
+  every object reached in one or more steps, each once, even when the
+  links go round in a circle. None for other queries.
 
 ## Requirement
 

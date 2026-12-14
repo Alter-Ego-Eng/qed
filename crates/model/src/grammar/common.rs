@@ -145,7 +145,11 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 ])),
                 lit("each"),
                 alt(vec![
-                    r("UPPER"),
+                    // `each Part reachable through the components` (step 35d).
+                    seq(vec![
+                        r("UPPER"),
+                        opt(seq(vec![phrase("reachable through the"), r("name")])),
+                    ]),
                     seq(vec![r("name"), lit("of"), lit("the"), r("name")]),
                 ]),
                 opt(seq(vec![phrase("such that"), r("condition")])),

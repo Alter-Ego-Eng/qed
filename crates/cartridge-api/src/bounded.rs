@@ -552,6 +552,12 @@ pub fn queries<'a>(
         .queries
         .iter()
         .map(|q| {
+            if q.follows.is_some() {
+                return Err(unsupported(
+                    &q.id,
+                    "a query that follows an association reaches stored objects, which a fixed-size target does not have: query a list of a class instead",
+                ));
+            }
             let (Some(class), Some(list)) = (&q.context, &q.list) else {
                 return Err(unsupported(
                     &q.id,

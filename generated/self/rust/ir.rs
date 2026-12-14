@@ -343,6 +343,11 @@ pub struct Query {
     /// order they first appear.
     pub distinct: bool,
     pub description: Option<String>,
+    /// The association end followed again and again from the object
+    /// (`each Part reachable through the components`): the query selects
+    /// every object reached in one or more steps, each once, even when the
+    /// links go round in a circle. None for other queries.
+    pub follows: Option<Id>,
 }
 
 /// A requirement in words (its description), traced to the model elements

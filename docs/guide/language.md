@@ -827,6 +827,53 @@ quantifiers in it are refused for SQL, with the reason. Patches add and
 replace queries like other declarations, and remove them with
 `Remove query large orders.`; removing a class removes its queries.
 
+### Queries that follow an association
+
+A query for a class can follow an association of the class with itself
+again and again: `each Part reachable through the components` selects
+every part reached from the object in one or more steps (its components,
+their components, and so on), each once. The condition is read on each part
+reached, as a finder's is, and `the X of each …` gives one attribute of
+each:
+
+```tuml
+Model Bom, version 1.
+
+A Part has:
+> A part of a product, made of other parts.
+  - name: text of at most 40 characters
+  - stock: integer from 0 to 10000, initially 0
+
+Association Assembly:
+> A part is made of its components; a component goes into at most one
+> assembly.
+  - assembly: optional Part
+  - components: list of Part
+
+Query missing parts for a Part with needed (integer from 1 to 100):
+  each Part reachable through the components such that the stock is less than the needed.
+> The parts at any depth below the part that lack stock for a build.
+
+Query assemblies above for a Part:
+  the name of each Part reachable through the assembly.
+> The names of the assemblies the part goes into, up to the product.
+```
+
+Either end can be followed: `the components` goes down the tree,
+`the assembly` goes up. The search ends even when the links go round in a
+circle, because each object is taken once; an object on a circle reaches
+itself, and is then part of the answer. The gate checks that every end of
+the association is of the query's class (`Q.Through`), so every object
+reached is again one of its objects.
+
+Services answer such a query on one object
+(`GET /api/parts/{id}/queries/missing-parts?needed=5`, not found when the
+part does not exist) with a recursive SQL query (`WITH RECURSIVE … UNION`,
+so each part once) over the column or the join table that stores the
+links, ordered by id. Its meaning is OCL's `closure`. Fixed-size targets
+(embedded C, `no_std` Rust, WebAssembly, SystemVerilog) refuse it: they have
+no stored objects.
+
 ## Requirements
 
 A requirement says in words what the model must meet, and names the

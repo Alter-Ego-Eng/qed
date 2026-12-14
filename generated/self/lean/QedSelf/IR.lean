@@ -456,6 +456,11 @@ structure Query where
     order they first appear. -/
   distinct : Bool
   description : Option String
+  /-- The association end followed again and again from the object
+    (`each Part reachable through the components`): the query selects
+    every object reached in one or more steps, each once, even when the
+    links go round in a circle. None for other queries. -/
+  follows : Option Id
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Query where
@@ -470,7 +475,8 @@ instance : ToJson Query where
     ("condition", (Json.ofOption toJson) x.condition),
     ("projection", (Json.ofOption toJson) x.projection),
     ("distinct", toJson x.distinct),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("follows", (Json.ofOption toJson) x.follows)]
 
 instance : FromJson Query where
   fromJson? j := do
@@ -485,7 +491,8 @@ instance : FromJson Query where
       condition := (← j.getWith (Json.toOption fromJson?) "condition"),
       projection := (← j.getWith (Json.toOption fromJson?) "projection"),
       distinct := (← j.getWith fromJson? "distinct"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      follows := (← j.getWith (Json.toOption fromJson?) "follows") }
 
 /-- A requirement in words (its description), traced to the model elements
   that satisfy it and to the requirements it refines (as a software

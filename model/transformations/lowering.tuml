@@ -369,16 +369,17 @@ Make an Operation, the event, from a Transition and a StateMachine and a Class:
   - span: "POST " followed by the item of the class followed by "/" followed by the kebab case of the name of the event of the transition
 
 Make an Operation, the query, from a Query and a Class:
-> A finder answers on the collection, a query of a list on one object.
+> A finder answers on the collection; a query of a list, or one that
+> follows an association, on one object.
   - id: the table of the class followed by ".query." followed by the snake case of the name of the query
   - kind: "Query"
   - method: "Get"
-  - path: (the collection of the class if the selects of the query is equal to the id of the class, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
+  - path: (the collection of the class if the selects of the query is equal to the id of the class and the query has no follows, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
   - resource: the table of the class
   - source: the id of the query
   - event: nothing
   - authenticated: true
-  - span: "GET " followed by (the collection of the class if the selects of the query is equal to the id of the class, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
+  - span: "GET " followed by (the collection of the class if the selects of the query is equal to the id of the class and the query has no follows, otherwise the item of the class) followed by "/queries/" followed by the kebab case of the name of the query
 
 Make a Security from a SecuritySettings and a Profile:
 > Every operation but the health check needs a caller identity; the

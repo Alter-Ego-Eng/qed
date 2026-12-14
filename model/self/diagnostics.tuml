@@ -222,6 +222,11 @@ A ModelRule is one of:
     > Element: query.
     > `the X of each C` names a single-valued attribute of C, on a finder
     > only
+  - QThrough
+    > Element: query.
+    > `each C reachable through the E` is a query for the class C, and E is
+    > an end of an association whose ends are all of class C, so every
+    > object reached is again a C
   - RQName
     > Element: requirement.
     > the name is words of letters, digits and hyphens separated by single

@@ -274,6 +274,9 @@ struct FinderScope<'v, 'a> {
     view: &'v View<'a>,
     class: &'v ClassView<'a>,
     params: &'v [Parameter],
+    /// The placeholders before the parameters': `$1` is the object a query
+    /// that follows an association starts from.
+    offset: usize,
 }
 
 impl SqlScope for FinderScope<'_, '_> {
@@ -292,7 +295,7 @@ impl SqlScope for FinderScope<'_, '_> {
         self.params
             .iter()
             .position(|p| p.name == name)
-            .map(|i| i + 1)
+            .map(|i| i + 1 + self.offset)
     }
     fn literal(&self, id: &str) -> Option<String> {
         self.view
@@ -323,15 +326,30 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
                 format!("SELECT {distinct}{} FROM {table}", quote(&f.column.name))
             }
         };
+        let offset = usize::from(q.follows.is_some());
+        let mut wheres = Vec::new();
+        if q.follows.is_some() {
+            let (with, w) = reached(view, q)?;
+            sql = format!("{with} {sql}");
+            wheres.push(w);
+        }
         if let Some(cond) = &q.condition {
             let scope = FinderScope {
                 view,
                 class: c,
                 params: &q.params,
+                offset,
             };
             let w = qed_cartridge_sql_postgres::condition(cond, &scope)
                 .map_err(|reason| unsupported(&q.id, reason))?;
-            sql.push_str(&format!(" WHERE {w}"));
+            wheres.push(if wheres.is_empty() {
+                w
+            } else {
+                format!("({w})")
+            });
+        }
+        if !wheres.is_empty() {
+            sql.push_str(&format!(" WHERE {}", wheres.join(" AND ")));
         }
         // A finder answers in a fixed order: by id, or by the value when
         // each value is given once.
@@ -352,6 +370,9 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
         s.push('\n');
         s.push_str(&doc::rust(&text, ""));
         let mut params = vec!["db: &(impl GenericClient + Sync)".to_string()];
+        if q.follows.is_some() {
+            params.push("id: Uuid".to_string());
+        }
         if !q.params.is_empty() {
             params.push(format!("params: &{}", params_name(c, q)));
         }
@@ -361,11 +382,15 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
             &params,
             &format!(" -> Result<Vec<{item}>, ApiError>"),
         ));
-        let args: Vec<String> = q
-            .params
-            .iter()
-            .map(|p| format!("&params.{}", param_ident(p)))
-            .collect();
+        let mut args: Vec<String> = Vec::new();
+        if q.follows.is_some() {
+            args.push("&id".to_string());
+        }
+        args.extend(
+            q.params
+                .iter()
+                .map(|p| format!("&params.{}", param_ident(p))),
+        );
         let args = layout::list(0, "&[", &args, "]", layout::ARRAY);
         let call = format!("    let rows = db.query({konst}, {args}).await?;");
         if call.len() <= WIDTH && !call.contains('\n') {
@@ -391,6 +416,57 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
     Ok(s)
 }
 
+/// The objects a query reaches by following an association end again and
+/// again from the object `$1`: a recursive common table expression over the
+/// table that stores the links, and the condition that keeps the objects it
+/// holds. `UNION` takes each object once, so the search ends even when the
+/// links go round in a circle.
+fn reached(view: &View<'_>, q: &Query) -> Result<(String, String), CartridgeError> {
+    let end = q.follows.as_deref().expect("a query that follows an end");
+    let assoc = view
+        .model
+        .associations
+        .iter()
+        .find(|a| a.ends.iter().any(|e| e.id == end))
+        .ok_or_else(|| unsupported(&q.id, format!("{end} is not an association end")))?;
+    let [a, b] = assoc.ends.as_slice() else {
+        return Err(unsupported(
+            &q.id,
+            "only an association of two ends is followed",
+        ));
+    };
+    let other = if a.id == end { &b.id } else { &a.id };
+    let source = |t: &qed_model::psm::Table, id: &str| {
+        t.columns
+            .iter()
+            .find(|c| c.source.as_deref() == Some(id))
+            .map(|c| quote(&c.name))
+    };
+    let link = view
+        .platform
+        .database
+        .tables
+        .iter()
+        .find_map(|t| {
+            let (from, to) = match (source(t, other), source(t, end)) {
+                (Some(from), Some(to)) => (from, to),
+                (Some(from), None) => (from, quote("id")),
+                (None, Some(to)) => (quote("id"), to),
+                (None, None) => return None,
+            };
+            Some((quote(&t.name), from, to))
+        })
+        .ok_or_else(|| unsupported(&q.id, format!("no table stores the links of {end}")))?;
+    let (table, from, to) = link;
+    let with = format!(
+        "WITH RECURSIVE \"reached\" (\"id\") AS (SELECT {to} FROM {table} WHERE {from} = $1 AND {to} IS NOT NULL UNION SELECT s.{to} FROM {table} s JOIN \"reached\" r ON s.{from} = r.\"id\" WHERE s.{to} IS NOT NULL)"
+    );
+    Ok((
+        with,
+        "\"id\" IN (SELECT \"id\" FROM \"reached\")".to_string(),
+    ))
+}
+
 /// The handler of a query's operation (`api.rs`).
 pub fn handler(
     view: &View<'_>,
@@ -402,7 +478,7 @@ pub fn handler(
 ) -> Result<String, CartridgeError> {
     let item = item_type(view, c, q)?;
     let mut params = vec![state];
-    if q.list.is_some() {
+    if q.list.is_some() || q.follows.is_some() {
         params.push(path);
     }
     if !q.params.is_empty() {
@@ -426,15 +502,35 @@ pub fn handler(
         if checked(q) {
             s.push_str("    params.check()?;\n");
         }
-        let args = if q.params.is_empty() {
-            "&**db".to_string()
-        } else {
-            "&**db, &params".to_string()
-        };
-        s.push_str(&format!(
-            "    let db = app.pool.get().await?;\n    Ok(Json(store::{}({args}).await?))\n}}\n",
-            function(c, q)
-        ));
+        let mut args = vec!["&**db"];
+        if q.follows.is_some() {
+            args.push("id");
+        }
+        if !q.params.is_empty() {
+            args.push("&params");
+        }
+        s.push_str("    let db = app.pool.get().await?;\n");
+        if q.follows.is_some() {
+            // An object that does not exist is not found, rather than
+            // reaching nothing.
+            s.push_str(&format!(
+                "    store::{}_get(&**db, id, false).await?;\n",
+                c.var
+            ));
+        }
+        let call = format!(
+            "    Ok(Json(store::{}({}).await?))",
+            function(c, q),
+            args.join(", ")
+        );
+        if call.len() > WIDTH {
+            return Err(unsupported(
+                &q.id,
+                "the query's name is too long for the generated layout",
+            ));
+        }
+        s.push_str(&call);
+        s.push_str("\n}\n");
     }
     Ok(s)
 }
