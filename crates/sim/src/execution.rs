@@ -386,14 +386,25 @@ impl<'a> Sim<'a> {
             state: 0,
             values: Vec::new(),
         };
+        self.cases_on(&none, op, args)
+    }
+
+    /// The cases of an operation on an object: an operation of a class
+    /// reads the object's values.
+    pub(super) fn cases_on(
+        &self,
+        obj: &Object,
+        op: &Operation,
+        args: &Scope,
+    ) -> Option<Option<Val>> {
         for case in &op.cases {
             let holds = match &case.condition {
-                Some(g) => self.eval(&none, args, g)? == Val::Bool(true),
+                Some(g) => self.eval(obj, args, g)? == Val::Bool(true),
                 None => true,
             };
             if holds {
                 return Some(match &case.result {
-                    Some(r) => Some(self.eval(&none, args, r)?),
+                    Some(r) => Some(self.eval(obj, args, r)?),
                     None => None,
                 });
             }
@@ -569,7 +580,7 @@ impl<'a> Sim<'a> {
                     .zip(args)
                     .map(|(p, a)| self.eval(obj, scope, a).map(|v| (p.name.clone(), v)))
                     .collect::<Option<_>>()?;
-                self.cases(op, &args)??
+                self.cases_on(obj, op, &args)??
             }
             // The harness expands derived values before simulating.
             // Fixed-size objects hold no other objects.

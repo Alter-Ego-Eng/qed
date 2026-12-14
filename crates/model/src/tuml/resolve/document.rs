@@ -245,13 +245,6 @@ impl Resolver {
                 // `decreasing the n`: a parameter of the operation; its body
                 // may then call the operation itself (the gate proves that
                 // the n decreases, `L.Measure`).
-                if let (Some(n), Some(_)) = (measure, &context) {
-                    r.note(Error::at(
-                        n.pos,
-                        "an operation of a class does not call itself yet: write it as a library operation, passing the attributes it reads",
-                    ));
-                    continue;
-                }
                 let measure = measure.as_ref().and_then(|n| {
                     let m = r.ok(r.name(n))?;
                     if ps.iter().any(|p| p.name == m) {

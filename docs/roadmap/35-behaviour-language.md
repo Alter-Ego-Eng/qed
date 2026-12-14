@@ -64,5 +64,9 @@ Plan, each part keeping what the gate proves today for bounded models:
   components`), every object reached once, so circles end; checked by the
   gate (`Q.Through`), answered by services with a recursive SQL query
   (checked end to end against PostgreSQL, circles included), exported as
-  OCL's `closure`, refused by fixed-size targets. Next: operations of a
-  class that call themselves, then 35e.
+  OCL's `closure`, refused by fixed-size targets.
+- 2026-12-14, end of 35d: operations of a class that call themselves
+  (`Operation weeks for a Calendar with n … decreasing the n`), proved
+  like library ones (the object's attributes stay the same through the
+  calls); services make them methods of the class, fixed-size targets
+  refuse them as other recursion. Next: 35e.

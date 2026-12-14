@@ -1171,7 +1171,8 @@ so it does not relate two attributes: `the slots minus the reserved` may be
 anything from negative 1000 to 1000 even where a rule says the reserved is
 at most the slots, and the contract above says so. Calls are expanded as
 library calls are, so every target that takes the expanded values takes
-operations of a class. An operation of a class does not call itself yet.
+operations of a class. An operation of a class may also call itself, as
+the next section describes.
 The printer writes each operation of a class right after its class.
 
 ### Operations that call themselves
@@ -1216,6 +1217,27 @@ with a Rust function of their own; fixed-size targets refuse it (MISRA C
 forbids recursion, hardware has no call stack: each target model says why,
 `Refused: a recursive operation`). An operation may call only itself, not
 another operation that calls it back.
+
+An operation of a class calls itself the same way; its body also reads the
+object's attributes, which stay the same from one call to the next:
+
+```tuml
+Model Dial, version 1.
+
+A Calendar has:
+  - day: integer from 0 to 1000, initially 0
+
+Operation weeks for a Calendar with n (integer from 0 to 200) gives integer from 0 to 200, decreasing the n:
+> The most whole weeks, up to n, that the days counted so far cover.
+  - 0 if the n is equal to 0
+  - the n if the n times 7 is at most the day
+  - the result of weeks with (the n minus 1) otherwise
+
+Rule "a week has seven days" for a Calendar:
+  the result of weeks with (200) times 7 is at most the day.
+```
+
+Services make it a method of the class (`self.weeks(n - 1)`).
 
 ### Values computed in rounds
 

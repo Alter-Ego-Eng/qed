@@ -64,6 +64,43 @@
           "expr": {
             "Binary": {
               "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "Invoke": {
+                      "args": [
+                        {
+                          "IntLit": {
+                            "value": 200
+                          }
+                        }
+                      ],
+                      "operation": "weeks"
+                    }
+                  },
+                  "op": "Mul",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 7
+                    }
+                  }
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Calendar.day"
+                }
+              }
+            }
+          },
+          "id": "Calendar.aWeekHasSevenDays",
+          "name": "aWeekHasSevenDays"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
                 "AttrRef": {
                   "attr": "Calendar.weekday"
                 }
@@ -332,6 +369,125 @@
         "range": {
           "max": 7,
           "min": 1
+        },
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Int"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "n"
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "IntLit": {
+                  "value": 0
+                }
+              }
+            }
+          },
+          "result": {
+            "IntLit": {
+              "value": 0
+            }
+          }
+        },
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "ParamRef": {
+                      "name": "n"
+                    }
+                  },
+                  "op": "Mul",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 7
+                    }
+                  }
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Calendar.day"
+                }
+              }
+            }
+          },
+          "result": {
+            "ParamRef": {
+              "name": "n"
+            }
+          }
+        },
+        {
+          "condition": null,
+          "result": {
+            "Invoke": {
+              "args": [
+                {
+                  "Binary": {
+                    "lhs": {
+                      "ParamRef": {
+                        "name": "n"
+                      }
+                    },
+                    "op": "Sub",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 1
+                      }
+                    }
+                  }
+                }
+              ],
+              "operation": "weeks"
+            }
+          }
+        }
+      ],
+      "context": "Calendar",
+      "description": "The most whole weeks, up to n, that the days counted so far cover.",
+      "id": "weeks",
+      "measure": "n",
+      "name": "weeks",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "n",
+          "range": {
+            "max": 200,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": {
+          "max": 200,
+          "min": 0
         },
         "type": {
           "PrimTypeRef": {

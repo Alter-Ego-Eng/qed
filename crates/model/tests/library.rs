@@ -297,11 +297,11 @@ fn operations_of_a_class_are_called_by_that_class_only() {
         format!("{base}Rule \"some room\" for a Tank:\n  the result of room is at least 0.\n");
     assert!(tuml::parse(&own).is_ok(), "{:?}", tuml::parse(&own).err());
     let recursive = "Model M, version 1.\n\nA Tank has:\n  - level: integer from 0 to 9, initially 0\n\nOperation down for a Tank with n (integer from 0 to 9) gives integer from 0 to 9, decreasing the n:\n  - 0 if the n is equal to 0\n  - the result of down with (the n minus 1) otherwise\n";
-    assert!(
-        err(recursive).contains("does not call itself yet"),
-        "{}",
-        err(recursive)
-    );
+    // An operation of a class may call itself with a decreasing measure.
+    let model = tuml::parse(recursive).unwrap();
+    assert_eq!(model.operations[0].context.as_deref(), Some("Tank"));
+    assert_eq!(model.operations[0].measure.as_deref(), Some("n"));
+    assert_eq!(tuml::print(&model).unwrap(), recursive);
 }
 
 #[test]

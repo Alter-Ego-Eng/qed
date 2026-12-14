@@ -17,6 +17,15 @@ A Calendar has:
   - day: integer from 0 to 1000, initially 0
   - weekday: integer from 1 to 7, initially 1
 
+Operation weeks for a Calendar with n (integer from 0 to 200) gives integer from 0 to 200, decreasing the n:
+> The most whole weeks, up to n, that the days counted so far cover.
+  - 0 if the n is equal to 0
+  - the n if the n times 7 is at most the day
+  - the result of weeks with (the n minus 1) otherwise
+
+Rule "a week has seven days" for a Calendar:
+  the result of weeks with (200) times 7 is at most the day.
+
 Rule "weekday follows the day" for a Calendar:
   the weekday is equal to the result of weekday with (the day).
 
