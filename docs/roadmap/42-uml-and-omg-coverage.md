@@ -1,0 +1,134 @@
+# UML and OMG standards still missing, and user interfaces (step 42)
+
+Asked by the maintainer on 2026-12-14, during step 35: which parts of UML
+and of the OMG standards qed should include and still lacks, whether user
+interfaces should be generated from state charts the way AndroMDA generated
+them from activity diagrams attached to use cases, and whether SysML
+belongs.
+
+## What qed has today
+
+| Standard | Covered | Missing |
+| --- | --- | --- |
+| UML classes | classes, attributes with ranges and lengths, enumerations, inheritance, abstract classes, associations, containment, derived values, operations with bodies, packages and imports | interfaces and realisation (planned in 40c and 39a), association classes, qualified associations, templates (generic classes), data types as value objects, aggregation as a kind distinct from containment, `isReadOnly` (41a) |
+| UML state machines | flat machines, guards, effects, postconditions, time in state | composite states, orthogonal regions, fork and join, history, entry, exit and do behaviours, deferred events, signals sent between objects, sub-machines |
+| UML activities | none (loops and operation bodies cover some uses) | activities with actions, decisions, fork and join, object flows, swimlanes by role |
+| UML interactions | Lean counterexamples drawn as sequences (step 15) | sequence diagrams as specifications: scenarios checked against the machines, and turned into tests |
+| UML use cases | planned in step 36 | actors, use cases, include and extend |
+| UML components and deployment | ports in the hardware target; deployment in target profiles and step 30 | components with provided and required interfaces, composite structure, deployment diagrams drawn from the platform model |
+| UML profiles | planned in step 41 | stereotypes as models, applied per model |
+| fUML, Alf, PSSM | the action language is meant to stay a subset of fUML and Alf | a conformance statement checked against the PSSM test suite of state machine semantics |
+| OCL | export of rules and queries (`docs/guide/ocl.md`) | import |
+| QVT | transformations inspired by QVT Operational | none needed beyond that |
+| MOF and XMI | metamodels in `.tuml`, IR in JSON | XMI import and export, so Papyrus, Cameo, Enterprise Architect and Capella models come and go |
+
+## What to add, by value to qed's users
+
+- **42a. State machines in full (UML, PSSM).** Composite states, orthogonal
+  regions, fork and join, history, entry and exit behaviours, deferred
+  events and signals between objects. Safety-critical and embedded users
+  model these every day, and steps 41e (split and join) and the user
+  interfaces below need them. The gate's semantics follow OMG's *Precise
+  Semantics of UML State Machines* (PSSM), and its test suite is run as
+  fixtures. Every target flattens them deterministically (C, Verilog) or
+  keeps them nested (services).
+- **42b. User interfaces from state charts.** AndroMDA's `bpm4struts` and
+  `bpm4jsf` attached an activity graph to each use case. Front-end view
+  states became pages, transitions with signals became form submissions,
+  and server-side action states called the controllers. qed should keep
+  the idea (the flow of a use case, written in the model, with forms
+  derived from the classes), but write it with state charts. Interfaces
+  are reactive, and state charts (Harel; W3C SCXML; XState today) express
+  waiting, cancelling, nested screens and parallel panels that activities
+  draw badly. OMG's **IFML** (Interaction Flow Modeling Language) supplies
+  the names: view containers, view components (lists, details, forms),
+  events, actions and navigation flows. In practice:
+  - each use case (step 36) gets a state chart of its screens; a state is
+    a view, a transition is a user event or a server result, and a
+    composite state is a nested layout;
+  - views come from the domain model by default: a list and a detail for
+    each class, and forms whose fields, ranges, lengths and enumerations
+    become controls with the same validation as the services (step 38's
+    schemas). The model overrides only what differs;
+  - roles (step 36) and exposure (step 39) decide what each user sees;
+  - cartridges print them, for example a TypeScript front end with XState
+    and the OpenAPI client, or server-rendered pages from `rust-axum`;
+  - the gate checks every view reachable, every flow ending, and every
+    form able to submit a valid object. Tests are generated as browser
+    runs (Playwright) that follow the state chart, accessibility checks
+    included;
+  - the review draws the screens' state chart beside the domain diagram.
+- **42c. SysML v2.** Yes, for the systems and embedded audience
+  (`docs/guide/domains.md` lists it as planned). SysML v2 has a textual
+  notation and a standard API, which suits qed. The parts worth taking:
+  - requirements with verification links (qed's requirements already
+    exist);
+  - parts and ports with flows (a block view over classes and the hardware
+    target);
+  - constraint blocks and parametric diagrams (equations over attributes,
+    checked by the gate with intervals);
+  - allocation of functions to parts;
+  - variants.
+
+  Import and export of the SysML v2 textual notation and of its API let
+  qed models join an MBSE toolchain. KerML is the ground of SysML v2, so
+  qed's IR is mapped to it rather than to UML.
+- **42d. Interchange.** XMI for UML tools, ReqIF for requirements (DOORS,
+  Polarion), SysML v2 API, and OCL import. Imported models pass through
+  the gate and come out as `.tuml` and patches, like code lifted by
+  `qed lift`.
+- **42e. Activities and processes.** UML activities, for algorithms and
+  workflows that are not reactive, with object flows and swimlanes by
+  role. They serve as the source for **BPMN** export (business process
+  engines), and for **DMN** decision tables, which read like qed's rules
+  already and become rules and conditional values.
+- **42f. Interactions as specifications.** Sequence diagrams written in the
+  language ("the Customer sends place to the Order, then the Order sends
+  reserve to the Stock"). They are checked against the state machines (is
+  this scenario possible, is it the only one) and become conformance tests.
+  The **UML Testing Profile** (UTP 2) gives the test vocabulary.
+- **42g. Safety and assurance.** OMG's **RAAML** (risk analysis: FMEA,
+  fault trees, STPA), linked to the model's hazards and review hazards,
+  and **SACM** (Structured Assurance Case Metamodel). The latter lets qed
+  produce the assurance case of a release: claims from requirements,
+  evidence from the gate's proofs, Frama-C, formal hardware checks and
+  conformance tests. This is the strongest argument for the
+  safety-critical audience.
+- **42h. The controlled language and SBVR.** OMG's **SBVR** (Semantics of
+  Business Vocabulary and Business Rules) is the standard behind
+  structured-English rules. qed's language is a stricter relative. Mapping
+  qed's rules to SBVR's vocabulary and rule kinds (structural and
+  operative, obligations and necessities) documents the semantics and
+  allows export to rule tools.
+- **42i. Reverse engineering.** OMG's **KDM** (Knowledge Discovery
+  Metamodel) and **SMM** (metrics) as the exchange format of the structure
+  level that `qed lift` builds from existing code (step 19), and for the
+  metrics of step 33.
+- **42j. Real time.** **MARTE** for timing and resources on embedded
+  targets: periods, deadlines, worst-case times, schedulability checks.
+  Step 41 already uses its resource names.
+
+## Order
+
+42a first: user interfaces, split and join, and SysML behaviour all need
+it. Then 42b (user interfaces) for the services audience and 42c and 42g
+(SysML, safety and assurance) for the safety-critical audience, which comes
+first in qed's priorities. 42d (interchange) follows whichever of these
+users ask for. 42e, 42f, 42h, 42i and 42j follow when a target or a
+benchmark needs them.
+
+## Sources
+
+To note in `docs/research/` (open-access links only):
+
+- the OMG specifications of UML 2.5.1, PSSM, fUML and Alf, IFML, SysML v2
+  and KerML, XMI, ReqIF, BPMN, DMN, UTP 2, RAAML, SACM, SBVR, KDM, SMM and
+  MARTE (all free on omg.org);
+- W3C SCXML;
+- D. Harel, "Statecharts: A Visual Formalism for Complex Systems" (1987);
+- the AndroMDA documentation of `bpm4struts` and `bpm4jsf`.
+
+Kept out: diagram kinds that only restate what another view already
+shows (communication diagrams, interaction overview, timing diagrams
+outside MARTE), and the UML elements that fUML gives no semantics to,
+unless a target needs them.
