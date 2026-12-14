@@ -676,3 +676,11 @@ Attributes:
 
   `highest first`; otherwise the lowest first.
 
+## Queries
+
+- **list attributes for a Class**: each attribute of the attrs such that the upper of the multiplicity of the attribute is absent or the upper of the multiplicity of the attribute is not equal to 1.
+
+  The attributes of the class that hold several values: lists, bounded or
+  not (step 27). The resolver names them when a list is expected, and the
+  Lean theorem `Class.listAttributes_mem` says which attributes it gives.
+

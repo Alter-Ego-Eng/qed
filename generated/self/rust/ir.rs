@@ -491,3 +491,11 @@ impl Invariant {
         crate::rule_terms::lowercase_first(&self.name) && crate::rule_terms::letters_and_digits(&self.name)
     }
 }
+
+#[rustfmt::skip]
+impl Class {
+    /// Query "list attributes": each attribute of the attrs such that the upper of the multiplicity of the attribute is absent or the upper of the multiplicity of the attribute is not equal to 1.
+    pub fn list_attributes(&self) -> Vec<&Attribute> {
+        self.attrs.iter().filter(|&attribute| attribute.multiplicity.upper.is_none() || attribute.multiplicity.upper.as_ref().is_some_and(|v| *v != 1)).collect()
+    }
+}

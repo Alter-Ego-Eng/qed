@@ -137,11 +137,7 @@ impl<'m> Meta<'m> {
         rule: &str,
     ) -> Result<&'m Attribute, CartridgeError> {
         let a = self
-            .model
-            .classes
-            .iter()
-            .flat_map(|c| &c.attrs)
-            .find(|a| a.id == id)
+            .any_attr(id)
             .ok_or_else(|| unsupported(rule, "an attribute that is not in the metamodel"))?;
         if a.multiplicity.upper != Some(1) {
             return Err(unsupported(
@@ -152,15 +148,22 @@ impl<'m> Meta<'m> {
         Ok(a)
     }
 
+    /// An attribute by id, of the metamodel or of a model it uses (a
+    /// `Multiplicity` of `types.tuml` read from `qed.tuml`).
+    pub(super) fn any_attr(&self, id: &str) -> Option<&'m Attribute> {
+        let model: &'m Model = self.model;
+        std::iter::once(model)
+            .chain(self.used.iter())
+            .flat_map(|m| &m.classes)
+            .flat_map(|c| &c.attrs)
+            .find(|a| a.id == id)
+    }
+
     /// Whether a value reads an optional attribute (an `Option` in Lean).
     pub(super) fn optional(&self, e: &Expr) -> bool {
         match e {
             Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
-                .model
-                .classes
-                .iter()
-                .flat_map(|c| &c.attrs)
-                .find(|a| &a.id == attr)
+                .any_attr(attr)
                 .is_some_and(|a| a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)),
             _ => false,
         }

@@ -95,6 +95,14 @@ def Ctx.listAttr (Γ : Ctx) (a : Id) : Option Attribute :=
   | some x => if x.multiplicity.upper ≠ some 1 then some x else none
   | none => none
 
+/-- The query `list attributes` of qed's metamodel (`model/self/qed.tuml`,
+generated into `QedSelf/IR.lean`) gives the attributes the gate takes for
+lists: those whose upper bound is not 1 (step 27). -/
+theorem listAttributes_are_lists {c : Class} {a : Attribute} :
+    a ∈ c.listAttributes ↔ a ∈ c.attrs ∧ a.multiplicity.upper ≠ some 1 := by
+  rw [Class.listAttributes_mem]
+  cases a.multiplicity.upper <;> simp
+
 /-- An element of a list, named in a quantifier's condition like a parameter,
 with the list's type, range and length. -/
 def elemParam (x : Attribute) (v : String) : Parameter :=

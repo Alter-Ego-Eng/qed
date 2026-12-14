@@ -264,12 +264,13 @@ impl Resolver {
         let mut cur = class;
         while let Some(i) = cur {
             let c = &model.classes[i];
-            out.extend(
-                c.attrs
-                    .iter()
-                    .filter(|a| !lists || a.multiplicity.upper != Some(1))
-                    .map(|a| words(&a.name)),
-            );
+            // The lists: a query of qed's metamodel (step 27).
+            let attrs = if lists {
+                c.list_attributes()
+            } else {
+                c.attrs.iter().collect()
+            };
+            out.extend(attrs.into_iter().map(|a| words(&a.name)));
             if !lists {
                 out.extend(c.derived.iter().map(|d| words(&d.name)));
             }

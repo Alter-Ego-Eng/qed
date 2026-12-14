@@ -47,7 +47,7 @@ impl Cartridge for SelfCartridge {
         let module = module(input.model);
         out.emit(
             format!("rust/{}.rs", module.to_ascii_lowercase()),
-            meta.rust() + &meta.rust_ops()? + &meta.rust_rules()?,
+            meta.rust() + &meta.rust_ops()? + &meta.rust_rules()? + &meta.rust_queries()?,
         )?;
         out.emit(format!("lean/QedSelf/{module}.lean"), meta.lean()?)?;
         Ok(())
@@ -626,6 +626,7 @@ impl<'m> Meta<'m> {
         }
         s.push_str(&self.lean_ops()?);
         s.push_str(&self.lean_rules()?);
+        s.push_str(&self.lean_queries()?);
         s.push_str(&format!("\nend Qed.{module}\n"));
         Ok(s)
     }
@@ -849,6 +850,7 @@ impl Meta<'_> {
 
 mod lean_rules;
 mod ops;
+mod queries;
 mod rust_rules;
 mod spelling;
 use qed_cartridge_api::rust::{ident as rust_ident, snake};
@@ -864,5 +866,32 @@ mod tests {
         assert_eq!(rust_ident("type"), "r#type");
         assert_eq!(rust_ident("abstract"), "r#abstract");
         assert_eq!(rust_ident("name"), "name");
+    }
+
+    /// Queries the self cartridge does not generate yet are refused with
+    /// the reason, never dropped.
+    #[test]
+    fn queries_it_cannot_generate_are_refused() {
+        let base = "Model M, version 1.\n\nA Part has:\n  - name: text\n  - stock: integer\n\nA Bin has:\n  - parts: list of Part\n\n";
+        let refused = |query: &str| {
+            let model = qed_model::tuml::parse(&format!("{base}{query}")).unwrap();
+            let meta = Meta::new(&model).unwrap();
+            match meta.rust_queries() {
+                Err(CartridgeError::Unsupported { reason, .. }) => reason,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert!(refused("Query all:\n  each Part.\n").contains("no stored objects"));
+        assert!(
+            refused("Query low for a Bin with n (integer):\n  each part of the parts such that the stock of the part is less than the n.\n")
+                .contains("with parameters")
+        );
+        let model = qed_model::tuml::parse(&format!(
+            "{base}Query empty for a Bin:\n  each part of the parts such that the stock of the part is equal to 0.\n"
+        ))
+        .unwrap();
+        let rust = Meta::new(&model).unwrap().rust_queries().unwrap();
+        assert!(rust.contains("pub fn empty(&self) -> Vec<&Part>"), "{rust}");
+        assert!(rust.contains("filter(|&part| part.stock == 0)"), "{rust}");
     }
 }

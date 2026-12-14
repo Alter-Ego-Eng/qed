@@ -507,3 +507,47 @@ fn generated_naming_agrees_with_the_hand_written_one() {
     }
     assert!(compared > 1000, "{compared} names compared");
 }
+
+/// The queries of the self metamodels (step 27), generated as Rust methods,
+/// give what the gate's definitions give: on every class of every fixture,
+/// `list attributes` is the attributes whose upper bound is not 1, the test
+/// of the gate's `Ctx.listAttr` (the Lean theorem
+/// `listAttributes_are_lists` states the same of the Lean query).
+#[test]
+fn generated_queries_agree_with_the_gate_on_every_fixture() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model");
+    let (mut classes, mut lists) = (0, 0);
+    let files = ["fixtures", "fixtures/gate", "domain"]
+        .iter()
+        .flat_map(|d| std::fs::read_dir(root.join(d)).unwrap())
+        .map(|e| e.unwrap().path());
+    for p in files {
+        let text = std::fs::read_to_string(&p).unwrap_or_default();
+        let m = if p.to_string_lossy().ends_with(".ir.json") {
+            serde_json::from_str::<Model>(&text).ok()
+        } else if p.extension().is_some_and(|x| x == "tuml") {
+            qed_model::tuml::parse(&text).ok()
+        } else {
+            None
+        };
+        let Some(m) = m else {
+            continue;
+        };
+        for c in &m.classes {
+            let expected: Vec<&str> = c
+                .attrs
+                .iter()
+                .filter(|a| a.multiplicity.upper != Some(1))
+                .map(|a| a.id.as_str())
+                .collect();
+            let got: Vec<&str> = c.list_attributes().iter().map(|a| a.id.as_str()).collect();
+            assert_eq!(got, expected, "{}: {}", p.display(), c.id);
+            classes += 1;
+            lists += got.len();
+        }
+    }
+    assert!(
+        classes > 50 && lists > 10,
+        "{classes} classes, {lists} lists"
+    );
+}

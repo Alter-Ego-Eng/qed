@@ -768,4 +768,18 @@ def Invariant.theNameOfARuleIsAnIdentifier (x : Invariant) : Prop :=
 instance (x : Invariant) : Decidable (Invariant.theNameOfARuleIsAnIdentifier x) := by
   unfold Invariant.theNameOfARuleIsAnIdentifier; infer_instance
 
+/-! ## Queries -/
+
+/-- Query "list attributes": each attribute of the attrs such that the upper of the multiplicity of the attribute is absent or the upper of the multiplicity of the attribute is not equal to 1.
+
+  The attributes of the class that hold several values: lists, bounded or
+  not (step 27). The resolver names them when a list is expected, and the
+  Lean theorem `Class.listAttributes_mem` says which attributes it gives. -/
+def Class.listAttributes (x : Class) : Array Attribute :=
+  x.attrs.filter fun «attribute» => decide ((«attribute».multiplicity.upper.isNone = true) ∨ (Option.any (fun v => decide (v ≠ (1 : Int))) «attribute».multiplicity.upper = true))
+
+theorem Class.listAttributes_mem {x : Class} {«attribute» : Attribute} :
+    «attribute» ∈ x.listAttributes ↔ «attribute» ∈ x.attrs ∧ ((«attribute».multiplicity.upper.isNone = true) ∨ (Option.any (fun v => decide (v ≠ (1 : Int))) «attribute».multiplicity.upper = true)) := by
+  simp [Class.listAttributes]
+
 end Qed.IR
