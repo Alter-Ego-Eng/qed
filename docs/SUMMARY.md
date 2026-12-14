@@ -60,6 +60,7 @@
   - [Step 40, refactoring and reversibility](roadmap/40-refactoring-and-reversibility.md)
   - [Step 41, concurrency safety and UML profiles](roadmap/41-concurrency-safety.md)
   - [Step 42, UML and OMG coverage, user interfaces](roadmap/42-uml-and-omg-coverage.md)
+  - [Step 43, engineering profiles](roadmap/43-engineering-profiles.md)
 - [Testing](testing.md)
 - [Packaging and releases](packaging.md)
 - [Benchmarks at a glance](benchmarks/summary.md)

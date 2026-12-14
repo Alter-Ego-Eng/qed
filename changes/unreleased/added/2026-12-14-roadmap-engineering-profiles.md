@@ -1,0 +1,1 @@
+- Roadmap step 43: engineering concepts (caching, contracts, resilience, asynchrony, sanitisation, memory, data structures, security, privacy and more) as profiles in the controlled language, with safe defaults and global or local configuration.
