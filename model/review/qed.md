@@ -142,6 +142,7 @@ classDiagram
   Operation --> "0..1" Class : context
   Case *-- "0..1" Expr : condition
   Case *-- "0..1" Expr : result
+  Case --> "0..1" Class : kind
   Query --> "0..1" Class : context
   Query *-- "*" Parameter : params
   Query --> "0..1" Class : selects
@@ -503,6 +504,12 @@ Attributes:
 - **result**: optional Expr
 
   The value the operation gives; none when it refuses.
+
+- **kind**: optional reference to Class
+
+  The kind of object the operation's decreasing parameter must be for
+  the case to apply (`- … if the e is a ParamRef and …`); in the case,
+  the parameter is read as that kind. None for other cases.
 
 ## CodeElement
 

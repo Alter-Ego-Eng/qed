@@ -191,7 +191,10 @@ pub struct QueryDecl {
 /// operation's body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaseDecl {
-    /// None: `otherwise`.
+    /// `if the e is a Binary [and …]`: the parameter tested, and the kind
+    /// it must be for the case to apply (step 35e).
+    pub kind: Option<(Name, Ident)>,
+    /// None: `otherwise`, or a kind test alone.
     pub condition: Option<Expr>,
     /// None: `refuses`.
     pub result: Option<Expr>,

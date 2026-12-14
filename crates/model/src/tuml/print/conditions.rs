@@ -97,6 +97,24 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
                 )
             })
         }
+        Expr::Parts {
+            all,
+            var,
+            object,
+            body,
+        } => {
+            let v = words(var);
+            let object = value(element, object, 3)?;
+            let body = condition(element, body)?;
+            Ok(if *all {
+                format!("for each {v} of the parts of {object}, {body}")
+            } else {
+                format!(
+                    "there is {} {v} of the parts of {object} such that {body}",
+                    article(&v, false)
+                )
+            })
+        }
         Expr::Distinct {
             var,
             list,

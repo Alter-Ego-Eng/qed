@@ -263,6 +263,12 @@ inductive Expr where
     sum of a value over the elements of a list, 0 when it is empty (step
     35c). The element is named in the value as in a quantifier. -/
   | Accumulate (var : String) (list : Id) (value : Expr)
+  /-- `there is a part of the parts of the e such that …`, `for each part of
+    the parts of the e, …`: a condition on every object of the same kind
+    that an object directly contains, through any of its attributes (step
+    35e). An operation that calls itself on such a part ends, as each part
+    is smaller than the object. -/
+  | Parts (all : Bool) (var : String) (object : Expr) (body : Expr)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -309,6 +315,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Invoke operation args => .obj #[("Invoke", .obj #[("operation", toJson operation), ("args", (fun xs => Json.ofArray Expr.toJsonImpl (ExprList.toArray xs)) args)])]
   | .Repeat var start step stop rounds => .obj #[("Repeat", .obj #[("var", toJson var), ("start", Expr.toJsonImpl start), ("step", Expr.toJsonImpl step), ("stop", Expr.toJsonImpl stop), ("rounds", toJson rounds)])]
   | .Accumulate var list value => .obj #[("Accumulate", .obj #[("var", toJson var), ("list", toJson list), ("value", Expr.toJsonImpl value)])]
+  | .Parts all var object body => .obj #[("Parts", .obj #[("all", toJson all), ("var", toJson var), ("object", Expr.toJsonImpl object), ("body", Expr.toJsonImpl body)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -343,8 +350,48 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Invoke" => return .Invoke (← body.getWith fromJson? "operation") (← body.getWith (fun j => ExprList.ofArray <$> Json.toArray Expr.fromJsonImpl j) "args")
   | "Repeat" => return .Repeat (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "start") (← body.getWith Expr.fromJsonImpl "step") (← body.getWith Expr.fromJsonImpl "stop") (← body.getWith fromJson? "rounds")
   | "Accumulate" => return .Accumulate (← body.getWith fromJson? "var") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "value")
+  | "Parts" => return .Parts (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith Expr.fromJsonImpl "body")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
+
+/-! ## Operations -/
+
+mutual
+/-- Operation "uses".
+
+  Whether the expression reads the parameter named so, in itself or in
+  any of its parts (`qed_model::expr::uses_param`). -/
+def uses (e : Expr) (name : String) : Bool :=
+  (let rest := (if ((match e with
+      | .Unary _ part2 => decide ((uses part2 name) = true)
+      | .Binary _ part2 part3 => decide ((uses part2 name) = true) || decide ((uses part3 name) = true)
+      | .Length part1 => decide ((uses part1 name) = true)
+      | .Contains part1 part2 => decide ((uses part1 name) = true) || decide ((uses part2 name) = true)
+      | .Exists _ _ part3 => decide ((uses part3 name) = true)
+      | .ForAll _ _ part3 => decide ((uses part3 name) = true)
+      | .Choice part1 part2 part3 => decide ((uses part1 name) = true) || decide ((uses part2 name) = true) || decide ((uses part3 name) = true)
+      | .Member part1 _ => decide ((uses part1 name) = true)
+      | .Presence part1 _ => decide ((uses part1 name) = true)
+      | .ElementsOf _ _ part3 _ part5 => decide ((uses part3 name) = true) || decide ((uses part5 name) = true)
+      | .Reachable part1 part2 _ _ _ => decide ((uses part1 name) = true) || decide ((uses part2 name) = true)
+      | .TextTest part1 _ => decide ((uses part1 name) = true)
+      | .Distinct _ _ _ part4 part5 => decide ((uses part4 name) = true) || decide ((uses part5 name) = true)
+      | .Invoke _ part2 => uses.parts1 part2 e name
+      | .Repeat _ part2 part3 part4 _ => decide ((uses part2 name) = true) || decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
+      | .Accumulate _ _ part3 => decide ((uses part3 name) = true)
+      | .Parts _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
+      | _ => false) = true) then true else
+  false)
+  match e with
+  | .ParamRef e_name => if (e_name = name) then true else rest
+  | _ => rest)
+termination_by structural e
+def uses.parts1 (parts : ExprList) (e : Expr) (name : String) : Bool :=
+  match parts with
+  | .nil => false
+  | .cons part rest => decide ((uses part name) = true) || uses.parts1 rest e name
+termination_by structural parts
+end
 
 end Qed.Expressions

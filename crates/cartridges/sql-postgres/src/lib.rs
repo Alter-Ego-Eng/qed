@@ -235,6 +235,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::Member { .. }
         | E::Presence { .. }
         | E::ElementsOf { .. }
+        | E::Parts { .. }
         | E::Reachable { .. }
         | E::TextTest { .. }
         | E::Distinct { .. }

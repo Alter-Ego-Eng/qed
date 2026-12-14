@@ -1,0 +1,1 @@
+- Operations may decrease an object: a case tests its kind (`if the n is a Leaf`) and reads that kind's attributes, `the parts of the n` are the objects it holds, and the gate checks that every call is on a part. qed's own walk `uses` is now written this way in the metamodel and generated as Rust and as structurally recursive Lean.

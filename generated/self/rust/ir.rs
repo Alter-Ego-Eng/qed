@@ -292,6 +292,10 @@ pub struct Case {
     pub condition: Option<Expr>,
     /// The value the operation gives; none when it refuses.
     pub result: Option<Expr>,
+    /// The kind of object the operation's decreasing parameter must be for
+    /// the case to apply (`- … if the e is a ParamRef and …`); in the case,
+    /// the parameter is read as that kind. None for other cases.
+    pub kind: Option<Id>,
 }
 
 /// An element known only at the structure level: it exists in code, by

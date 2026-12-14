@@ -226,6 +226,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0
@@ -248,6 +249,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "Binary": {
               "lhs": {
@@ -266,6 +268,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "Binary": {
               "lhs": {
@@ -338,6 +341,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "Invoke": {
               "args": [
@@ -353,6 +357,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0

@@ -63,9 +63,16 @@ fn every_model_round_trips() {
                 )
             })
         });
-        if timed || reaches {
-            // OCL has no time, and no reachability in qed's subset: the
-            // export refuses, saying so.
+        // Operations that walk objects (`the parts of`, kind tests).
+        let walks = m.operations.iter().flat_map(|o| &o.cases).any(|c| {
+            c.kind.is_some()
+                || c.condition.iter().chain(&c.result).any(|e| {
+                    qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::Parts { .. }))
+                })
+        });
+        if timed || reaches || walks {
+            // OCL has no time, and no reachability or containment walk in
+            // qed's subset: the export refuses, saying so.
             let e = qed_ocl::export(&m).unwrap_err();
             assert!(e.contains("no OCL form"), "{}: {e}", p.display());
             continue;

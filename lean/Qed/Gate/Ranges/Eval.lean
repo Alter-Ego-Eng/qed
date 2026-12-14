@@ -220,6 +220,7 @@ def eval : Env → Expr → Option Val
   | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))
   -- Another object's list: unknown here, like its values.
   | _, .ElementsOf _ _ _ _ _ => none
+  | _, .Parts _ _ _ _ => none
   -- Lists of objects are not in the gate's environment.
   | _, .Reachable _ _ _ _ _ => none
   | _, .Distinct _ _ _ _ _ => none

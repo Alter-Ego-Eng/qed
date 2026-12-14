@@ -41,6 +41,9 @@ structure Ctx where
   /-- The model's operations: what a call left after expansion gives
   (step 35b). -/
   ops : List Operation := []
+  /-- Each class with its superclass: the class whose kinds contain one
+  another, which the parts of an object are of (step 35e). -/
+  supers : List (Id × Id) := []
 
 /-- The type of an attribute's value as a condition reads it: a reference
 (`reference to State`) reads as the identifier of the object it names. -/
@@ -101,6 +104,17 @@ def Ctx.bindInt (Γ : Ctx) (v : String) : Ctx :=
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=
   { Γ with params := elemParam x v :: Γ.params }
+
+/-- The class the parts of an object of class `c` are of: its superclass,
+or `c` itself. -/
+def Ctx.root (Γ : Ctx) (c : Id) : Id :=
+  ((Γ.supers.find? (·.1 == c)).map (·.2)).getD c
+
+/-- The context of `there is a part of the parts of the e such that …`: the
+part, an object of the root class, comes first. -/
+def Ctx.bindObj (Γ : Ctx) (v : String) (c : Id) : Ctx :=
+  { Γ with params := { name := v, type := .ClassTypeRef c, range := none, length := none,
+                       capacity := none } :: Γ.params }
 
 /-! ## Typing rules (specification) -/
 
@@ -165,6 +179,11 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | elementsOf {Γ : Ctx} {all : Bool} {v : String} {o b : Expr} {c a : Id} {x : Attribute} :
       HasType Γ o (.ClassTypeRef c) → Γ.memberList c a = some x →
       HasType (Γ.bind v x) b boolT → HasType Γ (.ElementsOf all v o a b) boolT
+  /-- `there is a part of the parts of the e such that …` (step 35e): the
+  part is an object of the class whose kinds contain one another. -/
+  | parts {Γ : Ctx} {all : Bool} {v : String} {o b : Expr} {c : Id} :
+      HasType Γ o (.ClassTypeRef c) →
+      HasType (Γ.bindObj v (Γ.root c)) b boolT → HasType Γ (.Parts all v o b) boolT
   /-- `V is reachable from O through the EDGES from the S to the T`: the
   value, the origin and both ends of an edge have one type. -/
   | reachable {Γ : Ctx} {v o : Expr} {l s t c : Id} {x : Attribute} {ty : TypeRef} :
@@ -275,6 +294,11 @@ def infer : Ctx → Expr → Option TypeRef
       match Γ.memberList c a with
       | some x => if infer (Γ.bind v x) b = some boolT then some boolT else none
       | none => none
+    | _ => none
+  | Γ, .Parts _ v o b =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) =>
+      if infer (Γ.bindObj v (Γ.root c)) b = some boolT then some boolT else none
     | _ => none
   | Γ, .Exists v a b =>
     match Γ.listAttr a with
@@ -437,6 +461,15 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
         next => cases h
       next => cases h
     next => cases h
+  | Parts all v o b iho ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc =>
+      split at h
+      next hb => cases h; exact .parts (iho _ _ hc) (ihb _ _ hb)
+      next => cases h
+    next => cases h
   | Exists v a b ih =>
     intro t h
     simp only [infer] at h
@@ -505,10 +538,14 @@ def inheritedAttrs (m : Model) : Nat → Class → List Attribute
       | some s => inheritedAttrs m n s
       | none => []
 
+/-- Each class that is a kind of another, with that class. -/
+def supers (m : Model) : List (Id × Id) :=
+  m.classes.toList.filterMap fun k => k.superclass.map (k.id, ·)
+
 def classCtx (m : Model) (c : Class) (params : List Parameter) : Ctx :=
   { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m,
     members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
-    ops := m.operations.toList }
+    ops := m.operations.toList, supers := supers m }
 
 def classInvariants (m : Model) : List (Class × Invariant) :=
   m.classes.toList.flatMap fun c => c.invariants.toList.map (c, ·)

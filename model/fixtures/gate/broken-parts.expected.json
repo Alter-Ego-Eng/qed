@@ -1,0 +1,9 @@
+[
+  {
+    "element": "holds",
+    "hint": "pass a part of the n: one of its attributes in a case that tests its kind, or a part of the parts of the n",
+    "message": "cannot show that holds calls itself on a part of the n",
+    "rule": "L.Measure",
+    "severity": "Error"
+  }
+]

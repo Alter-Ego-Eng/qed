@@ -100,6 +100,7 @@ def wp (t : Transition) : Expr → Option Expr
   | .Member _ _ => none
   | .Presence _ _ => none
   | .ElementsOf _ _ _ _ _ => none
+  | .Parts _ _ _ _ => none
   | .Reachable _ _ _ _ _ => none
   | .Distinct _ _ _ _ _ => none
   | .TextTest _ _ => none
@@ -172,6 +173,7 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | Member _ _ _ => intro q h; simp [wp] at h
   | Presence _ _ _ => intro q h; simp [wp] at h
   | ElementsOf _ _ _ _ _ _ _ => intro q h; simp [wp] at h
+  | Parts _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Reachable _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Distinct _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | TextTest _ _ _ => intro q h; simp [wp] at h
@@ -507,7 +509,7 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
     | Mul | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp only [lin]; exact atom_sound h
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
   | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
-  | ElementsOf _ _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
+  | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
   | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
@@ -635,7 +637,7 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp [isInt] at hi
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
   | DerivedRef _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ | Member _ _
-  | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _ | TextTest _ _
+  | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _ | TextTest _ _
   | Distinct _ _ _ _ _ =>
     simp [isInt] at hi
 
@@ -845,7 +847,7 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
       simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | BoolLit _ | IntLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _
   | Before _ | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
-  | ElementsOf _ _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
+  | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _

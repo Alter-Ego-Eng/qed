@@ -262,7 +262,7 @@ fn operation_block(o: &Operation, detail: Detail) -> Result<String> {
     desc(&mut s, &o.description, "", detail);
     if detail == Detail::Full {
         for c in &o.cases {
-            s.push_str(&format!("  - {}\n", case_text(&o.id, c)?));
+            s.push_str(&format!("  - {}\n", case_text(o, c)?));
         }
     }
     Ok(s)
@@ -575,20 +575,30 @@ pub fn operation_text(o: &Operation) -> Result<String> {
     }
     let mut s = operation_head(o, ":");
     for c in &o.cases {
-        s.push_str(&format!("\n  - {}", case_text(&o.id, c)?));
+        s.push_str(&format!("\n  - {}", case_text(o, c)?));
     }
     Ok(s)
 }
 
 /// `0 if the value is less than 0`, `refuses otherwise`.
-fn case_text(element: &str, c: &Case) -> Result<String> {
+/// `… if the e is a Binary [and …]` tests the kind of the decreasing
+/// parameter (step 35e).
+fn case_text(o: &Operation, c: &Case) -> Result<String> {
+    let element = o.id.as_str();
     let result = match &c.result {
         Some(v) => value(element, v, 0)?,
         None => "refuses".to_string(),
     };
-    Ok(match &c.condition {
-        Some(g) => format!("{result} if {}", condition(element, g)?),
-        None => format!("{result} otherwise"),
+    let kind = match (&c.kind, &o.measure) {
+        (Some(k), Some(m)) => Some(format!("the {} is {} {k}", words(m), article(k, false))),
+        (Some(_), None) => return err(element, "a kind test without a decreasing parameter"),
+        _ => None,
+    };
+    Ok(match (kind, &c.condition) {
+        (Some(k), Some(g)) => format!("{result} if {k} and {}", condition(element, g)?),
+        (Some(k), None) => format!("{result} if {k}"),
+        (None, Some(g)) => format!("{result} if {}", condition(element, g)?),
+        (None, None) => format!("{result} otherwise"),
     })
 }
 
@@ -754,7 +764,7 @@ fn statemachine(c: &Class, sm: &StateMachine, detail: Detail) -> Result<String> 
 fn is_quantifier(e: &Expr) -> bool {
     matches!(
         e,
-        Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. }
+        Expr::Exists { .. } | Expr::ForAll { .. } | Expr::ElementsOf { .. } | Expr::Parts { .. }
     )
 }
 

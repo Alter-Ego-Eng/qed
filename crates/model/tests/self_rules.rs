@@ -196,3 +196,71 @@ fn the_parser_refuses_a_circle_of_kinds_where_it_is_written() {
     );
     assert!(!e.contains("C is a kind of itself"), "{e}");
 }
+
+/// Every expression in a JSON value, at any depth.
+fn expressions(v: &serde_json::Value, out: &mut Vec<qed_model::ir::Expr>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            if o.len() == 1
+                && let Ok(e) = serde_json::from_value::<qed_model::ir::Expr>(v.clone())
+            {
+                out.push(e);
+            }
+            for x in o.values() {
+                expressions(x, out);
+            }
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| expressions(x, out)),
+        _ => {}
+    }
+}
+
+/// The walk `uses` of `model/self/expressions.tuml`, generated (step 35e),
+/// back to back with the hand-written walk it replaced, on every
+/// expression of every fixture, for every name it reads and one it does not.
+#[test]
+fn generated_walks_agree_with_the_hand_written_ones() {
+    use qed_model::ir::Expr;
+    fn oracle(e: &Expr, name: &str) -> bool {
+        matches!(e, Expr::ParamRef { name: n } if n == name)
+            || e.children().into_iter().any(|c| oracle(c, name))
+    }
+    fn names(e: &Expr, out: &mut BTreeSet<String>) {
+        if let Expr::ParamRef { name } = e {
+            out.insert(name.clone());
+        }
+        for c in e.children() {
+            names(c, out);
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/fixtures");
+    let mut files: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .chain(std::fs::read_dir(root.join("gate")).unwrap())
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.to_string_lossy().ends_with(".ir.json"))
+        .collect();
+    files.sort();
+    let (mut compared, mut reading) = (0, 0);
+    for f in &files {
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let mut found = Vec::new();
+        expressions(&v, &mut found);
+        for e in &found {
+            let mut ns = BTreeSet::new();
+            names(e, &mut ns);
+            ns.insert("no such name".to_string());
+            for n in &ns {
+                let generated = qed_model::expressions::uses(e, n);
+                assert_eq!(generated, oracle(e, n), "{}: {e:?} uses {n}", f.display());
+                compared += 1;
+                reading += usize::from(generated);
+            }
+        }
+    }
+    assert!(
+        compared > 500 && reading > 100,
+        "{compared} compared, {reading} reading"
+    );
+}

@@ -245,6 +245,11 @@ def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
     match Γ.listAttr a with
     | some x => typedCalls (Γ.bind v x) b
     | none => []
+  | .Parts _ v o b =>
+    typedCalls Γ o ++
+      match infer Γ o with
+      | some (.ClassTypeRef c) => typedCalls (Γ.bindObj v (Γ.root c)) b
+      | _ => []
   | .ElementsOf _ v o a b =>
     typedCalls Γ o ++
       match infer Γ o with
@@ -276,7 +281,7 @@ def typedSites (m : Model) : List (Id × Ctx × Id × List Expr) :=
       ++ p.2.calls.toList.flatMap (fun c => c.args.toList.flatMap (at_ p.2.id Γ)))
   ++ m.operations.toList.flatMap (fun o =>
       o.cases.toList.flatMap fun c =>
-        (c.condition.toList ++ c.result.toList).flatMap (at_ o.id (opCtx m o)))
+        (c.condition.toList ++ c.result.toList).flatMap (at_ o.id (caseCtx m o c)))
 
 /-- `an integer`, `a text`: a type's name with its article. -/
 def aType (t : TypeRef) : String :=
@@ -304,18 +309,53 @@ def types (m : Model) : List Diagnostic := (typedSites m).flatMap (typeOk m)
 
 /-! ## Termination (`L.Measure`) -/
 
+/-- Whether a type is an object's (step 35e): the measure of an operation
+over objects is the object, and each call passes one of its parts. -/
+def isObject : TypeRef → Bool
+  | .ClassTypeRef _ => true
+  | _ => false
+
 /-- The parameter an operation names as its measure, when it is an integer
-with a range. -/
+with a range, or an object. -/
 def measureParam (o : Operation) : Option Parameter :=
   o.measure.bind fun n =>
-    (o.params.toList.find? (·.name == n)).filter fun p => p.range.isSome && p.capacity.isNone
+    (o.params.toList.find? (·.name == n)).filter fun p =>
+      (p.range.isSome || isObject p.type) && p.capacity.isNone
 
 def measureOk (o : Operation) : Option Diagnostic :=
   match o.measure, measureParam o with
   | some n, none => some (err o.id ModelRule.LMeasure
-      s!"{words o.name} decreases the {words n}, which is not one of its integer parameters with a range"
-      "name an integer parameter with a range (\"integer from 0 to 100\"), so the calls end")
+      s!"{words o.name} decreases the {words n}, which is not one of its integer parameters with a range, nor an object"
+      "name an integer parameter with a range (\"integer from 0 to 100\"), or an object whose parts it calls itself on, so the calls end")
   | _, _ => none
+
+/-- The names of the parts of the object `n` in a body: the elements of
+`the parts of the n` (`there is a part of the parts of the e such that …`). -/
+partial def partVars (n : String) : Json → List String
+  | .obj kvs =>
+    let here := match kvs.toList with
+      | [("Parts", .obj inner)] =>
+        match inner.toList.lookup "object", inner.toList.lookup "var" with
+        | some (.obj o), some (.str v) =>
+          match o.toList with
+          | [("ParamRef", .obj p)] =>
+            match p.toList.lookup "name" with
+            | some (.str q) => if q == n then [v] else []
+            | _ => []
+          | _ => []
+        | _, _ => []
+      | _ => []
+    here ++ kvs.toList.flatMap fun (_, v) => partVars n v
+  | .arr items => items.toList.flatMap (partVars n)
+  | _ => []
+
+/-- Whether a value is a part of the object `n`: one of its attributes
+(`the lhs of the e`), or an element of its parts. Elements of other lists
+are never named like parts: the parser refuses a name used twice. -/
+def isPart (n : String) (parts : List String) : Expr → Bool
+  | .Member (.ParamRef p) _ => p == n
+  | .ParamRef v => parts.contains v
+  | _ => false
 
 /-- A call an operation's body makes of the operation itself, with the value
 passed for its measure. -/
@@ -326,28 +366,55 @@ def selfCalls (m : Model) : List (CallSite × Parameter × Expr) :=
       | some o => o.measure == some a.2.1.name
       | none => false
 
-def decreaseOk (a : CallSite × Parameter × Expr) : Option Diagnostic :=
-  if Post.cmpOk a.1.bounds .Lt a.2.2 (.ParamRef a.2.1.name) then none
+/-- The parts of the object `n` named in the body of the operation `op`. -/
+def opParts (m : Model) (op : Id) (n : String) : List String :=
+  match m.operations.toList.find? (·.id == op) with
+  | some o => partVars n (toJson o.cases)
+  | none => []
+
+def decreaseOk (m : Model) (a : CallSite × Parameter × Expr) : Option Diagnostic :=
+  if isObject a.2.1.type then
+    if isPart a.2.1.name (opParts m a.1.op a.2.1.name) a.2.2 then none
+    else some (err a.1.element ModelRule.LMeasure
+      s!"cannot show that {words (lastSegment a.1.op)} calls itself on a part of the {words a.2.1.name}"
+      s!"pass a part of the {words a.2.1.name}: one of its attributes in a case that tests its kind, or a part of the parts of the {words a.2.1.name}")
+  else if Post.cmpOk a.1.bounds .Lt a.2.2 (.ParamRef a.2.1.name) then none
   else some (err a.1.element ModelRule.LMeasure
     s!"cannot show that {words (lastSegment a.1.op)} calls itself with a smaller {words a.2.1.name}"
     s!"pass the {words a.2.1.name} minus something positive, in a case whose condition keeps it above its lowest value")
 
 /-- `L.Measure`. -/
 def measures (m : Model) : List Diagnostic :=
-  report m.operations.toList measureOk ++ report (selfCalls m) decreaseOk
+  report m.operations.toList measureOk ++ report (selfCalls m) (decreaseOk m)
 
-/-- Every call an operation makes of itself passes a smaller measure, in
-every state where the call is evaluated. -/
-theorem measure_sound (m : Model) (h : report (selfCalls m) decreaseOk = []) :
-    ∀ a ∈ selfCalls m, ∀ ρ, Fits a.1.bounds ρ → ∀ x y,
+/-- Every call an operation makes of itself over an integer passes a smaller
+measure, in every state where the call is evaluated. -/
+theorem measure_sound (m : Model) (h : report (selfCalls m) (decreaseOk m) = []) :
+    ∀ a ∈ selfCalls m, isObject a.2.1.type = false → ∀ ρ, Fits a.1.bounds ρ → ∀ x y,
       eval ρ a.2.2 = some (.int x) → eval ρ (.ParamRef a.2.1.name) = some (.int y) → x < y := by
-  intro a ha ρ hB x y hx hy
+  intro a ha hobj ρ hB x y hx hy
   have hd := report_sound h a ha
   unfold decreaseOk at hd
+  rw [hobj] at hd
+  simp only [Bool.false_eq_true, ↓reduceIte] at hd
   split at hd
   next hok =>
     have := Post.cmpOk_sound hB hok hx hy (b := decide (x < y)) (by simp [intOp])
     exact of_decide_eq_true this
+  next => cases hd
+
+/-- Every call an operation makes of itself over an object passes one of
+the object's parts: the calls end, as an object holds finitely many. -/
+theorem part_sound (m : Model) (h : report (selfCalls m) (decreaseOk m) = []) :
+    ∀ a ∈ selfCalls m, isObject a.2.1.type = true →
+      isPart a.2.1.name (opParts m a.1.op a.2.1.name) a.2.2 = true := by
+  intro a ha hobj
+  have hd := report_sound h a ha
+  unfold decreaseOk at hd
+  rw [hobj] at hd
+  simp only [↓reduceIte] at hd
+  split at hd
+  next hp => exact hp
   next => cases hd
 
 /-! ## Expansion -/

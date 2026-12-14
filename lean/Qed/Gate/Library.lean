@@ -49,6 +49,9 @@ def outcome (ρ : Env) (c : Case) : Option (Option Val) :=
 def run (ρ : Env) : List Case → Option (Option Val)
   | [] => none
   | c :: cs =>
+    -- The environment holds values, not objects: a case that tests the kind
+    -- of an object is not decided here; its results are checked on their own.
+    if c.kind.isSome then run ρ cs else
     match c.condition with
     | none => outcome ρ c
     | some g =>
@@ -68,6 +71,17 @@ theorem run_case {ρ : Env} : ∀ (cs : List Case) (B : Bounds) (r : Option Val)
   | cons c cs ih =>
     intro B r hB h
     unfold run at h
+    cases hk : c.kind with
+    | some k =>
+      rw [hk] at h
+      simp only [Option.isSome_some, ↓reduceIte] at h
+      obtain ⟨p, hp, hf, ho⟩ := ih B r hB h
+      refine ⟨p, ?_, hf, ho⟩
+      simp only [caseBounds, hk, List.mem_cons]
+      exact Or.inr hp
+    | none =>
+    rw [hk] at h
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at h
     cases hc : c.condition with
     | none =>
       rw [hc] at h
@@ -82,7 +96,7 @@ theorem run_case {ρ : Env} : ∀ (cs : List Case) (B : Bounds) (r : Option Val)
       next he =>
         obtain ⟨p, hp, hf, ho⟩ := ih (refineFalse B g) r (refineFalse_sound g B hB he) h
         refine ⟨p, ?_, hf, ho⟩
-        simp only [caseBounds, hc, List.mem_cons]
+        simp only [caseBounds, hk, hc, List.mem_cons]
         exact Or.inr hp
       next => cases h
 
@@ -101,7 +115,17 @@ structure CaseSite where
 
 def caseSites (m : Model) : List CaseSite :=
   (libraryOps m).flatMap fun o =>
-    (caseBounds (ctxBounds (opCtx m o)) o.cases.toList).map fun p => ⟨o, opCtx m o, p.1, p.2⟩
+    (caseBounds (ctxBounds (opCtx m o)) o.cases.toList).map fun p => ⟨o, caseCtx m o p.2, p.1, p.2⟩
+
+/-- Whether `k` is a kind of the class of the parameter the operation
+decreases (`if the e is a Binary`, step 35e). -/
+def kindFits (m : Model) (o : Operation) (k : Id) : Bool :=
+  match o.measure.bind fun n => o.params.toList.find? (·.name == n) with
+  | some p =>
+    match p.type with
+    | .ClassTypeRef t => k == t || (supers m).contains (k, t)
+    | _ => false
+  | none => false
 
 def libraryParams (m : Model) : List (Operation × Parameter) :=
   (libraryOps m).flatMap fun o => o.params.toList.map (o, ·)
@@ -128,11 +152,14 @@ def Spec (m : Model) : Prop :=
       s.case.result)
   ∧ (∀ s ∈ caseSites m, s.case.result = none → s.op.refuses = true)
   -- L.Cover: the last case is `otherwise`, and only the last.
-  ∧ (∀ o ∈ libraryOps m, OptAll (fun c => c.condition = none) o.cases.toList.getLast?)
-  ∧ (∀ o ∈ libraryOps m, ∀ c ∈ o.cases.toList.dropLast, c.condition.isSome)
+  ∧ (∀ o ∈ libraryOps m, OptAll (fun c => c.condition = none ∧ c.kind = none)
+      o.cases.toList.getLast?)
+  ∧ (∀ o ∈ libraryOps m, ∀ c ∈ o.cases.toList.dropLast, c.condition.isSome ∨ c.kind.isSome)
   -- L.Meets: every value given is allowed by the contract.
   ∧ (∀ s ∈ caseSites m, IntMeets s)
   ∧ (∀ s ∈ caseSites m, TextMeets s)
+  -- L.Body: a case tests the kind of the object the operation decreases.
+  ∧ (∀ s ∈ caseSites m, ∀ k, s.case.kind = some k → kindFits m s.op k = true)
 
 /-! ## Checks -/
 
@@ -179,13 +206,13 @@ def refusalOk (s : CaseSite) : Option Diagnostic :=
     "add \"or refuses\" to the contract, or give a value")
 
 def lastOk (o : Operation) : Option Diagnostic :=
-  if OptAll (fun c => c.condition = none) o.cases.toList.getLast? then none
+  if OptAll (fun c => c.condition = none ∧ c.kind = none) o.cases.toList.getLast? then none
   else some (err o.id ModelRule.LCover
     s!"the last case of {opWhat o} has a condition: when no condition holds, the operation gives nothing"
     "end with a case \"otherwise\"")
 
 def earlyOk (o : Operation) : Option Diagnostic :=
-  if ∀ c ∈ o.cases.toList.dropLast, c.condition.isSome then none
+  if ∀ c ∈ o.cases.toList.dropLast, c.condition.isSome ∨ c.kind.isSome then none
   else some (err o.id ModelRule.LCover
     s!"a case of {opWhat o} before the last says \"otherwise\": the cases after it are never reached"
     "move the \"otherwise\" case to the end")
@@ -225,6 +252,15 @@ def textMeetsOk (s : CaseSite) : Option Diagnostic :=
         "give a text literal, or a text parameter with a stated length")
   | _, _ => none
 
+def kindOk (m : Model) (s : CaseSite) : Option Diagnostic :=
+  match s.case.kind with
+  | none => none
+  | some k =>
+    if kindFits m s.op k then none
+    else some (err s.op.id ModelRule.LBody
+      s!"a case of {opWhat s.op} tests whether an object is {if "AEIOU".toList.contains (k.toList.headD ' ') then "an" else "a"} {k}, which is not a kind of the object it decreases"
+      "test the kind of the parameter named after \"decreasing the\", with one of the kinds of its class")
+
 def check (m : Model) : List Diagnostic :=
   report (libraryParams m) paramOk
   ++ report (caseSites m) conditionOk
@@ -234,6 +270,7 @@ def check (m : Model) : List Diagnostic :=
   ++ report (libraryOps m) earlyOk
   ++ report (caseSites m) intMeetsOk
   ++ report (caseSites m) textMeetsOk
+  ++ report (caseSites m) (kindOk m)
 
 /-! ## Soundness -/
 
@@ -304,8 +341,10 @@ theorem textMeetsOk_sound {s : CaseSite} (h : textMeetsOk s = none) : TextMeets 
 
 theorem sound (m : Model) (h : check m = []) : Spec m := by
   unfold check at h
-  have h8 := append_eq_nil_right h
-  have g7 := append_eq_nil_left h
+  have h9 := append_eq_nil_right h
+  have g8 := append_eq_nil_left h
+  have h8 := append_eq_nil_right g8
+  have g7 := append_eq_nil_left g8
   have h7 := append_eq_nil_right g7
   have g6 := append_eq_nil_left g7
   have h6 := append_eq_nil_right g6
@@ -318,7 +357,7 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
   have g2 := append_eq_nil_left g3
   have h2 := append_eq_nil_right g2
   have h1 := append_eq_nil_left g2
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro q hq
     have := report_sound h1 q hq
     unfold paramOk at this; exact ite_none this
@@ -335,6 +374,12 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
     unfold earlyOk at this; exact ite_none this
   · intro s hs; exact intMeetsOk_sound (report_sound h7 s hs) (report_sound h3 s hs)
   · intro s hs; exact textMeetsOk_sound (report_sound h8 s hs)
+  · intro s hs k hk
+    have := report_sound h9 s hs
+    unfold kindOk at this
+    rw [hk] at this
+    simp only at this
+    exact ite_none this
 
 /-! ## What the rules guarantee -/
 
@@ -347,11 +392,11 @@ theorem body_meets {m : Model} (hs : Spec m) {o : Operation} (ho : o ∈ library
     (hr : run ρ o.cases.toList = some r) :
     OptAll (Allowed o) r ∧ (r = none → o.refuses = true) := by
   obtain ⟨p, hp, hf, hout⟩ := run_case o.cases.toList _ r hB hr
-  have hsite : (⟨o, opCtx m o, p.1, p.2⟩ : CaseSite) ∈ caseSites m := by
+  have hsite : (⟨o, caseCtx m o p.2, p.1, p.2⟩ : CaseSite) ∈ caseSites m := by
     unfold caseSites
     exact List.mem_flatMap.2 ⟨o, ho, List.mem_map.2 ⟨p, hp, rfl⟩⟩
   have hint := hs.2.2.2.2.2.2.1 _ hsite
-  have htext := hs.2.2.2.2.2.2.2 _ hsite
+  have htext := hs.2.2.2.2.2.2.2.1 _ hsite
   have hrefuse := hs.2.2.2.1 _ hsite
   unfold outcome at hout
   cases hres : p.2.result with

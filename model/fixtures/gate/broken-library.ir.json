@@ -26,6 +26,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0
@@ -34,6 +35,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "ParamRef": {
               "name": "value"
@@ -82,6 +84,7 @@
       "cases": [
         {
           "condition": null,
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0
@@ -104,6 +107,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 1
@@ -166,6 +170,7 @@
               }
             }
           },
+          "kind": null,
           "result": null
         },
         {
@@ -184,6 +189,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "BoolLit": {
               "value": true
@@ -266,6 +272,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "Binary": {
               "lhs": {
@@ -284,6 +291,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0

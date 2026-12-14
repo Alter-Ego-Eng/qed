@@ -125,6 +125,7 @@ struct Resolver {
     recursive: RefCell<Option<Operation>>,
 }
 
+#[derive(Clone)]
 struct Scope<'m> {
     model: &'m Model,
     /// None: the body of an operation, which sees only its parameters.
@@ -569,6 +570,73 @@ impl Resolver {
                 ));
             }
         }
+    }
+
+    /// `if the e is a Binary`: the parameters of a case, the decreasing
+    /// parameter read as the kind tested, which must be a kind of its class.
+    fn case_kind(
+        &self,
+        model: &Model,
+        params: &[Parameter],
+        measure: Option<&str>,
+        param: &syntax::Name,
+        kind: &syntax::Ident,
+    ) -> Result<Vec<Parameter>, Error> {
+        let n = self.name(param)?;
+        if measure != Some(n.as_str()) {
+            return Err(Error::at(
+                param.pos,
+                format!(
+                    "a case tests the kind of the parameter the operation decreases: write \", decreasing the {}\" after the result",
+                    param.words.join(" ")
+                ),
+            ));
+        }
+        let p = params
+            .iter()
+            .find(|p| p.name == n)
+            .expect("the measure is a parameter");
+        let TypeRef::ClassTypeRef { target } = &p.r#type else {
+            return Err(Error::at(
+                param.pos,
+                format!(
+                    "the {} is a value, not an object: only an object has a kind",
+                    param.words.join(" ")
+                ),
+            ));
+        };
+        let k = model
+            .classes
+            .iter()
+            .find(|c| c.name == kind.text)
+            .ok_or_else(|| {
+                Error::at(kind.pos, format!("unknown class {}", kind.text))
+                    .about(&kind.text, self.class_names())
+            })?;
+        if &k.id != target && k.superclass.as_deref() != Some(target.as_str()) {
+            let kinds: Vec<String> = model
+                .classes
+                .iter()
+                .filter(|c| c.superclass.as_deref() == Some(target.as_str()))
+                .map(|c| c.name.clone())
+                .collect();
+            return Err(
+                Error::at(kind.pos, format!("{} is not a kind of {target}", kind.text))
+                    .about(&kind.text, kinds),
+            );
+        }
+        Ok(params
+            .iter()
+            .map(|q| {
+                let mut q = q.clone();
+                if q.name == n {
+                    q.r#type = TypeRef::ClassTypeRef {
+                        target: k.id.clone(),
+                    };
+                }
+                q
+            })
+            .collect())
     }
 
     /// Attributes visible in a class: its own, then inherited ones.

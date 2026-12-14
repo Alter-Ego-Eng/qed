@@ -327,18 +327,24 @@ structure Case where
   condition : Option Expr
   /-- The value the operation gives; none when it refuses. -/
   result : Option Expr
+  /-- The kind of object the operation's decreasing parameter must be for
+    the case to apply (`- … if the e is a ParamRef and …`); in the case,
+    the parameter is read as that kind. None for other cases. -/
+  kind : Option Id
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Case where
   toJson x := .obj #[
     ("condition", (Json.ofOption toJson) x.condition),
-    ("result", (Json.ofOption toJson) x.result)]
+    ("result", (Json.ofOption toJson) x.result),
+    ("kind", (Json.ofOption toJson) x.kind)]
 
 instance : FromJson Case where
   fromJson? j := do
     return {
       condition := (← j.getWith (Json.toOption fromJson?) "condition"),
-      result := (← j.getWith (Json.toOption fromJson?) "result") }
+      result := (← j.getWith (Json.toOption fromJson?) "result"),
+      kind := (← j.getWith (Json.toOption fromJson?) "kind") }
 
 /-- An external operation, stated by its contract: what it takes, what it
   gives, and whether it may refuse. A target binds it to a library. -/

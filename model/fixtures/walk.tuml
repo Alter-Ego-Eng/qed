@@ -1,0 +1,30 @@
+Model Walk, version 1.
+> Operations that walk a tree of objects (step 35e): a case tests the kind
+> of the object, and the operation calls itself on its parts, so that it
+> ends.
+
+Operation holds with n (Node) and v (integer from 0 to 100) gives boolean, decreasing the n:
+> Whether the value v is in the tree.
+  - true if the n is a Leaf and the value of the n is equal to the v
+  - true if there is a part of the parts of the n such that the result of holds with (the part, the v) is equal to true
+  - false otherwise
+
+Operation leftmost with n (Node) and v (integer from 0 to 100) gives boolean, decreasing the n:
+> Whether the leftmost leaf of the tree holds the value v.
+  - true if the n is a Leaf and the value of the n is equal to the v
+  - false if the n is a Leaf
+  - the result of leftmost with (the left of the n, the v) if the n is a Pair
+  - false otherwise
+
+A Node is abstract.
+> A part of a tree.
+
+A Leaf is a kind of Node and has:
+  - value: integer from 0 to 100
+
+A Pair is a kind of Node and has:
+  - left: Node
+  - right: Node
+
+A Group is a kind of Node and has:
+  - items: list of Node

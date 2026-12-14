@@ -47,7 +47,7 @@ impl Cartridge for SelfCartridge {
         let module = module(input.model);
         out.emit(
             format!("rust/{}.rs", module.to_ascii_lowercase()),
-            meta.rust() + &meta.rust_rules()?,
+            meta.rust() + &meta.rust_ops()? + &meta.rust_rules()?,
         )?;
         out.emit(format!("lean/QedSelf/{module}.lean"), meta.lean()?)?;
         Ok(())
@@ -68,6 +68,8 @@ struct Meta<'m> {
     used: &'m [Model],
     /// Abstract class name -> its subclasses, in declaration order.
     variants: BTreeMap<&'m str, Vec<&'m Class>>,
+    /// The Lean operation being generated (`ops.rs`).
+    lean_op: ops::LeanOpCell,
 }
 
 impl<'m> Meta<'m> {
@@ -104,6 +106,7 @@ impl<'m> Meta<'m> {
             model,
             used: &[],
             variants,
+            lean_op: Default::default(),
         })
     }
 
@@ -600,6 +603,7 @@ impl<'m> Meta<'m> {
                 s.push_str(&self.lean_structure_codec(c));
             }
         }
+        s.push_str(&self.lean_ops()?);
         s.push_str(&self.lean_rules()?);
         s.push_str(&format!("\nend Qed.{module}\n"));
         Ok(s)
@@ -823,6 +827,7 @@ impl Meta<'_> {
 }
 
 mod lean_rules;
+mod ops;
 mod rust_rules;
 mod spelling;
 use qed_cartridge_api::rust::{ident as rust_ident, snake};

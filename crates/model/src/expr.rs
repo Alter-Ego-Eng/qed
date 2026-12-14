@@ -45,9 +45,10 @@ pub fn any(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
     p(e) || children(e).into_iter().any(|c| any(c, p))
 }
 
-/// Whether the expression uses the parameter `name`.
+/// Whether the expression uses the parameter `name`: the operation `uses`
+/// of `model/self/expressions.tuml`, generated (step 35e).
 pub fn uses_param(e: &Expr, name: &str) -> bool {
-    any(e, &|x| matches!(x, Expr::ParamRef { name: n } if n == name))
+    crate::expressions::uses(e, name)
 }
 
 /// The list attributes an expression reads (aggregates and quantifiers).
@@ -96,6 +97,7 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         Expr::Exists { .. }
         | Expr::ForAll { .. }
         | Expr::ElementsOf { .. }
+        | Expr::Parts { .. }
         | Expr::Distinct { .. } => prim(P::Bool),
         Expr::IntLit { .. }
         | Expr::Count { .. }

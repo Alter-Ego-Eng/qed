@@ -111,6 +111,10 @@ classDiagram
   class Accumulate {
     var: text
   }
+  class Parts {
+    all: boolean
+    var: text
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -181,6 +185,9 @@ classDiagram
   Expr <|-- Accumulate
   Accumulate --> "1" Attribute : list
   Accumulate *-- "1" Expr : value
+  Expr <|-- Parts
+  Parts *-- "1" Expr : object
+  Parts *-- "1" Expr : body
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click Expr href "#expr" "A side-effect-free expression of the bounded action language."
@@ -197,6 +204,7 @@ classDiagram
   click Invoke href "#invoke" "#96;the result of fault margin with (the raw)#96;: the value a library"
   click Repeat href "#repeat" "#96;(starting at the n, the x becomes the x minus 7 until the x is less"
   click Accumulate href "#accumulate" "#96;(the sum, for each line of the lines, of the price of the line)#96;: the"
+  click Parts href "#parts" "#96;there is a part of the parts of the e such that …#96;, #96;for each part of"
 ```
 
 ## UnaryOp
@@ -599,4 +607,21 @@ Attributes:
 - **var**: text
 - **list**: reference to Attribute
 - **value**: Expr
+
+## Parts
+
+*Class, a kind of [Expr](#expr).*
+
+`there is a part of the parts of the e such that …`, `for each part of
+the parts of the e, …`: a condition on every object of the same kind
+that an object directly contains, through any of its attributes (step
+35e). An operation that calls itself on such a part ends, as each part
+is smaller than the object.
+
+Attributes:
+
+- **all**: boolean
+- **var**: text
+- **object**: Expr
+- **body**: Expr
 

@@ -191,7 +191,31 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             seq(vec![
                 lit("-"),
                 alt(vec![lit("refuses"), r("value")]),
-                alt(vec![lit("otherwise"), seq(vec![lit("if"), r("condition")])]),
+                alt(vec![
+                    lit("otherwise"),
+                    seq(vec![
+                        lit("if"),
+                        alt(vec![
+                            // `if the e is a Binary [and …]`: the kind of the
+                            // object the operation decreases (step 35e).
+                            seq(vec![
+                                r("kind_test"),
+                                opt(seq(vec![lit("and"), r("condition")])),
+                            ]),
+                            r("condition"),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ),
+        (
+            "kind_test",
+            seq(vec![
+                lit("the"),
+                r("name"),
+                lit("is"),
+                r("small_article"),
+                r("UPPER"),
             ]),
         ),
         (

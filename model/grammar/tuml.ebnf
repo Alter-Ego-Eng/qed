@@ -126,8 +126,12 @@ bridge        = "Operation" name [ "for" article UPPER ]
                 "gives" bridgetype [ "or" "refuses" ]
                 ( "." [ description ]
                 | [ "," "decreasing" "the" name ] ":" [ description ] case { case } ) ;
-case          = "-" ( "refuses" | value ) ( "otherwise" | "if" condition ) ;
+case          = "-" ( "refuses" | value )
+                ( "otherwise" | "if" ( kindtest [ "and" condition ] | condition ) ) ;
                 (* the first case whose condition holds decides; the last is "otherwise" *)
+kindtest      = "the" name "is" ( "a" | "an" ) UPPER ;
+                (* the kind of the object the operation decreases; in the case,
+                   its attributes are read ("the lhs of the e"), step 35e *)
 bridgeparam   = name "(" bridgetype ")" ;
 bridgetype    = [ "list" "of" "at" "most" NUMBER ] typename [ range ] ;
 

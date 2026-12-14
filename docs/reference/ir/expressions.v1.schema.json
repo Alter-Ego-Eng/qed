@@ -761,6 +761,40 @@
             "Accumulate"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`there is a part of the parts of the e such that …`, `for each part of\nthe parts of the e, …`: a condition on every object of the same kind\nthat an object directly contains, through any of its attributes (step\n35e). An operation that calls itself on such a part ends, as each part\nis smaller than the object.",
+          "properties": {
+            "Parts": {
+              "additionalProperties": false,
+              "properties": {
+                "all": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "all",
+                "var",
+                "object",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Parts"
+          ],
+          "type": "object"
         }
       ]
     },

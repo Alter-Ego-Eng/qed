@@ -206,6 +206,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "ParamRef": {
               "name": "n"
@@ -214,6 +215,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "Invoke": {
               "args": [
@@ -269,6 +271,7 @@
       "cases": [
         {
           "condition": null,
+          "kind": null,
           "result": {
             "Binary": {
               "lhs": {

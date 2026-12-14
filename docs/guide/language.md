@@ -1239,6 +1239,58 @@ Rule "a week has seven days" for a Calendar:
 
 Services make it a method of the class (`self.weeks(n - 1)`).
 
+### Operations that walk objects
+
+An operation may also decrease an object: a tree of objects whose kinds hold
+one another, as the expressions of a model do. A case tests the kind of the
+object (`if the n is a Leaf`) and then reads that kind's attributes; `the
+parts of the n` are the objects of the same class it holds directly, single
+or in lists:
+
+```tuml
+Model Walk, version 1.
+
+A Node is abstract.
+> A part of a tree.
+
+A Leaf is a kind of Node and has:
+  - value: integer from 0 to 100
+
+A Pair is a kind of Node and has:
+  - left: Node
+  - right: Node
+
+A Group is a kind of Node and has:
+  - items: list of Node
+
+Operation holds with n (Node) and v (integer from 0 to 100) gives boolean, decreasing the n:
+> Whether the value v is in the tree.
+  - true if the n is a Leaf and the value of the n is equal to the v
+  - true if there is a part of the parts of the n such that the result of holds with (the part, the v) is equal to true
+  - false otherwise
+
+Operation leftmost with n (Node) and v (integer from 0 to 100) gives boolean, decreasing the n:
+> Whether the leftmost leaf of the tree holds the value v.
+  - true if the n is a Leaf and the value of the n is equal to the v
+  - false if the n is a Leaf
+  - the result of leftmost with (the left of the n, the v) if the n is a Pair
+  - false otherwise
+```
+
+The gate checks that each case tests a kind of the object's class (`L.Body`)
+and that every call the operation makes of itself passes one of the object's
+parts: an attribute of the kind the case tests (`the left of the n`), or an
+element of `the parts of the n` (`L.Measure`). An object holds finitely many
+parts, so the calls end. A kind test is never the last case: the last is
+`otherwise`.
+
+This is how qed's own walks are written: `uses` in
+`model/self/expressions.tuml` says whether an expression reads a parameter,
+and the self cartridge generates it as a Rust function and as a Lean function
+that Lean's kernel accepts as structural recursion (see [Self-hosting](self-hosting.md)).
+Generators of services and of fixed-size targets refuse operations over
+objects: their parameters are values.
+
 ### Values computed in rounds
 
 A value can be computed in rounds, with a stated maximum number of rounds:

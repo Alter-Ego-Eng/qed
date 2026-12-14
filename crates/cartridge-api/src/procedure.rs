@@ -144,6 +144,9 @@ pub fn lower(e: &Expr) -> Value {
         Expr::ElementsOf { list, .. } => {
             unreachable!("the list {list} of another object is refused before lowering")
         }
+        // Only operations over objects read the parts of one; generators
+        // refuse such operations (their parameters are objects).
+        Expr::Parts { .. } => unreachable!("the parts of an object are refused before lowering"),
         // Pairs are over lists of objects, which these targets refuse.
         Expr::Distinct { list, .. } => {
             unreachable!("the pairs of the list {list} are refused before lowering")
@@ -419,6 +422,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
                     Expr::Member { .. }
                         | Expr::Presence { .. }
                         | Expr::ElementsOf { .. }
+                        | Expr::Parts { .. }
                         | Expr::Reachable { .. }
                         | Expr::TextTest { .. }
                         | Expr::Distinct { .. }

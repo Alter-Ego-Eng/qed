@@ -1,0 +1,390 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": true,
+      "attrs": [],
+      "derived": [],
+      "description": "A part of a tree.",
+      "id": "Node",
+      "invariants": [],
+      "name": "Node",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Leaf.value",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "value",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Leaf",
+      "invariants": [],
+      "name": "Leaf",
+      "statemachine": null,
+      "superclass": "Node"
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Pair.left",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "left",
+          "range": null,
+          "type": {
+            "ClassTypeRef": {
+              "target": "Node"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Pair.right",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "right",
+          "range": null,
+          "type": {
+            "ClassTypeRef": {
+              "target": "Node"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Pair",
+      "invariants": [],
+      "name": "Pair",
+      "statemachine": null,
+      "superclass": "Node"
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Group.items",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "items",
+          "range": null,
+          "type": {
+            "ClassTypeRef": {
+              "target": "Node"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Group",
+      "invariants": [],
+      "name": "Group",
+      "statemachine": null,
+      "superclass": "Node"
+    }
+  ],
+  "declared": [],
+  "description": "Operations that walk a tree of objects (step 35e): a case tests the kind\nof the object, and the operation calls itself on its parts, so that it\nends.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Walk",
+  "operations": [
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "Member": {
+                  "attr": "Leaf.value",
+                  "object": {
+                    "ParamRef": {
+                      "name": "n"
+                    }
+                  }
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "ParamRef": {
+                  "name": "v"
+                }
+              }
+            }
+          },
+          "kind": "Leaf",
+          "result": {
+            "BoolLit": {
+              "value": true
+            }
+          }
+        },
+        {
+          "condition": {
+            "Parts": {
+              "all": false,
+              "body": {
+                "Binary": {
+                  "lhs": {
+                    "Invoke": {
+                      "args": [
+                        {
+                          "ParamRef": {
+                            "name": "part"
+                          }
+                        },
+                        {
+                          "ParamRef": {
+                            "name": "v"
+                          }
+                        }
+                      ],
+                      "operation": "holds"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "BoolLit": {
+                      "value": true
+                    }
+                  }
+                }
+              },
+              "object": {
+                "ParamRef": {
+                  "name": "n"
+                }
+              },
+              "var": "part"
+            }
+          },
+          "kind": null,
+          "result": {
+            "BoolLit": {
+              "value": true
+            }
+          }
+        },
+        {
+          "condition": null,
+          "kind": null,
+          "result": {
+            "BoolLit": {
+              "value": false
+            }
+          }
+        }
+      ],
+      "context": null,
+      "description": "Whether the value v is in the tree.",
+      "id": "holds",
+      "measure": "n",
+      "name": "holds",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "n",
+          "range": null,
+          "type": {
+            "ClassTypeRef": {
+              "target": "Node"
+            }
+          }
+        },
+        {
+          "capacity": null,
+          "length": null,
+          "name": "v",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": null,
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Bool"
+          }
+        }
+      }
+    },
+    {
+      "cases": [
+        {
+          "condition": {
+            "Binary": {
+              "lhs": {
+                "Member": {
+                  "attr": "Leaf.value",
+                  "object": {
+                    "ParamRef": {
+                      "name": "n"
+                    }
+                  }
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "ParamRef": {
+                  "name": "v"
+                }
+              }
+            }
+          },
+          "kind": "Leaf",
+          "result": {
+            "BoolLit": {
+              "value": true
+            }
+          }
+        },
+        {
+          "condition": null,
+          "kind": "Leaf",
+          "result": {
+            "BoolLit": {
+              "value": false
+            }
+          }
+        },
+        {
+          "condition": null,
+          "kind": "Pair",
+          "result": {
+            "Invoke": {
+              "args": [
+                {
+                  "Member": {
+                    "attr": "Pair.left",
+                    "object": {
+                      "ParamRef": {
+                        "name": "n"
+                      }
+                    }
+                  }
+                },
+                {
+                  "ParamRef": {
+                    "name": "v"
+                  }
+                }
+              ],
+              "operation": "leftmost"
+            }
+          }
+        },
+        {
+          "condition": null,
+          "kind": null,
+          "result": {
+            "BoolLit": {
+              "value": false
+            }
+          }
+        }
+      ],
+      "context": null,
+      "description": "Whether the leftmost leaf of the tree holds the value v.",
+      "id": "leftmost",
+      "measure": "n",
+      "name": "leftmost",
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "n",
+          "range": null,
+          "type": {
+            "ClassTypeRef": {
+              "target": "Node"
+            }
+          }
+        },
+        {
+          "capacity": null,
+          "length": null,
+          "name": "v",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "refuses": false,
+      "result": {
+        "capacity": null,
+        "length": null,
+        "name": "result",
+        "range": null,
+        "type": {
+          "PrimTypeRef": {
+            "prim": "Bool"
+          }
+        }
+      }
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

@@ -86,7 +86,12 @@ impl<'m> Meta<'m> {
 
     /// A condition or value as a Rust expression over `self`; every compound
     /// term is in parentheses. Elements of lists are references.
-    fn rust_term(&self, c: &'m Class, e: &Expr, rule: &str) -> Result<String, CartridgeError> {
+    pub(super) fn rust_term(
+        &self,
+        c: &'m Class,
+        e: &Expr,
+        rule: &str,
+    ) -> Result<String, CartridgeError> {
         use qed_model::ir::{BinaryOp as B, UnaryOp as U};
         let go = |e: &Expr| self.rust_plain(c, e, rule);
         // An object whose field is read: an element is a reference already.
@@ -279,6 +284,20 @@ impl<'m> Meta<'m> {
                     rust_ident(&snake(other))
                 )
             }
+            Expr::Invoke { operation, args } => self.rust_call(c, operation, args, rule)?,
+            // The parts of an object: what the generated walk gives.
+            Expr::Parts {
+                all,
+                var,
+                object: o,
+                body,
+            } => format!(
+                "{}.children().into_iter().{}(|{}| {})",
+                object(o)?,
+                if *all { "all" } else { "any" },
+                rust_ident(&snake(var)),
+                bare(go(body)?)
+            ),
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 format!(
@@ -304,7 +323,7 @@ impl<'m> Meta<'m> {
 }
 
 /// A term without its outer parentheses, when they enclose all of it.
-fn bare(t: String) -> String {
+pub(super) fn bare(t: String) -> String {
     if !(t.starts_with('(') && t.ends_with(')')) {
         return t;
     }

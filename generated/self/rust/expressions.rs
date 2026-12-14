@@ -355,6 +355,17 @@ pub enum Expr {
         list: Id,
         value: Box<Expr>,
     },
+    /// `there is a part of the parts of the e such that …`, `for each part of
+    /// the parts of the e, …`: a condition on every object of the same kind
+    /// that an object directly contains, through any of its attributes (step
+    /// 35e). An operation that calls itself on such a part ends, as each part
+    /// is smaller than the object.
+    Parts {
+        all: bool,
+        var: String,
+        object: Box<Expr>,
+        body: Box<Expr>,
+    },
 }
 
 impl Expr {
@@ -378,6 +389,7 @@ impl Expr {
             Expr::Invoke { args, .. } => args.iter().collect(),
             Expr::Repeat { start, step, stop, .. } => vec![&**start, &**step, &**stop],
             Expr::Accumulate { value, .. } => vec![&**value],
+            Expr::Parts { object, body, .. } => vec![&**object, &**body],
             _ => Vec::new(),
         }
     }
@@ -402,7 +414,17 @@ impl Expr {
             Expr::Invoke { args, .. } => args.iter_mut().collect(),
             Expr::Repeat { start, step, stop, .. } => vec![&mut **start, &mut **step, &mut **stop],
             Expr::Accumulate { value, .. } => vec![&mut **value],
+            Expr::Parts { object, body, .. } => vec![&mut **object, &mut **body],
             _ => Vec::new(),
         }
     }
+}
+
+/// Operation "uses".
+///
+/// Whether the expression reads the parameter named so, in itself or in
+/// any of its parts (`qed_model::expr::uses_param`).
+#[rustfmt::skip]
+pub fn uses(e: &Expr, name: &str) -> bool {
+    matches!(e, Expr::ParamRef { name: e_name, .. } if (*e_name) == (*name)) || e.children().into_iter().any(|part| uses(part, name))
 }

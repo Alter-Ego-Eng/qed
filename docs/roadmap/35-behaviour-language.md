@@ -76,3 +76,14 @@ Plan, each part keeping what the gate proves today for bounded models:
   "inheritance has no circles", gave the gate a check it lacked
   (`S.Inheritance`), compared with the parser's check on every fixture.
   Next: the naming conventions, then the walks of `qed_model::expr`.
+- 2026-12-14, second part of 35e: operations over objects. A case tests
+  the kind of the object an operation decreases (`if the e is a ParamRef`)
+  and reads its attributes; `the parts of the e` are the objects of its
+  class it holds. The gate checks the kind (`L.Body`) and that each call is
+  on a part (`L.Measure`). The first walk, `uses` (whether an expression
+  reads a parameter), is written in `model/self/expressions.tuml`; the self
+  cartridge generates it in Rust, which `qed_model::expr::uses_param` now
+  calls, and in Lean, where the kernel checks the structural recursion. The
+  generated function agrees with the hand-written one on every expression
+  of every fixture. Next: the other walks (`lists`, renaming), then the
+  naming conventions (character-level text operations).

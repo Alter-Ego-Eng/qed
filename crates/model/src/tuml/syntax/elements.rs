@@ -359,18 +359,50 @@ impl<'t> Parser<'t> {
         } else {
             Some(self.value()?)
         };
+        let mut kind = None;
         let condition = if self.eat_word("otherwise") {
             None
         } else if self.eat_word("if") {
-            Some(self.condition()?)
+            // `the e is a Binary`: a kind test, seen ahead as `the`, name
+            // words, `is`, an article and a capitalised word.
+            if self.kind_test_ahead() {
+                self.word("the")?;
+                let param = self.name("a parameter name")?;
+                self.word("is")?;
+                self.lower_article()?;
+                kind = Some((param, self.upper("a kind of object")?));
+                if self.eat_word("and") {
+                    Some(self.condition()?)
+                } else {
+                    None
+                }
+            } else {
+                Some(self.condition()?)
+            }
         } else {
             return self.error("\"if\" or \"otherwise\"");
         };
         Ok(CaseDecl {
+            kind,
             condition,
             result,
             pos,
         })
+    }
+
+    /// Whether `the NAME is a Kind` comes next.
+    fn kind_test_ahead(&self) -> bool {
+        if !self.is_word("the") {
+            return false;
+        }
+        let mut k = 1;
+        while matches!(self.peek_at(k), Tok::Word(w) if is_name_word(w) && w != "is") {
+            k += 1;
+        }
+        k > 1
+            && self.is_word_at(k, "is")
+            && (self.is_word_at(k + 1, "a") || self.is_word_at(k + 1, "an"))
+            && matches!(self.peek_at(k + 2), Tok::Word(w) if is_upper(w))
     }
 
     /// The type of a parameter or result: `[list of at most N] TYPE [of at

@@ -29,6 +29,13 @@ A TextShape is one of:
   - LettersAndDigits
     > `has only letters and digits` (true of an empty text)
 
+Operation uses with e (Expr) and name (text of at most 200 characters) gives boolean, decreasing the e:
+> Whether the expression reads the parameter named so, in itself or in
+> any of its parts (`qed_model::expr::uses_param`).
+  - true if the e is a ParamRef and the name of the e is equal to the name
+  - true if there is a part of the parts of the e such that the result of uses with (the part, the name) is equal to true
+  - false otherwise
+
 An Expr is abstract.
 > A side-effect-free expression of the bounded action language.
 
@@ -205,3 +212,14 @@ An Accumulate is a kind of Expr and has:
   - var: text
   - list: reference to Attribute
   - value: Expr
+
+A Parts is a kind of Expr and has:
+> `there is a part of the parts of the e such that …`, `for each part of
+> the parts of the e, …`: a condition on every object of the same kind
+> that an object directly contains, through any of its attributes (step
+> 35e). An operation that calls itself on such a part ends, as each part
+> is smaller than the object.
+  - all: boolean
+  - var: text
+  - object: Expr
+  - body: Expr

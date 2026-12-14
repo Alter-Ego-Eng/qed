@@ -129,6 +129,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   -- Never reached either: fixed-size targets refuse optional values.
   | .Presence _ _ => some (.bool false)
   | .ElementsOf _ _ _ _ _ => some (.bool false)
+  | .Parts _ _ _ _ => some (.bool false)
   | .Reachable _ _ _ _ _ => some (.bool false)
   | .Distinct _ _ _ _ _ => some (.bool false)
   | .TextTest _ _ => some (.bool false)

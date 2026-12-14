@@ -368,6 +368,13 @@ impl<'m> Meta<'m> {
                     lean_ident(other)
                 )
             }
+            Expr::Invoke { operation, args } => self.lean_call(c, operation, args, rule)?,
+            Expr::Parts {
+                all,
+                var,
+                object,
+                body,
+            } => self.lean_parts(c, *all, var, object, body, rule)?,
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 let q = if matches!(e, Expr::ForAll { .. }) {

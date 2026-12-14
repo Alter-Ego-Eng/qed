@@ -250,6 +250,7 @@
       "cases": [
         {
           "condition": null,
+          "kind": null,
           "result": {
             "Repeat": {
               "rounds": 100,

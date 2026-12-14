@@ -300,6 +300,15 @@ impl Resolver {
                     part: Box::new(part),
                 }
             }
+            S::ElementsOf(all, var, list, object, body) if self.parts_of(scope, list, object) => {
+                let (var, object, body) = self.parts(scope, var, object, body)?;
+                Expr::Parts {
+                    all: *all,
+                    var,
+                    object: Box::new(object),
+                    body: Box::new(body),
+                }
+            }
             S::ElementsOf(all, var, list, object, body) => {
                 let (var, list, object, body) =
                     self.quantified_of(scope, var, list, object, body)?;

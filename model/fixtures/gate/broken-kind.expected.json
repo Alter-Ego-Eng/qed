@@ -1,0 +1,9 @@
+[
+  {
+    "element": "leftmost",
+    "hint": "test the kind of the parameter named after \"decreasing the\", with one of the kinds of its class",
+    "message": "a case of leftmost tests whether an object is an Other, which is not a kind of the object it decreases",
+    "rule": "L.Body",
+    "severity": "Error"
+  }
+]

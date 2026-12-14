@@ -588,6 +588,7 @@ impl<'a> Sim<'a> {
             | Expr::Member { .. }
             | Expr::Presence { .. }
             | Expr::ElementsOf { .. }
+            | Expr::Parts { .. }
             | Expr::Reachable { .. }
             | Expr::TextTest { .. }
             | Expr::Distinct { .. }

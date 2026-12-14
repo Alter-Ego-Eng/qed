@@ -606,6 +606,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | Member _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
+  | Parts _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Reachable _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Distinct _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | TextTest t sh _ =>
@@ -663,7 +664,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         exact ⟨Int.le_refl _, Int.le_refl _⟩
       | BoolLit _ | IntLit _ | DecimalLit _ | EnumLit _ | DerivedRef _ | Unary _ _ | Binary _ _ _ | Count _
       | Sum _ | Extreme _ _ _ | Length _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Before _
-      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Reachable _ _ _ _ _
+      | Choice _ _ _ | Member _ _ | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _
       | TextTest _ _ | Distinct _ _ _ _ _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ =>
         simp [lengthBound] at hb
     next => cases he

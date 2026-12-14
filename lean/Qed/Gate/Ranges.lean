@@ -76,16 +76,29 @@ def opCtx (m : Model) (o : Operation) : Ctx :=
   -- An operation of a class (step 35d) reads the attributes of its objects.
   match o.context.bind fun c => m.classes.toList.find? (·.id == c) with
   | some k => classCtx m k o.params.toList
-  | none => { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList }
+  | none => { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList,
+              members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
+              supers := supers m }
+
+/-- What a case sees: the operation's context, with the decreasing parameter
+read as the kind the case tests (`if the e is a Binary`, step 35e). -/
+def caseCtx (m : Model) (o : Operation) (c : Case) : Ctx :=
+  let Γ := opCtx m o
+  match c.kind, o.measure with
+  | some k, some n =>
+    { Γ with params := Γ.params.map fun p =>
+        if p.name == n then { p with type := .ClassTypeRef k } else p }
+  | _, _ => Γ
 
 /-- Each case of a body, with the bounds before its own condition: the
-conditions of the cases before it were false. -/
+conditions of the cases before it were false. A case that tests a kind may
+fail by its kind alone: the cases after it learn nothing. -/
 def caseBounds (B : Bounds) : List Case → List (Bounds × Case)
   | [] => []
   | c :: cs =>
-    (B, c) :: caseBounds (match c.condition with
-      | some g => refineFalse B g
-      | none => B) cs
+    (B, c) :: caseBounds (match c.kind, c.condition with
+      | none, some g => refineFalse B g
+      | _, _ => B) cs
 
 /-- The cases of the bodies of the model's operations, with their bounds. -/
 def opCases (m : Model) : List (Operation × Bounds × Case) :=
@@ -146,6 +159,8 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Exists v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .ForAll v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .Accumulate v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
+  -- A part is an object: it has no interval.
+  | .Parts _ _ _ b => (B, b) :: bodies B b
   | .Unary _ e => bodies B e
   | .Length e => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r

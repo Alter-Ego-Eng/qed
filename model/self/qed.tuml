@@ -195,6 +195,10 @@ A Case has:
     > When the case applies; none for the last case, `otherwise`.
   - result: optional Expr
     > The value the operation gives; none when it refuses.
+  - kind: optional reference to Class
+    > The kind of object the operation's decreasing parameter must be for
+    > the case to apply (`- … if the e is a ParamRef and …`); in the case,
+    > the parameter is read as that kind. None for other cases.
 
 A CodeElement has:
 > An element known only at the structure level: it exists in code, by

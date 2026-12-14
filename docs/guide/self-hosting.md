@@ -149,6 +149,43 @@ compares the method with the parser's check
 is on a circle without being on it is not reported. Reachability follows an
 optional target (`the superclass`): an element without one is no edge.
 
+### Walks of the IR, written in the model
+
+The passes of qed's Rust code walk expressions: whether an expression reads a
+parameter, which lists it reads. Such a walk is an operation of the
+metamodel that decreases an expression ([Operations that walk
+objects](language.md#operations-that-walk-objects)):
+
+```tuml
+Model Expressions, version 1.
+
+An Expr is abstract.
+
+A ParamRef is a kind of Expr and has:
+  - name: text
+
+A Binary is a kind of Expr and has:
+  - lhs: Expr
+  - rhs: Expr
+
+Operation uses with e (Expr) and name (text of at most 200 characters) gives boolean, decreasing the e:
+> Whether the expression reads the parameter named so, in itself or in
+> any of its parts.
+  - true if the e is a ParamRef and the name of the e is equal to the name
+  - true if there is a part of the parts of the e such that the result of uses with (the part, the name) is equal to true
+  - false otherwise
+```
+
+The self cartridge generates it twice. In Rust it is one condition,
+`matches!(e, Expr::ParamRef { name: e_name, .. } if …) || e.children()…`,
+which `qed_model::expr::uses_param` now calls. In Lean it is a `def` in a
+`mutual` block: `the parts of the e` becomes a match on the kinds of `Expr`,
+each part read in place, with a helper over `ExprList`; `termination_by
+structural e` makes Lean's kernel check that the walk ends. A test compares
+the generated Rust function with the hand-written walk it replaced on every
+expression of every IR fixture, for every name the expression reads and one
+it does not (`crates/model/tests/self_rules.rs`).
+
 ## Transformations written in qed
 
 Model transformations are written in qed's own language

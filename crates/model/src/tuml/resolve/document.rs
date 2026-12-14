@@ -285,10 +285,37 @@ impl Resolver {
                 };
                 let mut body = Vec::new();
                 for c in cases {
+                    // `if the e is a Binary`: in the case, the decreasing
+                    // parameter is read as that kind (step 35e).
+                    let mut narrowed = None;
+                    let mut kind = None;
+                    if let Some((param, k)) = &c.kind {
+                        match r.case_kind(&model, &ps, measure.as_deref(), param, k) {
+                            Ok(p) => {
+                                kind = Some(k.text.clone());
+                                narrowed = Some(p);
+                            }
+                            Err(e) => {
+                                r.note(e);
+                                continue;
+                            }
+                        }
+                    }
+                    let scope = match &narrowed {
+                        Some(p) => Scope {
+                            params: p,
+                            ..scope.clone()
+                        },
+                        None => scope.clone(),
+                    };
                     let condition = c.condition.as_ref().map(|g| r.expr(&scope, g)).transpose();
                     let value = c.result.as_ref().map(|v| r.expr(&scope, v)).transpose();
                     if let (Some(condition), Some(result)) = (r.ok(condition), r.ok(value)) {
-                        body.push(Case { condition, result });
+                        body.push(Case {
+                            kind,
+                            condition,
+                            result,
+                        });
                     }
                 }
                 *r.recursive.borrow_mut() = None;

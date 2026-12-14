@@ -308,6 +308,69 @@ impl Resolver {
         Ok((v, attr.id.clone(), object, self.expr(&inner, body)?))
     }
 
+    /// Whether `the parts of the e` reads the parts of an object (step 35e):
+    /// its class has no attribute named `parts`.
+    pub(super) fn parts_of(&self, scope: &Scope<'_>, list: &Name, object: &syntax::Expr) -> bool {
+        if list.words != ["parts"] {
+            return false;
+        }
+        let Ok(object) = self.expr(scope, object) else {
+            return false;
+        };
+        let Ok(target) = self.object_class(scope, list, &object) else {
+            return false;
+        };
+        let class = self.classes.get(&target).copied();
+        self.find_attr(scope.model, class, "parts").is_none()
+    }
+
+    /// `there is a part of the parts of the e such that …`: the element is
+    /// an object of the class whose kinds contain one another (the
+    /// superclass of the object's class, or that class).
+    pub(super) fn parts(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        object: &syntax::Expr,
+        body: &syntax::Expr,
+    ) -> Result<(String, Expr, Expr), Error> {
+        let object = self.expr(scope, object)?;
+        let target = self.object_class(scope, var, &object)?;
+        let root = scope
+            .model
+            .classes
+            .iter()
+            .find(|c| c.id == target)
+            .and_then(|c| c.superclass.clone())
+            .unwrap_or(target);
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the element another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: TypeRef::ClassTypeRef { target: root },
+            range: None,
+            length: None,
+            capacity: None,
+        });
+        let inner = Scope {
+            params: &params,
+            bound: Some(var.clone()),
+            ..scope.clone()
+        };
+        Ok((v, object, self.expr(&inner, body)?))
+    }
+
     /// The one list of the object whose elements are of the class a
     /// singular names (`every state …`: the list of State, step 29e).
     pub(super) fn list_of<'m>(

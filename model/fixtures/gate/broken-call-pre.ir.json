@@ -143,6 +143,7 @@
               }
             }
           },
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 0
@@ -151,6 +152,7 @@
         },
         {
           "condition": null,
+          "kind": null,
           "result": {
             "IntLit": {
               "value": 1

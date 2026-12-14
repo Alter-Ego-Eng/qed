@@ -145,6 +145,13 @@
           ],
           "description": "When the case applies; none for the last case, `otherwise`."
         },
+        "kind": {
+          "description": "The kind of object the operation's decreasing parameter must be for\nthe case to apply (`- … if the e is a ParamRef and …`); in the case,\nthe parameter is read as that kind. None for other cases.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "result": {
           "anyOf": [
             {

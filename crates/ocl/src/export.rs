@@ -453,6 +453,12 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                     .to_string(),
             );
         }
+        Expr::Parts { .. } => {
+            return Err(
+                "the parts of an object have no OCL form in qed's subset (OCL has no generic containment walk)"
+                    .to_string(),
+            );
+        }
         Expr::Repeat { .. } => {
             return Err(
                 "a value computed in rounds has no OCL form in qed's subset yet (OCL writes it with ->iterate)"
