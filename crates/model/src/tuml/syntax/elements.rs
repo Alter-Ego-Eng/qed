@@ -168,7 +168,8 @@ impl<'t> Parser<'t> {
     }
 
     /// `Query NAME [for a CLASS] [with P (T) and …]:` then `[the [distinct]
-    /// NAME of] each (CLASS | NAME of the NAME) [such that CONDITION].`
+    /// NAME of] each (CLASS | NAME of the NAME) [such that CONDITION]
+    /// [, ordered by the KEY [, highest first]].`
     pub(super) fn query(&mut self) -> Result<Decl, Error> {
         self.word("Query")?;
         let mut name = self.name("a query name")?;
@@ -239,6 +240,23 @@ impl<'t> Parser<'t> {
         } else {
             None
         };
+        // `, ordered by the total[, highest first]` (step 27).
+        let mut ordering = None;
+        if self.at(&Tok::Comma) {
+            self.punct(Tok::Comma)?;
+            self.word("ordered")?;
+            self.word("by")?;
+            self.word("the")?;
+            let key = self.name("an attribute name")?;
+            let mut descending = false;
+            if self.at(&Tok::Comma) {
+                self.punct(Tok::Comma)?;
+                self.word("highest")?;
+                self.word("first")?;
+                descending = true;
+            }
+            ordering = Some((key, descending));
+        }
         self.punct(Tok::Period)?;
         let description = self.description();
         Ok(Decl::Query(Box::new(QueryDecl {
@@ -252,6 +270,7 @@ impl<'t> Parser<'t> {
             element,
             list,
             condition,
+            ordering,
             description,
         })))
     }

@@ -289,12 +289,17 @@ pub enum ModelRule {
     /// is read only where a condition shows the list is not empty, such as
     /// `if the number of the readings is greater than 0`
     RListEnd,
+    /// Element: query.
+    /// `ordered by the K` names a single integer, decimal or text attribute
+    /// of the objects a finder selects (the attribute given, with
+    /// `distinct`), or the element of a list a query reads
+    QOrder,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 64] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -358,6 +363,7 @@ impl ModelRule {
         Self::EDerivedType,
         Self::SMTimed,
         Self::RListEnd,
+        Self::QOrder,
     ];
 
     /// The value's name in the model.
@@ -426,6 +432,7 @@ impl ModelRule {
             Self::EDerivedType => "EDerivedType",
             Self::SMTimed => "SMTimed",
             Self::RListEnd => "RListEnd",
+            Self::QOrder => "QOrder",
         }
     }
 
@@ -606,6 +613,9 @@ impl ModelRule {
             }
             Self::RListEnd => {
                 "Element: rule, transition, operation.\nthe first or last element of a list (`the first of`, `the last of`)\nis read only where a condition shows the list is not empty, such as\n`if the number of the readings is greater than 0`"
+            }
+            Self::QOrder => {
+                "Element: query.\n`ordered by the K` names a single integer, decimal or text attribute\nof the objects a finder selects (the attribute given, with\n`distinct`), or the element of a list a query reads"
             }
         }
     }

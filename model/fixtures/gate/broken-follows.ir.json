@@ -193,6 +193,7 @@
       "id": "query.suppliers",
       "list": null,
       "name": "suppliers",
+      "ordering": null,
       "params": [],
       "projection": null,
       "selects": "Part"

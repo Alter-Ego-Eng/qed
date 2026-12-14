@@ -221,3 +221,24 @@ fn queries_are_operations_with_a_body() {
     let e = qed_ocl::import(&text, &edited).unwrap_err();
     assert!(e.contains("queries are changed in qed"), "{e}");
 }
+
+#[test]
+fn ordered_queries_are_sorted_keeping_equal_keys_in_order() {
+    let text = fs::read_to_string(root().join("model/fixtures/bom.tuml")).unwrap();
+    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    // Highest first negates the key: reversing would turn equal keys round.
+    assert!(
+        ocl.contains("->select(part | part.stock >= minimum)->sortedBy(part | -part.stock)\n"),
+        "{ocl}"
+    );
+    assert!(
+        ocl.contains("->sortedBy(part | part.name)->collect(part | part.name)->asOrderedSet()"),
+        "{ocl}"
+    );
+    let texts = text.replace(
+        "ordered by the name.",
+        "ordered by the name, highest first.",
+    );
+    let e = qed_ocl::export(&tuml::parse(&texts).unwrap()).unwrap_err();
+    assert!(e.contains("no order of texts from the highest"), "{e}");
+}

@@ -58,8 +58,14 @@ pub fn router(app: App) -> Router {
         .route("/api/orders/{id}/pay", post(order_pay))
         .route("/api/orders/{id}/deliver", post(order_deliver))
         .route("/api/orders/{id}/cancel", post(order_cancel))
-        .route("/api/orders/queries/large-orders", get(order_query_large_orders))
-        .route("/api/orders/queries/currencies-in-use", get(order_query_currencies_in_use))
+        .route(
+            "/api/orders/queries/large-orders",
+            get(order_query_large_orders),
+        )
+        .route(
+            "/api/orders/queries/currencies-in-use",
+            get(order_query_currencies_in_use),
+        )
         .route_layer(middleware::from_fn_with_state(
             app.clone(),
             auth::authenticate,

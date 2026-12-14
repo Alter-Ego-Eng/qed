@@ -566,6 +566,12 @@ pub fn queries<'a>(
                     "a finder selects stored objects, which a fixed-size target does not have: query a list of a class instead",
                 ));
             };
+            if q.ordering.is_some() {
+                return Err(unsupported(
+                    &q.id,
+                    "sorting the answers needs storage for them, which a fixed-size target does not give: leave the order of the list",
+                ));
+            }
             if q.projection.is_some() || q.distinct {
                 return Err(unsupported(
                     &q.id,

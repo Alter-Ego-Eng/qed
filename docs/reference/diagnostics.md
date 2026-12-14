@@ -235,6 +235,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `E.DerivedType` | derived value | the value of a derived value is well typed |
 | `SM.Timed` | transition | a timed transition reaches the gate lowered: qed gives its class a `time in state` attribute and a `time passes` event first |
 | `R.ListEnd` | rule, transition, operation | the first or last element of a list (`the first of`, `the last of`) is read only where a condition shows the list is not empty, such as `if the number of the readings is greater than 0` |
+| `Q.Order` | query | `ordered by the K` names a single integer, decimal or text attribute of the objects a finder selects (the attribute given, with `distinct`), or the element of a list a query reads |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

@@ -7,8 +7,10 @@ like a parameter, as a quantifier's condition is.
 
 The gate checks that the source exists, that the condition is a true/false
 condition in that context, that a projection (`the currency of each Order`)
-is a single-valued attribute of the selected class, and that the ranges of
-the parameters are well formed, as an event's are.
+is a single-valued attribute of the selected class, that an ordering
+(`ordered by the total`, step 27) compares integers, decimals or texts
+(`Q.Order`), and that the ranges of the parameters are well formed, as an
+event's are.
 
 A query that follows an association (`each Part reachable through the
 components`, step 35d) starts from an object of its class and reads its
@@ -43,6 +45,23 @@ def projectionOk (Γ : Ctx) (q : Query) : Bool :=
   | none => true
   | some p => q.selects.isSome && (Γ.attrType p).isSome
 
+/-- The types a query can be ordered by: integers, decimals and texts. -/
+def orderedType (t : TypeRef) : Bool :=
+  t == intT || t == .PrimTypeRef .Decimal || t == textT
+
+/-- `ordered by the K` (step 27): a single integer, decimal or text
+attribute of the objects a finder selects (the one given, with
+`distinct`), or the element of a list. -/
+def orderingOk (Γ : Ctx) (q : Query) : Bool :=
+  match q.ordering with
+  | none => true
+  | some o =>
+    match o.key with
+    | none => q.element.isSome
+    | some k =>
+      q.selects.isSome && ((Γ.attrType k).map orderedType).getD false
+        && (!q.distinct || q.projection == some k)
+
 /-- An end followed again and again belongs to an association of the query's
 class with itself, and the query is for that class. -/
 def followsOk (m : Model) (q : Query) : Bool :=
@@ -60,7 +79,7 @@ def queryParams (m : Model) : List (Query × Parameter) :=
 def Spec (m : Model) : Prop :=
   (∀ q ∈ m.queries.toList, ∃ Γ, ctx m q = some Γ
     ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true
-    ∧ followsOk m q = true)
+    ∧ followsOk m q = true ∧ orderingOk Γ q = true)
   ∧ (∀ q ∈ queryParams m, ∀ r, q.2.range = some r → Ranges.WellFormed q.2.type r)
 
 /-- A parameter's range is well formed (`R.RangeEmpty`, `R.RangeType`). -/
@@ -79,6 +98,10 @@ def queryOk (m : Model) (q : Query) : Option Diagnostic :=
       s!"query \"{words q.name}\" selects nothing that exists: a finder names a class, a query for a class one of its lists"
       "write \"each Order\" for the stored objects of a class, or \"each reading of the readings\" for a list of the class the query is for")
   | some Γ =>
+    if !orderingOk Γ q then some (err q.id ModelRule.QOrder
+      s!"query \"{words q.name}\" is ordered by something its answers cannot be compared by"
+      "order the objects of a finder by one of their integer, decimal or text attributes (with `distinct`, the attribute given), and the elements of a list by themselves")
+    else
     if projectionOk Γ q then
       match q.condition with
       | none => none
@@ -94,7 +117,7 @@ def queryOk (m : Model) (q : Query) : Option Diagnostic :=
 theorem queryOk_sound {m : Model} {q : Query} (h : queryOk m q = none) :
     ∃ Γ, ctx m q = some Γ
       ∧ (∀ g, q.condition = some g → HasType Γ g boolT) ∧ projectionOk Γ q = true
-      ∧ followsOk m q = true := by
+      ∧ followsOk m q = true ∧ orderingOk Γ q = true := by
   unfold queryOk at h
   split at h
   next => cases h
@@ -105,8 +128,12 @@ theorem queryOk_sound {m : Model} {q : Query} (h : queryOk m q = none) :
   next Γ hΓ =>
     refine ⟨Γ, hΓ, ?_⟩
     split at h
+    next => cases h
+    next ho =>
+    have ho : orderingOk Γ q = true := by simpa using ho
+    split at h
     next hp =>
-      refine ⟨?_, hp, hf⟩
+      refine ⟨?_, hp, hf, ho⟩
       intro g hg
       rw [hg] at h
       simp only at h

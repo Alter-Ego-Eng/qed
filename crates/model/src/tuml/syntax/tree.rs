@@ -184,6 +184,9 @@ pub struct QueryDecl {
     pub element: Option<Name>,
     pub list: Option<Name>,
     pub condition: Option<Expr>,
+    /// `, ordered by the KEY[, highest first]` (step 27): the key, and
+    /// whether the highest come first.
+    pub ordering: Option<(Name, bool)>,
     pub description: Option<String>,
 }
 

@@ -35,6 +35,7 @@ impl Resolver {
             condition: None,
             projection: None,
             distinct: q.distinct,
+            ordering: None,
             description: q.description.clone(),
         };
         let class;
@@ -167,7 +168,66 @@ impl Resolver {
             };
             query.condition = Some(self.ok(self.expr(&scope, c))?);
         }
+        if let Some((key, descending)) = &q.ordering {
+            query.ordering = Some(crate::ir::Ordering {
+                key: self.ok(self.ordering_key(model, class, &query, key))?,
+                descending: *descending,
+            });
+        }
         Some(query)
+    }
+
+    /// The key of `ordered by the KEY` (step 27): for stored objects, a
+    /// single-valued integer, decimal or text attribute of their class (the
+    /// projection itself with `distinct`); for a list, its element.
+    fn ordering_key(
+        &self,
+        model: &Model,
+        class: usize,
+        query: &Query,
+        key: &Name,
+    ) -> Result<Option<String>, Error> {
+        let n = self.name(key)?;
+        if let Some(e) = &query.element {
+            if *e == n {
+                return Ok(None);
+            }
+            return Err(Error::at(
+                key.pos,
+                format!(
+                    "the elements of a list are ordered by themselves: write \"ordered by the {}\"",
+                    crate::tuml::names::words(e)
+                ),
+            ));
+        }
+        let ordered = |t: &TypeRef| {
+            matches!(
+                t,
+                TypeRef::PrimTypeRef {
+                    prim: PrimType::Int | PrimType::Decimal | PrimType::String
+                }
+            )
+        };
+        let Some(a) = self
+            .find_attr(model, Some(class), &n)
+            .filter(|a| a.multiplicity.upper == Some(1) && ordered(&a.r#type))
+        else {
+            return Err(Error::at(
+                key.pos,
+                format!(
+                    "{} has no single integer, decimal or text attribute \"{}\" to order by",
+                    model.classes[class].name,
+                    key.words.join(" ")
+                ),
+            ));
+        };
+        if query.distinct && query.projection.as_ref() != Some(&a.id) {
+            return Err(Error::at(
+                key.pos,
+                "distinct values are ordered by themselves: order by the attribute they are made of",
+            ));
+        }
+        Ok(Some(a.id.clone()))
     }
 
     /// The end followed by `each Part reachable through the components`: an

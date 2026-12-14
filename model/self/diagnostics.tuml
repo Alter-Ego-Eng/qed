@@ -272,6 +272,11 @@ A ModelRule is one of:
     > the first or last element of a list (`the first of`, `the last of`)
     > is read only where a condition shows the list is not empty, such as
     > `if the number of the readings is greater than 0`
+  - QOrder
+    > Element: query.
+    > `ordered by the K` names a single integer, decimal or text attribute
+    > of the objects a finder selects (the attribute given, with
+    > `distinct`), or the element of a list a query reads
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

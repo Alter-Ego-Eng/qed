@@ -866,6 +866,46 @@ quantifiers in it are refused for SQL, with the reason. Patches add and
 replace queries like other declarations, and remove them with
 `Remove query large orders.`; removing a class removes its queries.
 
+### Ordered answers
+
+`ordered by the KEY` after a query gives its answers in the order of an
+integer, decimal or text attribute, the lowest first, or the highest first
+with `highest first`. A query of a list orders its elements by themselves,
+and `distinct` values are ordered by the attribute they are made of:
+
+```tuml
+Model Shop, version 1.
+
+An Order has:
+  - reference: text of at most 20 characters
+  - total: decimal
+
+A Sampler has:
+  - readings: list of at most 8 integer from 0 to 1000
+
+Query large orders with minimum (decimal):
+  each Order such that the total is at least the minimum, ordered by the total, highest first.
+> The orders worth at least the minimum, the largest first.
+
+Query references:
+  the distinct reference of each Order, ordered by the reference.
+> Every reference once, in the order of its characters.
+
+Query sorted readings for a Sampler:
+  each reading of the readings, ordered by the reading.
+> The readings of the window, the lowest first.
+```
+
+Equal keys keep the order the query has without an ordering (stored
+objects by id), and texts are compared by their bytes (`Zeta` before
+`apple`) on every target, so the answer does not depend on a database's
+language settings. The gate checks that the key can be compared and that
+`distinct` values are ordered by themselves (`Q.Order`). Services order in
+SQL (`ORDER BY "total" DESC, "id"`, texts `COLLATE "C"`) and sort the
+elements of a list; its meaning is OCL's `sortedBy`. Fixed-size targets
+refuse an ordering: sorting needs room for the answers, which they do not
+give.
+
 ### Queries that follow an association
 
 A query for a class can follow an association of the class with itself

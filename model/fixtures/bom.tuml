@@ -33,3 +33,15 @@ Query successors for a Part:
   each Part reachable through the replacements such that the stock is greater than 0.
 > The parts in stock that replace the part, directly or through other
 > replacements.
+
+Query stocked parts with minimum (integer from 0 to 10000):
+  each Part such that the stock is at least the minimum, ordered by the stock, highest first.
+> The parts with at least the minimum in stock, the best stocked first.
+
+Query part names:
+  the distinct name of each Part, ordered by the name.
+> The names of the parts, each once, in the order of their characters.
+
+Query parts below by stock for a Part:
+  each Part reachable through the components, ordered by the stock.
+> Every part the part is made of, at any depth, the least stocked first.

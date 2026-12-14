@@ -433,6 +433,29 @@ instance : FromJson CodeElement where
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       model := (← j.getWith (Json.toOption fromJson?) "model") }
 
+/-- The order a query gives its answers in (step 27): `ordered by the
+  total`, `ordered by the total, highest first`. Equal keys keep the
+  order of the source (stored objects by id, a list as it is); texts are
+  ordered by their bytes, on every target. -/
+structure Ordering where
+  /-- The attribute of each answer compared; none compares the answers
+    themselves (the elements of a list of values). -/
+  key : Option Id
+  /-- `highest first`; otherwise the lowest first. -/
+  descending : Bool
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Ordering where
+  toJson x := .obj #[
+    ("key", (Json.ofOption toJson) x.key),
+    ("descending", toJson x.descending)]
+
+instance : FromJson Ordering where
+  fromJson? j := do
+    return {
+      key := (← j.getWith (Json.toOption fromJson?) "key"),
+      descending := (← j.getWith fromJson? "descending") }
+
 /-- A question about the objects of the model, answered without changing
   them (AndroMDA's finders, OCL's `select` and `collect`): the elements of
   a source that meet a condition, or one attribute of each. A finder
@@ -467,6 +490,8 @@ structure Query where
     every object reached in one or more steps, each once, even when the
     links go round in a circle. None for other queries. -/
   follows : Option Id
+  /-- The order of the answers; none keeps the source's order. -/
+  ordering : Option Ordering
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Query where
@@ -482,7 +507,8 @@ instance : ToJson Query where
     ("projection", (Json.ofOption toJson) x.projection),
     ("distinct", toJson x.distinct),
     ("description", (Json.ofOption toJson) x.description),
-    ("follows", (Json.ofOption toJson) x.follows)]
+    ("follows", (Json.ofOption toJson) x.follows),
+    ("ordering", (Json.ofOption toJson) x.ordering)]
 
 instance : FromJson Query where
   fromJson? j := do
@@ -498,7 +524,8 @@ instance : FromJson Query where
       projection := (← j.getWith (Json.toOption fromJson?) "projection"),
       distinct := (← j.getWith fromJson? "distinct"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      follows := (← j.getWith (Json.toOption fromJson?) "follows") }
+      follows := (← j.getWith (Json.toOption fromJson?) "follows"),
+      ordering := (← j.getWith (Json.toOption fromJson?) "ordering") }
 
 /-- A requirement in words (its description), traced to the model elements
   that satisfy it and to the requirements it refines (as a software

@@ -316,7 +316,14 @@ fn ensure(violations: Vec<Violation>) -> Result<(), ApiError> {
             handler_name(view, op)?
         );
         if op.authenticated {
-            if line.len() > WIDTH + 1 {
+            // rustfmt breaks a call whose arguments pass 60 characters.
+            let args = format!(
+                "{}, {}({})",
+                rust::string(&op.path),
+                method(&op.method),
+                handler_name(view, op)?
+            );
+            if line.len() > WIDTH + 1 || args.len() > layout::CALL {
                 s.push_str(&format!(
                     "        .route(\n            {},\n            {}({}),\n        )\n",
                     rust::string(&op.path),

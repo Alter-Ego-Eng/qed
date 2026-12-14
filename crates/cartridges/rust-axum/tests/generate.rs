@@ -16,6 +16,7 @@ const MODELS: &[&str] = &[
     "model/fixtures/shop-refunds.tuml",
     "model/fixtures/parts.tuml",
     "model/domain/pump.tuml",
+    "model/fixtures/bom.tuml",
 ];
 
 fn generate(model_path: &str, profile: &str) -> Emitter {
@@ -114,5 +115,23 @@ fn the_domain_module_follows_the_model() {
     assert!(
         open.trim_end()
             .ends_with(".route(\"/health\", get(health))")
+    );
+}
+
+#[test]
+fn ordered_queries_sort_in_sql_and_texts_by_their_bytes() {
+    let out = generate("model/fixtures/bom.tuml", "local");
+    let store = &out.files()["src/store.rs"];
+    assert!(
+        store.contains(r#"WHERE ("stock" >= $1) ORDER BY "stock" DESC, "id""#),
+        "{store}"
+    );
+    assert!(
+        store.contains(r#"SELECT DISTINCT "name" COLLATE "C" FROM "part" ORDER BY 1"#),
+        "{store}"
+    );
+    assert!(
+        store.contains(r#"IN (SELECT "id" FROM "reached") ORDER BY "stock", "id""#),
+        "{store}"
     );
 }

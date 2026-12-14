@@ -234,11 +234,54 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
             rust::ident(&rust::snake(&element))
         ));
     }
-    chain.push("copied()".to_string());
-    chain.push("collect()".to_string());
-    s.push_str(&chain_text(&chain, checked));
+    if q.condition.is_some() {
+        chain.push("copied()".to_string());
+        chain.push("collect()".to_string());
+    } else {
+        // Every element: the list itself.
+        chain = vec![format!("self.{}", f.ident), "clone()".to_string()];
+    }
+    match &q.ordering {
+        // `ordered by the reading` (step 27): the values sorted; equal
+        // values are the same, so the order is fixed either way.
+        Some(o) => {
+            s.push_str(&let_chain(
+                &format!("let mut answers: Vec<{item}> = "),
+                &chain,
+            ));
+            s.push_str("        answers.sort_unstable();\n");
+            if o.descending {
+                s.push_str("        answers.reverse();\n");
+            }
+            s.push_str(if checked {
+                "        Ok(answers)\n"
+            } else {
+                "        answers\n"
+            });
+        }
+        None => s.push_str(&chain_text(&chain, checked)),
+    }
     s.push_str("    }\n");
     Ok(s)
+}
+
+/// `let … = CHAIN;` as rustfmt lays it out at indent 8: on one line when
+/// the chain fits 60 characters and the line 100, otherwise the root on the
+/// first line and one call per line.
+fn let_chain(head: &str, chain: &[String]) -> String {
+    let one = chain.join(".");
+    let line = format!("        {head}{one};\n");
+    if one.len() <= CALL && line.len() <= WIDTH + 1 {
+        return line;
+    }
+    let (root, field) = chain[0].split_once('.').expect("self.field");
+    let mut s = format!("        {head}{root}\n            .{field}\n");
+    let last = chain.len() - 1;
+    for (i, link) in chain[1..].iter().enumerate() {
+        let end = if i + 1 == last { ";" } else { "" };
+        s.push_str(&format!("            .{link}{end}\n"));
+    }
+    s
 }
 
 /// A method chain as rustfmt lays it out in a body at indent 8: on one line
@@ -352,9 +395,41 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
             sql.push_str(&format!(" WHERE {}", wheres.join(" AND ")));
         }
         // A finder answers in a fixed order: by id, or by the value when
-        // each value is given once.
-        match (&q.projection, q.distinct) {
-            (Some(_), true) => sql.push_str(" ORDER BY 1"),
+        // each value is given once; `ordered by the KEY` (step 27) first by
+        // the key, texts by their bytes as on every target, then by id.
+        match (&q.ordering, &q.projection, q.distinct) {
+            (Some(o), _, distinct) => {
+                let key = o.key.as_deref().expect("a finder orders by an attribute");
+                let f = c
+                    .fields
+                    .iter()
+                    .find(|f| f.attr.is_some_and(|a| a.id == key))
+                    .ok_or_else(|| unsupported(&q.id, format!("{key} is not stored")))?;
+                let text = f.attr.is_some_and(|a| {
+                    a.r#type
+                        == qed_model::ir::TypeRef::PrimTypeRef {
+                            prim: qed_model::ir::PrimType::String,
+                        }
+                });
+                let collate = if text { " COLLATE \"C\"" } else { "" };
+                let dir = if o.descending { " DESC" } else { "" };
+                if distinct {
+                    // `SELECT DISTINCT` orders only by what it selects.
+                    let column = quote(&f.column.name);
+                    sql = sql.replacen(
+                        &format!("DISTINCT {column}"),
+                        &format!("DISTINCT {column}{collate}"),
+                        1,
+                    );
+                    sql.push_str(&format!(" ORDER BY 1{dir}"));
+                } else {
+                    sql.push_str(&format!(
+                        " ORDER BY {}{collate}{dir}, \"id\"",
+                        quote(&f.column.name)
+                    ));
+                }
+            }
+            (None, Some(_), true) => sql.push_str(" ORDER BY 1"),
             _ => sql.push_str(" ORDER BY \"id\""),
         }
         let name = function(c, q);
@@ -393,9 +468,16 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
         );
         let args = layout::list(0, "&[", &args, "]", layout::ARRAY);
         let call = format!("    let rows = db.query({konst}, {args}).await?;");
-        if call.len() <= WIDTH && !call.contains('\n') {
+        // rustfmt keeps a chain on one line up to 60 characters.
+        let chain = format!("db.query({konst}, {args}).await?");
+        let inner = format!("{konst}, {args}");
+        if call.len() <= WIDTH && !call.contains('\n') && chain.len() <= CALL {
             s.push_str(&call);
             s.push('\n');
+        } else if !inner.contains('\n') && inner.len() <= CALL {
+            s.push_str(&format!(
+                "    let rows = db\n        .query({inner})\n        .await?;\n"
+            ));
         } else {
             return Err(unsupported(
                 &q.id,

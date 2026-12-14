@@ -202,7 +202,9 @@ pub async fn order_query_large_orders(
     db: &(impl GenericClient + Sync),
     params: &OrderLargeOrders,
 ) -> Result<Vec<Order>, ApiError> {
-    let rows = db.query(ORDER_QUERY_LARGE_ORDERS, &[&params.minimum]).await?;
+    let rows = db
+        .query(ORDER_QUERY_LARGE_ORDERS, &[&params.minimum])
+        .await?;
     Ok(rows.iter().map(order_from).collect::<Result<_, _>>()?)
 }
 

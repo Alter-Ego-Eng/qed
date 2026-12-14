@@ -545,6 +545,27 @@
       ],
       "type": "object"
     },
+    "Ordering": {
+      "additionalProperties": false,
+      "description": "The order a query gives its answers in (step 27): `ordered by the\ntotal`, `ordered by the total, highest first`. Equal keys keep the\norder of the source (stored objects by id, a list as it is); texts are\nordered by their bytes, on every target.",
+      "properties": {
+        "descending": {
+          "description": "`highest first`; otherwise the lowest first.",
+          "type": "boolean"
+        },
+        "key": {
+          "description": "The attribute of each answer compared; none compares the answers\nthemselves (the elements of a list of values).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "descending"
+      ],
+      "type": "object"
+    },
     "Query": {
       "additionalProperties": false,
       "description": "A question about the objects of the model, answered without changing\nthem (AndroMDA's finders, OCL's `select` and `collect`): the elements of\na source that meet a condition, or one attribute of each. A finder\n(`each Order such that …`) selects stored objects of a class, its\ncondition read on each as a rule is; a query for a class (`each reading\nof the readings such that …`) selects the elements of one of its lists,\nits condition naming the element.",
@@ -603,6 +624,17 @@
         },
         "name": {
           "type": "string"
+        },
+        "ordering": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ordering"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The order of the answers; none keeps the source's order."
         },
         "params": {
           "items": {

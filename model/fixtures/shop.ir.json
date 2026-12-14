@@ -401,6 +401,7 @@
       "id": "query.largeOrders",
       "list": null,
       "name": "largeOrders",
+      "ordering": null,
       "params": [
         {
           "capacity": null,
@@ -427,6 +428,7 @@
       "id": "query.currenciesInUse",
       "list": null,
       "name": "currenciesInUse",
+      "ordering": null,
       "params": [],
       "projection": "Order.currency",
       "selects": "Order"

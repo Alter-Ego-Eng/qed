@@ -1,0 +1,1 @@
+- Generated services stay rustfmt-clean with long query names: a route whose arguments pass 60 characters, and a database call whose chain does, are broken as rustfmt breaks them; a query of every element of a list clones the list.

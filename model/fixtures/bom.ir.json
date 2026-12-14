@@ -155,6 +155,7 @@
       "id": "query.partsBelow",
       "list": null,
       "name": "partsBelow",
+      "ordering": null,
       "params": [],
       "projection": null,
       "selects": "Part"
@@ -183,6 +184,7 @@
       "id": "query.missingParts",
       "list": null,
       "name": "missingParts",
+      "ordering": null,
       "params": [
         {
           "capacity": null,
@@ -212,6 +214,7 @@
       "id": "query.assembliesAbove",
       "list": null,
       "name": "assembliesAbove",
+      "ordering": null,
       "params": [],
       "projection": "Part.name",
       "selects": "Part"
@@ -240,6 +243,90 @@
       "id": "query.successors",
       "list": null,
       "name": "successors",
+      "ordering": null,
+      "params": [],
+      "projection": null,
+      "selects": "Part"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Part.stock"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "ParamRef": {
+              "name": "minimum"
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": "The parts with at least the minimum in stock, the best stocked first.",
+      "distinct": false,
+      "element": null,
+      "follows": null,
+      "id": "query.stockedParts",
+      "list": null,
+      "name": "stockedParts",
+      "ordering": {
+        "descending": true,
+        "key": "Part.stock"
+      },
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "minimum",
+          "range": {
+            "max": 10000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": "Part"
+    },
+    {
+      "condition": null,
+      "context": null,
+      "description": "The names of the parts, each once, in the order of their characters.",
+      "distinct": true,
+      "element": null,
+      "follows": null,
+      "id": "query.partNames",
+      "list": null,
+      "name": "partNames",
+      "ordering": {
+        "descending": false,
+        "key": "Part.name"
+      },
+      "params": [],
+      "projection": "Part.name",
+      "selects": "Part"
+    },
+    {
+      "condition": null,
+      "context": "Part",
+      "description": "Every part the part is made of, at any depth, the least stocked first.",
+      "distinct": false,
+      "element": null,
+      "follows": "Assembly.components",
+      "id": "query.partsBelowByStock",
+      "list": null,
+      "name": "partsBelowByStock",
+      "ordering": {
+        "descending": false,
+        "key": "Part.stock"
+      },
       "params": [],
       "projection": null,
       "selects": "Part"

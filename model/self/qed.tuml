@@ -249,6 +249,8 @@ A Query has:
     > (`each Part reachable through the components`): the query selects
     > every object reached in one or more steps, each once, even when the
     > links go round in a circle. None for other queries.
+  - ordering: optional Ordering
+    > The order of the answers; none keeps the source's order.
 
 A Requirement has:
 > A requirement in words (its description), traced to the model elements
@@ -276,3 +278,14 @@ A Derived has:
   - name: text
   - value: Expr
   - description: optional text
+
+An Ordering has:
+> The order a query gives its answers in (step 27): `ordered by the
+> total`, `ordered by the total, highest first`. Equal keys keep the
+> order of the source (stored objects by id, a list as it is); texts are
+> ordered by their bytes, on every target.
+  - key: optional reference to Attribute
+    > The attribute of each answer compared; none compares the answers
+    > themselves (the elements of a list of values).
+  - descending: boolean
+    > `highest first`; otherwise the lowest first.

@@ -153,6 +153,13 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     seq(vec![r("name"), lit("of"), lit("the"), r("name")]),
                 ]),
                 opt(seq(vec![phrase("such that"), r("condition")])),
+                // `, ordered by the total, highest first` (step 27).
+                opt(seq(vec![
+                    lit(","),
+                    phrase("ordered by the"),
+                    r("name"),
+                    opt(seq(vec![lit(","), phrase("highest first")])),
+                ])),
             ]),
         ),
         (

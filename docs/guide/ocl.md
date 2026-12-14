@@ -58,6 +58,7 @@ expression is total: OCL never gives `invalid` for it.
 | `the distinct currency of each Order` | `Order.allInstances()->collect(order \| order.currency)->asOrderedSet()`, of type `OrderedSet(Currency)`; without `distinct`, a `Sequence` |
 | `Query high readings for a Sampler with floor (…): each reading of the readings such that …` | `context Sampler::highReadings(floor : Integer) : Sequence(Integer)`, `post body: result = self.readings->select(reading \| reading > floor)` |
 | `Query parts below for a Part: each Part reachable through the components.` | `context Part::partsBelow() : Sequence(Part)`, `post body: result = self.components->closure(part \| part.components)->asSequence()`: every part reached in one or more steps, each once |
+| `each Order such that …, ordered by the total, highest first` | `…->select(…)->sortedBy(order \| -order.total)`: negating the key keeps equal keys in their order, where `->reverse()` would turn them round; texts cannot be ordered from the highest this way, and their export is refused |
 | `…, afterwards C` on a transition, with `the delivered before the event` | in the transition's branch of the event's postcondition: `… and (C)`, with `self.delivered@pre`. The import reads every part of a branch after the attributes' new values as the postcondition |
 
 ## Export and import

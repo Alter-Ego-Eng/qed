@@ -401,6 +401,7 @@
       "id": "query.largeOrders",
       "list": null,
       "name": "largeOrders",
+      "ordering": null,
       "params": [
         {
           "capacity": null,
@@ -441,6 +442,7 @@
       "id": "query.wrongType",
       "list": null,
       "name": "wrongType",
+      "ordering": null,
       "params": [],
       "projection": null,
       "selects": "Order"
@@ -455,6 +457,7 @@
       "id": "query.noSuchClass",
       "list": null,
       "name": "noSuchClass",
+      "ordering": null,
       "params": [
         {
           "capacity": null,
@@ -484,6 +487,7 @@
       "id": "query.notAList",
       "list": "Order.total",
       "name": "notAList",
+      "ordering": null,
       "params": [],
       "projection": null,
       "selects": null
@@ -498,6 +502,7 @@
       "id": "query.customerNames",
       "list": null,
       "name": "customerNames",
+      "ordering": null,
       "params": [],
       "projection": "Customer.name",
       "selects": "Order"

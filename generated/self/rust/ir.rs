@@ -35,6 +35,7 @@ pub const DECLARED: &[&str] = &[
     "Query",
     "Requirement",
     "Derived",
+    "Ordering",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -352,6 +353,8 @@ pub struct Query {
     /// every object reached in one or more steps, each once, even when the
     /// links go round in a circle. None for other queries.
     pub follows: Option<Id>,
+    /// The order of the answers; none keeps the source's order.
+    pub ordering: Option<Ordering>,
 }
 
 /// A requirement in words (its description), traced to the model elements
@@ -385,6 +388,20 @@ pub struct Derived {
     pub name: String,
     pub value: Expr,
     pub description: Option<String>,
+}
+
+/// The order a query gives its answers in (step 27): `ordered by the
+/// total`, `ordered by the total, highest first`. Equal keys keep the
+/// order of the source (stored objects by id, a list as it is); texts are
+/// ordered by their bytes, on every target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Ordering {
+    /// The attribute of each answer compared; none compares the answers
+    /// themselves (the elements of a list of values).
+    pub key: Option<Id>,
+    /// `highest first`; otherwise the lowest first.
+    pub descending: bool,
 }
 
 #[rustfmt::skip]

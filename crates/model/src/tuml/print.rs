@@ -391,6 +391,17 @@ pub fn query_text(q: &Query) -> Result<String> {
     if let Some(c) = &q.condition {
         s.push_str(&format!(" such that {}", condition(&q.id, c)?));
     }
+    if let Some(o) = &q.ordering {
+        let key = match (&o.key, &q.element) {
+            (Some(k), _) => words(last_segment(k)),
+            (None, Some(e)) => words(e),
+            (None, None) => return err(&q.id, "an ordering of stored objects needs a key"),
+        };
+        s.push_str(&format!(", ordered by the {key}"));
+        if o.descending {
+            s.push_str(", highest first");
+        }
+    }
     s.push('.');
     Ok(s)
 }

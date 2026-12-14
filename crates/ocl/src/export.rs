@@ -337,6 +337,44 @@ fn query(s: &mut String, m: &Model, q: &Query) -> Result<(), String> {
         }
         body.push_str(&format!("->select({var} | {text})"));
     }
+    // `ordered by the KEY` (step 27), before any projection, so the key is
+    // still there to read; `sortedBy` keeps the order of equal keys, as qed
+    // does, and `asOrderedSet` after it keeps the sorted order.
+    // Highest first sorts by the negated key, so equal keys keep their
+    // order; the elements of a list are values, and equal ones are the same.
+    if let Some(o) = &q.ordering {
+        let key = match &o.key {
+            Some(k) => {
+                let attr = m
+                    .classes
+                    .iter()
+                    .flat_map(|c| c.attrs.iter())
+                    .find(|a| &a.id == k)
+                    .ok_or_else(|| format!("{}: no attribute {k}", q.id))?;
+                let key = format!("{var}.{}", last_segment(k));
+                match (o.descending, &attr.r#type) {
+                    (false, _) => key,
+                    (
+                        true,
+                        TypeRef::PrimTypeRef {
+                            prim: PrimType::String,
+                        },
+                    ) => {
+                        return Err(format!(
+                            "{}: OCL has no order of texts from the highest, and reversing a sort reverses equal keys",
+                            q.id
+                        ));
+                    }
+                    (true, _) => format!("-{key}"),
+                }
+            }
+            None => var.clone(),
+        };
+        body.push_str(&format!("->sortedBy({var} | {key})"));
+        if o.descending && o.key.is_none() {
+            body.push_str("->reverse()");
+        }
+    }
     let mut result = element;
     if let Some(p) = &q.projection {
         body.push_str(&format!("->collect({var} | {var}.{})", last_segment(p)));

@@ -153,12 +153,16 @@ bridgetype    = [ "list" "of" "at" "most" NUMBER ] typename [ range ] ;
    through the components", step 35d) selects every object reached in one or
    more steps, each once; the association's ends are all of that class.
    "the [distinct] NAME of" gives one attribute of each selected object
-   (finders and associations only); "distinct" gives equal answers once. *)
+   (finders and associations only); "distinct" gives equal answers once.
+   ", ordered by the total[, highest first]" (step 27) orders the answers by
+   an integer, decimal or text attribute (a list's element by itself), equal
+   keys in the source's order, texts by their bytes. *)
 query         = "Query" name [ "for" article UPPER ] [ "with" parameter { "and" parameter } ] ":"
                 selection "." [ description ] ;
 selection     = [ "the" [ "distinct" ] name "of" ] "each"
                 ( UPPER [ "reachable" "through" "the" name ] | name "of" "the" name )
-                [ "such" "that" condition ] ;
+                [ "such" "that" condition ]
+                [ "," "ordered" "by" "the" name [ "," "highest" "first" ] ] ;
 
 (* A requirement: what the model must meet, in words (its description,
    required), traced to the elements that meet it and to the requirements it

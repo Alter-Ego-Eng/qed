@@ -115,6 +115,9 @@ classDiagram
     name: text
     description: optional text
   }
+  class Ordering {
+    descending: boolean
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -150,9 +153,11 @@ classDiagram
   Query *-- "0..1" Expr : condition
   Query --> "0..1" Attribute : projection
   Query --> "0..1" AssociationEnd : follows
+  Query *-- "0..1" Ordering : ordering
   Requirement --> "0..1" Class : context
   Requirement --> "*" Requirement : refines
   Derived *-- "1" Expr : value
+  Ordering --> "0..1" Attribute : key
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -163,6 +168,7 @@ classDiagram
   click Query href "#query" "A question about the objects of the model, answered without changing"
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
+  click Ordering href "#ordering" "The order a query gives its answers in (step 27): #96;ordered by the"
 ```
 
 ## AttrKind
@@ -599,6 +605,10 @@ Attributes:
   every object reached in one or more steps, each once, even when the
   links go round in a circle. None for other queries.
 
+- **ordering**: optional Ordering
+
+  The order of the answers; none keeps the source's order.
+
 ## Requirement
 
 *Class.*
@@ -645,4 +655,24 @@ Attributes:
 - **name**: text
 - **value**: Expr
 - **description**: optional text
+
+## Ordering
+
+*Class.*
+
+The order a query gives its answers in (step 27): `ordered by the
+total`, `ordered by the total, highest first`. Equal keys keep the
+order of the source (stored objects by id, a list as it is); texts are
+ordered by their bytes, on every target.
+
+Attributes:
+
+- **key**: optional reference to Attribute
+
+  The attribute of each answer compared; none compares the answers
+  themselves (the elements of a list of values).
+
+- **descending**: boolean
+
+  `highest first`; otherwise the lowest first.
 

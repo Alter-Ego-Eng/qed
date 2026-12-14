@@ -1,4 +1,4 @@
-"""Checks of the recursive queries of the generated bom service.
+"""Checks of the recursive and ordered queries of the generated bom service.
 
 Every expectation comes from the model (model/fixtures/bom.tuml): a query
 that follows an association gives every object reached in one or more
@@ -122,6 +122,23 @@ status, answer = query(b, "successors")
 check("successors through a join table: those in stock", status == 200 and ids(answer) == [y], answer)
 status, answer = query(y, "successors")
 check("successors in a circle: the part itself, in stock, once", status == 200 and ids(answer) == [y], answer)
+
+# Orderings (step 27): by a key, equal keys by id; texts by their bytes,
+# so "Zeta" comes before "bolt" whatever the database's collation.
+part("Zeta", 2)
+part("hub", 3)
+status, everything = call("GET", "/api/parts")
+assert status == 200, (status, everything)
+status, answer = call("GET", "/api/parts/queries/stocked-parts?minimum=3")
+expected = [p["id"] for p in sorted((p for p in everything if p["stock"] >= 3), key=lambda p: (-p["stock"], p["id"]))]
+check("stocked parts: highest stock first, equal stocks by id", status == 200 and ids(answer) == expected, answer)
+status, answer = call("GET", "/api/parts/queries/part-names")
+expected = sorted({p["name"] for p in everything}, key=lambda n: n.encode())
+check("part names: each once, in the order of their bytes", status == 200 and answer == expected, answer)
+status, below = query(a, "parts-below")
+status2, answer = query(a, "parts-below-by-stock")
+expected = [p["id"] for p in sorted(below, key=lambda p: (p["stock"], p["id"]))]
+check("parts below by stock: the least stocked first", status == status2 == 200 and ids(answer) == expected, answer)
 
 if failures:
     sys.exit(f"{len(failures)} checks failed")

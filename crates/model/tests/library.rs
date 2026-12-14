@@ -367,3 +367,53 @@ fn queries_follow_only_associations_of_their_class_with_itself() {
     );
     assert!(tuml::parse(&ok).is_ok(), "{:?}", tuml::parse(&ok).err());
 }
+
+#[test]
+fn queries_order_their_answers_by_a_comparable_key() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../model/fixtures/bom.tuml"
+    ))
+    .unwrap();
+    let model = tuml::parse(&text).unwrap();
+    let find = |id: &str| model.queries.iter().find(|q| q.id == id).unwrap();
+    let stocked = find("query.stockedParts").ordering.clone().unwrap();
+    assert_eq!(stocked.key.as_deref(), Some("Part.stock"));
+    assert!(stocked.descending);
+    let names = find("query.partNames").ordering.clone().unwrap();
+    assert_eq!(names.key.as_deref(), Some("Part.name"));
+    assert!(!names.descending);
+    assert_eq!(find("query.partsBelow").ordering, None);
+    assert_eq!(tuml::print(&model).unwrap(), text);
+
+    let err = |text: &str| tuml::parse(text).unwrap_err().to_string();
+    let base = "Model M, version 1.\n\nA Colour is one of: Red, Blue.\n\nA Part has:\n  - name: text of at most 9 characters\n  - stock: integer from 0 to 9, initially 0\n  - colour: Colour\n\nA Bin has:\n  - counts: list of at most 4 integer from 0 to 9\n\n";
+    let colour = format!("{base}Query parts:\n  each Part, ordered by the colour.\n");
+    assert!(
+        err(&colour).contains("no single integer, decimal or text attribute \"colour\""),
+        "{}",
+        err(&colour)
+    );
+    let distinct =
+        format!("{base}Query names:\n  the distinct name of each Part, ordered by the stock.\n");
+    assert!(
+        err(&distinct).contains("distinct values are ordered by themselves"),
+        "{}",
+        err(&distinct)
+    );
+    let list = format!(
+        "{base}Query sorted for a Bin:\n  each count of the counts, ordered by the stock.\n"
+    );
+    assert!(
+        err(&list).contains("write \"ordered by the count\""),
+        "{}",
+        err(&list)
+    );
+    let sorted = format!(
+        "{base}Query sorted for a Bin:\n  each count of the counts such that the count is greater than 0, ordered by the count, highest first.\n"
+    );
+    let model = tuml::parse(&sorted).unwrap();
+    let o = model.queries[0].ordering.clone().unwrap();
+    assert_eq!((o.key, o.descending), (None, true));
+    assert_eq!(tuml::print(&model).unwrap(), sorted);
+}
