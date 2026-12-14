@@ -394,4 +394,129 @@ def uses.parts1 (parts : ExprList) (e : Expr) (name : String) : Bool :=
 termination_by structural parts
 end
 
+mutual
+/-- Operation "calls".
+
+  Whether the expression calls the operation of that identifier, in
+  itself or in any of its parts (`qed_model::expr::calls`). -/
+def calls (e : Expr) (operation : String) : Bool :=
+  (let rest := (if ((match e with
+      | .Unary _ part2 => decide ((calls part2 operation) = true)
+      | .Binary _ part2 part3 => decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true)
+      | .Length part1 => decide ((calls part1 operation) = true)
+      | .Contains part1 part2 => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true)
+      | .Exists _ _ part3 => decide ((calls part3 operation) = true)
+      | .ForAll _ _ part3 => decide ((calls part3 operation) = true)
+      | .Choice part1 part2 part3 => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true)
+      | .Member part1 _ => decide ((calls part1 operation) = true)
+      | .Presence part1 _ => decide ((calls part1 operation) = true)
+      | .ElementsOf _ _ part3 _ part5 => decide ((calls part3 operation) = true) || decide ((calls part5 operation) = true)
+      | .Reachable part1 part2 _ _ _ => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true)
+      | .TextTest part1 _ => decide ((calls part1 operation) = true)
+      | .Distinct _ _ _ part4 part5 => decide ((calls part4 operation) = true) || decide ((calls part5 operation) = true)
+      | .Invoke _ part2 => calls.parts1 part2 e operation
+      | .Repeat _ part2 part3 part4 _ => decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
+      | .Accumulate _ _ part3 => decide ((calls part3 operation) = true)
+      | .Parts _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
+      | _ => false) = true) then true else
+  false)
+  match e with
+  | .Invoke e_operation _ => if (e_operation = operation) then true else rest
+  | _ => rest)
+termination_by structural e
+def calls.parts1 (parts : ExprList) (e : Expr) (operation : String) : Bool :=
+  match parts with
+  | .nil => false
+  | .cons part rest => decide ((calls part operation) = true) || calls.parts1 rest e operation
+termination_by structural parts
+end
+
+mutual
+/-- Operation "reads".
+
+  Whether the expression reads the list attribute of that identifier, by
+  an aggregate or a quantifier, in itself or in any of its parts
+  (`qed_model::expr::reads_list`). -/
+def reads (e : Expr) (list : String) : Bool :=
+  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (if ((match e with
+      | .Unary _ part2 => decide ((reads part2 list) = true)
+      | .Binary _ part2 part3 => decide ((reads part2 list) = true) || decide ((reads part3 list) = true)
+      | .Length part1 => decide ((reads part1 list) = true)
+      | .Contains part1 part2 => decide ((reads part1 list) = true) || decide ((reads part2 list) = true)
+      | .Exists _ _ part3 => decide ((reads part3 list) = true)
+      | .ForAll _ _ part3 => decide ((reads part3 list) = true)
+      | .Choice part1 part2 part3 => decide ((reads part1 list) = true) || decide ((reads part2 list) = true) || decide ((reads part3 list) = true)
+      | .Member part1 _ => decide ((reads part1 list) = true)
+      | .Presence part1 _ => decide ((reads part1 list) = true)
+      | .ElementsOf _ _ part3 _ part5 => decide ((reads part3 list) = true) || decide ((reads part5 list) = true)
+      | .Reachable part1 part2 _ _ _ => decide ((reads part1 list) = true) || decide ((reads part2 list) = true)
+      | .TextTest part1 _ => decide ((reads part1 list) = true)
+      | .Distinct _ _ _ part4 part5 => decide ((reads part4 list) = true) || decide ((reads part5 list) = true)
+      | .Invoke _ part2 => reads.parts1 part2 e list
+      | .Repeat _ part2 part3 part4 _ => decide ((reads part2 list) = true) || decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
+      | .Accumulate _ _ part3 => decide ((reads part3 list) = true)
+      | .Parts _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
+      | _ => false) = true) then true else
+  false)
+  match e with
+  | .Distinct _ _ e_list _ _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .Accumulate _ e_list _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .ForAll _ e_list _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .Exists _ e_list _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .Extreme e_list _ _ => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .Sum e_list => if (e_list = list) then true else rest
+  | _ => rest)
+  match e with
+  | .Count e_list => if (e_list = list) then true else rest
+  | _ => rest)
+termination_by structural e
+def reads.parts1 (parts : ExprList) (e : Expr) (list : String) : Bool :=
+  match parts with
+  | .nil => false
+  | .cons part rest => decide ((reads part list) = true) || reads.parts1 rest e list
+termination_by structural parts
+end
+
+/-- Operation "binds".
+
+  Whether the expression names one of its own variables so: a part of it
+  that reads the name reads that variable, not a parameter of the same
+  name (`qed_model::expr::rename_param` leaves such parts alone). -/
+def binds (e : Expr) (name : String) : Bool :=
+  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := false
+  match e with
+  | .Distinct _ e_other _ _ _ => if (e_other = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Distinct e_var _ _ _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Parts _ e_var _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Repeat e_var _ _ _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .ElementsOf _ e_var _ _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Accumulate e_var _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .ForAll e_var _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+  match e with
+  | .Exists e_var _ _ => if (e_var = name) then true else rest
+  | _ => rest)
+
 end Qed.Expressions

@@ -119,7 +119,7 @@ impl<'m> Meta<'m> {
                 let t = match &p.r#type {
                     TypeRef::ClassTypeRef { target } => format!("&{}", last(target)),
                     TypeRef::PrimTypeRef {
-                        prim: PrimType::String,
+                        prim: PrimType::String | PrimType::Id,
                     } => "&str".into(),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::Int,
@@ -286,14 +286,14 @@ impl<'m> Meta<'m> {
                 (
                     TypeRef::ClassTypeRef { .. }
                     | TypeRef::PrimTypeRef {
-                        prim: PrimType::String,
+                        prim: PrimType::String | PrimType::Id,
                     },
                     Some(r),
                 ) => r.to_string(),
                 (
                     TypeRef::ClassTypeRef { .. }
                     | TypeRef::PrimTypeRef {
-                        prim: PrimType::String,
+                        prim: PrimType::String | PrimType::Id,
                     },
                     None,
                 ) => format!("&{t}"),
@@ -329,7 +329,7 @@ impl<'m> Meta<'m> {
                 let t = match &p.r#type {
                     TypeRef::ClassTypeRef { target } => last(target).to_string(),
                     TypeRef::PrimTypeRef {
-                        prim: PrimType::String,
+                        prim: PrimType::String | PrimType::Id,
                     } => "String".into(),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::Int,
@@ -414,9 +414,19 @@ impl<'m> Meta<'m> {
                 };
             }
             let op = self.lean_op.borrow_mut().take().expect("set above");
+            // Lean refuses a measure on a function that does not call
+            // itself (the walk `calls` of the metamodel says whether it does).
+            let recursive = o.cases.iter().any(|c| {
+                c.condition
+                    .iter()
+                    .chain(&c.result)
+                    .any(|e| qed_model::expr::calls(e, &o.id))
+            });
             let structural = match self.measure_class(o) {
-                Some((m, _)) => format!("\ntermination_by structural {}", lean_ident(m)),
-                None => String::new(),
+                Some((m, _)) if recursive || !op.helpers.is_empty() => {
+                    format!("\ntermination_by structural {}", lean_ident(m))
+                }
+                _ => String::new(),
             };
             let sentence = format!("Operation \"{}\".", qed_model::tuml::names::words(&o.name));
             let doc = match &o.description {
@@ -606,7 +616,7 @@ impl<'m> Meta<'m> {
                 let t = match &p.r#type {
                     TypeRef::ClassTypeRef { target } => last(target).to_string(),
                     TypeRef::PrimTypeRef {
-                        prim: PrimType::String,
+                        prim: PrimType::String | PrimType::Id,
                     } => "String".into(),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::Int,

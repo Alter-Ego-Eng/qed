@@ -6,12 +6,10 @@
 
 use super::*;
 
-/// Whether an expression of the model calls the operation.
+/// Whether an expression of the model calls the operation (the walk
+/// `calls` of the metamodel).
 fn calls(e: &qed_model::ir::Expr, op: &str) -> bool {
-    qed_model::expr::any(
-        e,
-        &|x| matches!(x, qed_model::ir::Expr::Invoke { operation, .. } if operation == op),
-    )
+    qed_model::expr::calls(e, op)
 }
 
 /// Whether the classes of the model call the operation: an uncalled

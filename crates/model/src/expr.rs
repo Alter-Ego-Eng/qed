@@ -26,12 +26,16 @@ pub fn rename_param(e: &Expr, from: &str, to: &str) -> Expr {
 fn rename_in(e: &mut Expr, from: &str, to: &str) {
     match e {
         Expr::ParamRef { name } if name == from => *name = to.to_string(),
-        Expr::Exists { var, .. } | Expr::ForAll { var, .. } | Expr::Accumulate { var, .. }
-            if var == from => {}
-        Expr::ElementsOf { var, object, .. } if var == from => rename_in(object, from, to),
-        // The variable of a repeated value is bound in its step and condition.
-        Expr::Repeat { var, start, .. } if var == from => rename_in(start, from, to),
-        Expr::Distinct { var, other, .. } if var == from || other == from => {}
+        // A binder of `from` (the operation `binds` of
+        // `model/self/expressions.tuml`) hides it from its body; only the
+        // parts it evaluates before binding still read the parameter.
+        _ if crate::expressions::binds(e, from) => match e {
+            Expr::ElementsOf { object, .. } | Expr::Parts { object, .. } => {
+                rename_in(object, from, to)
+            }
+            Expr::Repeat { start, .. } => rename_in(start, from, to),
+            _ => {}
+        },
         _ => {
             for c in children_mut(e) {
                 rename_in(c, from, to);
@@ -51,27 +55,17 @@ pub fn uses_param(e: &Expr, name: &str) -> bool {
     crate::expressions::uses(e, name)
 }
 
-/// The list attributes an expression reads (aggregates and quantifiers).
-pub fn lists(e: &Expr) -> Vec<&str> {
-    let mut out = Vec::new();
-    collect_lists(e, &mut out);
-    out
+/// Whether the expression reads the list attribute `list` by an aggregate
+/// or a quantifier: the operation `reads` of `model/self/expressions.tuml`,
+/// generated (step 35e).
+pub fn reads_list(e: &Expr, list: &str) -> bool {
+    crate::expressions::reads(e, list)
 }
 
-fn collect_lists<'e>(e: &'e Expr, out: &mut Vec<&'e str>) {
-    if let Expr::Count { list }
-    | Expr::Sum { list }
-    | Expr::Extreme { list, .. }
-    | Expr::Exists { list, .. }
-    | Expr::ForAll { list, .. }
-    | Expr::Accumulate { list, .. }
-    | Expr::Distinct { list, .. } = e
-    {
-        out.push(list);
-    }
-    for c in children(e) {
-        collect_lists(c, out);
-    }
+/// Whether the expression calls the operation `operation`: the operation
+/// `calls` of `model/self/expressions.tuml`, generated (step 35e).
+pub fn calls(e: &Expr, operation: &str) -> bool {
+    crate::expressions::calls(e, operation)
 }
 
 /// The type of an expression of a class (its attributes, its derived values

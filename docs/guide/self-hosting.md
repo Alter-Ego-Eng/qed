@@ -186,6 +186,17 @@ the generated Rust function with the hand-written walk it replaced on every
 expression of every IR fixture, for every name the expression reads and one
 it does not (`crates/model/tests/self_rules.rs`).
 
+Three more walks are written the same way. `calls` says whether an
+expression calls an operation (the parameter is an `identifier`, as the
+reference `the operation of the e` is), `reads` whether it reads a list
+attribute, and `binds` whether it names one of its own variables so. `binds`
+looks at the expression alone, without calling itself, so its Lean `def` has
+no `termination_by`. Renaming a parameter (`qed_model::expr::rename_param`)
+asks `binds` which parts a quantifier hides: only the parts a binder reads
+before binding (the object of `the parts of`, the start of a repeated value)
+are still renamed. The same test compares each walk, and renaming, with the
+hand-written code it replaced.
+
 ## Transformations written in qed
 
 Model transformations are written in qed's own language

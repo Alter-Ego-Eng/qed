@@ -215,19 +215,93 @@ fn expressions(v: &serde_json::Value, out: &mut Vec<qed_model::ir::Expr>) {
     }
 }
 
-/// The walk `uses` of `model/self/expressions.tuml`, generated (step 35e),
-/// back to back with the hand-written walk it replaced, on every
-/// expression of every fixture, for every name it reads and one it does not.
+/// The walks of `model/self/expressions.tuml` (`uses`, `calls`, `reads`,
+/// `binds`), generated (step 35e), back to back with the hand-written walks
+/// they replaced, on every expression of every fixture, for every name each
+/// reads and one it does not. Renaming, which now asks `binds` which parts
+/// a binder hides, is compared with the hand-written renaming too.
 #[test]
 fn generated_walks_agree_with_the_hand_written_ones() {
     use qed_model::ir::Expr;
-    fn oracle(e: &Expr, name: &str) -> bool {
+    fn uses(e: &Expr, name: &str) -> bool {
         matches!(e, Expr::ParamRef { name: n } if n == name)
-            || e.children().into_iter().any(|c| oracle(c, name))
+            || e.children().into_iter().any(|c| uses(c, name))
+    }
+    fn calls(e: &Expr, op: &str) -> bool {
+        matches!(e, Expr::Invoke { operation, .. } if operation == op)
+            || e.children().into_iter().any(|c| calls(c, op))
+    }
+    fn list_of(e: &Expr) -> Option<&str> {
+        match e {
+            Expr::Count { list }
+            | Expr::Sum { list }
+            | Expr::Extreme { list, .. }
+            | Expr::Exists { list, .. }
+            | Expr::ForAll { list, .. }
+            | Expr::Accumulate { list, .. }
+            | Expr::Distinct { list, .. } => Some(list),
+            _ => None,
+        }
+    }
+    fn reads(e: &Expr, list: &str) -> bool {
+        list_of(e) == Some(list) || e.children().into_iter().any(|c| reads(c, list))
+    }
+    fn binds(e: &Expr, name: &str) -> bool {
+        match e {
+            Expr::Exists { var, .. }
+            | Expr::ForAll { var, .. }
+            | Expr::Accumulate { var, .. }
+            | Expr::ElementsOf { var, .. }
+            | Expr::Repeat { var, .. }
+            | Expr::Parts { var, .. } => var == name,
+            Expr::Distinct { var, other, .. } => var == name || other == name,
+            _ => false,
+        }
+    }
+    fn rename(e: &mut Expr, from: &str, to: &str) {
+        match e {
+            Expr::ParamRef { name } if name == from => *name = to.to_string(),
+            Expr::Exists { var, .. } | Expr::ForAll { var, .. } | Expr::Accumulate { var, .. }
+                if var == from => {}
+            Expr::ElementsOf { var, object, .. } | Expr::Parts { var, object, .. }
+                if var == from =>
+            {
+                rename(object, from, to)
+            }
+            Expr::Repeat { var, start, .. } if var == from => rename(start, from, to),
+            Expr::Distinct { var, other, .. } if var == from || other == from => {}
+            _ => {
+                for c in e.children_mut() {
+                    rename(c, from, to);
+                }
+            }
+        }
     }
     fn names(e: &Expr, out: &mut BTreeSet<String>) {
-        if let Expr::ParamRef { name } = e {
-            out.insert(name.clone());
+        match e {
+            Expr::ParamRef { name } => {
+                out.insert(name.clone());
+            }
+            Expr::Invoke { operation, .. } => {
+                out.insert(operation.clone());
+            }
+            _ => {}
+        }
+        if let Some(l) = list_of(e) {
+            out.insert(l.to_string());
+        }
+        if let Expr::Distinct { other, .. } = e {
+            out.insert(other.clone());
+        }
+        if let Expr::Exists { var, .. }
+        | Expr::ForAll { var, .. }
+        | Expr::Accumulate { var, .. }
+        | Expr::ElementsOf { var, .. }
+        | Expr::Repeat { var, .. }
+        | Expr::Parts { var, .. }
+        | Expr::Distinct { var, .. } = e
+        {
+            out.insert(var.clone());
         }
         for c in e.children() {
             names(c, out);
@@ -241,7 +315,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
         .filter(|p| p.to_string_lossy().ends_with(".ir.json"))
         .collect();
     files.sort();
-    let (mut compared, mut reading) = (0, 0);
+    let (mut compared, mut held) = ([0usize; 5], [0usize; 5]);
     for f in &files {
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
@@ -252,15 +326,38 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             names(e, &mut ns);
             ns.insert("no such name".to_string());
             for n in &ns {
-                let generated = qed_model::expressions::uses(e, n);
-                assert_eq!(generated, oracle(e, n), "{}: {e:?} uses {n}", f.display());
-                compared += 1;
-                reading += usize::from(generated);
+                let pairs = [
+                    (qed_model::expressions::uses(e, n), uses(e, n)),
+                    (qed_model::expressions::calls(e, n), calls(e, n)),
+                    (qed_model::expressions::reads(e, n), reads(e, n)),
+                    (qed_model::expressions::binds(e, n), binds(e, n)),
+                ];
+                for (k, (generated, oracle)) in pairs.into_iter().enumerate() {
+                    assert_eq!(
+                        generated,
+                        oracle,
+                        "{}: walk {k} of {e:?} with {n}",
+                        f.display()
+                    );
+                    compared[k] += 1;
+                    held[k] += usize::from(generated);
+                }
+                let mut theirs = e.clone();
+                rename(&mut theirs, n, "renamed");
+                let mine = qed_model::expr::rename_param(e, n, "renamed");
+                assert_eq!(mine, theirs, "{}: renaming {n} in {e:?}", f.display());
+                compared[4] += 1;
+                held[4] += usize::from(mine != *e);
             }
         }
     }
-    assert!(
-        compared > 500 && reading > 100,
-        "{compared} compared, {reading} reading"
-    );
+    // Every walk is compared often, and holds often enough to mean something.
+    for k in 0..5 {
+        assert!(
+            compared[k] > 500 && held[k] > 10,
+            "walk {k}: {} compared, {} held",
+            compared[k],
+            held[k]
+        );
+    }
 }

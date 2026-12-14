@@ -36,6 +36,41 @@ Operation uses with e (Expr) and name (text of at most 200 characters) gives boo
   - true if there is a part of the parts of the e such that the result of uses with (the part, the name) is equal to true
   - false otherwise
 
+Operation calls with e (Expr) and operation (identifier) gives boolean, decreasing the e:
+> Whether the expression calls the operation of that identifier, in
+> itself or in any of its parts (`qed_model::expr::calls`).
+  - true if the e is an Invoke and the operation of the e is equal to the operation
+  - true if there is a part of the parts of the e such that the result of calls with (the part, the operation) is equal to true
+  - false otherwise
+
+Operation reads with e (Expr) and list (identifier) gives boolean, decreasing the e:
+> Whether the expression reads the list attribute of that identifier, by
+> an aggregate or a quantifier, in itself or in any of its parts
+> (`qed_model::expr::reads_list`).
+  - true if the e is a Count and the list of the e is equal to the list
+  - true if the e is a Sum and the list of the e is equal to the list
+  - true if the e is an Extreme and the list of the e is equal to the list
+  - true if the e is an Exists and the list of the e is equal to the list
+  - true if the e is a ForAll and the list of the e is equal to the list
+  - true if the e is an Accumulate and the list of the e is equal to the list
+  - true if the e is a Distinct and the list of the e is equal to the list
+  - true if there is a part of the parts of the e such that the result of reads with (the part, the list) is equal to true
+  - false otherwise
+
+Operation binds with e (Expr) and name (text of at most 200 characters) gives boolean, decreasing the e:
+> Whether the expression names one of its own variables so: a part of it
+> that reads the name reads that variable, not a parameter of the same
+> name (`qed_model::expr::rename_param` leaves such parts alone).
+  - true if the e is an Exists and the var of the e is equal to the name
+  - true if the e is a ForAll and the var of the e is equal to the name
+  - true if the e is an Accumulate and the var of the e is equal to the name
+  - true if the e is an ElementsOf and the var of the e is equal to the name
+  - true if the e is a Repeat and the var of the e is equal to the name
+  - true if the e is a Parts and the var of the e is equal to the name
+  - true if the e is a Distinct and the var of the e is equal to the name
+  - true if the e is a Distinct and the other of the e is equal to the name
+  - false otherwise
+
 An Expr is abstract.
 > A side-effect-free expression of the bounded action language.
 

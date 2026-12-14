@@ -1,0 +1,1 @@
+- qed's walks `calls` (an expression calls an operation), `reads` (it reads a list attribute) and `binds` (it names one of its own variables) are written in the metamodel and generated as Rust and Lean; renaming a parameter asks `binds`, and the self cartridge accepts `identifier` parameters.

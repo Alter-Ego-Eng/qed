@@ -428,3 +428,32 @@ impl Expr {
 pub fn uses(e: &Expr, name: &str) -> bool {
     matches!(e, Expr::ParamRef { name: e_name, .. } if (*e_name) == (*name)) || e.children().into_iter().any(|part| uses(part, name))
 }
+
+/// Operation "calls".
+///
+/// Whether the expression calls the operation of that identifier, in
+/// itself or in any of its parts (`qed_model::expr::calls`).
+#[rustfmt::skip]
+pub fn calls(e: &Expr, operation: &str) -> bool {
+    matches!(e, Expr::Invoke { operation: e_operation, .. } if (*e_operation) == (*operation)) || e.children().into_iter().any(|part| calls(part, operation))
+}
+
+/// Operation "reads".
+///
+/// Whether the expression reads the list attribute of that identifier, by
+/// an aggregate or a quantifier, in itself or in any of its parts
+/// (`qed_model::expr::reads_list`).
+#[rustfmt::skip]
+pub fn reads(e: &Expr, list: &str) -> bool {
+    matches!(e, Expr::Count { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Sum { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Extreme { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Exists { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::ForAll { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Accumulate { list: e_list, .. } if (*e_list) == (*list)) || matches!(e, Expr::Distinct { list: e_list, .. } if (*e_list) == (*list)) || e.children().into_iter().any(|part| reads(part, list))
+}
+
+/// Operation "binds".
+///
+/// Whether the expression names one of its own variables so: a part of it
+/// that reads the name reads that variable, not a parameter of the same
+/// name (`qed_model::expr::rename_param` leaves such parts alone).
+#[rustfmt::skip]
+pub fn binds(e: &Expr, name: &str) -> bool {
+    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name))
+}
