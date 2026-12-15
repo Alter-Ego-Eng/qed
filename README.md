@@ -131,7 +131,7 @@ tank.tuml:7:13: warning[SM.Progress] Tank.Behaviour.Idle: no final state can be 
 
 The hints are concrete: the range hint computes the exact condition (`at
 most 90`), so it can be applied as written. On injected faults, hints
-applied as written repaired 35 of 35 in one round, against 0 of 35 with
+applied as written repaired 37 of 37 in one round, against 0 of 37 with
 generic hints ([gate faults](docs/benchmarks/faults.md#gate-faults-concrete-hints)).
 Because every number has a range, the embedded C uses the smallest
 fixed-width type for each value, and the hardware registers are exactly as
@@ -327,7 +327,7 @@ Details and raw results: [benchmarks at a glance](docs/benchmarks/summary.md).
 | --- | --- |
 | Gate: `qed check` (release build, a shared laptop) | 14 to 37 ms per model; generation 22 to 35 ms |
 | One pass: injected reading faults, 5 per model | 1.04 repair rounds with every problem shown, 5.00 when one is shown at a time; `qed fix` alone restores 99% of models, never to a wrong one |
-| Gate faults, hints applied as written | 35 of 35 repaired in one round; 0 with generic hints |
+| Gate faults, hints applied as written | 37 of 37 repaired in one round; 0 with generic hints |
 | Model versus generated code | pump: 800 tokens of model, about 25,700 tokens of C, Rust, SystemVerilog and WebAssembly; shop: 270 tokens, about 11,000 per service profile |
 | Context for an agent on SWE-bench Verified (404 held-out tasks) | a file of the fix in the top 5 for 78%; the code the fix changes: 589 tokens (median), against 8,518 for the files it touches |
 | Resources of generated code | C state = the fewest whole bytes, rounded to alignment; circuit = the fewest bits plus 3 status bits; 16 KB WebAssembly component that imports nothing |
