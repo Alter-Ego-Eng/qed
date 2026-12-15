@@ -360,6 +360,24 @@ impl<'m> Meta<'m> {
                     owned_text(value, go(value)?)
                 )
             }
+            // An optional value with a default: owned for a text, as a
+            // choice of texts is.
+            Expr::Choice { .. } if self.defaulted(e).is_some() => {
+                let (value, default) = self.defaulted(e).expect("matched");
+                let v = self.rust_term(c, value, rule)?;
+                match default {
+                    Expr::StringLit { value } if value.is_empty() => {
+                        format!("{v}.clone().unwrap_or_default()")
+                    }
+                    Expr::StringLit { .. } => {
+                        format!(
+                            "{v}.clone().unwrap_or_else(|| {}.to_string())",
+                            go(default)?
+                        )
+                    }
+                    _ => format!("{v}.unwrap_or({})", go(default)?),
+                }
+            }
             // A text chosen is owned, whatever each value is.
             Expr::Choice {
                 condition,

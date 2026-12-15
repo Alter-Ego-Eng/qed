@@ -700,3 +700,73 @@ fn generated_queries_with_parameters_and_orderings_answer_as_written() {
         }
     }
 }
+
+/// The rules of `model/self/target.tuml` (step 28c), generated into Rust:
+/// every target model meets them, and the broken target fixture breaks each
+/// one whose catalogue entry the gate reports there.
+#[test]
+fn generated_target_rules_agree_with_the_target_gate() {
+    use qed_model::target::Target;
+    let rules = |t: &Target| -> Vec<(&str, bool)> {
+        vec![
+            ("T.Covers", t.a_type_holds_every_integer_the_gate_accepts()),
+            ("T.Exact", t.registers_of_their_own_width_list_no_types()),
+            ("T.Unique", t.types_are_listed_once()),
+            (
+                "T.Outcomes",
+                t.statuses_cover_what_a_cartridge_reports() && t.an_outcome_has_one_status(),
+            ),
+            ("T.Escape", t.reserved_words_are_escaped()),
+            (
+                "T.Refuses",
+                t.fixed_widths_refuse_what_they_cannot_hold() && t.a_construct_is_refused_once(),
+            ),
+            (
+                "T.Emulation",
+                t.a_rewrite_is_stated_once()
+                    && t.emulations
+                        .iter()
+                        .all(|e| t.emulations_have_what_they_need(e)),
+            ),
+            (
+                "T.Overflow",
+                t.facts
+                    .iter()
+                    .all(|f| t.overflow_is_impossible_exactly_without_bounds(f)),
+            ),
+            (
+                "T.Idiom",
+                t.an_idiom_is_stated_once()
+                    && t.idioms
+                        .iter()
+                        .all(|u| t.iterator_idioms_are_not_emulated(u)),
+            ),
+        ]
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut seen = 0;
+    for e in std::fs::read_dir(root.join("model/targets")).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_some_and(|x| x == "tuml") {
+            let t = qed_model::tuml::target::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
+            for (rule, ok) in rules(&t) {
+                assert!(ok, "{}: {rule}", p.display());
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 5, "the target models");
+    let broken: Target = serde_json::from_str(
+        &std::fs::read_to_string(root.join("model/fixtures/targets/broken.target.json")).unwrap(),
+    )
+    .unwrap();
+    let expected =
+        std::fs::read_to_string(root.join("model/fixtures/targets/broken.expected.json")).unwrap();
+    for (rule, ok) in rules(&broken) {
+        // T.Unique also covers statuses and reserved words, still hand-written.
+        if rule == "T.Unique" {
+            continue;
+        }
+        assert_eq!(!ok, expected.contains(&format!("\"{rule}\"")), "{rule}");
+    }
+}

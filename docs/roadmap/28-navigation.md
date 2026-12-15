@@ -45,16 +45,23 @@ done (`starts with a capital letter`, `has only letters and digits`;
 `S.Identifier` from eleven rules): fourteen checks, and the language has the
 closures and text operations step 28 aimed at. `SM.Deterministic` (`no two
 transitions … have the same …`) and, in step 27, `S.TypeResolves` (an
-operation of `qed.tuml`) followed. On 2026-12-15 the target gate's
-`T.Covers`, `T.Exact`, `T.Outcomes` and the type names of `T.Unique` are
-decided by rules of `model/self/target.tuml`, each proved to imply the
-hand-written specification (`covers_iff`, `exact_iff`, `types_once`,
-`outcomes_of_rules`), so `choose_sound` and `choose_total` are unchanged;
-the hand-written code only names the duplicates in the messages. Still
-hand-written, with what each needs: `S.UniqueId` (the ids of every element,
-of several kinds, distinct), `T.TypeRange` (powers of two), `T.Escape` and
-`T.Spelling` (texts of two lists compared), `T.Fact` (exactly one of five
-optional values), the language and requirement gates. Step 29 makes these
+operation of `qed.tuml`) followed. On 2026-12-15 the target gate's `T.Covers`, `T.Exact`, `T.Outcomes`,
+`T.Escape`, `T.Refuses`, `T.Emulation`, `T.Overflow`, `T.Idiom` and the
+type names of `T.Unique` are decided by fourteen rules of
+`model/self/target.tuml`, each proved to imply the hand-written
+specification (`covers_iff`, `exact_iff`, `escape_iff`, `types_once`,
+`outcomes_of_rules`, `refuses_of_rules`, `emulations_of_rules`,
+`overflows_of_rule`, `idioms_of_rules`), so `choose_sound` and
+`choose_total` are unchanged; the hand-written code only names what is
+wrong in the messages, which `check-gate.sh` compares byte for byte. The
+self cartridge reads `(the X if the X is present, otherwise D)` as one
+value (`getD`, `unwrap_or`). Still hand-written, with what each needs:
+`S.UniqueId` (the ids of every element, of several kinds, distinct),
+`T.TypeRange` (powers of two), `T.Spelling` and the statuses and reserved
+words of `T.Unique` (texts of two lists compared, a list of texts
+distinct), `T.Fact` (exactly one of five optional values: `R.InitialRule`
+refuses it, since a new fact has none; the language needs a way to say a
+value is given at creation), the language and requirement gates. Step 29 makes these
 rules shorter to write.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean

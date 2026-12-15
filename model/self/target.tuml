@@ -93,6 +93,46 @@ Rule "an outcome has one status" for a Target:
 > A result maps to one status, so the code a cartridge returns is never a
 > choice (catalogue entry T.Outcomes).
 
+Rule "reserved words are escaped" for a Target:
+  the number of the reserved is equal to 0 or ((the length of (the escape prefix if the escape prefix is present, otherwise "") is greater than 0 or the length of (the escape suffix if the escape suffix is present, otherwise "") is greater than 0) and (for each word of the reserved, for each other word of the reserved, the other word is not equal to (the escape prefix if the escape prefix is present, otherwise "") followed by the word followed by (the escape suffix if the escape suffix is present, otherwise ""))).
+> A reserved word used as a name is escaped with a non-empty prefix or
+> suffix, and an escaped word is not reserved itself (catalogue entry
+> T.Escape).
+
+Rule "fixed widths refuse what they cannot hold" for a Target:
+  the storage is equal to Unbounded or ((there is a refusal of the refuses such that the construct of the refusal is equal to UnrangedInteger) and (there is a refusal of the refuses such that the construct of the refusal is equal to WideRange) and (there is a refusal of the refuses such that the construct of the refusal is equal to Recursion)).
+> A target of fixed widths refuses integers without a range, ranges wider
+> than 32 bits and recursion, so every integer it stores has a type and
+> every procedure is bounded (catalogue entry T.Refuses).
+
+Rule "a construct is refused once" for a Target:
+  no two refuses have the same construct.
+> One reason per refused construct (catalogue entry T.Refuses).
+
+Rule "a rewrite is stated once" for a Target:
+  no two emulations have the same rewrite.
+> One reason per emulation (catalogue entry T.Emulation).
+
+Rule "emulations have what they need" for a Target:
+  for each emulation of the emulations, (the rewrite of the emulation is not equal to UnrolledLists or ((for each refusal of the refuses, the construct of the refusal is not equal to SeveralValues) and (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList))) and (the rewrite of the emulation is not equal to QuantifiersAsLoops or (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList)).
+> Lists are unrolled only where several values are kept and every list has
+> a maximum, and quantifiers become loops only over lists with a maximum
+> (catalogue entry T.Emulation).
+
+Rule "overflow is impossible exactly without bounds" for a Target:
+  for each fact of the facts, (the unsigned overflow of the fact is absent or (the unsigned overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the unsigned overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)) and (the signed overflow of the fact is absent or (the signed overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the signed overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)).
+> Only integers without bounds cannot overflow (catalogue entry
+> T.Overflow).
+
+Rule "an idiom is stated once" for a Target:
+  no two idioms have the same idiom.
+> One meaning per idiom (catalogue entry T.Idiom).
+
+Rule "iterator idioms are not emulated" for a Target:
+  for each idiom use of the idioms, (the idiom of the idiom use is not equal to IteratorQuantifiers and the idiom of the idiom use is not equal to IteratorSums) or (for each emulation of the emulations, the rewrite of the emulation is not equal to QuantifiersAsLoops and the rewrite of the emulation is not equal to UnrolledLists).
+> A target that writes quantifiers and sums with iterators does not also
+> rewrite them as loops or unrolled lists (catalogue entry T.Idiom).
+
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
   - name: text

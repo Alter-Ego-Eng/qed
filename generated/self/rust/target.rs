@@ -569,3 +569,67 @@ impl Target {
         crate::rule_terms::pairwise(&self.statuses, |status, other_status| !(status.meaning == other_status.meaning))
     }
 }
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "reserved words are escaped": the number of the reserved is equal to 0 or ((the length of (the escape prefix if the escape prefix is present, otherwise "") is greater than 0 or the length of (the escape suffix if the escape suffix is present, otherwise "") is greater than 0) and (for each word of the reserved, for each other word of the reserved, the other word is not equal to (the escape prefix if the escape prefix is present, otherwise "") followed by the word followed by (the escape suffix if the escape suffix is present, otherwise ""))).
+    pub fn reserved_words_are_escaped(&self) -> bool {
+        ((self.reserved.len() as i64) == 0) || (((crate::rule_terms::length(&self.escape_prefix.clone().unwrap_or_default()) > 0) || (crate::rule_terms::length(&self.escape_suffix.clone().unwrap_or_default()) > 0)) && self.reserved.iter().all(|word| self.reserved.iter().all(|other_word| (*other_word) != crate::rule_terms::concat(&crate::rule_terms::concat(&self.escape_prefix.clone().unwrap_or_default(), word), &self.escape_suffix.clone().unwrap_or_default()))))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "fixed widths refuse what they cannot hold": the storage is equal to Unbounded or ((there is a refusal of the refuses such that the construct of the refusal is equal to UnrangedInteger) and (there is a refusal of the refuses such that the construct of the refusal is equal to WideRange) and (there is a refusal of the refuses such that the construct of the refusal is equal to Recursion)).
+    pub fn fixed_widths_refuse_what_they_cannot_hold(&self) -> bool {
+        (self.storage == Storage::Unbounded) || ((self.refuses.iter().any(|refusal| refusal.construct == Construct::UnrangedInteger) && self.refuses.iter().any(|refusal| refusal.construct == Construct::WideRange)) && self.refuses.iter().any(|refusal| refusal.construct == Construct::Recursion))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a construct is refused once": no two refuses have the same construct.
+    pub fn a_construct_is_refused_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.refuses, |refusal, other_refusal| !(refusal.construct == other_refusal.construct))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a rewrite is stated once": no two emulations have the same rewrite.
+    pub fn a_rewrite_is_stated_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.emulations, |emulation, other_emulation| !(emulation.rewrite == other_emulation.rewrite))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "emulations have what they need": for each emulation of the emulations, (the rewrite of the emulation is not equal to UnrolledLists or ((for each refusal of the refuses, the construct of the refusal is not equal to SeveralValues) and (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList))) and (the rewrite of the emulation is not equal to QuantifiersAsLoops or (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList)).
+    pub fn emulations_have_what_they_need(&self, emulation: &Emulation) -> bool {
+        ((emulation.rewrite != Rewrite::UnrolledLists) || (self.refuses.iter().all(|refusal| refusal.construct != Construct::SeveralValues) && self.refuses.iter().any(|refusal| refusal.construct == Construct::UnboundedList))) && ((emulation.rewrite != Rewrite::QuantifiersAsLoops) || self.refuses.iter().any(|refusal| refusal.construct == Construct::UnboundedList))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "overflow is impossible exactly without bounds": for each fact of the facts, (the unsigned overflow of the fact is absent or (the unsigned overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the unsigned overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)) and (the signed overflow of the fact is absent or (the signed overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the signed overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)).
+    pub fn overflow_is_impossible_exactly_without_bounds(&self, fact: &LanguageFact) -> bool {
+        ((fact.unsigned_overflow.is_none() || (fact.unsigned_overflow.as_ref().is_some_and(|v| *v == Overflow::Impossible) && (self.storage == Storage::Unbounded))) || (fact.unsigned_overflow.as_ref().is_some_and(|v| *v != Overflow::Impossible) && (self.storage != Storage::Unbounded))) && ((fact.signed_overflow.is_none() || (fact.signed_overflow.as_ref().is_some_and(|v| *v == Overflow::Impossible) && (self.storage == Storage::Unbounded))) || (fact.signed_overflow.as_ref().is_some_and(|v| *v != Overflow::Impossible) && (self.storage != Storage::Unbounded)))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "an idiom is stated once": no two idioms have the same idiom.
+    pub fn an_idiom_is_stated_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.idioms, |idiom_use, other_idiom_use| !(idiom_use.idiom == other_idiom_use.idiom))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "iterator idioms are not emulated": for each idiom use of the idioms, (the idiom of the idiom use is not equal to IteratorQuantifiers and the idiom of the idiom use is not equal to IteratorSums) or (for each emulation of the emulations, the rewrite of the emulation is not equal to QuantifiersAsLoops and the rewrite of the emulation is not equal to UnrolledLists).
+    pub fn iterator_idioms_are_not_emulated(&self, idiom_use: &IdiomUse) -> bool {
+        ((idiom_use.idiom != Idiom::IteratorQuantifiers) && (idiom_use.idiom != Idiom::IteratorSums)) || self.emulations.iter().all(|emulation| (emulation.rewrite != Rewrite::QuantifiersAsLoops) && (emulation.rewrite != Rewrite::UnrolledLists))
+    }
+}

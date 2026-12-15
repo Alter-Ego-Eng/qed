@@ -169,6 +169,25 @@ impl<'m> Meta<'m> {
         }
     }
 
+    /// `(the X if the X is present, otherwise D)`: an optional value with a
+    /// default, read as one value (Lean `getD`, Rust `unwrap_or`).
+    pub(super) fn defaulted<'e>(&self, e: &'e Expr) -> Option<(&'e Expr, &'e Expr)> {
+        match e {
+            Expr::Choice {
+                condition,
+                chosen,
+                other,
+            } => match condition.as_ref() {
+                Expr::Presence {
+                    value,
+                    present: true,
+                } if value == chosen && self.optional(value) => Some((&**value, &**other)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// A value that is not optional, as a Lean term.
     pub(super) fn lean_plain(
         &self,
@@ -408,6 +427,14 @@ impl<'m> Meta<'m> {
                     bound(var),
                     bound(index),
                     go(value)?
+                )
+            }
+            Expr::Choice { .. } if self.defaulted(e).is_some() => {
+                let (value, default) = self.defaulted(e).expect("matched");
+                format!(
+                    "({}.getD {})",
+                    self.lean_expr(c, value, rule)?,
+                    go(default)?
                 )
             }
             Expr::Choice {

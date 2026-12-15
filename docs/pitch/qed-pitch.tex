@@ -1,0 +1,1038 @@
+% qed: pitch deck for a technical audience.
+% Build (LuaLaTeX):
+%   nice -n 19 lualatex -output-directory=BUILD qed-pitch.tex   (twice)
+% Every figure on the "numbers" slides is taken from docs/benchmarks/ and
+% names its source file at the bottom of the slide.
+\documentclass[aspectratio=169,9pt]{beamer}
+
+\usetheme[numbering=fraction,progressbar=frametitle,block=fill]{metropolis}
+\usepackage{fontspec}
+\setsansfont{Noto Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.92]
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{array}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\usepackage{xcolor}
+
+% ---------------------------------------------------------------- colours
+\definecolor{qnavy}{HTML}{1F3A5F}
+\definecolor{qteal}{HTML}{14857A}
+\definecolor{qamber}{HTML}{C97B12}
+\definecolor{qred}{HTML}{B03A2E}
+\definecolor{qgrey}{HTML}{5F6B76}
+\definecolor{qlight}{HTML}{EEF3F7}
+\definecolor{codebg}{HTML}{F5F7FA}
+\setbeamercolor{normal text}{fg=black!85, bg=white}
+\setbeamercolor{frametitle}{bg=qnavy, fg=white}
+\setbeamercolor{alerted text}{fg=qamber}
+\setbeamercolor{progress bar}{fg=qteal, bg=qlight}
+\setbeamercolor{title separator}{fg=qteal}
+\setbeamercolor{block title}{bg=qlight, fg=qnavy}
+\setbeamercolor{block body}{bg=qlight!50}
+\setbeamercolor{example text}{fg=qteal}
+\setbeamerfont{footnote}{size=\tiny}
+
+% ---------------------------------------------------------------- listings
+\lstdefinestyle{base}{
+  basicstyle=\ttfamily\fontsize{6.2}{7.2}\selectfont,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{qlight!60!qgrey},
+  framesep=2pt, xleftmargin=3pt, xrightmargin=3pt,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true, breakindent=12pt,
+  showstringspaces=false, upquote=true,
+  commentstyle=\color{qgrey}\itshape,
+  stringstyle=\color{qred},
+  keywordstyle=\color{qnavy}\bfseries,
+}
+\lstdefinelanguage{tuml}{
+  morekeywords={Model,version,has,initially,from,integer,Rule,for,
+    State,machine,states,on,with,becomes,if,then,set,Patch,Add,Replace,Remove,
+    afterwards,Requirement,refining,Association,Query,each,such,decimal},
+  sensitive=true,
+  morecomment=[l]{>},
+  morestring=[b]",
+}
+\lstdefinelanguage{lean4}{
+  morekeywords={def,theorem,by,intro,unfold,split,at,next,have,exact,cases,
+    omega,fun,match,with,Prop,structure,instance,where,let,if,then,else},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstdefinelanguage{rust2}{
+  morekeywords={pub,fn,let,mut,if,else,return,self,Self,impl,struct,enum,
+    match,i32,u16,u8,Result,Err,Ok},
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]",
+}
+\lstset{style=base}
+
+% ---------------------------------------------------------------- helpers
+% Source line at the bottom-left of a slide.
+\newcommand{\src}[1]{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south west, font=\fontsize{5.2}{6}\selectfont, text=qgrey,
+          text width=13.2cm, align=left, inner sep=0pt]
+      at ([xshift=0.45cm,yshift=0.18cm]current page.south west) {#1};
+  \end{tikzpicture}}
+\newcommand{\rl}[1]{\textbf{\textcolor{qnavy}{#1}}}
+\newcommand{\cmd}[1]{\texttt{\small #1}}
+\newcommand{\yes}{\textcolor{qteal}{\textbf{yes}}}
+\newcommand{\no}{\textcolor{qred}{no}}
+\newcommand{\fpath}[1]{\texttt{\footnotesize #1}}
+
+\tikzset{
+  box/.style={draw=qnavy, fill=qlight, rounded corners=2pt, align=center,
+    font=\scriptsize, inner sep=3pt, minimum height=0.75cm},
+  gate/.style={draw=qamber, fill=qamber!12, diamond, aspect=1.8, align=center,
+    font=\scriptsize, inner sep=1pt},
+  outbox/.style={draw=qteal, fill=qteal!10, rounded corners=2pt, align=center,
+    font=\scriptsize, inner sep=3pt, minimum height=0.75cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, qnavy!80},
+  back/.style={-{Stealth[length=2mm]}, thick, qred!80, dashed},
+  lbl/.style={font=\tiny, text=qgrey, align=center},
+  st/.style={draw=qnavy, fill=qlight, rounded corners=4pt, font=\scriptsize,
+    minimum height=0.55cm, inner sep=3pt},
+}
+
+\title{qed}
+\subtitle{Trust by design for engineering with people and LLMs: a verified model in plain sentences, deterministic code from it}
+\date{December 2026 \textperiodcentered{} Milestone 0 (pre-alpha)}
+\institute{Open source, Apache 2.0 \textperiodcentered{} \url{https://github.com/Alter-Ego-Eng/qed}}
+
+\begin{document}
+
+% ================================================================ 1 title
+\begin{frame}[plain,noframenumbering]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[qnavy] (current page.north west) rectangle ([yshift=-4.1cm]current page.north east);
+  \fill[qteal] ([yshift=-4.1cm]current page.north west) rectangle ([yshift=-4.2cm]current page.north east);
+  \node[anchor=south west, text=white, font=\fontsize{40}{44}\selectfont\bfseries]
+    at ([xshift=1cm,yshift=-3.0cm]current page.north west) {qed};
+  \node[anchor=north west, text=white!85!qteal, font=\small, text width=12cm]
+    at ([xshift=1.05cm,yshift=-3.05cm]current page.north west)
+    {Quod Erat Demonstrandum};
+  \node[anchor=north west, text width=13.5cm, font=\large, text=qnavy, align=left]
+    at ([xshift=1cm,yshift=-4.7cm]current page.north west)
+    {Trust by design for engineering with people and LLMs:\\
+     a verified model in plain sentences, deterministic code from it};
+  \node[anchor=north west, text width=13.5cm, font=\small, text=qgrey, align=left]
+    at ([xshift=1cm,yshift=-6.3cm]current page.north west)
+    {Open source, Apache 2.0 \textperiodcentered{} \url{https://github.com/Alter-Ego-Eng/qed}\\[3pt]
+     December 2026 \textperiodcentered{} Milestone 0 (pre-alpha)};
+\end{tikzpicture}
+\end{frame}
+
+% ================================================================ 2 why now
+\begin{frame}{Why now: generating code is cheap, trusting it is not}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\textbf{What changed}
+\begin{itemize}\small
+  \item LLM agents write thousands of lines in minutes.
+  \item The bottleneck moved to \alert{review and trust}: did the change do
+        what was asked, and nothing else?
+  \item Prose specs drift from code; diffs across many files are hard to read;
+        agents fix one error per round.
+  \item Safety-critical domains (medical, automotive, hardware) cannot accept
+        ``the LLM probably got it right''.
+\end{itemize}
+\column{0.45\textwidth}
+\textbf{qed's answer}
+\begin{itemize}\small
+  \item One source of truth: a \alert{model in plain sentences}.
+  \item Changes are \alert{patches}, checked by a grammar and a
+        \alert{Lean 4 gate} with soundness proofs.
+  \item Code is \alert{generated deterministically}, never edited by the LLM.
+  \item Review is \alert{sentences and diagrams}, before and after.
+\end{itemize}
+\end{columns}
+\vspace{0.4em}
+\begin{center}\small\itshape
+  ``No change is accepted until the gate says \textbf{qed}.''
+\end{center}
+\src{Source: README.md.}
+\end{frame}
+
+% ================================================================ 3 definition
+\begin{frame}{What qed is}
+\begin{block}{A trust-by-design, model-driven code generator for people and LLMs}
+\small
+A system is described by a \textbf{model} written in a \textbf{controlled
+natural language} (\texttt{.tuml}): sentences with exactly one meaning each.
+People and LLM agents change the model \textbf{only through patches}.
+A \textbf{gate written and proved in Lean 4} checks every change.
+\textbf{Deterministic Rust generators} (cartridges) turn the model into code
+and deployments.
+\end{block}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\textbf{\color{qnavy}Trust by design}\\[2pt]
+\scriptsize The model in Git is always one that passed the gate. The same
+model, profile and generator version give the same bytes.
+\column{0.32\textwidth}
+\textbf{\color{qnavy}Readable by people}\\[2pt]
+\scriptsize Non-developers can read the model and its review page; one
+canonical spelling per construct (\texttt{qed fmt}).
+\column{0.32\textwidth}
+\textbf{\color{qnavy}Self-hosted}\\[2pt]
+\scriptsize qed's own IR is generated by qed from its metamodels
+(\fpath{model/self/*.tuml}) and reproduced byte for byte.
+\end{columns}
+\vspace{0.5em}
+\scriptsize\textbf{Targets today:} Rust (axum) services + PostgreSQL, Docker
+Compose, Kubernetes, embedded C with ACSL proofs, \texttt{no\_std} Rust,
+SystemVerilog with formal proofs, WebAssembly components.
+\textbf{qed needs no LLM}: every step is a deterministic command.
+\src{Sources: README.md, CLAUDE.md, docs/guide/architecture.md.}
+\end{frame}
+
+% ================================================================ 4 pipeline
+\begin{frame}{The pipeline}
+\centering
+\begin{tikzpicture}[node distance=0.45cm and 0.5cm]
+  \node[box] (person) {Person};
+  \node[box, below=0.25cm of person] (llm) {LLM agent\\\tiny(optional)};
+  \node[box, below=0.25cm of llm] (code) {Existing or\\edited code};
+  \node[box, right=0.7cm of llm, fill=white] (patch) {Patch\\\tiny(model sentences)};
+  \node[box, right=0.55cm of patch] (parse) {Parser +\\grammar};
+  \node[gate, right=0.55cm of parse] (gate) {Lean\\gate};
+  \node[outbox, right=0.55cm of gate] (model) {Model\\(\texttt{.tuml}) in Git};
+  \node[box, above=0.55cm of model] (review) {Review page:\\sentences, diagrams};
+  \node[box, below=0.6cm of model] (mda) {MDA lowering\\to a profile};
+  \node[gate, left=0.55cm of mda] (pgate) {Platform\\gate};
+  \node[box, below=0.6cm of pgate] (cart) {Rust cartridges};
+  \node[outbox, right=0.55cm of cart] (gen) {Generated code\\and deployments};
+  \node[box, right=0.5cm of gen] (conf) {\texttt{qed conform}:\\derived tests};
+
+  \draw[arr] (person) -- (patch);
+  \draw[arr] (llm) -- (patch);
+  \draw[arr] (code) -- node[lbl, below right=-1pt] {lift} (patch);
+  \draw[arr] (patch) -- (parse);
+  \draw[arr] (parse) -- node[lbl, above] {IR JSON} (gate);
+  \draw[arr] (gate) -- node[lbl, above] {qed} (model);
+  \draw[arr] (model) -- (review);
+  \draw[arr] (model) -- (mda);
+  \draw[arr] (mda) -- (pgate);
+  \draw[arr] (pgate) -- (cart);
+  \draw[arr] (cart) -- (gen);
+  \draw[arr] (gen) -- (conf);
+  \draw[back] (gate.north) |- ++(0,0.95) -| node[lbl, pos=0.25, above]
+     {every problem: element, rule, line, fix} (person.north);
+\end{tikzpicture}
+
+\vspace{0.3em}
+\scriptsize Platform-independent model (PIM) $\rightarrow$ platform-specific
+model (PSM): security, monitoring and scaling are added by the lowering for a
+profile (\texttt{local}, \texttt{cloud}, \texttt{embedded}, \texttt{hardware},
+\texttt{wasm}), never written in the domain model.
+\src{Sources: README.md (``How it works''), docs/guide/architecture.md.}
+\end{frame}
+
+% ================================================================ 5 architecture
+\begin{frame}{Internal architecture}
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\leavevmode\color{qnavy}\raggedright\arraybackslash}p{2.3cm} >{\ttfamily\fontsize{6}{7}\selectfont}p{3.3cm} L@{}}
+\toprule
+Layer & Where & What it does \\
+\midrule
+Language & crates/model/src/tuml & Hand-written parser and canonical printer: deterministic, never backtracks; EBNF in \texttt{model/grammar/tuml.ebnf}. \\
+Model / IR & model/self/qed.tuml, generated/self/ & The one data structure every tool shares; canonical JSON (sorted keys) that Rust and Lean decode and re-encode to identical bytes. \\
+Patches & qed apply, qed grammar & Same language as models (\texttt{Add:}, \texttt{Replace:}, \texttt{Remove}); grammar exported as EBNF, GBNF, Lark for constrained decoding. \\
+Lean gates & lean/Qed/ & Decidable checkers, each with a soundness theorem (\texttt{sorry} fails the build); model, platform, target, language gates. \\
+Diagnostics & model/self/diagnostics.tuml & Catalogue of every rule (105 today, \texttt{qed rules}); each problem: element, rule, line, concrete fix. \\
+MDA lowering & crates/mda, profiles/ & PIM $\rightarrow$ PSM; itself written as a qed transformation, with a Rust oracle back to back. \\
+Cartridges & crates/cartridges/* & Pure functions model $\rightarrow$ files: self, sql-postgres, rust-axum, deploy-compose, deploy-k8s, c-embedded, verilog, rust-no-std, wasm-component. \\
+Change loop & qed change, model/self/process.tuml & Harness loop; itself a state machine in qed's own model. \\
+Agents \& editors & qed mcp, qed guard, qed lsp & MCP server and edit-guard hook for coding agents; language server; VS Code extension. \\
+\bottomrule
+\end{tabularx}
+\src{Sources: CLAUDE.md, docs/guide/architecture.md, \texttt{qed help}, \texttt{qed rules} (rule count on 2026-12-15).}
+\end{frame}
+
+% ================================================================ 6 language
+\begin{frame}[fragile]{The language: a controlled natural language}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{lstlisting}[language=tuml]
+Model Shop, version 1.
+
+An Order has:
+  - total: decimal
+  - item count: integer
+  - paid amount: decimal
+
+Rule "non negative total" for an Order:
+  the total is at least 0.
+
+State machine Lifecycle for an Order:
+  - states: Draft (initial), Placed, Paid, Delivered (final), Cancelled (final)
+  - on place, Draft becomes Placed if the item count is greater than 0
+  ...
+Query large orders with minimum (decimal):
+  each Order such that the total is at least the minimum.
+> The orders worth at least the minimum, for follow-up by sales.
+\end{lstlisting}
+\column{0.42\textwidth}
+\small
+\begin{itemize}
+  \item Inspired by business-rule languages; semantics designed as a
+        \textbf{subset of OMG fUML/Alf}; rules export to and import from
+        \textbf{OCL}.
+  \item One canonical spelling per construct; \texttt{and}/\texttt{or}
+        never mixed without parentheses.
+  \item Behaviour is \textbf{bounded on purpose}: comparisons, arithmetic,
+        \texttt{set}, lists, calls to declared operations.
+  \item \texttt{>} lines are descriptions: people read the model.
+\end{itemize}
+\vspace{0.3em}
+\scriptsize The full 36-line shop model is the whole source of a Rust (axum)
+service with PostgreSQL, authentication, OpenTelemetry and its Compose or
+Kubernetes deployment.
+\end{columns}
+\src{Excerpt of model/domain/shop.tuml (as in README.md); language: docs/guide/language.md, docs/guide/ocl.md.}
+\end{frame}
+
+% ================================================================ 7 gate
+\begin{frame}[fragile]{The Lean gate: every problem at once, each with a fix}
+\begin{lstlisting}[language=tuml]
+A Tank has:
+  - level: integer from 0 to 100, initially 0
+State machine Behaviour for a Tank:
+  - states: Idle (initial), Filling, Drained, Sealed (final)
+  - on fill with amount (integer from 1 to 10), Idle becomes Filling, then set the level to the level plus the amount
+  ...
+  - on seal, Sealed becomes Idle
+\end{lstlisting}
+\vspace{-0.3em}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{5.8}{6.8}\selectfont]
+$ qed check tank.tuml
+tank.tuml:7:38: error[SM.Reachable] Tank.Behaviour.Drained: state Drained cannot be reached from the initial state
+  hint: add a transition that ends in Drained, or remove the state
+tank.tuml:11:3: error[SM.FinalNoExit] Tank.Behaviour[Sealed->Idle on seal]: "on seal, Sealed becomes Idle" leaves the final state Sealed
+  hint: remove the transition, or make its source state not final
+tank.tuml:8:3: error[R.EffectRange] Tank.Behaviour[Idle->Filling on fill]: the level may become anything from 1 to 110, outside its range (from 0 to 100)
+  hint: add the condition "if the level is at most 90" before ", then"
+\end{lstlisting}
+\scriptsize Rules cover structure, state machines, ranges, overflow,
+postconditions, call contracts, queries and (on the platform model) security.
+The range hint computes the \emph{exact} condition, so it can be applied as
+written.
+\src{Example and output excerpt from README.md (``The Lean gate''); all rules: docs/reference/diagnostics.md.}
+\end{frame}
+
+% ================================================================ 8 worked case: request + model
+\begin{frame}[fragile]{Worked case (1/5): a request on an infusion pump}
+\begin{block}{The request, in plain words}
+\footnotesize ``While the pump is running, let the nurse give a bolus: an extra dose
+of up to 50 (5 ml), taken from the remaining volume and counted as
+delivered.''
+\end{block}
+\vspace{-0.2em}
+\begin{lstlisting}[language=tuml]
+Model Pump, version 1.
+> An infusion pump controller: it delivers a programmed volume of medication
+> at a programmed rate, and stops on an occlusion alarm. ...
+A Pump has:
+  - rate: integer from 0 to 1200, initially 0
+  - remaining: integer from 0 to 5000, initially 0
+  - delivered: integer from 0 to 5000, initially 0
+  - alarm count: integer from 0 to 9, initially 0
+  ...
+Rule "never more than programmed" for a Pump:
+  the delivered plus the remaining is at most 5000.
+State machine Therapy for a Pump:
+  - states: Idle (initial), Programmed, Running, Paused, Alarmed, Done, OutOfService (final)
+  - on occlusion, Running becomes Alarmed if the alarm count is less than 9, then set the alarm to Occlusion and set the alarm count to the alarm count plus 1
+  ...
+Requirement "SRS-1 never more than programmed" for a Pump, refining "SYS-1 safe delivery":
+\end{lstlisting}
+\src{Request: model/sessions/pump-bolus/request.txt. Model excerpt: model/domain/pump.tuml (85 lines; every number has a range).}
+\end{frame}
+
+% ================================================================ 9 worked case: patch rounds
+\begin{frame}[fragile]{Worked case (2/5): the patch, and the gate's answer}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\scriptsize\textbf{Round 2: grammar passes, gate rejects}
+\begin{lstlisting}[language=tuml]
+Patch for Pump, version 1.
+
+Add:
+  State machine Therapy for a Pump:
+    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
+      > An extra dose given by the nurse, ...
+\end{lstlisting}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{5.6}{6.6}\selectfont]
+Error R.EffectRange: Pump.Therapy[Running->Running on bolus]
+the remaining may become anything from negative 50 to 4999,
+outside its range (from 0 to 5000).
+Fix: add the condition "if the remaining is at least 50"
+Error R.EffectRange: ... the delivered may become anything
+from 1 to 5050 ... Fix: "if the delivered is at most 4950"
+\end{lstlisting}
+\column{0.48\textwidth}
+\scriptsize\textbf{Round 4: accepted}
+\begin{lstlisting}[language=tuml]
+Patch for Pump, version 1.
+
+Add:
+  State machine Therapy for a Pump:
+    - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than 50 and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
+      > An extra dose given by the nurse, taken from the remaining volume. More than 50 must remain, so a bolus never ends the infusion.
+\end{lstlisting}
+\scriptsize
+\begin{itemize}
+  \item Round 1 used \texttt{integer between 1 and 50}: refused by the
+        grammar (\texttt{expected ")"}).
+  \item Round 3 wrote \texttt{greater than the amount}: the gate could not
+        bound it, and said so.
+  \item The model file is rewritten only after round 4 passes.
+\end{itemize}
+\end{columns}
+\src{Recorded session model/sessions/pump-bolus/ (round-1..4.tpatch, transcript.json), replayed in CI by scripts/check-sessions.sh.}
+\end{frame}
+
+% ================================================================ 10 worked case: diagram + review
+\begin{frame}[fragile]{Worked case (3/5): the diagram and the review page}
+\begin{columns}[T]
+\column{0.61\textwidth}
+\centering
+\begin{tikzpicture}[x=0.97cm,y=0.95cm, every edge/.style={draw, arr}]
+  \node[st] (idle) at (0,0) {Idle};
+  \node[st] (prog) at (2.0,0) {Programmed};
+  \node[st] (run) at (4.2,0) {Running};
+  \node[st] (pause) at (4.2,-1.6) {Paused};
+  \node[st] (alarm) at (6.4,-1.6) {Alarmed};
+  \node[st] (done) at (2.0,-1.6) {Done};
+  \node[st] (oos) at (6.7,0) {OutOfService};
+  \fill[qnavy] (-0.75,0) circle (2pt) coordinate (ini);
+  \draw[arr] (ini) -- (idle);
+  \node[draw=qnavy, circle, inner sep=1.3pt, fill=white] (fin) at (6.7,1.0) {};
+  \fill[qnavy] (fin) circle (1.4pt);
+  \draw[arr] (oos) -- (fin);
+  \draw[arr] (idle) -- node[lbl, above=4pt] {program} (prog);
+  \draw[arr] (prog) -- node[lbl, above=4pt] {start} (run);
+  \draw[arr] (run) -- node[lbl, below, pos=0.5] {occlusion$|$air} (oos);
+  \draw[arr] (run) to[bend left=12] node[lbl, right, pos=0.55] {pause} (pause);
+  \draw[arr] (pause) to[bend left=12] node[lbl, left, pos=0.45] {resume} (run);
+  \draw[arr] (run) -- node[lbl, sloped, above, pos=0.62] {occlusion$|$air} (alarm);
+  \draw[arr] (alarm) -- node[lbl, below] {acknowledge} (pause);
+  \draw[arr] (run) -- node[lbl, sloped, above, pos=0.55] {tick} (done);
+  \draw[arr] (done) -- node[lbl, left] {finish} (idle);
+  \draw[arr] (pause) .. controls (3.2,-2.6) and (-0.6,-2.6) .. node[lbl, below, pos=0.5] {stop} (idle);
+  \draw[arr] (run.north west) .. controls (3.5,0.9) and (4.0,0.9) .. node[lbl, above] {tick, adjust} (run.north);
+  \draw[arr, qteal, very thick] (run.north east) .. controls (4.7,1.0) and (5.3,0.5) .. node[lbl, above, text=qteal, pos=0.35] {\textbf{bolus} (new)} (run.east);
+\end{tikzpicture}
+
+\scriptsize Drawn from the Mermaid state diagram that \texttt{qed render}
+generates for the pump (labels shortened).
+\column{0.37\textwidth}
+\scriptsize\textbf{\texttt{qed diff ... --impact --profile embedded}}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{5.6}{6.6}\selectfont]
+Profile   Cartridge    Files changed  Lines +
+embedded  c-embedded   2              66
+embedded  rust-no-std  1              34
+
+Interfaces changed: embedded/c-embedded/pump.h
+Hazards: no hazard found
+Changes:
+- add the transition "on bolus with amount
+  (integer from 1 to 50), Running becomes
+  Running" to Pump
+\end{lstlisting}
+\begin{itemize}\scriptsize
+  \item Diagrams are projections of the model: generated, never drawn by
+        hand, so they cannot drift.
+  \item Hazards (safety, data, interface, behaviour, resources) come first;
+        on GitHub a workflow posts the review on every pull request.
+\end{itemize}
+\end{columns}
+\src{\texttt{qed render model/domain/pump.tuml}; \texttt{qed diff model/domain/pump.tuml --patch model/sessions/pump-bolus/round-4.tpatch --impact --profile embedded} (columns trimmed).}
+\end{frame}
+
+% ================================================================ 11 worked case: lean
+\begin{frame}[fragile]{Worked case (4/5): the Lean rule behind \texttt{R.EffectRange}}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\scriptsize\textbf{Specification (a \texttt{Prop})}
+\begin{lstlisting}[language=lean4]
+def Spec (m : Model) : Prop :=
+  -- Ranges are on integers and not empty.
+  (∀ a ∈ allAttrs m, ∀ r, a.range = some r → WellFormed a.type r)
+  ∧ ...
+  -- Effects keep ranged attributes within their ranges.
+  ∧ (∀ q ∈ classAssignments m, ∀ r,
+      targetRange (transitionCtx m (q.1, q.2.1)) q.2.2.target = some r →
+      ∀ ρ, Fits (ctxBounds (transitionCtx m (q.1, q.2.1))) ρ →
+        GuardHolds ρ q.2.1.guard →
+      ∀ v, eval ρ q.2.2.value = some (.int v) → (ofRange r).has v)
+  -- Intermediate results of bounded calculations fit 32-bit integers.
+  ∧ ...
+\end{lstlisting}
+\column{0.48\textwidth}
+\scriptsize\textbf{Decidable checker, proved sound}
+\begin{lstlisting}[language=lean4]
+theorem effectCheck_sound ...
+    (h : effectCheck w Γ t a r = none) :
+    ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
+      ∀ v, eval ρ a.value = some (.int v) → (ofRange r).has v := by
+  intro ρ hB hg v hv
+  unfold effectCheck at h
+  ...
+      have := bound_sound (refineOpt_sound hB hg) a.value i v hi hv
+      unfold Iv.within at hw; unfold Iv.has at *
+      omega
+
+theorem sound (m : Model) (h : check m = []) : Spec m := by ...
+\end{lstlisting}
+\scriptsize
+An empty report \emph{implies} the specification: if the gate says
+\textbf{qed}, no event can push a value out of its range, under the guard.
+\end{columns}
+\src{Excerpts of lean/Qed/Gate/Ranges.lean (trimmed with ``...''). Lean 4, no Mathlib.}
+\end{frame}
+
+% ================================================================ 12 worked case: generated code
+\begin{frame}[fragile]{Worked case (5/5): the generated code}
+\begin{columns}[T]
+\column{0.47\textwidth}
+\scriptsize\textbf{\texttt{no\_std} Rust (no heap, no panics, no dependencies)}
+\begin{lstlisting}[language=rust2]
+pub fn bolus(&mut self, amount: i32) -> Result<(), Refusal> {
+    if !(1..=50).contains(&amount) {
+        return Err(Refusal::OutOfRange);
+    }
+    let remaining = i32::from(self.remaining);
+    let delivered = i32::from(self.delivered);
+    let mut next = *self;
+    if self.therapy == PumpTherapy::Running
+        && remaining > 50 && delivered <= 4950 {
+        // Pump.Therapy[Running->Running on bolus]
+        next.therapy = PumpTherapy::Running;
+        next.remaining = fit(remaining - amount)?;
+        next.delivered = fit(delivered + amount)?;
+    } else if self.therapy == PumpTherapy::Running {
+        return Err(Refusal::Refused);
+    } else { ... }
+    self.commit(&next)
+}
+\end{lstlisting}
+\column{0.51\textwidth}
+\scriptsize\textbf{C (MISRA C:2012 oriented) with ACSL contracts for Frama-C}
+\begin{lstlisting}[language=C]
+/*@ requires self == \null || (\valid(self) && pump_valid(self));
+    assigns *self;
+    ensures self != \null ==> pump_valid(self);
+    ensures (self != \null && \result != PUMP_OK) ==>
+        (self->rate == \old(self->rate) && ...);
+    ensures \result != PUMP_RULE_BROKEN; */
+pump_status_t pump_bolus(pump_t *self, int32_t amount)
+{
+    ...
+    } else if ((amount < 1) || (amount > 50)) {
+        status = PUMP_OUT_OF_RANGE;
+    } else {
+        pump_t next = *self;
+        if ((self->therapy == PUMP_THERAPY_RUNNING)
+            && (((int32_t)self->remaining > 50)
+            && ((int32_t)self->delivered <= 4950))) {
+            /* Pump.Therapy[Running->Running on bolus] */
+    ...
+\end{lstlisting}
+\scriptsize State fields use the smallest type for their range (\texttt{u16}, \texttt{u8}).
+\end{columns}
+\src{\texttt{qed gen embedded --model model/sessions/pump-bolus/result.tuml} (rust-no-std/src/lib.rs, c-embedded/pump.c; trimmed). Committed outputs of the original pump: generated/embedded/pump/.}
+\end{frame}
+
+% ================================================================ 13 change loop
+\begin{frame}{The change loop: automatic repair from structured diagnostics}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\centering
+\begin{tikzpicture}[node distance=0.4cm and 0.5cm]
+  \node[box] (req) {Request in\\plain words};
+  \node[box, right=of req] (src) {Source: recorded patches,\\a command, or Claude};
+  \node[box, below=of src] (fix) {Unique corrections\\(misspelt names)};
+  \node[gate, below=0.3cm of fix] (gr) {Grammar};
+  \node[gate, below=0.3cm of gr] (gt) {Lean gate\\+ profiles};
+  \node[outbox, left=0.6cm of gt] (ok) {Model rewritten,\\review, transcript};
+  \draw[arr] (req) -- (src);
+  \draw[arr] (src) -- node[lbl, right] {patch} (fix);
+  \draw[arr] (fix) -- (gr);
+  \draw[arr] (gr) -- (gt);
+  \draw[arr] (gt) -- node[lbl, above] {passes} (ok);
+  \draw[back] (gr.east) -- ++(0.9,0) |- node[lbl, pos=0.25, right] {every\\problem} (src.east);
+  \draw[back] (gt.east) -- ++(1.3,0) |- (src.east);
+\end{tikzpicture}
+\column{0.43\textwidth}
+\small
+\begin{itemize}
+  \item \cmd{qed change MODEL --request TEXT SOURCE}: up to N rounds; the
+        model changes only by a patch that passes.
+  \item The loop is itself a \textbf{state machine in qed's own model}
+        (\fpath{model/self/process.tuml}).
+  \item Every round is in a transcript: outcome, rules broken, tokens.
+  \item Recorded sessions \textbf{replay byte for byte in CI}, without
+        calling an LLM.
+  \item With \texttt{--profile}, the lowering and every generator check the
+        patch too.
+\end{itemize}
+\end{columns}
+\src{Sources: README.md (``qed as a harness''), docs/guide/change-loop.md, \texttt{qed help}.}
+\end{frame}
+
+% ================================================================ 14 agents and editors
+\begin{frame}[fragile]{Under the coding agent you already use}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{MCP server and guard hook}
+\begin{itemize}\small
+  \item \cmd{qed mcp}: tools \texttt{context} (structure, summary, full),
+        \texttt{grammar} (with the model's own names), \texttt{check},
+        \texttt{apply}, \texttt{review}, \texttt{render}, \texttt{generate},
+        \texttt{complete}, \texttt{conform}, \texttt{lift}.
+  \item \cmd{qed guard}: refuses edits of generated files and plain-text
+        edits of models (exit 2, reason on stderr).
+  \item Claude Code plugin, Gemini CLI extension, \texttt{AGENTS.md}, all
+        rendered from one instructions source.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{People in the editor}
+\begin{itemize}\small
+  \item \cmd{qed lsp}: diagnostics, completion of exactly what the grammar
+        allows, hover, go to definition, outline, quick fixes as patches.
+  \item VS Code extension (a thin client of the LSP); any LSP editor works
+        (Neovim, Helix).
+  \item The extension is packaged as a \texttt{.vsix}; Marketplace
+        publication is planned after a release with visual model editing
+        (roadmap step 25).
+\end{itemize}
+\end{columns}
+\vspace{0.4em}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{6.4}{7.4}\selectfont]
+/plugin marketplace add Alter-Ego-Eng/qed
+/plugin install qed@qed
+\end{lstlisting}
+\src{Sources: README.md, docs/guide/agents.md, docs/guide/editors.md, docs/packaging.md (decision of 2026-12-12), editors/vscode/README.md.}
+\end{frame}
+
+% ================================================================ 15 safety targets
+\begin{frame}{Safety-critical targets come first, with proofs}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\leavevmode\color{qnavy}\raggedright\arraybackslash}p{2.4cm} L L@{}}
+\toprule
+Target & Generated & Checked by \\
+\midrule
+Embedded C & MISRA C:2012 oriented; only \texttt{<stdint.h>}, \texttt{<stdbool.h>}, \texttt{<stddef.h>}; smallest fixed-width type per range & gcc strict warnings, cppcheck MISRA; \textbf{ACSL contracts proved by Frama-C WP} (Alt-Ergo) \\
+\texttt{no\_std} Rust & No heap, no panics, no dependencies; core shared with WebAssembly & Clippy pedantic, Cortex-M build, behaviour tests \\
+SystemVerilog & Registers exactly as wide as their ranges; rules as assertions & Verilator lint and simulation, Yosys synthesis; \textbf{k-induction} of ranges, rules, encodings, lossless casts; covers of every transition (yosys-smtbmc, z3), with a mutation self-test \\
+WebAssembly & Component with WIT from the model; imports nothing & wasmtime host \\
+Services & Rust (axum) + PostgreSQL; auth, OpenTelemetry; Compose or Kubernetes & Platform gate on the PSM; compile + clippy; Docker Compose end to end \\
+\bottomrule
+\end{tabularx}
+\vspace{0.5em}
+
+\small \cmd{qed conform DIR --model MODEL} derives tests from the model, runs
+them back to back on the code, and returns the \textbf{shortest event sequence}
+where code and model disagree. Requirements (e.g. IEC~62304 style) are model
+elements traced to code (\cmd{qed trace}).
+\src{Sources: README.md, CLAUDE.md, docs/guide/embedded.md, docs/guide/hardware.md, docs/guide/wasm.md, docs/guide/requirements.md, docs/roadmap.md (steps 8b--8d).}
+\end{frame}
+
+% ================================================================ 16 self-hosting
+\begin{frame}{Self-hosted: qed is built from its own models}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\centering
+\begin{tikzpicture}[node distance=0.6cm]
+  \node[box] (m) {\texttt{model/self/*.tuml}\\qed's metamodels};
+  \node[outbox, below=of m] (ir) {IR types:\\Rust, Lean, JSON Schema\\\texttt{generated/self/}};
+  \node[box, below=of ir] (q) {qed: parser, gate,\\transformations, cartridges};
+  \draw[arr] (m) -- node[lbl, right] {\texttt{qed gen --profile self}} (ir);
+  \draw[arr] (ir) -- node[lbl, right] {compiled into} (q);
+  \draw[arr] (q.west) -- ++(-0.6,0) |- node[lbl, pos=0.25, left] {reads} (m.west);
+\end{tikzpicture}
+\column{0.47\textwidth}
+\small
+\begin{itemize}
+  \item Metamodels in qed's own language: the IR, the platform model, target
+        languages, the words of the language, the rule catalogue,
+        transformations, traces, the change process.
+  \item \textbf{Fixed point checked in CI}: regenerating gives the committed
+        files byte for byte.
+  \item The first model transformation qed runs is written in qed and
+        interpreted.
+  \item The Lean kernel and the proofs stay hand-written: they are the
+        trust anchor.
+\end{itemize}
+\vspace{0.3em}
+\scriptsize Size: 9,742 tokens of metamodel for 41,711 tokens of generated
+Rust and Lean.
+\end{columns}
+\src{Sources: README.md (``Self-hosting''), docs/guide/self-hosting.md; token counts: docs/benchmarks/summary.md (bytes / 4).}
+\end{frame}
+
+% ================================================================ 17 existing code
+\begin{frame}{From existing code back into the model}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{\cmd{qed lift}: deterministic, no LLM on the default path}
+\begin{itemize}\small
+  \item Reads Python, Rust, C, C++, Go, Java, TypeScript, JavaScript into a
+        map of concepts: modules, types, functions, dependencies.
+  \item Ranks the files an issue is about; gives the outline of a file, the
+        impact of a change and the tests to run.
+  \item \textbf{Direct edits of generated code} are lifted into a patch
+        (checked by regeneration and the gate), or refused with the model
+        element to change instead.
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{\cmd{qed translate}: trusted translation}
+\begin{itemize}\small
+  \item Lifts a state machine written in C or Python into a model and states
+        each assumption it makes.
+  \item Gates the model, runs the derived tests on the source, then on the
+        generated C and \texttt{no\_std} Rust.
+  \item Code it cannot read stays outside the model, listed with the reason.
+  \item \alert{Coverage of real code is still small} (see the numbers).
+\end{itemize}
+\end{columns}
+\src{Sources: README.md (``From existing code into the model''), docs/guide/existing-code.md, docs/guide/translation.md.}
+\end{frame}
+
+% ================================================================ 18 numbers: speed & tokens
+\begin{frame}{Numbers (1/3): speed and tokens}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Fast enough for every keystroke}\footnotemark[1]
+\scriptsize
+\begin{tabular}{@{}lr@{}}
+\toprule
+Step (release build, median) & Time \\
+\midrule
+Parse or format a model & 2--6 ms \\
+\texttt{qed check}: shop / pump / metamodel & 13.7 / 19.5 / 37.4 ms \\
+\texttt{gen} embedded / hardware / wasm (pump) & 24.0 / 29.3 / 22.2 ms \\
+\texttt{gen} local / cloud (shop) & 35.4 / 30.8 ms \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+Gate binary: 124 MB $\rightarrow$ 6 MB; \texttt{qed check} pump
+206 $\rightarrow$ 19.5 ms after its own JSON module.\footnotemark[1]
+\column{0.5\textwidth}
+\textbf{The LLM reads and writes the small column}\footnotemark[2]
+\scriptsize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Model & Model & Generated \\
+\midrule
+shop & 268 & 11,314 (\texttt{local}) \\
+     &     & 12,612 (\texttt{cloud}) \\
+pump & 800 & 11,418 (C + \texttt{no\_std} Rust) \\
+     &     & 5,242 (SystemVerilog) \\
+     &     & 9,089 (WebAssembly) \\
+qed's metamodels & 9,742 & 41,711 (Rust + Lean) \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3em}
+Tokens estimated as bytes / 4. This is a ratio of sizes, \alert{not} a
+measured saving of an LLM run.
+\end{columns}
+\footnotetext[1]{\texttt{qed-bench speed}, release build, a shared slow laptop; times depend on the machine. Sources: docs/benchmarks/speed.md and summary.md.}
+\footnotetext[2]{Source: docs/benchmarks/summary.md (``Tokens'').}
+\end{frame}
+
+% ================================================================ 19 numbers: repairs
+\begin{frame}{Numbers (2/3): repairs in one pass, without an LLM}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Reading faults}\footnotemark[1]
+\scriptsize 640 models, 1 to 5 injected misspellings or dropped keywords;
+an oracle repairer fixes exactly the lines a report points at.
+\begin{itemize}\scriptsize
+  \item Faults shown in the first report: \textbf{99--100\%}, no noise.
+  \item Rounds with 5 faults: \textbf{5.00} if one problem is shown at a
+        time, \textbf{1.04} with every problem at once, \textbf{0.00} after
+        \texttt{qed fix}.
+  \item \texttt{qed fix} alone restores \textbf{99\%} or more of models,
+        never to a different valid model.
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{Gate faults, hints applied as written}\footnotemark[2]
+\begin{itemize}\scriptsize
+  \item Ranges written backwards, initial values out of range, removed
+        conditions (every site of the domain models):
+        \textbf{37 of 37 repaired in one round} with qed's concrete hints;
+        \textbf{0} with generic hints.
+  \item \alert{Harder}: faults that still make sense (a reversed comparison,
+        a transition to the wrong state, a removed transition): most pass
+        the gate. For all those that pass, the review page shows a hazard
+        saying what changed.
+\end{itemize}
+\end{columns}
+\vspace{0.3em}
+\begin{center}\scriptsize
+Recorded sessions through \texttt{qed change}: 3 of 3 tasks passed,
+deterministically, at no LLM cost.\footnotemark[3]
+\end{center}
+\footnotetext[1]{docs/benchmarks/faults.md, results/faults.json (seed 1). These measure the reports, not an LLM's skill.}
+\footnotetext[2]{docs/benchmarks/faults.md (``Gate faults'', ``Faults that still make sense''), results/gate.json. The README and summary.md still say 35 of 35 (older count).}
+\footnotetext[3]{docs/benchmarks/summary.md, results/replay.json. Replays of recorded patches, not live LLM runs.}
+\end{frame}
+
+% ================================================================ 20 numbers: coverage
+\begin{frame}{Numbers (3/3): where qed stands on real-world code}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries\raggedright\arraybackslash}p{3.5cm} L >{\leavevmode\color{qgrey}\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+Measure & Result & Kind of figure \\
+\midrule
+SWE-bench Verified: context for an agent (404 held-out tasks) &
+A file of the fix ranked first / top 5 / top 10: \textbf{49\% / 78\% / 86\%}.
+Context: the concepts the fix changes, \textbf{589} tokens (median), against
+8,518 for the whole files it touches. &
+A deterministic \emph{ceiling} on retrieval by \texttt{qed lift}, no LLM;
+not a resolve rate. \\
+Translation of 357 open-source files &
+Python held-out: \textbf{10 of 154} lift and pass the gate (second round);
+3 agree with their model on every derived test in source, generated C and
+generated Rust. C: \textbf{0 of 111} so far. &
+Measured; shows how little of real code is covered today. \\
+VerilogEval v2 (156 problems) &
+\textbf{12 (8\%)} expressible today; 58 (37\%) with combinational outputs;
+96 (62\%) with bit vectors as well. &
+A census of expressibility; 37\% and 62\% are \emph{projections} for
+planned constructs. \\
+Resources (pump, Cortex-M4) &
+C state 10 bytes (46 bits of information); 49 flip-flops in the circuit;
+\texttt{.text} 984 B (C), 992 B (Rust); WebAssembly component about 16 KB. &
+Measured on the generated code. \\
+\bottomrule
+\end{tabularx}
+\vspace{0.4em}
+
+\small\alert{Not yet run:} LLM benchmarks of qed against other approaches
+(planned, roadmap step 16).
+\src{Sources: docs/benchmarks/swe-ceiling.md (results/swe-ceiling-test.json), docs/benchmarks/translate.md (results/translate-test.json), docs/benchmarks/verilog-eval.md (results/verilog-eval-census.json), docs/benchmarks/resources.md (results/resources.json), docs/benchmarks/summary.md.}
+\end{frame}
+
+% ================================================================ 21 CLI
+\begin{frame}{Main commands}
+\scriptsize
+\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\textwidth}{@{}>{\ttfamily\leavevmode\color{qnavy}}l X >{\ttfamily\fontsize{5.8}{7}\selectfont}l@{}}
+\toprule
+\normalfont Command & Does & \normalfont\scriptsize Example \\
+\midrule
+parse  & Print the canonical IR JSON of a model & qed parse model/domain/pump.tuml \\
+fmt    & Rewrite models in canonical layout & qed fmt --check model/domain/*.tuml \\
+check  & Run the Lean gate; every problem with line, rule, fix & qed check model/domain/shop.tuml \\
+apply  & Apply a patch; rewrite the model only if the gate passes & qed apply pump.tuml bolus.tpatch \\
+diff   & Review of a change: sentences, hazards, diagrams, impact & qed diff pump.tuml --patch bolus.tpatch --impact \\
+render & Documentation page with Mermaid diagrams & qed render model/domain/pump.tuml \\
+gen    & Lower and generate for a profile (\texttt{--check}: compare) & qed gen embedded --model model/domain/pump.tuml \\
+change & The change loop: source proposes, gate checks, N rounds & qed change pump.tuml --request "..." --patches r1.tpatch \\
+conform & Tests derived from the model, run on the code & qed conform generated/embedded/pump --model pump.tuml \\
+lift   & Code to model: map, rank, impact; edits to patches & qed lift generated/local/shop --model shop.tuml --profile local \\
+translate & Lift a C or Python state machine, gate it, regenerate & qed translate coffee.py --out coffee/ \\
+mcp / lsp & MCP server for agents / language server for editors & qed mcp \quad qed lsp \\
+\bottomrule
+\end{tabularx}
+\vspace{0.3em}
+
+\scriptsize Also: \texttt{fix}, \texttt{lower}, \texttt{trace}, \texttt{context},
+\texttt{grammar}, \texttt{rules}, \texttt{guard}, \texttt{export --ocl} / \texttt{import --ocl}.
+\src{All commands verified with \texttt{qed help} (debug build, 2026-12-15). Paths in examples shortened.}
+\end{frame}
+
+% ================================================================ 22 comparison (1/2)
+\begin{frame}[t]{How qed compares with agentic workflows (1/2): trust}
+\fontsize{6}{7.1}\selectfont
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.75cm} >{\columncolor{qteal!10}\raggedright\arraybackslash\hsize=1.5\hsize}X *{5}{>{\raggedright\arraybackslash\hsize=0.9\hsize}X}@{}}
+\toprule
+ & \textbf{qed} & \textbf{BMAD Method} & \textbf{GSD} & \textbf{gstack} & \textbf{Superpowers} & \textbf{Agent Skills} \\
+\midrule
+\rl{What it is} & Model-driven generator with a verified model & Agile framework of AI agent personas & Meta-prompting, context engineering, spec-driven development & Skills for planning reviews, code review, QA, a command guard, PRs & Skills framework and method: brainstorm, plan, TDD, review & Open format: folders with a \texttt{SKILL.md} \\
+\rl{Source of truth} & A model in controlled natural language & Prose specs, architecture, tickets & Markdown planning and state files & Design doc and skill instructions & Approved design doc and plan & Skill instructions (no project model) \\
+\rl{What the LLM edits} & Model patches only; code is generated & Code & Code & Code & Code, tests first & Whatever the skill directs \\
+\rl{Formal verification} & Lean gate with soundness proofs; Frama-C, k-induction on outputs & None stated (test architecture module) & None stated (a verify step) & None stated (tests, review panel) & None stated (TDD, code review) & None \\
+\rl{Deterministic output} & Yes, byte for byte, checked in CI & No & No & No & No & Only bundled scripts \\
+\rl{Review artifacts} & Review page: sentences, diagrams, hazards, impact & Docs and tickets & State files, PR & Design doc, PR with evidence & Design doc, plan, per-task reviews & None by default \\
+\bottomrule
+\end{tabularx}
+\src{Descriptions from each project's README or site, read on 2026-12-15 (see References). ``None stated'': no formal verification in those sources. qed: README.md, docs/benchmarks/summary.md.}
+\end{frame}
+
+% ================================================================ 22b comparison (2/2)
+\begin{frame}[t]{How qed compares with agentic workflows (2/2): reach}
+\fontsize{6}{7.1}\selectfont
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.75cm} >{\columncolor{qteal!10}\raggedright\arraybackslash\hsize=1.5\hsize}X *{5}{>{\raggedright\arraybackslash\hsize=0.9\hsize}X}@{}}
+\toprule
+ & \textbf{qed} & \textbf{BMAD Method} & \textbf{GSD} & \textbf{gstack} & \textbf{Superpowers} & \textbf{Agent Skills} \\
+\midrule
+\rl{Codebases} & Its generated targets; \texttt{lift} reads 8 languages & Any & Any & Any & Any & Any domain \\
+\rl{Embedded, hardware} & C, \texttt{no\_std} Rust, SystemVerilog, with proofs & Generic & Generic & Generic (browser QA) & Generic & Generic \\
+\rl{Self-hosted} & Yes (IR from its own metamodels) & -- & -- & -- & -- & -- \\
+\rl{Token approach} & Agent reads the model: shop 268 tokens for 11,314 of generated code & Context carried between sessions & Fresh contexts per subagent & Small skill front matter loaded at start & Fresh subagent per task & Progressive disclosure \\
+\rl{Ease of adoption} & New language to learn; pre-alpha & Install and go & Install and go & Install and go & Install and go & A folder and a file \\
+\rl{Ecosystem} & Claude Code plugin, Gemini CLI, \texttt{AGENTS.md}; small community & Large; several agents and IDEs & Large; many agent runtimes & Large; several hosts & Very large; many agents & Open standard loaded by many tools \\
+\rl{License} & Apache 2.0 & MIT & MIT & MIT & MIT & Apache 2.0 (repository) \\
+\bottomrule
+\end{tabularx}
+\src{Descriptions from each project's README or site, read on 2026-12-15 (see References). ``None stated'': no formal verification in those sources. qed: README.md, docs/benchmarks/summary.md.}
+\end{frame}
+
+% ================================================================ 23 fairness
+\begin{frame}{Where the others are stronger, and what qed does not do yet}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\textbf{\color{qteal}Strengths of the alternatives}
+\begin{itemize}\small
+  \item \textbf{Adoption}: install a few prompts or skills and start; no new
+        language to learn.
+  \item \textbf{Any codebase, any language}, greenfield or legacy, today.
+  \item \textbf{Ecosystems}: large communities, many supported agents and
+        IDEs; Agent Skills is an open standard many tools load.
+  \item \textbf{Workflow breadth}: product discovery, UX, planning, browser
+        QA, shipping.
+\end{itemize}
+\column{0.49\textwidth}
+\textbf{\color{qred}Limits of qed today}
+\begin{itemize}\small
+  \item \textbf{Pre-alpha} (Milestone 0).
+  \item Behaviour language bounded on purpose: algorithms over text and
+        collections stay hand-written, behind declared operations with
+        checked contracts.
+  \item Generated services are Rust only.
+  \item Translation reads one state machine per file; most real files only
+        partly.
+  \item No LLM benchmark against other approaches yet.
+  \item Diagrams are read, not edited (planned: step 25).
+\end{itemize}
+\end{columns}
+\vspace{0.5em}
+\begin{center}\small
+They are complementary: qed runs \emph{under} a coding agent as an MCP server
+and a skill.
+\end{center}
+\src{Sources: README.md (``Standards and limits'', ``Status''), docs/roadmap.md; others: see References.}
+\end{frame}
+
+% ================================================================ 24 roadmap
+\begin{frame}{Roadmap highlights}
+\scriptsize
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{\color{qnavy}Done in Milestone 0 (selection)}
+\begin{itemize}
+  \item Language, patches, Lean gate, self-hosting fixed point (1--5).
+  \item Services, Compose, Kubernetes; embedded C with Frama-C proofs;
+        SystemVerilog with k-induction; \texttt{no\_std} Rust; WebAssembly
+        (8--8d).
+  \item Change loop, MCP server, guard hook, LSP (9, 10, 10b).
+  \item Review pages with hazards and impact (12--14); requirements and
+        traceability (26); postconditions (23); queries (24).
+\end{itemize}
+\textbf{\color{qnavy}In progress}
+\begin{itemize}
+  \item Navigation and rules of the metamodels generating checks (28);
+        modularity (32); a more expressive language (27).
+\end{itemize}
+\column{0.48\textwidth}
+\textbf{\color{qnavy}Planned (selection)}
+\begin{itemize}
+  \item \textbf{16} Measured comparison with an agent editing code and a prose
+        spec workflow: cost per success, repeated runs.
+  \item \textbf{25} Visual model modification: every diagram gesture is a
+        patch through the gate.
+  \item \textbf{30} Operations as models: CI/CD, canary, patching under an
+        action policy.
+  \item \textbf{44} Complex queries: grouping, joins, subqueries, windows.
+  \item \textbf{45} Natural keys by default; constraints and indexes on every
+        target.
+  \item \textbf{46} Fixes for reported vulnerabilities: a bill of materials
+        against OSV and NVD; upgrades proposed as patches through the gates.
+\end{itemize}
+\end{columns}
+\src{Source: docs/roadmap.md (step numbers in bold or in parentheses).}
+\end{frame}
+
+% ================================================================ 25 CTA
+\begin{frame}[fragile]{Open source: try it, break it, extend it}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Apache 2.0}, on GitHub:\\
+\url{https://github.com/Alter-Ego-Eng/qed}
+\begin{lstlisting}[language=bash]
+cargo build --release
+(cd lean && lake build)          # the Lean gate
+target/release/qed check model/domain/shop.tuml
+target/release/qed gen local --model model/domain/shop.tuml
+target/release/qed gen embedded --model model/domain/pump.tuml
+\end{lstlisting}
+\scriptsize Then the tutorial: \fpath{docs/tutorial/01-first-model.md}.
+\column{0.47\textwidth}
+\textbf{Ways to contribute}
+\begin{itemize}\small
+  \item \textbf{A gate rule}: a Lean file with a property, a checker and a
+        soundness theorem.
+  \item \textbf{A target language}: a target model checked by its own gate.
+  \item \textbf{A generator}: a Rust crate implementing one trait.
+  \item \textbf{A domain}: a profile with its rules and generators.
+  \item Models from your domain, benchmarks, user studies (step 17).
+\end{itemize}
+\end{columns}
+\vspace{0.6em}
+\begin{center}
+\Large\color{qnavy} Change the model. Let the gate say \textbf{qed}.
+\end{center}
+\src{Sources: README.md (``Quick start'', ``Extending qed'', ``License''), CONTRIBUTING.md, LICENSE.}
+\end{frame}
+
+% ================================================================ 26 references
+\begin{frame}{References}
+\scriptsize
+\textbf{qed}
+\begin{itemize}
+  \item Repository: \url{https://github.com/Alter-Ego-Eng/qed} (README.md, docs/, docs/benchmarks/)
+\end{itemize}
+\textbf{Compared approaches} (read on 2026-12-15)
+\begin{itemize}
+  \item BMAD Method: \url{https://github.com/bmad-code-org/BMAD-METHOD}
+  \item GSD (Get Shit Done): \url{https://github.com/glittercowboy/get-shit-done} (archived);
+        \url{https://github.com/open-gsd/gsd-core}
+  \item gstack: \url{https://github.com/garrytan/gstack}
+  \item Superpowers: \url{https://github.com/obra/superpowers}
+  \item Agent Skills: \url{https://agentskills.io}, \url{https://github.com/anthropics/skills},
+        \url{https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation}
+\end{itemize}
+\textbf{Tools named}
+\begin{itemize}
+  \item Lean 4 \url{https://lean-lang.org} \textperiodcentered{}
+        Frama-C \url{https://frama-c.com} \textperiodcentered{}
+        Yosys \url{https://yosyshq.net/yosys/} \textperiodcentered{}
+        Model Context Protocol \url{https://modelcontextprotocol.io}
+  \item SWE-bench \url{https://www.swebench.com} \textperiodcentered{}
+        VerilogEval \url{https://github.com/NVlabs/verilog-eval}
+\end{itemize}
+\end{frame}
+
+\end{document}

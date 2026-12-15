@@ -686,4 +686,84 @@ def Target.anOutcomeHasOneStatus (x : Target) : Prop :=
 instance (x : Target) : Decidable (Target.anOutcomeHasOneStatus x) := by
   unfold Target.anOutcomeHasOneStatus; infer_instance
 
+/-- Rule "reserved words are escaped": the number of the reserved is equal to 0 or ((the length of (the escape prefix if the escape prefix is present, otherwise "") is greater than 0 or the length of (the escape suffix if the escape suffix is present, otherwise "") is greater than 0) and (for each word of the reserved, for each other word of the reserved, the other word is not equal to (the escape prefix if the escape prefix is present, otherwise "") followed by the word followed by (the escape suffix if the escape suffix is present, otherwise ""))).
+
+  A reserved word used as a name is escaped with a non-empty prefix or
+  suffix, and an escaped word is not reserved itself (catalogue entry
+  T.Escape). -/
+def Target.reservedWordsAreEscaped (x : Target) : Prop :=
+  (((x.reserved.size : Int) = (0 : Int)) ∨ (((((x.escapePrefix.getD "").length : Int) > (0 : Int)) ∨ (((x.escapeSuffix.getD "").length : Int) > (0 : Int))) ∧ (∀ word ∈ x.reserved.toList, (∀ otherWord ∈ x.reserved.toList, (otherWord ≠ (((x.escapePrefix.getD "") ++ word) ++ (x.escapeSuffix.getD "")))))))
+
+instance (x : Target) : Decidable (Target.reservedWordsAreEscaped x) := by
+  unfold Target.reservedWordsAreEscaped; infer_instance
+
+/-- Rule "fixed widths refuse what they cannot hold": the storage is equal to Unbounded or ((there is a refusal of the refuses such that the construct of the refusal is equal to UnrangedInteger) and (there is a refusal of the refuses such that the construct of the refusal is equal to WideRange) and (there is a refusal of the refuses such that the construct of the refusal is equal to Recursion)).
+
+  A target of fixed widths refuses integers without a range, ranges wider
+  than 32 bits and recursion, so every integer it stores has a type and
+  every procedure is bounded (catalogue entry T.Refuses). -/
+def Target.fixedWidthsRefuseWhatTheyCannotHold (x : Target) : Prop :=
+  ((x.storage = Storage.Unbounded) ∨ (((∃ refusal ∈ x.refuses.toList, (refusal.construct = Construct.UnrangedInteger)) ∧ (∃ refusal ∈ x.refuses.toList, (refusal.construct = Construct.WideRange))) ∧ (∃ refusal ∈ x.refuses.toList, (refusal.construct = Construct.Recursion))))
+
+instance (x : Target) : Decidable (Target.fixedWidthsRefuseWhatTheyCannotHold x) := by
+  unfold Target.fixedWidthsRefuseWhatTheyCannotHold; infer_instance
+
+/-- Rule "a construct is refused once": no two refuses have the same construct.
+
+  One reason per refused construct (catalogue entry T.Refuses). -/
+def Target.aConstructIsRefusedOnce (x : Target) : Prop :=
+  (x.refuses.toList.Pairwise (fun refusal otherRefusal => ¬ (refusal.construct = otherRefusal.construct)))
+
+instance (x : Target) : Decidable (Target.aConstructIsRefusedOnce x) := by
+  unfold Target.aConstructIsRefusedOnce; infer_instance
+
+/-- Rule "a rewrite is stated once": no two emulations have the same rewrite.
+
+  One reason per emulation (catalogue entry T.Emulation). -/
+def Target.aRewriteIsStatedOnce (x : Target) : Prop :=
+  (x.emulations.toList.Pairwise (fun emulation otherEmulation => ¬ (emulation.rewrite = otherEmulation.rewrite)))
+
+instance (x : Target) : Decidable (Target.aRewriteIsStatedOnce x) := by
+  unfold Target.aRewriteIsStatedOnce; infer_instance
+
+/-- Rule "emulations have what they need": for each emulation of the emulations, (the rewrite of the emulation is not equal to UnrolledLists or ((for each refusal of the refuses, the construct of the refusal is not equal to SeveralValues) and (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList))) and (the rewrite of the emulation is not equal to QuantifiersAsLoops or (there is a refusal of the refuses such that the construct of the refusal is equal to UnboundedList)).
+
+  Lists are unrolled only where several values are kept and every list has
+  a maximum, and quantifiers become loops only over lists with a maximum
+  (catalogue entry T.Emulation). -/
+def Target.emulationsHaveWhatTheyNeed (x : Target) (emulation : Emulation) : Prop :=
+  (((emulation.rewrite ≠ Rewrite.UnrolledLists) ∨ ((∀ refusal ∈ x.refuses.toList, (refusal.construct ≠ Construct.SeveralValues)) ∧ (∃ refusal ∈ x.refuses.toList, (refusal.construct = Construct.UnboundedList)))) ∧ ((emulation.rewrite ≠ Rewrite.QuantifiersAsLoops) ∨ (∃ refusal ∈ x.refuses.toList, (refusal.construct = Construct.UnboundedList))))
+
+instance (x : Target) (emulation : Emulation) : Decidable (Target.emulationsHaveWhatTheyNeed x emulation) := by
+  unfold Target.emulationsHaveWhatTheyNeed; infer_instance
+
+/-- Rule "overflow is impossible exactly without bounds": for each fact of the facts, (the unsigned overflow of the fact is absent or (the unsigned overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the unsigned overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)) and (the signed overflow of the fact is absent or (the signed overflow of the fact is equal to Impossible and the storage is equal to Unbounded) or (the signed overflow of the fact is not equal to Impossible and the storage is not equal to Unbounded)).
+
+  Only integers without bounds cannot overflow (catalogue entry
+  T.Overflow). -/
+def Target.overflowIsImpossibleExactlyWithoutBounds (x : Target) (fact : LanguageFact) : Prop :=
+  ((((fact.unsignedOverflow.isNone = true) ∨ ((Option.any (fun v => decide (v = Overflow.Impossible)) fact.unsignedOverflow = true) ∧ (x.storage = Storage.Unbounded))) ∨ ((Option.any (fun v => decide (v ≠ Overflow.Impossible)) fact.unsignedOverflow = true) ∧ (x.storage ≠ Storage.Unbounded))) ∧ (((fact.signedOverflow.isNone = true) ∨ ((Option.any (fun v => decide (v = Overflow.Impossible)) fact.signedOverflow = true) ∧ (x.storage = Storage.Unbounded))) ∨ ((Option.any (fun v => decide (v ≠ Overflow.Impossible)) fact.signedOverflow = true) ∧ (x.storage ≠ Storage.Unbounded))))
+
+instance (x : Target) (fact : LanguageFact) : Decidable (Target.overflowIsImpossibleExactlyWithoutBounds x fact) := by
+  unfold Target.overflowIsImpossibleExactlyWithoutBounds; infer_instance
+
+/-- Rule "an idiom is stated once": no two idioms have the same idiom.
+
+  One meaning per idiom (catalogue entry T.Idiom). -/
+def Target.anIdiomIsStatedOnce (x : Target) : Prop :=
+  (x.idioms.toList.Pairwise (fun idiomUse otherIdiomUse => ¬ (idiomUse.idiom = otherIdiomUse.idiom)))
+
+instance (x : Target) : Decidable (Target.anIdiomIsStatedOnce x) := by
+  unfold Target.anIdiomIsStatedOnce; infer_instance
+
+/-- Rule "iterator idioms are not emulated": for each idiom use of the idioms, (the idiom of the idiom use is not equal to IteratorQuantifiers and the idiom of the idiom use is not equal to IteratorSums) or (for each emulation of the emulations, the rewrite of the emulation is not equal to QuantifiersAsLoops and the rewrite of the emulation is not equal to UnrolledLists).
+
+  A target that writes quantifiers and sums with iterators does not also
+  rewrite them as loops or unrolled lists (catalogue entry T.Idiom). -/
+def Target.iteratorIdiomsAreNotEmulated (x : Target) (idiomUse : IdiomUse) : Prop :=
+  (((idiomUse.idiom ≠ Idiom.IteratorQuantifiers) ∧ (idiomUse.idiom ≠ Idiom.IteratorSums)) ∨ (∀ emulation ∈ x.emulations.toList, ((emulation.rewrite ≠ Rewrite.QuantifiersAsLoops) ∧ (emulation.rewrite ≠ Rewrite.UnrolledLists))))
+
+instance (x : Target) (idiomUse : IdiomUse) : Decidable (Target.iteratorIdiomsAreNotEmulated x idiomUse) := by
+  unfold Target.iteratorIdiomsAreNotEmulated; infer_instance
+
 end Qed.Target

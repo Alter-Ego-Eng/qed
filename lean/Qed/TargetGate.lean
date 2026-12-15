@@ -174,8 +174,30 @@ def EscapeOk (t : Target) : Prop :=
 
 instance (t : Target) : Decidable (EscapeOk t) := by unfold EscapeOk; infer_instance
 
+theorem nonEmpty (s : String) : ((s.length : Int) > 0) ↔ s ≠ "" := by
+  constructor
+  · intro h he; subst he; simp at h
+  · intro h
+    have : s.length ≠ 0 := fun hz => h (String.length_eq_zero_iff.mp hz)
+    omega
+
+/-- The rule "reserved words are escaped" of `model/self/target.tuml`
+decides it (step 28c). -/
+theorem escape_iff (t : Target) : Target.reservedWordsAreEscaped t ↔ EscapeOk t := by
+  unfold Target.reservedWordsAreEscaped EscapeOk reserved escape
+  rw [noneListed, nonEmpty, nonEmpty]
+  constructor
+  · rintro (h | ⟨hp, hw⟩) hne
+    · exact absurd h hne
+    · exact ⟨hp, fun w hw' he => hw w hw' _ he rfl⟩
+  · intro h
+    by_cases hz : t.reserved.toList = []
+    · exact .inl hz
+    · obtain ⟨hp, hw⟩ := h hz
+      exact .inr ⟨hp, fun w hw' o ho he => hw w hw' (he ▸ ho)⟩
+
 def escapeOk (t : Target) : Option Diagnostic :=
-  require (EscapeOk t)
+  require (Target.reservedWordsAreEscaped t)
     (err t.name TargetRule.TEscape
       "a reserved word must be escaped with a non-empty prefix or suffix, \
         and an escaped word must not be reserved itself"
@@ -465,6 +487,138 @@ def idiomOk (t : Target) (i : Idiom) : Option Diagnostic :=
         rewritten (quantifiers as loops, lists unrolled)"
       "list the idiom once under \"Idioms:\", and keep one form for each construct")
 
+/-! ## Rules of `model/self/target.tuml` (step 28c)
+
+The generated rules decide `T.Refuses`, `T.Emulation`, `T.Overflow` and
+`T.Idiom`; each theorem proves they imply the specification, and the
+per-element report only names what is wrong when a rule fails. -/
+
+instance : LawfulBEq Construct where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl {a} := by cases a <;> decide
+
+instance : LawfulBEq Rewrite where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl {a} := by cases a <;> decide
+
+instance : LawfulBEq Idiom where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl {a} := by cases a <;> decide
+
+/-- No duplicates: at most one of each. -/
+theorem count_le_one {α : Type} [BEq α] [LawfulBEq α] {l : List α} (h : l.Nodup) (a : α) :
+    (l.filter (· == a)).length ≤ 1 := by
+  have := List.Nodup.count (a := a) h
+  rw [List.count_eq_length_filter] at this
+  rw [this]; split <;> omega
+
+theorem refuses_of_rules {t : Target} (h1 : Target.fixedWidthsRefuseWhatTheyCannotHold t)
+    (h2 : Target.aConstructIsRefusedOnce t) : ∀ c ∈ allConstructs, RefusesOk t c := by
+  intro c _
+  have hnd : (refused t).Nodup := by unfold refused; exact List.pairwise_map.mpr h2
+  refine ⟨?_, count_le_one hnd c⟩
+  intro hu hm
+  unfold Target.fixedWidthsRefuseWhatTheyCannotHold at h1
+  rcases h1 with h | ⟨⟨⟨r1, m1, e1⟩, ⟨r2, m2, e2⟩⟩, ⟨r3, m3, e3⟩⟩
+  · exact absurd h hu
+  · obtain ⟨m, hm, rfl⟩ := hm
+    simp only [mustRefuse, List.mem_cons, List.not_mem_nil, or_false] at hm
+    unfold refused
+    rcases hm with rfl | rfl | rfl
+    · exact ⟨_, List.mem_map.mpr ⟨r1, m1, rfl⟩, e1⟩
+    · exact ⟨_, List.mem_map.mpr ⟨r2, m2, rfl⟩, e2⟩
+    · exact ⟨_, List.mem_map.mpr ⟨r3, m3, rfl⟩, e3⟩
+
+def refusals (t : Target) : List Diagnostic :=
+  if Target.fixedWidthsRefuseWhatTheyCannotHold t ∧ Target.aConstructIsRefusedOnce t then []
+  else report allConstructs (refusesOk t)
+
+theorem emulations_of_rules {t : Target} (h1 : Target.aRewriteIsStatedOnce t)
+    (h2 : ∀ e ∈ t.emulations.toList, Target.emulationsHaveWhatTheyNeed t e) :
+    ∀ r ∈ allRewrites, EmulationOk t r := by
+  intro r _
+  have hnd : (emulated t).Nodup := by unfold emulated; exact List.pairwise_map.mpr h1
+  refine ⟨count_le_one hnd r, ?_⟩
+  rintro ⟨x, hx, rfl⟩
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
+  have h2 := h2 e he
+  unfold Target.emulationsHaveWhatTheyNeed at h2
+  obtain ⟨hu, hq⟩ := h2
+  cases hr : e.rewrite with
+  | UnrolledLists =>
+    rcases hu with hu | ⟨hall, ⟨f, hf, ef⟩⟩
+    · exact absurd hr hu
+    · refine ⟨?_, ⟨_, List.mem_map.mpr ⟨f, hf, rfl⟩, ef⟩⟩
+      intro r' hr'
+      obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hr'
+      exact hall g hg
+  | QuantifiersAsLoops =>
+    rcases hq with hq | ⟨f, hf, ef⟩
+    · exact absurd hr hq
+    · exact ⟨_, List.mem_map.mpr ⟨f, hf, rfl⟩, ef⟩
+
+def emulationReport (t : Target) : List Diagnostic :=
+  if Target.aRewriteIsStatedOnce t
+      ∧ ∀ e ∈ t.emulations.toList, Target.emulationsHaveWhatTheyNeed t e then []
+  else report allRewrites (emulationOk t)
+
+/-- One overflow of a fact, read by the rule. -/
+theorem overflow_case {o : Overflow} {v : Option Overflow} {s : Storage} (hv : v = some o)
+    (h : (v.isNone = true ∨ (Option.any (fun w => decide (w = Overflow.Impossible)) v = true
+        ∧ s = Storage.Unbounded))
+      ∨ (Option.any (fun w => decide (w ≠ Overflow.Impossible)) v = true
+        ∧ s ≠ Storage.Unbounded)) : (o = .Impossible ↔ s = .Unbounded) := by
+  subst hv
+  simp only [Option.isNone_some, Option.any_some, decide_eq_true_eq] at h
+  rcases h with (h | ⟨h1, h2⟩) | ⟨h1, h2⟩
+  · exact absurd h (by decide)
+  · exact ⟨fun _ => h2, fun _ => h1⟩
+  · exact ⟨fun e => absurd e h1, fun e => absurd e h2⟩
+
+theorem overflows_of_rule {t : Target}
+    (h : ∀ f ∈ t.facts.toList, Target.overflowIsImpossibleExactlyWithoutBounds t f) :
+    ∀ o ∈ overflows t, OverflowOk t o := by
+  intro o ho
+  unfold overflows facts at ho
+  obtain ⟨f, hf, ho⟩ := List.mem_flatMap.mp ho
+  have h := h f hf
+  unfold Target.overflowIsImpossibleExactlyWithoutBounds at h
+  obtain ⟨hu, hs⟩ := h
+  unfold OverflowOk
+  rcases List.mem_append.mp ho with ho | ho
+  · exact overflow_case (Option.mem_toList.mp ho) hu
+  · exact overflow_case (Option.mem_toList.mp ho) hs
+
+def overflowReport (t : Target) : List Diagnostic :=
+  if ∀ f ∈ t.facts.toList, Target.overflowIsImpossibleExactlyWithoutBounds t f then []
+  else report (overflows t) (overflowOk t)
+
+theorem idioms_of_rules {t : Target} (h1 : Target.anIdiomIsStatedOnce t)
+    (h2 : ∀ u ∈ t.idioms.toList, Target.iteratorIdiomsAreNotEmulated t u) :
+    ∀ i ∈ allIdioms, IdiomOk t i := by
+  intro i _
+  have hnd : (idioms t).Nodup := by unfold idioms; exact List.pairwise_map.mpr h1
+  refine ⟨count_le_one hnd i, ?_⟩
+  rintro ⟨x, hx, rfl⟩ hit r hr
+  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hx
+  have h2 := h2 u hu
+  unfold Target.iteratorIdiomsAreNotEmulated at h2
+  rcases h2 with ⟨n1, n2⟩ | hall
+  · exfalso
+    revert hit
+    cases hi : u.idiom <;> simp_all [iterates]
+  · unfold emulated at hr
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hr
+    exact hall e he
+
+def idiomReport (t : Target) : List Diagnostic :=
+  if Target.anIdiomIsStatedOnce t
+      ∧ ∀ u ∈ t.idioms.toList, Target.iteratorIdiomsAreNotEmulated t u then []
+  else report allIdioms (idiomOk t)
+
 /-! ## The target gate -/
 
 def Spec (t : Target) : Prop :=
@@ -492,13 +646,13 @@ def gate (t : Target) : List Diagnostic :=
   ++ report (words t).eraseDups (uniqueWordOk t)
   ++ report [t] escapeOk
   ++ outcomes t
-  ++ report allConstructs (refusesOk t)
-  ++ report allRewrites (emulationOk t)
+  ++ refusals t
+  ++ emulationReport t
   ++ report (facts t) (factOk t)
   ++ report allKeys (onceKeyOk t)
-  ++ report (overflows t) (overflowOk t)
+  ++ overflowReport t
   ++ report (spellings t).eraseDups (spellingOk t)
-  ++ report allIdioms (idiomOk t)
+  ++ idiomReport t
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
@@ -514,18 +668,30 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     next hr => exact types_once hr
     next => exact fun n hn => require_sound (report_sound hUniqT n (List.mem_eraseDups.mpr hn))
   · exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
-  · exact require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl))
+  · exact (escape_iff t).mp (require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl)))
   · unfold outcomes at hOut
     split at hOut
     next hr => exact outcomes_of_rules hr.1 hr.2
     next => exact fun o ho => require_sound (report_sound hOut o ho)
-  · exact fun c hc => require_sound (report_sound hRef c hc)
-  · exact fun r hr => require_sound (report_sound hEm r hr)
+  · unfold refusals at hRef
+    split at hRef
+    next hr => exact refuses_of_rules hr.1 hr.2
+    next => exact fun c hc => require_sound (report_sound hRef c hc)
+  · unfold emulationReport at hEm
+    split at hEm
+    next hr => exact emulations_of_rules hr.1 hr.2
+    next => exact fun r hr => require_sound (report_sound hEm r hr)
   · exact fun f hf => require_sound (report_sound hFact f hf)
   · exact fun k hk => require_sound (report_sound hKey k hk)
-  · exact fun o ho => require_sound (report_sound hOver o ho)
+  · unfold overflowReport at hOver
+    split at hOver
+    next hr => exact overflows_of_rule hr
+    next => exact fun o ho => require_sound (report_sound hOver o ho)
   · exact fun n hn => require_sound (report_sound hSpell n (List.mem_eraseDups.mpr hn))
-  · exact fun i hi => require_sound (report_sound hIdiom i hi)
+  · unfold idiomReport at hIdiom
+    split at hIdiom
+    next hr => exact idioms_of_rules hr.1 hr.2
+    next => exact fun i hi => require_sound (report_sound hIdiom i hi)
 
 /-! ## What cartridges rely on -/
 
