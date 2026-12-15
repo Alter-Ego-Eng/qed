@@ -282,8 +282,9 @@ impl<'m> Meta<'m> {
             } => {
                 let a = self.list_attr(c, list, rule)?;
                 let same = go(same)?;
+                // One key alone is already parenthesised: `!(a == b)`.
                 let both = if matches!(filter.as_ref(), Expr::BoolLit { value: true }) {
-                    same
+                    bare(same)
                 } else {
                     format!(
                         "{} && {} && {same}",

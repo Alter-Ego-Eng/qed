@@ -61,8 +61,22 @@ def CoversOk (t : Target) : Prop := t.storage = .FirstType → ∃ ty ∈ types 
 
 instance (t : Target) : Decidable (CoversOk t) := by unfold CoversOk; infer_instance
 
+/-- The rule "a type holds every integer the gate accepts" of
+`model/self/target.tuml` decides it (step 28c). -/
+theorem covers_iff (t : Target) : Target.aTypeHoldsEveryIntegerTheGateAccepts t ↔ CoversOk t := by
+  unfold Target.aTypeHoldsEveryIntegerTheGateAccepts CoversOk Covers types int32Min int32Max
+  constructor
+  · rintro (h | ⟨ty, hty, h1, h2⟩) hf
+    · exact absurd hf h
+    · exact ⟨ty, hty, h1, h2⟩
+  · intro h
+    by_cases hf : t.storage = .FirstType
+    · obtain ⟨ty, hty, h1, h2⟩ := h hf
+      exact .inr ⟨ty, hty, h1, h2⟩
+    · exact .inl hf
+
 def coversOk (t : Target) : Option Diagnostic :=
-  require (CoversOk t)
+  require (Target.aTypeHoldsEveryIntegerTheGateAccepts t)
     (err t.name TargetRule.TCovers
       "no type holds every 32-bit integer, so some ranges the gate accepts have no type"
       "add a type that holds -2147483648 to 2147483647, last")
@@ -73,8 +87,29 @@ def ExactOk (t : Target) : Prop := t.storage ≠ .FirstType → types t = []
 
 instance (t : Target) : Decidable (ExactOk t) := by unfold ExactOk; infer_instance
 
+/-- An array of no elements, as generated rules count (`the number of the
+types is equal to 0`). -/
+theorem noneListed {α : Type} (xs : Array α) : ((xs.size : Int) = 0) ↔ xs.toList = [] := by
+  rw [← Array.length_toList]
+  constructor
+  · intro h; exact List.eq_nil_of_length_eq_zero (by omega)
+  · intro h; simp [h]
+
+/-- The rule "registers of their own width list no types" decides it. -/
+theorem exact_iff (t : Target) : Target.registersOfTheirOwnWidthListNoTypes t ↔ ExactOk t := by
+  unfold Target.registersOfTheirOwnWidthListNoTypes ExactOk types
+  rw [noneListed]
+  constructor
+  · rintro (h | h) hf
+    · exact absurd h hf
+    · exact h
+  · intro h
+    by_cases hf : t.storage = .FirstType
+    · exact .inl hf
+    · exact .inr (h hf)
+
 def exactOk (t : Target) : Option Diagnostic :=
-  require (ExactOk t)
+  require (Target.registersOfTheirOwnWidthListNoTypes t)
     (err t.name TargetRule.TExact
       "integers are not stored in the first type that holds them, yet types are listed"
       "remove the types, or store integers in the first type that holds them")
@@ -99,6 +134,25 @@ def uniqueTypeOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (typeNames t) n)
     (err (at_ t n) TargetRule.TUnique s!"the type {n} is listed more than once"
       "list each type once")
+
+/-- No duplicates: each member is there once. -/
+theorem once_of_pairwise {xs : List String} (h : xs.Pairwise (· ≠ ·)) {n : String}
+    (hn : n ∈ xs) : once xs n := by
+  unfold once
+  rw [← List.count_eq_length_filter, List.Nodup.count h]
+  simp [hn]
+
+/-- The rule "types are listed once" decides; the names it finds twice are
+what the diagnostics name. -/
+theorem types_once {t : Target} (h : Target.typesAreListedOnce t) :
+    ∀ n ∈ typeNames t, once (typeNames t) n := by
+  intro n hn
+  apply once_of_pairwise _ hn
+  unfold typeNames types
+  exact List.pairwise_map.mpr h
+
+def uniqueTypes (t : Target) : List Diagnostic :=
+  if Target.typesAreListedOnce t then [] else report (typeNames t).eraseDups (uniqueTypeOk t)
 
 def uniqueWordOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (words t) n)
@@ -152,12 +206,46 @@ def outcomeWords : Outcome → String
   | .Refused => "refused"
   | .RuleBroken => "rule broken"
 
+instance : LawfulBEq Outcome where
+  eq_of_beq {a b} h := by
+    cases a <;> cases b <;> first | rfl | exact absurd h (by decide)
+  rfl {a} := by cases a <;> decide
+
+/-- The rules "statuses cover what a cartridge reports" and "an outcome has
+one status" decide every outcome at once. -/
+theorem outcomes_of_rules {t : Target} (hc : Target.statusesCoverWhatACartridgeReports t)
+    (h1 : Target.anOutcomeHasOneStatus t) : ∀ o ∈ allOutcomes, OutcomeOk t o := by
+  intro o _
+  have hnd : (meanings t).Nodup := by
+    unfold meanings statuses
+    exact List.pairwise_map.mpr h1
+  refine ⟨?_, ?_⟩
+  · intro hne hr
+    unfold Target.statusesCoverWhatACartridgeReports at hc
+    rcases hc with h0 | ⟨⟨⟨⟨s1, m1, e1⟩, ⟨s2, m2, e2⟩⟩, ⟨s3, m3, e3⟩⟩, ⟨s4, m4, e4⟩⟩
+    · exact absurd ((noneListed _).mp h0) (by simpa [meanings, statuses] using hne)
+    · obtain ⟨r, hr, rfl⟩ := hr
+      simp only [required, List.mem_cons, List.not_mem_nil, or_false] at hr
+      unfold meanings statuses
+      rcases hr with rfl | rfl | rfl | rfl
+      · exact ⟨_, List.mem_map.mpr ⟨s1, m1, rfl⟩, e1⟩
+      · exact ⟨_, List.mem_map.mpr ⟨s2, m2, rfl⟩, e2⟩
+      · exact ⟨_, List.mem_map.mpr ⟨s3, m3, rfl⟩, e3⟩
+      · exact ⟨_, List.mem_map.mpr ⟨s4, m4, rfl⟩, e4⟩
+  · have := List.Nodup.count (a := o) hnd
+    rw [List.count_eq_length_filter] at this
+    rw [this]; split <;> omega
+
 def outcomeOk (t : Target) (o : Outcome) : Option Diagnostic :=
   require (OutcomeOk t o)
     (err t.name TargetRule.TOutcomes
       s!"the outcome \"{outcomeWords o}\" needs exactly one status (a target with statuses \
         has out of range, not allowed, refused and rule broken; the others are optional)"
       "list one status per outcome")
+
+def outcomes (t : Target) : List Diagnostic :=
+  if Target.statusesCoverWhatACartridgeReports t ∧ Target.anOutcomeHasOneStatus t then []
+  else report allOutcomes (outcomeOk t)
 
 /-! ## T.Refuses: what fixed-width storage cannot hold is refused, once
 
@@ -400,10 +488,10 @@ def gate (t : Target) : List Diagnostic :=
   report (types t) (typeOk t)
   ++ report [t] coversOk
   ++ report [t] exactOk
-  ++ report (typeNames t).eraseDups (uniqueTypeOk t)
+  ++ uniqueTypes t
   ++ report (words t).eraseDups (uniqueWordOk t)
   ++ report [t] escapeOk
-  ++ report allOutcomes (outcomeOk t)
+  ++ outcomes t
   ++ report allConstructs (refusesOk t)
   ++ report allRewrites (emulationOk t)
   ++ report (facts t) (factOk t)
@@ -419,12 +507,18 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     hFact⟩, hKey⟩, hOver⟩, hSpell⟩, hIdiom⟩ := h
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun ty hty => require_sound (report_sound hType ty hty)
-  · exact require_sound (report_sound hCov t (List.mem_singleton.mpr rfl))
-  · exact require_sound (report_sound hExact t (List.mem_singleton.mpr rfl))
-  · exact fun n hn => require_sound (report_sound hUniqT n (List.mem_eraseDups.mpr hn))
+  · exact (covers_iff t).mp (require_sound (report_sound hCov t (List.mem_singleton.mpr rfl)))
+  · exact (exact_iff t).mp (require_sound (report_sound hExact t (List.mem_singleton.mpr rfl)))
+  · unfold uniqueTypes at hUniqT
+    split at hUniqT
+    next hr => exact types_once hr
+    next => exact fun n hn => require_sound (report_sound hUniqT n (List.mem_eraseDups.mpr hn))
   · exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
   · exact require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl))
-  · exact fun o ho => require_sound (report_sound hOut o ho)
+  · unfold outcomes at hOut
+    split at hOut
+    next hr => exact outcomes_of_rules hr.1 hr.2
+    next => exact fun o ho => require_sound (report_sound hOut o ho)
   · exact fun c hc => require_sound (report_sound hRef c hc)
   · exact fun r hr => require_sound (report_sound hEm r hr)
   · exact fun f hf => require_sound (report_sound hFact f hf)

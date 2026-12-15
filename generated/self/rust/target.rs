@@ -529,3 +529,43 @@ pub struct IdiomUse {
     pub idiom: Idiom,
     pub meaning: String,
 }
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a type holds every integer the gate accepts": the storage is not equal to FirstType or (there is a type of the types such that the min of the type is at most negative 2147483648 and the max of the type is at least 2147483647).
+    pub fn a_type_holds_every_integer_the_gate_accepts(&self) -> bool {
+        (self.storage != Storage::FirstType) || self.types.iter().any(|r#type| (r#type.min <= -2147483648) && (r#type.max >= 2147483647))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "registers of their own width list no types": the storage is equal to FirstType or the number of the types is equal to 0.
+    pub fn registers_of_their_own_width_list_no_types(&self) -> bool {
+        (self.storage == Storage::FirstType) || ((self.types.len() as i64) == 0)
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "types are listed once": no two types have the same name.
+    pub fn types_are_listed_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.types, |storage_type, other_storage_type| !(storage_type.name == other_storage_type.name))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "statuses cover what a cartridge reports": the number of the statuses is equal to 0 or ((there is a status of the statuses such that the meaning of the status is equal to OutOfRange) and (there is a status of the statuses such that the meaning of the status is equal to NotAllowed) and (there is a status of the statuses such that the meaning of the status is equal to Refused) and (there is a status of the statuses such that the meaning of the status is equal to RuleBroken)).
+    pub fn statuses_cover_what_a_cartridge_reports(&self) -> bool {
+        ((self.statuses.len() as i64) == 0) || (((self.statuses.iter().any(|status| status.meaning == Outcome::OutOfRange) && self.statuses.iter().any(|status| status.meaning == Outcome::NotAllowed)) && self.statuses.iter().any(|status| status.meaning == Outcome::Refused)) && self.statuses.iter().any(|status| status.meaning == Outcome::RuleBroken))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "an outcome has one status": no two statuses have the same meaning.
+    pub fn an_outcome_has_one_status(&self) -> bool {
+        crate::rule_terms::pairwise(&self.statuses, |status, other_status| !(status.meaning == other_status.meaning))
+    }
+}

@@ -634,4 +634,56 @@ instance : FromJson Target where
       facts := (← j.getWith (Json.toArray fromJson?) "facts"),
       idioms := (← j.getWith (Json.toArray fromJson?) "idioms") }
 
+/-! ## Rules -/
+
+/-- Rule "a type holds every integer the gate accepts": the storage is not equal to FirstType or (there is a type of the types such that the min of the type is at most negative 2147483648 and the max of the type is at least 2147483647).
+
+  Integers stored in the first type that holds them always find one: every
+  range the gate accepts fits 32 bits (catalogue entry T.Covers). -/
+def Target.aTypeHoldsEveryIntegerTheGateAccepts (x : Target) : Prop :=
+  ((x.storage ≠ Storage.FirstType) ∨ (∃ type ∈ x.types.toList, ((type.min ≤ (-2147483648 : Int)) ∧ (type.max ≥ (2147483647 : Int)))))
+
+instance (x : Target) : Decidable (Target.aTypeHoldsEveryIntegerTheGateAccepts x) := by
+  unfold Target.aTypeHoldsEveryIntegerTheGateAccepts; infer_instance
+
+/-- Rule "registers of their own width list no types": the storage is equal to FirstType or the number of the types is equal to 0.
+
+  A target that stores each integer in exactly its width, or without a
+  bound, has no table of types to choose from (catalogue entry T.Exact). -/
+def Target.registersOfTheirOwnWidthListNoTypes (x : Target) : Prop :=
+  ((x.storage = Storage.FirstType) ∨ ((x.types.size : Int) = (0 : Int)))
+
+instance (x : Target) : Decidable (Target.registersOfTheirOwnWidthListNoTypes x) := by
+  unfold Target.registersOfTheirOwnWidthListNoTypes; infer_instance
+
+/-- Rule "types are listed once": no two types have the same name.
+
+  A name in code stands for one type (catalogue entry T.Unique). -/
+def Target.typesAreListedOnce (x : Target) : Prop :=
+  (x.types.toList.Pairwise (fun storageType otherStorageType => ¬ (storageType.name = otherStorageType.name)))
+
+instance (x : Target) : Decidable (Target.typesAreListedOnce x) := by
+  unfold Target.typesAreListedOnce; infer_instance
+
+/-- Rule "statuses cover what a cartridge reports": the number of the statuses is equal to 0 or ((there is a status of the statuses such that the meaning of the status is equal to OutOfRange) and (there is a status of the statuses such that the meaning of the status is equal to NotAllowed) and (there is a status of the statuses such that the meaning of the status is equal to Refused) and (there is a status of the statuses such that the meaning of the status is equal to RuleBroken)).
+
+  A target with statuses has one for each result a generated event can
+  report; ok and invalid argument are optional (catalogue entry
+  T.Outcomes). -/
+def Target.statusesCoverWhatACartridgeReports (x : Target) : Prop :=
+  (((x.statuses.size : Int) = (0 : Int)) ∨ ((((∃ status ∈ x.statuses.toList, (status.meaning = Outcome.OutOfRange)) ∧ (∃ status ∈ x.statuses.toList, (status.meaning = Outcome.NotAllowed))) ∧ (∃ status ∈ x.statuses.toList, (status.meaning = Outcome.Refused))) ∧ (∃ status ∈ x.statuses.toList, (status.meaning = Outcome.RuleBroken))))
+
+instance (x : Target) : Decidable (Target.statusesCoverWhatACartridgeReports x) := by
+  unfold Target.statusesCoverWhatACartridgeReports; infer_instance
+
+/-- Rule "an outcome has one status": no two statuses have the same meaning.
+
+  A result maps to one status, so the code a cartridge returns is never a
+  choice (catalogue entry T.Outcomes). -/
+def Target.anOutcomeHasOneStatus (x : Target) : Prop :=
+  (x.statuses.toList.Pairwise (fun status otherStatus => ¬ (status.meaning = otherStatus.meaning)))
+
+instance (x : Target) : Decidable (Target.anOutcomeHasOneStatus x) := by
+  unfold Target.anOutcomeHasOneStatus; infer_instance
+
 end Qed.Target

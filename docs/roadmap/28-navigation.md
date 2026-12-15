@@ -43,11 +43,19 @@ distinct`). Closures done (`… is reachable from … through …`, `SM.Reachabl
 from a rule, `lean/QedRules.lean` proved once): thirteen checks. Text tests
 done (`starts with a capital letter`, `has only letters and digits`;
 `S.Identifier` from eleven rules): fourteen checks, and the language has the
-closures and text operations step 28 aimed at. Still hand-written, with what
-each needs: `S.TypeResolves` (kinds of an abstract class), `S.UniqueId` (the
-ids of every element, distinct), `SM.Deterministic` (comparing two elements
-of one list), the target, language and requirement gates (text operations on
-spellings, lists of keys). Step 29 makes these rules shorter to write.
+closures and text operations step 28 aimed at. `SM.Deterministic` (`no two
+transitions … have the same …`) and, in step 27, `S.TypeResolves` (an
+operation of `qed.tuml`) followed. On 2026-12-15 the target gate's
+`T.Covers`, `T.Exact`, `T.Outcomes` and the type names of `T.Unique` are
+decided by rules of `model/self/target.tuml`, each proved to imply the
+hand-written specification (`covers_iff`, `exact_iff`, `types_once`,
+`outcomes_of_rules`), so `choose_sound` and `choose_total` are unchanged;
+the hand-written code only names the duplicates in the messages. Still
+hand-written, with what each needs: `S.UniqueId` (the ids of every element,
+of several kinds, distinct), `T.TypeRange` (powers of two), `T.Escape` and
+`T.Spelling` (texts of two lists compared), `T.Fact` (exactly one of five
+optional values), the language and requirement gates. Step 29 makes these
+rules shorter to write.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language

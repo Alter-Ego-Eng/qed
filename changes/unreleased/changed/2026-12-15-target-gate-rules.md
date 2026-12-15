@@ -1,0 +1,1 @@
+- The target gate decides `T.Covers`, `T.Exact`, `T.Outcomes` and the uniqueness of type names with rules of `model/self/target.tuml`, proved in Lean to imply its specification; its diagnostics are unchanged.
