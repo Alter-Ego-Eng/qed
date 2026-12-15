@@ -2,6 +2,7 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedRules
 
 namespace Qed.Language
 
@@ -172,5 +173,55 @@ instance : FromJson Language where
       descriptionMarker := (← j.getWith fromJson? "descriptionMarker"),
       words := (← j.getWith (Json.toArray fromJson?) "words"),
       tolerances := (← j.getWith (Json.toArray fromJson?) "tolerances") }
+
+/-! ## Rules -/
+
+/-- Rule "a word is listed once": no two words have the same spelling.
+
+  A spelling has one role (catalogue entry L.Unique). -/
+def Language.aWordIsListedOnce (x : Language) : Prop :=
+  (x.words.toList.Pairwise (fun word otherWord => ¬ (word.spelling = otherWord.spelling)))
+
+instance (x : Language) : Decidable (Language.aWordIsListedOnce x) := by
+  unfold Language.aWordIsListedOnce; infer_instance
+
+/-- Rule "a tolerated phrase is listed once": no two tolerances have the same written.
+
+  A phrase is rewritten one way (catalogue entry L.Tolerated). -/
+def Language.aToleratedPhraseIsListedOnce (x : Language) : Prop :=
+  (x.tolerances.toList.Pairwise (fun tolerance otherTolerance => ¬ (tolerance.written = otherTolerance.written)))
+
+instance (x : Language) : Decidable (Language.aToleratedPhraseIsListedOnce x) := by
+  unfold Language.aToleratedPhraseIsListedOnce; infer_instance
+
+/-- Rule "accepted phrases do not chain": for each tolerance of the tolerances, the accepted of the tolerance is equal to false or (for each other tolerance of the tolerances, the written of the other tolerance is not equal to the canonical of the tolerance).
+
+  An accepted phrase is read as a phrase of the language, never as another
+  tolerated phrase, so one replacement reaches the language (catalogue
+  entry L.Accepted). -/
+def Language.acceptedPhrasesDoNotChain (x : Language) (tolerance : Tolerance) : Prop :=
+  ((tolerance.accepted = false) ∨ (∀ otherTolerance ∈ x.tolerances.toList, (otherTolerance.written ≠ tolerance.canonical)))
+
+instance (x : Language) (tolerance : Tolerance) : Decidable (Language.acceptedPhrasesDoNotChain x tolerance) := by
+  unfold Language.acceptedPhrasesDoNotChain; infer_instance
+
+/-- Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
+
+  Letters and digits, starting with a letter, capitalised exactly when the
+  word opens a declaration or operation (catalogue entry L.Spelling). -/
+def Word.aWordIsSpelledCanonically (x : Word) : Prop :=
+  ((QedRules.lettersAndDigits x.spelling = true) ∧ (((x.role = Role.Opener) ∧ (QedRules.capitalFirst x.spelling = true)) ∨ ((x.role ≠ Role.Opener) ∧ (QedRules.lowercaseFirst x.spelling = true))))
+
+instance (x : Word) : Decidable (Word.aWordIsSpelledCanonically x) := by
+  unfold Word.aWordIsSpelledCanonically; infer_instance
+
+/-- Rule "a tolerated phrase is not its own canonical phrase": the written is not equal to the canonical.
+
+  A rewrite changes the phrase (catalogue entry L.Tolerated). -/
+def Tolerance.aToleratedPhraseIsNotItsOwnCanonicalPhrase (x : Tolerance) : Prop :=
+  (x.written ≠ x.canonical)
+
+instance (x : Tolerance) : Decidable (Tolerance.aToleratedPhraseIsNotItsOwnCanonicalPhrase x) := by
+  unfold Tolerance.aToleratedPhraseIsNotItsOwnCanonicalPhrase; infer_instance
 
 end Qed.Language

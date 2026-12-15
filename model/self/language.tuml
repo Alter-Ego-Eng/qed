@@ -30,11 +30,30 @@ A Language has:
   - tolerances: list of Tolerance
     > Phrases accepted for the language's own, in the order tried.
 
+Rule "a word is listed once" for a Language:
+  no two words have the same spelling.
+> A spelling has one role (catalogue entry L.Unique).
+
+Rule "a tolerated phrase is listed once" for a Language:
+  no two tolerances have the same written.
+> A phrase is rewritten one way (catalogue entry L.Tolerated).
+
+Rule "accepted phrases do not chain" for a Language:
+  for each tolerance of the tolerances, the accepted of the tolerance is equal to false or (for each other tolerance of the tolerances, the written of the other tolerance is not equal to the canonical of the tolerance).
+> An accepted phrase is read as a phrase of the language, never as another
+> tolerated phrase, so one replacement reaches the language (catalogue
+> entry L.Accepted).
+
 A Word has:
 > A word of the language.
   - spelling: text
   - role: Role
   - grammars: list of Grammar
+
+Rule "a word is spelled canonically" for a Word:
+  the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
+> Letters and digits, starting with a letter, capitalised exactly when the
+> word opens a declaration or operation (catalogue entry L.Spelling).
 
 A Tolerance has:
 > A phrase people and LLMs write for one of the language's (`equals` for
@@ -48,3 +67,7 @@ A Tolerance has:
   - accepted: boolean
     > Read as the canonical phrase without a fix: a phrase no text of the
     > grammar contains, whose canonical phrase is no tolerated phrase.
+
+Rule "a tolerated phrase is not its own canonical phrase" for a Tolerance:
+  the written is not equal to the canonical.
+> A rewrite changes the phrase (catalogue entry L.Tolerated).

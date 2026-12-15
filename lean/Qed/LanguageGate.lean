@@ -33,10 +33,26 @@ def once (xs : List String) (x : String) : Prop := (xs.filter (· == x)).length 
 instance (xs : List String) (x : String) : Decidable (once xs x) := by
   unfold once; infer_instance
 
+/-- No duplicates: each member is there once. -/
+theorem once_of_pairwise {xs : List String} (h : xs.Pairwise (· ≠ ·)) {n : String}
+    (hn : n ∈ xs) : once xs n := by
+  unfold once
+  rw [← List.count_eq_length_filter, List.Nodup.count h]
+  simp [hn]
+
 /-- Words are named after the language: `qed.becomes`. -/
 def at_ (l : Language) (w : String) : String := s!"{l.name}.{w}"
 
 /-! ## L.Unique: every word is listed once -/
+
+/-- The rule "a word is listed once" decides; the spellings found twice
+are what the diagnostics name. -/
+theorem spellings_once {l : Language} (h : Language.aWordIsListedOnce l) :
+    ∀ s ∈ spellings l, once (spellings l) s := by
+  intro s hs
+  apply once_of_pairwise _ hs
+  unfold spellings words
+  exact List.pairwise_map.mpr h
 
 def uniqueOk (l : Language) (s : String) : Option Diagnostic :=
   require (once (spellings l) s)
@@ -45,13 +61,10 @@ def uniqueOk (l : Language) (s : String) : Option Diagnostic :=
 
 /-! ## L.Spelling: one canonical spelling; openers and only openers capitalised -/
 
-def SpellingOk (w : Word) : Prop :=
-  w.spelling ≠ ""
-  ∧ w.spelling.all Char.isAlphanum = true
-  ∧ w.spelling.front.isAlpha = true
-  ∧ (w.role = .Opener ↔ w.spelling.front.isUpper = true)
-
-instance (w : Word) : Decidable (SpellingOk w) := by unfold SpellingOk; infer_instance
+/-- Letters and digits, starting with a capital letter for an opener and a
+lowercase letter otherwise: the rule "a word is spelled canonically" of
+`model/self/language.tuml` (step 28c), generated. -/
+abbrev SpellingOk := Word.aWordIsSpelledCanonically
 
 def spellingOk (l : Language) (w : Word) : Option Diagnostic :=
   require (SpellingOk w)
@@ -123,6 +136,16 @@ def TolOk (l : Language) (t : Tolerance) : Prop :=
 instance (l : Language) (t : Tolerance) : Decidable (TolOk l t) := by
   unfold TolOk; infer_instance
 
+/-- The rules "a tolerated phrase is listed once" and "a tolerated phrase is
+not its own canonical phrase" decide it. -/
+theorem tolerances_of_rules {l : Language} (h1 : Language.aToleratedPhraseIsListedOnce l)
+    (h2 : ∀ t ∈ tolerances l, Tolerance.aToleratedPhraseIsNotItsOwnCanonicalPhrase t) :
+    ∀ t ∈ tolerances l, TolOk l t := by
+  intro t ht
+  refine ⟨once_of_pairwise ?_ (List.mem_map.mpr ⟨t, ht, rfl⟩), h2 t ht⟩
+  unfold writtens tolerances
+  exact List.pairwise_map.mpr h1
+
 def tolOk (l : Language) (t : Tolerance) : Option Diagnostic :=
   require (TolOk l t)
     (err (at_ l t.written) LanguageRule.LTolerated
@@ -153,6 +176,18 @@ def AcceptedOk (l : Language) (t : Tolerance) : Prop :=
 instance (l : Language) (t : Tolerance) : Decidable (AcceptedOk l t) := by
   unfold AcceptedOk; infer_instance
 
+/-- The rule "accepted phrases do not chain" decides it. -/
+theorem accepted_of_rule {l : Language}
+    (h : ∀ t ∈ tolerances l, Language.acceptedPhrasesDoNotChain l t) :
+    ∀ t ∈ tolerances l, AcceptedOk l t := by
+  intro t ht ha hin
+  have h := h t ht
+  unfold Language.acceptedPhrasesDoNotChain at h
+  rcases h with hf | hall
+  · rw [ha] at hf; exact absurd hf (by decide)
+  · obtain ⟨o, ho, he⟩ := List.mem_map.mp hin
+    exact hall o ho he
+
 def acceptedOk (l : Language) (t : Tolerance) : Option Diagnostic :=
   require (AcceptedOk l t)
     (err (at_ l t.written) LanguageRule.LAccepted
@@ -172,34 +207,57 @@ def Spec (l : Language) : Prop :=
   ∧ (∀ t ∈ tolerances l, AcceptedOk l t)
 
 /-- Every violation. -/
+def uniques (l : Language) : List Diagnostic :=
+  if Language.aWordIsListedOnce l then [] else report (spellings l).eraseDups (uniqueOk l)
+
+def tolerated (l : Language) : List Diagnostic :=
+  if Language.aToleratedPhraseIsListedOnce l
+      ∧ ∀ t ∈ tolerances l, Tolerance.aToleratedPhraseIsNotItsOwnCanonicalPhrase t then []
+  else report (tolerances l) (tolOk l)
+
+def accepted (l : Language) : List Diagnostic :=
+  if ∀ t ∈ tolerances l, Language.acceptedPhrasesDoNotChain l t then []
+  else report (tolerances l) (acceptedOk l)
+
 def gate (l : Language) : List Diagnostic :=
-  report (spellings l).eraseDups (uniqueOk l)
+  uniques l
   ++ report (words l) (spellingOk l)
   ++ report (words l) (grammarsOk l)
   ++ report [l] typesOk
   ++ report [l] valuesOk
-  ++ report (tolerances l) (tolOk l)
+  ++ tolerated l
   ++ report (tolerances l) (canonOk l)
-  ++ report (tolerances l) (acceptedOk l)
+  ++ accepted l
 
 theorem language_gate_sound (l : Language) (h : gate l = []) : Spec l := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨hU, hS⟩, hG⟩, hT⟩, hV⟩, hTo⟩, hC⟩, hA⟩ := h
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact fun s hs => require_sound (report_sound hU s (List.mem_eraseDups.mpr hs))
+  · unfold uniques at hU
+    split at hU
+    next hr => exact spellings_once hr
+    next => exact fun s hs => require_sound (report_sound hU s (List.mem_eraseDups.mpr hs))
   · exact fun w hw => require_sound (report_sound hS w hw)
   · exact fun w hw => require_sound (report_sound hG w hw)
   · exact require_sound (report_sound hT l (List.mem_singleton.mpr rfl))
   · exact require_sound (report_sound hV l (List.mem_singleton.mpr rfl))
-  · exact fun t ht => require_sound (report_sound hTo t ht)
+  · unfold tolerated at hTo
+    split at hTo
+    next hr => exact tolerances_of_rules hr.1 hr.2
+    next => exact fun t ht => require_sound (report_sound hTo t ht)
   · exact fun t ht => require_sound (report_sound hC t ht)
-  · exact fun t ht => require_sound (report_sound hA t ht)
+  · unfold accepted at hA
+    split at hA
+    next hr => exact accepted_of_rule hr
+    next => exact fun t ht => require_sound (report_sound hA t ht)
 
 /-- What the generated syntax colouring relies on: a capitalised word at the
 start of a line is an opener, and no opener is a type or value word. -/
 theorem opener_capitalised (l : Language) (hs : Spec l) (w : Word) (hw : w ∈ words l)
-    (ho : w.role = .Opener) : w.spelling.front.isUpper = true :=
-  ((hs.2.1 w hw).2.2.2).mp ho
+    (ho : w.role = .Opener) : QedRules.capitalFirst w.spelling = true := by
+  obtain ⟨_, h | ⟨hn, _⟩⟩ := hs.2.1 w hw
+  · exact h.2
+  · exact absurd ho hn
 
 end Qed.LanguageGate

@@ -1,0 +1,1 @@
+- The language gate decides `L.Unique`, `L.Spelling`, `L.Tolerated` and `L.Accepted` with rules of `model/self/language.tuml`, proved in Lean to imply its specification; diagnostics are unchanged.

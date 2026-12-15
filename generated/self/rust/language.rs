@@ -139,3 +139,43 @@ pub struct Tolerance {
     /// grammar contains, whose canonical phrase is no tolerated phrase.
     pub accepted: bool,
 }
+
+#[rustfmt::skip]
+impl Language {
+    /// Rule "a word is listed once": no two words have the same spelling.
+    pub fn a_word_is_listed_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.words, |word, other_word| !(word.spelling == other_word.spelling))
+    }
+}
+
+#[rustfmt::skip]
+impl Language {
+    /// Rule "a tolerated phrase is listed once": no two tolerances have the same written.
+    pub fn a_tolerated_phrase_is_listed_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.tolerances, |tolerance, other_tolerance| !(tolerance.written == other_tolerance.written))
+    }
+}
+
+#[rustfmt::skip]
+impl Language {
+    /// Rule "accepted phrases do not chain": for each tolerance of the tolerances, the accepted of the tolerance is equal to false or (for each other tolerance of the tolerances, the written of the other tolerance is not equal to the canonical of the tolerance).
+    pub fn accepted_phrases_do_not_chain(&self, tolerance: &Tolerance) -> bool {
+        (!tolerance.accepted) || self.tolerances.iter().all(|other_tolerance| other_tolerance.written != tolerance.canonical)
+    }
+}
+
+#[rustfmt::skip]
+impl Word {
+    /// Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
+    pub fn a_word_is_spelled_canonically(&self) -> bool {
+        crate::rule_terms::letters_and_digits(&self.spelling) && (((self.role == Role::Opener) && crate::rule_terms::capital_first(&self.spelling)) || ((self.role != Role::Opener) && crate::rule_terms::lowercase_first(&self.spelling)))
+    }
+}
+
+#[rustfmt::skip]
+impl Tolerance {
+    /// Rule "a tolerated phrase is not its own canonical phrase": the written is not equal to the canonical.
+    pub fn a_tolerated_phrase_is_not_its_own_canonical_phrase(&self) -> bool {
+        self.written != self.canonical
+    }
+}

@@ -55,7 +55,10 @@ specification (`covers_iff`, `exact_iff`, `escape_iff`, `types_once`,
 `choose_total` are unchanged; the hand-written code only names what is
 wrong in the messages, which `check-gate.sh` compares byte for byte. The
 self cartridge reads `(the X if the X is present, otherwise D)` as one
-value (`getD`, `unwrap_or`). Still hand-written, with what each needs:
+value (`getD`, `unwrap_or`). The language gate's `L.Unique`,
+`L.Spelling`, `L.Tolerated` and `L.Accepted` are decided by five rules of
+`model/self/language.tuml` (`L.Spelling` is the generated rule itself,
+stated with the same text tests). Still hand-written, with what each needs:
 `S.UniqueId` (the ids of every element, of several kinds, distinct),
 `T.TypeRange` (powers of two), `T.Spelling` and the statuses and reserved
 words of `T.Unique` (texts of two lists compared, a list of texts
