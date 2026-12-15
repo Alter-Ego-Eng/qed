@@ -650,7 +650,10 @@ impl Resolver {
         let mut cur = class;
         while let Some(i) = cur {
             let c = &model.classes[i];
-            if let Some(a) = c.attrs.iter().find(|a| a.name == name) {
+            if let Some(a) = c
+                .attributes_named(name)
+                .and_then(|found| found.first().copied())
+            {
                 return Some(a);
             }
             cur = c

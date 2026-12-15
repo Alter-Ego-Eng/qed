@@ -201,40 +201,50 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
         for c in &corrected {
             eprintln!("qed: round {round}: corrected {c}");
         }
-        let (outcome, rules, fb, model) = match tuml::apply_all_with(&model_text, &patch, &used) {
-            Err(problems) => {
-                let r = report::Reading {
-                    problems: &problems,
-                    model: (model_file, &model_text),
-                    patch: Some((&patch_name, &patch)),
-                };
-                let fb = r.feedback();
-                (Outcome::Invalid, Vec::new(), fb, None)
-            }
-            Ok((model, map)) => {
-                let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
-                for p in &o.profiles {
-                    diagnostics.extend(profile_diagnostics(&model, p)?);
-                }
-                let errors: Vec<&Diagnostic> = diagnostics
-                    .iter()
-                    .filter(|d| d.severity == Severity::Error)
-                    .collect();
-                if errors.is_empty() {
-                    (Outcome::Accepted, Vec::new(), String::new(), Some(model))
-                } else {
-                    let sources = Sources {
-                        model: Some((model_file, &model_text)),
+        // How many errors the grammar and the gates report: the event the
+        // loop's state machine takes (`check with errors`).
+        let (outcome, rules, fb, model, count) =
+            match tuml::apply_all_with(&model_text, &patch, &used) {
+                Err(problems) => {
+                    let r = report::Reading {
+                        problems: &problems,
+                        model: (model_file, &model_text),
                         patch: Some((&patch_name, &patch)),
-                        map: Some(&map),
                     };
-                    let locations: Vec<_> = diagnostics.iter().map(|d| sources.locate(d)).collect();
-                    let rules = errors.iter().map(|d| d.rule.clone()).collect();
-                    let fb = report::markdown(&diagnostics, &locations);
-                    (Outcome::Rejected, rules, fb, None)
+                    let fb = r.feedback();
+                    (
+                        Outcome::Invalid,
+                        Vec::new(),
+                        fb,
+                        None,
+                        problems.len().max(1),
+                    )
                 }
-            }
-        };
+                Ok((model, map)) => {
+                    let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
+                    for p in &o.profiles {
+                        diagnostics.extend(profile_diagnostics(&model, p)?);
+                    }
+                    let errors: Vec<&Diagnostic> = diagnostics
+                        .iter()
+                        .filter(|d| d.severity == Severity::Error)
+                        .collect();
+                    if errors.is_empty() {
+                        (Outcome::Accepted, Vec::new(), String::new(), Some(model), 0)
+                    } else {
+                        let sources = Sources {
+                            model: Some((model_file, &model_text)),
+                            patch: Some((&patch_name, &patch)),
+                            map: Some(&map),
+                        };
+                        let locations: Vec<_> =
+                            diagnostics.iter().map(|d| sources.locate(d)).collect();
+                        let rules = errors.iter().map(|d| d.rule.clone()).collect();
+                        let fb = report::markdown(&diagnostics, &locations);
+                        (Outcome::Rejected, rules, fb, None, errors.len())
+                    }
+                }
+            };
         match &outcome {
             Outcome::Accepted => eprintln!("qed: round {round}: the patch passes the gate"),
             Outcome::Invalid => eprintln!("qed: round {round}: invalid patch: {}", fb.trim()),
@@ -270,12 +280,13 @@ pub fn run(model_file: &str, args: &[&str]) -> Result<()> {
             corrected,
             usage: proposal.usage,
         });
-        if let Some(m) = model {
-            run.accept();
+        // The state machine decides: accepted exactly when there is no error.
+        let count = i64::try_from(count.min(10_000)).expect("at most 10000");
+        assert!(run.check(count), "a proposal is being checked");
+        if let (Progress::Accepted, Some(m)) = (&run.progress, model) {
             accepted = Some((m, patch));
             break;
         }
-        run.refuse();
         feedback = Some(fb);
     }
     debug_assert!(matches!(

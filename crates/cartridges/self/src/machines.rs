@@ -94,10 +94,10 @@ impl<'m> Meta<'m> {
     fn events(sm: &'m StateMachine) -> Result<Vec<(&'m str, Vec<&'m Transition>)>, CartridgeError> {
         let mut out: Vec<(&str, Vec<&Transition>)> = Vec::new();
         for t in &sm.transitions {
-            if !t.event.params.is_empty() || !t.updates.is_empty() || !t.calls.is_empty() {
+            if !t.updates.is_empty() || !t.calls.is_empty() {
                 return Err(unsupported(
                     &t.id,
-                    "an event with parameters, lists or calls in a process (not generated yet)",
+                    "an event with lists or calls in a process (not generated yet)",
                 ));
             }
             if t.after.is_some() {
@@ -107,6 +107,14 @@ impl<'m> Meta<'m> {
                 ));
             }
             match out.iter_mut().find(|(e, _)| *e == t.event.name) {
+                // One method per event: its transitions take the same
+                // parameters.
+                Some((_, ts)) if ts[0].event.params != t.event.params => {
+                    return Err(unsupported(
+                        &t.id,
+                        "transitions of one event with different parameters in a process",
+                    ));
+                }
                 Some((_, ts)) => ts.push(t),
                 None => out.push((&t.event.name, vec![t])),
             }
@@ -157,12 +165,8 @@ impl<'m> Meta<'m> {
             }
             s.push_str("        }\n    }\n");
             for (event, ts) in Self::events(sm)? {
-                s.push_str(&format!(
-                    "\n    /// Event \"{}\": fires the first transition whose state and condition hold; whether one did.\n    pub fn {}(&mut self) -> bool {{\n",
-                    qed_model::tuml::names::words(event),
-                    rust_ident(&snake(event))
-                ));
-                for t in ts {
+                let mut body = String::new();
+                for t in &ts {
                     let mut cond = format!(
                         "self.{field} == {}::{}",
                         sm.name,
@@ -171,12 +175,12 @@ impl<'m> Meta<'m> {
                     if let Some(g) = &t.guard {
                         cond.push_str(&format!(" && {}", self.rust_term(c, g, &t.id)?));
                     }
-                    s.push_str(&format!("        if {cond} {{\n"));
+                    body.push_str(&format!("        if {cond} {{\n"));
                     // Every new value from the values before the transition.
                     let mut sets = Vec::new();
                     for (i, a) in t.effect.iter().enumerate() {
                         let attr = self.member_attr(&a.target, &t.id)?;
-                        s.push_str(&format!(
+                        body.push_str(&format!(
                             "            let value{i} = {};\n",
                             bare(self.rust_term(c, &a.value, &t.id)?)
                         ));
@@ -185,13 +189,31 @@ impl<'m> Meta<'m> {
                             rust_ident(&snake(&attr.name))
                         ));
                     }
-                    s.push_str(&sets.concat());
-                    s.push_str(&format!(
+                    body.push_str(&sets.concat());
+                    body.push_str(&format!(
                         "            self.{field} = {}::{};\n            return true;\n        }}\n",
                         sm.name,
                         Self::state_name(sm, &t.target)
                     ));
                 }
+                // The event's parameters; a value outside its range fires
+                // nothing, as a service refuses it.
+                let params = &ts[0].event.params;
+                let (args, prologue, outside) = self.rust_params(params, &body, &sm.id)?;
+                let mut sig = vec!["&mut self".to_string()];
+                sig.extend(args);
+                s.push_str(&format!(
+                    "\n    /// Event \"{}\": fires the first transition whose state and condition hold; whether one did.\n    pub fn {}({}) -> bool {{\n{prologue}",
+                    qed_model::tuml::names::words(event),
+                    rust_ident(&snake(event)),
+                    sig.join(", ")
+                ));
+                if let Some(c) = outside {
+                    s.push_str(&format!(
+                        "        if {c} {{\n            return false;\n        }}\n"
+                    ));
+                }
+                s.push_str(&body);
                 s.push_str("        false\n    }\n");
             }
             s.push_str("}\n");
@@ -223,8 +245,13 @@ impl<'m> Meta<'m> {
                 fields.join(", ")
             ));
             for (event, ts) in Self::events(sm)? {
+                let (binders, inside) = self.lean_params(&ts[0].event.params, &sm.id)?;
+                let decl: String = binders
+                    .iter()
+                    .map(|(b, t)| format!(" ({b} : {t})"))
+                    .collect();
                 s.push_str(&format!(
-                    "\n/-- Event \"{}\": the {} after the first transition whose state and condition hold, or none. -/\ndef {}.{} (x : {}) : Option {} :=\n",
+                    "\n/-- Event \"{}\": the {} after the first transition whose state and condition hold, or none. -/\ndef {}.{} (x : {}){decl} : Option {} :=\n",
                     qed_model::tuml::names::words(event),
                     c.name,
                     c.name,
@@ -232,6 +259,9 @@ impl<'m> Meta<'m> {
                     c.name,
                     c.name
                 ));
+                if let Some(c) = &inside {
+                    s.push_str(&format!("  if ¬ ({c}) then none else\n"));
+                }
                 for t in ts {
                     let mut cond = format!(
                         "x.{field} = {}.{}",

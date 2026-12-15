@@ -249,8 +249,34 @@ names the lists of a class, a hand-written Lean theorem
 (`listAttributes_are_lists`) proves it gives the attributes the gate takes
 for lists, and a test compares the Rust method with the gate's test on
 every class of the repository's models and fixtures
-(`crates/model/tests/self_rules.rs`). Queries with parameters or an
-ordering, and finders, are refused for now, with the reason.
+(`crates/model/tests/self_rules.rs`).
+
+A parameter is an argument of both. A value outside its range or length
+gives no answer (`None`), as a service refuses it, and the theorem then
+speaks of the answers given (`h : x.q n = some answers`). An ordering is a
+stable sort on both sides (Rust `sort_by`, Lean `List.mergeSort`), so equal
+keys keep the order of the list; for an integer key, a second theorem
+(`_sorted`) proves the answers in order, by `List.pairwise_mergeSort` and
+`omega`. `attributes named` of `qed.tuml` finds an attribute by its name,
+for the resolver and the OCL import; `secrets by name` and `settings by
+name` of `psm.tuml` give the order the lowering writes deployments in.
+Finders, parameters that are objects, and orderings by a decimal (a
+metamodel keeps decimals as texts) or by an optional attribute are refused,
+with the reason.
+
+```tuml
+Model Stock, version 1.
+
+A Part has:
+  - stock: integer from 0 to 100
+
+A Bin has:
+  - parts: list of Part
+
+Query low parts for a Bin with most (integer from 0 to 100):
+  each part of the parts such that the stock of the part is less than the most, ordered by the stock, highest first.
+> The parts with fewer than so many in stock, the fullest first.
+```
 
 ### qed's processes as state machines
 
@@ -267,8 +293,15 @@ that fires the first transition whose state and condition hold and says
 whether one did; in Lean, a function giving the object after it, or none.
 The effects are computed from the values before the transition, as in the
 simulator. `qed change` drives the generated `Change`; the theorems of
-`lean/Qed/Process.lean` are proved from the generated functions. Events
-with parameters, lists, calls or times are refused for now.
+`lean/Qed/Process.lean` are proved from the generated functions.
+
+An event's parameters are arguments of its method and function, and a
+value outside its range fires nothing. The loop's check is one:
+`on check with errors (integer from 0 to 10000)`, which becomes Accepted
+when the errors are 0 and Proposing otherwise, so the decision to accept a
+patch is the model's (`check_decides` proves it from the generated
+function). The transitions of one event take the same parameters. Events
+with lists, calls or times are refused for now.
 
 ### qed's own requirements
 

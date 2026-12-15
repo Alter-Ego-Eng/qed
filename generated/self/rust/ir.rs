@@ -510,3 +510,16 @@ impl Class {
         self.attrs.iter().filter(|&attribute| attribute.multiplicity.upper.is_none() || attribute.multiplicity.upper.as_ref().is_some_and(|v| *v != 1)).collect()
     }
 }
+
+#[rustfmt::skip]
+impl Class {
+    /// Query "attributes named": each attribute of the attrs such that the name of the attribute is equal to the name.
+    pub fn attributes_named(&self, name: &str) -> Option<Vec<&Attribute>> {
+        if name.chars().count() > 200 {
+            return None;
+        }
+        Some({
+        self.attrs.iter().filter(|&attribute| attribute.name == (*name)).collect()
+        })
+    }
+}

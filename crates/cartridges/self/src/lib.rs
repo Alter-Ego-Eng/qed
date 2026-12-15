@@ -880,7 +880,8 @@ mod tests {
         assert_eq!(rust_ident("name"), "name");
     }
 
-    /// A process whose event has parameters is refused with the reason.
+    /// An event's parameters are arguments, checked against their range;
+    /// one event whose transitions take different parameters is refused.
     #[test]
     fn processes_it_cannot_generate_are_refused() {
         let text = "Model M, version 1.\n\nA Run has:\n  - count: integer from 0 to 9, initially 0\n\nState machine Life for a Run:\n  - states: Idle (initial), Busy\n  - on start with n (integer from 0 to 9), Idle becomes Busy\n";
@@ -889,9 +890,23 @@ mod tests {
         assert_eq!(lowered.enums[0].name, "Life");
         assert_eq!(lowered.classes[0].attrs[1].name, "life");
         let meta = Meta::new(&lowered).unwrap();
-        match meta.rust_machines() {
+        let rust = meta.rust_machines().unwrap();
+        assert!(
+            rust.contains("pub fn start(&mut self, n: i64) -> bool"),
+            "{rust}"
+        );
+        assert!(rust.contains("if !(0..=9).contains(n)"), "{rust}");
+        let lean = meta.lean_machines().unwrap();
+        assert!(
+            lean.contains("def Run.start (x : Run) (n : Int) : Option Run"),
+            "{lean}"
+        );
+        let text = format!("{text}  - on start with m (integer from 0 to 5), Busy becomes Idle\n");
+        let model = qed_model::tuml::parse(&text).unwrap();
+        let lowered = machines::lower(&model).unwrap();
+        match Meta::new(&lowered).unwrap().rust_machines() {
             Err(CartridgeError::Unsupported { reason, .. }) => {
-                assert!(reason.contains("parameters"), "{reason}");
+                assert!(reason.contains("different parameters"), "{reason}");
             }
             other => panic!("{other:?}"),
         }
@@ -911,10 +926,31 @@ mod tests {
             }
         };
         assert!(refused("Query all:\n  each Part.\n").contains("no stored objects"));
+        // A parameter that is an object is not generated yet.
+        let model = qed_model::tuml::parse(&format!(
+            "{base}Query same for a Bin with p (Part):\n  each part of the parts such that the stock of the part is equal to the stock of the p.\n"
+        ));
+        if let Ok(model) = model {
+            let meta = Meta::new(&model).unwrap();
+            assert!(meta.rust_queries().is_err());
+        }
+        // Parameters with a range give no answer outside it.
+        let model = qed_model::tuml::parse(&format!(
+            "{base}Query low for a Bin with n (integer from 0 to 9):\n  each part of the parts such that the stock of the part is less than the n, ordered by the stock, highest first.\n"
+        ))
+        .unwrap();
+        let rust = Meta::new(&model).unwrap().rust_queries().unwrap();
         assert!(
-            refused("Query low for a Bin with n (integer):\n  each part of the parts such that the stock of the part is less than the n.\n")
-                .contains("with parameters")
+            rust.contains("pub fn low(&self, n: i64) -> Option<Vec<&Part>>"),
+            "{rust}"
         );
+        assert!(rust.contains("if !(0..=9).contains(n)"), "{rust}");
+        assert!(
+            rust.contains("answers.sort_by_key(|a| std::cmp::Reverse(a.stock));"),
+            "{rust}"
+        );
+        let lean = Meta::new(&model).unwrap().lean_queries().unwrap();
+        assert!(lean.contains("theorem Bin.low_sorted"), "{lean}");
         let model = qed_model::tuml::parse(&format!(
             "{base}Query empty for a Bin:\n  each part of the parts such that the stock of the part is equal to 0.\n"
         ))

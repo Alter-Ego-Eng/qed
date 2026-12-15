@@ -836,4 +836,47 @@ def Operation.anOperationIsAuthenticated (x : Operation) : Prop :=
 instance (x : Operation) : Decidable (Operation.anOperationIsAuthenticated x) := by
   unfold Operation.anOperationIsAuthenticated; infer_instance
 
+/-! ## Queries -/
+
+/-- Query "secrets by name": each secret of the secrets, ordered by the name.
+
+  The secrets in the order of their names, as deployments list them. -/
+def Security.secretsByName (x : Security) : Array Secret :=
+  ((x.secrets).toList.mergeSort (fun a b => decide (¬ b.name < a.name))).toArray
+
+theorem Security.secretsByName_mem {x : Security} {secret : Secret} :
+    secret ∈ x.secretsByName ↔ secret ∈ x.secrets := by
+  simp [Security.secretsByName, List.mem_mergeSort]
+
+/-- Query "settings by name": each setting of the settings, ordered by the name.
+
+  The settings in the order of their names, as deployments list them. -/
+def Component.settingsByName (x : Component) : Array Setting :=
+  ((x.settings).toList.mergeSort (fun a b => decide (¬ b.name < a.name))).toArray
+
+theorem Component.settingsByName_mem {x : Component} {setting : Setting} :
+    setting ∈ x.settingsByName ↔ setting ∈ x.settings := by
+  simp [Component.settingsByName, List.mem_mergeSort]
+
+/-- Query "replicated components": each component of the components such that the replicas of the component is at least the fewest, ordered by the replicas, highest first.
+
+  The components that run at least that many replicas, the most
+  replicated first. -/
+def Deployment.replicatedComponents (x : Deployment) (fewest : Int) : Option (Array Component) :=
+  if (1 : Int) ≤ fewest ∧ fewest ≤ (100 : Int) then some (((x.components.filter fun component => decide (component.replicas ≥ fewest)).toList.mergeSort (fun a b => decide (¬ a.replicas < b.replicas))).toArray) else none
+
+theorem Deployment.replicatedComponents_mem {x : Deployment} {fewest : Int} {answers : Array Component} {component : Component}
+    (h : x.replicatedComponents fewest = some answers) : component ∈ answers ↔ component ∈ x.components ∧ (component.replicas ≥ fewest) := by
+  unfold Deployment.replicatedComponents at h
+  split at h
+  · cases h; simp [List.mem_mergeSort]
+  · cases h
+
+theorem Deployment.replicatedComponents_sorted {x : Deployment} {fewest : Int} {answers : Array Component}
+    (h : x.replicatedComponents fewest = some answers) : answers.toList.Pairwise (fun a b => (fun a b => decide (¬ a.replicas < b.replicas)) a b = true) := by
+  unfold Deployment.replicatedComponents at h
+  split at h
+  · cases h; exact List.pairwise_mergeSort (by intro a b c; simp; omega) (by intro a b; simp; omega) _
+  · cases h
+
 end Qed.Psm

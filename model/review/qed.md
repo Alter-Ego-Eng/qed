@@ -729,3 +729,9 @@ Met by:
   not (step 27). The resolver names them when a list is expected, and the
   Lean theorem `Class.listAttributes_mem` says which attributes it gives.
 
+- **attributes named for a Class with name (text of at most 200 characters)**: each attribute of the attrs such that the name of the attribute is equal to the name.
+
+  The attributes of the class with that name: none or one, as names are
+  unique in a class. The resolver and the OCL import find an attribute by
+  its name with it.
+

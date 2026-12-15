@@ -1,0 +1,1 @@
+- The change loop's state machine decides acceptance: `accept` and `refuse` become one event, `check with errors`, which accepts a patch exactly when the grammar and the gates report no error (proved in `lean/Qed/Process.lean`).

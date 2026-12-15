@@ -906,6 +906,11 @@ elements of a list; its meaning is OCL's `sortedBy`. Fixed-size targets
 refuse an ordering: sorting needs room for the answers, which they do not
 give.
 
+A list of objects, as qed's own metamodels have (`secrets: list of
+Secret`), is ordered by an attribute of its elements (`each secret of the
+secrets, ordered by the name`); the self cartridge generates it, and
+services, which store lists of values only, refuse it.
+
 ### Queries that follow an association
 
 A query for a class can follow an association of the class with itself

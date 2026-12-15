@@ -642,3 +642,39 @@ impl Operation {
         (self.kind == OperationKind::Health) || self.authenticated
     }
 }
+
+#[rustfmt::skip]
+impl Security {
+    /// Query "secrets by name": each secret of the secrets, ordered by the name.
+    pub fn secrets_by_name(&self) -> Vec<&Secret> {
+        let mut answers: Vec<&Secret> = self.secrets.iter().collect();
+        answers.sort_by(|a, b| a.name.cmp(&b.name));
+        answers
+    }
+}
+
+#[rustfmt::skip]
+impl Component {
+    /// Query "settings by name": each setting of the settings, ordered by the name.
+    pub fn settings_by_name(&self) -> Vec<&Setting> {
+        let mut answers: Vec<&Setting> = self.settings.iter().collect();
+        answers.sort_by(|a, b| a.name.cmp(&b.name));
+        answers
+    }
+}
+
+#[rustfmt::skip]
+impl Deployment {
+    /// Query "replicated components": each component of the components such that the replicas of the component is at least the fewest, ordered by the replicas, highest first.
+    pub fn replicated_components(&self, fewest: i64) -> Option<Vec<&Component>> {
+        let fewest = &fewest;
+        if !(1..=100).contains(fewest) {
+            return None;
+        }
+        Some({
+        let mut answers: Vec<&Component> = self.components.iter().filter(|&component| component.replicas >= (*fewest)).collect();
+        answers.sort_by_key(|a| std::cmp::Reverse(a.replicas));
+        answers
+        })
+    }
+}

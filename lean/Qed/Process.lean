@@ -23,20 +23,29 @@ theorem propose_counts {x y : Change} (h : x.propose = some y) :
   next => cases h
 
 /-- No event changes the limit. -/
-theorem limit_kept {x y : Change}
-    (h : x.propose = some y ∨ x.accept = some y ∨ x.refuse = some y ∨ x.exhaust = some y
+theorem limit_kept {x y : Change} {e : Int}
+    (h : x.propose = some y ∨ x.check e = some y ∨ x.exhaust = some y
       ∨ x.runOut = some y) : y.limit = x.limit := by
-  rcases h with h | h | h | h | h <;>
-    simp only [Change.propose, Change.accept, Change.refuse, Change.exhaust, Change.runOut] at h <;>
-    split at h <;> cases h <;> rfl
+  rcases h with h | h | h | h <;>
+    simp only [Change.propose, Change.check, Change.exhaust, Change.runOut] at h <;>
+    repeat (first | (split at h) | (cases h; rfl) | cases h)
+
+/-- A checked patch is accepted exactly when the grammar and the gates
+report no error; otherwise the source proposes again (QED-SRS-2 written
+only when accepted). -/
+theorem check_decides {x y : Change} {e : Int} (hx : x.progress = .Checking)
+    (h : x.check e = some y) : (y.progress = .Accepted ↔ e = 0) := by
+  unfold Change.check at h
+  repeat (first | (split at h) | (cases h; simp_all) | cases h)
+  all_goals (simp_all; omega)
 
 /-- An accepted or abandoned run takes no event (QED-SRS-2 written only
 when accepted). -/
-theorem final_stays {x : Change} (hf : x.progress = .Accepted ∨ x.progress = .Abandoned) :
-    x.propose = none ∧ x.accept = none ∧ x.refuse = none ∧ x.exhaust = none
-      ∧ x.runOut = none := by
+theorem final_stays {x : Change} {e : Int}
+    (hf : x.progress = .Accepted ∨ x.progress = .Abandoned) :
+    x.propose = none ∧ x.check e = none ∧ x.exhaust = none ∧ x.runOut = none := by
   rcases hf with hf | hf <;>
-    simp [Change.propose, Change.accept, Change.refuse, Change.exhaust, Change.runOut, hf]
+    simp [Change.propose, Change.check, Change.exhaust, Change.runOut, hf]
 
 /-- A run starts with no round proposed, waiting for a patch. -/
 example : Change.initial.round = 0 ∧ Change.initial.progress = .Proposing := by decide

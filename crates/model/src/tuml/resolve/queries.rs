@@ -188,9 +188,48 @@ impl Resolver {
         key: &Name,
     ) -> Result<Option<String>, Error> {
         let n = self.name(key)?;
+        let ordered = |t: &TypeRef| {
+            matches!(
+                t,
+                TypeRef::PrimTypeRef {
+                    prim: PrimType::Int | PrimType::Decimal | PrimType::String
+                }
+            )
+        };
         if let Some(e) = &query.element {
             if *e == n {
                 return Ok(None);
+            }
+            // A list of objects: by an attribute of its elements' class.
+            let element_class = query
+                .list
+                .as_ref()
+                .and_then(|l| {
+                    model
+                        .classes
+                        .iter()
+                        .flat_map(|c| &c.attrs)
+                        .find(|a| &a.id == l)
+                })
+                .and_then(|a| match &a.r#type {
+                    TypeRef::ClassTypeRef { target } => self.classes.get(target).copied(),
+                    _ => None,
+                });
+            if let Some(k) = element_class {
+                if let Some(a) = self
+                    .find_attr(model, Some(k), &n)
+                    .filter(|a| a.multiplicity.upper == Some(1) && ordered(&a.r#type))
+                {
+                    return Ok(Some(a.id.clone()));
+                }
+                return Err(Error::at(
+                    key.pos,
+                    format!(
+                        "{} has no single integer, decimal or text attribute \"{}\" to order by",
+                        model.classes[k].name,
+                        key.words.join(" ")
+                    ),
+                ));
             }
             return Err(Error::at(
                 key.pos,
@@ -200,14 +239,6 @@ impl Resolver {
                 ),
             ));
         }
-        let ordered = |t: &TypeRef| {
-            matches!(
-                t,
-                TypeRef::PrimTypeRef {
-                    prim: PrimType::Int | PrimType::Decimal | PrimType::String
-                }
-            )
-        };
         let Some(a) = self
             .find_attr(model, Some(class), &n)
             .filter(|a| a.multiplicity.upper == Some(1) && ordered(&a.r#type))

@@ -208,3 +208,16 @@ A Setting has:
   - name: text
   - value: optional text
   - secret: optional text
+
+Query secrets by name for a Security:
+  each secret of the secrets, ordered by the name.
+> The secrets in the order of their names, as deployments list them.
+
+Query settings by name for a Component:
+  each setting of the settings, ordered by the name.
+> The settings in the order of their names, as deployments list them.
+
+Query replicated components for a Deployment with fewest (integer from 1 to 100):
+  each component of the components such that the replicas of the component is at least the fewest, ordered by the replicas, highest first.
+> The components that run at least that many replicas, the most
+> replicated first.

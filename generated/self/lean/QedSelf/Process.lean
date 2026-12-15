@@ -103,14 +103,11 @@ def Change.propose (x : Change) : Option Change :=
   if x.progress = Progress.Proposing ∧ ((x.round < x.limit) ∧ (x.round ≤ (19 : Int))) then some { x with round := (x.round + (1 : Int)), progress := Progress.Checking } else
   none
 
-/-- Event "accept": the Change after the first transition whose state and condition hold, or none. -/
-def Change.accept (x : Change) : Option Change :=
-  if x.progress = Progress.Checking then some { x with progress := Progress.Accepted } else
-  none
-
-/-- Event "refuse": the Change after the first transition whose state and condition hold, or none. -/
-def Change.refuse (x : Change) : Option Change :=
-  if x.progress = Progress.Checking then some { x with progress := Progress.Proposing } else
+/-- Event "check": the Change after the first transition whose state and condition hold, or none. -/
+def Change.check (x : Change) (errors : Int) : Option Change :=
+  if ¬ ((0 : Int) ≤ errors ∧ errors ≤ (10000 : Int)) then none else
+  if x.progress = Progress.Checking ∧ (errors = (0 : Int)) then some { x with progress := Progress.Accepted } else
+  if x.progress = Progress.Checking ∧ (errors > (0 : Int)) then some { x with progress := Progress.Proposing } else
   none
 
 /-- Event "exhaust": the Change after the first transition whose state and condition hold, or none. -/

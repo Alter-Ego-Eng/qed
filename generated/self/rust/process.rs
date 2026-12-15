@@ -103,18 +103,17 @@ impl Change {
         false
     }
 
-    /// Event "accept": fires the first transition whose state and condition hold; whether one did.
-    pub fn accept(&mut self) -> bool {
-        if self.progress == Progress::Checking {
+    /// Event "check": fires the first transition whose state and condition hold; whether one did.
+    pub fn check(&mut self, errors: i64) -> bool {
+        let errors = &errors;
+        if !(0..=10000).contains(errors) {
+            return false;
+        }
+        if self.progress == Progress::Checking && ((*errors) == 0) {
             self.progress = Progress::Accepted;
             return true;
         }
-        false
-    }
-
-    /// Event "refuse": fires the first transition whose state and condition hold; whether one did.
-    pub fn refuse(&mut self) -> bool {
-        if self.progress == Progress::Checking {
+        if self.progress == Progress::Checking && ((*errors) > 0) {
             self.progress = Progress::Proposing;
             return true;
         }

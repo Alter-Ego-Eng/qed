@@ -43,7 +43,8 @@ Rules:
 
 ### State machine Progress
 
-Where the run of the loop is.
+Where the run of the loop is. A checked patch is accepted exactly when
+the grammar and the gates report no error.
 
 ```mermaid
 stateDiagram-v2
@@ -54,8 +55,8 @@ stateDiagram-v2
   state "Abandoned" as S_Abandoned
   [*] --> S_Proposing
   S_Proposing --> S_Checking : propose if the round is less than the limit and the round is at most 19, then set the round to the round plus 1
-  S_Checking --> S_Accepted : accept
-  S_Checking --> S_Proposing : refuse
+  S_Checking --> S_Accepted : check with errors (integer from 0 to 10000) if the errors is equal to 0
+  S_Checking --> S_Proposing : check with errors (integer from 0 to 10000) if the errors is greater than 0
   S_Proposing --> S_Abandoned : exhaust if the round is equal to the limit
   S_Proposing --> S_Abandoned : run out
   S_Accepted --> [*]
@@ -65,8 +66,8 @@ stateDiagram-v2
 Transitions:
 
 - **on propose, Proposing becomes Checking if the round is less than the limit and the round is at most 19, then set the round to the round plus 1**
-- **on accept, Checking becomes Accepted**
-- **on refuse, Checking becomes Proposing**
+- **on check with errors (integer from 0 to 10000), Checking becomes Accepted if the errors is equal to 0**
+- **on check with errors (integer from 0 to 10000), Checking becomes Proposing if the errors is greater than 0**
 - **on exhaust, Proposing becomes Abandoned if the round is equal to the limit**
 - **on run out, Proposing becomes Abandoned**
 
@@ -101,13 +102,14 @@ Met by:
 
 *For [Change](#change). Refines QED-SYS-1 a change ends.*
 
-A refused patch goes back to the source with every problem; only an
-accepted one ends the change with a new model, and nothing moves after.
+A patch with any error, of the grammar or of a gate, goes back to the
+source with every problem; only a patch with none ends the change with a
+new model, and nothing moves after.
 
 Met by:
 
-- on accept, Checking becomes Accepted
-- on refuse, Checking becomes Proposing
+- on check, Checking becomes Accepted
+- on check, Checking becomes Proposing
 - state Accepted
 - state Abandoned
 
@@ -117,5 +119,5 @@ Met by:
 | --- | --- | --- |
 | QED-SYS-1 a change ends | — | — |
 | QED-SRS-1 rounds within the limit | QED-SYS-1 a change ends | Rule "rounds stay within the limit"<br>the round<br>the limit<br>on propose, Proposing becomes Checking<br>on exhaust, Proposing becomes Abandoned<br>on run out, Proposing becomes Abandoned |
-| QED-SRS-2 written only when accepted | QED-SYS-1 a change ends | on accept, Checking becomes Accepted<br>on refuse, Checking becomes Proposing<br>state Accepted<br>state Abandoned |
+| QED-SRS-2 written only when accepted | QED-SYS-1 a change ends | on check, Checking becomes Accepted<br>on check, Checking becomes Proposing<br>state Accepted<br>state Abandoned |
 

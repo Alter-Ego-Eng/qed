@@ -51,7 +51,8 @@ def orderedType (t : TypeRef) : Bool :=
 
 /-- `ordered by the K` (step 27): a single integer, decimal or text
 attribute of the objects a finder selects (the one given, with
-`distinct`), or the element of a list. -/
+`distinct`), the element of a list of values, or such an attribute of the
+elements of a list of objects. -/
 def orderingOk (Γ : Ctx) (q : Query) : Bool :=
   match q.ordering with
   | none => true
@@ -59,8 +60,16 @@ def orderingOk (Γ : Ctx) (q : Query) : Bool :=
     match o.key with
     | none => q.element.isSome
     | some k =>
-      q.selects.isSome && ((Γ.attrType k).map orderedType).getD false
-        && (!q.distinct || q.projection == some k)
+      (q.selects.isSome && ((Γ.attrType k).map orderedType).getD false
+        && (!q.distinct || q.projection == some k))
+      -- A list of objects, by an attribute of its elements' class.
+      || (q.element.isSome &&
+        match q.list.bind Γ.listAttr with
+        | some x =>
+          match x.type with
+          | .ClassTypeRef c => ((Γ.member c k).map orderedType).getD false
+          | _ => false
+        | none => false)
 
 /-- An end followed again and again belongs to an association of the query's
 class with itself, and the query is for that class. -/

@@ -570,14 +570,20 @@ fn the_generated_change_loop_follows_its_state_machine() {
         ..Change::initial()
     };
     assert_eq!((run.round, run.progress.clone()), (0, Progress::Proposing));
-    assert!(!run.accept(), "nothing to accept before a proposal");
+    assert!(!run.check(0), "nothing to check before a proposal");
     assert!(!run.exhaust(), "rounds are left");
     assert!(run.propose());
     assert!(!run.propose(), "one proposal at a time");
-    assert!(run.refuse());
+    assert!(run.check(3), "errors: the source proposes again");
+    assert_eq!(run.progress, Progress::Proposing);
     assert!(run.propose());
     assert_eq!(run.round, 2);
-    assert!(run.refuse());
+    assert!(
+        !run.check(-1) && !run.check(10_001),
+        "a count outside its range"
+    );
+    assert_eq!(run.progress, Progress::Checking);
+    assert!(run.check(1));
     assert!(!run.propose(), "the limit is reached");
     assert!(run.exhaust());
     assert_eq!(run.progress, Progress::Abandoned);
@@ -586,7 +592,7 @@ fn the_generated_change_loop_follows_its_state_machine() {
         "an abandoned run stays so"
     );
     let mut run = Change::initial();
-    assert!(run.propose() && run.accept());
+    assert!(run.propose() && run.check(0));
     assert_eq!(run.progress, Progress::Accepted);
     assert!(run.rounds_stay_within_the_limit());
 }
@@ -644,4 +650,53 @@ fn every_requirement_of_qed_has_evidence() {
         cited += 1;
     }
     assert!(cited >= 5, "{cited} citations");
+}
+
+/// Queries of the self metamodels with parameters and orderings (step 27):
+/// what the generated methods give, against the same question asked by hand.
+#[test]
+fn generated_queries_with_parameters_and_orderings_answer_as_written() {
+    use qed_model::psm::{Component, ComponentKind, DeployTarget, Deployment};
+    let component = |name: &str, replicas: i64| Component {
+        name: name.into(),
+        kind: ComponentKind::Service,
+        image: String::new(),
+        port: None,
+        replicas,
+        cpu_millicores: None,
+        memory_mebibytes: None,
+        settings: Vec::new(),
+    };
+    let d = Deployment {
+        target: DeployTarget::Compose,
+        components: vec![
+            component("a", 1),
+            component("b", 3),
+            component("c", 2),
+            component("d", 3),
+        ],
+    };
+    let names = |found: Vec<&Component>| found.iter().map(|c| c.name.clone()).collect::<Vec<_>>();
+    // Highest first; equal replicas keep the order of the list.
+    assert_eq!(names(d.replicated_components(2).unwrap()), ["b", "d", "c"]);
+    assert_eq!(
+        d.replicated_components(0),
+        None,
+        "outside the parameter's range"
+    );
+    assert_eq!(d.replicated_components(101), None);
+    // An attribute by its name, on every class of the domain models.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/domain");
+    for e in std::fs::read_dir(root).unwrap() {
+        let p = e.unwrap().path();
+        let Ok(m) = qed_model::tuml::parse(&std::fs::read_to_string(&p).unwrap()) else {
+            continue;
+        };
+        for c in &m.classes {
+            for a in &c.attrs {
+                assert_eq!(c.attributes_named(&a.name), Some(vec![a]), "{}", a.id);
+            }
+            assert_eq!(c.attributes_named("no such attribute"), Some(vec![]));
+        }
+    }
 }

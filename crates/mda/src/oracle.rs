@@ -690,8 +690,7 @@ fn security(s: &Settings<'_>, api: &mut Api) -> Security {
     if s.security.auth == profile::Auth::StaticToken {
         secrets.push(secret("api-token", "bearer token that clients send"));
     }
-    secrets.sort_by(|a, b| a.name.cmp(&b.name));
-    Security {
+    let mut security = Security {
         auth: match s.security.auth {
             profile::Auth::StaticToken => AuthKind::StaticToken,
             profile::Auth::Oidc => AuthKind::Oidc,
@@ -702,7 +701,10 @@ fn security(s: &Settings<'_>, api: &mut Api) -> Security {
             profile::NetworkPolicy::DefaultDeny => NetworkPolicy::DefaultDeny,
         },
         secrets,
-    }
+    };
+    // In the order of their names: a query of the PSM metamodel (step 27).
+    security.secrets = security.secrets_by_name().into_iter().cloned().collect();
+    security
 }
 
 // ---- 4. observability -------------------------------------------------------
@@ -785,8 +787,7 @@ fn deployment(
         settings.push(value("OTEL_EXPORTER_OTLP_PROTOCOL", "http/protobuf"));
         settings.push(value("OTEL_SERVICE_NAME", service));
     }
-    settings.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut components = vec![Component {
+    let mut service_component = Component {
         name: service.to_string(),
         kind: ComponentKind::Service,
         image: format!("{service}:{}", model.version),
@@ -795,7 +796,14 @@ fn deployment(
         cpu_millicores: s.scaling.cpu_millicores,
         memory_mebibytes: s.scaling.memory_mebibytes,
         settings,
-    }];
+    };
+    // In the order of their names: a query of the PSM metamodel (step 27).
+    service_component.settings = service_component
+        .settings_by_name()
+        .into_iter()
+        .cloned()
+        .collect();
+    let mut components = vec![service_component];
     if !s.database.managed {
         components.push(Component {
             name: "database".into(),

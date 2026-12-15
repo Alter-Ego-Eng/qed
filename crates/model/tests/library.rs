@@ -417,3 +417,26 @@ fn queries_order_their_answers_by_a_comparable_key() {
     assert_eq!((o.key, o.descending), (None, true));
     assert_eq!(tuml::print(&model).unwrap(), sorted);
 }
+
+/// A list of objects is ordered by an attribute of its elements' class
+/// (step 27, for the self metamodels); one that is not comparable is
+/// refused with the class named.
+#[test]
+fn lists_of_objects_are_ordered_by_an_attribute_of_their_elements() {
+    let base = "Model Stock, version 1.\n\nA Part has:\n  - name: text of at most 20 characters\n  - stock: integer from 0 to 9\n  - spare: boolean\n\nA Bin has:\n  - parts: list of Part\n\n";
+    let model = tuml::parse(&format!(
+        "{base}Query by stock for a Bin:\n  each part of the parts, ordered by the stock, highest first.\n"
+    ))
+    .unwrap();
+    let o = model.queries[0].ordering.clone().unwrap();
+    assert_eq!((o.key.as_deref(), o.descending), (Some("Part.stock"), true));
+    let err = tuml::parse(&format!(
+        "{base}Query by spare for a Bin:\n  each part of the parts, ordered by the spare.\n"
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        err.contains("Part has no single integer, decimal or text attribute"),
+        "{err}"
+    );
+}

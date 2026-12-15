@@ -62,7 +62,10 @@ impl<'a> Scope<'a> {
 
     fn attr(&self, name: &str) -> Result<&qed_model::ir::Attribute, String> {
         self.class
-            .and_then(|c| c.attrs.iter().find(|a| a.name == name))
+            .and_then(|c| {
+                c.attributes_named(name)
+                    .and_then(|found| found.first().copied())
+            })
             .ok_or_else(|| {
                 format!(
                     "line {}: {} has no attribute {name}",
@@ -116,7 +119,10 @@ impl<'a> Scope<'a> {
         let model: &'a Model = self.model;
         let mut cur = model.classes.iter().find(|c| c.id == class);
         while let Some(c) = cur {
-            if let Some(a) = c.attrs.iter().find(|a| a.name == name) {
+            if let Some(a) = c
+                .attributes_named(name)
+                .and_then(|found| found.first().copied())
+            {
                 return Some(a);
             }
             cur = c
@@ -672,10 +678,11 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                     format!("line {line}: an invariant needs a name, which becomes the rule's")
                 })?;
                 let class = &old.classes[ci];
-                if let Some(a) = name
-                    .strip_suffix("Range")
-                    .and_then(|n| class.attrs.iter().find(|a| a.name == n))
-                {
+                if let Some(a) = name.strip_suffix("Range").and_then(|n| {
+                    class
+                        .attributes_named(n)
+                        .and_then(|found| found.first().copied())
+                }) {
                     if a.multiplicity.upper == Some(1)
                         && let Some(r) = bounds(
                             &c.expr,

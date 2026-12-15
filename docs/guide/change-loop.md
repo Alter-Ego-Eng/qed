@@ -46,10 +46,12 @@ the model is unchanged, and the exit status is 1.
 The loop itself is a model: the state machine `Progress` of
 [`model/self/process.tuml`](../../model/self/process.tuml), generated into
 Rust (`qed_model::process`) and Lean (`Qed.Process`). `qed change` fires its
-events as it goes (`propose`, `accept`, `refuse`, `exhaust`, `run out`), so
-the round limit is the model's condition, and `lean/Qed/Process.lean`
+events as it goes (`propose`, `check` with the number of errors of the
+grammar and the gates, `exhaust`, `run out`), so the round limit and the
+decision to accept are the model's conditions, and `lean/Qed/Process.lean`
 proves from the generated functions that a proposal counts one round and
-never passes the limit, and that an accepted or abandoned run moves no more.
+never passes the limit, that a patch is accepted exactly when it has no
+error, and that an accepted or abandoned run moves no more.
 
 ## Sources
 

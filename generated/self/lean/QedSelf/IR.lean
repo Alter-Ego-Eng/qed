@@ -805,4 +805,19 @@ theorem Class.listAttributes_mem {x : Class} {«attribute» : Attribute} :
     «attribute» ∈ x.listAttributes ↔ «attribute» ∈ x.attrs ∧ ((«attribute».multiplicity.upper.isNone = true) ∨ (Option.any (fun v => decide (v ≠ (1 : Int))) «attribute».multiplicity.upper = true)) := by
   simp [Class.listAttributes]
 
+/-- Query "attributes named": each attribute of the attrs such that the name of the attribute is equal to the name.
+
+  The attributes of the class with that name: none or one, as names are
+  unique in a class. The resolver and the OCL import find an attribute by
+  its name with it. -/
+def Class.attributesNamed (x : Class) (name : String) : Option (Array Attribute) :=
+  if name.length ≤ 200 then some (x.attrs.filter fun «attribute» => decide («attribute».name = name)) else none
+
+theorem Class.attributesNamed_mem {x : Class} {name : String} {answers : Array Attribute} {«attribute» : Attribute}
+    (h : x.attributesNamed name = some answers) : «attribute» ∈ answers ↔ «attribute» ∈ x.attrs ∧ («attribute».name = name) := by
+  unfold Class.attributesNamed at h
+  split at h
+  · cases h; simp
+  · cases h
+
 end Qed.IR
