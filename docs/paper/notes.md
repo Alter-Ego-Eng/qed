@@ -243,3 +243,14 @@ that qed can fill:
 - 2026-12-14, query orderings (step 27): texts are ordered by their bytes on every target (`COLLATE "C"` in SQL, `String`'s order in Rust), and equal keys keep the query's own order (by id). Reason: an answer must not depend on a database's language settings, so that services, OCL and tests agree; the end-to-end check writes `Zeta` before `bolt` to catch a collation change. OCL exports highest first as `sortedBy` on the negated key, because `->reverse()` after a stable sort turns equal keys round; for texts it refuses rather than export a different order. Fixed-size targets refuse an ordering (sorting needs room for the answers).
 - 2026-12-14, qed's processes as state machines (step 27): the self cartridge lowers a machine to an enumeration of its states and an attribute holding the current one, so every existing piece (structure, JSON, schema, Lean structure and codecs) serves it unchanged, and generates only the events. Writing the change loop as a model, the gate refused `set the round to the round plus 1` under `the round is less than the limit`: the range analysis does not relate two attributes, so the model says `and the round is at most 19`. Experiment idea: count such relational guards across qed's own models as a measure of what relational range analysis would remove.
 - 2026-12-14, qed's own requirements (step 27): evidence is cited by requirement label in the proofs and tests that back it, and a test checks both directions (every software requirement cited, every citation written). Reason: the model already links requirements to elements; the label citations link them to evidence without a new construct, and survive renames only through the test that fails.
+
+## 2026-12-15: natural keys and a default order
+
+Decision of the maintainer: qed enforces natural (business) keys by default,
+stated in the model with their priority, rather than generated identifiers,
+and every answer has a default order, the model's natural order (the
+primary key), so no target returns rows in an order the database chooses.
+Reason: integrity (unique constraints and foreign keys, all indexed) and
+determinism across targets. Experiment idea: count, on the benchmark
+models, the constraints and indexes qed proposes against those a person
+adds by hand, and the queries each index serves. Roadmap steps 44, 45, 46.
