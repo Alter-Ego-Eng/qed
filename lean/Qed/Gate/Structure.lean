@@ -56,6 +56,28 @@ def Spec (m : Model) : Prop :=
 
 /-! ## Checker -/
 
+/-- Keeping the present values is collecting each as a list of zero or one,
+as generated rules walk an optional attribute. -/
+theorem filterMap_toList {α β : Type} (f : α → Option β) (l : List α) :
+    l.filterMap f = l.flatMap (fun a => (f a).toList) := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => cases h : f a <;> simp [h, ih]
+
+/-- The rule "every element has its own id" of `model/self/qed.tuml`
+(`… are distinct`, step 28c) collects the ids `allIds` lists, in its order. -/
+theorem allIds_nodup {m : Model} (h : Model.everyElementHasItsOwnId m) : (allIds m).Nodup := by
+  unfold Model.everyElementHasItsOwnId at h
+  unfold allIds enumIds classIds allAttrs machines smStates smTransitions
+  simpa [List.map_flatMap, List.flatMap_map, filterMap_toList, machines, Function.comp_def,
+    List.map_append, List.append_assoc] using h
+
+theorem ids_once {m : Model} (h : Model.everyElementHasItsOwnId m) :
+    ∀ x ∈ allIds m, (allIds m).count x = 1 := by
+  intro x hx
+  rw [List.Nodup.count (allIds_nodup h)]
+  simp [hx]
+
 def uniqueId (m : Model) (x : Id) : Option Diagnostic :=
   require ((allIds m).count x = 1)
     (err x ModelRule.SUniqueId s!"the id {x} is used by more than one element"
@@ -100,8 +122,12 @@ def endOk (m : Model) (p : Association × AssociationEnd) : Option Diagnostic :=
     (err e.id ModelRule.SAssociationEnd s!"end {e.id} refers to {e.participant}, which is not a class, or has an invalid multiplicity"
       "use a declared class and a valid multiplicity")
 
+/-- The rule decides; the ids found twice are what the diagnostics name. -/
+def uniqueIds (m : Model) : List Diagnostic :=
+  if Model.everyElementHasItsOwnId m then [] else report (allIds m).eraseDups (uniqueId m)
+
 def check (m : Model) : List Diagnostic :=
-  report (allIds m).eraseDups (uniqueId m)
+  uniqueIds m
   ++ report m.classes.toList (superclassResolves m)
   ++ report (allAttrs m) (attributeOk m)
   ++ report m.associations.toList associationEnds
@@ -127,8 +153,10 @@ theorem sound (m : Model) (h : check m = []) : Spec m := by
   have h2 := append_eq_nil_right (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h')))
   have h1 := append_eq_nil_left (append_eq_nil_left (append_eq_nil_left (append_eq_nil_left h')))
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro x hx
-    exact require_sound (report_sound h1 x (List.mem_eraseDups.mpr hx))
+  · unfold uniqueIds at h1
+    split at h1
+    next hr => exact ids_once hr
+    next => exact fun x hx => require_sound (report_sound h1 x (List.mem_eraseDups.mpr hx))
   · intro c hc
     exact require_sound (report_sound h2 c hc)
   · intro a ha

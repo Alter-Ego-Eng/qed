@@ -268,6 +268,11 @@ Rules:
   class its superclass names never leads back to it (catalogue entry
   S.Inheritance).
 
+- **every element has its own id**: the ids of the enums followed by the ids of the literals of the enums followed by the ids of the classes followed by the ids of the attrs of the classes followed by the ids of the invariants of the classes followed by the ids of the statemachine of the classes followed by the ids of the states of the statemachine of the classes followed by the ids of the transitions of the statemachine of the classes followed by the ids of the associations followed by the ids of the ends of the associations are distinct.
+
+  Diagnostics, traces and patches name an element by its id, so no two
+  elements of a model share one (catalogue entry S.UniqueId).
+
 ## Enum
 
 *Class.*

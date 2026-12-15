@@ -609,6 +609,7 @@ impl<'a> Sim<'a> {
             | Expr::Reachable { .. }
             | Expr::TextTest { .. }
             | Expr::Distinct { .. }
+            | Expr::AllDistinct { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

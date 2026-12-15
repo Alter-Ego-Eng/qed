@@ -16,6 +16,30 @@
       ],
       "type": "string"
     },
+    "Collected": {
+      "additionalProperties": false,
+      "description": "One part of a list of values that `are distinct` compares: the lists\nwalked from the object, outermost first (`the literals of the enums`\nwalks the enums, then the literals of each), and the attribute read from\neach element reached (`the ids of …`), absent when the elements are\nthemselves the values (`the reserved`, a list of texts). Walking a list\ncollects and flattens, as OCL's `collect`.",
+      "properties": {
+        "key": {
+          "description": "The single attribute read from each element reached.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The list attributes walked, outermost first; at least one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
     "Expr": {
       "description": "A side-effect-free expression of the bounded action language.",
       "oneOf": [
@@ -931,6 +955,31 @@
           },
           "required": [
             "EndOf"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the ids of the enums followed by the ids of the literals of the enums\nare distinct`: no value occurs twice in the parts one after the other\n(step 28c). The parts have one type: identifiers, texts, integers or\nvalues of one enumeration.",
+          "properties": {
+            "AllDistinct": {
+              "additionalProperties": false,
+              "properties": {
+                "parts": {
+                  "items": {
+                    "$ref": "#/$defs/Collected"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "parts"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "AllDistinct"
           ],
           "type": "object"
         }

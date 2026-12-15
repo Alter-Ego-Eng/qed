@@ -440,6 +440,14 @@ impl Model {
 }
 
 #[rustfmt::skip]
+impl Model {
+    /// Rule "every element has its own id": the ids of the enums followed by the ids of the literals of the enums followed by the ids of the classes followed by the ids of the attrs of the classes followed by the ids of the invariants of the classes followed by the ids of the statemachine of the classes followed by the ids of the states of the statemachine of the classes followed by the ids of the transitions of the statemachine of the classes followed by the ids of the associations followed by the ids of the ends of the associations are distinct.
+    pub fn every_element_has_its_own_id(&self) -> bool {
+        crate::rule_terms::distinct(self.enums.iter().map(|y| &y.id).chain(self.enums.iter().flat_map(|y| y.literals.iter()).map(|y| &y.id)).chain(self.classes.iter().map(|y| &y.id)).chain(self.classes.iter().flat_map(|y| y.attrs.iter()).map(|y| &y.id)).chain(self.classes.iter().flat_map(|y| y.invariants.iter()).map(|y| &y.id)).chain(self.classes.iter().flat_map(|y| y.statemachine.iter()).map(|y| &y.id)).chain(self.classes.iter().flat_map(|y| y.statemachine.iter()).flat_map(|y| y.states.iter()).map(|y| &y.id)).chain(self.classes.iter().flat_map(|y| y.statemachine.iter()).flat_map(|y| y.transitions.iter()).map(|y| &y.id)).chain(self.associations.iter().map(|y| &y.id)).chain(self.associations.iter().flat_map(|y| y.ends.iter()).map(|y| &y.id)))
+    }
+}
+
+#[rustfmt::skip]
 impl Enum {
     /// Rule "the name of an enumeration is an identifier": the name starts with a capital letter and the name has only letters and digits.
     pub fn the_name_of_an_enumeration_is_an_identifier(&self) -> bool {

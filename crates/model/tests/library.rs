@@ -440,3 +440,40 @@ fn lists_of_objects_are_ordered_by_an_attribute_of_their_elements() {
         "{err}"
     );
 }
+
+/// `… are distinct` (step 28c): lists collected through objects, joined by
+/// `followed by`; printed back as written; parts of one type only.
+#[test]
+fn values_collected_through_lists_are_distinct() {
+    let base = "Model Shop, version 1.\n\nA Line has:\n  - code: text of at most 8 characters\n  - amount: integer from 0 to 9\n\nAn Order has:\n  - code: text of at most 8 characters\n  - lines: list of Line\n  - notes: list of at most 4 text of at most 8 characters\n\nA Shop has:\n  - name: text of at most 8 characters\n  - orders: list of Order\n\n";
+    let rule = "Rule \"codes are unique\" for a Shop:\n  the codes of the orders followed by the codes of the lines of the orders are distinct.\n";
+    let text = format!("{base}{rule}");
+    let model = tuml::parse(&text).unwrap();
+    let qed_model::ir::Expr::AllDistinct { parts } = &model.classes[2].invariants[0].expr else {
+        panic!("{:?}", model.classes[2].invariants[0].expr);
+    };
+    assert_eq!(parts.len(), 2);
+    assert_eq!(parts[1].path, ["Shop.orders", "Order.lines"]);
+    assert_eq!(parts[1].key.as_deref(), Some("Line.code"));
+    assert_eq!(tuml::print(&model).unwrap(), text, "printed as written");
+    // A list of values needs no key.
+    let notes = format!(
+        "{base}Rule \"notes are unique\" for a Shop:\n  the notes of the orders are distinct.\n"
+    );
+    tuml::parse(&notes).unwrap();
+    for (bad, why) in [
+        (
+            "the codes of the orders followed by the amounts of the lines of the orders",
+            "one type",
+        ),
+        ("the lines of the orders", "compares values"),
+        ("the name", "a list read from the object"),
+    ] {
+        let err = tuml::parse(&format!(
+            "{base}Rule \"bad\" for a Shop:\n  {bad} are distinct.\n"
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains(why), "{bad}: {err}");
+    }
+}

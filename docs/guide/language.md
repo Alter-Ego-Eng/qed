@@ -395,6 +395,35 @@ integers is refused); identifiers stay the readable names the model gives,
 never generated numbers. qed's own rule that transitions are deterministic
 (`SM.Deterministic`) is written this way in `model/self/qed.tuml`.
 
+### Values that are all distinct
+
+`… are distinct` says that no value occurs twice in one or more lists,
+joined by `followed by`. A part walks lists of objects from the class of the
+rule (`the lines of the orders` collects the lines of every order) and ends
+with the attribute compared, in the plural (`the codes of …`); a list of
+values needs none (`the notes of the orders`).
+
+```tuml
+Model Shop, version 1.
+
+A Line has:
+  - code: text of at most 8 characters
+
+An Order has:
+  - code: text of at most 8 characters
+  - lines: list of Line
+
+A Shop has:
+  - orders: list of Order
+
+Rule "codes are unique" for a Shop:
+  the codes of the orders followed by the codes of the lines of the orders are distinct.
+```
+
+All parts have one type. qed states its own rule "every element has its own
+id" this way, over ten kinds of elements; `no two X have the same K`
+compares within one list, `are distinct` across several.
+
 ### Optional values
 
 An optional value (`nickname: optional text`) may be missing. `is present`

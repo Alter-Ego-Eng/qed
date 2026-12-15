@@ -425,6 +425,10 @@ pub enum Expr {
     /// `no two LIST [such that FILTER] have the same KEY [and the same …]`;
     /// each key is a path of names, the attribute first (31a).
     Distinct(Name, Option<Box<Expr>>, Vec<Vec<Name>>),
+    /// `VALUE are distinct`: the lists the value collects (`the ids of the
+    /// literals of the enums`, joined by `followed by`) hold no value twice
+    /// (step 28c). The resolver reads the value as lists.
+    AreDistinct(Box<Expr>),
     /// `the doses is empty` (true) or `… is not empty` (false): a list
     /// without elements or a text without characters (step 29e).
     Empty(Box<Expr>, bool),

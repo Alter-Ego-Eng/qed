@@ -47,3 +47,52 @@ Text qed writes itself (translation, repairs, rendered pages) uses the
 preferred forms. Not planned: dropping `the`, free word order, synonyms of a
 model's own names (revised 2026-12-13: declared synonyms are step 37). Measured by the fault and gate benchmarks: first-time
 acceptance of naturally phrased patches, and tokens spent on repairs.
+
+**29g, quoted names: the words of the language apart from the model's
+concepts** (asked by the maintainer on 2026-12-15, while step 28c reserved
+`are`). A reserved word ends a name today, so a model cannot name an
+attribute `to do` or `has errors`, and every new reserved word can break
+existing models. A name written between backticks is read as one name
+whatever its words (`` the `to do` of the task ``, `` the `are open` of the
+door ``):
+- one escape only, the backtick: double quotes already write texts, single
+  quotes clash with apostrophes, and Markdown descriptions already use
+  backticks for names, so a description and a rule show a name the same
+  way; other quotes (`'…'`, triple quotes) are accepted as variants with a
+  hint (29c) and written back as backticks;
+- the canonical form quotes a name only when it must (it contains a
+  reserved word or would read as another construct), so a model keeps one
+  spelling, and `qed fmt` adds the quotes a new reserved word makes
+  necessary: a language change becomes a mechanical rewrite, offered as a
+  patch, instead of a parse error;
+- the IR is unchanged: names are already identifiers (`toDo`) apart from
+  their spelling, as target names are escaped for target languages
+  (`r#type`, `«class»`);
+- the grammar for constrained decoding gains `` `…` `` as a name, the
+  language model (`model/self/language.tuml`) states the escape, and the
+  language gate checks that the canonical form quotes exactly the names
+  that need it.
+- backticks around whole words are already accepted today as Markdown
+  decoration, removed by `qed fmt`; 29g keeps that reading and gives the
+  quotes a meaning only where the words inside would otherwise not be one
+  name, so no written model changes meaning.
+
+Markdown, then, has three places, one per need (revised the same day, asked
+by the maintainer):
+- **descriptions** (`>` lines) are Markdown already, kept verbatim: links,
+  lists, tables and fenced pseudocode (```` ```text ````) are written there
+  today. The `>` on every line stays the one canonical form: each line says
+  by itself that it is free text, so a model stays readable line by line,
+  diffs stay small, and a decoder constrained by the grammar never has to
+  count fences. To come: the review page and the generated comments render
+  the Markdown (links, code blocks) instead of copying it, and a name in
+  backticks in a description is checked against the model and linked to
+  the element (a renamed attribute then shows up in the descriptions that
+  mention it);
+- **names**: a single backtick, as above;
+- **multi-line texts** in values (a long message, a template): a fence of
+  three backticks, the same mark as the single-line escape, written
+  ```` ``` ```` alone on a line before and after, its text kept verbatim
+  (with the language after the opening fence, as in Markdown, when the text
+  is code). Single-line texts keep `"…"`.
+Markdown around model text (headings, emphasis) stays decoration, as today.

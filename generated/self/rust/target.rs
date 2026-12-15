@@ -633,3 +633,19 @@ impl Target {
         ((idiom_use.idiom != Idiom::IteratorQuantifiers) && (idiom_use.idiom != Idiom::IteratorSums)) || self.emulations.iter().all(|emulation| (emulation.rewrite != Rewrite::QuantifiersAsLoops) && (emulation.rewrite != Rewrite::UnrolledLists))
     }
 }
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "statuses and reserved words are declared once": the names of the statuses followed by the reserved are distinct.
+    pub fn statuses_and_reserved_words_are_declared_once(&self) -> bool {
+        crate::rule_terms::distinct(self.statuses.iter().map(|y| &y.name).chain(self.reserved.iter()))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a name in code stands for one type": the names of the types followed by the spellings of the types are distinct.
+    pub fn a_name_in_code_stands_for_one_type(&self) -> bool {
+        crate::rule_terms::distinct(self.types.iter().map(|y| &y.name).chain(self.types.iter().flat_map(|y| y.spellings.iter())))
+    }
+}

@@ -133,6 +133,16 @@ Rule "iterator idioms are not emulated" for a Target:
 > A target that writes quantifiers and sums with iterators does not also
 > rewrite them as loops or unrolled lists (catalogue entry T.Idiom).
 
+Rule "statuses and reserved words are declared once" for a Target:
+  the names of the statuses followed by the reserved are distinct.
+> Statuses become identifiers of generated code, so they share one
+> namespace with the reserved words (catalogue entry T.Unique).
+
+Rule "a name in code stands for one type" for a Target:
+  the names of the types followed by the spellings of the types are distinct.
+> A type's name and its other spellings (`int32_t` and `int`) each stand
+> for that type only (catalogue entries T.Unique and T.Spelling).
+
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
   - name: text

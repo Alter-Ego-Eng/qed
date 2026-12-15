@@ -77,6 +77,8 @@ def lower : Expr → Value
   | .Reachable _ _ _ _ _ => .Truth false
   -- Never reached either: pairs are over lists of objects.
   | .Distinct _ _ _ _ _ => .Truth false
+  -- Never reached either: fixed-size targets refuse `are distinct`.
+  | .AllDistinct _ => .Truth false
   -- Never reached either: fixed-size targets refuse text tests.
   | .TextTest _ _ => .Truth false
   -- Expanded before the gate reads the model, like derived values.

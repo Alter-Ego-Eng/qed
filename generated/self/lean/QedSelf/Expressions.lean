@@ -225,6 +225,30 @@ def ListEnd.description : ListEnd → _root_.String
   | .First => ""
   | .Last => ""
 
+/-- One part of a list of values that `are distinct` compares: the lists
+  walked from the object, outermost first (`the literals of the enums`
+  walks the enums, then the literals of each), and the attribute read from
+  each element reached (`the ids of …`), absent when the elements are
+  themselves the values (`the reserved`, a list of texts). Walking a list
+  collects and flattens, as OCL's `collect`. -/
+structure Collected where
+  /-- The list attributes walked, outermost first; at least one. -/
+  path : Array Id
+  /-- The single attribute read from each element reached. -/
+  key : Option Id
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Collected where
+  toJson x := .obj #[
+    ("path", (Json.ofArray toJson) x.path),
+    ("key", (Json.ofOption toJson) x.key)]
+
+instance : FromJson Collected where
+  fromJson? j := do
+    return {
+      path := (← j.getWith (Json.toArray fromJson?) "path"),
+      key := (← j.getWith (Json.toOption fromJson?) "key") }
+
 mutual
 /-- A side-effect-free expression of the bounded action language. -/
 inductive Expr where
@@ -329,6 +353,11 @@ inductive Expr where
     so the gate accepts it only where a condition shows the list is not
     empty, such as `if the number of the readings is greater than 0`. -/
   | EndOf (list : Id) (which : ListEnd)
+  /-- `the ids of the enums followed by the ids of the literals of the enums
+    are distinct`: no value occurs twice in the parts one after the other
+    (step 28c). The parts have one type: identifiers, texts, integers or
+    values of one enumeration. -/
+  | AllDistinct (parts : Array Collected)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -381,6 +410,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Lowercase text => .obj #[("Lowercase", .obj #[("text", Expr.toJsonImpl text)])]
   | .Spell var index text value => .obj #[("Spell", .obj #[("var", toJson var), ("index", toJson index), ("text", Expr.toJsonImpl text), ("value", Expr.toJsonImpl value)])]
   | .EndOf list which => .obj #[("EndOf", .obj #[("list", toJson list), ("which", toJson which)])]
+  | .AllDistinct parts => .obj #[("AllDistinct", .obj #[("parts", (Json.ofArray toJson) parts)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -421,6 +451,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Lowercase" => return .Lowercase (← body.getWith Expr.fromJsonImpl "text")
   | "Spell" => return .Spell (← body.getWith fromJson? "var") (← body.getWith fromJson? "index") (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "value")
   | "EndOf" => return .EndOf (← body.getWith fromJson? "list") (← body.getWith fromJson? "which")
+  | "AllDistinct" => return .AllDistinct (← body.getWith (Json.toArray fromJson?) "parts")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩

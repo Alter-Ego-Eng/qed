@@ -1,0 +1,1 @@
+- Roadmap 29g: names written between backticks may contain the language's reserved words, quoted only when needed in the canonical form, so a new reserved word becomes a rewrite by `qed fmt` instead of a parse error; multi-line texts in fences of three backticks; descriptions keep `>` lines of Markdown, rendered on review pages, with names in backticks checked against the model.

@@ -103,6 +103,7 @@ def wp (t : Transition) : Expr → Option Expr
   | .Parts _ _ _ _ => none
   | .Reachable _ _ _ _ _ => none
   | .Distinct _ _ _ _ _ => none
+  | .AllDistinct _ => none
   | .TextTest _ _ => none
   -- Texts made from texts (step 35e): not followed.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ | .EndOf _ _ => none
@@ -178,6 +179,7 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | Parts _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Reachable _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Distinct _ _ _ _ _ _ _ => intro q h; simp [wp] at h
+  | AllDistinct _ => intro q h; simp [wp] at h
   | TextTest _ _ _ => intro q h; simp [wp] at h
   | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _ | EndOf _ _ =>
     intro q h; simp [wp] at h
@@ -515,7 +517,7 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
   | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
   | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
-  | EndOf _ _ =>
+  | EndOf _ _ | AllDistinct _ =>
     intro v h; simp only [lin]; exact atom_sound h
   | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
@@ -643,7 +645,8 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
   | DerivedRef _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ | Member _ _
   | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _ | TextTest _ _
-  | Distinct _ _ _ _ _ | Concat _ _ | Slice _ _ _ | Lowercase _ | Spell _ _ _ _ | EndOf _ _ =>
+  | Distinct _ _ _ _ _ | Concat _ _ | Slice _ _ _ | Lowercase _ | Spell _ _ _ _ | EndOf _ _
+  | AllDistinct _ =>
     simp [isInt] at hi
 
 /-- The comparison reads integers on both sides: an order, or an equality
@@ -854,7 +857,7 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
   | Before _ | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Presence _ _ _
   | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
-  | EndOf _ _ =>
+  | EndOf _ _ | AllDistinct _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
   | Choice _ _ _ _ _ _ =>

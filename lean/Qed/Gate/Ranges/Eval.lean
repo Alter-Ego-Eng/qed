@@ -236,6 +236,7 @@ def eval : Env → Expr → Option Val
   -- Lists of objects are not in the gate's environment.
   | _, .Reachable _ _ _ _ _ => none
   | _, .Distinct _ _ _ _ _ => none
+  | _, .AllDistinct _ => none
   | ρ, .TextTest t sh =>
     match eval ρ t with
     | some (.text s) => some (.bool (textShape sh s))

@@ -610,6 +610,30 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                 expr(same, pre)?
             )
         }
+        // `the ids of the enums followed by the ids of the literals of the
+        // enums are distinct`: navigating through a collection is OCL's
+        // shorthand `collect`, sequences are joined by `union`, and
+        // `isUnique` says no value occurs twice.
+        Expr::AllDistinct { parts } => {
+            let mut joined = Vec::new();
+            for p in parts {
+                let (first, rest) = p
+                    .path
+                    .split_first()
+                    .ok_or_else(|| "a part of `are distinct` walks no list".to_string())?;
+                let mut t = format!("self.{}{at}", last_segment(first));
+                for a in rest.iter().chain(p.key.iter()) {
+                    t.push('.');
+                    t.push_str(last_segment(a));
+                }
+                joined.push(t);
+            }
+            let mut out = joined[0].clone();
+            for j in &joined[1..] {
+                out = format!("{out}->union({j})");
+            }
+            format!("{out}->isUnique(v | v)")
+        }
         Expr::ElementsOf {
             all,
             var,

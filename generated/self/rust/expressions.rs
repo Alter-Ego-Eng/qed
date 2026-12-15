@@ -19,6 +19,7 @@ pub const DECLARED: &[&str] = &[
     "TextShape",
     "ListEnd",
     "Expr",
+    "Collected",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -444,6 +445,28 @@ pub enum Expr {
         list: Id,
         which: ListEnd,
     },
+    /// `the ids of the enums followed by the ids of the literals of the enums
+    /// are distinct`: no value occurs twice in the parts one after the other
+    /// (step 28c). The parts have one type: identifiers, texts, integers or
+    /// values of one enumeration.
+    AllDistinct {
+        parts: Vec<Collected>,
+    },
+}
+
+/// One part of a list of values that `are distinct` compares: the lists
+/// walked from the object, outermost first (`the literals of the enums`
+/// walks the enums, then the literals of each), and the attribute read from
+/// each element reached (`the ids of …`), absent when the elements are
+/// themselves the values (`the reserved`, a list of texts). Walking a list
+/// collects and flattens, as OCL's `collect`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Collected {
+    /// The list attributes walked, outermost first; at least one.
+    pub path: Vec<Id>,
+    /// The single attribute read from each element reached.
+    pub key: Option<Id>,
 }
 
 impl Expr {

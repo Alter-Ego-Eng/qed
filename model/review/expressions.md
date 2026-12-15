@@ -131,6 +131,8 @@ classDiagram
   class EndOf {
     which: ListEnd
   }
+  class Collected
+  class AllDistinct
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -218,6 +220,10 @@ classDiagram
   Spell *-- "1" Expr : value
   Expr <|-- EndOf
   EndOf --> "1" Attribute : list
+  Collected --> "*" Attribute : path
+  Collected --> "0..1" Attribute : key
+  Expr <|-- AllDistinct
+  AllDistinct *-- "*" Collected : parts
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -241,6 +247,8 @@ classDiagram
   click Lowercase href "#lowercase" "#96;the lowercase of the name#96;: the text with each capital letter A to Z"
   click Spell href "#spell" "#96;(the concatenation, for each character c at position i of the name,"
   click EndOf href "#endof" "#96;the first of the readings#96;, #96;the last of the readings#96;: the first or"
+  click Collected href "#collected" "One part of a list of values that #96;are distinct#96; compares: the lists"
+  click AllDistinct href "#alldistinct" "#96;the ids of the enums followed by the ids of the literals of the enums"
 ```
 
 ## UnaryOp
@@ -743,4 +751,40 @@ Attributes:
 
 - **list**: reference to Attribute
 - **which**: ListEnd
+
+## Collected
+
+*Class.*
+
+One part of a list of values that `are distinct` compares: the lists
+walked from the object, outermost first (`the literals of the enums`
+walks the enums, then the literals of each), and the attribute read from
+each element reached (`the ids of …`), absent when the elements are
+themselves the values (`the reserved`, a list of texts). Walking a list
+collects and flattens, as OCL's `collect`.
+
+Attributes:
+
+- **path**: list of references to Attribute
+
+  The list attributes walked, outermost first; at least one.
+
+- **key**: optional reference to Attribute
+
+  The single attribute read from each element reached.
+
+## AllDistinct
+
+*Class, a kind of [Expr](#expr).*
+
+`the ids of the enums followed by the ids of the literals of the enums
+are distinct`: no value occurs twice in the parts one after the other
+(step 28c). The parts have one type: identifiers, texts, integers or
+values of one enumeration.
+
+Attributes:
+
+- **parts**: list of Collected
+
+  The parts joined by `followed by`, in order; at least one.
 

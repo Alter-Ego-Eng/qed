@@ -636,6 +636,9 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 ]),
                 seq(vec![r("value"), phrase("starts with a digit")]),
                 seq(vec![r("value"), phrase("has only letters and digits")]),
+                // `the ids of the enums followed by the ids of the literals of
+                // the enums are distinct` (step 28c).
+                seq(vec![r("value"), phrase("are distinct")]),
                 // An accepted phrase for a comparison (`does not exceed`).
                 seq(vec![r("value"), r("accepted"), r("value")]),
                 // Compact comparisons (step 29e).

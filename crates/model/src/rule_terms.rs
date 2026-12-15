@@ -89,6 +89,13 @@ pub fn pairwise<T>(items: &[T], differ: impl Fn(&T, &T) -> bool) -> bool {
         .all(|(i, a)| items[i + 1..].iter().all(|b| differ(a, b)))
 }
 
+/// No value occurs twice: `List.Nodup`, as the Lean rules state `… are
+/// distinct` (step 28c).
+pub fn distinct<T: PartialEq>(items: impl Iterator<Item = T>) -> bool {
+    let values: Vec<T> = items.collect();
+    pairwise(&values, |a, b| a != b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -766,4 +766,24 @@ def Target.iteratorIdiomsAreNotEmulated (x : Target) (idiomUse : IdiomUse) : Pro
 instance (x : Target) (idiomUse : IdiomUse) : Decidable (Target.iteratorIdiomsAreNotEmulated x idiomUse) := by
   unfold Target.iteratorIdiomsAreNotEmulated; infer_instance
 
+/-- Rule "statuses and reserved words are declared once": the names of the statuses followed by the reserved are distinct.
+
+  Statuses become identifiers of generated code, so they share one
+  namespace with the reserved words (catalogue entry T.Unique). -/
+def Target.statusesAndReservedWordsAreDeclaredOnce (x : Target) : Prop :=
+  ((x.statuses.toList.map fun y => y.name) ++ x.reserved.toList).Nodup
+
+instance (x : Target) : Decidable (Target.statusesAndReservedWordsAreDeclaredOnce x) := by
+  unfold Target.statusesAndReservedWordsAreDeclaredOnce; infer_instance
+
+/-- Rule "a name in code stands for one type": the names of the types followed by the spellings of the types are distinct.
+
+  A type's name and its other spellings (`int32_t` and `int`) each stand
+  for that type only (catalogue entries T.Unique and T.Spelling). -/
+def Target.aNameInCodeStandsForOneType (x : Target) : Prop :=
+  ((x.types.toList.map fun y => y.name) ++ (x.types.toList.flatMap fun y => y.spellings.toList)).Nodup
+
+instance (x : Target) : Decidable (Target.aNameInCodeStandsForOneType x) := by
+  unfold Target.aNameInCodeStandsForOneType; infer_instance
+
 end Qed.Target

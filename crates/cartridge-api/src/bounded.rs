@@ -305,8 +305,18 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
             conditions.extend(t.afterwards.iter().map(|p| (t.id.as_str(), p)));
         }
     }
-    if let Some((id, _)) = conditions.into_iter().find(|(_, e)| tests(e)) {
+    if let Some((id, _)) = conditions.iter().find(|(_, e)| tests(e)) {
         return Err(refuse(target, Construct::Text, id, "a test of a text"));
+    }
+    // `… are distinct` compares every pair of values: not generated for
+    // fixed-size targets yet (step 28c added it for qed's own rules).
+    if let Some((id, _)) = conditions.iter().find(|(_, e)| {
+        qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::AllDistinct { .. }))
+    }) {
+        return Err(unsupported(
+            id,
+            "`are distinct` is not generated for fixed-size targets yet",
+        ));
     }
     let mut values = Vec::new();
     for a in &c.attrs {

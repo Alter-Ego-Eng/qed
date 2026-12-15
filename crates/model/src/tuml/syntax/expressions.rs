@@ -191,6 +191,11 @@ impl<'t> Parser<'t> {
 
     /// What follows the value a comparison is about.
     pub(super) fn comparison_tail(&mut self, lhs: Expr) -> Result<Expr, Error> {
+        // `… are distinct` (step 28c): the only use of "are" in conditions.
+        if self.eat_word("are") {
+            self.word("distinct")?;
+            return Ok(Expr::AreDistinct(Box::new(lhs)));
+        }
         if self.eat_word("contains") {
             let rhs = self.value()?;
             return Ok(Expr::Contains(Box::new(lhs), Box::new(rhs)));

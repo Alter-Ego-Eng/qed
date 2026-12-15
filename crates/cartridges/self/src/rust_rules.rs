@@ -273,6 +273,32 @@ impl<'m> Meta<'m> {
                     bare(go(body)?)
                 )
             }
+            // `… are distinct`: the parts as one chain of references.
+            Expr::AllDistinct { parts } => {
+                let mut chains = Vec::new();
+                for (path, key) in self.collected(parts, rule)? {
+                    let walk = |obj: &str, a: &Attribute| {
+                        let f = rust_ident(&snake(&a.name));
+                        match (a.multiplicity.lower, a.multiplicity.upper) {
+                            (_, None) | (0, Some(1)) => format!("{obj}.{f}.iter()"),
+                            _ => format!("std::iter::once(&{obj}.{f})"),
+                        }
+                    };
+                    let mut t = walk("self", path[0]);
+                    for a in &path[1..] {
+                        t = format!("{t}.flat_map(|y| {})", walk("y", a));
+                    }
+                    if let Some(k) = key {
+                        t = format!("{t}.map(|y| &y.{})", rust_ident(&snake(&k.name)));
+                    }
+                    chains.push(t);
+                }
+                let mut joined = chains[0].clone();
+                for ch in &chains[1..] {
+                    joined = format!("{joined}.chain({ch})");
+                }
+                format!("crate::rule_terms::distinct({joined})")
+            }
             Expr::Distinct {
                 var,
                 other,

@@ -159,6 +159,37 @@ impl<'m> Meta<'m> {
             .find(|a| a.id == id)
     }
 
+    /// The parts of `are distinct`: the attributes walked and the key.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn collected(
+        &self,
+        parts: &[qed_model::ir::Collected],
+        rule: &str,
+    ) -> Result<Vec<(Vec<&'m Attribute>, Option<&'m Attribute>)>, CartridgeError> {
+        let find = |id: &str| {
+            self.any_attr(id)
+                .ok_or_else(|| unsupported(rule, "an attribute that is not in the metamodel"))
+        };
+        parts
+            .iter()
+            .map(|p| {
+                if p.path.is_empty() {
+                    return Err(unsupported(
+                        rule,
+                        "a part of \"are distinct\" walks no list",
+                    ));
+                }
+                let path = p
+                    .path
+                    .iter()
+                    .map(|a| find(a))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let key = p.key.as_deref().map(find).transpose()?;
+                Ok((path, key))
+            })
+            .collect()
+    }
+
     /// Whether a value reads an optional attribute (an `Option` in Lean).
     pub(super) fn optional(&self, e: &Expr) -> bool {
         match e {
@@ -447,6 +478,30 @@ impl<'m> Meta<'m> {
                 go(chosen)?,
                 go(other)?
             ),
+            // `the ids of the literals of the enums followed by … are
+            // distinct`: each part a list (walking an attribute collects and
+            // flattens), joined, without duplicates.
+            Expr::AllDistinct { parts } => {
+                let mut terms = Vec::new();
+                for (path, key) in self.collected(parts, rule)? {
+                    let walk = |obj: &str, a: &Attribute| {
+                        let f = lean_ident(&a.name);
+                        match (a.multiplicity.lower, a.multiplicity.upper) {
+                            (_, None) | (0, Some(1)) => format!("{obj}.{f}.toList"),
+                            _ => format!("[{obj}.{f}]"),
+                        }
+                    };
+                    let mut t = walk("x", path[0]);
+                    for a in &path[1..] {
+                        t = format!("({t}.flatMap fun y => {})", walk("y", a));
+                    }
+                    if let Some(k) = key {
+                        t = format!("({t}.map fun y => y.{})", lean_ident(&k.name));
+                    }
+                    terms.push(t);
+                }
+                format!("({}).Nodup", terms.join(" ++ "))
+            }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;
                 let q = if matches!(e, Expr::ForAll { .. }) {

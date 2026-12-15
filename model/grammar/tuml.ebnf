@@ -20,7 +20,8 @@
      lowerCamelCase ("itemCount"), so the words must not be RESERVED (they could
      not be referred to in rules):
        a an the is not and or plus minus times negative to if then with set on true false
-       such contains gives otherwise becomes until
+       such contains gives otherwise before through starts has have are becomes until
+       equals exceeds
      and a name ends before the words "followed by".
 *)
 
@@ -218,6 +219,10 @@ comparison    = value "is" relation value
               | value "starts" "with" ( "a" | "an" ) ( "capital" | "lowercase" ) "letter"
               | value "starts" "with" "a" "digit"
               | value "has" "only" "letters" "and" "digits" (* ASCII, true when empty *)
+              | value "are" "distinct"          (* the lists the value collects, joined
+                                                   by "followed by", hold no value
+                                                   twice: "the ids of the literals of
+                                                   the enums", "the reserved" *)
               | value accepted value            (* read as the canonical comparison *)
               | value "is" [ "not" ] "between" value "and" value
               | value "is" [ "not" ] "one" "of" value { "," literal }

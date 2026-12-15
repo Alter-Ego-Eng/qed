@@ -48,6 +48,8 @@ pub const RESERVED: &[&str] = &[
     "starts",
     "has",
     "have",
+    // `… are distinct` (step 28c).
+    "are",
     // A value computed in rounds (step 35c): `the x becomes … until …`.
     "becomes",
     "until",

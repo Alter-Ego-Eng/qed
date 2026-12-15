@@ -50,6 +50,42 @@ structure Ctx where
 def readType (x : Attribute) : TypeRef :=
   if x.kind = .Ref then .PrimTypeRef .Id else x.type
 
+/-- An attribute of the object (`none`) or of an object of class `c`. -/
+def Ctx.attrOf (Γ : Ctx) (c : Option Id) (a : Id) : Option Attribute :=
+  match c with
+  | none => Γ.attrs.find? (·.id == a)
+  | some c => (Γ.members.find? (·.1 == c)).bind fun p => p.2.find? (·.id == a)
+
+/-- The class of the objects an attribute holds, when it holds objects (a
+reference holds an identifier). -/
+def objectClass (x : Attribute) : Option Id :=
+  if x.kind = .Value then
+    match x.type with
+    | .ClassTypeRef c => some c
+    | _ => none
+  else none
+
+/-- The type of the values one part of `are distinct` collects (step 28c):
+its path walks objects from this one, and ends at a list of values when it
+has no key, or at objects whose single key attribute is read. -/
+def Ctx.collectedType (Γ : Ctx) (p : Collected) : Option TypeRef :=
+  go none p.path.toList
+where
+  go (c : Option Id) : List Id → Option TypeRef
+    | [] =>
+      match c, p.key with
+      | some cls, some k => (Γ.attrOf (some cls) k).bind fun x =>
+          if x.multiplicity.upper = some 1 ∧ objectClass x = none then some (readType x) else none
+      | _, _ => none
+    | [a] =>
+      (Γ.attrOf c a).bind fun x =>
+        match p.key with
+        | none =>
+          if x.multiplicity.upper ≠ some 1 ∧ objectClass x = none then some (readType x) else none
+        | some _ => (objectClass x).bind fun cls => go (some cls) []
+    | a :: b :: rest =>
+      (Γ.attrOf c a).bind fun x => (objectClass x).bind fun cls => go (some cls) (b :: rest)
+
 /-- Only single-valued attributes can be used in expressions. -/
 def Ctx.attrType (Γ : Ctx) (a : Id) : Option TypeRef :=
   match Γ.attrs.find? (·.id == a) with
@@ -221,6 +257,12 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | distinct {Γ : Ctx} {v o : String} {a : Id} {f s : Expr} {x : Attribute} :
       Γ.listAttr a = some x → HasType (Γ.bind v x) f boolT →
       HasType ((Γ.bind v x).bind o x) s boolT → HasType Γ (.Distinct v o a f s) boolT
+  /-- `the ids of the enums followed by … are distinct`: parts of one type
+  (step 28c). -/
+  | allDistinct {Γ : Ctx} {ps : Array Collected} {p : Collected} {rest : List Collected}
+      {t : TypeRef} :
+      ps.toList = p :: rest → Γ.collectedType p = some t →
+      (∀ q ∈ rest, Γ.collectedType q = some t) → HasType Γ (.AllDistinct ps) boolT
   /-- `TEXT starts with a capital letter`, `TEXT has only letters and digits`. -/
   | textTest {Γ : Ctx} {t : Expr} {sh : TextShape} :
       HasType Γ t textT → HasType Γ (.TextTest t sh) boolT
@@ -357,6 +399,13 @@ def infer : Ctx → Expr → Option TypeRef
       if infer (Γ.bind v x) f = some boolT ∧ infer ((Γ.bind v x).bind o x) s = some boolT
       then some boolT else none
     | none => none
+  | Γ, .AllDistinct ps =>
+    match ps.toList with
+    | [] => none
+    | p :: rest =>
+      match Γ.collectedType p with
+      | some t => if rest.all (fun q => decide (Γ.collectedType q = some t)) then some boolT else none
+      | none => none
   | Γ, .Choice c a b =>
     match infer Γ a with
     | some t => if infer Γ c = some boolT ∧ infer Γ b = some t then some t else none
@@ -556,6 +605,22 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
       next hk => cases h; exact .distinct hx (ihf _ _ hk.1) (ihs _ _ hk.2)
       next => cases h
     next => cases h
+  | AllDistinct ps =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next => cases h
+    next p rest hps =>
+      split at h
+      next u hu =>
+        split at h
+        next hall =>
+          cases h
+          exact .allDistinct hps hu (fun q hq => by
+            have := List.all_eq_true.mp hall q hq
+            simpa using this)
+        next => cases h
+      next => cases h
   | Choice c a b ihc iha ihb =>
     intro t h
     simp only [infer] at h

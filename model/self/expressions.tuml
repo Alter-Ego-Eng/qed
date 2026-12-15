@@ -306,3 +306,23 @@ An EndOf is a kind of Expr and has:
 > empty, such as `if the number of the readings is greater than 0`.
   - list: reference to Attribute
   - which: ListEnd
+
+A Collected has:
+> One part of a list of values that `are distinct` compares: the lists
+> walked from the object, outermost first (`the literals of the enums`
+> walks the enums, then the literals of each), and the attribute read from
+> each element reached (`the ids of …`), absent when the elements are
+> themselves the values (`the reserved`, a list of texts). Walking a list
+> collects and flattens, as OCL's `collect`.
+  - path: list of references to Attribute
+    > The list attributes walked, outermost first; at least one.
+  - key: optional reference to Attribute
+    > The single attribute read from each element reached.
+
+An AllDistinct is a kind of Expr and has:
+> `the ids of the enums followed by the ids of the literals of the enums
+> are distinct`: no value occurs twice in the parts one after the other
+> (step 28c). The parts have one type: identifiers, texts, integers or
+> values of one enumeration.
+  - parts: list of Collected
+    > The parts joined by `followed by`, in order; at least one.

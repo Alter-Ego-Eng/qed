@@ -182,6 +182,26 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
                 parts.join(" and ")
             ))
         }
+        // `the ids of the literals of the enums followed by … are
+        // distinct`: each part names its key (in the plural) and its path
+        // from the innermost list out.
+        Expr::AllDistinct { parts } => {
+            let mut written = Vec::new();
+            for p in parts {
+                let mut names: Vec<String> = Vec::new();
+                if let Some(k) = &p.key {
+                    let w = words(last_segment(k));
+                    let (head, last) = match w.rsplit_once(' ') {
+                        Some((h, l)) => (format!("{h} "), l.to_string()),
+                        None => (String::new(), w.clone()),
+                    };
+                    names.push(format!("{head}{}", crate::naming::plural(&last)));
+                }
+                names.extend(p.path.iter().rev().map(|a| words(last_segment(a))));
+                written.push(format!("the {}", names.join(" of the ")));
+            }
+            Ok(format!("{} are distinct", written.join(" followed by ")))
+        }
         Expr::ForAll { var, list, body } => Ok(format!(
             "for each {} of the {}, {}",
             words(var),

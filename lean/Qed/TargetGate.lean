@@ -154,10 +154,20 @@ theorem types_once {t : Target} (h : Target.typesAreListedOnce t) :
 def uniqueTypes (t : Target) : List Diagnostic :=
   if Target.typesAreListedOnce t then [] else report (typeNames t).eraseDups (uniqueTypeOk t)
 
+/-- The rule "statuses and reserved words are declared once" (`… are
+distinct`) decides; the words found twice are what the diagnostics name. -/
+theorem words_once {t : Target} (h : Target.statusesAndReservedWordsAreDeclaredOnce t) :
+    ∀ n ∈ words t, once (words t) n :=
+  fun _ hn => once_of_pairwise h hn
+
 def uniqueWordOk (t : Target) (n : String) : Option Diagnostic :=
   require (once (words t) n)
     (err (at_ t n) TargetRule.TUnique s!"{n} is declared more than once as a status or reserved word"
       "statuses and reserved words share one namespace: keep one declaration")
+
+def uniqueWords (t : Target) : List Diagnostic :=
+  if Target.statusesAndReservedWordsAreDeclaredOnce t then []
+  else report (words t).eraseDups (uniqueWordOk t)
 
 /-! ## T.Escape: a reserved word used as a name is escaped, and stays unique
 
@@ -432,6 +442,16 @@ def spellingOk (t : Target) (n : String) : Option Diagnostic :=
       s!"{n} names more than one type, or one type twice"
       "keep each name, and each other spelling, on one type")
 
+/-- The rule "a name in code stands for one type" (`… are distinct`)
+decides; the spellings found twice are what the diagnostics name. -/
+theorem spellings_once {t : Target} (h : Target.aNameInCodeStandsForOneType t) :
+    ∀ n ∈ spellings t, once (allNames t) n :=
+  fun _ hn => once_of_pairwise h (List.mem_append_right _ hn)
+
+def spellingReport (t : Target) : List Diagnostic :=
+  if Target.aNameInCodeStandsForOneType t then []
+  else report (spellings t).eraseDups (spellingOk t)
+
 /-- The type a name in code stands for: its name or another spelling. -/
 def lookup (t : Target) (n : String) : Option StorageType :=
   (types t).find? fun ty => ty.name == n || ty.spellings.contains n
@@ -643,7 +663,7 @@ def gate (t : Target) : List Diagnostic :=
   ++ report [t] coversOk
   ++ report [t] exactOk
   ++ uniqueTypes t
-  ++ report (words t).eraseDups (uniqueWordOk t)
+  ++ uniqueWords t
   ++ report [t] escapeOk
   ++ outcomes t
   ++ refusals t
@@ -651,7 +671,7 @@ def gate (t : Target) : List Diagnostic :=
   ++ report (facts t) (factOk t)
   ++ report allKeys (onceKeyOk t)
   ++ overflowReport t
-  ++ report (spellings t).eraseDups (spellingOk t)
+  ++ spellingReport t
   ++ idiomReport t
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
@@ -667,7 +687,10 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     split at hUniqT
     next hr => exact types_once hr
     next => exact fun n hn => require_sound (report_sound hUniqT n (List.mem_eraseDups.mpr hn))
-  · exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
+  · unfold uniqueWords at hUniqW
+    split at hUniqW
+    next hr => exact words_once hr
+    next => exact fun n hn => require_sound (report_sound hUniqW n (List.mem_eraseDups.mpr hn))
   · exact (escape_iff t).mp (require_sound (report_sound hEsc t (List.mem_singleton.mpr rfl)))
   · unfold outcomes at hOut
     split at hOut
@@ -687,7 +710,10 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     split at hOver
     next hr => exact overflows_of_rule hr
     next => exact fun o ho => require_sound (report_sound hOver o ho)
-  · exact fun n hn => require_sound (report_sound hSpell n (List.mem_eraseDups.mpr hn))
+  · unfold spellingReport at hSpell
+    split at hSpell
+    next hr => exact spellings_once hr
+    next => exact fun n hn => require_sound (report_sound hSpell n (List.mem_eraseDups.mpr hn))
   · unfold idiomReport at hIdiom
     split at hIdiom
     next hr => exact idioms_of_rules hr.1 hr.2

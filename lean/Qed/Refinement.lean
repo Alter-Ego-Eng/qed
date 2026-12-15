@@ -138,6 +138,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .Parts _ _ _ _ => some (.bool false)
   | .Reachable _ _ _ _ _ => some (.bool false)
   | .Distinct _ _ _ _ _ => some (.bool false)
+  | .AllDistinct _ => some (.bool false)
   | .TextTest _ _ => some (.bool false)
   -- Never reached either: fixed-size targets refuse texts made from texts.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => some (.bool false)

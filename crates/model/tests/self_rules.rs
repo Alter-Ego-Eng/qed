@@ -711,7 +711,13 @@ fn generated_target_rules_agree_with_the_target_gate() {
         vec![
             ("T.Covers", t.a_type_holds_every_integer_the_gate_accepts()),
             ("T.Exact", t.registers_of_their_own_width_list_no_types()),
-            ("T.Unique", t.types_are_listed_once()),
+            (
+                "T.Unique",
+                t.types_are_listed_once()
+                    && t.statuses_and_reserved_words_are_declared_once()
+                    && t.a_name_in_code_stands_for_one_type(),
+            ),
+            ("T.Spelling", t.a_name_in_code_stands_for_one_type()),
             (
                 "T.Outcomes",
                 t.statuses_cover_what_a_cartridge_reports() && t.an_outcome_has_one_status(),
@@ -763,10 +769,35 @@ fn generated_target_rules_agree_with_the_target_gate() {
     let expected =
         std::fs::read_to_string(root.join("model/fixtures/targets/broken.expected.json")).unwrap();
     for (rule, ok) in rules(&broken) {
-        // T.Unique also covers statuses and reserved words, still hand-written.
-        if rule == "T.Unique" {
-            continue;
-        }
         assert_eq!(!ok, expected.contains(&format!("\"{rule}\"")), "{rule}");
     }
+}
+
+/// `… are distinct` (step 28c): the generated rule "every element has its
+/// own id" agrees with the gate's S.UniqueId on every IR fixture.
+#[test]
+fn generated_unique_ids_agree_with_the_gate() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/fixtures");
+    let mut seen = (0, 0);
+    for dir in [root.clone(), root.join("gate")] {
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            if !name.ends_with(".ir.json") {
+                continue;
+            }
+            let m: Model = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+            let expected = dir.join(name.replace(".ir.json", ".expected.json"));
+            let refused = std::fs::read_to_string(&expected)
+                .map(|t| t.contains("\"S.UniqueId\""))
+                .unwrap_or(false);
+            assert_eq!(!m.every_element_has_its_own_id(), refused, "{name}");
+            if refused {
+                seen.1 += 1;
+            } else {
+                seen.0 += 1;
+            }
+        }
+    }
+    assert!(seen.0 > 5 && seen.1 >= 1, "{seen:?}");
 }

@@ -93,7 +93,8 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::ForAll { .. }
         | Expr::ElementsOf { .. }
         | Expr::Parts { .. }
-        | Expr::Distinct { .. } => prim(P::Bool),
+        | Expr::Distinct { .. }
+        | Expr::AllDistinct { .. } => prim(P::Bool),
         Expr::IntLit { .. }
         | Expr::Count { .. }
         | Expr::Length { .. }
