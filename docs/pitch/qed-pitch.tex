@@ -198,13 +198,13 @@ SystemVerilog with formal proofs, WebAssembly components.
 % ================================================================ 4 pipeline
 \begin{frame}{The pipeline}
 \centering
-\begin{tikzpicture}[node distance=0.45cm and 0.5cm]
+\begin{tikzpicture}[node distance=0.45cm and 0.5cm, scale=1.08, transform shape]
   \node[box] (person) {Person};
   \node[box, below=0.25cm of person] (llm) {LLM agent\\\tiny(optional)};
   \node[box, below=0.25cm of llm] (code) {Existing or\\edited code};
   \node[box, right=0.7cm of llm, fill=white] (patch) {Patch\\\tiny(model sentences)};
   \node[box, right=0.55cm of patch] (parse) {Parser +\\grammar};
-  \node[gate, right=0.55cm of parse] (gate) {Lean\\gate};
+  \node[gate, right=0.95cm of parse] (gate) {Lean\\gate};
   \node[outbox, right=0.55cm of gate] (model) {Model\\(\texttt{.tuml}) in Git};
   \node[box, above=0.55cm of model] (review) {Review page:\\sentences, diagrams};
   \node[box, below=0.6cm of model] (mda) {MDA lowering\\to a profile};
@@ -226,7 +226,7 @@ SystemVerilog with formal proofs, WebAssembly components.
   \draw[arr] (cart) -- (gen);
   \draw[arr] (gen) -- (conf);
   \draw[back] (gate.north) |- ++(0,0.95) -| node[lbl, pos=0.25, above]
-     {every problem: element, rule, line, fix} (person.north);
+     {every problem, back to the person or the agent: element, rule, line, fix} (person.north);
 \end{tikzpicture}
 
 \vspace{0.3em}
