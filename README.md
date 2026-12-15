@@ -10,6 +10,9 @@ schemas, deployments, embedded C, `no_std` Rust, SystemVerilog and
 WebAssembly components. People and LLM agents change the model, never the
 generated code, and no change is accepted until the gate says **qed**.
 
+Documentation: <https://alter-ego-eng.github.io/qed/>. Slides for a
+technical audience: <https://alter-ego-eng.github.io/qed/pitch/qed-pitch.pdf>.
+
 ```tuml
 Model Shop, version 1.
 

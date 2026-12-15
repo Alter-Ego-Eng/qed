@@ -1,0 +1,1 @@
+- Slides about qed for a technical audience (`docs/pitch/qed-pitch.tex`), built on every push to `main` and published with the documentation at <https://alter-ego-eng.github.io/qed/pitch/qed-pitch.pdf>.

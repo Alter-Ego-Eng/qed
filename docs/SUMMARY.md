@@ -3,6 +3,7 @@
 [Introduction](README.md)
 
 - [How qed works](overview.md)
+- [qed in slides](pitch.md)
 
 # Getting started
 
