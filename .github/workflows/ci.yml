@@ -188,6 +188,8 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build the documentation
         run: mdbook build docs
+      - name: The HTML slides have the slides of the PDF, in order
+        run: python3 scripts/check-pitch.py
       - name: Every Mermaid diagram renders (review pages and documentation)
         env:
           PUPPETEER_SKIP_DOWNLOAD: "1"

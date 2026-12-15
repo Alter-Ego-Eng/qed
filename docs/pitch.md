@@ -5,11 +5,16 @@ architecture, measured figures, the main commands, one change followed
 through every level (the sentences, a patch, the diagram, a Lean rule, the
 generated code), and a comparison with agentic workflows.
 
-**[Open the slides (PDF)](pitch/qed-pitch.pdf)**
+**[Open the slides](pitch/index.html)**, readable on a phone (a column of
+cards) and on a wide screen (one slide at a time: arrow keys, space or a
+swipe), or **[as a PDF](pitch/qed-pitch.pdf)**.
 
-The deck is built from [`docs/pitch/qed-pitch.tex`](https://github.com/Alter-Ego-Eng/qed/blob/main/docs/pitch/qed-pitch.tex)
-(LaTeX Beamer) on every push to `main` and published with this site, so it is
-always the current version. To build it yourself:
+The HTML deck (`docs/pitch/index.html`, one file without external
+resources) and the PDF, built from
+[`docs/pitch/qed-pitch.tex`](https://github.com/Alter-Ego-Eng/qed/blob/main/docs/pitch/qed-pitch.tex)
+(LaTeX Beamer) on every push to `main`, are published with this site.
+`scripts/check-pitch.py` checks in CI that both have the same slides, in
+the same order. To build the PDF yourself:
 
 ```sh
 lualatex -output-directory=/tmp/pitch docs/pitch/qed-pitch.tex   # twice, for the page numbers

@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>qed: trust by design for engineering with people and LLMs (slides)</title>
+<meta name="description" content="qed pitch deck: a verified model in plain sentences, deterministic code from it. The HTML version of qed-pitch.pdf.">
+<!--
+  The HTML version of docs/pitch/qed-pitch.tex. Self-contained: no external
+  fonts, scripts or styles. Keep the <h2> titles equal to the frame titles of
+  the .tex, in order: scripts/check-pitch.py checks it.
+-->
+<style>
+:root {
+  --navy: #1f3a5f; --teal: #14857a; --amber: #a86408; --red: #b03a2e;
+  --grey: #5a6672; --light: #eef3f7; --bg: #ffffff; --page: #dfe5ea;
+  --fg: #1d2329; --codebg: #f5f7fa; --border: #c9d3dc; --card: #ffffff;
+  --head-fg: #ffffff; --qedcol: #e3f2f0; --accent: var(--amber);
+  --mono: ui-monospace, "DejaVu Sans Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --navy: #9cc3ea; --teal: #4fc7b8; --amber: #f0b45a; --red: #ff8a7a;
+    --grey: #a7b3bf; --light: #1d2a38; --bg: #121820; --page: #0b0f14;
+    --fg: #e6ebf0; --codebg: #18212b; --border: #33414f; --card: #121820;
+    --head-fg: #0b0f14; --qedcol: #16332f;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--sans); color: var(--fg); background: var(--page); line-height: 1.45; }
+a { color: var(--teal); }
+.slide a { overflow-wrap: anywhere; }
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible, pre:focus-visible, .scroll:focus-visible {
+  outline: 3px solid var(--amber); outline-offset: 2px;
+}
+code, pre, kbd { font-family: var(--mono); }
+code { font-size: 0.92em; }
+strong { color: inherit; }
+.alert { color: var(--accent); font-weight: 600; }
+.muted { color: var(--grey); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 20; background: var(--bg); padding: 6px 10px; }
+
+/* ---------------------------------------------------------------- header */
+.topbar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--navy); color: var(--head-fg); }
+.topbar a { color: var(--head-fg); font-weight: 600; }
+.topbar .brand { font-weight: 700; font-size: 18px; }
+.topbar nav { display: flex; gap: 14px; flex-wrap: wrap; font-size: 15px; }
+.printnote { font-size: 14px; color: var(--grey); margin: 10px 16px 0; }
+
+/* ---------------------------------------------------------------- slides: common */
+.slide { background: var(--card); position: relative; }
+.slide > header { background: var(--navy); color: var(--head-fg); padding: 12px 18px; border-bottom: 3px solid var(--teal); }
+.slide h2 { margin: 0; font-size: 1.2em; line-height: 1.25; }
+.slide h2 code { font-size: 0.95em; }
+.slide .body { padding: 14px 18px 12px; }
+.slide .slidenum { display: block; text-align: right; padding: 0 12px 6px; font-size: 13px; color: var(--grey); }
+.slide ul { margin: 0.3em 0 0.6em; padding-left: 1.2em; }
+.slide li { margin: 0.18em 0; }
+.slide h3 { margin: 0.2em 0 0.35em; font-size: 1em; color: var(--navy); }
+.slide p { margin: 0.35em 0; }
+.block { background: var(--light); border-radius: 4px; padding: 0.55em 0.8em; margin: 0 0 0.6em; }
+.block h3 { margin-top: 0; }
+.cols { display: grid; grid-template-columns: 1fr; gap: 0.6em 1.4em; }
+.three { display: grid; grid-template-columns: 1fr; gap: 0.4em 1.2em; }
+.cols > *, .three > * { min-width: 0; }
+.center { text-align: center; }
+.quote { font-style: italic; text-align: center; }
+.src { font-size: 12.5px; color: var(--grey); margin-top: 0.8em; border-top: 1px solid var(--border); padding-top: 0.35em; }
+.src p { margin: 0.1em 0; }
+.foot { font-size: 12.5px; color: var(--grey); }
+sup { font-size: 0.7em; }
+
+pre { background: var(--codebg); border: 1px solid var(--border); border-radius: 3px; padding: 8px 10px;
+  margin: 0.3em 0 0.6em; overflow-x: auto; font-size: 13px; line-height: 1.35; tab-size: 2; }
+pre .c { color: var(--grey); font-style: italic; }
+pre .k { color: var(--navy); font-weight: 700; }
+pre .new { color: var(--teal); font-weight: 700; }
+
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0.3em 0 0.6em; }
+table { border-collapse: collapse; width: 100%; font-size: 0.82em; }
+th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+thead th { border-bottom: 2px solid var(--navy); }
+td.lbl, th.lbl { font-weight: 700; color: var(--navy); }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.qed, th.qed { background: var(--qedcol); }
+td.mono, td code { font-family: var(--mono); }
+.kind { color: var(--grey); }
+
+svg.fig { display: block; width: 100%; height: auto; margin: 0.2em auto 0.4em; }
+.figscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media screen and (max-width: 899px), screen and (orientation: portrait) {
+  .figscroll svg.fig.big { min-width: 700px; }
+  .figscroll svg.fig.mid { min-width: 470px; }
+}
+.fighint { display: block; font-size: 13px; color: var(--grey); }
+svg .box { fill: var(--light); stroke: var(--navy); stroke-width: 1.5; }
+svg .boxw { fill: var(--bg); stroke: var(--navy); stroke-width: 1.5; }
+svg .outb { fill: var(--qedcol); stroke: var(--teal); stroke-width: 1.5; }
+svg .gate { fill: color-mix(in srgb, var(--amber) 14%, var(--bg)); stroke: var(--amber); stroke-width: 1.5; }
+svg text { fill: var(--fg); font-family: var(--sans); font-size: 13px; }
+svg text.s { font-size: 10.5px; fill: var(--grey); }
+svg text.m { font-family: var(--mono); font-size: 11.5px; }
+svg .arr { stroke: var(--navy); stroke-width: 1.6; fill: none; }
+svg .back { stroke: var(--red); stroke-width: 1.6; fill: none; stroke-dasharray: 5 3; }
+svg .newarr { stroke: var(--teal); stroke-width: 2.6; fill: none; }
+svg .ahn { fill: var(--navy); }
+svg .ahr { fill: var(--red); }
+svg .aht { fill: var(--teal); }
+svg .dot { fill: var(--navy); }
+svg text.teal { fill: var(--teal); font-weight: 700; }
+
+/* title slide */
+.titleslide { padding: 0; }
+.titleslide .band { background: var(--navy); color: var(--head-fg); padding: 28px 22px 18px; border-bottom: 4px solid var(--teal); }
+.titleslide h1 { margin: 0; font-size: 56px; line-height: 1; }
+.titleslide .latin { margin-top: 6px; opacity: 0.85; }
+.titleslide .tag { color: var(--navy); font-size: 1.25em; padding: 18px 22px 4px; margin: 0; }
+.titleslide .meta { color: var(--grey); padding: 4px 22px 22px; margin: 0; }
+.cta { font-size: 1.45em; color: var(--navy); text-align: center; margin-top: 0.6em; }
+
+/* ---------------------------------------------------------------- narrow screens: a column of cards */
+.deck { max-width: 980px; margin: 0 auto; padding: 12px 10px 40px; }
+.deck .slide { margin: 0 0 18px; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.18); font-size: 17px; }
+.deck pre { font-size: 13px; }
+.deck .src, .deck .foot { font-size: 13px; }
+.controls { display: none; }
+@media (min-width: 720px) { .fighint { display: none; } }
+@media (min-width: 640px) {
+  .cols { grid-template-columns: 1fr 1fr; }
+  .three { grid-template-columns: 1fr 1fr 1fr; }
+}
+/* the comparison and commands tables keep their columns and scroll sideways */
+.wide table { min-width: 760px; }
+.wide th.lbl, .wide td.lbl { position: sticky; left: 0; background: var(--card); z-index: 1; min-width: 7.5em; }
+
+/* comparison matrix on narrow screens: one block per row, one line per approach */
+@media screen and (max-width: 899px), screen and (orientation: portrait) {
+  .scroll.wide.cmpwrap { overflow-x: visible; }
+  table.cmp { min-width: 0 !important; font-size: 15px; }
+  table.cmp thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.cmp, table.cmp tbody, table.cmp tr, table.cmp td { display: block; width: auto; }
+  table.cmp tr { border-bottom: 2px solid var(--navy); padding: 6px 0 8px; }
+  table.cmp td { border: 0; padding: 2px 0 2px 8.5em; position: relative; }
+  table.cmp td.lbl { position: static; padding: 2px 0 4px; font-size: 16px; background: none; }
+  table.cmp td.qed { background: var(--qedcol); }
+  table.cmp td[data-col]::before { content: attr(data-col); position: absolute; left: 0; width: 8em; font-weight: 600; color: var(--grey); }
+}
+/* ---------------------------------------------------------------- wide screens: one 16:9 slide at a time */
+@media (min-width: 900px) and (orientation: landscape) {
+  html.present, html.present body { height: 100%; overflow: hidden; background: #0d1218; }
+  html.present .topbar, html.present .printnote { display: none; }
+  html.present .deck { position: fixed; inset: 0; max-width: none; margin: 0; padding: 0; }
+  html.present .deck .slide {
+    display: none; position: absolute; left: 50%; top: calc(50% - 22px); width: 1280px; height: 720px; margin: 0;
+    transform: translate(-50%, -50%) scale(var(--scale, 1)); transform-origin: center center;
+    border-radius: 0; box-shadow: none; font-size: 25px; overflow: auto;
+  }
+  html.present .deck .slide.active { display: block; }
+  html.present .slide > header { padding: 14px 34px; }
+  html.present .slide h2 { font-size: 30px; }
+  html.present .slide .body { padding: 18px 34px 40px; }
+  html.present .cols { grid-template-columns: 1fr 1fr; }
+  html.present .cols.wl { grid-template-columns: 1.3fr 1fr; }
+  html.present .cols.wr { grid-template-columns: 1fr 1.15fr; }
+  html.present .three { grid-template-columns: 1fr 1fr 1fr; }
+  html.present pre { font-size: 16.5px; white-space: pre-wrap; overflow-x: visible; }
+  html.present pre.tight { font-size: 15px; }
+  html.present .wide table { min-width: 0; font-size: 16.5px; }
+  html.present table.arch { font-size: 17px; }
+  html.present table { font-size: 19px; }
+  html.present .small { font-size: 22px; }
+  html.present .smaller { font-size: 20px; }
+  html.present .src { position: absolute; left: 34px; right: 90px; bottom: 8px; margin: 0; border: 0; padding: 0; font-size: 13.5px; }
+  html.present .slide .slidenum { position: absolute; padding: 0; font-size: 14px; right: 18px; bottom: 10px; }
+  html.present .titleslide .band { padding: 120px 70px 34px; }
+  html.present .titleslide h1 { font-size: 120px; }
+  html.present .titleslide .latin { font-size: 22px; }
+  html.present .titleslide .tag { font-size: 32px; padding: 40px 70px 10px; }
+  html.present .titleslide .meta { font-size: 20px; padding: 10px 70px; }
+  html.present svg.fig.limit { max-height: 400px; }
+  html.present .controls { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 44px; padding: 0 14px; gap: 10px;
+    align-items: center; justify-content: flex-end; z-index: 10; font-size: 15px; color: #e9eef3; background: #0d1218; }
+  html.present .controls button, html.present .controls a { background: #24313f; color: #e9eef3; border: 1px solid #3c4d5e;
+    border-radius: 4px; padding: 5px 11px; font-size: 14px; cursor: pointer; text-decoration: none; }
+  html.present .controls button:disabled { opacity: 0.4; cursor: default; }
+}
+
+/* ---------------------------------------------------------------- print: one slide per page */
+@media print {
+  @page { size: 297mm 167mm; margin: 0; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; }
+  .topbar, .printnote, .controls, .skip { display: none !important; }
+  .deck { max-width: none; margin: 0; padding: 0; position: static !important; }
+  .deck .slide, html.present .deck .slide { display: block !important; position: relative !important; left: auto !important; top: auto !important;
+    transform: none !important; width: auto !important; height: auto !important; min-height: 160mm; margin: 0 !important;
+    box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; font-size: 13pt;
+    break-after: page; page-break-after: always; break-inside: avoid; }
+  .cols { grid-template-columns: 1fr 1fr !important; }
+  .three { grid-template-columns: 1fr 1fr 1fr !important; }
+  pre { white-space: pre-wrap !important; font-size: 8.5pt !important; overflow: visible !important; }
+  .wide table { min-width: 0 !important; font-size: 8.5pt !important; }
+  .src { position: static !important; }
+  .slide .slidenum { position: static !important; }
+  .fighint { display: none !important; }
+  svg.fig { max-height: 95mm; }
+  .slide > header, .titleslide .band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#2">Skip to the slides</a>
+<div class="topbar" role="banner">
+  <span class="brand">qed slides</span>
+  <nav aria-label="Links">
+    <a href="qed-pitch.pdf">PDF version</a>
+    <a href="../">Documentation</a>
+    <a href="https://github.com/Alter-Ego-Eng/qed">GitHub</a>
+  </nav>
+</div>
+<p class="printnote">On a wide screen the slides show one at a time (arrow keys, space or swipe). Print / PDF: printing this page gives one slide per page; the typeset deck is <a href="qed-pitch.pdf">qed-pitch.pdf</a>.</p>
+
+<main class="deck" id="deck">
+
+<!-- ============================================================ 1 title -->
+<section class="slide titleslide" id="1" aria-label="Slide 1: title">
+  <div class="band">
+    <h1>qed</h1>
+    <div class="latin">Quod Erat Demonstrandum</div>
+  </div>
+  <p class="tag">Trust by design for engineering with people and LLMs:<br>a verified model in plain sentences, deterministic code from it</p>
+  <p class="meta">Open source, Apache 2.0 · <a href="https://github.com/Alter-Ego-Eng/qed">https://github.com/Alter-Ego-Eng/qed</a><br>December 2026 · Milestone 0 (pre-alpha)</p>
+</section>
+
+<!-- ============================================================ 2 why now -->
+<section class="slide" id="2">
+  <header><h2>Why now: generating code is cheap, trusting it is not</h2></header>
+  <div class="body">
+    <div class="cols wl">
+      <div>
+        <h3>What changed</h3>
+        <ul>
+          <li>LLM agents write thousands of lines in minutes.</li>
+          <li>The bottleneck moved to <span class="alert">review and trust</span>: did the change do what was asked, and nothing else?</li>
+          <li>Prose specs drift from code; diffs across many files are hard to read; agents fix one error per round.</li>
+          <li>Safety-critical domains (medical, automotive, hardware) cannot accept “the LLM probably got it right”.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>qed's answer</h3>
+        <ul>
+          <li>One source of truth: a <span class="alert">model in plain sentences</span>.</li>
+          <li>Changes are <span class="alert">patches</span>, checked by a grammar and a <span class="alert">Lean 4 gate</span> with soundness proofs.</li>
+          <li>Code is <span class="alert">generated deterministically</span>, never edited by the LLM.</li>
+          <li>Review is <span class="alert">sentences and diagrams</span>, before and after.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="quote">“No change is accepted until the gate says <strong>qed</strong>.”</p>
+    <div class="src"><p>Source: README.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 3 definition -->
+<section class="slide" id="3">
+  <header><h2>What qed is</h2></header>
+  <div class="body">
+    <div class="block">
+      <h3>A trust-by-design, model-driven code generator for people and LLMs</h3>
+      <p>A system is described by a <strong>model</strong> written in a <strong>controlled natural language</strong> (<code>.tuml</code>): sentences with exactly one meaning each. People and LLM agents change the model <strong>only through patches</strong>. A <strong>gate written and proved in Lean 4</strong> checks every change. <strong>Deterministic Rust generators</strong> (cartridges) turn the model into code and deployments.</p>
+    </div>
+    <div class="three smaller">
+      <div><h3>Trust by design</h3><p>The model in Git is always one that passed the gate. The same model, profile and generator version give the same bytes.</p></div>
+      <div><h3>Readable by people</h3><p>Non-developers can read the model and its review page; one canonical spelling per construct (<code>qed fmt</code>).</p></div>
+      <div><h3>Self-hosted</h3><p>qed's own IR is generated by qed from its metamodels (<code>model/self/*.tuml</code>) and reproduced byte for byte.</p></div>
+    </div>
+    <p class="smaller"><strong>Targets today:</strong> Rust (axum) services + PostgreSQL, Docker Compose, Kubernetes, embedded C with ACSL proofs, <code>no_std</code> Rust, SystemVerilog with formal proofs, WebAssembly components. <strong>qed needs no LLM</strong>: every step is a deterministic command.</p>
+    <div class="src"><p>Sources: README.md, CLAUDE.md, docs/guide/architecture.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 4 pipeline -->
+<section class="slide" id="4">
+  <header><h2>The pipeline</h2></header>
+  <div class="body">
+    <div class="figscroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small screens)"><svg class="fig big limit" viewBox="0 -14 905 350" role="img" aria-labelledby="pipe-t pipe-d">
+      <title id="pipe-t">The qed pipeline</title>
+      <desc id="pipe-d">A person, an LLM agent, or existing code lifted by qed produce a patch in model sentences. The parser and grammar turn it into IR JSON for the Lean gate. The gate sends every problem back with element, rule, line and fix; when it passes, the model in Git is rewritten and a review page shows sentences and diagrams. The model is lowered to a profile, checked by the platform gate, and Rust cartridges write generated code and deployments, which qed conform checks with tests derived from the model.</desc>
+      <defs>
+        <marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahn" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahr" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="aht" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <rect class="box" x="20" y="30" width="120" height="40" rx="4"/><text x="80" y="55" text-anchor="middle">Person</text>
+      <rect class="box" x="20" y="100" width="120" height="44" rx="4"/><text x="80" y="119" text-anchor="middle">LLM agent</text><text class="s" x="80" y="135" text-anchor="middle">(optional)</text>
+      <rect class="box" x="20" y="170" width="120" height="44" rx="4"/><text x="80" y="189" text-anchor="middle">Existing or</text><text x="80" y="205" text-anchor="middle">edited code</text>
+      <rect class="boxw" x="180" y="100" width="120" height="44" rx="4"/><text x="240" y="119" text-anchor="middle">Patch</text><text class="s" x="240" y="135" text-anchor="middle">(model sentences)</text>
+      <rect class="box" x="335" y="100" width="110" height="44" rx="4"/><text x="390" y="119" text-anchor="middle">Parser +</text><text x="390" y="135" text-anchor="middle">grammar</text>
+      <polygon class="gate" points="560,88 615,122 560,156 505,122"/><text x="560" y="119" text-anchor="middle">Lean</text><text x="560" y="134" text-anchor="middle">gate</text>
+      <rect class="outb" x="660" y="100" width="135" height="44" rx="4"/><text x="727" y="119" text-anchor="middle">Model</text><text x="727" y="135" text-anchor="middle">(.tuml) in Git</text>
+      <rect class="box" x="660" y="20" width="135" height="44" rx="4"/><text x="727" y="39" text-anchor="middle">Review page:</text><text x="727" y="55" text-anchor="middle">sentences, diagrams</text>
+      <rect class="box" x="660" y="190" width="135" height="44" rx="4"/><text x="727" y="209" text-anchor="middle">MDA lowering</text><text x="727" y="225" text-anchor="middle">to a profile</text>
+      <polygon class="gate" points="560,178 615,212 560,246 505,212"/><text x="560" y="209" text-anchor="middle">Platform</text><text x="560" y="224" text-anchor="middle">gate</text>
+      <rect class="box" x="495" y="282" width="130" height="40" rx="4"/><text x="560" y="307" text-anchor="middle">Rust cartridges</text>
+      <rect class="outb" x="655" y="280" width="140" height="44" rx="4"/><text x="725" y="299" text-anchor="middle">Generated code</text><text x="725" y="315" text-anchor="middle">and deployments</text>
+      <rect class="box" x="815" y="280" width="88" height="44" rx="4"/><text class="m" x="859" y="299" text-anchor="middle">qed conform:</text><text class="s" x="859" y="315" text-anchor="middle">derived tests</text>
+      <path class="arr" marker-end="url(#an)" d="M140,55 L180,108"/>
+      <path class="arr" marker-end="url(#an)" d="M140,122 L180,122"/>
+      <path class="arr" marker-end="url(#an)" d="M140,192 L180,136"/><text class="s" x="168" y="182">lift</text>
+      <path class="arr" marker-end="url(#an)" d="M300,122 L335,122"/>
+      <path class="arr" marker-end="url(#an)" d="M445,122 L505,122"/><text class="s" x="475" y="114" text-anchor="middle">IR JSON</text>
+      <path class="arr" marker-end="url(#an)" d="M615,122 L660,122"/><text class="s" x="637" y="114" text-anchor="middle">qed</text>
+      <path class="arr" marker-end="url(#an)" d="M727,100 L727,64"/>
+      <path class="arr" marker-end="url(#an)" d="M727,144 L727,190"/>
+      <path class="arr" marker-end="url(#an)" d="M660,212 L615,212"/>
+      <path class="arr" marker-end="url(#an)" d="M560,246 L560,282"/>
+      <path class="arr" marker-end="url(#an)" d="M625,302 L655,302"/>
+      <path class="arr" marker-end="url(#an)" d="M795,302 L815,302"/>
+      <path class="back" marker-end="url(#ar)" d="M560,88 L560,6 L80,6 L80,30"/>
+      <text class="s" x="320" y="0" text-anchor="middle">every problem, back to the person or the agent: element, rule, line, fix</text>
+    </svg><span class="fighint">Swipe the diagram sideways to see all of it.</span></div>
+    <p class="smaller">Platform-independent model (PIM) → platform-specific model (PSM): security, monitoring and scaling are added by the lowering for a profile (<code>local</code>, <code>cloud</code>, <code>embedded</code>, <code>hardware</code>, <code>wasm</code>), never written in the domain model.</p>
+    <div class="src"><p>Sources: README.md (“How it works”), docs/guide/architecture.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 5 architecture -->
+<section class="slide" id="5">
+  <header><h2>Internal architecture</h2></header>
+  <div class="body">
+    <div class="scroll" tabindex="0" role="region" aria-label="Architecture table">
+    <table class="arch">
+      <thead><tr><th>Layer</th><th>Where</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl">Language</td><td class="mono">crates/model/src/tuml</td><td>Hand-written parser and canonical printer: deterministic, never backtracks; EBNF in <code>model/grammar/tuml.ebnf</code>.</td></tr>
+        <tr><td class="lbl">Model / IR</td><td class="mono">model/self/qed.tuml, generated/self/</td><td>The one data structure every tool shares; canonical JSON (sorted keys) that Rust and Lean decode and re-encode to identical bytes.</td></tr>
+        <tr><td class="lbl">Patches</td><td class="mono">qed apply, qed grammar</td><td>Same language as models (<code>Add:</code>, <code>Replace:</code>, <code>Remove</code>); grammar exported as EBNF, GBNF, Lark for constrained decoding.</td></tr>
+        <tr><td class="lbl">Lean gates</td><td class="mono">lean/Qed/</td><td>Decidable checkers, each with a soundness theorem (<code>sorry</code> fails the build); model, platform, target, language gates.</td></tr>
+        <tr><td class="lbl">Diagnostics</td><td class="mono">model/self/diagnostics.tuml</td><td>Catalogue of every rule (105 today, <code>qed rules</code>); each problem: element, rule, line, concrete fix.</td></tr>
+        <tr><td class="lbl">MDA lowering</td><td class="mono">crates/mda, profiles/</td><td>PIM → PSM; itself written as a qed transformation, with a Rust oracle back to back.</td></tr>
+        <tr><td class="lbl">Cartridges</td><td class="mono">crates/cartridges/*</td><td>Pure functions model → files: self, sql-postgres, rust-axum, deploy-compose, deploy-k8s, c-embedded, verilog, rust-no-std, wasm-component.</td></tr>
+        <tr><td class="lbl">Change loop</td><td class="mono">qed change, model/self/process.tuml</td><td>Harness loop; itself a state machine in qed's own model.</td></tr>
+        <tr><td class="lbl">Agents &amp; editors</td><td class="mono">qed mcp, qed guard, qed lsp</td><td>MCP server and edit-guard hook for coding agents; language server; VS Code extension.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="src"><p>Sources: CLAUDE.md, docs/guide/architecture.md, <code>qed help</code>, <code>qed rules</code> (rule count on 2026-12-15).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 6 language -->
+<section class="slide" id="6">
+  <header><h2>The language: a controlled natural language</h2></header>
+  <div class="body">
+    <div class="cols wl">
+      <pre tabindex="0" aria-label="Excerpt of the shop model"><span class="k">Model</span> Shop, <span class="k">version</span> 1.
+
+An Order <span class="k">has</span>:
+  - total: decimal
+  - item count: integer
+  - paid amount: decimal
+
+<span class="k">Rule</span> "non negative total" for an Order:
+  the total is at least 0.
+
+<span class="k">State machine</span> Lifecycle for an Order:
+  - states: Draft (initial), Placed, Paid, Delivered (final), Cancelled (final)
+  - on place, Draft becomes Placed if the item count is greater than 0
+  ...
+<span class="k">Query</span> large orders with minimum (decimal):
+  each Order such that the total is at least the minimum.
+<span class="c">&gt; The orders worth at least the minimum, for follow-up by sales.</span></pre>
+      <div class="small">
+        <ul>
+          <li>Inspired by business-rule languages; semantics designed as a <strong>subset of OMG fUML/Alf</strong>; rules export to and import from <strong>OCL</strong>.</li>
+          <li>One canonical spelling per construct; <code>and</code>/<code>or</code> never mixed without parentheses.</li>
+          <li>Behaviour is <strong>bounded on purpose</strong>: comparisons, arithmetic, <code>set</code>, lists, calls to declared operations.</li>
+          <li><code>&gt;</code> lines are descriptions: people read the model.</li>
+        </ul>
+        <p class="smaller">The full 36-line shop model is the whole source of a Rust (axum) service with PostgreSQL, authentication, OpenTelemetry and its Compose or Kubernetes deployment.</p>
+      </div>
+    </div>
+    <div class="src"><p>Excerpt of model/domain/shop.tuml (as in README.md); language: docs/guide/language.md, docs/guide/ocl.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 7 gate -->
+<section class="slide" id="7">
+  <header><h2>The Lean gate: every problem at once, each with a fix</h2></header>
+  <div class="body">
+    <pre tabindex="0" aria-label="The tank model">A Tank <span class="k">has</span>:
+  - level: integer from 0 to 100, initially 0
+<span class="k">State machine</span> Behaviour for a Tank:
+  - states: Idle (initial), Filling, Drained, Sealed (final)
+  - on fill with amount (integer from 1 to 10), Idle becomes Filling, then set the level to the level plus the amount
+  ...
+  - on seal, Sealed becomes Idle</pre>
+    <pre class="tight" tabindex="0" aria-label="Output of qed check">$ qed check tank.tuml
+tank.tuml:7:38: error[SM.Reachable] Tank.Behaviour.Drained: state Drained cannot be reached from the initial state
+  hint: add a transition that ends in Drained, or remove the state
+tank.tuml:11:3: error[SM.FinalNoExit] Tank.Behaviour[Sealed-&gt;Idle on seal]: "on seal, Sealed becomes Idle" leaves the final state Sealed
+  hint: remove the transition, or make its source state not final
+tank.tuml:8:3: error[R.EffectRange] Tank.Behaviour[Idle-&gt;Filling on fill]: the level may become anything from 1 to 110, outside its range (from 0 to 100)
+  hint: add the condition "if the level is at most 90" before ", then"</pre>
+    <p class="smaller">Rules cover structure, state machines, ranges, overflow, postconditions, call contracts, queries and (on the platform model) security. The range hint computes the <em>exact</em> condition, so it can be applied as written.</p>
+    <div class="src"><p>Example and output excerpt from README.md (“The Lean gate”); all rules: docs/reference/diagnostics.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 8 worked 1 -->
+<section class="slide" id="8">
+  <header><h2>Worked case (1/5): a request on an infusion pump</h2></header>
+  <div class="body">
+    <div class="block"><h3>The request, in plain words</h3>
+      <p>“While the pump is running, let the nurse give a bolus: an extra dose of up to 50 (5 ml), taken from the remaining volume and counted as delivered.”</p></div>
+    <pre tabindex="0" aria-label="Excerpt of the pump model"><span class="k">Model</span> Pump, <span class="k">version</span> 1.
+<span class="c">&gt; An infusion pump controller: it delivers a programmed volume of medication</span>
+<span class="c">&gt; at a programmed rate, and stops on an occlusion alarm. ...</span>
+A Pump <span class="k">has</span>:
+  - rate: integer from 0 to 1200, initially 0
+  - remaining: integer from 0 to 5000, initially 0
+  - delivered: integer from 0 to 5000, initially 0
+  - alarm count: integer from 0 to 9, initially 0
+  ...
+<span class="k">Rule</span> "never more than programmed" for a Pump:
+  the delivered plus the remaining is at most 5000.
+<span class="k">State machine</span> Therapy for a Pump:
+  - states: Idle (initial), Programmed, Running, Paused, Alarmed, Done, OutOfService (final)
+  - on occlusion, Running becomes Alarmed if the alarm count is less than 9, then set the alarm to Occlusion and set the alarm count to the alarm count plus 1
+  ...
+<span class="k">Requirement</span> "SRS-1 never more than programmed" for a Pump, refining "SYS-1 safe delivery":</pre>
+    <div class="src"><p>Request: model/sessions/pump-bolus/request.txt. Model excerpt: model/domain/pump.tuml (85 lines; every number has a range).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 9 worked 2 -->
+<section class="slide" id="9">
+  <header><h2>Worked case (2/5): the patch, and the gate's answer</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3>Round 2: grammar passes, gate rejects</h3>
+        <pre tabindex="0" aria-label="Patch of round 2"><span class="k">Patch</span> for Pump, <span class="k">version</span> 1.
+
+<span class="k">Add</span>:
+  <span class="k">State machine</span> Therapy for a Pump:
+    - on bolus with amount (integer from 1 to 50), Running becomes Running, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
+<span class="c">      &gt; An extra dose given by the nurse, ...</span></pre>
+        <pre class="tight" tabindex="0" aria-label="Gate feedback of round 2">Error R.EffectRange: Pump.Therapy[Running-&gt;Running on bolus]
+the remaining may become anything from negative 50 to 4999,
+outside its range (from 0 to 5000).
+Fix: add the condition "if the remaining is at least 50"
+Error R.EffectRange: ... the delivered may become anything
+from 1 to 5050 ... Fix: "if the delivered is at most 4950"</pre>
+      </div>
+      <div>
+        <h3>Round 4: accepted</h3>
+        <pre tabindex="0" aria-label="Patch of round 4"><span class="k">Patch</span> for Pump, <span class="k">version</span> 1.
+
+<span class="k">Add</span>:
+  <span class="k">State machine</span> Therapy for a Pump:
+    - on bolus with amount (integer from 1 to 50), Running becomes Running if the remaining is greater than 50 and the delivered is at most 4950, then set the remaining to the remaining minus the amount and set the delivered to the delivered plus the amount
+<span class="c">      &gt; An extra dose given by the nurse, taken from the remaining volume. More than 50 must remain, so a bolus never ends the infusion.</span></pre>
+        <ul class="smaller">
+          <li>Round 1 used <code>integer between 1 and 50</code>: refused by the grammar (<code>expected ")"</code>).</li>
+          <li>Round 3 wrote <code>greater than the amount</code>: the gate could not bound it, and said so.</li>
+          <li>The model file is rewritten only after round 4 passes.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src"><p>Recorded session model/sessions/pump-bolus/ (round-1..4.tpatch, transcript.json), replayed in CI by scripts/check-sessions.sh.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 10 worked 3 -->
+<section class="slide" id="10">
+  <header><h2>Worked case (3/5): the diagram and the review page</h2></header>
+  <div class="body">
+    <div class="cols wl">
+      <div>
+        <div class="figscroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small screens)"><svg class="fig big" viewBox="0 0 770 315" role="img" aria-labelledby="sm-t sm-d">
+          <title id="sm-t">State machine Therapy of the pump</title>
+          <desc id="sm-d">States Idle (initial), Programmed, Running, Paused, Alarmed, Done and OutOfService (final). Idle to Programmed on program; Programmed to Running on start; Running to Running on tick, adjust and the new bolus; Running to Paused on pause and back on resume; Running to Alarmed or OutOfService on occlusion or air detected; Alarmed to Paused on acknowledge; Running to Done on tick; Done to Idle on finish; Paused to Idle on stop.</desc>
+          <defs>
+            <marker id="sn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahn" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="stl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="aht" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <circle class="dot" cx="16" cy="100" r="6"/>
+          <rect class="box" x="45" y="83" width="80" height="34" rx="8"/><text x="85" y="105" text-anchor="middle">Idle</text>
+          <rect class="box" x="205" y="83" width="120" height="34" rx="8"/><text x="265" y="105" text-anchor="middle">Programmed</text>
+          <rect class="box" x="420" y="83" width="100" height="34" rx="8"/><text x="470" y="105" text-anchor="middle">Running</text>
+          <rect class="box" x="625" y="83" width="130" height="34" rx="8"/><text x="690" y="105" text-anchor="middle">OutOfService</text>
+          <rect class="box" x="225" y="223" width="80" height="34" rx="8"/><text x="265" y="245" text-anchor="middle">Done</text>
+          <rect class="box" x="420" y="223" width="100" height="34" rx="8"/><text x="470" y="245" text-anchor="middle">Paused</text>
+          <rect class="box" x="640" y="223" width="100" height="34" rx="8"/><text x="690" y="245" text-anchor="middle">Alarmed</text>
+          <circle cx="690" cy="24" r="9" fill="none" class="arr"/><circle class="dot" cx="690" cy="24" r="5"/>
+          <path class="arr" marker-end="url(#sn)" d="M22,100 L45,100"/>
+          <path class="arr" marker-end="url(#sn)" d="M125,100 L205,100"/><text class="s" x="165" y="92" text-anchor="middle">program</text>
+          <path class="arr" marker-end="url(#sn)" d="M325,100 L420,100"/><text class="s" x="372" y="92" text-anchor="middle">start</text>
+          <path class="arr" marker-end="url(#sn)" d="M520,100 L625,100"/><text class="s" x="572" y="116" text-anchor="middle">occlusion | air</text>
+          <path class="arr" marker-end="url(#sn)" d="M690,83 L690,34"/>
+          <path class="arr" marker-end="url(#sn)" d="M480,117 L480,223"/><text class="s" x="486" y="175">pause</text>
+          <path class="arr" marker-end="url(#sn)" d="M458,223 L458,117"/><text class="s" x="452" y="175" text-anchor="end">resume</text>
+          <path class="arr" marker-end="url(#sn)" d="M515,117 L660,223"/><text class="s" x="610" y="160">occlusion | air</text>
+          <path class="arr" marker-end="url(#sn)" d="M640,240 L520,240"/><text class="s" x="580" y="256" text-anchor="middle">acknowledge</text>
+          <path class="arr" marker-end="url(#sn)" d="M430,117 L295,223"/><text class="s" x="350" y="160">tick</text>
+          <path class="arr" marker-end="url(#sn)" d="M235,223 L100,117"/><text class="s" x="150" y="175" text-anchor="end">finish</text>
+          <path class="arr" marker-end="url(#sn)" d="M440,257 C400,312 120,312 70,117"/><text class="s" x="250" y="303" text-anchor="middle">stop</text>
+          <path class="arr" marker-end="url(#sn)" d="M440,83 C425,35 470,35 462,83"/><text class="s" x="440" y="38" text-anchor="end">tick, adjust</text>
+          <path class="newarr" marker-end="url(#stl)" d="M490,83 C500,30 548,40 520,90"/><text class="teal" x="530" y="40" font-size="12">bolus (new)</text>
+        </svg><span class="fighint">Swipe the diagram sideways to see all of it.</span></div>
+        <p class="smaller center">Drawn from the Mermaid state diagram that <code>qed render</code> generates for the pump (labels shortened).</p>
+      </div>
+      <div>
+        <h3><code>qed diff ... --impact --profile embedded</code></h3>
+        <pre class="tight" tabindex="0" aria-label="Review output">Profile   Cartridge    Files changed  Lines +
+embedded  c-embedded   2              66
+embedded  rust-no-std  1              34
+
+Interfaces changed: embedded/c-embedded/pump.h
+Hazards: no hazard found
+Changes:
+- add the transition "on bolus with amount
+  (integer from 1 to 50), Running becomes
+  Running" to Pump</pre>
+        <ul class="smaller">
+          <li>Diagrams are projections of the model: generated, never drawn by hand, so they cannot drift.</li>
+          <li>Hazards (safety, data, interface, behaviour, resources) come first; on GitHub a workflow posts the review on every pull request.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src"><p><code>qed render model/domain/pump.tuml</code>; <code>qed diff model/domain/pump.tuml --patch model/sessions/pump-bolus/round-4.tpatch --impact --profile embedded</code> (columns trimmed).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 11 worked 4 -->
+<section class="slide" id="11">
+  <header><h2>Worked case (4/5): the Lean rule behind <code>R.EffectRange</code></h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3>Specification (a <code>Prop</code>)</h3>
+        <pre class="tight" tabindex="0" aria-label="Lean specification"><span class="k">def</span> Spec (m : Model) : Prop :=
+  <span class="c">-- Ranges are on integers and not empty.</span>
+  (∀ a ∈ allAttrs m, ∀ r, a.range = some r → WellFormed a.type r)
+  ∧ ...
+  <span class="c">-- Effects keep ranged attributes within their ranges.</span>
+  ∧ (∀ q ∈ classAssignments m, ∀ r,
+      targetRange (transitionCtx m (q.1, q.2.1)) q.2.2.target = some r →
+      ∀ ρ, Fits (ctxBounds (transitionCtx m (q.1, q.2.1))) ρ →
+        GuardHolds ρ q.2.1.guard →
+      ∀ v, eval ρ q.2.2.value = some (.int v) → (ofRange r).has v)
+  <span class="c">-- Intermediate results of bounded calculations fit 32-bit integers.</span>
+  ∧ ...</pre>
+      </div>
+      <div>
+        <h3>Decidable checker, proved sound</h3>
+        <pre class="tight" tabindex="0" aria-label="Lean soundness theorem"><span class="k">theorem</span> effectCheck_sound ...
+    (h : effectCheck w Γ t a r = none) :
+    ∀ ρ, Fits (ctxBounds Γ) ρ → GuardHolds ρ t.guard →
+      ∀ v, eval ρ a.value = some (.int v) → (ofRange r).has v := <span class="k">by</span>
+  intro ρ hB hg v hv
+  unfold effectCheck at h
+  ...
+      have := bound_sound (refineOpt_sound hB hg) a.value i v hi hv
+      unfold Iv.within at hw; unfold Iv.has at *
+      omega
+
+<span class="k">theorem</span> sound (m : Model) (h : check m = []) : Spec m := <span class="k">by</span> ...</pre>
+        <p class="smaller">An empty report <em>implies</em> the specification: if the gate says <strong>qed</strong>, no event can push a value out of its range, under the guard.</p>
+      </div>
+    </div>
+    <div class="src"><p>Excerpts of lean/Qed/Gate/Ranges.lean (trimmed with “...”). Lean 4, no Mathlib.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 12 worked 5 -->
+<section class="slide" id="12">
+  <header><h2>Worked case (5/5): the generated code</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3><code>no_std</code> Rust (no heap, no panics, no dependencies)</h3>
+        <pre class="tight" tabindex="0" aria-label="Generated Rust"><span class="k">pub fn</span> bolus(&amp;<span class="k">mut</span> self, amount: i32) -&gt; Result&lt;(), Refusal&gt; {
+    <span class="k">if</span> !(1..=50).contains(&amp;amount) {
+        <span class="k">return</span> Err(Refusal::OutOfRange);
+    }
+    <span class="k">let</span> remaining = i32::from(self.remaining);
+    <span class="k">let</span> delivered = i32::from(self.delivered);
+    <span class="k">let mut</span> next = *self;
+    <span class="k">if</span> self.therapy == PumpTherapy::Running
+        &amp;&amp; remaining &gt; 50 &amp;&amp; delivered &lt;= 4950 {
+        <span class="c">// Pump.Therapy[Running-&gt;Running on bolus]</span>
+        next.therapy = PumpTherapy::Running;
+        next.remaining = fit(remaining - amount)?;
+        next.delivered = fit(delivered + amount)?;
+    } <span class="k">else if</span> self.therapy == PumpTherapy::Running {
+        <span class="k">return</span> Err(Refusal::Refused);
+    } <span class="k">else</span> { ... }
+    self.commit(&amp;next)
+}</pre>
+      </div>
+      <div>
+        <h3>C (MISRA C:2012 oriented) with ACSL contracts for Frama-C</h3>
+        <pre class="tight" tabindex="0" aria-label="Generated C"><span class="c">/*@ requires self == \null || (\valid(self) &amp;&amp; pump_valid(self));
+    assigns *self;
+    ensures self != \null ==&gt; pump_valid(self);
+    ensures (self != \null &amp;&amp; \result != PUMP_OK) ==&gt;
+        (self-&gt;rate == \old(self-&gt;rate) &amp;&amp; ...);
+    ensures \result != PUMP_RULE_BROKEN; */</span>
+pump_status_t pump_bolus(pump_t *self, int32_t amount)
+{
+    ...
+    } <span class="k">else if</span> ((amount &lt; 1) || (amount &gt; 50)) {
+        status = PUMP_OUT_OF_RANGE;
+    } <span class="k">else</span> {
+        pump_t next = *self;
+        <span class="k">if</span> ((self-&gt;therapy == PUMP_THERAPY_RUNNING)
+            &amp;&amp; (((int32_t)self-&gt;remaining &gt; 50)
+            &amp;&amp; ((int32_t)self-&gt;delivered &lt;= 4950))) {
+            <span class="c">/* Pump.Therapy[Running-&gt;Running on bolus] */</span>
+    ...</pre>
+        <p class="smaller">State fields use the smallest type for their range (<code>u16</code>, <code>u8</code>).</p>
+      </div>
+    </div>
+    <div class="src"><p><code>qed gen embedded --model model/sessions/pump-bolus/result.tuml</code> (rust-no-std/src/lib.rs, c-embedded/pump.c; trimmed). Committed outputs of the original pump: generated/embedded/pump/.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 13 change loop -->
+<section class="slide" id="13">
+  <header><h2>The change loop: automatic repair from structured diagnostics</h2></header>
+  <div class="body">
+    <div class="cols wr">
+      <div class="figscroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small screens)"><svg class="fig mid limit" viewBox="0 0 520 300" role="img" aria-labelledby="loop-t loop-d">
+        <title id="loop-t">The change loop</title>
+        <desc id="loop-d">A request in plain words goes to a source: recorded patches, a command, or Claude. The source proposes a patch; unique corrections of misspelt names are applied; the grammar and then the Lean gate with the profiles check it. Every problem goes back to the source. When the patch passes, the model is rewritten, with a review and a transcript.</desc>
+        <defs>
+          <marker id="ln" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahn" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="lr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahr" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <rect class="box" x="10" y="20" width="120" height="44" rx="4"/><text x="70" y="39" text-anchor="middle">Request in</text><text x="70" y="55" text-anchor="middle">plain words</text>
+        <rect class="box" x="180" y="20" width="200" height="44" rx="4"/><text x="280" y="39" text-anchor="middle">Source: recorded patches,</text><text x="280" y="55" text-anchor="middle">a command, or Claude</text>
+        <rect class="box" x="190" y="92" width="180" height="44" rx="4"/><text x="280" y="111" text-anchor="middle">Unique corrections</text><text x="280" y="127" text-anchor="middle">(misspelt names)</text>
+        <polygon class="gate" points="280,150 335,174 280,198 225,174"/><text x="280" y="178" text-anchor="middle">Grammar</text>
+        <polygon class="gate" points="280,212 350,245 280,278 210,245"/><text x="280" y="242" text-anchor="middle">Lean gate</text><text x="280" y="257" text-anchor="middle">+ profiles</text>
+        <rect class="outb" x="10" y="223" width="150" height="44" rx="4"/><text x="85" y="242" text-anchor="middle">Model rewritten,</text><text x="85" y="258" text-anchor="middle">review, transcript</text>
+        <path class="arr" marker-end="url(#ln)" d="M130,42 L180,42"/>
+        <path class="arr" marker-end="url(#ln)" d="M280,64 L280,92"/><text class="s" x="288" y="82">patch</text>
+        <path class="arr" marker-end="url(#ln)" d="M280,136 L280,150"/>
+        <path class="arr" marker-end="url(#ln)" d="M280,198 L280,212"/>
+        <path class="arr" marker-end="url(#ln)" d="M210,245 L160,245"/><text class="s" x="185" y="238" text-anchor="middle">passes</text>
+        <path class="back" marker-end="url(#lr)" d="M335,174 L430,174 L430,42 L380,42"/>
+        <path class="back" d="M350,245 L470,245 L470,42 L430,42"/>
+        <text class="s" x="478" y="110">every</text><text class="s" x="478" y="123">problem</text>
+      </svg><span class="fighint">Swipe the diagram sideways to see all of it.</span></div>
+      <ul class="small">
+        <li><code>qed change MODEL --request TEXT SOURCE</code>: up to N rounds; the model changes only by a patch that passes.</li>
+        <li>The loop is itself a <strong>state machine in qed's own model</strong> (<code>model/self/process.tuml</code>).</li>
+        <li>Every round is in a transcript: outcome, rules broken, tokens.</li>
+        <li>Recorded sessions <strong>replay byte for byte in CI</strong>, without calling an LLM.</li>
+        <li>With <code>--profile</code>, the lowering and every generator check the patch too.</li>
+      </ul>
+    </div>
+    <div class="src"><p>Sources: README.md (“qed as a harness”), docs/guide/change-loop.md, <code>qed help</code>.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 14 agents -->
+<section class="slide" id="14">
+  <header><h2>Under the coding agent you already use</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3>MCP server and guard hook</h3>
+        <ul class="small">
+          <li><code>qed mcp</code>: tools <code>context</code> (structure, summary, full), <code>grammar</code> (with the model's own names), <code>check</code>, <code>apply</code>, <code>review</code>, <code>render</code>, <code>generate</code>, <code>complete</code>, <code>conform</code>, <code>lift</code>.</li>
+          <li><code>qed guard</code>: refuses edits of generated files and plain-text edits of models (exit 2, reason on stderr).</li>
+          <li>Claude Code plugin, Gemini CLI extension, <code>AGENTS.md</code>, all rendered from one instructions source.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>People in the editor</h3>
+        <ul class="small">
+          <li><code>qed lsp</code>: diagnostics, completion of exactly what the grammar allows, hover, go to definition, outline, quick fixes as patches.</li>
+          <li>VS Code extension (a thin client of the LSP); any LSP editor works (Neovim, Helix).</li>
+          <li>The extension is packaged as a <code>.vsix</code>; Marketplace publication is planned after a release with visual model editing (roadmap step 25).</li>
+        </ul>
+      </div>
+    </div>
+    <pre tabindex="0" aria-label="Install the Claude Code plugin">/plugin marketplace add Alter-Ego-Eng/qed
+/plugin install qed@qed</pre>
+    <div class="src"><p>Sources: README.md, docs/guide/agents.md, docs/guide/editors.md, docs/packaging.md (decision of 2026-12-12), editors/vscode/README.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 15 safety -->
+<section class="slide" id="15">
+  <header><h2>Safety-critical targets come first, with proofs</h2></header>
+  <div class="body">
+    <div class="scroll" tabindex="0" role="region" aria-label="Targets table">
+    <table>
+      <thead><tr><th>Target</th><th>Generated</th><th>Checked by</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl">Embedded C</td><td>MISRA C:2012 oriented; only <code>&lt;stdint.h&gt;</code>, <code>&lt;stdbool.h&gt;</code>, <code>&lt;stddef.h&gt;</code>; smallest fixed-width type per range</td><td>gcc strict warnings, cppcheck MISRA; <strong>ACSL contracts proved by Frama-C WP</strong> (Alt-Ergo)</td></tr>
+        <tr><td class="lbl"><code>no_std</code> Rust</td><td>No heap, no panics, no dependencies; core shared with WebAssembly</td><td>Clippy pedantic, Cortex-M build, behaviour tests</td></tr>
+        <tr><td class="lbl">SystemVerilog</td><td>Registers exactly as wide as their ranges; rules as assertions</td><td>Verilator lint and simulation, Yosys synthesis; <strong>k-induction</strong> of ranges, rules, encodings, lossless casts; covers of every transition (yosys-smtbmc, z3), with a mutation self-test</td></tr>
+        <tr><td class="lbl">WebAssembly</td><td>Component with WIT from the model; imports nothing</td><td>wasmtime host</td></tr>
+        <tr><td class="lbl">Services</td><td>Rust (axum) + PostgreSQL; auth, OpenTelemetry; Compose or Kubernetes</td><td>Platform gate on the PSM; compile + clippy; Docker Compose end to end</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smaller"><code>qed conform DIR --model MODEL</code> derives tests from the model, runs them back to back on the code, and returns the <strong>shortest event sequence</strong> where code and model disagree. Requirements (e.g. IEC 62304 style) are model elements traced to code (<code>qed trace</code>).</p>
+    <div class="src"><p>Sources: README.md, CLAUDE.md, docs/guide/embedded.md, docs/guide/hardware.md, docs/guide/wasm.md, docs/guide/requirements.md, docs/roadmap.md (steps 8b–8d).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 16 self-hosting -->
+<section class="slide" id="16">
+  <header><h2>Self-hosted: qed is built from its own models</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div class="figscroll" tabindex="0" role="region" aria-label="Diagram (scrolls sideways on small screens)"><svg class="fig mid limit" viewBox="0 0 440 300" role="img" aria-labelledby="fp-t fp-d">
+        <title id="fp-t">The self-hosting fixed point</title>
+        <desc id="fp-d">qed's metamodels in model/self/*.tuml are generated by qed gen --profile self into IR types in Rust, Lean and JSON Schema under generated/self/. These are compiled into qed: parser, gate, transformations and cartridges, which read the metamodels again.</desc>
+        <defs><marker id="fn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ahn" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+        <rect class="box" x="100" y="10" width="200" height="48" rx="4"/><text class="m" x="200" y="30" text-anchor="middle">model/self/*.tuml</text><text x="200" y="48" text-anchor="middle">qed's metamodels</text>
+        <rect class="outb" x="100" y="118" width="200" height="62" rx="4"/><text x="200" y="138" text-anchor="middle">IR types:</text><text x="200" y="154" text-anchor="middle">Rust, Lean, JSON Schema</text><text class="m" x="200" y="171" text-anchor="middle">generated/self/</text>
+        <rect class="box" x="100" y="240" width="200" height="48" rx="4"/><text x="200" y="260" text-anchor="middle">qed: parser, gate,</text><text x="200" y="277" text-anchor="middle">transformations, cartridges</text>
+        <path class="arr" marker-end="url(#fn)" d="M200,58 L200,118"/><text class="s" x="208" y="92">qed gen --profile self</text>
+        <path class="arr" marker-end="url(#fn)" d="M200,180 L200,240"/><text class="s" x="208" y="214">compiled into</text>
+        <path class="arr" marker-end="url(#fn)" d="M100,264 L40,264 L40,34 L100,34"/><text class="s" x="34" y="152" text-anchor="end">reads</text>
+      </svg><span class="fighint">Swipe the diagram sideways to see all of it.</span></div>
+      <div class="small">
+        <ul>
+          <li>Metamodels in qed's own language: the IR, the platform model, target languages, the words of the language, the rule catalogue, transformations, traces, the change process.</li>
+          <li><strong>Fixed point checked in CI</strong>: regenerating gives the committed files byte for byte.</li>
+          <li>The first model transformation qed runs is written in qed and interpreted.</li>
+          <li>The Lean kernel and the proofs stay hand-written: they are the trust anchor.</li>
+        </ul>
+        <p class="smaller">Size: 9,742 tokens of metamodel for 41,711 tokens of generated Rust and Lean.</p>
+      </div>
+    </div>
+    <div class="src"><p>Sources: README.md (“Self-hosting”), docs/guide/self-hosting.md; token counts: docs/benchmarks/summary.md (bytes / 4).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 17 existing code -->
+<section class="slide" id="17">
+  <header><h2>From existing code back into the model</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3><code>qed lift</code>: deterministic, no LLM on the default path</h3>
+        <ul class="small">
+          <li>Reads Python, Rust, C, C++, Go, Java, TypeScript, JavaScript into a map of concepts: modules, types, functions, dependencies.</li>
+          <li>Ranks the files an issue is about; gives the outline of a file, the impact of a change and the tests to run.</li>
+          <li><strong>Direct edits of generated code</strong> are lifted into a patch (checked by regeneration and the gate), or refused with the model element to change instead.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><code>qed translate</code>: trusted translation</h3>
+        <ul class="small">
+          <li>Lifts a state machine written in C or Python into a model and states each assumption it makes.</li>
+          <li>Gates the model, runs the derived tests on the source, then on the generated C and <code>no_std</code> Rust.</li>
+          <li>Code it cannot read stays outside the model, listed with the reason.</li>
+          <li><span class="alert">Coverage of real code is still small</span> (see the numbers).</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src"><p>Sources: README.md (“From existing code into the model”), docs/guide/existing-code.md, docs/guide/translation.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 18 numbers 1 -->
+<section class="slide" id="18">
+  <header><h2>Numbers (1/3): speed and tokens</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3>Fast enough for every keystroke<sup>1</sup></h3>
+        <div class="scroll" tabindex="0" role="region" aria-label="Speed table">
+        <table>
+          <thead><tr><th>Step (release build, median)</th><th class="num">Time</th></tr></thead>
+          <tbody>
+            <tr><td>Parse or format a model</td><td class="num">2–6 ms</td></tr>
+            <tr><td><code>qed check</code>: shop / pump / metamodel</td><td class="num">13.7 / 19.5 / 37.4 ms</td></tr>
+            <tr><td><code>gen</code> embedded / hardware / wasm (pump)</td><td class="num">24.0 / 29.3 / 22.2 ms</td></tr>
+            <tr><td><code>gen</code> local / cloud (shop)</td><td class="num">35.4 / 30.8 ms</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="smaller">Gate binary: 124 MB → 6 MB; <code>qed check</code> pump 206 → 19.5 ms after its own JSON module.<sup>1</sup></p>
+      </div>
+      <div>
+        <h3>The LLM reads and writes the small column<sup>2</sup></h3>
+        <div class="scroll" tabindex="0" role="region" aria-label="Tokens table">
+        <table>
+          <thead><tr><th>Model</th><th class="num">Model</th><th class="num">Generated</th></tr></thead>
+          <tbody>
+            <tr><td>shop</td><td class="num">268</td><td class="num">11,314 (<code>local</code>)<br>12,612 (<code>cloud</code>)</td></tr>
+            <tr><td>pump</td><td class="num">800</td><td class="num">11,418 (C + <code>no_std</code> Rust)<br>5,242 (SystemVerilog)<br>9,089 (WebAssembly)</td></tr>
+            <tr><td>qed's metamodels</td><td class="num">9,742</td><td class="num">41,711 (Rust + Lean)</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="smaller">Tokens estimated as bytes / 4. This is a ratio of sizes, <span class="alert">not</span> a measured saving of an LLM run.</p>
+      </div>
+    </div>
+    <div class="src">
+      <p><sup>1</sup> <code>qed-bench speed</code>, release build, a shared slow laptop; times depend on the machine. Sources: docs/benchmarks/speed.md and summary.md.</p>
+      <p><sup>2</sup> Source: docs/benchmarks/summary.md (“Tokens”).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 19 numbers 2 -->
+<section class="slide" id="19">
+  <header><h2>Numbers (2/3): repairs in one pass, without an LLM</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3>Reading faults<sup>1</sup></h3>
+        <p class="smaller">640 models, 1 to 5 injected misspellings or dropped keywords; an oracle repairer fixes exactly the lines a report points at.</p>
+        <ul class="smaller">
+          <li>Faults shown in the first report: <strong>99–100%</strong>, no noise.</li>
+          <li>Rounds with 5 faults: <strong>5.00</strong> if one problem is shown at a time, <strong>1.04</strong> with every problem at once, <strong>0.00</strong> after <code>qed fix</code>.</li>
+          <li><code>qed fix</code> alone restores <strong>99%</strong> or more of models, never to a different valid model.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Gate faults, hints applied as written<sup>2</sup></h3>
+        <ul class="smaller">
+          <li>Ranges written backwards, initial values out of range, removed conditions (every site of the domain models): <strong>37 of 37 repaired in one round</strong> with qed's concrete hints; <strong>0</strong> with generic hints.</li>
+          <li><span class="alert">Harder</span>: faults that still make sense (a reversed comparison, a transition to the wrong state, a removed transition): most pass the gate. For all those that pass, the review page shows a hazard saying what changed.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="smaller center">Recorded sessions through <code>qed change</code>: 3 of 3 tasks passed, deterministically, at no LLM cost.<sup>3</sup></p>
+    <div class="src">
+      <p><sup>1</sup> docs/benchmarks/faults.md, results/faults.json (seed 1). These measure the reports, not an LLM's skill.</p>
+      <p><sup>2</sup> docs/benchmarks/faults.md (“Gate faults”, “Faults that still make sense”), results/gate.json. The README and summary.md still say 35 of 35 (older count).</p>
+      <p><sup>3</sup> docs/benchmarks/summary.md, results/replay.json. Replays of recorded patches, not live LLM runs.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 20 numbers 3 -->
+<section class="slide" id="20">
+  <header><h2>Numbers (3/3): where qed stands on real-world code</h2></header>
+  <div class="body">
+    <div class="scroll" tabindex="0" role="region" aria-label="Real-world coverage table">
+    <table>
+      <thead><tr><th>Measure</th><th>Result</th><th>Kind of figure</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl">SWE-bench Verified: context for an agent (404 held-out tasks)</td><td>A file of the fix ranked first / top 5 / top 10: <strong>49% / 78% / 86%</strong>. Context: the concepts the fix changes, <strong>589</strong> tokens (median), against 8,518 for the whole files it touches.</td><td class="kind">A deterministic <em>ceiling</em> on retrieval by <code>qed lift</code>, no LLM; not a resolve rate.</td></tr>
+        <tr><td class="lbl">Translation of 357 open-source files</td><td>Python held-out: <strong>10 of 154</strong> lift and pass the gate (second round); 3 agree with their model on every derived test in source, generated C and generated Rust. C: <strong>0 of 111</strong> so far.</td><td class="kind">Measured; shows how little of real code is covered today.</td></tr>
+        <tr><td class="lbl">VerilogEval v2 (156 problems)</td><td><strong>12 (8%)</strong> expressible today; 58 (37%) with combinational outputs; 96 (62%) with bit vectors as well.</td><td class="kind">A census of expressibility; 37% and 62% are <em>projections</em> for planned constructs.</td></tr>
+        <tr><td class="lbl">Resources (pump, Cortex-M4)</td><td>C state 10 bytes (46 bits of information); 49 flip-flops in the circuit; <code>.text</code> 984 B (C), 992 B (Rust); WebAssembly component about 16 KB.</td><td class="kind">Measured on the generated code.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="small"><span class="alert">Not yet run:</span> LLM benchmarks of qed against other approaches (planned, roadmap step 16).</p>
+    <div class="src"><p>Sources: docs/benchmarks/swe-ceiling.md (results/swe-ceiling-test.json), docs/benchmarks/translate.md (results/translate-test.json), docs/benchmarks/verilog-eval.md (results/verilog-eval-census.json), docs/benchmarks/resources.md (results/resources.json), docs/benchmarks/summary.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 21 commands -->
+<section class="slide" id="21">
+  <header><h2>Main commands</h2></header>
+  <div class="body">
+    <div class="scroll wide" tabindex="0" role="region" aria-label="Commands table">
+    <table>
+      <thead><tr><th class="lbl">Command</th><th>Does</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl"><code>parse</code></td><td>Print the canonical IR JSON of a model</td><td><code>qed parse model/domain/pump.tuml</code></td></tr>
+        <tr><td class="lbl"><code>fmt</code></td><td>Rewrite models in canonical layout</td><td><code>qed fmt --check model/domain/*.tuml</code></td></tr>
+        <tr><td class="lbl"><code>check</code></td><td>Run the Lean gate; every problem with line, rule, fix</td><td><code>qed check model/domain/shop.tuml</code></td></tr>
+        <tr><td class="lbl"><code>apply</code></td><td>Apply a patch; rewrite the model only if the gate passes</td><td><code>qed apply pump.tuml bolus.tpatch</code></td></tr>
+        <tr><td class="lbl"><code>diff</code></td><td>Review of a change: sentences, hazards, diagrams, impact</td><td><code>qed diff pump.tuml --patch bolus.tpatch --impact</code></td></tr>
+        <tr><td class="lbl"><code>render</code></td><td>Documentation page with Mermaid diagrams</td><td><code>qed render model/domain/pump.tuml</code></td></tr>
+        <tr><td class="lbl"><code>gen</code></td><td>Lower and generate for a profile (<code>--check</code>: compare)</td><td><code>qed gen embedded --model model/domain/pump.tuml</code></td></tr>
+        <tr><td class="lbl"><code>change</code></td><td>The change loop: source proposes, gate checks, N rounds</td><td><code>qed change pump.tuml --request "..." --patches r1.tpatch</code></td></tr>
+        <tr><td class="lbl"><code>conform</code></td><td>Tests derived from the model, run on the code</td><td><code>qed conform generated/embedded/pump --model pump.tuml</code></td></tr>
+        <tr><td class="lbl"><code>lift</code></td><td>Code to model: map, rank, impact; edits to patches</td><td><code>qed lift generated/local/shop --model shop.tuml --profile local</code></td></tr>
+        <tr><td class="lbl"><code>translate</code></td><td>Lift a C or Python state machine, gate it, regenerate</td><td><code>qed translate coffee.py --out coffee/</code></td></tr>
+        <tr><td class="lbl"><code>mcp</code> / <code>lsp</code></td><td>MCP server for agents / language server for editors</td><td><code>qed mcp</code> · <code>qed lsp</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="smaller">Also: <code>fix</code>, <code>lower</code>, <code>trace</code>, <code>context</code>, <code>grammar</code>, <code>rules</code>, <code>guard</code>, <code>export --ocl</code> / <code>import --ocl</code>.</p>
+    <div class="src"><p>All commands verified with <code>qed help</code> (debug build, 2026-12-15). Paths in examples shortened.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 22 comparison 1 -->
+<section class="slide" id="22">
+  <header><h2>How qed compares with agentic workflows (1/2): trust</h2></header>
+  <div class="body">
+    <div class="scroll wide cmpwrap" tabindex="0" role="region" aria-label="Comparison table, trust">
+    <table class="cmp">
+      <thead><tr><th class="lbl"></th><th class="qed">qed</th><th>BMAD Method</th><th>GSD</th><th>gstack</th><th>Superpowers</th><th>Agent Skills</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl">What it is</td><td data-col="qed" class="qed">Model-driven generator with a verified model</td><td data-col="BMAD Method">Agile framework of AI agent personas</td><td data-col="GSD">Meta-prompting, context engineering, spec-driven development</td><td data-col="gstack">Skills for planning reviews, code review, QA, a command guard, PRs</td><td data-col="Superpowers">Skills framework and method: brainstorm, plan, TDD, review</td><td data-col="Agent Skills">Open format: folders with a <code>SKILL.md</code></td></tr>
+        <tr><td class="lbl">Source of truth</td><td data-col="qed" class="qed">A model in controlled natural language</td><td data-col="BMAD Method">Prose specs, architecture, tickets</td><td data-col="GSD">Markdown planning and state files</td><td data-col="gstack">Design doc and skill instructions</td><td data-col="Superpowers">Approved design doc and plan</td><td data-col="Agent Skills">Skill instructions (no project model)</td></tr>
+        <tr><td class="lbl">What the LLM edits</td><td data-col="qed" class="qed">Model patches only; code is generated</td><td data-col="BMAD Method">Code</td><td data-col="GSD">Code</td><td data-col="gstack">Code</td><td data-col="Superpowers">Code, tests first</td><td data-col="Agent Skills">Whatever the skill directs</td></tr>
+        <tr><td class="lbl">Formal verification</td><td data-col="qed" class="qed">Lean gate with soundness proofs; Frama-C, k-induction on outputs</td><td data-col="BMAD Method">None stated (test architecture module)</td><td data-col="GSD">None stated (a verify step)</td><td data-col="gstack">None stated (tests, review panel)</td><td data-col="Superpowers">None stated (TDD, code review)</td><td data-col="Agent Skills">None</td></tr>
+        <tr><td class="lbl">Deterministic output</td><td data-col="qed" class="qed">Yes, byte for byte, checked in CI</td><td data-col="BMAD Method">No</td><td data-col="GSD">No</td><td data-col="gstack">No</td><td data-col="Superpowers">No</td><td data-col="Agent Skills">Only bundled scripts</td></tr>
+        <tr><td class="lbl">Review artifacts</td><td data-col="qed" class="qed">Review page: sentences, diagrams, hazards, impact</td><td data-col="BMAD Method">Docs and tickets</td><td data-col="GSD">State files, PR</td><td data-col="gstack">Design doc, PR with evidence</td><td data-col="Superpowers">Design doc, plan, per-task reviews</td><td data-col="Agent Skills">None by default</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="src"><p>Descriptions from each project's README or site, read on 2026-12-15 (see References). “None stated”: no formal verification in those sources. qed: README.md, docs/benchmarks/summary.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 23 comparison 2 -->
+<section class="slide" id="23">
+  <header><h2>How qed compares with agentic workflows (2/2): reach</h2></header>
+  <div class="body">
+    <div class="scroll wide cmpwrap" tabindex="0" role="region" aria-label="Comparison table, reach">
+    <table class="cmp">
+      <thead><tr><th class="lbl"></th><th class="qed">qed</th><th>BMAD Method</th><th>GSD</th><th>gstack</th><th>Superpowers</th><th>Agent Skills</th></tr></thead>
+      <tbody>
+        <tr><td class="lbl">Codebases</td><td data-col="qed" class="qed">Its generated targets; <code>lift</code> reads 8 languages</td><td data-col="BMAD Method">Any</td><td data-col="GSD">Any</td><td data-col="gstack">Any</td><td data-col="Superpowers">Any</td><td data-col="Agent Skills">Any domain</td></tr>
+        <tr><td class="lbl">Embedded, hardware</td><td data-col="qed" class="qed">C, <code>no_std</code> Rust, SystemVerilog, with proofs</td><td data-col="BMAD Method">Generic</td><td data-col="GSD">Generic</td><td data-col="gstack">Generic (browser QA)</td><td data-col="Superpowers">Generic</td><td data-col="Agent Skills">Generic</td></tr>
+        <tr><td class="lbl">Self-hosted</td><td data-col="qed" class="qed">Yes (IR from its own metamodels)</td><td data-col="BMAD Method">–</td><td data-col="GSD">–</td><td data-col="gstack">–</td><td data-col="Superpowers">–</td><td data-col="Agent Skills">–</td></tr>
+        <tr><td class="lbl">Token approach</td><td data-col="qed" class="qed">Agent reads the model: shop 268 tokens for 11,314 of generated code</td><td data-col="BMAD Method">Context carried between sessions</td><td data-col="GSD">Fresh contexts per subagent</td><td data-col="gstack">Small skill front matter loaded at start</td><td data-col="Superpowers">Fresh subagent per task</td><td data-col="Agent Skills">Progressive disclosure</td></tr>
+        <tr><td class="lbl">Ease of adoption</td><td data-col="qed" class="qed">New language to learn; pre-alpha</td><td data-col="BMAD Method">Install and go</td><td data-col="GSD">Install and go</td><td data-col="gstack">Install and go</td><td data-col="Superpowers">Install and go</td><td data-col="Agent Skills">A folder and a file</td></tr>
+        <tr><td class="lbl">Ecosystem</td><td data-col="qed" class="qed">Claude Code plugin, Gemini CLI, <code>AGENTS.md</code>; small community</td><td data-col="BMAD Method">Large; several agents and IDEs</td><td data-col="GSD">Large; many agent runtimes</td><td data-col="gstack">Large; several hosts</td><td data-col="Superpowers">Very large; many agents</td><td data-col="Agent Skills">Open standard loaded by many tools</td></tr>
+        <tr><td class="lbl">License</td><td data-col="qed" class="qed">Apache 2.0</td><td data-col="BMAD Method">MIT</td><td data-col="GSD">MIT</td><td data-col="gstack">MIT</td><td data-col="Superpowers">MIT</td><td data-col="Agent Skills">Apache 2.0 (repository)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="src"><p>Descriptions from each project's README or site, read on 2026-12-15 (see References). “None stated”: no formal verification in those sources. qed: README.md, docs/benchmarks/summary.md.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 24 fairness -->
+<section class="slide" id="24">
+  <header><h2>Where the others are stronger, and what qed does not do yet</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <h3 style="color: var(--teal)">Strengths of the alternatives</h3>
+        <ul class="small">
+          <li><strong>Adoption</strong>: install a few prompts or skills and start; no new language to learn.</li>
+          <li><strong>Any codebase, any language</strong>, greenfield or legacy, today.</li>
+          <li><strong>Ecosystems</strong>: large communities, many supported agents and IDEs; Agent Skills is an open standard many tools load.</li>
+          <li><strong>Workflow breadth</strong>: product discovery, UX, planning, browser QA, shipping.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="color: var(--red)">Limits of qed today</h3>
+        <ul class="small">
+          <li><strong>Pre-alpha</strong> (Milestone 0).</li>
+          <li>Behaviour language bounded on purpose: algorithms over text and collections stay hand-written, behind declared operations with checked contracts.</li>
+          <li>Generated services are Rust only.</li>
+          <li>Translation reads one state machine per file; most real files only partly.</li>
+          <li>No LLM benchmark against other approaches yet.</li>
+          <li>Diagrams are read, not edited (planned: step 25).</li>
+        </ul>
+      </div>
+    </div>
+    <p class="small center">They are complementary: qed runs <em>under</em> a coding agent as an MCP server and a skill.</p>
+    <div class="src"><p>Sources: README.md (“Standards and limits”, “Status”), docs/roadmap.md; others: see References.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 25 roadmap -->
+<section class="slide" id="25">
+  <header><h2>Roadmap highlights</h2></header>
+  <div class="body">
+    <div class="cols smaller">
+      <div>
+        <h3>Done in Milestone 0 (selection)</h3>
+        <ul>
+          <li>Language, patches, Lean gate, self-hosting fixed point (1–5).</li>
+          <li>Services, Compose, Kubernetes; embedded C with Frama-C proofs; SystemVerilog with k-induction; <code>no_std</code> Rust; WebAssembly (8–8d).</li>
+          <li>Change loop, MCP server, guard hook, LSP (9, 10, 10b).</li>
+          <li>Review pages with hazards and impact (12–14); requirements and traceability (26); postconditions (23); queries (24).</li>
+        </ul>
+        <h3>In progress</h3>
+        <ul>
+          <li>Navigation and rules of the metamodels generating checks (28); modularity (32); a more expressive language (27).</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Planned (selection)</h3>
+        <ul>
+          <li><strong>16</strong> Measured comparison with an agent editing code and a prose spec workflow: cost per success, repeated runs.</li>
+          <li><strong>25</strong> Visual model modification: every diagram gesture is a patch through the gate.</li>
+          <li><strong>30</strong> Operations as models: CI/CD, canary, patching under an action policy.</li>
+          <li><strong>44</strong> Complex queries: grouping, joins, subqueries, windows.</li>
+          <li><strong>45</strong> Natural keys by default; constraints and indexes on every target.</li>
+          <li><strong>46</strong> Fixes for reported vulnerabilities: a bill of materials against OSV and NVD; upgrades proposed as patches through the gates.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="src"><p>Source: docs/roadmap.md (step numbers in bold or in parentheses).</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 26 CTA -->
+<section class="slide" id="26">
+  <header><h2>Open source: try it, break it, extend it</h2></header>
+  <div class="body">
+    <div class="cols">
+      <div>
+        <p><strong>Apache 2.0</strong>, on GitHub:<br><a href="https://github.com/Alter-Ego-Eng/qed">https://github.com/Alter-Ego-Eng/qed</a></p>
+        <pre tabindex="0" aria-label="Quick start">cargo build --release
+(cd lean &amp;&amp; lake build)          <span class="c"># the Lean gate</span>
+target/release/qed check model/domain/shop.tuml
+target/release/qed gen local --model model/domain/shop.tuml
+target/release/qed gen embedded --model model/domain/pump.tuml</pre>
+        <p class="smaller">Then the tutorial: <code>docs/tutorial/01-first-model.md</code>.</p>
+      </div>
+      <div>
+        <h3>Ways to contribute</h3>
+        <ul class="small">
+          <li><strong>A gate rule</strong>: a Lean file with a property, a checker and a soundness theorem.</li>
+          <li><strong>A target language</strong>: a target model checked by its own gate.</li>
+          <li><strong>A generator</strong>: a Rust crate implementing one trait.</li>
+          <li><strong>A domain</strong>: a profile with its rules and generators.</li>
+          <li>Models from your domain, benchmarks, user studies (step 17).</li>
+        </ul>
+      </div>
+    </div>
+    <p class="cta">Change the model. Let the gate say <strong>qed</strong>.</p>
+    <div class="src"><p>Sources: README.md (“Quick start”, “Extending qed”, “License”), CONTRIBUTING.md, LICENSE.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 27 references -->
+<section class="slide" id="27">
+  <header><h2>References</h2></header>
+  <div class="body smaller">
+    <h3>qed</h3>
+    <ul>
+      <li>Repository: <a href="https://github.com/Alter-Ego-Eng/qed">https://github.com/Alter-Ego-Eng/qed</a> (README.md, docs/, docs/benchmarks/) · <a href="../">documentation</a> · <a href="qed-pitch.pdf">these slides as PDF</a></li>
+    </ul>
+    <h3>Compared approaches (read on 2026-12-15)</h3>
+    <ul>
+      <li>BMAD Method: <a href="https://github.com/bmad-code-org/BMAD-METHOD">https://github.com/bmad-code-org/BMAD-METHOD</a></li>
+      <li>GSD (Get Shit Done): <a href="https://github.com/glittercowboy/get-shit-done">https://github.com/glittercowboy/get-shit-done</a> (archived); <a href="https://github.com/open-gsd/gsd-core">https://github.com/open-gsd/gsd-core</a></li>
+      <li>gstack: <a href="https://github.com/garrytan/gstack">https://github.com/garrytan/gstack</a></li>
+      <li>Superpowers: <a href="https://github.com/obra/superpowers">https://github.com/obra/superpowers</a></li>
+      <li>Agent Skills: <a href="https://agentskills.io">https://agentskills.io</a>, <a href="https://github.com/anthropics/skills">https://github.com/anthropics/skills</a>, <a href="https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation">https://www.anthropic.com/news/donating-agent-skills-to-the-agentic-ai-foundation</a></li>
+    </ul>
+    <h3>Tools named</h3>
+    <ul>
+      <li>Lean 4 <a href="https://lean-lang.org">https://lean-lang.org</a> · Frama-C <a href="https://frama-c.com">https://frama-c.com</a> · Yosys <a href="https://yosyshq.net/yosys/">https://yosyshq.net/yosys/</a> · Model Context Protocol <a href="https://modelcontextprotocol.io">https://modelcontextprotocol.io</a></li>
+      <li>SWE-bench <a href="https://www.swebench.com">https://www.swebench.com</a> · VerilogEval <a href="https://github.com/NVlabs/verilog-eval">https://github.com/NVlabs/verilog-eval</a></li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<div class="controls" role="navigation" aria-label="Slide navigation">
+  <button type="button" id="prev" aria-label="Previous slide">‹ Prev</button>
+  <span id="counter" aria-live="polite">1 / 27</span>
+  <button type="button" id="next" aria-label="Next slide">Next ›</button>
+  <a href="qed-pitch.pdf">PDF</a>
+  <a href="../">Docs</a>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var slides = Array.prototype.slice.call(document.querySelectorAll("section.slide"));
+  var n = slides.length, cur = 0;
+  var wide = window.matchMedia("(min-width: 900px) and (orientation: landscape)");
+  var root = document.documentElement;
+  var counter = document.getElementById("counter");
+  var prev = document.getElementById("prev"), next = document.getElementById("next");
+
+  slides.forEach(function (s, i) {
+    s.id = String(i + 1);
+    var h = s.querySelector("h1, h2");
+    s.setAttribute("aria-label", "Slide " + (i + 1) + ": " + (h ? h.textContent.trim() : ""));
+    var num = document.createElement("span");
+    num.className = "slidenum";
+    num.textContent = (i + 1) + " / " + n;
+    num.setAttribute("aria-hidden", "true");
+    s.appendChild(num);
+  });
+
+  function fromHash() {
+    var k = parseInt((location.hash || "").replace("#", ""), 10);
+    return (k >= 1 && k <= n) ? k - 1 : 0;
+  }
+  function fit() {
+    var scale = Math.min(window.innerWidth / 1280, (window.innerHeight - 44) / 720);
+    root.style.setProperty("--scale", String(scale));
+  }
+  function show(i) {
+    cur = Math.max(0, Math.min(n - 1, i));
+    slides.forEach(function (s, j) { s.classList.toggle("active", j === cur); });
+    counter.textContent = (cur + 1) + " / " + n;
+    prev.disabled = cur === 0;
+    next.disabled = cur === n - 1;
+    if (location.hash !== "#" + (cur + 1)) {
+      history.replaceState(null, "", "#" + (cur + 1));
+    }
+  }
+  function mode() {
+    if (wide.matches) {
+      root.classList.add("present");
+      fit();
+      show(fromHash());
+    } else {
+      root.classList.remove("present");
+      slides.forEach(function (s) { s.classList.remove("active"); });
+    }
+  }
+
+  window.addEventListener("resize", function () { if (wide.matches) { fit(); } });
+  if (wide.addEventListener) { wide.addEventListener("change", mode); } else { wide.addListener(mode); }
+  window.addEventListener("hashchange", function () { if (wide.matches) { show(fromHash()); } });
+  prev.addEventListener("click", function () { show(cur - 1); });
+  next.addEventListener("click", function () { show(cur + 1); });
+
+  document.addEventListener("keydown", function (e) {
+    if (!wide.matches || e.altKey || e.ctrlKey || e.metaKey) { return; }
+    var k = e.key;
+    if (k === "ArrowRight" || k === "ArrowDown" || k === "PageDown" || (k === " " && !e.shiftKey)) {
+      e.preventDefault(); show(cur + 1);
+    } else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp" || (k === " " && e.shiftKey)) {
+      e.preventDefault(); show(cur - 1);
+    } else if (k === "Home") {
+      e.preventDefault(); show(0);
+    } else if (k === "End") {
+      e.preventDefault(); show(n - 1);
+    }
+  });
+
+  var x0 = null, y0 = null;
+  document.addEventListener("touchstart", function (e) {
+    if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
+  }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (!wide.matches || x0 === null) { return; }
+    var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) { show(cur + (dx < 0 ? 1 : -1)); }
+  }, { passive: true });
+
+  // In the column of cards, the hash follows the card being read.
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (wide.matches) { return; }
+      entries.forEach(function (en) {
+        if (en.isIntersecting && location.hash !== "#" + en.target.id) {
+          history.replaceState(null, "", "#" + en.target.id);
+        }
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    slides.forEach(function (s) { io.observe(s); });
+  }
+
+  window.addEventListener("beforeprint", function () { root.classList.remove("present"); });
+  window.addEventListener("afterprint", mode);
+
+  mode();
+})();
+</script>
+</body>
+</html>
