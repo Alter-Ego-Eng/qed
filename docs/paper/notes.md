@@ -254,3 +254,14 @@ Reason: integrity (unique constraints and foreign keys, all indexed) and
 determinism across targets. Experiment idea: count, on the benchmark
 models, the constraints and indexes qed proposes against those a person
 adds by hand, and the queries each index serves. Roadmap steps 44, 45, 46.
+
+## 2026-12-16: performance computed first, measured second
+
+Decision of the maintainer: qed analyses performance from what the model
+states (bounds, keys, queries, measures of recursion) before measuring it,
+and proposes fixes as patches. A fix never changes the model's meaning:
+data structure choices live in the profile, and an algorithm rewrite is
+offered only with a Lean proof that it keeps the result. Experiment idea:
+on the benchmark models, compare the computed worst cases with measured
+times at the bounds, and count the lookups and queries the proposed fixes
+change. Roadmap step 47.
