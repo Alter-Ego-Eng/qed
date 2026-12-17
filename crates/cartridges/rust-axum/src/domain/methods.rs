@@ -48,6 +48,11 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             }
             Role::Plain => match initial_value(view, c, f)? {
                 Some((value, false)) => format!("{0}: new.{0}.unwrap_or({value})", f.ident),
+                // An empty text is the default (clippy's
+                // `unwrap_or_default`).
+                Some((value, true)) if value == "\"\".to_string()" => {
+                    format!("{0}: new.{0}.unwrap_or_default()", f.ident)
+                }
                 Some((value, true)) => {
                     format!("{0}: new.{0}.unwrap_or_else(|| {value})", f.ident)
                 }
