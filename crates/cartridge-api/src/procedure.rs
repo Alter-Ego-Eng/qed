@@ -131,6 +131,12 @@ pub fn lower(e: &Expr) -> Value {
         },
         // Services refuse navigation before they lower anything
         // (`refuse_navigation`); fixed-size targets have no class types.
+        // An attribute of an object reached through associations (step
+        // 28d): an input of the event, read before it like a parameter; the
+        // cartridge's scope says where it is (`customer.blocked`).
+        Expr::Member { object, attr } if linked_path(object).is_some() => Value::Name {
+            name: linked_input(&linked_path(object).expect("checked"), attr),
+        },
         Expr::Member { attr, .. } => {
             unreachable!("navigation to {attr} is refused before lowering")
         }
@@ -166,7 +172,7 @@ pub fn lower(e: &Expr) -> Value {
             unreachable!("`2 to the power of` is refused before lowering")
         }
         Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
-            unreachable!("associations are refused before lowering")
+            unreachable!("an object, not one of its values, is refused before lowering")
         }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
@@ -426,33 +432,94 @@ pub mod oracle {
     }
 }
 
+/// The far ends followed from this object to reach `e`, in order, when `e`
+/// is `the customer`, `the country of the customer`, … (step 28d).
+pub fn linked_path(e: &Expr) -> Option<Vec<String>> {
+    match e {
+        Expr::Linked { end } => Some(vec![end.clone()]),
+        Expr::LinkedFrom { object, end } => {
+            let mut p = linked_path(object)?;
+            p.push(end.clone());
+            Some(p)
+        }
+        _ => None,
+    }
+}
+
+/// Whether an object reached through associations is used other than to
+/// read one of its values.
+fn stray_links(e: &Expr) -> bool {
+    match e {
+        Expr::Member { object, .. } if linked_path(object).is_some() => false,
+        Expr::Linked { .. } | Expr::LinkedFrom { .. } => true,
+        _ => qed_model::expr::children(e).into_iter().any(stray_links),
+    }
+}
+
+/// The name under which a value of an object reached through associations
+/// is an input of the event: `@Places.customer>Lives.country/Country.code`.
+pub fn linked_input(path: &[String], attr: &str) -> String {
+    format!("@{}/{attr}", path.join(">"))
+}
+
+/// The path and attribute of such an input, or `None` for a parameter.
+pub fn parse_linked_input(name: &str) -> Option<(Vec<String>, String)> {
+    let (path, attr) = name.strip_prefix('@')?.split_once('/')?;
+    Some((
+        path.split('>').map(str::to_string).collect(),
+        attr.to_string(),
+    ))
+}
+
+/// Every object path an expression reads values of, prefixes first: the
+/// objects to load before the event, in the order to load them.
+pub fn linked_paths(e: &Expr, out: &mut Vec<Vec<String>>) {
+    if let Expr::Member { object, .. } = e
+        && let Some(p) = linked_path(object)
+    {
+        for n in 1..=p.len() {
+            if !out.contains(&p[..n].to_vec()) {
+                out.push(p[..n].to_vec());
+            }
+        }
+    }
+    for c in qed_model::expr::children(e) {
+        linked_paths(c, out);
+    }
+}
+
 /// Services and SQL read one stored record: navigation to another object's
 /// attribute (`the source of the transition`) is refused with that reason
 /// until the repository reads it (roadmap, step 28d).
 pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
     let mut found: Option<(String, &str)> = None;
-    let mut look = |e: &Expr, element: &str| {
+    // `events`: a guard or an effect, which may read values of objects
+    // reached through associations (step 28d); the handler loads them.
+    let mut look = |e: &Expr, element: &str, events: bool| {
         if found.is_some() {
             return;
         }
-        let has = |f: fn(&Expr) -> bool| qed_model::expr::any(e, &f);
-        let reason = if has(|x| matches!(x, Expr::PowerOfTwo { .. })) {
+        let has = |f: &dyn Fn(&Expr) -> bool| qed_model::expr::any(e, &f);
+        let linked_member =
+            |x: &Expr| matches!(x, Expr::Member { object, .. } if linked_path(object).is_some());
+        let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
-        } else if has(|x| matches!(x, Expr::Linked { .. } | Expr::LinkedFrom { .. })) {
-            "following an association (\"the customer\", \"the name of the customer\") is not generated for services yet"
-        } else if has(|x| matches!(x, Expr::AllDistinct { .. })) {
+        } else if !events && has(&linked_member) {
+            "a rule, query or postcondition that reads another object (\"the blocked of the customer\") is not checked by services yet; guards and effects may read it"
+        } else if stray_links(e) {
+            "an object reached through an association is used as a whole; services read its values (\"the name of the customer\")"
+        } else if has(&|x| matches!(x, Expr::AllDistinct { .. })) {
             "`… are distinct` is not generated for services yet"
-        } else if has(|x| {
+        } else if has(&|x| {
             matches!(
                 x,
-                Expr::Member { .. }
-                    | Expr::Presence { .. }
+                Expr::Presence { .. }
                     | Expr::ElementsOf { .. }
                     | Expr::Parts { .. }
                     | Expr::Reachable { .. }
                     | Expr::TextTest { .. }
                     | Expr::Distinct { .. }
-            )
+            ) || matches!(x, Expr::Member { .. }) && !linked_member(x)
         }) {
             "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet"
         } else {
@@ -462,25 +529,25 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     };
     for c in &model.classes {
         for r in &c.invariants {
-            look(&r.expr, &r.id);
+            look(&r.expr, &r.id, false);
         }
         if let Some(sm) = &c.statemachine {
             for t in &sm.transitions {
                 if let Some(g) = &t.guard {
-                    look(g, &t.id);
+                    look(g, &t.id, true);
                 }
                 for a in &t.effect {
-                    look(&a.value, &t.id);
+                    look(&a.value, &t.id, true);
                 }
                 if let Some(p) = &t.afterwards {
-                    look(p, &t.id);
+                    look(p, &t.id, false);
                 }
             }
         }
     }
     for q in &model.queries {
         if let Some(e) = &q.condition {
-            look(e, &q.id);
+            look(e, &q.id, false);
         }
     }
     match found {

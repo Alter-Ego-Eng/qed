@@ -1,0 +1,1 @@
+- An association with a misspelt class no longer makes each read of its ends (`the customer`) a second reported problem: those reads are follow-ons of the first.

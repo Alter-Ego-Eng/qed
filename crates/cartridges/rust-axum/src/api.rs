@@ -182,6 +182,17 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &params,
                 &format!(" -> Result<Json<{ty}>, ApiError>"),
             ));
+            // Objects reached through associations, read in the same
+            // transaction before the event (step 28d).
+            let mut loads = String::new();
+            for l in crate::domain::event_links(view, c, e)? {
+                let from = l.from.as_deref().unwrap_or("item");
+                loads.push_str(&format!(
+                    "    let {} = store::{}_get(&*tx, {from}.{}, false).await?;\n",
+                    l.var, l.store, l.key
+                ));
+                args.push(format!("&{}", l.var));
+            }
             let fire = format!("    item.{}({})?;", e.method, args.join(", "));
             if fire.len() > WIDTH {
                 return Err(unsupported(
@@ -190,7 +201,7 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 ));
             }
             s.push_str(&format!(
-                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{loads}{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
         }
         OperationKind::Query => {

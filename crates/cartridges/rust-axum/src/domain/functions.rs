@@ -104,6 +104,7 @@ pub(super) fn gen_functions(view: &View<'_>) -> Result<String, CartridgeError> {
             None => &library,
             Some(c) => {
                 owned = ClassScope {
+                    links: &[],
                     view,
                     class: c,
                     params: &o.params,

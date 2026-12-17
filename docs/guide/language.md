@@ -883,10 +883,16 @@ Association Places:
 ```
 
 The gate checks the types of what is read; the ranges of values of another
-object are not known to it, as for contained objects. An end holding a list
-(`the orders` of a customer) is not read yet. Generators refuse following
-an association for now, with that reason: services will read the objects
-before the event (step 28d).
+object are not known to it, as for contained objects. Only an end holding
+exactly one object is followed; an end holding a list (`the orders` of a
+customer) is not read yet.
+
+Services read the objects a guard or an effect needs in the event's
+transaction, by their foreign keys, before the event: `POST
+/api/orders/{id}/place` loads the order's customer, then fires `place`.
+A rule, a query or a postcondition that reads another object is refused for
+now, since a change to that object would have to check it too; fixed-size
+targets refuse associations.
 
 ## Queries
 

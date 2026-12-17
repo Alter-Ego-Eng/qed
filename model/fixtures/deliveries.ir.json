@@ -1,0 +1,339 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Receives.customer",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "customer",
+          "participant": "Customer"
+        },
+        {
+          "description": null,
+          "id": "Receives.deliveries",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "deliveries",
+          "participant": "Delivery"
+        }
+      ],
+      "id": "Receives",
+      "name": "Receives"
+    },
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Lives.residents",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "residents",
+          "participant": "Customer"
+        },
+        {
+          "description": null,
+          "id": "Lives.country",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "country",
+          "participant": "Country"
+        }
+      ],
+      "id": "Lives",
+      "name": "Lives"
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Country.code",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "code",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Country.open",
+          "initial": {
+            "BoolLit": {
+              "value": true
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "open",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Country",
+      "invariants": [],
+      "name": "Country",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Customer.name",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Customer.blocked",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "blocked",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Customer",
+      "invariants": [],
+      "name": "Customer",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Delivery.weight",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "weight",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Delivery.destination",
+          "initial": {
+            "StringLit": {
+              "value": ""
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "destination",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Delivery",
+      "invariants": [],
+      "name": "Delivery",
+      "statemachine": {
+        "description": null,
+        "id": "Delivery.Route",
+        "initial": "Delivery.Route.Waiting",
+        "name": "Route",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Delivery.Route.Waiting",
+            "name": "Waiting"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Delivery.Route.Shipped",
+            "name": "Shipped"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Delivery.destination",
+                "value": {
+                  "Member": {
+                    "attr": "Country.code",
+                    "object": {
+                      "LinkedFrom": {
+                        "end": "Lives.country",
+                        "object": {
+                          "Linked": {
+                            "end": "Receives.customer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "ship",
+              "params": []
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "Binary": {
+                    "lhs": {
+                      "Member": {
+                        "attr": "Customer.blocked",
+                        "object": {
+                          "Linked": {
+                            "end": "Receives.customer"
+                          }
+                        }
+                      }
+                    },
+                    "op": "Eq",
+                    "rhs": {
+                      "BoolLit": {
+                        "value": false
+                      }
+                    }
+                  }
+                },
+                "op": "And",
+                "rhs": {
+                  "Binary": {
+                    "lhs": {
+                      "Member": {
+                        "attr": "Country.open",
+                        "object": {
+                          "LinkedFrom": {
+                            "end": "Lives.country",
+                            "object": {
+                              "Linked": {
+                                "end": "Receives.customer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "op": "Eq",
+                    "rhs": {
+                      "BoolLit": {
+                        "value": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "id": "Delivery.Route[Waiting->Shipped on ship]",
+            "source": "Delivery.Route.Waiting",
+            "target": "Delivery.Route.Shipped",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard and in an\neffect.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Deliveries",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

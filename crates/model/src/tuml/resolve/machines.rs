@@ -286,6 +286,11 @@ impl Resolver {
                 ),
             );
         }
+        // An end of an association skipped for its own problem (step 28d).
+        let any = format!("*.{name}");
+        if class.is_some() && self.failed.borrow().contains(&any) {
+            return self.missing(&any, e);
+        }
         let mut cur = class;
         while let Some(i) = cur {
             let c = &model.classes[i];

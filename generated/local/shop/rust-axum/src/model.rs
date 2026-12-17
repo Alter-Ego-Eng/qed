@@ -133,6 +133,8 @@ pub struct Customer {
     pub id: Uuid,
     pub name: String,
     pub email: String,
+    /// A blocked customer cannot place orders.
+    pub blocked: bool,
 }
 
 /// A new Customer, as a client creates it.
@@ -141,6 +143,8 @@ pub struct Customer {
 pub struct NewCustomer {
     pub name: String,
     pub email: String,
+    #[serde(default)]
+    pub blocked: Option<bool>,
 }
 
 /// Changes to Customer: absent fields stay as they are.
@@ -151,6 +155,8 @@ pub struct CustomerChanges {
     pub name: Option<String>,
     #[serde(default)]
     pub email: Option<String>,
+    #[serde(default)]
+    pub blocked: Option<bool>,
 }
 
 impl Customer {
@@ -160,6 +166,7 @@ impl Customer {
             id,
             name: new.name,
             email: new.email,
+            blocked: new.blocked.unwrap_or(false),
         }
     }
 
@@ -170,6 +177,9 @@ impl Customer {
         }
         if let Some(value) = changes.email {
             self.email = value;
+        }
+        if let Some(value) = changes.blocked {
+            self.blocked = value;
         }
     }
 
@@ -271,15 +281,15 @@ impl Order {
     }
 
     /// The event `place`.
-    pub fn place(&mut self) -> Result<(), Refusal> {
+    pub fn place(&mut self, customer: &Customer) -> Result<(), Refusal> {
         match self.lifecycle {
-            OrderLifecycle::Draft if self.item_count > 0 => {
+            OrderLifecycle::Draft if self.item_count > 0 && !customer.blocked => {
                 self.lifecycle = OrderLifecycle::Placed;
                 Ok(())
             }
             OrderLifecycle::Draft => refuse(
                 "Order.Lifecycle[Draft->Placed on place]",
-                "place needs this condition, which does not hold: the item count is greater than 0",
+                "place needs this condition, which does not hold: the item count is greater than 0 and the blocked of the customer is equal to false",
             ),
             state => not_allowed("Order.Lifecycle", "place", state.as_str()),
         }

@@ -213,3 +213,35 @@ pub fn slice(s: &str, start: i64, end: i64) -> String {
 pub fn lowercase(s: &str) -> String {
     s.to_ascii_lowercase()
 }
+
+/// The far end named `name` of a two-ended association whose other end is
+/// `class` or one of its superclasses (step 28d): what `the customer` reads
+/// on an order.
+pub fn far_end<'m>(
+    model: &'m crate::ir::Model,
+    class: &str,
+    name: &str,
+) -> Option<&'m crate::ir::AssociationEnd> {
+    let mut kinds = vec![class.to_string()];
+    while let Some(sup) = model
+        .classes
+        .iter()
+        .find(|c| Some(&c.id) == kinds.last())
+        .and_then(|c| c.superclass.clone())
+    {
+        if kinds.contains(&sup) {
+            break;
+        }
+        kinds.push(sup);
+    }
+    model
+        .associations
+        .iter()
+        .filter(|a| a.ends.len() == 2)
+        .find_map(|a| {
+            (0..2).find_map(|i| {
+                let (far, near) = (&a.ends[i], &a.ends[1 - i]);
+                (far.name == name && kinds.contains(&near.participant)).then_some(far)
+            })
+        })
+}

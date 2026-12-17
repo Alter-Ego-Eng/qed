@@ -16,6 +16,7 @@ classDiagram
   class Customer {
     name: text
     email: text
+    blocked: boolean
   }
   class Order {
     total: decimal
@@ -40,7 +41,12 @@ classDiagram
 Attributes:
 
 - **name**: text
+
 - **email**: text
+
+- **blocked**: boolean
+
+  A blocked customer cannot place orders.
 
 ## Order
 
@@ -68,7 +74,7 @@ stateDiagram-v2
   state "Delivered" as S_Delivered
   state "Cancelled" as S_Cancelled
   [*] --> S_Draft
-  S_Draft --> S_Placed : place if the item count is greater than 0
+  S_Draft --> S_Placed : place if the item count is greater than 0 and the blocked of the customer is equal to false
   S_Placed --> S_Paid : pay with amount (decimal) if the amount is equal to the total, then set the paid amount to the amount
   S_Paid --> S_Delivered : deliver
   S_Draft --> S_Cancelled : cancel
@@ -79,7 +85,7 @@ stateDiagram-v2
 
 Transitions:
 
-- **on place, Draft becomes Placed if the item count is greater than 0**
+- **on place, Draft becomes Placed if the item count is greater than 0 and the blocked of the customer is equal to false**
 - **on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total, then set the paid amount to the amount**
 - **on deliver, Paid becomes Delivered**
 - **on cancel, Draft becomes Cancelled**

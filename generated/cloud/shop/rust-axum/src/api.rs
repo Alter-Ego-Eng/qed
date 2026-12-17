@@ -197,7 +197,8 @@ async fn order_place(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
-    item.place()?;
+    let customer = store::customer_get(&*tx, item.customer_id, false).await?;
+    item.place(&customer)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
     tx.commit().await?;

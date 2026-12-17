@@ -5,6 +5,7 @@ CREATE TABLE "customer" (
   "id" uuid NOT NULL,
   "name" text NOT NULL,
   "email" text NOT NULL,
+  "blocked" boolean NOT NULL,
   CONSTRAINT "customer_pkey" PRIMARY KEY ("id")
 );
 
@@ -22,3 +23,5 @@ CREATE TABLE "order" (
 ALTER TABLE "order" ADD CONSTRAINT "order_customer_id_fkey"
   FOREIGN KEY ("customer_id") REFERENCES "customer" ("id");
 CREATE INDEX "order_customer_id_idx" ON "order" ("customer_id");
+
+COMMENT ON COLUMN "customer"."blocked" IS 'A blocked customer cannot place orders.';

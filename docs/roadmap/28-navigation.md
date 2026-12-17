@@ -80,4 +80,14 @@ gate fixtures and the gate benchmark (identical diagnostics).
 the order` in services: the Lean semantics over a population of objects, the
 repository read before the check in generated handlers. Only ends with at
 most one object; lists through associations with the collection operations.
-Fixed-size targets refuse associations, as today.
+Fixed-size targets refuse associations, as today. Started on 2026-12-17:
+`the customer` and `the blocked of the customer` (an end holding exactly
+one object, chained as `the code of the country of the customer`; IR
+`Linked`, `LinkedFrom`) are typed by the gate (`Ctx.links`) and read by
+services in guards and effects: the handler loads the objects by their
+foreign keys in the event's transaction and passes them to the event. The
+shop's `place` refuses orders of blocked customers, checked end to end.
+Next: rules, queries and postconditions that read another object
+(rechecked when that object changes), ends that may be empty (`is
+present`), lists through associations, and the Lean semantics over a
+population.

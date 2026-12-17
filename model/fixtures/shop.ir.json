@@ -67,6 +67,28 @@
               "prim": "String"
             }
           }
+        },
+        {
+          "description": "A blocked customer cannot place orders.",
+          "id": "Customer.blocked",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "blocked",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
         }
       ],
       "derived": [],
@@ -230,14 +252,39 @@
             "guard": {
               "Binary": {
                 "lhs": {
-                  "AttrRef": {
-                    "attr": "Order.itemCount"
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Order.itemCount"
+                      }
+                    },
+                    "op": "Gt",
+                    "rhs": {
+                      "IntLit": {
+                        "value": 0
+                      }
+                    }
                   }
                 },
-                "op": "Gt",
+                "op": "And",
                 "rhs": {
-                  "IntLit": {
-                    "value": 0
+                  "Binary": {
+                    "lhs": {
+                      "Member": {
+                        "attr": "Customer.blocked",
+                        "object": {
+                          "Linked": {
+                            "end": "Places.customer"
+                          }
+                        }
+                      }
+                    },
+                    "op": "Eq",
+                    "rhs": {
+                      "BoolLit": {
+                        "value": false
+                      }
+                    }
                   }
                 }
               }

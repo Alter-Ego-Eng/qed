@@ -380,6 +380,16 @@ impl Resolver {
                         description: end.description.clone(),
                     });
                 }
+                // An end skipped for its own problem leaves the association
+                // unusable: reading any of its ends (`the customer`) is a
+                // follow-on problem, whatever the class.
+                if out.len() < ends.len() {
+                    for end in ends {
+                        if let Ok(n) = r.name(&end.name) {
+                            r.fail(format!("*.{n}"));
+                        }
+                    }
+                }
                 model.associations.push(Association {
                     id: name.text.clone(),
                     name: name.text.clone(),

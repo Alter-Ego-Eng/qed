@@ -29,12 +29,12 @@ fn every_element_of_the_example_models_has_a_position() {
 fn positions_point_at_the_line_that_introduces_the_element() {
     let (_, map) = tuml::parse_located(&read("model/domain/shop.tuml")).unwrap();
     let at = |id: &str| (map[id].line, map[id].column);
-    assert_eq!(at("Order"), (9, 4));
-    assert_eq!(at("Order.itemCount"), (11, 5));
-    assert_eq!(at("Order.nonNegativeTotal"), (15, 6));
-    assert_eq!(at("Order.Lifecycle.Paid"), (19, 38));
-    assert_eq!(at("Order.Lifecycle[Placed->Paid on pay]"), (21, 3));
-    assert_eq!(at("Places.orders"), (28, 5));
+    assert_eq!(at("Order"), (11, 4));
+    assert_eq!(at("Order.itemCount"), (13, 5));
+    assert_eq!(at("Order.nonNegativeTotal"), (17, 6));
+    assert_eq!(at("Order.Lifecycle.Paid"), (21, 38));
+    assert_eq!(at("Order.Lifecycle[Placed->Paid on pay]"), (23, 3));
+    assert_eq!(at("Places.orders"), (30, 5));
 }
 
 #[test]

@@ -617,7 +617,7 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         // OCL has no power of integers: doubling as many times as the
         // exponent says (an empty range, below 1, leaves 1).
         // The far end of an association: OCL navigates by the end's name.
-        Expr::Linked { end } => format!("self.{}", last_segment(end)),
+        Expr::Linked { end } => format!("self.{}{at}", last_segment(end)),
         Expr::LinkedFrom { object, end } => {
             format!("{}.{}", atom(object, pre)?, last_segment(end))
         }

@@ -15,6 +15,8 @@ const DECORATED: &str = r#"# Model **Shop**, version 1.
 A **Customer** has:
 * *name*: text
 * *email*: text
+* **blocked**: boolean, initially false
+  > A blocked customer cannot place orders.
 
 ### An **Order** has:
   - **total**: decimal
@@ -27,7 +29,7 @@ Rule "non negative total" for an **Order**:
 
 State machine **Lifecycle** for an Order:
   - states: **Draft** (initial), Placed, Paid, Delivered (final), Cancelled (final)
-  - on **place**, Draft becomes Placed if the ***item count*** is greater than 0
+  - on **place**, Draft becomes Placed if the ***item count*** is greater than 0 and the *blocked* of the **customer** is equal to false
   - on pay with amount (decimal), Placed becomes Paid if the amount is equal to the total, then set the paid amount to the amount
   - on deliver, Paid becomes Delivered
   - on cancel, Draft becomes Cancelled
@@ -91,7 +93,7 @@ fn decorated_patches_apply() {
         ["total", "itemCount", "paidAmount", "currency", "discount"]
     );
     let customer = m.classes.iter().find(|c| c.name == "Customer").unwrap();
-    assert_eq!(customer.attrs.len(), 1);
+    assert_eq!(customer.attrs.len(), 2);
 }
 
 fn error(text: &str) -> String {

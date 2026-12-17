@@ -108,6 +108,19 @@ status, body = call("PATCH", f"/api/orders/{oid}", {"lifecycle": "Paid"})
 check("the state cannot be set directly: 422", status == 422, body)
 status, o = call("PATCH", f"/api/orders/{oid}", {"item_count": 2})
 check("update the item count: 200", status == 200 and o["item_count"] == 2, o)
+# The guard reads the customer through the association (step 28d): the
+# service loads it before the event.
+check("a new customer is not blocked (initial value)", customer["blocked"] is False, customer)
+status, c = call("PATCH", f"/api/customers/{cid}", {"blocked": True})
+check("block the customer: 200", status == 200 and c["blocked"] is True, c)
+status, body = call("POST", f"/api/orders/{oid}/place")
+check(
+    "a blocked customer's order cannot be placed: 409 naming the transition",
+    status == 409 and body["element"] == "Order.Lifecycle[Draft->Placed on place]",
+    body,
+)
+status, c = call("PATCH", f"/api/customers/{cid}", {"blocked": False})
+check("unblock the customer: 200", status == 200 and c["blocked"] is False, c)
 status, o = call("POST", f"/api/orders/{oid}/place")
 check("place: Placed", status == 200 and o["lifecycle"] == "Placed", o)
 status, body = call("POST", f"/api/orders/{oid}/pay", {"amount": "5"})

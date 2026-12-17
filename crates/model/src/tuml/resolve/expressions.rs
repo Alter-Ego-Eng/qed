@@ -32,7 +32,7 @@ impl Resolver {
                     }
                 } else if let Some(end) = scope
                     .class
-                    .and_then(|c| far_end(scope.model, &scope.model.classes[c].id, &n))
+                    .and_then(|c| crate::expr::far_end(scope.model, &scope.model.classes[c].id, &n))
                 {
                     Expr::Linked {
                         end: single_end(end, name)?,
@@ -131,7 +131,7 @@ impl Resolver {
                 let target = self.object_class(scope, name, &object)?;
                 let class = self.classes.get(&target).copied();
                 if self.find_attr(scope.model, class, &n).is_none()
-                    && let Some(end) = far_end(scope.model, &target, &n)
+                    && let Some(end) = crate::expr::far_end(scope.model, &target, &n)
                 {
                     return Ok(Expr::LinkedFrom {
                         object: Box::new(object),
@@ -841,48 +841,26 @@ impl Resolver {
     }
 }
 
-/// The far end named `name` of a two-ended association whose other end is
-/// `class` or one of its superclasses (step 28d): what `the customer` reads
-/// on an order.
-pub(super) fn far_end<'m>(
-    model: &'m crate::ir::Model,
-    class: &str,
-    name: &str,
-) -> Option<&'m crate::ir::AssociationEnd> {
-    let mut kinds = vec![class.to_string()];
-    while let Some(sup) = model
-        .classes
-        .iter()
-        .find(|c| Some(&c.id) == kinds.last())
-        .and_then(|c| c.superclass.clone())
-    {
-        if kinds.contains(&sup) {
-            break;
-        }
-        kinds.push(sup);
-    }
-    model
-        .associations
-        .iter()
-        .filter(|a| a.ends.len() == 2)
-        .find_map(|a| {
-            (0..2).find_map(|i| {
-                let (far, near) = (&a.ends[i], &a.ends[1 - i]);
-                (far.name == name && kinds.contains(&near.participant)).then_some(far)
-            })
-        })
-}
-
-/// A far end read as one object: its end holds at most one (lists through
-/// associations come later in step 28d).
+/// A far end read as one object: its end holds exactly one (lists through
+/// associations come later in step 28d; an end that may be empty would
+/// need `is present`).
 fn single_end(end: &crate::ir::AssociationEnd, name: &syntax::Name) -> Result<String, Error> {
+    let association = end.id.split('.').next().unwrap_or_default();
     if end.multiplicity.upper != Some(1) {
         return Err(Error::at(
             name.pos,
             format!(
-                "the {} are a list of the association {}: lists through associations are not read yet (only an end with at most one object)",
+                "the {} are a list of the association {association}: lists through associations are not read yet (only an end with exactly one object)",
                 name.words.join(" "),
-                end.id.split('.').next().unwrap_or_default()
+            ),
+        ));
+    }
+    if end.multiplicity.lower != 1 {
+        return Err(Error::at(
+            name.pos,
+            format!(
+                "the {} may be absent in the association {association} (optional): only an end with exactly one object is read yet",
+                name.words.join(" "),
             ),
         ));
     }

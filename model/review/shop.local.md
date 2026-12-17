@@ -14,6 +14,7 @@ erDiagram
     uuid id PK
     text name
     text email
+    boolean blocked
   }
   order {
     uuid id PK
@@ -34,6 +35,7 @@ erDiagram
 | `id` | uuid | no | primary key |
 | `name` | text | no |  |
 | `email` | text | no |  |
+| `blocked` | boolean | no | A blocked customer cannot place orders. |
 
 ### `order`
 

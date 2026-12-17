@@ -93,6 +93,12 @@ impl<'a> Scope<'a> {
     /// attribute of a class type (not a reference).
     fn object_class(&self, object: &Expr) -> Option<String> {
         match object {
+            Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
+                match qed_model::expr::type_of(self.model, object) {
+                    Some(qed_model::ir::TypeRef::ClassTypeRef { target }) => Some(target),
+                    _ => None,
+                }
+            }
             Expr::ParamRef { name: v } => self
                 .classes
                 .iter()
@@ -234,6 +240,17 @@ impl<'a> Scope<'a> {
                         derived: d.id.clone(),
                     });
                 }
+                // `self.customer`: the far end of an association (step 28d).
+                if self.attr(name).is_err()
+                    && let Some(c) = self.class
+                    && let Some(end) = qed_model::expr::far_end(self.model, &c.id, name)
+                    && end.multiplicity.lower == 1
+                    && end.multiplicity.upper == Some(1)
+                {
+                    return Ok(Expr::Linked {
+                        end: end.id.clone(),
+                    });
+                }
                 let a = self.attr(name)?;
                 if a.multiplicity.upper != Some(1) {
                     return self.refuse(format!(
@@ -253,6 +270,16 @@ impl<'a> Scope<'a> {
                 let Some(class) = self.object_class(&object) else {
                     return self.refuse(format!(".{name}: the value before it is not an object"));
                 };
+                if self.class_attr(&class, name).is_none()
+                    && let Some(end) = qed_model::expr::far_end(self.model, &class, name)
+                    && end.multiplicity.lower == 1
+                    && end.multiplicity.upper == Some(1)
+                {
+                    return Ok(Expr::LinkedFrom {
+                        object: Box::new(object),
+                        end: end.id.clone(),
+                    });
+                }
                 let Some(a) = self
                     .class_attr(&class, name)
                     .filter(|a| a.multiplicity.upper == Some(1))

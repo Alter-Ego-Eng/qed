@@ -50,6 +50,120 @@ pub struct Event<'a> {
     pub transitions: Vec<&'a Transition>,
 }
 
+/// An object an event reads values of, reached through associations (step
+/// 28d): the handler loads it by its foreign key before the event, and the
+/// event's method takes it as an argument.
+pub struct Link {
+    /// The far ends followed from the object of the event.
+    pub path: Vec<String>,
+    /// The Rust variable, from the ends' names: `customer`, `customer_country`.
+    pub var: String,
+    /// The variable it is reached from (`None`: the object of the event).
+    pub from: Option<String>,
+    /// The field of that object holding the foreign key.
+    pub key: String,
+    /// The store prefix and the type of the object loaded.
+    pub store: String,
+    pub ty: String,
+}
+
+/// The objects an event reads values of, in the order to load them.
+pub fn event_links(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    e: &Event<'_>,
+) -> Result<Vec<Link>, CartridgeError> {
+    use qed_cartridge_api::procedure::linked_paths;
+    let mut paths = Vec::new();
+    for t in &e.transitions {
+        let values = t
+            .guard
+            .iter()
+            .chain(t.effect.iter().map(|a| &a.value))
+            .chain(t.updates.iter().filter_map(|u| u.value.as_ref()));
+        for v in values {
+            linked_paths(v, &mut paths);
+        }
+    }
+    let element = e.transitions.first().map_or("", |t| t.id.as_str());
+    let mut links: Vec<Link> = Vec::new();
+    for path in paths {
+        let (near, from) = match &path[..path.len() - 1] {
+            [] => (c.class.id.clone(), None),
+            before => {
+                let prev = links
+                    .iter()
+                    .find(|l| l.path == before)
+                    .expect("prefixes come first");
+                (
+                    participant(view.model, &before[before.len() - 1]),
+                    Some(prev.var.clone()),
+                )
+            }
+        };
+        let end = path.last().expect("a path has an end");
+        let name = |id: &str| id.rsplit_once('.').map_or(id, |(_, n)| n).to_string();
+        let words: Vec<String> = path.iter().map(|p| rust::snake(&name(p))).collect();
+        let var = rust::ident(&words.join("_"));
+        let near_view = view
+            .classes
+            .iter()
+            .find(|v| v.class.id == near)
+            .ok_or_else(|| unsupported(element, format!("{near} is not stored")))?;
+        let key = near_view
+            .fields
+            .iter()
+            .find(|f| f.column.source.as_deref() == Some(end.as_str()) && !f.column.nullable)
+            .ok_or_else(|| {
+                unsupported(
+                    element,
+                    format!(
+                        "{near} does not hold the key of its {}: services follow an association from the class that refers to the other (its table has the foreign key)",
+                        tuml_words(&name(end))
+                    ),
+                )
+            })?;
+        let target = participant(view.model, end);
+        let target_view = view
+            .classes
+            .iter()
+            .find(|v| v.class.id == target)
+            .ok_or_else(|| unsupported(element, format!("{target} is not stored")))?;
+        if e.params
+            .iter()
+            .any(|p| rust::ident(&rust::snake(&p.name)) == var)
+            || ["item", "db", "tx", "id", "app", "params"].contains(&var.as_str())
+        {
+            return Err(unsupported(
+                element,
+                format!(
+                    "the {} has the name of a parameter of the event or of the handler",
+                    words.join(" ")
+                ),
+            ));
+        }
+        links.push(Link {
+            path,
+            var,
+            from,
+            key: key.ident.clone(),
+            store: target_view.var.clone(),
+            ty: target_view.name.clone(),
+        });
+    }
+    Ok(links)
+}
+
+fn participant(model: &Model, end: &str) -> String {
+    model
+        .associations
+        .iter()
+        .flat_map(|a| &a.ends)
+        .find(|e| e.id == end)
+        .map(|e| e.participant.clone())
+        .unwrap_or_default()
+}
+
 pub struct ClassView<'a> {
     pub class: &'a Class,
     pub table: &'a Table,
@@ -325,6 +439,8 @@ pub(crate) struct ClassScope<'v, 'a> {
     pub view: &'v View<'a>,
     pub class: &'v ClassView<'a>,
     pub params: &'a [Parameter],
+    /// The objects the event reads values of (step 28d).
+    pub links: &'v [Link],
 }
 
 impl Scope for ClassScope<'_, '_> {
@@ -352,6 +468,22 @@ impl Scope for ClassScope<'_, '_> {
         Some((format!("self.{}", f.ident), ty))
     }
     fn param(&self, name: &str) -> Option<(String, Ty)> {
+        // A value of an object reached through associations: a field of
+        // the argument the handler loaded.
+        if let Some((path, attr)) = qed_cartridge_api::procedure::parse_linked_input(name) {
+            let link = self.links.iter().find(|l| l.path == path)?;
+            let target = self.view.classes.iter().find(|v| v.name == link.ty)?;
+            let f = target
+                .fields
+                .iter()
+                .find(|f| f.attr.is_some_and(|a| a.id == attr))?;
+            let a = f.attr?;
+            if f.column.nullable || a.kind != AttrKind::Value || f.column.max_elements.is_some() {
+                return None;
+            }
+            let (_, ty) = prim_type(self.view.model, &a.r#type)?;
+            return Some((format!("{}.{}", link.var, f.ident), ty));
+        }
         let p = self.params.iter().find(|p| p.name == name)?;
         let (_, ty) = prim_type(self.view.model, &p.r#type)?;
         Some((rust::ident(&rust::snake(name)), ty))
@@ -450,6 +582,7 @@ fn initial_value(
         return Ok(None);
     };
     let scope = ClassScope {
+        links: &[],
         view,
         class: c,
         params: &[],

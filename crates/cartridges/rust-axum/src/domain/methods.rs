@@ -181,6 +181,7 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             s.push_str(&format!("            {call}\n        }}\n"));
         }
         let scope = ClassScope {
+            links: &[],
             view,
             class: c,
             params: &[],
@@ -270,6 +271,11 @@ pub(super) fn gen_event(
             format!("_{name}: {ty}")
         });
     }
+    // The objects reached through associations, loaded by the handler.
+    let links = event_links(view, c, e)?;
+    for l in &links {
+        params.push(format!("{}: &{}", l.var, l.ty));
+    }
     let mut s = format!("\n    /// The event `{}`.\n", e.name);
     s.push_str(&layout::signature(
         4,
@@ -319,6 +325,7 @@ pub(super) fn gen_event(
     }
     s.push_str(&format!("        match self.{state} {{\n"));
     let scope = ClassScope {
+        links: &links,
         view,
         class: c,
         params: e.params,

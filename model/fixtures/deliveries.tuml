@@ -1,0 +1,28 @@
+Model Deliveries, version 1.
+> Navigation through associations (step 28d): a delivery reads its
+> customer and the country the customer lives in, in a guard and in an
+> effect.
+
+A Country has:
+  - code: text
+  - open: boolean, initially true
+
+A Customer has:
+  - name: text
+  - blocked: boolean, initially false
+
+A Delivery has:
+  - weight: integer from 0 to 1000, initially 0
+  - destination: text, initially ""
+
+State machine Route for a Delivery:
+  - states: Waiting (initial), Shipped (final)
+  - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer
+
+Association Receives:
+  - customer: Customer
+  - deliveries: list of Delivery
+
+Association Lives:
+  - residents: list of Customer
+  - country: Country

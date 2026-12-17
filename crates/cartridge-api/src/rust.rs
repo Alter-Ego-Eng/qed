@@ -522,6 +522,31 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
         } if matches!(rhs.as_ref(), Value::Constant { value: 1 }) => {
             translate(element, lhs, scope)?
         }
+        // `x == true` is `x`, `x == false` is `!x` (clippy's
+        // `bool_comparison`).
+        Value::Binary {
+            operator: op @ (Operator::Eq | Operator::Ne),
+            left: lhs,
+            right: rhs,
+        } if matches!(rhs.as_ref(), Value::Truth { .. })
+            || matches!(lhs.as_ref(), Value::Truth { .. }) =>
+        {
+            let (value, other) = match (lhs.as_ref(), rhs.as_ref()) {
+                (_, Value::Truth { value }) => (*value, lhs),
+                (Value::Truth { value }, _) => (*value, rhs),
+                _ => unreachable!("matched"),
+            };
+            let c = translate(element, other, scope)?;
+            if value == matches!(op, Operator::Eq) {
+                c
+            } else {
+                Code {
+                    text: format!("!{}", wrap(&c, UNARY)),
+                    ty: Ty::Bool,
+                    prec: UNARY,
+                }
+            }
+        }
         Value::Binary {
             operator: op,
             left: lhs,

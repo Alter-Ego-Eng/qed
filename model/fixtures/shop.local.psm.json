@@ -224,6 +224,19 @@
             "primaryKey": false,
             "source": "Customer.email",
             "type": "Text"
+          },
+          {
+            "allowed": [],
+            "comment": "A blocked customer cannot place orders.",
+            "id": "customer.blocked",
+            "initialValue": null,
+            "maxElements": null,
+            "maxLength": null,
+            "name": "blocked",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Customer.blocked",
+            "type": "Boolean"
           }
         ],
         "comment": null,

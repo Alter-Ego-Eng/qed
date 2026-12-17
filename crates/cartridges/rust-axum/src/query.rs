@@ -217,6 +217,7 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
     let mut chain = vec![format!("self.{}", f.ident), "iter()".to_string()];
     if let Some(cond) = &q.condition {
         let class = ClassScope {
+            links: &[],
             view,
             class: c,
             params: &[],
