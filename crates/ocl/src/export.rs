@@ -614,6 +614,12 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         // enums are distinct`: navigating through a collection is OCL's
         // shorthand `collect`, sequences are joined by `union`, and
         // `isUnique` says no value occurs twice.
+        // OCL has no power of integers: doubling as many times as the
+        // exponent says (an empty range, below 1, leaves 1).
+        Expr::PowerOfTwo { exponent } => format!(
+            "Sequence{{1..{}}}->iterate(i; p : Integer = 1 | p * 2)",
+            atom(exponent, pre)?
+        ),
         Expr::AllDistinct { parts } => {
             let mut joined = Vec::new();
             for p in parts {

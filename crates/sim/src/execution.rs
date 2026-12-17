@@ -610,6 +610,7 @@ impl<'a> Sim<'a> {
             | Expr::TextTest { .. }
             | Expr::Distinct { .. }
             | Expr::AllDistinct { .. }
+            | Expr::PowerOfTwo { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

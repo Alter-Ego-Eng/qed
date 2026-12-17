@@ -344,6 +344,9 @@ impl<'m> Meta<'m> {
             Expr::Length { text } => {
                 format!("crate::rule_terms::length({})", text_arg(go(text)?))
             }
+            Expr::PowerOfTwo { exponent } => {
+                format!("crate::rule_terms::power_of_two({})", bare(go(exponent)?))
+            }
             Expr::Contains { text, part } => format!(
                 "crate::rule_terms::contains({}, {})",
                 text_arg(go(text)?),
@@ -419,7 +422,12 @@ impl<'m> Meta<'m> {
                         owned_text(other, b)
                     )
                 } else {
-                    format!("(if {} {{ {a} }} else {{ {b} }})", bare(go(condition)?))
+                    format!(
+                        "(if {} {{ {} }} else {{ {} }})",
+                        bare(go(condition)?),
+                        bare(a),
+                        bare(b)
+                    )
                 }
             }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {

@@ -308,15 +308,29 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
     if let Some((id, _)) = conditions.iter().find(|(_, e)| tests(e)) {
         return Err(refuse(target, Construct::Text, id, "a test of a text"));
     }
-    // `… are distinct` compares every pair of values: not generated for
-    // fixed-size targets yet (step 28c added it for qed's own rules).
-    if let Some((id, _)) = conditions.iter().find(|(_, e)| {
-        qed_model::expr::any(e, &|x| matches!(x, qed_model::ir::Expr::AllDistinct { .. }))
-    }) {
-        return Err(unsupported(
-            id,
+    // `… are distinct` and `2 to the power of …`: not generated for
+    // fixed-size targets yet (step 28c added them for qed's own rules).
+    for (kind, what) in [
+        (
+            true,
             "`are distinct` is not generated for fixed-size targets yet",
-        ));
+        ),
+        (
+            false,
+            "`2 to the power of` is not generated for fixed-size targets yet",
+        ),
+    ] {
+        let found = |x: &qed_model::ir::Expr| match x {
+            qed_model::ir::Expr::AllDistinct { .. } => kind,
+            qed_model::ir::Expr::PowerOfTwo { .. } => !kind,
+            _ => false,
+        };
+        if let Some((id, _)) = conditions
+            .iter()
+            .find(|(_, e)| qed_model::expr::any(e, &found))
+        {
+            return Err(unsupported(id, what));
+        }
     }
     let mut values = Vec::new();
     for a in &c.attrs {

@@ -786,4 +786,14 @@ def Target.aNameInCodeStandsForOneType (x : Target) : Prop :=
 instance (x : Target) : Decidable (Target.aNameInCodeStandsForOneType x) := by
   unfold Target.aNameInCodeStandsForOneType; infer_instance
 
+/-- Rule "a type holds what its bits hold": the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
+
+  Signed types hold two's complement values, unsigned ones from 0
+  (catalogue entry T.TypeRange). -/
+def StorageType.aTypeHoldsWhatItsBitsHold (x : StorageType) : Prop :=
+  (((x.bits ≥ (1 : Int)) ∧ (x.min = (if (x.signed = true) then (- ((2 : Int) ^ ((x.bits - (1 : Int))).toNat)) else (0 : Int)))) ∧ (x.max = (if (x.signed = true) then (((2 : Int) ^ ((x.bits - (1 : Int))).toNat) - (1 : Int)) else (((2 : Int) ^ (x.bits).toNat) - (1 : Int)))))
+
+instance (x : StorageType) : Decidable (StorageType.aTypeHoldsWhatItsBitsHold x) := by
+  unfold StorageType.aTypeHoldsWhatItsBitsHold; infer_instance
+
 end Qed.Target

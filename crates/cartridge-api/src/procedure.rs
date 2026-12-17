@@ -162,6 +162,9 @@ pub fn lower(e: &Expr) -> Value {
         Expr::AllDistinct { .. } => {
             unreachable!("`are distinct` is refused before lowering")
         }
+        Expr::PowerOfTwo { .. } => {
+            unreachable!("`2 to the power of` is refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -424,25 +427,33 @@ pub mod oracle {
 /// attribute (`the source of the transition`) is refused with that reason
 /// until the repository reads it (roadmap, step 28d).
 pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
-    let mut found = None;
+    let mut found: Option<(String, &str)> = None;
     let mut look = |e: &Expr, element: &str| {
-        if found.is_none()
-            && qed_model::expr::any(e, &|x| {
-                matches!(
-                    x,
-                    Expr::Member { .. }
-                        | Expr::Presence { .. }
-                        | Expr::ElementsOf { .. }
-                        | Expr::Parts { .. }
-                        | Expr::Reachable { .. }
-                        | Expr::TextTest { .. }
-                        | Expr::Distinct { .. }
-                        | Expr::AllDistinct { .. }
-                )
-            })
-        {
-            found = Some(element.to_string());
+        if found.is_some() {
+            return;
         }
+        let has = |f: fn(&Expr) -> bool| qed_model::expr::any(e, &f);
+        let reason = if has(|x| matches!(x, Expr::PowerOfTwo { .. })) {
+            "`2 to the power of …` is not generated for services yet"
+        } else if has(|x| matches!(x, Expr::AllDistinct { .. })) {
+            "`… are distinct` is not generated for services yet"
+        } else if has(|x| {
+            matches!(
+                x,
+                Expr::Member { .. }
+                    | Expr::Presence { .. }
+                    | Expr::ElementsOf { .. }
+                    | Expr::Parts { .. }
+                    | Expr::Reachable { .. }
+                    | Expr::TextTest { .. }
+                    | Expr::Distinct { .. }
+            )
+        }) {
+            "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet"
+        } else {
+            return;
+        };
+        found = Some((element.to_string(), reason));
     };
     for c in &model.classes {
         for r in &c.invariants {
@@ -468,9 +479,9 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         }
     }
     match found {
-        Some(element) => Err(crate::CartridgeError::Unsupported {
+        Some((element, reason)) => Err(crate::CartridgeError::Unsupported {
             element,
-            reason: "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet".into(),
+            reason: reason.into(),
         }),
         None => Ok(()),
     }

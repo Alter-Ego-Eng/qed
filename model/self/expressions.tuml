@@ -326,3 +326,11 @@ An AllDistinct is a kind of Expr and has:
 > values of one enumeration.
   - parts: list of Collected
     > The parts joined by `followed by`, in order; at least one.
+
+A PowerOfTwo is a kind of Expr and has:
+> `2 to the power of the bits`: an integer, written with the base 2 only
+> (step 28c). It binds tighter than `times`, so `2 to the power of the
+> bits minus 1` is one less than the power; the exponent needs
+> parentheses when it is a sum (`2 to the power of (the bits minus 1)`).
+  - exponent: Expr
+    > An integer from 0 to 62, so the power fits 64 bits.

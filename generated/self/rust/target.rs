@@ -649,3 +649,11 @@ impl Target {
         crate::rule_terms::distinct(self.types.iter().map(|y| &y.name).chain(self.types.iter().flat_map(|y| y.spellings.iter())))
     }
 }
+
+#[rustfmt::skip]
+impl StorageType {
+    /// Rule "a type holds what its bits hold": the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
+    pub fn a_type_holds_what_its_bits_hold(&self) -> bool {
+        ((self.bits >= 1) && (self.min == (if self.signed { -crate::rule_terms::power_of_two(self.bits - 1) } else { 0 }))) && (self.max == (if self.signed { crate::rule_terms::power_of_two(self.bits - 1) - 1 } else { crate::rule_terms::power_of_two(self.bits) - 1 }))
+    }
+}

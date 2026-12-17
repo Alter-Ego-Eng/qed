@@ -79,6 +79,8 @@ def lower : Expr → Value
   | .Distinct _ _ _ _ _ => .Truth false
   -- Never reached either: fixed-size targets refuse `are distinct`.
   | .AllDistinct _ => .Truth false
+  -- Never reached either: fixed-size targets refuse powers (step 28c).
+  | .PowerOfTwo _ => .Truth false
   -- Never reached either: fixed-size targets refuse text tests.
   | .TextTest _ _ => .Truth false
   -- Expanded before the gate reads the model, like derived values.
@@ -94,7 +96,7 @@ def lower : Expr → Value
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
   | .ParamRef q => q == p
-  | .Unary _ x | .Length x | .Exists _ _ x | .ForAll _ _ x | .Accumulate _ _ x => names p x
+  | .Unary _ x | .Length x | .PowerOfTwo x | .Exists _ _ x | .ForAll _ _ x | .Accumulate _ _ x => names p x
   | .Binary _ l r | .Contains l r => names p l || names p r
   | .Choice c a b | .Repeat _ c a b _ => names p c || names p a || names p b
   | _ => false

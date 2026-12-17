@@ -382,12 +382,28 @@ impl<'t> Parser<'t> {
     }
 
     pub(super) fn term(&mut self) -> Result<Expr, Error> {
-        let mut e = self.factor()?;
+        let mut e = self.power()?;
         while self.eat_word("times") {
             let rhs = self.factor()?;
             e = Expr::Binary(BinOp::Times, Box::new(e), Box::new(rhs));
         }
         Ok(e)
+    }
+
+    /// `2 to the power of the bits` (step 28c): binds tighter than
+    /// `times`; the exponent is one factor.
+    fn power(&mut self) -> Result<Expr, Error> {
+        let pos = self.pos();
+        let base = self.factor()?;
+        if self.is_word("to") && self.is_word_at(1, "the") && self.is_word_at(2, "power") {
+            self.bump();
+            self.bump();
+            self.bump();
+            self.word("of")?;
+            let exponent = self.factor()?;
+            return Ok(Expr::Power(Box::new(base), Box::new(exponent), pos));
+        }
+        Ok(base)
     }
 
     pub(super) fn factor(&mut self) -> Result<Expr, Error> {

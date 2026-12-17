@@ -699,9 +699,14 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
         ),
         (
             "term",
+            seq(vec![r("power"), star(seq(vec![lit("times"), r("factor")]))]),
+        ),
+        // `2 to the power of the bits` (step 28c): the base 2 only.
+        (
+            "power",
             seq(vec![
                 r("factor"),
-                star(seq(vec![lit("times"), r("factor")])),
+                opt(seq(vec![phrase("to the power of"), r("factor")])),
             ]),
         ),
         (

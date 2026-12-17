@@ -431,6 +431,8 @@ impl<'m> Meta<'m> {
             } => self.lean_parts(c, *all, var, object, body, rule)?,
             // Texts (step 35e), with the functions of `QedRules`.
             Expr::Length { text } => format!("({}.length : Int)", go(text)?),
+            // A negative exponent reads as 0, as `Int.toNat` does.
+            Expr::PowerOfTwo { exponent } => format!("((2 : Int) ^ ({}).toNat)", go(exponent)?),
             Expr::Contains { text, part } => {
                 format!("(QedRules.contains {} {} = true)", go(text)?, go(part)?)
             }

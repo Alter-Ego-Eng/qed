@@ -113,6 +113,7 @@ def wp (t : Transition) : Expr → Option Expr
     | some l', some r' => some (.Binary op l' r')
     | _, _ => none
   | .Length e => (wp t e).map .Length
+  | .PowerOfTwo e => (wp t e).map .PowerOfTwo
   | .Contains x y =>
     match wp t x, wp t y with
     | some x', some y' => some (.Contains x' y')
@@ -275,6 +276,14 @@ theorem wp_sound (ρ : Env) (t : Transition) :
         | some y => rw [ihl l' hl x hx, ihr r' hr y hy]; rw [hx, hy] at hw; exact hw
     next => cases h
   | Length e ih =>
+    intro q h w hw
+    simp only [wp, Option.map_eq_some_iff] at h
+    obtain ⟨e', he, rfl⟩ := h
+    simp only [eval] at hw ⊢
+    cases hx : eval (after ρ t) e with
+    | none => simp [hx] at hw
+    | some x => rw [ih e' he x hx]; simpa [hx] using hw
+  | PowerOfTwo e ih =>
     intro q h w hw
     simp only [wp, Option.map_eq_some_iff] at h
     obtain ⟨e', he, rfl⟩ := h
@@ -519,7 +528,8 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
   | EndOf _ _ | AllDistinct _ =>
     intro v h; simp only [lin]; exact atom_sound h
-  | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
+  | Length _ _ | PowerOfTwo _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
+  | Choice _ _ _ _ _ _ =>
     intro v h; simp only [lin]; exact atom_sound h
 
 /-! ## Intervals of linear forms -/
@@ -580,7 +590,7 @@ theorem ivOk_sound {op : BinaryOp} {i : Iv} {x y : Int} {b : Bool} (hok : ivOk o
 
 /-- Expressions whose value, when they have one, is an integer. -/
 def isInt : Expr → Bool
-  | .IntLit _ | .Count _ | .Sum _ | .Extreme _ _ _ | .Length _ => true
+  | .IntLit _ | .Count _ | .Sum _ | .Extreme _ _ _ | .Length _ | .PowerOfTwo _ => true
   | .Unary .Neg _ => true
   | .Binary .Add _ _ | .Binary .Sub _ _ | .Binary .Mul _ _ => true
   | _ => false
@@ -627,6 +637,14 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     simp only [eval] at h
     split at h
     next s _ => simp only [Option.some.injEq] at h; exact ⟨_, h.symm⟩
+    next => cases h
+  | PowerOfTwo x =>
+    simp only [eval] at h
+    split at h
+    next n _ =>
+      split at h
+      next => simp only [Option.some.injEq] at h; exact ⟨_, h.symm⟩
+      next => cases h
     next => cases h
   | Unary op x =>
     cases op with
@@ -859,8 +877,8 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
   | EndOf _ _ | AllDistinct _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
-  | Unary _ _ _ | Length _ _ | Contains _ _ _ _ | Exists _ _ _ _ | ForAll _ _ _ _
-  | Choice _ _ _ _ _ _ =>
+  | Unary _ _ _ | Length _ _ | PowerOfTwo _ _ | Contains _ _ _ _ | Exists _ _ _ _
+  | ForAll _ _ _ _ | Choice _ _ _ _ _ _ =>
     intro b hp h; simp only [proves] at hp; exact atomOk_sound hB hf hp h
 
 /-! ## Specification -/

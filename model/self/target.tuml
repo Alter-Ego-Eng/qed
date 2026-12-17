@@ -154,6 +154,11 @@ A StorageType has:
     > Other names of the same type in code (`"int"` for `"int32_t"`): the
     > lifters read them. The first name is the one generators write.
 
+Rule "a type holds what its bits hold" for a StorageType:
+  the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
+> Signed types hold two's complement values, unsigned ones from 0
+> (catalogue entry T.TypeRange).
+
 A Status has:
 > One result of an event.
   - meaning: Outcome

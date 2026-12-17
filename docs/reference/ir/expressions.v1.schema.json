@@ -982,6 +982,28 @@
             "AllDistinct"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`2 to the power of the bits`: an integer, written with the base 2 only\n(step 28c). It binds tighter than `times`, so `2 to the power of the\nbits minus 1` is one less than the power; the exponent needs\nparentheses when it is a sum (`2 to the power of (the bits minus 1)`).",
+          "properties": {
+            "PowerOfTwo": {
+              "additionalProperties": false,
+              "properties": {
+                "exponent": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "exponent"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "PowerOfTwo"
+          ],
+          "type": "object"
         }
       ]
     },

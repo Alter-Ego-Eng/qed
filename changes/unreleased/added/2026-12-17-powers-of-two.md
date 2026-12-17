@@ -1,0 +1,1 @@
+- `2 to the power of N`: an integer whose range the gate derives from the exponent's; qed's own rule for T.TypeRange is written with it and decides that check (step 28c). Services and fixed-size targets refuse it for now, with a reason naming the construct.

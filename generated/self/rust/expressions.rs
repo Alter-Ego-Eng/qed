@@ -452,6 +452,13 @@ pub enum Expr {
     AllDistinct {
         parts: Vec<Collected>,
     },
+    /// `2 to the power of the bits`: an integer, written with the base 2 only
+    /// (step 28c). It binds tighter than `times`, so `2 to the power of the
+    /// bits minus 1` is one less than the power; the exponent needs
+    /// parentheses when it is a sum (`2 to the power of (the bits minus 1)`).
+    PowerOfTwo {
+        exponent: Box<Expr>,
+    },
 }
 
 /// One part of a list of values that `are distinct` compares: the lists
@@ -495,6 +502,7 @@ impl Expr {
             Expr::Slice { text, start, end, .. } => vec![&**text, &**start, &**end],
             Expr::Lowercase { text, .. } => vec![&**text],
             Expr::Spell { text, value, .. } => vec![&**text, &**value],
+            Expr::PowerOfTwo { exponent, .. } => vec![&**exponent],
             _ => Vec::new(),
         }
     }
@@ -524,6 +532,7 @@ impl Expr {
             Expr::Slice { text, start, end, .. } => vec![&mut **text, &mut **start, &mut **end],
             Expr::Lowercase { text, .. } => vec![&mut **text],
             Expr::Spell { text, value, .. } => vec![&mut **text, &mut **value],
+            Expr::PowerOfTwo { exponent, .. } => vec![&mut **exponent],
             _ => Vec::new(),
         }
     }

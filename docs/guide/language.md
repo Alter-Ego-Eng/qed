@@ -395,6 +395,30 @@ integers is refused); identifiers stay the readable names the model gives,
 never generated numbers. qed's own rule that transitions are deterministic
 (`SM.Deterministic`) is written this way in `model/self/qed.tuml`.
 
+### Powers of two
+
+`2 to the power of N` is an integer: the range of a number of bits, a
+capacity that doubles. It binds tighter than `times`, so `2 to the power of
+the bits minus 1` is one less than the power; an exponent that is a sum is
+written in parentheses.
+
+```tuml
+Model Bits, version 1.
+
+A Word has:
+  - bits: integer from 1 to 32, initially 8
+  - max: integer from 0 to 4294967295, initially 255
+
+Rule "the max fits" for a Word:
+  the max is at most 2 to the power of the bits minus 1.
+```
+
+Only the base 2 is written. The gate's range of a power follows from the
+range of its exponent (from 1 to 32 bits: from 2 to 4294967296), and a
+negative exponent has no power. qed's own rule "a type holds what its bits
+hold" is written this way. Services and fixed-size targets do not generate
+powers yet.
+
 ### Values that are all distinct
 
 `… are distinct` says that no value occurs twice in one or more lists,
@@ -596,6 +620,7 @@ Rule "small orders" for an Order:
 | `is greater than`, `is less than` | >, < |
 | `is at least`, `is at most` | ≥, ≤ |
 | `plus`, `minus`, `times`, `negative` | arithmetic; `times` binds tighter |
+| `2 to the power of N` | a power of two (see [Powers of two](#powers-of-two)) |
 | `and`, `or`, `not ( … )` | never mixed without parentheses |
 | `the item count` | an attribute, or a parameter of the event |
 | `the number of the L`, `the sum of the L`, `the length of T`, `T contains U` | lists and texts (see [Bounded lists and texts](#bounded-lists-and-texts)) |

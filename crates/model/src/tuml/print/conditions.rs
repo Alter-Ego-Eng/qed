@@ -344,6 +344,12 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
                 1,
             )
         }
+        // Read at the level of `times`: a factor around it needs
+        // parentheses, and so does an exponent that is not one factor.
+        Expr::PowerOfTwo { exponent } => (
+            format!("2 to the power of {}", value(element, exponent, 3)?),
+            2,
+        ),
         Expr::Binary {
             op: BinaryOp::Mul,
             lhs,

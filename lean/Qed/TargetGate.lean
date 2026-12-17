@@ -42,6 +42,16 @@ def TypeOk (ty : StorageType) : Prop :=
 
 instance (ty : StorageType) : Decidable (TypeOk ty) := by unfold TypeOk; infer_instance
 
+/-- The rule "a type holds what its bits hold" of `model/self/target.tuml`
+(`2 to the power of …`, step 28c) states the range the bits hold. -/
+theorem typeOk_of_rule {ty : StorageType} (h : StorageType.aTypeHoldsWhatItsBitsHold ty) :
+    TypeOk ty := by
+  obtain ⟨⟨h1, hmin⟩, hmax⟩ := h
+  have hk : (ty.bits - 1).toNat = ty.bits.toNat - 1 := by omega
+  refine ⟨h1, ?_, ?_⟩
+  · rw [hmin, hk]; unfold bitsMin; cases ty.signed <;> rfl
+  · rw [hmax, hk]; unfold bitsMax; cases ty.signed <;> rfl
+
 def typeOk (t : Target) (ty : StorageType) : Option Diagnostic :=
   require (TypeOk ty)
     (err (at_ t ty.name) TargetRule.TTypeRange
@@ -49,6 +59,10 @@ def typeOk (t : Target) (ty : StorageType) : Option Diagnostic :=
         {if ty.signed then "signed" else "unsigned"} {ty.bits} bits hold \
         ({bitsMin ty.signed ty.bits.toNat} to {bitsMax ty.signed ty.bits.toNat})"
       "state the range the type's bits hold")
+
+/-- The rule decides; the types it rejects are what the diagnostics name. -/
+def typeRangeReport (t : Target) : List Diagnostic :=
+  if ∀ ty ∈ types t, StorageType.aTypeHoldsWhatItsBitsHold ty then [] else report (types t) (typeOk t)
 
 /-! ## T.Covers: every 32-bit range has a type (first-type storage) -/
 
@@ -659,7 +673,7 @@ def Spec (t : Target) : Prop :=
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
-  report (types t) (typeOk t)
+  typeRangeReport t
   ++ report [t] coversOk
   ++ report [t] exactOk
   ++ uniqueTypes t
@@ -680,7 +694,10 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
     hFact⟩, hKey⟩, hOver⟩, hSpell⟩, hIdiom⟩ := h
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact fun ty hty => require_sound (report_sound hType ty hty)
+  · unfold typeRangeReport at hType
+    split at hType
+    next hr => exact fun ty hty => typeOk_of_rule (hr ty hty)
+    next => exact fun ty hty => require_sound (report_sound hType ty hty)
   · exact (covers_iff t).mp (require_sound (report_sound hCov t (List.mem_singleton.mpr rfl)))
   · exact (exact_iff t).mp (require_sound (report_sound hExact t (List.mem_singleton.mpr rfl)))
   · unfold uniqueTypes at hUniqT

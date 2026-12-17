@@ -429,6 +429,9 @@ pub enum Expr {
     /// literals of the enums`, joined by `followed by`) hold no value twice
     /// (step 28c). The resolver reads the value as lists.
     AreDistinct(Box<Expr>),
+    /// `BASE to the power of EXPONENT` (step 28c); the resolver accepts the
+    /// base 2 only.
+    Power(Box<Expr>, Box<Expr>, Pos),
     /// `the doses is empty` (true) or `… is not empty` (false): a list
     /// without elements or a text without characters (step 29e).
     Empty(Box<Expr>, bool),

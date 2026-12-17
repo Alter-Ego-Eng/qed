@@ -477,3 +477,32 @@ fn values_collected_through_lists_are_distinct() {
         assert!(err.contains(why), "{bad}: {err}");
     }
 }
+
+/// `2 to the power of …` (step 28c): tighter than `times`, printed back as
+/// written; any other base is refused.
+#[test]
+fn powers_of_two() {
+    let base = "Model Bits, version 1.\n\nA Word has:\n  - bits: integer from 1 to 32, initially 8\n  - max: integer from 0 to 4294967295, initially 255\n\n";
+    let rule = "Rule \"the max fits\" for a Word:\n  the max is equal to 2 to the power of the bits minus 1 and the max is at most 2 to the power of (the bits minus 1) times 2.\n";
+    let text = format!("{base}{rule}");
+    let model = tuml::parse(&text).unwrap();
+    assert_eq!(tuml::print(&model).unwrap(), text, "printed as written");
+    let qed_model::ir::Expr::Binary { lhs, .. } = &model.classes[0].invariants[0].expr else {
+        panic!()
+    };
+    let qed_model::ir::Expr::Binary { rhs, .. } = lhs.as_ref() else {
+        panic!()
+    };
+    // `2 to the power of the bits minus 1` is the power, less one.
+    assert!(matches!(
+        rhs.as_ref(),
+        qed_model::ir::Expr::Binary { op: qed_model::ir::BinaryOp::Sub, lhs, .. }
+            if matches!(lhs.as_ref(), qed_model::ir::Expr::PowerOfTwo { .. })
+    ));
+    let err = tuml::parse(&format!(
+        "{base}Rule \"three\" for a Word:\n  the max is at least 3 to the power of the bits.\n"
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("only powers of two"), "{err}");
+}

@@ -363,6 +363,17 @@ impl Resolver {
                 self.distinct(scope, list, filter.as_deref(), keys)?
             }
             S::AreDistinct(value) => self.all_distinct(scope, value)?,
+            S::Power(base, exponent, pos) => {
+                if !matches!(base.as_ref(), S::Number(n, _) if n == "2") {
+                    return Err(Error::at(
+                        *pos,
+                        "only powers of two are written: `2 to the power of …`",
+                    ));
+                }
+                Expr::PowerOfTwo {
+                    exponent: Box::new(self.expr(scope, exponent)?),
+                }
+            }
             S::Empty(value, empty) => {
                 // A list attribute: its number of elements; otherwise a text:
                 // its length.

@@ -99,7 +99,8 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::Count { .. }
         | Expr::Length { .. }
         | Expr::Repeat { .. }
-        | Expr::Accumulate { .. } => prim(P::Int),
+        | Expr::Accumulate { .. }
+        | Expr::PowerOfTwo { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),
         Expr::StringLit { .. }
         | Expr::Concat { .. }

@@ -262,7 +262,11 @@ accepted      = "is" "greater" "than" "or" "equal" "to"
 (* Values: usual precedence, "times" binds tighter than "plus" and "minus". *)
 value         = term { ( "plus" | "minus" | "followed" "by" ) term } ;
                                                 (* "followed by": two texts joined *)
-term          = factor { "times" factor } ;
+term          = power { "times" factor } ;
+power         = factor [ "to" "the" "power" "of" factor ] ;
+                                                (* the base is 2: "2 to the power of
+                                                   the bits"; an exponent that is not
+                                                   one factor is in parentheses *)
 factor        = NUMBER | STRING | "true" | "false"
               | "negative" factor
               | UPPER                           (* an enumeration value, e.g. EUR *)

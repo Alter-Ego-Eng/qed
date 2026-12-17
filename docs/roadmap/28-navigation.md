@@ -58,13 +58,17 @@ self cartridge reads `(the X if the X is present, otherwise D)` as one
 value (`getD`, `unwrap_or`). The language gate's `L.Unique`,
 `L.Spelling`, `L.Tolerated` and `L.Accepted` are decided by five rules of
 `model/self/language.tuml` (`L.Spelling` is the generated rule itself,
-stated with the same text tests). Still hand-written, with what each needs:
-`S.UniqueId` (the ids of every element, of several kinds, distinct),
-`T.TypeRange` (powers of two), `T.Spelling` and the statuses and reserved
-words of `T.Unique` (texts of two lists compared, a list of texts
-distinct), `T.Fact` (exactly one of five optional values: `R.InitialRule`
-refuses it, since a new fact has none; the language needs a way to say a
-value is given at creation), the language and requirement gates. Step 29 makes these
+stated with the same text tests). On 2026-12-16 and 17, two new
+constructs: `… are distinct` (lists collected through objects, joined by
+`followed by`) decides `S.UniqueId` over ten kinds of elements
+(`allIds_nodup`), the statuses and reserved words of `T.Unique` and
+`T.Spelling`; `2 to the power of N` (its range derived from the
+exponent's, `powIv_sound`) decides `T.TypeRange` (`typeOk_of_rule`).
+Services and fixed-size targets refuse both for now. Still hand-written,
+with what each needs: `T.Fact` (exactly one of five optional values:
+`R.InitialRule` refuses it, since a new fact has none; the language needs
+a way to say a value is given at creation), `L.Grammars`, `L.Types`,
+`L.Values`, `L.Canonical`, and the requirement gate. Step 29 makes these
 rules shorter to write.
 
 **28c, hand-written checks replaced.** The structural checks of the Lean

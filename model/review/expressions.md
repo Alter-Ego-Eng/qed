@@ -133,6 +133,7 @@ classDiagram
   }
   class Collected
   class AllDistinct
+  class PowerOfTwo
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -224,6 +225,8 @@ classDiagram
   Collected --> "0..1" Attribute : key
   Expr <|-- AllDistinct
   AllDistinct *-- "*" Collected : parts
+  Expr <|-- PowerOfTwo
+  PowerOfTwo *-- "1" Expr : exponent
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -249,6 +252,7 @@ classDiagram
   click EndOf href "#endof" "#96;the first of the readings#96;, #96;the last of the readings#96;: the first or"
   click Collected href "#collected" "One part of a list of values that #96;are distinct#96; compares: the lists"
   click AllDistinct href "#alldistinct" "#96;the ids of the enums followed by the ids of the literals of the enums"
+  click PowerOfTwo href "#poweroftwo" "#96;2 to the power of the bits#96;: an integer, written with the base 2 only"
 ```
 
 ## UnaryOp
@@ -787,4 +791,19 @@ Attributes:
 - **parts**: list of Collected
 
   The parts joined by `followed by`, in order; at least one.
+
+## PowerOfTwo
+
+*Class, a kind of [Expr](#expr).*
+
+`2 to the power of the bits`: an integer, written with the base 2 only
+(step 28c). It binds tighter than `times`, so `2 to the power of the
+bits minus 1` is one less than the power; the exponent needs
+parentheses when it is a sum (`2 to the power of (the bits minus 1)`).
+
+Attributes:
+
+- **exponent**: Expr
+
+  An integer from 0 to 62, so the power fits 64 bits.
 

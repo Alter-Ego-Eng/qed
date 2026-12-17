@@ -405,6 +405,19 @@ theorem elemOf_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {a : 
     next hne => simp [hne] at hs; exact hB.plen p i s hp hs
   · intro e i w he; simp [Bounds.elemOf] at he
 
+/-- The powers of two of an interval of exponents: a negative exponent has
+no power, so `2 ^ lo.toNat` is a lower bound whatever `lo` is. -/
+def powIv (i : Iv) : Iv := ⟨2 ^ i.lo.toNat, 2 ^ i.hi.toNat⟩
+
+theorem two_pow_mono {a b : Nat} (h : a ≤ b) : (2 : Int) ^ a ≤ 2 ^ b := by
+  have := Nat.pow_le_pow_right (by decide : 0 < 2) h
+  exact_mod_cast this
+
+theorem powIv_sound {i : Iv} {n : Int} (hi : i.has n) (h0 : 0 ≤ n) :
+    (powIv i).has (2 ^ n.toNat) := by
+  unfold powIv Iv.has at *
+  exact ⟨two_pow_mono (by omega), two_pow_mono (by omega)⟩
+
 def bound (B : Bounds) : Expr → Option Iv
   | .IntLit v => some ⟨v, v⟩
   | .AttrRef a => B.attr a
@@ -418,6 +431,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .Extreme a _ k => (B.elem a).map (hullIv · ⟨k, k⟩)
   | .EndOf a _ => B.elem a
   | .Length e => lengthBound B e
+  | .PowerOfTwo e => (bound B e).map powIv
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
   | .Accumulate v a b => lift2 sumIv (B.count a) (bound (B.elemOf v a) b)
@@ -636,6 +650,20 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     next => cases he
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | Before _ =>
     intro i v hb _; simp [bound] at hb
+  | PowerOfTwo e ih =>
+    intro i v hb he
+    simp only [bound, Option.map_eq_some_iff] at hb
+    obtain ⟨j, hj, rfl⟩ := hb
+    simp only [eval] at he
+    split at he
+    next n hn =>
+      split at he
+      next h0 =>
+        simp only [Option.some.injEq, Val.int.injEq] at he
+        subst he
+        exact powIv_sound (ih hB j n hj hn) h0
+      next => cases he
+    next => cases he
   | Unary op e ih =>
     intro i v hb he
     cases op with

@@ -710,6 +710,12 @@ fn generated_target_rules_agree_with_the_target_gate() {
     let rules = |t: &Target| -> Vec<(&str, bool)> {
         vec![
             ("T.Covers", t.a_type_holds_every_integer_the_gate_accepts()),
+            (
+                "T.TypeRange",
+                t.types
+                    .iter()
+                    .all(|ty| ty.a_type_holds_what_its_bits_hold()),
+            ),
             ("T.Exact", t.registers_of_their_own_width_list_no_types()),
             (
                 "T.Unique",

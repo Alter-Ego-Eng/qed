@@ -245,6 +245,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::TextTest { .. }
         | E::Distinct { .. }
         | E::AllDistinct { .. }
+        | E::PowerOfTwo { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(

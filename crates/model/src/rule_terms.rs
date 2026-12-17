@@ -89,6 +89,16 @@ pub fn pairwise<T>(items: &[T], differ: impl Fn(&T, &T) -> bool) -> bool {
         .all(|(i, a)| items[i + 1..].iter().all(|b| differ(a, b)))
 }
 
+/// `2 to the power of N`, as the Lean rules state it (`2 ^ n.toNat`): a
+/// negative exponent reads as 0. Exponents above 62 do not fit and saturate.
+pub fn power_of_two(n: i64) -> i64 {
+    match n {
+        ..=0 => 1,
+        1..=62 => 1i64 << n,
+        _ => i64::MAX,
+    }
+}
+
 /// No value occurs twice: `List.Nodup`, as the Lean rules state `… are
 /// distinct` (step 28c).
 pub fn distinct<T: PartialEq>(items: impl Iterator<Item = T>) -> bool {

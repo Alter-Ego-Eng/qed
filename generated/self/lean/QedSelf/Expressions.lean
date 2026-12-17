@@ -358,6 +358,11 @@ inductive Expr where
     (step 28c). The parts have one type: identifiers, texts, integers or
     values of one enumeration. -/
   | AllDistinct (parts : Array Collected)
+  /-- `2 to the power of the bits`: an integer, written with the base 2 only
+    (step 28c). It binds tighter than `times`, so `2 to the power of the
+    bits minus 1` is one less than the power; the exponent needs
+    parentheses when it is a sum (`2 to the power of (the bits minus 1)`). -/
+  | PowerOfTwo (exponent : Expr)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -411,6 +416,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .Spell var index text value => .obj #[("Spell", .obj #[("var", toJson var), ("index", toJson index), ("text", Expr.toJsonImpl text), ("value", Expr.toJsonImpl value)])]
   | .EndOf list which => .obj #[("EndOf", .obj #[("list", toJson list), ("which", toJson which)])]
   | .AllDistinct parts => .obj #[("AllDistinct", .obj #[("parts", (Json.ofArray toJson) parts)])]
+  | .PowerOfTwo exponent => .obj #[("PowerOfTwo", .obj #[("exponent", Expr.toJsonImpl exponent)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -452,6 +458,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "Spell" => return .Spell (← body.getWith fromJson? "var") (← body.getWith fromJson? "index") (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "value")
   | "EndOf" => return .EndOf (← body.getWith fromJson? "list") (← body.getWith fromJson? "which")
   | "AllDistinct" => return .AllDistinct (← body.getWith (Json.toArray fromJson?) "parts")
+  | "PowerOfTwo" => return .PowerOfTwo (← body.getWith Expr.fromJsonImpl "exponent")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -486,6 +493,7 @@ def uses (e : Expr) (name : String) : Bool :=
       | .Slice part1 part2 part3 => decide ((uses part1 name) = true) || decide ((uses part2 name) = true) || decide ((uses part3 name) = true)
       | .Lowercase part1 => decide ((uses part1 name) = true)
       | .Spell _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
+      | .PowerOfTwo part1 => decide ((uses part1 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -527,6 +535,7 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .Slice part1 part2 part3 => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true) || decide ((calls part3 operation) = true)
       | .Lowercase part1 => decide ((calls part1 operation) = true)
       | .Spell _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
+      | .PowerOfTwo part1 => decide ((calls part1 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -569,6 +578,7 @@ def reads (e : Expr) (list : String) : Bool :=
       | .Slice part1 part2 part3 => decide ((reads part1 list) = true) || decide ((reads part2 list) = true) || decide ((reads part3 list) = true)
       | .Lowercase part1 => decide ((reads part1 list) = true)
       | .Spell _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
+      | .PowerOfTwo part1 => decide ((reads part1 list) = true)
       | _ => false) = true) then true else
   false)
   match e with
