@@ -1,7 +1,8 @@
 Model Deliveries, version 1.
 > Navigation through associations (step 28d): a delivery reads its
 > customer and the country the customer lives in, in a guard, an effect,
-> a postcondition and a finder; a rule reads the customer.
+> a postcondition and a finder; rules read the customer, and the
+> customer's deliveries.
 
 A Country has:
   - code: text
@@ -12,6 +13,12 @@ A Customer has:
   - blocked: boolean, initially false
   - heaviest: integer from 0 to 1000, initially 1000
     > The heaviest delivery the customer accepts.
+
+Rule "deliveries within reach" for a Customer:
+  for each delivery of the deliveries, the weight of the delivery is at most the heaviest.
+
+Rule "few heavy deliveries" for a Customer:
+  the number of the deliveries is at most 50 or there is a delivery of the deliveries such that the weight of the delivery is equal to 0.
 
 A Delivery has:
   - weight: integer from 0 to 1000, initially 0

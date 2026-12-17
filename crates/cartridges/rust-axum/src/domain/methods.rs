@@ -206,7 +206,7 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             "\n    /// The rules that read other objects and do not hold for this object.\n",
         );
         let mut params = vec!["&self".to_string()];
-        params.extend(links.iter().map(|l| format!("{}: &{}", l.var, l.ty)));
+        params.extend(links.iter().map(Link::param));
         s.push_str(&layout::signature(
             4,
             "pub fn linked_violations",
@@ -275,7 +275,7 @@ pub(super) fn gen_event(
     // The objects reached through associations, loaded by the handler.
     let links = event_links(view, c, e)?;
     for l in &links {
-        params.push(format!("{}: &{}", l.var, l.ty));
+        params.push(l.param());
     }
     let mut s = format!("\n    /// The event `{}`.\n", e.name);
     s.push_str(&layout::signature(
@@ -516,7 +516,20 @@ fn push_rule(
     let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
     let holds = format!("let holds = {cond};");
     let parts = top_level(&cond);
-    if 8 + holds.len() <= layout::WIDTH {
+    // A quantifier over a list the handler loaded (step 28d): a method chain,
+    // which rustfmt keeps on one line up to 60 characters, otherwise one
+    // call per line.
+    let chain = cond.split_once(".iter().").filter(|(root, rest)| {
+        parts.len() == 1
+            && !root.is_empty()
+            && root.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && (rest.starts_with("all(") || rest.starts_with("any("))
+    });
+    if let Some((root, rest)) = chain.filter(|_| cond.len() > layout::CALL) {
+        s.push_str(&format!(
+            "        let holds = {root}\n            .iter()\n            .{rest};\n"
+        ));
+    } else if 8 + holds.len() <= layout::WIDTH {
         s.push_str(&format!("        {holds}\n"));
     } else if parts.len() > 1
         && 20 + parts[0].1.len() <= layout::WIDTH

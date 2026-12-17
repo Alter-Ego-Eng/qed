@@ -102,8 +102,12 @@ async fn customer_create(
 ) -> Result<(StatusCode, Json<Customer>), ApiError> {
     let item = Customer::new(Uuid::new_v4(), new);
     ensure(item.violations())?;
-    let db = app.pool.get().await?;
-    store::customer_insert(&**db, &item).await?;
+    let mut db = app.pool.get().await?;
+    let tx = db.transaction().await?;
+    store::customer_insert(&*tx, &item).await?;
+    let orders = store::order_by_customer_id(&*tx, item.id).await?;
+    ensure(item.linked_violations(&orders))?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
 
@@ -130,6 +134,8 @@ async fn customer_update(
     item.apply(changes);
     ensure(item.violations())?;
     store::customer_update(&*tx, &item).await?;
+    let orders = store::order_by_customer_id(&*tx, item.id).await?;
+    ensure(item.linked_violations(&orders))?;
     for other in store::order_by_customer_id(&*tx, item.id).await? {
         ensure(other.linked_violations(&item))?;
     }
@@ -169,6 +175,11 @@ async fn order_create(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     store::order_insert(&*tx, &item).await?;
+    {
+        let owner = store::customer_get(&*tx, item.customer_id, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
@@ -192,9 +203,17 @@ async fn order_update(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
+    let was_customer_id = item.customer_id;
     item.apply(changes);
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut owners = [was_customer_id, item.customer_id];
+    owners.sort();
+    for key in owners {
+        let owner = store::customer_get(&*tx, key, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
@@ -214,6 +233,11 @@ async fn order_place(
     item.place(&customer)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    {
+        let owner = store::customer_get(&*tx, item.customer_id, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
@@ -232,6 +256,11 @@ async fn order_pay(
     item.pay(params.amount)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    {
+        let owner = store::customer_get(&*tx, item.customer_id, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
@@ -250,6 +279,11 @@ async fn order_deliver(
     item.deliver()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    {
+        let owner = store::customer_get(&*tx, item.customer_id, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
@@ -268,6 +302,11 @@ async fn order_cancel(
     item.cancel()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    {
+        let owner = store::customer_get(&*tx, item.customer_id, true).await?;
+        let orders = store::order_by_customer_id(&*tx, owner.id).await?;
+        ensure(owner.linked_violations(&orders))?;
+    }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
@@ -299,5 +338,7 @@ async fn order_query_orders_of_blocked_customers(
     State(app): State<App>,
 ) -> Result<Json<Vec<Order>>, ApiError> {
     let db = app.pool.get().await?;
-    Ok(Json(store::order_query_orders_of_blocked_customers(&**db).await?))
+    Ok(Json(
+        store::order_query_orders_of_blocked_customers(&**db).await?,
+    ))
 }

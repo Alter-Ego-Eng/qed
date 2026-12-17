@@ -57,13 +57,11 @@ impl<'a> FromSql<'a> for OrderLifecycle {
     }
 }
 
-const CUSTOMER_LIST: &str =
-    r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" ORDER BY "id""#;
-const CUSTOMER_GET: &str =
-    r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" WHERE "id" = $1"#;
-const CUSTOMER_GET_FOR_UPDATE: &str = r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" WHERE "id" = $1 FOR UPDATE"#;
-const CUSTOMER_INSERT: &str = r#"INSERT INTO "customer" ("id", "name", "email", "blocked", "credit_limit") VALUES ($1, $2, $3, $4, $5)"#;
-const CUSTOMER_UPDATE: &str = r#"UPDATE "customer" SET "name" = $2, "email" = $3, "blocked" = $4, "credit_limit" = $5 WHERE "id" = $1"#;
+const CUSTOMER_LIST: &str = r#"SELECT "id", "name", "email", "blocked", "credit_limit", "order_limit" FROM "customer" ORDER BY "id""#;
+const CUSTOMER_GET: &str = r#"SELECT "id", "name", "email", "blocked", "credit_limit", "order_limit" FROM "customer" WHERE "id" = $1"#;
+const CUSTOMER_GET_FOR_UPDATE: &str = r#"SELECT "id", "name", "email", "blocked", "credit_limit", "order_limit" FROM "customer" WHERE "id" = $1 FOR UPDATE"#;
+const CUSTOMER_INSERT: &str = r#"INSERT INTO "customer" ("id", "name", "email", "blocked", "credit_limit", "order_limit") VALUES ($1, $2, $3, $4, $5, $6)"#;
+const CUSTOMER_UPDATE: &str = r#"UPDATE "customer" SET "name" = $2, "email" = $3, "blocked" = $4, "credit_limit" = $5, "order_limit" = $6 WHERE "id" = $1"#;
 const CUSTOMER_DELETE: &str = r#"DELETE FROM "customer" WHERE "id" = $1"#;
 
 fn customer_from(row: &Row) -> Result<Customer, tokio_postgres::Error> {
@@ -73,6 +71,7 @@ fn customer_from(row: &Row) -> Result<Customer, tokio_postgres::Error> {
         email: row.try_get("email")?,
         blocked: row.try_get("blocked")?,
         credit_limit: row.try_get("credit_limit")?,
+        order_limit: row.try_get("order_limit")?,
     })
 }
 
@@ -104,12 +103,13 @@ pub async fn customer_insert(
     db: &(impl GenericClient + Sync),
     item: &Customer,
 ) -> Result<(), ApiError> {
-    let params: [&(dyn ToSql + Sync); 5] = [
+    let params: [&(dyn ToSql + Sync); 6] = [
         &item.id,
         &item.name,
         &item.email,
         &item.blocked,
         &item.credit_limit,
+        &item.order_limit,
     ];
     db.execute(CUSTOMER_INSERT, &params).await?;
     Ok(())
@@ -120,12 +120,13 @@ pub async fn customer_update(
     db: &(impl GenericClient + Sync),
     item: &Customer,
 ) -> Result<(), ApiError> {
-    let params: [&(dyn ToSql + Sync); 5] = [
+    let params: [&(dyn ToSql + Sync); 6] = [
         &item.id,
         &item.name,
         &item.email,
         &item.blocked,
         &item.credit_limit,
+        &item.order_limit,
     ];
     db.execute(CUSTOMER_UPDATE, &params).await?;
     Ok(())

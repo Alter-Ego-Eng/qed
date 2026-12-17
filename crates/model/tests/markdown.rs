@@ -19,6 +19,12 @@ A **Customer** has:
   > A blocked customer cannot place orders.
 * *credit limit*: decimal, initially 1000
   > The most a single order of the customer may be worth.
+* **order limit**: integer from 0 to 100, initially 20
+  > The most orders the customer may have.
+
+Rule "within order limit" for a **Customer**:
+  the *number* of the **orders** is at most the order limit.
+> A customer has no more orders than their limit, checked again when an order is added or moved.
 
 ### An **Order** has:
   - **total**: decimal
@@ -103,7 +109,7 @@ fn decorated_patches_apply() {
         ["total", "itemCount", "paidAmount", "currency", "discount"]
     );
     let customer = m.classes.iter().find(|c| c.name == "Customer").unwrap();
-    assert_eq!(customer.attrs.len(), 3);
+    assert_eq!(customer.attrs.len(), 4);
 }
 
 fn error(text: &str) -> String {

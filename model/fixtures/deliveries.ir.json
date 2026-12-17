@@ -180,7 +180,92 @@
       "derived": [],
       "description": null,
       "id": "Customer",
-      "invariants": [],
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "LinkedEach": {
+              "all": true,
+              "body": {
+                "Binary": {
+                  "lhs": {
+                    "Member": {
+                      "attr": "Delivery.weight",
+                      "object": {
+                        "ParamRef": {
+                          "name": "delivery"
+                        }
+                      }
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "AttrRef": {
+                      "attr": "Customer.heaviest"
+                    }
+                  }
+                }
+              },
+              "end": "Receives.deliveries",
+              "var": "delivery"
+            }
+          },
+          "id": "Customer.deliveriesWithinReach",
+          "name": "deliveriesWithinReach"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "LinkedCount": {
+                      "end": "Receives.deliveries"
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 50
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "LinkedEach": {
+                  "all": false,
+                  "body": {
+                    "Binary": {
+                      "lhs": {
+                        "Member": {
+                          "attr": "Delivery.weight",
+                          "object": {
+                            "ParamRef": {
+                              "name": "delivery"
+                            }
+                          }
+                        }
+                      },
+                      "op": "Eq",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 0
+                        }
+                      }
+                    }
+                  },
+                  "end": "Receives.deliveries",
+                  "var": "delivery"
+                }
+              }
+            }
+          },
+          "id": "Customer.fewHeavyDeliveries",
+          "name": "fewHeavyDeliveries"
+        }
+      ],
       "name": "Customer",
       "statemachine": null,
       "superclass": null
@@ -401,7 +486,7 @@
     }
   ],
   "declared": [],
-  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; a rule reads the customer.",
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, and the\ncustomer's deliveries.",
   "enums": [],
   "irVersion": 1,
   "libraries": [],

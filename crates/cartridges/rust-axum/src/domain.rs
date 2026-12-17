@@ -346,6 +346,15 @@ impl Scope for ClassScope<'_, '_> {
         Some((format!("self.{}", f.ident), ty))
     }
     fn list(&self, id: &str) -> Option<(String, Ty)> {
+        // The objects of an end holding a list: the argument the handler
+        // loaded (step 28d).
+        if let Some(end) = id.strip_prefix("@@") {
+            let link = self
+                .links
+                .iter()
+                .find(|l| l.list && l.path.first().is_some_and(|p| p == end))?;
+            return Some((link.var.clone(), Ty::Object));
+        }
         let f = self
             .class
             .fields
@@ -358,8 +367,27 @@ impl Scope for ClassScope<'_, '_> {
     fn param(&self, name: &str) -> Option<(String, Ty)> {
         // A value of an object reached through associations: a field of
         // the argument the handler loaded.
+        // An attribute of an object of such a list, named in a quantifier:
+        // a field of the closure's borrowed element.
+        if let Some((var, attr)) = name.strip_prefix('^').and_then(|n| n.split_once('/')) {
+            let f = self
+                .view
+                .classes
+                .iter()
+                .flat_map(|v| &v.fields)
+                .find(|f| f.attr.is_some_and(|a| a.id == attr))?;
+            let a = f.attr?;
+            if f.column.nullable || a.kind != AttrKind::Value || f.column.max_elements.is_some() {
+                return None;
+            }
+            let (_, ty) = prim_type(self.view.model, &a.r#type)?;
+            return Some((
+                format!("{}.{}", rust::ident(&rust::snake(var)), f.ident),
+                ty,
+            ));
+        }
         if let Some((path, attr)) = qed_cartridge_api::procedure::parse_linked_input(name) {
-            let link = self.links.iter().find(|l| l.path == path)?;
+            let link = self.links.iter().find(|l| !l.list && l.path == path)?;
             let target = self.view.classes.iter().find(|v| v.name == link.ty)?;
             let f = target
                 .fields

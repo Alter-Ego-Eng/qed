@@ -137,6 +137,8 @@ pub struct Customer {
     pub blocked: bool,
     /// The most a single order of the customer may be worth.
     pub credit_limit: Decimal,
+    /// The most orders the customer may have.
+    pub order_limit: i64,
 }
 
 /// A new Customer, as a client creates it.
@@ -149,6 +151,8 @@ pub struct NewCustomer {
     pub blocked: Option<bool>,
     #[serde(default)]
     pub credit_limit: Option<Decimal>,
+    #[serde(default)]
+    pub order_limit: Option<i64>,
 }
 
 /// Changes to Customer: absent fields stay as they are.
@@ -163,6 +167,8 @@ pub struct CustomerChanges {
     pub blocked: Option<bool>,
     #[serde(default)]
     pub credit_limit: Option<Decimal>,
+    #[serde(default)]
+    pub order_limit: Option<i64>,
 }
 
 impl Customer {
@@ -174,6 +180,7 @@ impl Customer {
             email: new.email,
             blocked: new.blocked.unwrap_or(false),
             credit_limit: new.credit_limit.unwrap_or_else(|| Decimal::from(1000)),
+            order_limit: new.order_limit.unwrap_or(20),
         }
     }
 
@@ -191,11 +198,34 @@ impl Customer {
         if let Some(value) = changes.credit_limit {
             self.credit_limit = value;
         }
+        if let Some(value) = changes.order_limit {
+            self.order_limit = value;
+        }
     }
 
     /// The rules of the model that do not hold for this object.
     pub fn violations(&self) -> Vec<Violation> {
-        Vec::new()
+        let mut violations = Vec::new();
+        if !(0..=100).contains(&self.order_limit) {
+            violations.push(Violation::rule(
+                "Customer.orderLimit",
+                "the order limit must be from 0 to 100",
+            ));
+        }
+        violations
+    }
+
+    /// The rules that read other objects and do not hold for this object.
+    pub fn linked_violations(&self, orders: &[Order]) -> Vec<Violation> {
+        let mut violations = Vec::new();
+        let holds = (orders.len() as i64) <= self.order_limit;
+        if !holds {
+            violations.push(Violation::rule(
+                "Customer.withinOrderLimit",
+                "rule \"within order limit\": the number of the orders is at most the order limit",
+            ));
+        }
+        violations
     }
 }
 

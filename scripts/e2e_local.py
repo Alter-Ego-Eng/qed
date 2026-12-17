@@ -113,6 +113,24 @@ check(
 )
 status, c = call("GET", f"/api/customers/{cid}")
 check("the refused change was not stored", status == 200 and c["credit_limit"] in ("1000", 1000, "1000.0"), c)
+# A rule of the customer reads its orders (step 28d): checked when the
+# customer changes and when an order is added.
+status, body = call("PATCH", f"/api/customers/{cid}", {"order_limit": 0})
+check(
+    "an order limit below the customer's orders is refused: 422",
+    status == 422 and body["violations"][0]["element"] == "Customer.withinOrderLimit",
+    body,
+)
+status, c = call("PATCH", f"/api/customers/{cid}", {"order_limit": 1})
+check("an order limit of one, with one order: 200", status == 200 and c["order_limit"] == 1, c)
+status, body = call("POST", "/api/orders", order)
+check(
+    "a second order beyond the limit is refused: 422 naming the customer's rule",
+    status == 422 and body["violations"][0]["element"] == "Customer.withinOrderLimit",
+    body,
+)
+status, c = call("PATCH", f"/api/customers/{cid}", {"order_limit": 20})
+check("the order limit restored: 200", status == 200 and c["order_limit"] == 20, c)
 
 status, body = call("POST", f"/api/orders/{oid}/place")
 check(

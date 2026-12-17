@@ -956,12 +956,15 @@ rule that reads another object is checked when its object is written, and
 again when the other object changes: lowering a customer's credit limit
 below the total of one of their orders is refused with the order's rule.
 The two objects are locked in the same order, so concurrent changes wait
-for each other rather than both passing. A finder reads another object in
+for each other rather than both passing. A rule that reads the objects of
+an end holding a list (`the number of the orders`) is checked when its
+object is written, and again when one of those objects is added, changed,
+moved to another owner (both owners) or deleted: raising a customer's
+orders above their order limit is refused with the customer's rule. A finder reads another object in
 SQL, by a subquery. A rule that reads through more than one association, or
 two objects of the same class, an end that may be empty (services do not
-generate optional values yet), the objects of an end holding a list, and a
-query of a list that reads another object, are refused by services for
-now; fixed-size targets refuse
+generate optional values yet), and a query of a list that reads another
+object, are refused by services for now; fixed-size targets refuse
 associations.
 
 ## Queries

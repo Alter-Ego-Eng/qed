@@ -137,6 +137,16 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Member { object, attr } if linked_path(object).is_some() => Value::Name {
             name: linked_input(&linked_path(object).expect("checked"), attr),
         },
+        // An attribute of an object of a list reached through an association,
+        // named in a quantifier (step 28d): `^order/Order.total`.
+        Expr::Member { object, attr } if matches!(**object, Expr::ParamRef { .. }) => {
+            let Expr::ParamRef { name } = &**object else {
+                unreachable!("matched")
+            };
+            Value::Name {
+                name: format!("^{name}/{attr}"),
+            }
+        }
         Expr::Member { attr, .. } => {
             unreachable!("navigation to {attr} is refused before lowering")
         }
@@ -174,9 +184,26 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
             unreachable!("an object, not one of its values, is refused before lowering")
         }
-        Expr::LinkedCount { .. } | Expr::LinkedEach { .. } => {
-            unreachable!("lists through associations are refused before lowering")
-        }
+        // The objects of an end holding a list (step 28d): an input of the
+        // handler, `@@Places.orders`.
+        Expr::LinkedCount { end } => Value::Count {
+            list: list_input(end),
+        },
+        Expr::LinkedEach {
+            all: true,
+            var,
+            end,
+            body,
+        } => Value::ForAll {
+            variable: var.clone(),
+            list: list_input(end),
+            condition: b(body),
+        },
+        Expr::LinkedEach { var, end, body, .. } => Value::Exists {
+            variable: var.clone(),
+            list: list_input(end),
+            condition: b(body),
+        },
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -459,6 +486,47 @@ fn stray_links(e: &Expr) -> bool {
     }
 }
 
+/// The name under which the objects of an end holding a list are an input
+/// of the handler: `@@Places.orders`.
+pub fn list_input(end: &str) -> String {
+    format!("@@{end}")
+}
+
+/// The ends holding a list whose objects the expression reads, once each.
+pub fn list_ends(e: &Expr, out: &mut Vec<String>) {
+    if let Expr::LinkedCount { end } | Expr::LinkedEach { end, .. } = e
+        && !out.contains(end)
+    {
+        out.push(end.clone());
+    }
+    for c in qed_model::expr::children(e) {
+        list_ends(c, out);
+    }
+}
+
+/// An attribute of another object read in the expression other than through
+/// an association followed to one object, or an element of a list of
+/// objects reached through one (`bound`: the names the quantifiers over
+/// such lists give).
+fn stray_members(e: &Expr, bound: &mut Vec<String>) -> bool {
+    match e {
+        Expr::Member { object, .. } if linked_path(object).is_some() => false,
+        Expr::Member { object, .. } if matches!(&**object, Expr::ParamRef { name } if bound.contains(name)) => {
+            false
+        }
+        Expr::Member { .. } => true,
+        Expr::LinkedEach { var, body, .. } => {
+            bound.push(var.clone());
+            let stray = stray_members(body, bound);
+            bound.pop();
+            stray
+        }
+        _ => qed_model::expr::children(e)
+            .into_iter()
+            .any(|c| stray_members(c, bound)),
+    }
+}
+
 /// The name under which a value of an object reached through associations
 /// is an input of the event: `@Places.customer>Lives.country/Country.code`.
 pub fn linked_input(path: &[String], attr: &str) -> String {
@@ -508,8 +576,10 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             |x: &Expr| matches!(x, Expr::Member { object, .. } if linked_path(object).is_some());
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
-        } else if has(&|x| matches!(x, Expr::LinkedCount { .. } | Expr::LinkedEach { .. })) {
-            "the objects of an end holding a list (\"the number of the orders\", \"for each order of the orders\") are not read by services yet"
+        } else if !events
+            && has(&|x| matches!(x, Expr::LinkedCount { .. } | Expr::LinkedEach { .. }))
+        {
+            "a query of a list that reads the objects of an end holding a list is not generated for services yet"
         } else if has(
             &|x| matches!(x, Expr::Presence { value, .. } if linked_path(value).is_some()),
         ) {
@@ -529,8 +599,9 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
                     | Expr::Reachable { .. }
                     | Expr::TextTest { .. }
                     | Expr::Distinct { .. }
-            ) || matches!(x, Expr::Member { .. }) && !linked_member(x)
-        }) {
+            )
+        }) || stray_members(e, &mut Vec::new())
+        {
             "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet"
         } else {
             return;

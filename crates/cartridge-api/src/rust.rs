@@ -50,6 +50,9 @@ pub enum Ty {
     Text,
     /// An enumeration, by its model id.
     Enum(String),
+    /// An object, an element of a list of objects reached through an
+    /// association (step 28d): borrowed, and read only by its fields.
+    Object,
 }
 
 /// How the names in an expression are written in the generated code.
@@ -474,8 +477,8 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 ty: ty.clone(),
             };
             let b = translate(element, body, &inner)?;
-            // Texts are borrowed; other values are copied.
-            let pattern = if ty == Ty::Text {
+            // Texts and objects are borrowed; other values are copied.
+            let pattern = if matches!(ty, Ty::Text | Ty::Object) {
                 local
             } else {
                 format!("&{local}")

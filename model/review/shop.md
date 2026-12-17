@@ -18,6 +18,7 @@ classDiagram
     email: text
     blocked: boolean
     credit limit: decimal
+    order limit: integer from 0 to 100
   }
   class Order {
     total: decimal
@@ -52,6 +53,16 @@ Attributes:
 - **credit limit**: decimal
 
   The most a single order of the customer may be worth.
+
+- **order limit**: integer from 0 to 100
+
+  The most orders the customer may have.
+
+Rules:
+
+- **within order limit**: the number of the orders is at most the order limit.
+
+  A customer has no more orders than their limit, checked again when an order is added or moved.
 
 ## Order
 

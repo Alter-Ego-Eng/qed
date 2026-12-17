@@ -1,0 +1,1 @@
+- A rule header missing `for` (`Rule "x" an Order:`) is reported and read as if it were there, so the names in its condition are checked in the same report.

@@ -261,6 +261,19 @@
             "primaryKey": false,
             "source": "Customer.creditLimit",
             "type": "Numeric"
+          },
+          {
+            "allowed": [],
+            "comment": "The most orders the customer may have.",
+            "id": "customer.order_limit",
+            "initialValue": null,
+            "maxElements": null,
+            "maxLength": null,
+            "name": "order_limit",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Customer.orderLimit",
+            "type": "BigInt"
           }
         ],
         "comment": null,

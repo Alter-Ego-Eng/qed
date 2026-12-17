@@ -139,6 +139,19 @@ impl<'a> Scope<'a> {
         None
     }
 
+    /// `self.orders`: the far end of an association holding a list, with
+    /// its class, when no attribute has that name (step 28d).
+    fn list_end(&self, x: &X) -> Option<(String, String)> {
+        let X::Prop(s, name, _) = x else { return None };
+        if **s != X::SelfRef || self.attr(name).is_ok() {
+            return None;
+        }
+        let c = self.class?;
+        qed_model::expr::far_end(self.model, &c.id, name)
+            .filter(|e| e.multiplicity.upper != Some(1))
+            .map(|e| (e.id.clone(), e.participant.clone()))
+    }
+
     fn list(&self, x: &X) -> Result<String, String> {
         match x {
             X::Prop(s, name, pre) if **s == X::SelfRef => {
@@ -330,8 +343,11 @@ impl<'a> Scope<'a> {
                         present: op == "notEmpty",
                     }
                 }
-                ("size", None, []) => Expr::Count {
-                    list: self.list(l)?,
+                ("size", None, []) => match self.list_end(l) {
+                    Some((end, _)) => Expr::LinkedCount { end },
+                    None => Expr::Count {
+                        list: self.list(l)?,
+                    },
                 },
                 ("sum", None, []) => Expr::Sum {
                     list: self.list(l)?,
@@ -372,6 +388,26 @@ impl<'a> Scope<'a> {
                         return self.refuse(format!(
                             "the variable {v} has the name of an attribute or parameter"
                         ));
+                    }
+                    // `self.orders->forAll(o | …)`: the objects of an end.
+                    if let Some((end, class)) = self.list_end(l) {
+                        let mut inner = Scope {
+                            model: self.model,
+                            class: self.class,
+                            params: self.params.clone(),
+                            vars: self.vars.clone(),
+                            classes: self.classes.clone(),
+                            when: self.when,
+                            line: self.line,
+                        };
+                        inner.vars.push(v.clone());
+                        inner.classes.push((v.clone(), class));
+                        return Ok(Expr::LinkedEach {
+                            all: op == "forAll",
+                            var: v.clone(),
+                            end,
+                            body: Box::new(inner.expr(body)?),
+                        });
                     }
                     // `a.ends->forAll(e | …)`: a list of another object.
                     let (list, object) = match &**l {

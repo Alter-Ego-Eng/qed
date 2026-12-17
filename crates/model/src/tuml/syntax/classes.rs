@@ -353,7 +353,18 @@ impl<'t> Parser<'t> {
                 "a rule name is lowercase words separated by single spaces",
             ));
         }
-        self.word("for")?;
+        if self.recover && !self.is_word("for") && (self.is_word("a") || self.is_word("an")) {
+            // `for` left out (`Rule "x" an Order:`): reported, and the rest
+            // read as if it were there, so the condition is checked too.
+            self.probe(self.i, Expected::Word("for".into()));
+            let mut e = self.error_value("\"for\"");
+            // Nothing was skipped but the header itself: the names of the
+            // condition are checked.
+            e.skipped = Some((e.pos.line, e.pos.line + 1));
+            self.errors.push(e);
+        } else {
+            self.word("for")?;
+        }
         self.lower_article()?;
         let context = self.upper("a type name")?;
         self.punct(Tok::Colon)?;

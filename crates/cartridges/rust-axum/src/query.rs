@@ -649,12 +649,16 @@ pub fn handler(
                 c.var
             ));
         }
-        let call = format!(
-            "    Ok(Json(store::{}({}).await?))",
-            function(c, q),
-            args.join(", ")
-        );
-        if call.len() > WIDTH {
+        // rustfmt keeps the arguments of `Ok(…)`, `Json(…)` and the call, on
+        // one line up to 60 characters; beyond, the call goes on a line of
+        // its own.
+        let chain = format!("store::{}({}).await?", function(c, q), args.join(", "));
+        let call = if "Json()".len() + chain.len() <= CALL {
+            format!("    Ok(Json({chain}))")
+        } else {
+            format!("    Ok(Json(\n        {chain},\n    ))")
+        };
+        if call.lines().any(|l| l.len() > WIDTH) {
             return Err(unsupported(
                 &q.id,
                 "the query's name is too long for the generated layout",

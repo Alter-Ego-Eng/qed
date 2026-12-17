@@ -259,7 +259,8 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             | Expr::Accumulate { var, .. }
             | Expr::ElementsOf { var, .. }
             | Expr::Repeat { var, .. }
-            | Expr::Parts { var, .. } => var == name,
+            | Expr::Parts { var, .. }
+            | Expr::LinkedEach { var, .. } => var == name,
             Expr::Distinct { var, other, .. } => var == name || other == name,
             Expr::Spell { var, index, .. } => var == name || index == name,
             _ => false,
@@ -268,7 +269,10 @@ fn generated_walks_agree_with_the_hand_written_ones() {
     fn rename(e: &mut Expr, from: &str, to: &str) {
         match e {
             Expr::ParamRef { name } if name == from => *name = to.to_string(),
-            Expr::Exists { var, .. } | Expr::ForAll { var, .. } | Expr::Accumulate { var, .. }
+            Expr::Exists { var, .. }
+            | Expr::ForAll { var, .. }
+            | Expr::Accumulate { var, .. }
+            | Expr::LinkedEach { var, .. }
                 if var == from => {}
             Expr::ElementsOf { var, object, .. } | Expr::Parts { var, object, .. }
                 if var == from =>
@@ -313,6 +317,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
         | Expr::ElementsOf { var, .. }
         | Expr::Repeat { var, .. }
         | Expr::Parts { var, .. }
+        | Expr::LinkedEach { var, .. }
         | Expr::Distinct { var, .. } = e
         {
             out.insert(var.clone());

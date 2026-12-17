@@ -201,13 +201,13 @@ impl<'a> FromSql<'a> for NAME {
 /// The objects whose rules read another object, by its key (step 28d): the
 /// handlers of that object check their rules again when it changes. Locked
 /// as the object itself is, so that the check and the change do not race.
-fn by_link(c: &ClassView<'_>, links: &[crate::domain::Link]) -> String {
+fn by_link(c: &ClassView<'_>, keys: &[(String, String)]) -> String {
     let mut s = String::new();
     let cols: Vec<String> = c.fields.iter().map(|f| quote(&f.column.name)).collect();
     let up = c.var.to_ascii_uppercase();
     let (name, var) = (&c.name, &c.var);
-    for l in links {
-        let konst = format!("{up}_BY_{}", l.key.to_ascii_uppercase());
+    for (key, column) in keys {
+        let konst = format!("{up}_BY_{}", key.to_ascii_uppercase());
         s.push('\n');
         s.push_str(&constant(
             &konst,
@@ -215,17 +215,17 @@ fn by_link(c: &ClassView<'_>, links: &[crate::domain::Link]) -> String {
                 "SELECT {} FROM {} WHERE {} = $1 ORDER BY \"id\"",
                 cols.join(", "),
                 quote(&c.table.name),
-                quote(&l.column)
+                quote(column)
             ),
         ));
         s.push_str(&format!(
             "\n/// Every {} whose {} is the one given, by id.\n",
             c.class.name,
-            l.key.trim_end_matches("_id").replace('_', " ")
+            key.trim_end_matches("_id").replace('_', " ")
         ));
         s.push_str(&layout::signature(
             0,
-            &format!("pub async fn {var}_by_{}", l.key),
+            &format!("pub async fn {var}_by_{key}"),
             &[
                 "db: &(impl GenericClient + Sync)".into(),
                 "key: Uuid".into(),
@@ -237,6 +237,35 @@ fn by_link(c: &ClassView<'_>, links: &[crate::domain::Link]) -> String {
         ));
     }
     s
+}
+
+/// The foreign keys of the class's table that handlers look its objects up
+/// by (step 28d): to check again the rules of those that read another
+/// object, and to load the objects of an end holding a list.
+fn lookups(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<(String, String)>, CartridgeError> {
+    let mut keys: Vec<(String, String)> = Vec::new();
+    let mut add = |l: &crate::domain::Link| {
+        let k = (l.key.clone(), l.column.clone());
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    };
+    for l in crate::domain::rule_links(view, c)?
+        .iter()
+        .filter(|l| !l.list)
+    {
+        add(l);
+    }
+    for d in &view.classes {
+        let mut links = crate::domain::rule_links(view, d)?;
+        for e in &d.events {
+            links.extend(crate::domain::event_links(view, d, e)?);
+        }
+        for l in links.iter().filter(|l| l.list && l.store == c.var) {
+            add(l);
+        }
+    }
+    Ok(keys)
 }
 
 /// `src/store.rs`.
@@ -283,7 +312,7 @@ pub fn store_rs(view: &View<'_>) -> Result<String, CartridgeError> {
     }
     for c in &view.classes {
         s.push_str(&table(c));
-        s.push_str(&by_link(c, &crate::domain::rule_links(view, c)?));
+        s.push_str(&by_link(c, &lookups(view, c)?));
         s.push_str(&crate::query::store_part(view, c)?);
     }
     let _ = CALL;

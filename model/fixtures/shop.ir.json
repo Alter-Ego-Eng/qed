@@ -111,12 +111,58 @@
               "prim": "Decimal"
             }
           }
+        },
+        {
+          "description": "The most orders the customer may have.",
+          "id": "Customer.orderLimit",
+          "initial": {
+            "IntLit": {
+              "value": 20
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "orderLimit",
+          "range": {
+            "max": 100,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
         }
       ],
       "derived": [],
       "description": null,
       "id": "Customer",
-      "invariants": [],
+      "invariants": [
+        {
+          "description": "A customer has no more orders than their limit, checked again when an order is added or moved.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "LinkedCount": {
+                  "end": "Places.orders"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Customer.orderLimit"
+                }
+              }
+            }
+          },
+          "id": "Customer.withinOrderLimit",
+          "name": "withinOrderLimit"
+        }
+      ],
       "name": "Customer",
       "statemachine": null,
       "superclass": null

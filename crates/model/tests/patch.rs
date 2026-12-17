@@ -155,7 +155,9 @@ fn removing_a_state_removes_its_transitions() {
 
 #[test]
 fn removing_a_class_removes_its_rules_and_state_machine() {
-    let patch = format!("{HEAD}Remove Places.\nRemove Order.\n");
+    let patch = format!(
+        "{HEAD}Remove Places.\nRemove Order.\n\nRemove from a Customer:\n  - Rule \"within order limit\"\n"
+    );
     let out = apply(&patch);
     assert!(!out.contains("Order") && !out.contains("Rule") && !out.contains("State machine"));
 }
@@ -177,7 +179,7 @@ fn enumeration_values_can_be_removed() {
 #[test]
 fn removed_rules_and_state_machines() {
     let out = apply(&format!(
-        "{HEAD}Remove from an Order:\n  - Rule \"non negative total\"\n  - Rule \"within credit\"\n  - State machine Lifecycle\n"
+        "{HEAD}Remove from an Order:\n  - Rule \"non negative total\"\n  - Rule \"within credit\"\n  - State machine Lifecycle\n\nRemove from a Customer:\n  - Rule \"within order limit\"\n"
     ));
     assert!(
         !out.contains("Rule") && !out.contains("State machine"),

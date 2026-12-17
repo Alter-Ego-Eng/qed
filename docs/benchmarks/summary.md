@@ -31,7 +31,7 @@ faults, and gate faults at every site of the domain models:
 
 | Measure | Result |
 | --- | --- |
-| Faults shown in the first report | 99 to 100%, no noise |
+| Faults shown in the first report | 98 to 100%, no noise |
 | Rounds a perfect repairer needs, 5 faults: one problem shown at a time / all at once / after `qed fix` | 5.00 / 1.04 / 0.01 |
 | Models `qed fix` restores alone | 99%; never a different valid model |
 | Gate faults repaired by applying the hints as written | 37 of 37 in one round, with no warning left; 0 with generic hints |

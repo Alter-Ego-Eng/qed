@@ -94,5 +94,11 @@ shop's credit limit checked end to end. Services still refuse rules that
 read through more than one association or two objects of one class, and
 queries of a list that read another object. Ends that may be empty are read as optional values
 (`the assignee is present`; services refuse them, as optional values).
-Next: lists through associations, and the Lean semantics over a
-population.
+Lists through associations (`the number of the orders`, `for each order
+of the orders, …`) are typed by the gate and read by services, which load
+the list by its foreign key and check a rule that reads it again when one
+of its objects is added, changed, moved (both owners, locked in the order
+of their ids) or deleted; the shop limits each customer's orders. Next:
+the Lean semantics over a population (so that the gate evaluates, not only
+types, what other objects hold), sums over the objects of a list, and
+rules that read through more than one association in services.

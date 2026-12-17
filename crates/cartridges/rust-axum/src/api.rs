@@ -120,7 +120,12 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &[state, format!("Json(new): Json<{}>", c.new_name())],
                 &format!(" -> Result<(StatusCode, Json<{ty}>), ApiError>"),
             ));
-            let own = own_checks(view, c, &[])?;
+            // The owners first: the object's own rules may lock one of them.
+            let own = format!(
+                "{}{}",
+                owner_checks(view, c, false)?.1,
+                own_checks(view, c, &[])?
+            );
             if own.is_empty() {
                 s.push_str(&format!(
                     "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let db = app.pool.get().await?;\n    store::{var}_insert(&**db, &item).await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
@@ -155,9 +160,14 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 ],
                 &format!(" -> Result<Json<{ty}>, ApiError>"),
             ));
-            let checks = format!("{}{}", own_checks(view, c, &[])?, reverse_checks(view, c)?);
+            let (was, owners) = owner_checks(view, c, true)?;
+            let checks = format!(
+                "{owners}{}{}",
+                own_checks(view, c, &[])?,
+                reverse_checks(view, c)?
+            );
             s.push_str(&format!(
-                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n{checks}    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{was}    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n{checks}    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
         }
         OperationKind::Delete => {
@@ -167,9 +177,18 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &[state, path],
                 " -> Result<StatusCode, ApiError>",
             ));
-            s.push_str(&format!(
-                "    let db = app.pool.get().await?;\n    if store::{var}_delete(&**db, id).await? {{\n        Ok(StatusCode::NO_CONTENT)\n    }} else {{\n        Err(ApiError::NotFound)\n    }}\n}}\n"
-            ));
+            let (_, owners) = owner_checks(view, c, false)?;
+            if owners.is_empty() {
+                s.push_str(&format!(
+                    "    let db = app.pool.get().await?;\n    if store::{var}_delete(&**db, id).await? {{\n        Ok(StatusCode::NO_CONTENT)\n    }} else {{\n        Err(ApiError::NotFound)\n    }}\n}}\n"
+                ));
+            } else {
+                // Its owner's rules may need it (`the number of the orders
+                // is at least 1`): checked once it is gone.
+                s.push_str(&format!(
+                    "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let item = store::{var}_get(&*tx, id, true).await?;\n    store::{var}_delete(&*tx, id).await?;\n{owners}    tx.commit().await?;\n    Ok(StatusCode::NO_CONTENT)\n}}\n"
+                ));
+            }
         }
         OperationKind::Event => {
             let event = op.event.as_deref().unwrap_or_default();
@@ -204,15 +223,13 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
             for l in crate::domain::event_links(view, c, e)? {
                 let from = l.from.as_deref().unwrap_or("item");
                 let lock = l.from.is_none() && ruled.contains(&l.var);
-                loads.push_str(&format!(
-                    "    let {} = store::{}_get(&*tx, {from}.{}, {lock}).await?;\n",
-                    l.var, l.store, l.key
-                ));
+                loads.push_str(&format!("    {}\n", l.load(from, lock)));
                 args.push(format!("&{}", l.var));
                 loaded.push(l.var);
             }
             let checks = format!(
-                "{}{}",
+                "{}{}{}",
+                owner_checks(view, c, false)?.1,
                 own_checks(view, c, &loaded)?,
                 reverse_checks(view, c)?
             );
@@ -398,10 +415,7 @@ fn own_checks(
     }
     let mut s = String::new();
     for l in links.iter().filter(|l| !loaded.contains(&l.var)) {
-        s.push_str(&format!(
-            "    let {} = store::{}_get(&*tx, item.{}, true).await?;\n",
-            l.var, l.store, l.key
-        ));
+        s.push_str(&format!("    {}\n", l.load("item", true)));
     }
     let args: Vec<String> = links.iter().map(|l| format!("&{}", l.var)).collect();
     s.push_str(&format!(
@@ -418,7 +432,7 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
     let mut s = String::new();
     for other in &view.classes {
         let links = crate::domain::rule_links(view, other)?;
-        for l in links.iter().filter(|l| l.store == c.var) {
+        for l in links.iter().filter(|l| !l.list && l.store == c.var) {
             s.push_str(&format!(
                 "    for other in store::{}_by_{}(&*tx, item.id).await? {{\n",
                 other.var, l.key
@@ -428,10 +442,7 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
                 if m.var == l.var {
                     args.push("&item".to_string());
                 } else {
-                    s.push_str(&format!(
-                        "        let {} = store::{}_get(&*tx, other.{}, false).await?;\n",
-                        m.var, m.store, m.key
-                    ));
+                    s.push_str(&format!("        {}\n", m.load("other", false)));
                     args.push(format!("&{}", m.var));
                 }
             }
@@ -442,4 +453,55 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
         }
     }
     Ok(s)
+}
+
+/// The rules of the objects that hold this one in a list (step 28d), checked
+/// again after it was written: its owner, locked, and the owner's list read
+/// again in the transaction. `moved`: the object may have changed owner (an
+/// update), so the owner before the change is checked too. Gives what goes
+/// before the change and what goes after it.
+fn owner_checks(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    moved: bool,
+) -> Result<(String, String), CartridgeError> {
+    let (mut before, mut after) = (String::new(), String::new());
+    for owner in &view.classes {
+        let links = crate::domain::rule_links(view, owner)?;
+        for l in links.iter().filter(|l| l.list && l.store == c.var) {
+            let (head, key, pad) = if moved {
+                let was = format!("was_{}", l.key);
+                if !before.contains(&format!("let {was} ")) {
+                    before.push_str(&format!("    let {was} = item.{};\n", l.key));
+                }
+                // Both owners, locked in the order of their ids so that two
+                // moves in opposite directions do not wait on each other.
+                (
+                    format!(
+                        "    let mut owners = [{was}, item.{}];\n    owners.sort();\n    for key in owners {{\n",
+                        l.key
+                    ),
+                    "key".to_string(),
+                    "        ",
+                )
+            } else {
+                ("    {\n".to_string(), format!("item.{}", l.key), "        ")
+            };
+            after.push_str(&head);
+            after.push_str(&format!(
+                "{pad}let owner = store::{}_get(&*tx, {key}, true).await?;\n",
+                owner.var
+            ));
+            let mut args = Vec::new();
+            for m in &links {
+                after.push_str(&format!("{pad}{}\n", m.load("owner", false)));
+                args.push(format!("&{}", m.var));
+            }
+            after.push_str(&format!(
+                "{pad}ensure(owner.linked_violations({}))?;\n    }}\n",
+                args.join(", ")
+            ));
+        }
+    }
+    Ok((before, after))
 }

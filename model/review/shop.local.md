@@ -16,6 +16,7 @@ erDiagram
     text email
     boolean blocked
     numeric credit_limit
+    bigint order_limit
   }
   order {
     uuid id PK
@@ -38,6 +39,7 @@ erDiagram
 | `email` | text | no |  |
 | `blocked` | boolean | no | A blocked customer cannot place orders. |
 | `credit_limit` | numeric | no | The most a single order of the customer may be worth. |
+| `order_limit` | bigint | no | The most orders the customer may have. |
 
 ### `order`
 
