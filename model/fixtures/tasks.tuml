@@ -1,0 +1,23 @@
+Model Tasks, version 1.
+> An end that may be empty (step 28d): a task may have no assignee yet, and
+> `is present` says whether it has one.
+
+A Person has:
+  - name: text
+  - away: boolean, initially false
+
+A Task has:
+  - title: text
+  - urgent: boolean, initially false
+
+Rule "urgent tasks have someone present" for a Task:
+  the urgent is equal to false or (the assignee is present and the away of the assignee is equal to false).
+
+State machine Progress for a Task:
+  - states: Open (initial), Started, Done (final)
+  - on start, Open becomes Started if the assignee is present
+  - on finish, Started becomes Done
+
+Association Assigns:
+  - assignee: optional Person
+  - tasks: list of Task

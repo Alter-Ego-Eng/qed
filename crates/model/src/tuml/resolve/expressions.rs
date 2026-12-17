@@ -321,18 +321,7 @@ impl Resolver {
             },
             S::Presence(v, present) => {
                 let value = self.expr(scope, v)?;
-                let optional = match &value {
-                    Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
-                        .model
-                        .classes
-                        .iter()
-                        .flat_map(|c| &c.attrs)
-                        .find(|a| &a.id == attr)
-                        .is_some_and(|a| {
-                            a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)
-                        }),
-                    _ => false,
-                };
+                let optional = crate::expr::is_optional(scope.model, &value);
                 if !optional {
                     return Err(Error::at(
                         syntax_pos(v),
@@ -841,25 +830,17 @@ impl Resolver {
     }
 }
 
-/// A far end read as one object: its end holds exactly one (lists through
-/// associations come later in step 28d; an end that may be empty would
-/// need `is present`).
+/// A far end read as one object: its end holds at most one (lists through
+/// associations come later in step 28d). An end that may be empty is read
+/// as an optional value: a comparison that reads it holds only when it is
+/// present.
 fn single_end(end: &crate::ir::AssociationEnd, name: &syntax::Name) -> Result<String, Error> {
     let association = end.id.split('.').next().unwrap_or_default();
     if end.multiplicity.upper != Some(1) {
         return Err(Error::at(
             name.pos,
             format!(
-                "the {} are a list of the association {association}: lists through associations are not read yet (only an end with exactly one object)",
-                name.words.join(" "),
-            ),
-        ));
-    }
-    if end.multiplicity.lower != 1 {
-        return Err(Error::at(
-            name.pos,
-            format!(
-                "the {} may be absent in the association {association} (optional): only an end with exactly one object is read yet",
+                "the {} are a list of the association {association}: lists through associations are not read yet (only an end with at most one object)",
                 name.words.join(" "),
             ),
         ));

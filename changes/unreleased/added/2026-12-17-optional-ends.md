@@ -1,0 +1,1 @@
+- An end of an association that may be empty (`assignee: optional Person`) is read as an optional value: `the assignee is present`, and a comparison that reads it holds only when it is there (step 28d). Services refuse it for now, as they refuse optional values.

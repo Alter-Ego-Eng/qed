@@ -534,4 +534,28 @@ fn far_ends_of_associations() {
         err.contains("lists through associations are not read yet"),
         "{err}"
     );
+    // An end that may be empty is an optional value: `is present` says
+    // whether it is there; a required end cannot be absent.
+    let optional = text
+        .replace(
+            "  - customer: Customer\n",
+            "  - customer: optional Customer\n",
+        )
+        .replace(
+            "the blocked of the customer is equal to false and",
+            "the customer is present and",
+        );
+    let model = tuml::parse(&optional).unwrap_or_else(|e| panic!("{e}"));
+    let json = serde_json::to_string(&model.classes[2].invariants[0].expr).unwrap();
+    assert!(json.contains("Presence"), "{json}");
+    let err = tuml::parse(&text.replace(
+        "the blocked of the customer is equal to false and",
+        "the customer is present and",
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        err.contains("only an optional value can be present"),
+        "{err}"
+    );
 }

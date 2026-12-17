@@ -1,0 +1,277 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Assigns.assignee",
+          "multiplicity": {
+            "lower": 0,
+            "upper": 1
+          },
+          "name": "assignee",
+          "participant": "Person"
+        },
+        {
+          "description": null,
+          "id": "Assigns.tasks",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "tasks",
+          "participant": "Task"
+        }
+      ],
+      "id": "Assigns",
+      "name": "Assigns"
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Person.name",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Person.away",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "away",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Person",
+      "invariants": [],
+      "name": "Person",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Task.title",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "title",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Task.urgent",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "urgent",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Task",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Task.urgent"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "BoolLit": {
+                      "value": false
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "Presence": {
+                      "present": true,
+                      "value": {
+                        "Linked": {
+                          "end": "Assigns.assignee"
+                        }
+                      }
+                    }
+                  },
+                  "op": "And",
+                  "rhs": {
+                    "Binary": {
+                      "lhs": {
+                        "Member": {
+                          "attr": "Person.away",
+                          "object": {
+                            "Linked": {
+                              "end": "Assigns.assignee"
+                            }
+                          }
+                        }
+                      },
+                      "op": "Eq",
+                      "rhs": {
+                        "BoolLit": {
+                          "value": false
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Task.urgentTasksHaveSomeonePresent",
+          "name": "urgentTasksHaveSomeonePresent"
+        }
+      ],
+      "name": "Task",
+      "statemachine": {
+        "description": null,
+        "id": "Task.Progress",
+        "initial": "Task.Progress.Open",
+        "name": "Progress",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Task.Progress.Open",
+            "name": "Open"
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Task.Progress.Started",
+            "name": "Started"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Task.Progress.Done",
+            "name": "Done"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "start",
+              "params": []
+            },
+            "guard": {
+              "Presence": {
+                "present": true,
+                "value": {
+                  "Linked": {
+                    "end": "Assigns.assignee"
+                  }
+                }
+              }
+            },
+            "id": "Task.Progress[Open->Started on start]",
+            "source": "Task.Progress.Open",
+            "target": "Task.Progress.Started",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "finish",
+              "params": []
+            },
+            "guard": null,
+            "id": "Task.Progress[Started->Done on finish]",
+            "source": "Task.Progress.Started",
+            "target": "Task.Progress.Done",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": "An end that may be empty (step 28d): a task may have no assignee yet, and\n`is present` says whether it has one.",
+  "enums": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Tasks",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

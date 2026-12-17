@@ -470,7 +470,8 @@ Rule "a nickname is not the name" for a Contact:
   the nickname is absent or the nickname is not equal to the name.
 ```
 
-Only an optional value can be present or absent. In a new object, an
+Only an optional value, or an end of an association that may be empty, can
+be present or absent. In a new object, an
 optional value without an initial value is absent. Services and fixed-size
 targets do not generate these conditions yet (fixed-size targets refuse
 optional values altogether).
@@ -895,9 +896,34 @@ The gate checks the types of what is read; the ranges of values of another
 object are not known to it, as for contained objects. An event changes only
 its own object, so a postcondition may rely on another object's values
 staying as they were (`afterwards the destination is equal to the code of
-the country of the customer`). Only an end holding exactly one object is
+the country of the customer`). An end holding at most one object is
 followed; an end holding a list (`the orders` of a customer) is not read
 yet.
+
+An end that may be empty (`assignee: optional Person`) is read as an
+optional value: `is present` and `is absent` say whether the object is
+there, and a comparison that reads it holds only when it is:
+
+```tuml
+Model Tasks, version 1.
+
+A Person has:
+  - away: boolean, initially false
+
+A Task has:
+  - urgent: boolean, initially false
+
+Rule "urgent tasks have someone present" for a Task:
+  the urgent is equal to false or (the assignee is present and the away of the assignee is equal to false).
+
+State machine Progress for a Task:
+  - states: Open (initial), Started (final)
+  - on start, Open becomes Started if the assignee is present
+
+Association Assigns:
+  - assignee: optional Person
+  - tasks: list of Task
+```
 
 Services read the objects a guard or an effect needs in the event's
 transaction, by their foreign keys, before the event: `POST
@@ -908,7 +934,8 @@ below the total of one of their orders is refused with the order's rule.
 The two objects are locked in the same order, so concurrent changes wait
 for each other rather than both passing. A finder reads another object in
 SQL, by a subquery. A rule that reads through more than one association, or
-two objects of the same class, and a query of a list that reads another
+two objects of the same class, an end that may be empty (services do not
+generate optional values yet), and a query of a list that reads another
 object, are refused by services for now; fixed-size targets refuse
 associations.
 

@@ -245,3 +245,25 @@ pub fn far_end<'m>(
             })
         })
 }
+
+/// Whether a value may be absent, so that `is present` applies to it: an
+/// optional attribute, or an end of an association that may be empty
+/// (step 28d).
+pub fn is_optional(model: &crate::ir::Model, value: &crate::ir::Expr) -> bool {
+    use crate::ir::Expr;
+    match value {
+        Expr::AttrRef { attr } | Expr::Member { attr, .. } => model
+            .classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .find(|a| &a.id == attr)
+            .is_some_and(|a| a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)),
+        Expr::Linked { end } | Expr::LinkedFrom { end, .. } => model
+            .associations
+            .iter()
+            .flat_map(|a| &a.ends)
+            .find(|e| &e.id == end)
+            .is_some_and(|e| e.multiplicity.lower == 0),
+        _ => false,
+    }
+}

@@ -505,6 +505,10 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             |x: &Expr| matches!(x, Expr::Member { object, .. } if linked_path(object).is_some());
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
+        } else if has(
+            &|x| matches!(x, Expr::Presence { value, .. } if linked_path(value).is_some()),
+        ) {
+            "whether an object reached through an association is present (\"the assignee is present\") is not generated for services yet: optional values are not"
         } else if !events && has(&linked_member) {
             "a query of a list that reads another object (\"the blocked of the customer\") is not generated for services yet; rules, guards, effects, postconditions and finders may read it"
         } else if stray_links(e) {

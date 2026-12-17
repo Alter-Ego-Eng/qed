@@ -231,7 +231,11 @@ def eval : Env → Expr → Option Val
   | _, .Linked _ => none
   | _, .LinkedFrom _ _ => none
   -- An optional value is given when it has a value; a new object's optional
-  -- value without an initial value is absent.
+  -- value without an initial value is absent. Whether another object, or a
+  -- value of it, is there is unknown, like its values (step 28d).
+  | _, .Presence (.Member _ _) _ => none
+  | _, .Presence (.Linked _) _ => none
+  | _, .Presence (.LinkedFrom _ _) _ => none
   | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))
   -- Another object's list: unknown here, like its values.
   | _, .ElementsOf _ _ _ _ _ => none

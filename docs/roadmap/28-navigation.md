@@ -92,6 +92,7 @@ locked in one order), finders (a SQL subquery per association followed)
 and postconditions (an event changes only its own object), with the
 shop's credit limit checked end to end. Services still refuse rules that
 read through more than one association or two objects of one class, and
-queries of a list that read another object. Next: ends that may be empty
-(`is present`), lists through associations, and the Lean semantics over a
+queries of a list that read another object. Ends that may be empty are read as optional values
+(`the assignee is present`; services refuse them, as optional values).
+Next: lists through associations, and the Lean semantics over a
 population.

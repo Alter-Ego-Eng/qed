@@ -746,16 +746,16 @@ def ancestors (m : Model) : Nat → Class → List Id
       | none => []
 
 /-- The far ends an object of class `k` reaches: of each association of
-two ends, the end holding exactly one object whose other end is `k` or one
+two ends, the end holding at most one object whose other end is `k` or one
 of its superclasses, with its class (step 28d). -/
 def farEnds (m : Model) (k : Class) : List (Id × Id) :=
   let ks := ancestors m m.classes.size k
   m.associations.toList.flatMap fun a =>
     match a.ends.toList with
     | [e1, e2] =>
-      (if ks.contains e2.participant && e1.multiplicity.lower == 1 && e1.multiplicity.upper == some 1
+      (if ks.contains e2.participant && e1.multiplicity.upper == some 1
         then [(e1.id, e1.participant)] else [])
-      ++ (if ks.contains e1.participant && e2.multiplicity.lower == 1 && e2.multiplicity.upper == some 1
+      ++ (if ks.contains e1.participant && e2.multiplicity.upper == some 1
         then [(e2.id, e2.participant)] else [])
     | _ => []
 

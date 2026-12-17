@@ -1,0 +1,1 @@
+- The gate's semantics no longer takes an optional value of another object (`the nickname of the contact is present`) to be absent: like the other object's values, it is unknown to the gate.

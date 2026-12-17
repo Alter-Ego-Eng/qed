@@ -244,7 +244,6 @@ impl<'a> Scope<'a> {
                 if self.attr(name).is_err()
                     && let Some(c) = self.class
                     && let Some(end) = qed_model::expr::far_end(self.model, &c.id, name)
-                    && end.multiplicity.lower == 1
                     && end.multiplicity.upper == Some(1)
                 {
                     return Ok(Expr::Linked {
@@ -272,7 +271,6 @@ impl<'a> Scope<'a> {
                 };
                 if self.class_attr(&class, name).is_none()
                     && let Some(end) = qed_model::expr::far_end(self.model, &class, name)
-                    && end.multiplicity.lower == 1
                     && end.multiplicity.upper == Some(1)
                 {
                     return Ok(Expr::LinkedFrom {
@@ -321,18 +319,7 @@ impl<'a> Scope<'a> {
                 // zero or one value.
                 ("isEmpty" | "notEmpty", None, []) => {
                     let value = self.expr(l)?;
-                    let optional = match &value {
-                        Expr::AttrRef { attr } | Expr::Member { attr, .. } => self
-                            .model
-                            .classes
-                            .iter()
-                            .flat_map(|c| &c.attrs)
-                            .find(|a| &a.id == attr)
-                            .is_some_and(|a| {
-                                a.multiplicity.lower == 0 && a.multiplicity.upper == Some(1)
-                            }),
-                        _ => false,
-                    };
+                    let optional = qed_model::expr::is_optional(self.model, &value);
                     if !optional {
                         return self.refuse(format!(
                             "->{op}() applies to an optional value here (lists have ->size())"
