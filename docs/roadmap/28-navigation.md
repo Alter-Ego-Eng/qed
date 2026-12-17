@@ -98,7 +98,14 @@ Lists through associations (`the number of the orders`, `for each order
 of the orders, …`) are typed by the gate and read by services, which load
 the list by its foreign key and check a rule that reads it again when one
 of its objects is added, changed, moved (both owners, locked in the order
-of their ids) or deleted; the shop limits each customer's orders. Next:
-the Lean semantics over a population (so that the gate evaluates, not only
-types, what other objects hold), sums over the objects of a list, and
-rules that read through more than one association in services.
+of their ids) or deleted; the shop limits each customer's orders. The
+Lean semantics is over a population: an environment holds the objects at
+each far end and the values of other objects, so `the customer`, `the
+credit limit of the customer`, `the number of the orders` and `for each
+order of the orders, …` evaluate, and every object keeps its values within
+their ranges (the induction step of the gate's proof for its own class).
+The range analysis bounds a value of another object by its attribute's
+range, narrowed by conditions, and postconditions follow other objects
+because an event leaves the population as it was (`eval_linkedChain_after`).
+Next: sums over the objects of a list, and rules that read through more
+than one association in services.

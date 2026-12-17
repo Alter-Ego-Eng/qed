@@ -23,13 +23,15 @@ Rule "few heavy deliveries" for a Customer:
 A Delivery has:
   - weight: integer from 0 to 1000, initially 0
   - destination: text, initially ""
+  - allowance: integer from 0 to 1000, initially 0
+    > The heaviest weight the customer accepted when the delivery shipped.
 
 Rule "accepted weight" for a Delivery:
   the weight is at most the heaviest of the customer.
 
 State machine Route for a Delivery:
   - states: Waiting (initial), Shipped (final)
-  - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer, afterwards the destination is equal to the code of the country of the customer
+  - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer and set the allowance to the heaviest of the customer, afterwards the destination is equal to the code of the country of the customer
 
 Association Receives:
   - customer: Customer

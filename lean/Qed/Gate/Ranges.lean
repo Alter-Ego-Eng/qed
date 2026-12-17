@@ -52,9 +52,17 @@ def plenBounds (params : List Parameter) (p : String) : Option Iv :=
 def resultBounds (ops : List Operation) (o : Id) : Option Iv :=
   (ops.find? (·.id == o)).bind (rangeOf ·.result.range)
 
+/-- The range of an attribute of another object (step 28d), from the
+attributes of every class. Every object of a population keeps its values
+within their ranges: what the gate proves of each class's own effects and
+initial values, so assuming it of the other objects is the induction step
+of the population's soundness. -/
+def memberBounds (members : List (Id × List Attribute)) (a : Id) : Option Iv :=
+  (members.findSome? fun p => p.2.find? (·.id == a)).bind (rangeOf ·.range)
+
 def ctxBounds (Γ : Ctx) : Bounds :=
   ⟨attrBounds Γ.attrs, paramBounds Γ.params, countBounds Γ.attrs, elemBounds Γ.attrs,
-    lenBounds Γ.attrs, plenBounds Γ.params, [], resultBounds Γ.ops⟩
+    lenBounds Γ.attrs, plenBounds Γ.params, [], resultBounds Γ.ops, memberBounds Γ.members⟩
 
 /-- What holds when a transition's effects run: its condition was true. -/
 def GuardHolds (ρ : Env) : Option Expr → Prop

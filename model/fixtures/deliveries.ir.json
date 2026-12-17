@@ -319,6 +319,31 @@
               "prim": "String"
             }
           }
+        },
+        {
+          "description": "The heaviest weight the customer accepted when the delivery shipped.",
+          "id": "Delivery.allowance",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "allowance",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
         }
       ],
       "derived": [],
@@ -415,6 +440,19 @@
                             "end": "Receives.customer"
                           }
                         }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "target": "Delivery.allowance",
+                "value": {
+                  "Member": {
+                    "attr": "Customer.heaviest",
+                    "object": {
+                      "Linked": {
+                        "end": "Receives.customer"
                       }
                     }
                   }

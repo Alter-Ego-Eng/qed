@@ -58,6 +58,10 @@ def after (ρ : Env) (t : Transition) : Env where
   param := ρ.param
   list a := afterList ρ t a
   pre := ρ.attr
+  -- The event changes only its own object: the population is the same.
+  link := ρ.link
+  objLink := ρ.objLink
+  objAttr := ρ.objAttr
 
 /-! ## The postcondition before the event -/
 
@@ -85,6 +89,15 @@ def linkedChain : Expr → Bool
   | .Linked _ => true
   | .LinkedFrom o _ => linkedChain o
   | _ => false
+
+/-- An object reached through associations is the same after the event. -/
+theorem eval_linkedChain_after (ρ : Env) (t : Transition) (x : Expr) :
+    linkedChain x = true → eval (after ρ t) x = eval ρ x := by
+  induction x using Qed.Expressions.Expr.rec (motive_2 := fun _ => True) with
+  | Linked e => intro; simp only [eval, after]
+  | LinkedFrom o e ih => intro h; simp only [eval]; rw [ih h]; rfl
+  | nil | cons _ _ _ _ => trivial
+  | _ => intro h; simp [linkedChain] at h
 
 /-- The postcondition, read before the event: what it says of the state
 after the transition, said of the state before it. `none` when it reads what
@@ -190,10 +203,23 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | Invoke _ _ _ => intro q h; simp [wp] at h
   | Repeat _ _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Accumulate _ _ _ _ => intro q h; simp [wp] at h
-  | Member _ _ _ => intro q h w hw; simp [eval] at hw
+  | Member x a _ =>
+    intro q h w hw
+    simp only [wp] at h
+    split at h
+    next hx =>
+      cases h
+      have e := eval_linkedChain_after ρ t x hx
+      simp only [eval, e] at hw ⊢
+      simpa only [after] using hw
+    next => cases h
   | Linked _ => intro q h; simp [wp] at h
   | LinkedFrom _ _ _ => intro q h; simp [wp] at h
-  | LinkedCount _ => intro q h w hw; simp [eval] at hw
+  | LinkedCount _ =>
+    intro q h w hw
+    simp only [wp, Option.some.injEq] at h
+    subst h
+    simpa only [eval, after] using hw
   | LinkedEach _ _ _ _ _ => intro q h; simp [wp] at h
   | Presence _ _ _ => intro q h; simp [wp] at h
   | ElementsOf _ _ _ _ _ _ _ => intro q h; simp [wp] at h
@@ -701,7 +727,8 @@ theorem binop_none_l {op : BinaryOp} {b : Option Val} : binop op none b = none :
 theorem binop_none_r {op : BinaryOp} {a : Option Val} : binop op a none = none := by
   match a with
   | none => simp [binop]
-  | some (.int _) | some (.bool _) | some (.text _) | some (.enum _) => simp [binop]
+  | some (.int _) | some (.bool _) | some (.text _) | some (.enum _) | some (.obj _) =>
+    simp [binop]
 
 theorem intCmp_sound {ρ : Env} {op : BinaryOp} {l r : Expr} {b : Bool} (hc : intCmp op l r = true)
     (h : binop op (eval ρ l) (eval ρ r) = some (.bool b)) :

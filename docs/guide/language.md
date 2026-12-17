@@ -892,12 +892,36 @@ Query orders of blocked customers:
   each Order such that the blocked of the customer is equal to true.
 ```
 
-The gate checks the types of what is read; the ranges of values of another
-object are not known to it, as for contained objects. An event changes only
-its own object, so a postcondition may rely on another object's values
-staying as they were (`afterwards the destination is equal to the code of
-the country of the customer`). An end holding at most one object is
-followed as one object.
+The gate checks the types of what is read, and knows the values of another
+object as far as the model says: every object keeps its values within their
+ranges (the gate proves it of each class's own effects), so a number read
+from another object lies within that attribute's range, and a condition on
+it narrows it further. Copying a customer's order limit (from 0 to 100) into
+a quota from 0 to 100 is accepted; into a quota from 0 to 50 it needs a
+condition, and the gate says which:
+
+```tuml
+Model Quotas, version 1.
+
+A Customer has:
+  - order limit: integer from 0 to 100, initially 20
+
+An Order has:
+  - quota: integer from 0 to 50, initially 0
+
+State machine Flow for an Order:
+  - states: Open (initial), Done (final)
+  - on close, Open becomes Done if the order limit of the customer is at most 50, then set the quota to the order limit of the customer
+
+Association Places:
+  - customer: Customer
+  - orders: list of Order
+```
+
+An event changes only its own object, so a postcondition may rely on another
+object's values staying as they were (`afterwards the destination is equal
+to the code of the country of the customer`). An end holding at most one
+object is followed as one object.
 
 An end holding a list (`the orders` of a customer) is read as a list of
 objects: `the number of the orders`, `for each order of the orders, …` and

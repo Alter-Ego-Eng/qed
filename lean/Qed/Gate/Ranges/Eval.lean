@@ -79,6 +79,8 @@ inductive Val where
   | bool (b : Bool)
   | text (s : String)
   | enum (l : Id)
+  /-- Another object of the population, by its number (step 28d). -/
+  | obj (o : Nat)
   deriving DecidableEq
 
 /-- A state: the values of attributes, of the event's parameters, and the
@@ -95,6 +97,12 @@ structure Env where
   results hold whatever the operation computes within its contract
   (`Fits.result`). -/
   call : Id → ExprList → Option Val := fun _ _ => none
+  /-- The population the object lives in (step 28d): the objects at each
+  far end of an association from this object, the objects at each far end
+  from another object, and the attribute values of other objects. -/
+  link : Id → List Nat := fun _ => []
+  objLink : Nat → Id → List Nat := fun _ _ => []
+  objAttr : Nat → Id → Option Val := fun _ _ => none
 
 /-- The state seen by a quantifier's condition: the element named like a
 parameter. -/
@@ -224,21 +232,35 @@ def eval : Env → Expr → Option Val
   -- A call of an operation that calls itself: known by its contract only
   -- (others are expanded into their cases before the gate).
   | ρ, .Invoke o args => ρ.call o args
-  -- The gate's semantics speaks of one object: another one's values are
-  -- unknown to it (navigation, step 28a, is typed, not evaluated).
-  | _, .Member _ _ => none
-  -- Another object: unknown here, like an attribute of a contained one.
-  | _, .Linked _ => none
-  | _, .LinkedFrom _ _ => none
-  -- The objects of a far end holding a list: unknown here too.
-  | _, .LinkedCount _ => none
-  | _, .LinkedEach _ _ _ _ => none
+  -- Another object of the population (step 28d): the one object at a far
+  -- end, none when the end holds no object.
+  | ρ, .Member x a =>
+    match eval ρ x with
+    | some (.obj o) => ρ.objAttr o a
+    | _ => none
+  | ρ, .Linked e =>
+    match ρ.link e with
+    | [o] => some (.obj o)
+    | _ => none
+  | ρ, .LinkedFrom x e =>
+    match eval ρ x with
+    | some (.obj o) =>
+      match ρ.objLink o e with
+      | [p] => some (.obj p)
+      | _ => none
+    | _ => none
+  -- The objects of a far end holding a list.
+  | ρ, .LinkedCount e => some (.int (ρ.link e).length)
+  | ρ, .LinkedEach all v e b =>
+    let holds := fun o => eval (ρ.bind v (.obj o)) b == some (.bool true)
+    some (.bool (if all then (ρ.link e).all holds else (ρ.link e).any holds))
   -- An optional value is given when it has a value; a new object's optional
-  -- value without an initial value is absent. Whether another object, or a
-  -- value of it, is there is unknown, like its values (step 28d).
-  | _, .Presence (.Member _ _) _ => none
-  | _, .Presence (.Linked _) _ => none
-  | _, .Presence (.LinkedFrom _ _) _ => none
+  -- value without an initial value is absent. A value of another object is
+  -- given when that object is there and has it.
+  | ρ, .Presence (.Member x a) p =>
+    match eval ρ x with
+    | some (.obj o) => some (.bool ((ρ.objAttr o a).isSome == p))
+    | _ => none
   | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))
   -- Another object's list: unknown here, like its values.
   | _, .ElementsOf _ _ _ _ _ => none

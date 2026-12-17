@@ -257,6 +257,19 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
                     _ => format!("{name} is at most {}", max + lo),
                 }
             }
+            // A value of another object (step 28d): the gate narrows it by
+            // a condition on it, as a parameter.
+            Expr::Member { attr, .. } => {
+                let (_, x) = attribute(model, attr)?;
+                let Range { min: lo, max: hi } = x.range.clone()?;
+                let p = qed_model::tuml::value_text(&a.value).ok()?;
+                match (lo < min, hi > max) {
+                    (true, true) => format!("{p} is at least {min} and {p} is at most {max}"),
+                    (true, false) => format!("{p} is at least {min}"),
+                    (false, true) => format!("{p} is at most {max}"),
+                    _ => continue,
+                }
+            }
             Expr::ParamRef { name: p } => {
                 let (lo, hi) = interval(&a.value, &t.event.params)?;
                 let p = format!("the {}", words(p));
@@ -715,6 +728,26 @@ mod tests {
         let mut d = [diag(element, rule, message)];
         concrete(&m, &mut d);
         d[0].hint.clone().unwrap()
+    }
+
+    #[test]
+    fn a_value_of_another_object_gets_its_condition() {
+        let m = tuml::parse(
+            "Model M, version 1.\n\nA Customer has:\n  - limit: integer from 0 to 150, initially 20\n\nAn Order has:\n  - quota: integer from 0 to 100, initially 0\n\nState machine Flow for an Order:\n  - states: Open (initial), Done (final)\n  - on close, Open becomes Done, then set the quota to the limit of the customer\n\nAssociation Places:\n  - customer: Customer\n  - orders: list of Order\n",
+        )
+        .unwrap();
+        let mut d = [diag(
+            "Order.Flow[Open->Done on close]",
+            "R.EffectRange",
+            "the quota may become anything from 0 to 150",
+        )];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "add the condition \"if the limit of the customer is at most 100\" before \", then\""
+            )
+        );
     }
 
     #[test]

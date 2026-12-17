@@ -28,6 +28,9 @@ structure Bounds where
   /-- The range of the result of each operation: what a call left after
   expansion gives (step 35b). -/
   result : Id → Option Iv := fun _ => none
+  /-- The range of each attribute of other objects (step 28d): every
+  object of the population keeps its attributes within their ranges. -/
+  member : Id → Option Iv := fun _ => none
 
 /-- A state respects the bounds: every bounded integer lies in its interval,
 every bounded list and text has a size within its interval, and the integer
@@ -41,6 +44,7 @@ structure Fits (B : Bounds) (ρ : Env) : Prop where
   plen : ∀ p i s, B.plen p = some i → ρ.param p = some (.text s) → i.has s.length
   exprs : ∀ e i v, (e, i) ∈ B.exprs → eval ρ e = some (.int v) → i.has v
   result : ∀ o args i v, B.result o = some i → ρ.call o args = some (.int v) → i.has v
+  member : ∀ o a i v, B.member a = some i → ρ.objAttr o a = some (.int v) → i.has v
 
 def lift2 (f : Iv → Iv → Iv) : Option Iv → Option Iv → Option Iv
   | some i, some j => some (f i j)
@@ -82,7 +86,7 @@ def lengthBound (B : Bounds) : Expr → Option Iv
 
 theorem spell_fits {B : Bounds} {ρ : Env} (hB : Fits B ρ) (v i : String) (c : Char) (k : Int) :
     Fits (B.spell v i) ((ρ.bind v (.text (String.singleton c))).bind i (.int k)) := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result, hB.member⟩
   · intro p j w hp hw
     simp only [Bounds.spell, Env.bind] at hp hw
     split at hp

@@ -279,3 +279,20 @@ honest: every model that generates services is run through rustfmt, and
 so are random expressions of every kind (5,000 agreed when written; 400
 run in each test). Experiment idea: the share of generated lines rustfmt
 would change, before and after, across rustfmt versions.
+
+## 2026-12-17: the gate's semantics over a population
+
+Values of other objects were unknown to the gate (`eval` gave none), so an
+effect copying another object's number was refused as unbounded. Decision:
+the environment carries a population (the objects at each far end, the far
+ends of other objects, their attribute values) and `Val` gains object
+references; `Fits` adds that every object keeps its integer attributes in
+their declared ranges. That assumption is exactly what the gate proves
+class by class (initial values and effects stay in range), so it is the
+induction step of a population-level argument rather than a new axiom.
+Events copy the population unchanged into the state after them, which
+proves postconditions about other objects. A value of another object is
+narrowed by a condition as a whole, like a calculation. Experiment idea:
+count, over the benchmark models extended with associations, the effects
+accepted only thanks to this, and check none fails at run time in the
+end-to-end tests.

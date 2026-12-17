@@ -55,7 +55,7 @@ def setCount (B : Bounds) (a : Id) (f : Iv → Iv) : Bounds :=
 
 theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.attr a = some (.int v) → i.has v → (f i).has v) : Fits (setAttr B a f) ρ := by
-  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
+  refine ⟨?_, hB.param, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result, hB.member⟩
   intro x i v hx hv
   simp only [setAttr] at hx
   split at hx
@@ -69,7 +69,7 @@ theorem setAttr_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fit
 theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i v, ρ.param p = some (.int v) → i.has v → (f i).has v) :
     Fits (setParam B p f) ρ := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, hB.plen, hB.exprs, hB.result, hB.member⟩
   intro x i v hx hv
   simp only [setParam] at hx
   split at hx
@@ -83,7 +83,7 @@ theorem setParam_sound {B : Bounds} {ρ : Env} {p : String} {f : Iv → Iv} (hB 
 theorem setCount_sound {B : Bounds} {ρ : Env} {a : Id} {f : Iv → Iv} (hB : Fits B ρ)
     (hf : ∀ i xs, ρ.list a = some xs → i.has xs.length → (f i).has xs.length) :
     Fits (setCount B a f) ρ := by
-  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs, hB.result⟩
+  refine ⟨hB.attr, hB.param, ?_, hB.elem, hB.len, hB.plen, hB.exprs, hB.result, hB.member⟩
   intro x i xs hx hxs
   simp only [setCount] at hx
   split at hx
@@ -268,7 +268,7 @@ def Bounds.enter (B : Bounds) (v : String) (S : Iv) : Bounds :=
 
 theorem enter_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {S : Iv} {x : Val}
     (hx : ∀ w, x = .int w → S.has w) : Fits (B.enter v S) (ρ.bind v x) := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result, hB.member⟩
   · intro p i w hp hw
     simp only [Bounds.enter, Env.bind] at hp hw
     split at hp
@@ -389,7 +389,7 @@ def Bounds.elemOf (B : Bounds) (v : String) (a : Id) : Bounds :=
 theorem elemOf_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {v : String} {a : Id}
     {xs : List Val} {x : Val} (hxs : ρ.list a = some xs) (hx : x ∈ xs) :
     Fits (B.elemOf v a) (ρ.bind v x) := by
-  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result⟩
+  refine ⟨hB.attr, ?_, hB.count, hB.elem, hB.len, ?_, ?_, hB.result, hB.member⟩
   · intro p i w hp hw
     simp only [Bounds.elemOf, Env.bind] at hp hw
     split at hp
@@ -434,6 +434,8 @@ def bound (B : Bounds) : Expr → Option Iv
   | .PowerOfTwo e => (bound B e).map powIv
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
+  -- An attribute of another object: within its declared range.
+  | .Member x a => known B (.Member x a) (B.member a)
   | .Accumulate v a b => lift2 sumIv (B.count a) (bound (B.elemOf v a) b)
   | .Repeat v s st u n =>
     (bound B s).bind (roundsBound B v (fun B' => bound B' st) u n.toNat)
@@ -469,7 +471,7 @@ theorem sumVals_bounds {lo hi : Int} : ∀ (xs : List Val) (s : Int), sumVals xs
       generalize (xs.length : Int) * lo = a at *
       generalize (xs.length : Int) * hi = b at *
       omega
-    | bool _ | text _ | enum _ => simp [sumVals] at h
+    | bool _ | text _ | enum _ | obj _ => simp [sumVals] at h
 
 theorem extFrom_bounds {lo hi : Int} (largest : Bool) : ∀ (xs : List Val) (m s : Int),
     extFrom largest m xs = some s → lo ≤ m ∧ m ≤ hi →
@@ -488,7 +490,7 @@ theorem extFrom_bounds {lo hi : Int} (largest : Bool) : ∀ (xs : List Val) (m s
       have hv := hr v (List.mem_cons_self ..)
       refine ih _ s h ?_ fun w hw => hr w (List.mem_cons_of_mem _ hw)
       cases largest <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> omega
-    | bool _ | text _ | enum _ => simp [extFrom] at h
+    | bool _ | text _ | enum _ | obj _ => simp [extFrom] at h
 
 /-- The largest (smallest) of integers between `lo` and `hi`, or `k`, lies
 between the smaller and the larger of `lo` and `k`, `hi` and `k`. -/
@@ -568,11 +570,18 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     obtain ⟨x0, hx0, he⟩ := he
     exact roundsBound_sound hB (fun B' ρ' i w hB' h1 h2 => ihst hB' i w h1 h2) n.toNat S i x0 v
       (fun a ha => by subst ha; exact ihs hB S a hS hx0) hR he
-  | Member _ _ _ => intro i v hb he; simp [eval] at he
-  | Linked _ => intro i v hb he; simp [eval] at he
-  | LinkedFrom _ _ _ => intro i v hb he; simp [eval] at he
-  | LinkedCount _ => intro i v hb he; simp [eval] at he
-  | LinkedEach _ _ _ _ _ => intro i v hb he; simp [eval] at he
+  | Member x a _ =>
+    intro i v hb he
+    simp only [bound] at hb
+    refine known_sound hB he (fun j hj => ?_) hb
+    simp only [eval] at he
+    split at he
+    next o _ => exact hB.member o a j v hj he
+    next => simp at he
+  | Linked _ => intro i v hb he; simp [bound] at hb
+  | LinkedFrom _ _ _ => intro i v hb he; simp [bound] at hb
+  | LinkedCount _ => intro i v hb he; simp [bound] at hb
+  | LinkedEach _ _ _ _ _ => intro i v hb he; simp [bound] at hb
   | Presence x _ _ => intro i v hb he; simp [bound] at hb
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Parts _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
@@ -719,9 +728,10 @@ def addFact (B : Bounds) (e : Expr) (f : Iv → Iv) : Bounds :=
   | some i => { B with exprs := (e, f i) :: B.exprs }
   | none => B
 
-/-- A calculation, whose interval a condition can narrow as a whole. -/
+/-- A calculation, or a value of another object (step 28d), whose interval a
+condition can narrow as a whole. -/
 def isArith : Expr → Bool
-  | .Binary .Add _ _ | .Binary .Sub _ _ | .Binary .Mul _ _ => true
+  | .Binary .Add _ _ | .Binary .Sub _ _ | .Binary .Mul _ _ | .Member _ _ => true
   | _ => false
 
 /-- One comparison of a variable, a count or a calculation with a number. -/
@@ -748,7 +758,7 @@ theorem addFact_sound {B : Bounds} {ρ : Env} {e : Expr} {f : Iv → Iv} (hB : F
   unfold addFact
   split
   next i hi =>
-    refine ⟨hB.attr, hB.param, hB.count, hB.elem, hB.len, hB.plen, ?_, hB.result⟩
+    refine ⟨hB.attr, hB.param, hB.count, hB.elem, hB.len, hB.plen, ?_, hB.result, hB.member⟩
     intro e' j v hm hv
     simp only [List.mem_cons, Prod.mk.injEq] at hm
     rcases hm with ⟨rfl, rfl⟩ | hm
