@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use qed_cartridge_api::rust::{self, Scope, Ty};
+use qed_cartridge_api::rust_layout::{self, Doc};
 use qed_cartridge_api::{CartridgeError, doc};
 use qed_model::ir::{
     AttrKind, Attribute, Class, Expr, Invariant, Model, Parameter, PrimType, Range, StateMachine,
@@ -420,33 +421,6 @@ impl Scope for ClassScope<'_, '_> {
     fn call(&self, id: &str) -> Option<(String, Ty)> {
         functions::function(self.view.model, id)
     }
-}
-
-/// The operands of the top-level `||` (or else `&&`) of a condition, outside
-/// parentheses, each with the operator before it (empty for the first).
-fn top_level(cond: &str) -> Vec<(&'static str, &str)> {
-    for op in ["||", "&&"] {
-        let sep = format!(" {op} ");
-        let mut parts: Vec<(&'static str, &str)> = Vec::new();
-        let (mut depth, mut start, mut prev) = (0i32, 0usize, "");
-        for (i, ch) in cond.char_indices() {
-            match ch {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth -= 1,
-                ' ' if depth == 0 && cond[i..].starts_with(&sep) => {
-                    parts.push((prev, &cond[start..i]));
-                    prev = op;
-                    start = i + sep.len();
-                }
-                _ => {}
-            }
-        }
-        if !parts.is_empty() {
-            parts.push((prev, &cond[start..]));
-            return parts;
-        }
-    }
-    vec![("", cond)]
 }
 
 /// A number as the model writes it: `negative 40`.

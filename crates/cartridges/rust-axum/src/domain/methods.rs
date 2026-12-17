@@ -73,7 +73,7 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
     } else {
         "changes"
     };
-    s.push_str(&layout::signature(
+    let signature = layout::signature(
         4,
         "pub fn apply",
         &[
@@ -81,14 +81,23 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             format!("{changes}: {}", c.changes_name()),
         ],
         "",
-    ));
+    );
+    if editable.is_empty() {
+        // Nothing to change: an empty body, `{}` as rustfmt writes it.
+        s.push_str(signature.trim_end_matches('\n'));
+        s.push_str("}\n");
+    } else {
+        s.push_str(&signature);
+    }
     for f in &editable {
         s.push_str(&format!(
             "        if let Some(value) = changes.{} {{\n            self.{} = value;\n        }}\n",
             f.ident, f.ident
         ));
     }
-    s.push_str("    }\n");
+    if !editable.is_empty() {
+        s.push_str("    }\n");
+    }
 
     // violations
     s.push_str("\n    /// The rules of the model that do not hold for this object.\n");
@@ -361,7 +370,7 @@ pub(super) fn gen_event(
         }
         s.push_str(&format!("            {arm}\n"));
         // Effects see the values from before the event.
-        let mut assigns: Vec<(String, String, &str)> = Vec::new();
+        let mut assigns: Vec<Effect> = Vec::new();
         for a in &t.effect {
             let f = c
                 .fields
@@ -371,7 +380,7 @@ pub(super) fn gen_event(
             let attr = f.attr.unwrap();
             let (_, target_ty) = prim_type(view.model, &attr.r#type)
                 .ok_or_else(|| unsupported(&t.id, "only values can be assigned"))?;
-            let (mut value, ty) = rust::expr(&t.id, &a.value, &scope)?;
+            let (mut value, ty) = rust::expr_doc(&t.id, &a.value, &scope)?;
             // `x = x + y` is `x += y`, as clippy asks (`assign_op_pattern`).
             if let Expr::Binary { op, lhs, rhs } = &a.value
                 && matches!(lhs.as_ref(), Expr::AttrRef { attr } if *attr == a.target)
@@ -385,25 +394,25 @@ pub(super) fn gen_event(
                 && target_ty == ty
                 && matches!(ty, Ty::Int | Ty::Decimal)
             {
-                let (r, rt) = rust::expr(&t.id, rhs, &scope)?;
+                let (r, rt) = rust::expr_doc(&t.id, rhs, &scope)?;
                 if rt == ty {
-                    assigns.push((format!("self.{} {sym} ", f.ident), r, ";"));
+                    assigns.push(Effect::Assign(format!("self.{} {sym}", f.ident), r));
                     continue;
                 }
             }
             if target_ty == Ty::Decimal && ty == Ty::Int {
-                value = format!("Decimal::from({value})");
+                value = Doc::call("Decimal::from", vec![value]);
             }
             if ty == Ty::Text {
                 value = match &a.value {
-                    Expr::StringLit { .. } => format!("{value}.to_string()"),
-                    _ => format!("{value}.clone()"),
+                    Expr::StringLit { .. } => value.method("to_string", vec![]),
+                    _ => value.method("clone", vec![]),
                 };
             }
             if f.column.nullable {
-                value = format!("Some({value})");
+                value = Doc::call("Some", vec![value]);
             }
-            assigns.push((format!("self.{} = ", f.ident), value, ";"));
+            assigns.push(Effect::Assign(format!("self.{} =", f.ident), value));
         }
         for u in &t.updates {
             let f = c
@@ -414,41 +423,59 @@ pub(super) fn gen_event(
                 })
                 .ok_or_else(|| unsupported(&t.id, format!("{} is not a stored list", u.target)))?;
             let Some(x) = &u.value else {
-                assigns.push((format!("self.{}.clear()", f.ident), String::new(), ";"));
+                assigns.push(Effect::Clear(f.ident.clone()));
                 continue;
             };
             let (_, target_ty) = prim_type(view.model, &f.attr.unwrap().r#type)
                 .ok_or_else(|| unsupported(&t.id, "only values can be added to a list"))?;
-            let (mut value, ty) = rust::expr(&t.id, x, &scope)?;
+            let (mut value, ty) = rust::expr_doc(&t.id, x, &scope)?;
             if target_ty == Ty::Decimal && ty == Ty::Int {
-                value = format!("Decimal::from({value})");
+                value = Doc::call("Decimal::from", vec![value]);
             }
             if ty == Ty::Text {
                 value = match x {
-                    Expr::StringLit { .. } => format!("{value}.to_string()"),
-                    _ => format!("{value}.clone()"),
+                    Expr::StringLit { .. } => value.method("to_string", vec![]),
+                    _ => value.method("clone", vec![]),
                 };
             }
-            assigns.push((format!("self.{}.push(", f.ident), value, ");"));
+            assigns.push(Effect::Push(f.ident.clone(), value));
         }
         // Effects read the values from before the event: with more than one,
         // every value is computed first.
+        let push = |field: &str, value: Doc| {
+            Doc::atom(format!("self.{field}")).method("push", vec![value])
+        };
         if assigns.len() == 1 {
-            for (head, value, tail) in &assigns {
-                s.push_str(&format!("                {head}{value}{tail}\n"));
+            match assigns.pop() {
+                Some(Effect::Assign(head, value)) => {
+                    s.push_str(&rust_layout::statement(16, &head, &value, ";"));
+                }
+                Some(Effect::Push(field, value)) => {
+                    s.push_str(&rust_layout::statement(16, "", &push(&field, value), ";"));
+                }
+                Some(Effect::Clear(field)) => {
+                    s.push_str(&format!("                self.{field}.clear();\n"));
+                }
+                None => {}
             }
         } else {
-            let mut names = Vec::new();
-            for (i, (_, value, _)) in assigns.iter().enumerate() {
-                if value.is_empty() {
-                    names.push(String::new());
-                } else {
-                    s.push_str(&format!("                let value_{i} = {value};\n"));
-                    names.push(format!("value_{i}"));
+            for (i, a) in assigns.iter().enumerate() {
+                if let Effect::Assign(_, value) | Effect::Push(_, value) = a {
+                    s.push_str(&rust_layout::statement(
+                        16,
+                        &format!("let value_{i} ="),
+                        value,
+                        ";",
+                    ));
                 }
             }
-            for ((head, _, tail), name) in assigns.iter().zip(&names) {
-                s.push_str(&format!("                {head}{name}{tail}\n"));
+            for (i, a) in assigns.into_iter().enumerate() {
+                let line = match a {
+                    Effect::Assign(head, _) => format!("{head} value_{i};"),
+                    Effect::Push(field, _) => format!("self.{field}.push(value_{i});"),
+                    Effect::Clear(field) => format!("self.{field}.clear();"),
+                };
+                s.push_str(&format!("                {line}\n"));
             }
         }
         s.push_str(&format!(
@@ -505,48 +532,26 @@ pub(super) fn gen_event(
     Ok(s)
 }
 
+/// One effect of a transition.
+enum Effect {
+    /// `self.x = value;` (or `+=`, `-=`, `*=`): the head and the value.
+    Assign(String, Doc),
+    /// `self.list.push(value);`
+    Push(String, Doc),
+    /// `self.list.clear();`
+    Clear(String),
+}
+
 /// One rule of `violations`: `let holds = …; if !holds { … }`.
 fn push_rule(
     s: &mut String,
     r: &Invariant,
     scope: &ClassScope<'_, '_>,
 ) -> Result<(), CartridgeError> {
-    let (cond, _) = rust::expr(&r.id, &r.expr, scope)?;
+    let (cond, _) = rust::expr_doc(&r.id, &r.expr, scope)?;
     let text = qed_model::tuml::rule_condition(r).map_err(|e| unsupported(&r.id, e.message))?;
     let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
-    let holds = format!("let holds = {cond};");
-    let parts = top_level(&cond);
-    // A quantifier over a list the handler loaded (step 28d): a method chain,
-    // which rustfmt keeps on one line up to 60 characters, otherwise one
-    // call per line.
-    let chain = cond.split_once(".iter().").filter(|(root, rest)| {
-        parts.len() == 1
-            && !root.is_empty()
-            && root.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-            && (rest.starts_with("all(") || rest.starts_with("any("))
-    });
-    if let Some((root, rest)) = chain.filter(|_| cond.len() > layout::CALL) {
-        s.push_str(&format!(
-            "        let holds = {root}\n            .iter()\n            .{rest};\n"
-        ));
-    } else if 8 + holds.len() <= layout::WIDTH {
-        s.push_str(&format!("        {holds}\n"));
-    } else if parts.len() > 1
-        && 20 + parts[0].1.len() <= layout::WIDTH
-        && parts[1..]
-            .iter()
-            .all(|(op, p)| 12 + op.len() + 1 + p.len() < layout::WIDTH)
-    {
-        // As rustfmt does: one operand of the `||` or `&&` per line.
-        s.push_str(&format!("        let holds = {}\n", parts[0].1));
-        let last = parts.len() - 1;
-        for (i, (op, p)) in parts[1..].iter().enumerate() {
-            let end = if i + 1 == last { ";" } else { "" };
-            s.push_str(&format!("            {op} {p}{end}\n"));
-        }
-    } else {
-        s.push_str(&format!("        let holds =\n            {cond};\n"));
-    }
+    s.push_str(&rust_layout::statement(8, "let holds =", &cond, ";"));
     s.push_str("        if !holds {\n");
     let call = layout::list(
         12,

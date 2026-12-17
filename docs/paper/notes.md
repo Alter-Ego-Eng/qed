@@ -265,3 +265,17 @@ offered only with a Lean proof that it keeps the result. Experiment idea:
 on the benchmark models, compare the computed worst cases with measured
 times at the bounds, and count the lookups and queries the proposed fixes
 change. Roadmap step 47.
+
+## 2026-12-17: generated Rust laid out by rustfmt's rules, not by rustfmt
+
+Generated services must be rustfmt-clean, and generation must not run
+tools (determinism, no dependency on the installed rustfmt). Long
+expressions were printed on one line, so five fixtures were not clean.
+Decision: the expression printer builds a small tree, and a port of the
+parts of rustfmt's algorithm the generators need (shapes, binary operator
+lists, chains with `chain_width`, call arguments with overflow, `if`
+expressions, the right-hand side of `let`) lays it out. Two checks keep it
+honest: every model that generates services is run through rustfmt, and
+so are random expressions of every kind (5,000 agreed when written; 400
+run in each test). Experiment idea: the share of generated lines rustfmt
+would change, before and after, across rustfmt versions.

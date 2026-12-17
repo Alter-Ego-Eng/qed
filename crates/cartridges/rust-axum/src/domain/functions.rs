@@ -135,25 +135,23 @@ pub(super) fn gen_functions(view: &View<'_>) -> Result<String, CartridgeError> {
             params.join(", "),
             ty(&o.result.r#type)?
         ));
-        let mut first = true;
-        for c in &o.cases {
+        // The cases as one `if … else if … else …` expression, from the last.
+        let mut body: Option<Doc> = None;
+        for c in o.cases.iter().rev() {
             let Some(result) = &c.result else {
                 return Err(unsupported(
                     &o.id,
                     "an operation that calls itself never refuses",
                 ));
             };
-            let (value, _) = rust::expr(&o.id, result, scope)?;
-            match &c.condition {
-                Some(g) => {
-                    let (cond, _) = rust::expr(&o.id, g, scope)?;
-                    let head = if first { "    if" } else { " else if" };
-                    f.push_str(&format!("{head} {cond} {{\n        {value}\n    }}"));
-                }
-                None if first => f.push_str(&format!("    {value}\n")),
-                None => f.push_str(&format!(" else {{\n        {value}\n    }}\n")),
-            }
-            first = false;
+            let (value, _) = rust::expr_doc(&o.id, result, scope)?;
+            body = Some(match (&c.condition, body) {
+                (Some(g), other) => Doc::if_else(rust::expr_doc(&o.id, g, scope)?.0, value, other),
+                (None, _) => value,
+            });
+        }
+        if let Some(body) = body {
+            f.push_str(&format!("    {}\n", rust_layout::expression(4, &body)));
         }
         f.push_str("}\n");
         s.push('\n');

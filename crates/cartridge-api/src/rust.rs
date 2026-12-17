@@ -10,6 +10,7 @@ use qed_model::target::Idiom;
 
 use crate::CartridgeError;
 use crate::procedure::{self, Operator, Value};
+use crate::rust_layout::Doc;
 
 pub use qed_mda::{plural, snake};
 
@@ -116,7 +117,7 @@ impl Scope for Element<'_> {
 
 /// A translated expression with its precedence (higher binds tighter).
 struct Code {
-    text: String,
+    doc: Doc,
     ty: Ty,
     prec: u8,
 }
@@ -141,7 +142,14 @@ pub fn expr(element: &str, e: &Expr, scope: &dyn Scope) -> Result<(String, Ty), 
 /// Translate a value of a procedure to Rust, as [`expr`] does.
 pub fn value(element: &str, v: &Value, scope: &dyn Scope) -> Result<(String, Ty), CartridgeError> {
     let c = translate(element, v, scope)?;
-    Ok((c.text, c.ty))
+    Ok((c.doc.flat(), c.ty))
+}
+
+/// [`expr`] as a tree, for [`crate::rust_layout`] to lay out as rustfmt
+/// does.
+pub fn expr_doc(element: &str, e: &Expr, scope: &dyn Scope) -> Result<(Doc, Ty), CartridgeError> {
+    let c = translate(element, &procedure::lower(e), scope)?;
+    Ok((c.doc, c.ty))
 }
 
 /// The Rust language model lists the idiom (step 20c): the printer writes
@@ -175,27 +183,27 @@ fn unsupported(element: &str, reason: String) -> CartridgeError {
     }
 }
 
-fn wrap(c: &Code, min: u8) -> String {
+fn wrap(c: &Code, min: u8) -> Doc {
     if c.prec < min {
-        format!("({})", c.text)
+        Doc::wrap("(", c.doc.clone(), ")")
     } else {
-        c.text.clone()
+        c.doc.clone()
     }
 }
 
 /// A text as `&str`: literals are already.
-fn as_str(c: &Code) -> String {
-    if c.text.starts_with('"') {
-        c.text.clone()
+fn as_str(c: &Code) -> Doc {
+    if matches!(&c.doc, Doc::Atom(t) if t.starts_with('"')) {
+        c.doc.clone()
     } else {
-        format!("{}.as_str()", wrap(c, ATOM))
+        wrap(c, ATOM).method("as_str", vec![])
     }
 }
 
 fn as_decimal(c: Code) -> Code {
     if c.ty == Ty::Int {
         Code {
-            text: format!("Decimal::from({})", c.text),
+            doc: Doc::call("Decimal::from", vec![c.doc]),
             ty: Ty::Decimal,
             prec: ATOM,
         }
@@ -228,14 +236,19 @@ fn decimal_literal(element: &str, value: &str) -> Result<String, CartridgeError>
 
 fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, CartridgeError> {
     let atom = |text: String, ty: Ty| Code {
-        text,
+        doc: Doc::Atom(text),
+        ty,
+        prec: ATOM,
+    };
+    let node = |doc: Doc, ty: Ty| Code {
+        doc,
         ty,
         prec: ATOM,
     };
     Ok(match e {
         Value::Truth { value } => atom(value.to_string(), Ty::Bool),
         Value::Constant { value } if *value < 0 => Code {
-            text: value.to_string(),
+            doc: Doc::Atom(value.to_string()),
             ty: Ty::Int,
             prec: UNARY,
         },
@@ -284,9 +297,9 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             })?;
             let args = arguments
                 .iter()
-                .map(|a| translate(element, a, scope).map(|c| c.text))
+                .map(|a| translate(element, a, scope).map(|c| c.doc))
                 .collect::<Result<Vec<_>, _>>()?;
-            atom(format!("{function}({})", args.join(", ")), ty)
+            node(Doc::call(function, args), ty)
         }
         Value::Count { list } | Value::Total { list } => {
             let (text, ty) = scope
@@ -294,14 +307,22 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
             if matches!(e, Value::Count { .. }) {
                 // Lists hold at most a few values (`list of at most N`).
-                atom(format!("({text}.len() as i64)"), Ty::Int)
+                node(
+                    Doc::wrap("(", Doc::atom(text).method("len", vec![]), " as i64)"),
+                    Ty::Int,
+                )
             } else {
                 idiom(element, Idiom::IteratorSums)?;
                 let sum = match ty {
                     Ty::Decimal => "Decimal",
                     _ => "i64",
                 };
-                atom(format!("{text}.iter().sum::<{sum}>()"), ty)
+                node(
+                    Doc::atom(text)
+                        .method("iter", vec![])
+                        .method(format!("sum::<{sum}>"), vec![]),
+                    ty,
+                )
             }
         }
         // The gate proved the list is not empty where this is read (rule
@@ -310,11 +331,11 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             let (text, ty) = scope
                 .list(list)
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
-            atom(
-                format!(
-                    "{text}.{}().cloned().expect(\"not empty: rule R.ListEnd\")",
-                    if *last { "last" } else { "first" }
-                ),
+            node(
+                Doc::atom(text)
+                    .method(if *last { "last" } else { "first" }, vec![])
+                    .method("cloned", vec![])
+                    .method("expect", vec![Doc::atom("\"not empty: rule R.ListEnd\"")]),
                 ty,
             )
         }
@@ -327,26 +348,33 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 .list(list)
                 .ok_or_else(|| unsupported(element, format!("{list} is not a stored list")))?;
             let which = if *largest { "max" } else { "min" };
-            atom(
-                format!(
-                    "{text}.iter().copied().{which}().unwrap_or({})",
-                    int(*empty)
-                ),
+            node(
+                Doc::atom(text)
+                    .method("iter", vec![])
+                    .method("copied", vec![])
+                    .method(which, vec![])
+                    .method("unwrap_or", vec![Doc::atom(int(*empty))]),
                 Ty::Int,
             )
         }
         Value::Length { text } => {
             let c = translate(element, text, scope)?;
-            atom(
-                format!("({}.chars().count() as i64)", wrap(&c, ATOM)),
+            node(
+                Doc::wrap(
+                    "(",
+                    wrap(&c, ATOM)
+                        .method("chars", vec![])
+                        .method("count", vec![]),
+                    " as i64)",
+                ),
                 Ty::Int,
             )
         }
         Value::Contains { text, part } => {
             let t = translate(element, text, scope)?;
             let p = translate(element, part, scope)?;
-            atom(
-                format!("{}.contains({})", wrap(&t, ATOM), as_str(&p)),
+            node(
+                wrap(&t, ATOM).method("contains", vec![as_str(&p)]),
                 Ty::Bool,
             )
         }
@@ -369,17 +397,17 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             let item = |v: &Value| crate::procedure::any(v, &|y| matches!(y, Value::Item { .. }));
             if item(chosen) || item(other) {
                 return Ok(Code {
-                    text: format!("if {} {{ {} }} else {{ {} }}", k.text, a.text, b.text),
+                    doc: Doc::if_else(k.doc, a.doc, Some(b.doc)),
                     ty: a.ty,
                     prec: IF,
                 });
             }
             // An `if` expression binds loosest: in parentheses as an operand.
             idiom(element, Idiom::Selections)?;
-            atom(
-                format!(
-                    "core::hint::select_unpredictable({}, {}, {})",
-                    k.text, a.text, b.text
+            node(
+                Doc::call(
+                    "core::hint::select_unpredictable",
+                    vec![k.doc, a.doc, b.doc],
                 ),
                 a.ty,
             )
@@ -422,10 +450,18 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             };
             // The element itself: summed directly (clippy's `map_clone`).
             if matches!(value.as_ref(), Value::Name { name } if name == var) {
-                return Ok(atom(format!("{text}.iter().sum::<i64>()"), Ty::Int));
+                return Ok(node(
+                    Doc::atom(text)
+                        .method("iter", vec![])
+                        .method("sum::<i64>", vec![]),
+                    Ty::Int,
+                ));
             }
-            atom(
-                format!("{text}.iter().map(|{pattern}| {}).sum::<i64>()", b.text),
+            node(
+                Doc::atom(text)
+                    .method("iter", vec![])
+                    .method("map", vec![Doc::closure(format!("|{pattern}|"), b.doc)])
+                    .method("sum::<i64>", vec![]),
                 Ty::Int,
             )
         }
@@ -447,11 +483,14 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             };
             let u = translate(element, stop, &inner)?;
             let t = translate(element, step, &inner)?;
-            atom(
-                format!(
-                    "{{ let mut {local} = {}; for _ in 0..{rounds} {{ if {} {{ break; }} let next = {}; {local} = next; }} {local} }}",
-                    s.text, u.text, t.text
-                ),
+            node(
+                Doc::Repeat {
+                    var: local,
+                    start: Box::new(s.doc),
+                    rounds: rounds.to_string(),
+                    stop: Box::new(u.doc),
+                    step: Box::new(t.doc),
+                },
                 Ty::Int,
             )
         }
@@ -488,8 +527,11 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             } else {
                 "all"
             };
-            atom(
-                format!("{text}.iter().{quantifier}(|{pattern}| {})", b.text),
+            node(
+                Doc::atom(text).method("iter", vec![]).method(
+                    quantifier,
+                    vec![Doc::closure(format!("|{pattern}|"), b.doc)],
+                ),
                 Ty::Bool,
             )
         }
@@ -504,7 +546,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 _ => return Err(unsupported(element, format!("{op:?} on one value"))),
             };
             Code {
-                text: format!("{sym}{}", wrap(&c, UNARY)),
+                doc: Doc::wrap(sym, wrap(&c, UNARY), ""),
                 ty: c.ty,
                 prec: UNARY,
             }
@@ -544,7 +586,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 c
             } else {
                 Code {
-                    text: format!("!{}", wrap(&c, UNARY)),
+                    doc: Doc::wrap("!", wrap(&c, UNARY), ""),
                     ty: Ty::Bool,
                     prec: UNARY,
                 }
@@ -580,8 +622,15 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             };
             // Left-associative operators; comparisons do not chain in Rust.
             let left_min = if prec == CMP { CMP + 1 } else { prec };
+            // A block on the left is in parentheses: at the start of a
+            // line it would be a statement.
+            let left = if crate::rust_layout::starts_with_block(&l.doc) {
+                Doc::wrap("(", l.doc.clone(), ")")
+            } else {
+                wrap(&l, left_min)
+            };
             Code {
-                text: format!("{} {sym} {}", wrap(&l, left_min), wrap(&r, prec + 1)),
+                doc: Doc::binary(sym, left, wrap(&r, prec + 1)),
                 ty,
                 prec,
             }

@@ -91,6 +91,54 @@ fn every_model_generates_rustfmt_clean_rust() {
     }
 }
 
+/// Every model and fixture that services generate for (others are refused
+/// with a reason, checked elsewhere) is rustfmt-clean.
+#[test]
+fn every_fixture_generates_rustfmt_clean_rust() {
+    if !rustfmt_available() {
+        return;
+    }
+    let toml = std::fs::read_to_string(format!("{ROOT}/profiles/local.toml")).unwrap();
+    let profile = qed_mda::Profile::parse(&toml).unwrap();
+    let mut paths: Vec<_> = ["model/domain", "model/fixtures"]
+        .iter()
+        .flat_map(|d| std::fs::read_dir(format!("{ROOT}/{d}")).unwrap())
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "tuml"))
+        .collect();
+    paths.sort();
+    let mut checked = 0;
+    for path in &paths {
+        let text = std::fs::read_to_string(path).unwrap();
+        let Ok(model) = qed_model::tuml::parse(&text) else {
+            continue;
+        };
+        let Ok(platform) = qed_mda::lower(&model, &profile) else {
+            continue;
+        };
+        let mut out = Emitter::default();
+        let input = Input {
+            used: &[],
+            model: &model,
+            profile: "local",
+            platform: Some(&platform),
+            cartridges: &["rust-axum".to_string()],
+        };
+        if RustAxum.generate(&input, &mut out).is_err() {
+            continue;
+        }
+        checked += 1;
+        for (file, code) in out.files() {
+            if file.ends_with(".rs") {
+                if let Err(diff) = rustfmt_clean(code) {
+                    panic!("{} {file} is not rustfmt-clean:\n{diff}", path.display());
+                }
+            }
+        }
+    }
+    assert!(checked >= 13, "only {checked} models generate services");
+}
+
 #[test]
 fn generation_is_deterministic() {
     let a = generate("model/domain/shop.tuml", "local");
