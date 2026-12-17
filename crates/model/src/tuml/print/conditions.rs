@@ -287,6 +287,16 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             ),
             3,
         ),
+        // The far end of an association, by its name (step 28d).
+        Expr::Linked { end } => (format!("the {}", words(last_segment(end))), 3),
+        Expr::LinkedFrom { object, end } => (
+            format!(
+                "the {} of {}",
+                words(last_segment(end)),
+                value(element, object, 3)?
+            ),
+            3,
+        ),
         Expr::EndOf { list, which } => (
             format!(
                 "the {} of the {}",

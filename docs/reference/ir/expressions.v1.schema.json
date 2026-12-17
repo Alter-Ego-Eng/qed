@@ -1004,6 +1004,54 @@
             "PowerOfTwo"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the customer`: the object at the far end of an association whose end\nholds at most one object, followed from this object (navigation through\nassociations, step 28d). `the name of the customer` reads an attribute\nof it, as for an object reached through containment.",
+          "properties": {
+            "Linked": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "end"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Linked"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the customer of the order`: the same, followed from another object.",
+          "properties": {
+            "LinkedFrom": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "type": "string"
+                },
+                "object": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "object",
+                "end"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LinkedFrom"
+          ],
+          "type": "object"
         }
       ]
     },

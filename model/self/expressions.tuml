@@ -13,6 +13,8 @@ An EnumLiteral is defined in Qed.
 
 An Operation is defined in Qed.
 
+An AssociationEnd is defined in Qed.
+
 A UnaryOp is one of: Not, Neg.
 
 A BinaryOp is one of: Add, Sub, Mul, Eq, Ne, Lt, Le, Gt, Ge, And, Or.
@@ -334,3 +336,18 @@ A PowerOfTwo is a kind of Expr and has:
 > parentheses when it is a sum (`2 to the power of (the bits minus 1)`).
   - exponent: Expr
     > An integer from 0 to 62, so the power fits 64 bits.
+
+A Linked is a kind of Expr and has:
+> `the customer`: the object at the far end of an association whose end
+> holds at most one object, followed from this object (navigation through
+> associations, step 28d). `the name of the customer` reads an attribute
+> of it, as for an object reached through containment.
+  - end: reference to AssociationEnd
+    > The far end, named by its name in the association.
+
+A LinkedFrom is a kind of Expr and has:
+> `the customer of the order`: the same, followed from another object.
+  - object: Expr
+    > The object the association is followed from.
+  - end: reference to AssociationEnd
+    > The far end, named by its name in the association.

@@ -78,7 +78,7 @@ def opCtx (m : Model) (o : Operation) : Ctx :=
   | some k => classCtx m k o.params.toList
   | none => { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList,
               members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
-              supers := supers m }
+              supers := supers m, links := links m }
 
 /-- What a case sees: the operation's context, with the decreasing parameter
 read as the kind the case tests (`if the e is a Binary`, step 35e). -/

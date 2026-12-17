@@ -611,6 +611,8 @@ impl<'a> Sim<'a> {
             | Expr::Distinct { .. }
             | Expr::AllDistinct { .. }
             | Expr::PowerOfTwo { .. }
+            | Expr::Linked { .. }
+            | Expr::LinkedFrom { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

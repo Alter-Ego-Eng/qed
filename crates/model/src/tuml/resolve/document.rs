@@ -335,6 +335,59 @@ impl Resolver {
                 });
             }
         }
+        // Associations before derived values, rules and state machines,
+        // which follow them (`the name of the customer`, step 28d).
+        for decl in &doc.decls {
+            if let Decl::Association {
+                name,
+                ends,
+                description,
+            } = decl
+            {
+                if let Err(e) = r.declare_unique(&name.text, name.pos) {
+                    r.note(e);
+                    continue;
+                }
+                let mut out = Vec::new();
+                let mut seen = BTreeSet::new();
+                for end in ends {
+                    let Some(end_name) = r.ok(r.name(&end.name)) else {
+                        continue;
+                    };
+                    if !seen.insert(end_name.clone()) {
+                        r.note(Error::at(end.name.pos, "association end declared twice"));
+                        continue;
+                    }
+                    let participant = r
+                        .classes
+                        .get(&end.participant.text)
+                        .map(|_| end.participant.text.clone());
+                    let Some(participant) = participant else {
+                        r.note(
+                            Error::at(
+                                end.participant.pos,
+                                format!("unknown class {}", end.participant.text),
+                            )
+                            .about(&end.participant.text, r.class_names()),
+                        );
+                        continue;
+                    };
+                    out.push(AssociationEnd {
+                        id: format!("{}.{}", name.text, end_name),
+                        name: end_name,
+                        participant,
+                        multiplicity: multiplicity(end.mult, None),
+                        description: end.description.clone(),
+                    });
+                }
+                model.associations.push(Association {
+                    id: name.text.clone(),
+                    name: name.text.clone(),
+                    ends: out,
+                    description: description.clone(),
+                });
+            }
+        }
         // Derived values, in the order written: each sees the attributes of
         // its class and the derived values before it, so none depends on
         // itself.
@@ -447,55 +500,8 @@ impl Resolver {
                     sm.description = description.clone();
                     model.classes[idx].statemachine = Some(sm);
                 }
-                Decl::Association {
-                    name,
-                    ends,
-                    description,
-                } => {
-                    if let Err(e) = r.declare_unique(&name.text, name.pos) {
-                        r.note(e);
-                        continue;
-                    }
-                    let mut out = Vec::new();
-                    let mut seen = BTreeSet::new();
-                    for end in ends {
-                        let Some(end_name) = r.ok(r.name(&end.name)) else {
-                            continue;
-                        };
-                        if !seen.insert(end_name.clone()) {
-                            r.note(Error::at(end.name.pos, "association end declared twice"));
-                            continue;
-                        }
-                        let participant = r
-                            .classes
-                            .get(&end.participant.text)
-                            .map(|_| end.participant.text.clone());
-                        let Some(participant) = participant else {
-                            r.note(
-                                Error::at(
-                                    end.participant.pos,
-                                    format!("unknown class {}", end.participant.text),
-                                )
-                                .about(&end.participant.text, r.class_names()),
-                            );
-                            continue;
-                        };
-                        out.push(AssociationEnd {
-                            id: format!("{}.{}", name.text, end_name),
-                            name: end_name,
-                            participant,
-                            multiplicity: multiplicity(end.mult, None),
-                            description: end.description.clone(),
-                        });
-                    }
-                    model.associations.push(Association {
-                        id: name.text.clone(),
-                        name: name.text.clone(),
-                        ends: out,
-                        description: description.clone(),
-                    });
-                }
-                Decl::Enum { .. }
+                Decl::Association { .. }
+                | Decl::Enum { .. }
                 | Decl::Class { .. }
                 | Decl::Operation { .. }
                 | Decl::Query(_)

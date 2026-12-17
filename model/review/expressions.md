@@ -134,6 +134,8 @@ classDiagram
   class Collected
   class AllDistinct
   class PowerOfTwo
+  class Linked
+  class LinkedFrom
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -227,6 +229,11 @@ classDiagram
   AllDistinct *-- "*" Collected : parts
   Expr <|-- PowerOfTwo
   PowerOfTwo *-- "1" Expr : exponent
+  Expr <|-- Linked
+  Linked --> "1" AssociationEnd : end
+  Expr <|-- LinkedFrom
+  LinkedFrom *-- "1" Expr : object
+  LinkedFrom --> "1" AssociationEnd : end
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -253,6 +260,8 @@ classDiagram
   click Collected href "#collected" "One part of a list of values that #96;are distinct#96; compares: the lists"
   click AllDistinct href "#alldistinct" "#96;the ids of the enums followed by the ids of the literals of the enums"
   click PowerOfTwo href "#poweroftwo" "#96;2 to the power of the bits#96;: an integer, written with the base 2 only"
+  click Linked href "#linked" "#96;the customer#96;: the object at the far end of an association whose end"
+  click LinkedFrom href "#linkedfrom" "#96;the customer of the order#96;: the same, followed from another object."
 ```
 
 ## UnaryOp
@@ -806,4 +815,35 @@ Attributes:
 - **exponent**: Expr
 
   An integer from 0 to 62, so the power fits 64 bits.
+
+## Linked
+
+*Class, a kind of [Expr](#expr).*
+
+`the customer`: the object at the far end of an association whose end
+holds at most one object, followed from this object (navigation through
+associations, step 28d). `the name of the customer` reads an attribute
+of it, as for an object reached through containment.
+
+Attributes:
+
+- **end**: reference to AssociationEnd
+
+  The far end, named by its name in the association.
+
+## LinkedFrom
+
+*Class, a kind of [Expr](#expr).*
+
+`the customer of the order`: the same, followed from another object.
+
+Attributes:
+
+- **object**: Expr
+
+  The object the association is followed from.
+
+- **end**: reference to AssociationEnd
+
+  The far end, named by its name in the association.
 

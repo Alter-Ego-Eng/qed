@@ -312,6 +312,9 @@ impl Resolver {
                 .iter()
                 .find(|p| &p.name == name)
                 .map(|p| p.r#type.clone()),
+            Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
+                crate::expr::type_of(scope.model, object)
+            }
             Expr::AttrRef { attr } | Expr::Member { attr, .. } => scope
                 .model
                 .classes

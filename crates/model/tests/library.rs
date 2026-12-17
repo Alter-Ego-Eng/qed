@@ -506,3 +506,32 @@ fn powers_of_two() {
     .to_string();
     assert!(err.contains("only powers of two"), "{err}");
 }
+
+/// Navigation through associations (step 28d): `the customer` and `the X
+/// of the customer` follow an end holding one object, even when the
+/// association is written after the rule; a list end is refused.
+#[test]
+fn far_ends_of_associations() {
+    let text = "Model Shop, version 1.\n\nA Country has:\n  - code: text\n\nA Customer has:\n  - blocked: boolean\n\nAn Order has:\n  - total: integer from 0 to 100\n\nRule \"open customer\" for an Order:\n  the blocked of the customer is equal to false and the code of the country of the customer is not equal to \"XX\".\n\nAssociation Places:\n  - customer: Customer\n  - orders: list of Order\n\nAssociation Lives:\n  - residents: list of Customer\n  - country: Country\n";
+    let model = tuml::parse(text).unwrap();
+    assert_eq!(tuml::print(&model).unwrap(), text, "printed as written");
+    let json = serde_json::to_string(&model.classes[2].invariants[0].expr).unwrap();
+    assert!(
+        json.contains(r#"{"Linked":{"end":"Places.customer"}}"#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""end":"Lives.country""#) && json.contains("LinkedFrom"),
+        "{json}"
+    );
+    let err = tuml::parse(&text.replace(
+        "Rule \"open customer\" for an Order:\n  the blocked of the customer is equal to false and the code of the country of the customer is not equal to \"XX\".",
+        "Rule \"few\" for a Customer:\n  the total of the orders is at most 3.",
+    ))
+    .unwrap_err()
+    .to_string();
+    assert!(
+        err.contains("lists through associations are not read yet"),
+        "{err}"
+    );
+}

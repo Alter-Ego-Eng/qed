@@ -120,6 +120,17 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
             Some(attr(list)?.r#type.clone())
         }
         Expr::ParamRef { .. } => None,
+        // The class at the far end (step 28d).
+        Expr::Linked { end } | Expr::LinkedFrom { end, .. } => {
+            let e = model
+                .associations
+                .iter()
+                .flat_map(|a| &a.ends)
+                .find(|e| &e.id == end)?;
+            Some(T::ClassTypeRef {
+                target: e.participant.clone(),
+            })
+        }
         Expr::DerivedRef { derived } => {
             let d = model
                 .classes

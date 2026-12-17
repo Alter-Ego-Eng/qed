@@ -857,6 +857,37 @@ Association Places:
   - orders: list of Order
 ```
 
+### Following an association
+
+A rule, a guard or an effect reads the object at the other end of an
+association by the end's name, when that end holds one object: on an order,
+`the customer` is its customer, and `the blocked of the customer` an
+attribute of it. Ends chain: `the code of the country of the customer`.
+
+```tuml
+Model Shop, version 1.
+
+A Customer has:
+  - blocked: boolean
+
+An Order has:
+  - item count: integer from 0 to 50, initially 0
+
+State machine Lifecycle for an Order:
+  - states: Draft (initial), Placed (final)
+  - on place, Draft becomes Placed if the item count is greater than 0 and the blocked of the customer is equal to false
+
+Association Places:
+  - customer: Customer
+  - orders: list of Order
+```
+
+The gate checks the types of what is read; the ranges of values of another
+object are not known to it, as for contained objects. An end holding a list
+(`the orders` of a customer) is not read yet. Generators refuse following
+an association for now, with that reason: services will read the objects
+before the event (step 28d).
+
 ## Queries
 
 A query asks a question about objects without changing them. It has a name,

@@ -459,6 +459,18 @@ pub enum Expr {
     PowerOfTwo {
         exponent: Box<Expr>,
     },
+    /// `the customer`: the object at the far end of an association whose end
+    /// holds at most one object, followed from this object (navigation through
+    /// associations, step 28d). `the name of the customer` reads an attribute
+    /// of it, as for an object reached through containment.
+    Linked {
+        end: Id,
+    },
+    /// `the customer of the order`: the same, followed from another object.
+    LinkedFrom {
+        object: Box<Expr>,
+        end: Id,
+    },
 }
 
 /// One part of a list of values that `are distinct` compares: the lists
@@ -503,6 +515,7 @@ impl Expr {
             Expr::Lowercase { text, .. } => vec![&**text],
             Expr::Spell { text, value, .. } => vec![&**text, &**value],
             Expr::PowerOfTwo { exponent, .. } => vec![&**exponent],
+            Expr::LinkedFrom { object, .. } => vec![&**object],
             _ => Vec::new(),
         }
     }
@@ -533,6 +546,7 @@ impl Expr {
             Expr::Lowercase { text, .. } => vec![&mut **text],
             Expr::Spell { text, value, .. } => vec![&mut **text, &mut **value],
             Expr::PowerOfTwo { exponent, .. } => vec![&mut **exponent],
+            Expr::LinkedFrom { object, .. } => vec![&mut **object],
             _ => Vec::new(),
         }
     }

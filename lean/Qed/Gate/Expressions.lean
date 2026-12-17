@@ -44,6 +44,11 @@ structure Ctx where
   /-- Each class with its superclass: the class whose kinds contain one
   another, which the parts of an object are of (step 35e). -/
   supers : List (Id × Id) := []
+  /-- The class of the object a condition is about, when there is one. -/
+  self : Option Id := none
+  /-- For each class, the far ends it reaches through associations whose
+  far end holds at most one object, with that end's class (step 28d). -/
+  links : List (Id × List (Id × Id)) := []
 
 /-- The type of an attribute's value as a condition reads it: a reference
 (`reference to State`) reads as the identifier of the object it names. -/
@@ -103,6 +108,13 @@ def Ctx.member (Γ : Ctx) (c a : Id) : Option TypeRef :=
     match p.2.find? (·.id == a) with
     | some x => if x.multiplicity.upper = some 1 then some (readType x) else none
     | none => none
+  | none => none
+
+/-- `the customer` read on an object of class `c`: the class at the far end
+`e` (step 28d). -/
+def Ctx.link (Γ : Ctx) (c e : Id) : Option TypeRef :=
+  match Γ.links.find? (·.1 == c) with
+  | some p => (p.2.find? (·.1 == e)).map fun q => .ClassTypeRef q.2
   | none => none
 
 /-- `the ends of the association`: a list attribute of an object of class `c`. -/
@@ -221,6 +233,12 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   /-- `the X of the Y`: an attribute of an object of a class type. -/
   | member {Γ : Ctx} {o : Expr} {c a : Id} {t : TypeRef} :
       HasType Γ o (.ClassTypeRef c) → Γ.member c a = some t → HasType Γ (.Member o a) t
+  /-- `the customer`: the object at a far end, from this object (step 28d). -/
+  | linked {Γ : Ctx} {c e : Id} {t : TypeRef} :
+      Γ.self = some c → Γ.link c e = some t → HasType Γ (.Linked e) t
+  /-- `the customer of the order`: the same, from another object. -/
+  | linkedFrom {Γ : Ctx} {o : Expr} {c e : Id} {t : TypeRef} :
+      HasType Γ o (.ClassTypeRef c) → Γ.link c e = some t → HasType Γ (.LinkedFrom o e) t
   /-- `the nickname is absent` (`… is present`): whether an optional value
   is given. -/
   | presence {Γ : Ctx} {v : Expr} {t : TypeRef} {p : Bool} :
@@ -354,6 +372,14 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Member o a =>
     match infer Γ o with
     | some (.ClassTypeRef c) => Γ.member c a
+    | _ => none
+  | Γ, .Linked e =>
+    match Γ.self with
+    | some c => Γ.link c e
+    | none => none
+  | Γ, .LinkedFrom o e =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) => Γ.link c e
     | _ => none
   | Γ, .Extreme a _ _ =>
     match Γ.listAttr a with
@@ -507,6 +533,18 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next c hc => exact .member (ih _ _ hc) h
+    next => cases h
+  | Linked e =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc => exact .linked hc h
+    next => cases h
+  | LinkedFrom o e ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc => exact .linkedFrom (ih _ _ hc) h
     next => cases h
   | Extreme a w k =>
     intro t h
@@ -699,10 +737,35 @@ def inheritedAttrs (m : Model) : Nat → Class → List Attribute
 def supers (m : Model) : List (Id × Id) :=
   m.classes.toList.filterMap fun k => k.superclass.map (k.id, ·)
 
+/-- A class and its superclasses (bounded by the class count). -/
+def ancestors (m : Model) : Nat → Class → List Id
+  | 0, c => [c.id]
+  | n + 1, c =>
+    c.id :: match c.superclass.bind (findClass m) with
+      | some s => ancestors m n s
+      | none => []
+
+/-- The far ends an object of class `k` reaches: of each association of
+two ends, the end holding at most one object whose other end is `k` or one
+of its superclasses, with its class (step 28d). -/
+def farEnds (m : Model) (k : Class) : List (Id × Id) :=
+  let ks := ancestors m m.classes.size k
+  m.associations.toList.flatMap fun a =>
+    match a.ends.toList with
+    | [e1, e2] =>
+      (if ks.contains e2.participant && e1.multiplicity.upper == some 1
+        then [(e1.id, e1.participant)] else [])
+      ++ (if ks.contains e1.participant && e2.multiplicity.upper == some 1
+        then [(e2.id, e2.participant)] else [])
+    | _ => []
+
+def links (m : Model) : List (Id × List (Id × Id)) :=
+  m.classes.toList.map fun k => (k.id, farEnds m k)
+
 def classCtx (m : Model) (c : Class) (params : List Parameter) : Ctx :=
   { attrs := inheritedAttrs m m.classes.size c, params, literals := literals m,
     members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
-    ops := m.operations.toList, supers := supers m }
+    ops := m.operations.toList, supers := supers m, self := some c.id, links := links m }
 
 def classInvariants (m : Model) : List (Class × Invariant) :=
   m.classes.toList.flatMap fun c => c.invariants.toList.map (c, ·)

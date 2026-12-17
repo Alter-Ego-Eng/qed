@@ -227,6 +227,9 @@ def eval : Env → Expr → Option Val
   -- The gate's semantics speaks of one object: another one's values are
   -- unknown to it (navigation, step 28a, is typed, not evaluated).
   | _, .Member _ _ => none
+  -- Another object: unknown here, like an attribute of a contained one.
+  | _, .Linked _ => none
+  | _, .LinkedFrom _ _ => none
   -- An optional value is given when it has a value; a new object's optional
   -- value without an initial value is absent.
   | ρ, .Presence v p => some (.bool ((eval ρ v).isSome == p))

@@ -363,6 +363,13 @@ inductive Expr where
     bits minus 1` is one less than the power; the exponent needs
     parentheses when it is a sum (`2 to the power of (the bits minus 1)`). -/
   | PowerOfTwo (exponent : Expr)
+  /-- `the customer`: the object at the far end of an association whose end
+    holds at most one object, followed from this object (navigation through
+    associations, step 28d). `the name of the customer` reads an attribute
+    of it, as for an object reached through containment. -/
+  | Linked («end» : Id)
+  /-- `the customer of the order`: the same, followed from another object. -/
+  | LinkedFrom (object : Expr) («end» : Id)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -417,6 +424,8 @@ partial def Expr.toJsonImpl : Expr → Json
   | .EndOf list which => .obj #[("EndOf", .obj #[("list", toJson list), ("which", toJson which)])]
   | .AllDistinct parts => .obj #[("AllDistinct", .obj #[("parts", (Json.ofArray toJson) parts)])]
   | .PowerOfTwo exponent => .obj #[("PowerOfTwo", .obj #[("exponent", Expr.toJsonImpl exponent)])]
+  | .Linked «end» => .obj #[("Linked", .obj #[("end", toJson «end»)])]
+  | .LinkedFrom object «end» => .obj #[("LinkedFrom", .obj #[("object", Expr.toJsonImpl object), ("end", toJson «end»)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -459,6 +468,8 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "EndOf" => return .EndOf (← body.getWith fromJson? "list") (← body.getWith fromJson? "which")
   | "AllDistinct" => return .AllDistinct (← body.getWith (Json.toArray fromJson?) "parts")
   | "PowerOfTwo" => return .PowerOfTwo (← body.getWith Expr.fromJsonImpl "exponent")
+  | "Linked" => return .Linked (← body.getWith fromJson? "end")
+  | "LinkedFrom" => return .LinkedFrom (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "end")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -494,6 +505,7 @@ def uses (e : Expr) (name : String) : Bool :=
       | .Lowercase part1 => decide ((uses part1 name) = true)
       | .Spell _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
       | .PowerOfTwo part1 => decide ((uses part1 name) = true)
+      | .LinkedFrom part1 _ => decide ((uses part1 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -536,6 +548,7 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .Lowercase part1 => decide ((calls part1 operation) = true)
       | .Spell _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
       | .PowerOfTwo part1 => decide ((calls part1 operation) = true)
+      | .LinkedFrom part1 _ => decide ((calls part1 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -579,6 +592,7 @@ def reads (e : Expr) (list : String) : Bool :=
       | .Lowercase part1 => decide ((reads part1 list) = true)
       | .Spell _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
       | .PowerOfTwo part1 => decide ((reads part1 list) = true)
+      | .LinkedFrom part1 _ => decide ((reads part1 list) = true)
       | _ => false) = true) then true else
   false)
   match e with

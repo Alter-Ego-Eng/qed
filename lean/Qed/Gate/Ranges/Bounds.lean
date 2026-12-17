@@ -569,6 +569,8 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
     exact roundsBound_sound hB (fun B' ρ' i w hB' h1 h2 => ihst hB' i w h1 h2) n.toNat S i x0 v
       (fun a ha => by subst ha; exact ihs hB S a hS hx0) hR he
   | Member _ _ _ => intro i v hb he; simp [eval] at he
+  | Linked _ => intro i v hb he; simp [eval] at he
+  | LinkedFrom _ _ _ => intro i v hb he; simp [eval] at he
   | Presence _ _ _ => intro i v hb he; simp [eval] at he
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Parts _ _ _ _ _ _ => intro i v hb he; simp [eval] at he

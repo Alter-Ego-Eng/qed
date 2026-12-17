@@ -165,6 +165,9 @@ pub fn lower(e: &Expr) -> Value {
         Expr::PowerOfTwo { .. } => {
             unreachable!("`2 to the power of` is refused before lowering")
         }
+        Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
+            unreachable!("associations are refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -435,6 +438,8 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         let has = |f: fn(&Expr) -> bool| qed_model::expr::any(e, &f);
         let reason = if has(|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
+        } else if has(|x| matches!(x, Expr::Linked { .. } | Expr::LinkedFrom { .. })) {
+            "following an association (\"the customer\", \"the name of the customer\") is not generated for services yet"
         } else if has(|x| matches!(x, Expr::AllDistinct { .. })) {
             "`… are distinct` is not generated for services yet"
         } else if has(|x| {

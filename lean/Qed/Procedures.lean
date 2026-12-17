@@ -81,6 +81,8 @@ def lower : Expr → Value
   | .AllDistinct _ => .Truth false
   -- Never reached either: fixed-size targets refuse powers (step 28c).
   | .PowerOfTwo _ => .Truth false
+  -- Never reached either: fixed-size targets refuse associations.
+  | .Linked _ | .LinkedFrom _ _ => .Truth false
   -- Never reached either: fixed-size targets refuse text tests.
   | .TextTest _ _ => .Truth false
   -- Expanded before the gate reads the model, like derived values.
