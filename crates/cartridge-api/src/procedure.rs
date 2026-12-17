@@ -174,6 +174,9 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Linked { .. } | Expr::LinkedFrom { .. } => {
             unreachable!("an object, not one of its values, is refused before lowering")
         }
+        Expr::LinkedCount { .. } | Expr::LinkedEach { .. } => {
+            unreachable!("lists through associations are refused before lowering")
+        }
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -505,6 +508,8 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             |x: &Expr| matches!(x, Expr::Member { object, .. } if linked_path(object).is_some());
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
+        } else if has(&|x| matches!(x, Expr::LinkedCount { .. } | Expr::LinkedEach { .. })) {
+            "the objects of an end holding a list (\"the number of the orders\", \"for each order of the orders\") are not read by services yet"
         } else if has(
             &|x| matches!(x, Expr::Presence { value, .. } if linked_path(value).is_some()),
         ) {

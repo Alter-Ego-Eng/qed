@@ -230,6 +230,9 @@ def eval : Env → Expr → Option Val
   -- Another object: unknown here, like an attribute of a contained one.
   | _, .Linked _ => none
   | _, .LinkedFrom _ _ => none
+  -- The objects of a far end holding a list: unknown here too.
+  | _, .LinkedCount _ => none
+  | _, .LinkedEach _ _ _ _ => none
   -- An optional value is given when it has a value; a new object's optional
   -- value without an initial value is absent. Whether another object, or a
   -- value of it, is there is unknown, like its values (step 28d).

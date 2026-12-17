@@ -119,8 +119,11 @@ impl Resolver {
                 op: UnaryOp::Not,
                 operand: Box::new(self.expr(scope, inner)?),
             },
-            S::Count(list) => Expr::Count {
-                list: self.list_attr(scope, list)?.id.clone(),
+            S::Count(list) => match self.list_end(scope, list)? {
+                Some(end) => Expr::LinkedCount { end },
+                None => Expr::Count {
+                    list: self.list_attr(scope, list)?.id.clone(),
+                },
             },
             S::Sum(list) => Expr::Sum {
                 list: self.list_attr(scope, list)?.id.clone(),
@@ -409,6 +412,18 @@ impl Resolver {
                 }
                 None => self.expr(scope, &S::The(name.clone()))?,
             },
+            S::Exists(var, list, body) | S::ForAll(var, list, body)
+                if self.list_end(scope, list)?.is_some() =>
+            {
+                let end = self.list_end(scope, list)?.expect("tested");
+                let (var, body) = self.linked_each(scope, var, &end, body)?;
+                Expr::LinkedEach {
+                    all: matches!(e, S::ForAll(..)),
+                    var,
+                    end,
+                    body: Box::new(body),
+                }
+            }
             S::Exists(var, list, body) => {
                 let (var, list, body) = self.quantified(scope, var, list, body)?;
                 Expr::Exists {
@@ -792,6 +807,72 @@ impl Resolver {
     }
 
     /// A list attribute named in a scope.
+    /// The far end holding a list that `the orders` names, from this
+    /// object, when no list attribute has that name (step 28d).
+    pub(super) fn list_end(&self, scope: &Scope<'_>, name: &Name) -> Result<Option<String>, Error> {
+        if name.words.is_empty() {
+            return Ok(None);
+        }
+        let n = self.name(name)?;
+        if self.find_attr(scope.model, scope.class, &n).is_some() {
+            return Ok(None);
+        }
+        Ok(scope
+            .class
+            .and_then(|c| crate::expr::far_end(scope.model, &scope.model.classes[c].id, &n))
+            .filter(|e| e.multiplicity.upper != Some(1))
+            .map(|e| e.id.clone()))
+    }
+
+    /// `for each order of the orders, …`: the order names each object of
+    /// the far end in the condition, as a parameter of its class.
+    fn linked_each(
+        &self,
+        scope: &Scope<'_>,
+        var: &Name,
+        end: &str,
+        body: &syntax::Expr,
+    ) -> Result<(String, Expr), Error> {
+        let v = self.name(var)?;
+        if scope.params.iter().any(|p| p.name == v)
+            || self.find_attr(scope.model, scope.class, &v).is_some()
+        {
+            return Err(Error::at(
+                var.pos,
+                format!(
+                    "\"{}\" already names an attribute or parameter: give the object another name",
+                    var.words.join(" ")
+                ),
+            ));
+        }
+        let participant = scope
+            .model
+            .associations
+            .iter()
+            .flat_map(|a| &a.ends)
+            .find(|e| e.id == end)
+            .map(|e| e.participant.clone())
+            .unwrap_or_default();
+        let mut params = scope.params.to_vec();
+        params.push(Parameter {
+            name: v.clone(),
+            r#type: crate::ir::TypeRef::ClassTypeRef {
+                target: participant,
+            },
+            range: None,
+            length: None,
+            capacity: None,
+        });
+        let inner = Scope {
+            model: scope.model,
+            class: scope.class,
+            params: &params,
+            post: scope.post,
+            bound: Some(var.clone()),
+        };
+        Ok((v, self.expr(&inner, body)?))
+    }
+
     pub(super) fn list_attr<'m>(
         &self,
         scope: &Scope<'m>,
@@ -840,7 +921,7 @@ fn single_end(end: &crate::ir::AssociationEnd, name: &syntax::Name) -> Result<St
         return Err(Error::at(
             name.pos,
             format!(
-                "the {} are a list of the association {association}: lists through associations are not read yet (only an end with at most one object)",
+                "the {0} are a list of the association {association}: read it with \"the number of the {0}\", \"for each … of the {0}, …\" or \"there is … of the {0} such that …\"",
                 name.words.join(" "),
             ),
         ));

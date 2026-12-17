@@ -78,7 +78,7 @@ def opCtx (m : Model) (o : Operation) : Ctx :=
   | some k => classCtx m k o.params.toList
   | none => { attrs := [], params := o.params.toList, literals := literals m, ops := m.operations.toList,
               members := m.classes.toList.map fun k => (k.id, inheritedAttrs m m.classes.size k),
-              supers := supers m, links := links m }
+              supers := supers m, links := links m, lists := lists m }
 
 /-- What a case sees: the operation's context, with the decreasing parameter
 read as the kind the case tests (`if the e is a Binary`, step 35e). -/
@@ -167,6 +167,8 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Accumulate v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   -- A part is an object: it has no interval.
   | .Parts _ _ _ b => (B, b) :: bodies B b
+  -- The objects of a far end (step 28d): the object is named, like a part.
+  | .LinkedEach _ _ _ b => (B, b) :: bodies B b
   | .Unary _ e => bodies B e
   | .Length e => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r

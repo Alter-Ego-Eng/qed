@@ -79,6 +79,7 @@ Operation binds with e (Expr) and name (text of at most 200 characters) gives bo
   - true if the e is a Distinct and the other of the e is equal to the name
   - true if the e is a Spell and the var of the e is equal to the name
   - true if the e is a Spell and the index of the e is equal to the name
+  - true if the e is a LinkedEach and the var of the e is equal to the name
   - false otherwise
 
 An Expr is abstract.
@@ -351,3 +352,20 @@ A LinkedFrom is a kind of Expr and has:
     > The object the association is followed from.
   - end: reference to AssociationEnd
     > The far end, named by its name in the association.
+
+A LinkedCount is a kind of Expr and has:
+> `the number of the orders`: how many objects the far end of an
+> association holds for this object, when it holds a list (step 28d).
+  - end: reference to AssociationEnd
+    > The far end, named by its name in the association.
+
+A LinkedEach is a kind of Expr and has:
+> `for each order of the orders, …` (all true) and `there is an order of
+> the orders such that …` (all false): a quantifier over the objects the
+> far end of an association holds for this object (step 28d).
+  - all: boolean
+  - var: text
+    > The object's name in the condition.
+  - end: reference to AssociationEnd
+    > The far end, named by its name in the association.
+  - body: Expr

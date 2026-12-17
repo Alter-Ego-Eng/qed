@@ -471,6 +471,20 @@ pub enum Expr {
         object: Box<Expr>,
         end: Id,
     },
+    /// `the number of the orders`: how many objects the far end of an
+    /// association holds for this object, when it holds a list (step 28d).
+    LinkedCount {
+        end: Id,
+    },
+    /// `for each order of the orders, …` (all true) and `there is an order of
+    /// the orders such that …` (all false): a quantifier over the objects the
+    /// far end of an association holds for this object (step 28d).
+    LinkedEach {
+        all: bool,
+        var: String,
+        end: Id,
+        body: Box<Expr>,
+    },
 }
 
 /// One part of a list of values that `are distinct` compares: the lists
@@ -516,6 +530,7 @@ impl Expr {
             Expr::Spell { text, value, .. } => vec![&**text, &**value],
             Expr::PowerOfTwo { exponent, .. } => vec![&**exponent],
             Expr::LinkedFrom { object, .. } => vec![&**object],
+            Expr::LinkedEach { body, .. } => vec![&**body],
             _ => Vec::new(),
         }
     }
@@ -547,6 +562,7 @@ impl Expr {
             Expr::Spell { text, value, .. } => vec![&mut **text, &mut **value],
             Expr::PowerOfTwo { exponent, .. } => vec![&mut **exponent],
             Expr::LinkedFrom { object, .. } => vec![&mut **object],
+            Expr::LinkedEach { body, .. } => vec![&mut **body],
             _ => Vec::new(),
         }
     }
@@ -587,5 +603,5 @@ pub fn reads(e: &Expr, list: &str) -> bool {
 /// name (`qed_model::expr::rename_param` leaves such parts alone).
 #[rustfmt::skip]
 pub fn binds(e: &Expr, name: &str) -> bool {
-    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name)) || matches!(e, Expr::Spell { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Spell { index: e_index, .. } if (*e_index) == (*name))
+    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name)) || matches!(e, Expr::Spell { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Spell { index: e_index, .. } if (*e_index) == (*name)) || matches!(e, Expr::LinkedEach { var: e_var, .. } if (*e_var) == (*name))
 }

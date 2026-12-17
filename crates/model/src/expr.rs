@@ -33,6 +33,7 @@ fn rename_in(e: &mut Expr, from: &str, to: &str) {
             Expr::ElementsOf { object, .. } | Expr::Parts { object, .. } => {
                 rename_in(object, from, to)
             }
+            Expr::LinkedEach { .. } => {}
             Expr::Repeat { start, .. } => rename_in(start, from, to),
             Expr::Spell { text, .. } => rename_in(text, from, to),
             _ => {}
@@ -94,12 +95,14 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::ElementsOf { .. }
         | Expr::Parts { .. }
         | Expr::Distinct { .. }
-        | Expr::AllDistinct { .. } => prim(P::Bool),
+        | Expr::AllDistinct { .. }
+        | Expr::LinkedEach { .. } => prim(P::Bool),
         Expr::IntLit { .. }
         | Expr::Count { .. }
         | Expr::Length { .. }
         | Expr::Repeat { .. }
         | Expr::Accumulate { .. }
+        | Expr::LinkedCount { .. }
         | Expr::PowerOfTwo { .. } => prim(P::Int),
         Expr::DecimalLit { .. } => prim(P::Decimal),
         Expr::StringLit { .. }

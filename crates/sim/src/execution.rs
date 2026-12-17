@@ -613,6 +613,8 @@ impl<'a> Sim<'a> {
             | Expr::PowerOfTwo { .. }
             | Expr::Linked { .. }
             | Expr::LinkedFrom { .. }
+            | Expr::LinkedCount { .. }
+            | Expr::LinkedEach { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

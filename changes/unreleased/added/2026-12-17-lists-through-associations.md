@@ -1,0 +1,1 @@
+- The objects of an end holding a list are read in rules, guards and effects: `the number of the orders`, `for each order of the orders, …`, `there is an order of the orders such that …` (step 28d). The gate types them; services refuse them for now.

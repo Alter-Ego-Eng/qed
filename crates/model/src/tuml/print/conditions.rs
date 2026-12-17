@@ -78,6 +78,25 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
                 condition(element, body)?
             ))
         }
+        // The objects of an end of an association (step 28d).
+        Expr::LinkedEach {
+            all,
+            var,
+            end,
+            body,
+        } => {
+            let v = words(var);
+            let list = words(last_segment(end));
+            let body = condition(element, body)?;
+            Ok(if *all {
+                format!("for each {v} of the {list}, {body}")
+            } else {
+                format!(
+                    "there is {} {v} of the {list} such that {body}",
+                    article(&v, false)
+                )
+            })
+        }
         Expr::ElementsOf {
             all,
             var,
@@ -279,6 +298,7 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             3,
         ),
         Expr::Sum { list } => (format!("the sum of the {}", words(last_segment(list))), 3),
+        Expr::LinkedCount { end } => (format!("the number of the {}", words(last_segment(end))), 3),
         Expr::Member { object, attr } => (
             format!(
                 "the {} of {}",

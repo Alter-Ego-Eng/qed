@@ -136,6 +136,11 @@ classDiagram
   class PowerOfTwo
   class Linked
   class LinkedFrom
+  class LinkedCount
+  class LinkedEach {
+    all: boolean
+    var: text
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -234,6 +239,11 @@ classDiagram
   Expr <|-- LinkedFrom
   LinkedFrom *-- "1" Expr : object
   LinkedFrom --> "1" AssociationEnd : end
+  Expr <|-- LinkedCount
+  LinkedCount --> "1" AssociationEnd : end
+  Expr <|-- LinkedEach
+  LinkedEach --> "1" AssociationEnd : end
+  LinkedEach *-- "1" Expr : body
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -262,6 +272,8 @@ classDiagram
   click PowerOfTwo href "#poweroftwo" "#96;2 to the power of the bits#96;: an integer, written with the base 2 only"
   click Linked href "#linked" "#96;the customer#96;: the object at the far end of an association whose end"
   click LinkedFrom href "#linkedfrom" "#96;the customer of the order#96;: the same, followed from another object."
+  click LinkedCount href "#linkedcount" "#96;the number of the orders#96;: how many objects the far end of an"
+  click LinkedEach href "#linkedeach" "#96;for each order of the orders, …#96; (all true) and #96;there is an order of"
 ```
 
 ## UnaryOp
@@ -846,4 +858,39 @@ Attributes:
 - **end**: reference to AssociationEnd
 
   The far end, named by its name in the association.
+
+## LinkedCount
+
+*Class, a kind of [Expr](#expr).*
+
+`the number of the orders`: how many objects the far end of an
+association holds for this object, when it holds a list (step 28d).
+
+Attributes:
+
+- **end**: reference to AssociationEnd
+
+  The far end, named by its name in the association.
+
+## LinkedEach
+
+*Class, a kind of [Expr](#expr).*
+
+`for each order of the orders, …` (all true) and `there is an order of
+the orders such that …` (all false): a quantifier over the objects the
+far end of an association holds for this object (step 28d).
+
+Attributes:
+
+- **all**: boolean
+
+- **var**: text
+
+  The object's name in the condition.
+
+- **end**: reference to AssociationEnd
+
+  The far end, named by its name in the association.
+
+- **body**: Expr
 

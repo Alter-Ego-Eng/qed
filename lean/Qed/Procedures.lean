@@ -83,6 +83,8 @@ def lower : Expr → Value
   | .PowerOfTwo _ => .Truth false
   -- Never reached either: fixed-size targets refuse associations.
   | .Linked _ | .LinkedFrom _ _ => .Truth false
+  | .LinkedCount _ => .Constant 0
+  | .LinkedEach _ _ _ _ => .Truth false
   -- Never reached either: fixed-size targets refuse text tests.
   | .TextTest _ _ => .Truth false
   -- Expanded before the gate reads the model, like derived values.

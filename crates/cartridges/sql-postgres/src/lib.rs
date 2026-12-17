@@ -260,6 +260,8 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::PowerOfTwo { .. }
         | E::Linked { .. }
         | E::LinkedFrom { .. }
+        | E::LinkedCount { .. }
+        | E::LinkedEach { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(

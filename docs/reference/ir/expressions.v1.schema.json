@@ -1052,6 +1052,62 @@
             "LinkedFrom"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the number of the orders`: how many objects the far end of an\nassociation holds for this object, when it holds a list (step 28d).",
+          "properties": {
+            "LinkedCount": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "end"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LinkedCount"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`for each order of the orders, …` (all true) and `there is an order of\nthe orders such that …` (all false): a quantifier over the objects the\nfar end of an association holds for this object (step 28d).",
+          "properties": {
+            "LinkedEach": {
+              "additionalProperties": false,
+              "properties": {
+                "all": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "all",
+                "var",
+                "end",
+                "body"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LinkedEach"
+          ],
+          "type": "object"
         }
       ]
     },

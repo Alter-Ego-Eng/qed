@@ -370,6 +370,13 @@ inductive Expr where
   | Linked («end» : Id)
   /-- `the customer of the order`: the same, followed from another object. -/
   | LinkedFrom (object : Expr) («end» : Id)
+  /-- `the number of the orders`: how many objects the far end of an
+    association holds for this object, when it holds a list (step 28d). -/
+  | LinkedCount («end» : Id)
+  /-- `for each order of the orders, …` (all true) and `there is an order of
+    the orders such that …` (all false): a quantifier over the objects the
+    far end of an association holds for this object (step 28d). -/
+  | LinkedEach (all : Bool) (var : String) («end» : Id) (body : Expr)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -426,6 +433,8 @@ partial def Expr.toJsonImpl : Expr → Json
   | .PowerOfTwo exponent => .obj #[("PowerOfTwo", .obj #[("exponent", Expr.toJsonImpl exponent)])]
   | .Linked «end» => .obj #[("Linked", .obj #[("end", toJson «end»)])]
   | .LinkedFrom object «end» => .obj #[("LinkedFrom", .obj #[("object", Expr.toJsonImpl object), ("end", toJson «end»)])]
+  | .LinkedCount «end» => .obj #[("LinkedCount", .obj #[("end", toJson «end»)])]
+  | .LinkedEach all var «end» body => .obj #[("LinkedEach", .obj #[("all", toJson all), ("var", toJson var), ("end", toJson «end»), ("body", Expr.toJsonImpl body)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -470,6 +479,8 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "PowerOfTwo" => return .PowerOfTwo (← body.getWith Expr.fromJsonImpl "exponent")
   | "Linked" => return .Linked (← body.getWith fromJson? "end")
   | "LinkedFrom" => return .LinkedFrom (← body.getWith Expr.fromJsonImpl "object") (← body.getWith fromJson? "end")
+  | "LinkedCount" => return .LinkedCount (← body.getWith fromJson? "end")
+  | "LinkedEach" => return .LinkedEach (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith fromJson? "end") (← body.getWith Expr.fromJsonImpl "body")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -506,6 +517,7 @@ def uses (e : Expr) (name : String) : Bool :=
       | .Spell _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
       | .PowerOfTwo part1 => decide ((uses part1 name) = true)
       | .LinkedFrom part1 _ => decide ((uses part1 name) = true)
+      | .LinkedEach _ _ _ part4 => decide ((uses part4 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -549,6 +561,7 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .Spell _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
       | .PowerOfTwo part1 => decide ((calls part1 operation) = true)
       | .LinkedFrom part1 _ => decide ((calls part1 operation) = true)
+      | .LinkedEach _ _ _ part4 => decide ((calls part4 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -593,6 +606,7 @@ def reads (e : Expr) (list : String) : Bool :=
       | .Spell _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
       | .PowerOfTwo part1 => decide ((reads part1 list) = true)
       | .LinkedFrom part1 _ => decide ((reads part1 list) = true)
+      | .LinkedEach _ _ _ part4 => decide ((reads part4 list) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -633,7 +647,10 @@ end
   that reads the name reads that variable, not a parameter of the same
   name (`qed_model::expr::rename_param` leaves such parts alone). -/
 def binds (e : Expr) (name : String) : Bool :=
-  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := false
+  (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := (let rest := false
+  match e with
+  | .LinkedEach _ e_var _ _ => if (e_var = name) then true else rest
+  | _ => rest)
   match e with
   | .Spell _ e_index _ _ => if (e_index = name) then true else rest
   | _ => rest)

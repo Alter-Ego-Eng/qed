@@ -539,6 +539,19 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         }
         Expr::Count { list } => format!("self.{}{at}->size()", last_segment(list)),
         Expr::Sum { list } => format!("self.{}{at}->sum()", last_segment(list)),
+        // The objects of an end of an association (step 28d).
+        Expr::LinkedCount { end } => format!("self.{}{at}->size()", last_segment(end)),
+        Expr::LinkedEach {
+            all,
+            var,
+            end,
+            body,
+        } => format!(
+            "self.{}{at}->{}({var} | {})",
+            last_segment(end),
+            if *all { "forAll" } else { "exists" },
+            expr(body, pre)?
+        ),
         // OCL's max() and min() are undefined on an empty collection; qed's
         // value then (`empty`) comes back from the list's range on import.
         Expr::Extreme { list, extremum, .. } => format!(

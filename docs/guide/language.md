@@ -897,8 +897,32 @@ object are not known to it, as for contained objects. An event changes only
 its own object, so a postcondition may rely on another object's values
 staying as they were (`afterwards the destination is equal to the code of
 the country of the customer`). An end holding at most one object is
-followed; an end holding a list (`the orders` of a customer) is not read
-yet.
+followed as one object.
+
+An end holding a list (`the orders` of a customer) is read as a list of
+objects: `the number of the orders`, `for each order of the orders, …` and
+`there is an order of the orders such that …`, the order named in the
+condition:
+
+```tuml
+Model Shop, version 1.
+
+A Customer has:
+  - credit limit: integer from 0 to 100000, initially 1000
+
+An Order has:
+  - total: integer from 0 to 100000, initially 0
+
+Rule "few orders" for a Customer:
+  the number of the orders is at most 10.
+
+Rule "orders within credit" for a Customer:
+  for each order of the orders, the total of the order is at most the credit limit.
+
+Association Places:
+  - customer: Customer
+  - orders: list of Order
+```
 
 An end that may be empty (`assignee: optional Person`) is read as an
 optional value: `is present` and `is absent` say whether the object is
@@ -935,8 +959,9 @@ The two objects are locked in the same order, so concurrent changes wait
 for each other rather than both passing. A finder reads another object in
 SQL, by a subquery. A rule that reads through more than one association, or
 two objects of the same class, an end that may be empty (services do not
-generate optional values yet), and a query of a list that reads another
-object, are refused by services for now; fixed-size targets refuse
+generate optional values yet), the objects of an end holding a list, and a
+query of a list that reads another object, are refused by services for
+now; fixed-size targets refuse
 associations.
 
 ## Queries
