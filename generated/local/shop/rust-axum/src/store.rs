@@ -58,15 +58,12 @@ impl<'a> FromSql<'a> for OrderLifecycle {
 }
 
 const CUSTOMER_LIST: &str =
-    r#"SELECT "id", "name", "email", "blocked" FROM "customer" ORDER BY "id""#;
+    r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" ORDER BY "id""#;
 const CUSTOMER_GET: &str =
-    r#"SELECT "id", "name", "email", "blocked" FROM "customer" WHERE "id" = $1"#;
-const CUSTOMER_GET_FOR_UPDATE: &str =
-    r#"SELECT "id", "name", "email", "blocked" FROM "customer" WHERE "id" = $1 FOR UPDATE"#;
-const CUSTOMER_INSERT: &str =
-    r#"INSERT INTO "customer" ("id", "name", "email", "blocked") VALUES ($1, $2, $3, $4)"#;
-const CUSTOMER_UPDATE: &str =
-    r#"UPDATE "customer" SET "name" = $2, "email" = $3, "blocked" = $4 WHERE "id" = $1"#;
+    r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" WHERE "id" = $1"#;
+const CUSTOMER_GET_FOR_UPDATE: &str = r#"SELECT "id", "name", "email", "blocked", "credit_limit" FROM "customer" WHERE "id" = $1 FOR UPDATE"#;
+const CUSTOMER_INSERT: &str = r#"INSERT INTO "customer" ("id", "name", "email", "blocked", "credit_limit") VALUES ($1, $2, $3, $4, $5)"#;
+const CUSTOMER_UPDATE: &str = r#"UPDATE "customer" SET "name" = $2, "email" = $3, "blocked" = $4, "credit_limit" = $5 WHERE "id" = $1"#;
 const CUSTOMER_DELETE: &str = r#"DELETE FROM "customer" WHERE "id" = $1"#;
 
 fn customer_from(row: &Row) -> Result<Customer, tokio_postgres::Error> {
@@ -75,6 +72,7 @@ fn customer_from(row: &Row) -> Result<Customer, tokio_postgres::Error> {
         name: row.try_get("name")?,
         email: row.try_get("email")?,
         blocked: row.try_get("blocked")?,
+        credit_limit: row.try_get("credit_limit")?,
     })
 }
 
@@ -106,7 +104,13 @@ pub async fn customer_insert(
     db: &(impl GenericClient + Sync),
     item: &Customer,
 ) -> Result<(), ApiError> {
-    let params: [&(dyn ToSql + Sync); 4] = [&item.id, &item.name, &item.email, &item.blocked];
+    let params: [&(dyn ToSql + Sync); 5] = [
+        &item.id,
+        &item.name,
+        &item.email,
+        &item.blocked,
+        &item.credit_limit,
+    ];
     db.execute(CUSTOMER_INSERT, &params).await?;
     Ok(())
 }
@@ -116,7 +120,13 @@ pub async fn customer_update(
     db: &(impl GenericClient + Sync),
     item: &Customer,
 ) -> Result<(), ApiError> {
-    let params: [&(dyn ToSql + Sync); 4] = [&item.id, &item.name, &item.email, &item.blocked];
+    let params: [&(dyn ToSql + Sync); 5] = [
+        &item.id,
+        &item.name,
+        &item.email,
+        &item.blocked,
+        &item.credit_limit,
+    ];
     db.execute(CUSTOMER_UPDATE, &params).await?;
     Ok(())
 }
@@ -197,6 +207,17 @@ pub async fn order_update(db: &(impl GenericClient + Sync), item: &Order) -> Res
     Ok(())
 }
 
+const ORDER_BY_CUSTOMER_ID: &str = r#"SELECT "id", "total", "item_count", "paid_amount", "currency", "lifecycle", "customer_id" FROM "order" WHERE "customer_id" = $1 ORDER BY "id""#;
+
+/// Every Order whose customer is the one given, by id.
+pub async fn order_by_customer_id(
+    db: &(impl GenericClient + Sync),
+    key: Uuid,
+) -> Result<Vec<Order>, ApiError> {
+    let rows = db.query(ORDER_BY_CUSTOMER_ID, &[&key]).await?;
+    Ok(rows.iter().map(order_from).collect::<Result<_, _>>()?)
+}
+
 const ORDER_QUERY_LARGE_ORDERS: &str = r#"SELECT "id", "total", "item_count", "paid_amount", "currency", "lifecycle", "customer_id" FROM "order" WHERE ("total" >= $1) ORDER BY "id""#;
 
 /// The orders worth at least the minimum, for follow-up by sales.
@@ -225,4 +246,18 @@ pub async fn order_query_currencies_in_use(
         .iter()
         .map(|row| row.try_get(0))
         .collect::<Result<_, _>>()?)
+}
+
+const ORDER_QUERY_ORDERS_OF_BLOCKED_CUSTOMERS: &str = r#"SELECT "id", "total", "item_count", "paid_amount", "currency", "lifecycle", "customer_id" FROM "order" WHERE ((SELECT "blocked" FROM "customer" WHERE "id" = "order"."customer_id") = TRUE) ORDER BY "id""#;
+
+/// The orders whose customer is blocked, for follow-up by support.
+///
+/// Model element `query.ordersOfBlockedCustomers`.
+pub async fn order_query_orders_of_blocked_customers(
+    db: &(impl GenericClient + Sync),
+) -> Result<Vec<Order>, ApiError> {
+    let rows = db
+        .query(ORDER_QUERY_ORDERS_OF_BLOCKED_CUSTOMERS, &[])
+        .await?;
+    Ok(rows.iter().map(order_from).collect::<Result<_, _>>()?)
 }

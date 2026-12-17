@@ -859,19 +859,25 @@ Association Places:
 
 ### Following an association
 
-A rule, a guard or an effect reads the object at the other end of an
-association by the end's name, when that end holds one object: on an order,
-`the customer` is its customer, and `the blocked of the customer` an
-attribute of it. Ends chain: `the code of the country of the customer`.
+A rule, a guard, an effect, a postcondition or a finder reads the object at
+the other end of an association by the end's name, when that end holds one
+object: on an order, `the customer` is its customer, and `the blocked of the
+customer` an attribute of it. Ends chain: `the code of the country of the
+customer`.
 
 ```tuml
 Model Shop, version 1.
 
 A Customer has:
   - blocked: boolean
+  - credit limit: decimal, initially 1000
 
 An Order has:
+  - total: decimal
   - item count: integer from 0 to 50, initially 0
+
+Rule "within credit" for an Order:
+  the total is at most the credit limit of the customer.
 
 State machine Lifecycle for an Order:
   - states: Draft (initial), Placed (final)
@@ -880,19 +886,31 @@ State machine Lifecycle for an Order:
 Association Places:
   - customer: Customer
   - orders: list of Order
+
+Query orders of blocked customers:
+  each Order such that the blocked of the customer is equal to true.
 ```
 
 The gate checks the types of what is read; the ranges of values of another
-object are not known to it, as for contained objects. Only an end holding
-exactly one object is followed; an end holding a list (`the orders` of a
-customer) is not read yet.
+object are not known to it, as for contained objects. An event changes only
+its own object, so a postcondition may rely on another object's values
+staying as they were (`afterwards the destination is equal to the code of
+the country of the customer`). Only an end holding exactly one object is
+followed; an end holding a list (`the orders` of a customer) is not read
+yet.
 
 Services read the objects a guard or an effect needs in the event's
 transaction, by their foreign keys, before the event: `POST
-/api/orders/{id}/place` loads the order's customer, then fires `place`.
-A rule, a query or a postcondition that reads another object is refused for
-now, since a change to that object would have to check it too; fixed-size
-targets refuse associations.
+/api/orders/{id}/place` loads the order's customer, then fires `place`. A
+rule that reads another object is checked when its object is written, and
+again when the other object changes: lowering a customer's credit limit
+below the total of one of their orders is refused with the order's rule.
+The two objects are locked in the same order, so concurrent changes wait
+for each other rather than both passing. A finder reads another object in
+SQL, by a subquery. A rule that reads through more than one association, or
+two objects of the same class, and a query of a list that reads another
+object, are refused by services for now; fixed-size targets refuse
+associations.
 
 ## Queries
 

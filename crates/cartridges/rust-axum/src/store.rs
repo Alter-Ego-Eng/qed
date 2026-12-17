@@ -198,6 +198,47 @@ impl<'a> FromSql<'a> for NAME {
 }
 "#;
 
+/// The objects whose rules read another object, by its key (step 28d): the
+/// handlers of that object check their rules again when it changes. Locked
+/// as the object itself is, so that the check and the change do not race.
+fn by_link(c: &ClassView<'_>, links: &[crate::domain::Link]) -> String {
+    let mut s = String::new();
+    let cols: Vec<String> = c.fields.iter().map(|f| quote(&f.column.name)).collect();
+    let up = c.var.to_ascii_uppercase();
+    let (name, var) = (&c.name, &c.var);
+    for l in links {
+        let konst = format!("{up}_BY_{}", l.key.to_ascii_uppercase());
+        s.push('\n');
+        s.push_str(&constant(
+            &konst,
+            &format!(
+                "SELECT {} FROM {} WHERE {} = $1 ORDER BY \"id\"",
+                cols.join(", "),
+                quote(&c.table.name),
+                quote(&l.column)
+            ),
+        ));
+        s.push_str(&format!(
+            "\n/// Every {} whose {} is the one given, by id.\n",
+            c.class.name,
+            l.key.trim_end_matches("_id").replace('_', " ")
+        ));
+        s.push_str(&layout::signature(
+            0,
+            &format!("pub async fn {var}_by_{}", l.key),
+            &[
+                "db: &(impl GenericClient + Sync)".into(),
+                "key: Uuid".into(),
+            ],
+            &format!(" -> Result<Vec<{name}>, ApiError>"),
+        ));
+        s.push_str(&format!(
+            "    let rows = db.query({konst}, &[&key]).await?;\n    Ok(rows.iter().map({var}_from).collect::<Result<_, _>>()?)\n}}\n"
+        ));
+    }
+    s
+}
+
 /// `src/store.rs`.
 pub fn store_rs(view: &View<'_>) -> Result<String, CartridgeError> {
     let mut s = header_for(view);
@@ -242,6 +283,7 @@ pub fn store_rs(view: &View<'_>) -> Result<String, CartridgeError> {
     }
     for c in &view.classes {
         s.push_str(&table(c));
+        s.push_str(&by_link(c, &crate::domain::rule_links(view, c)?));
         s.push_str(&crate::query::store_part(view, c)?);
     }
     let _ = CALL;

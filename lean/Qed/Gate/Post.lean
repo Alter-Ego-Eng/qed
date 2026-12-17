@@ -79,9 +79,18 @@ def wpSum (t : Transition) (a : Id) : Option Expr :=
     | _ => none
   else some (.Sum a)
 
+/-- An object reached through associations from the object of the event
+(`the country of the customer`, step 28d). -/
+def linkedChain : Expr → Bool
+  | .Linked _ => true
+  | .LinkedFrom o _ => linkedChain o
+  | _ => false
+
 /-- The postcondition, read before the event: what it says of the state
 after the transition, said of the state before it. `none` when it reads what
-the gate does not follow. -/
+the gate does not follow. An event changes only its own object, so a value
+of an object reached through associations reads the same before and after
+it (step 28d). -/
 def wp (t : Transition) : Expr → Option Expr
   | .AttrRef a =>
     match setBy t a with
@@ -96,8 +105,9 @@ def wp (t : Transition) : Expr → Option Expr
   | .Sum a => wpSum t a
   -- Followed only when the transition leaves the list alone.
   | .Extreme a w k => if updated t a then none else some (.Extreme a w k)
-  -- Another object's values: not followed.
-  | .Member _ _ => none
+  -- Another object's values: unchanged by the event when it is reached
+  -- through associations; an element of a list is not followed.
+  | .Member x a => if linkedChain x then some (.Member x a) else none
   | .Linked _ | .LinkedFrom _ _ => none
   | .Presence _ _ => none
   | .ElementsOf _ _ _ _ _ => none
@@ -175,7 +185,7 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | Invoke _ _ _ => intro q h; simp [wp] at h
   | Repeat _ _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Accumulate _ _ _ _ => intro q h; simp [wp] at h
-  | Member _ _ _ => intro q h; simp [wp] at h
+  | Member _ _ _ => intro q h w hw; simp [eval] at hw
   | Linked _ => intro q h; simp [wp] at h
   | LinkedFrom _ _ _ => intro q h; simp [wp] at h
   | Presence _ _ _ => intro q h; simp [wp] at h

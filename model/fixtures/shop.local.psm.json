@@ -177,6 +177,17 @@
         "resource": "order",
         "source": "query.currenciesInUse",
         "span": "GET /api/orders/queries/currencies-in-use"
+      },
+      {
+        "authenticated": true,
+        "event": null,
+        "id": "order.query.orders_of_blocked_customers",
+        "kind": "Query",
+        "method": "Get",
+        "path": "/api/orders/queries/orders-of-blocked-customers",
+        "resource": "order",
+        "source": "query.ordersOfBlockedCustomers",
+        "span": "GET /api/orders/queries/orders-of-blocked-customers"
       }
     ]
   },
@@ -237,6 +248,19 @@
             "primaryKey": false,
             "source": "Customer.blocked",
             "type": "Boolean"
+          },
+          {
+            "allowed": [],
+            "comment": "The most a single order of the customer may be worth.",
+            "id": "customer.credit_limit",
+            "initialValue": null,
+            "maxElements": null,
+            "maxLength": null,
+            "name": "credit_limit",
+            "nullable": false,
+            "primaryKey": false,
+            "source": "Customer.creditLimit",
+            "type": "Numeric"
           }
         ],
         "comment": null,

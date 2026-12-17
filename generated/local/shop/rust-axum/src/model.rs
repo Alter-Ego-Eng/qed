@@ -135,6 +135,8 @@ pub struct Customer {
     pub email: String,
     /// A blocked customer cannot place orders.
     pub blocked: bool,
+    /// The most a single order of the customer may be worth.
+    pub credit_limit: Decimal,
 }
 
 /// A new Customer, as a client creates it.
@@ -145,6 +147,8 @@ pub struct NewCustomer {
     pub email: String,
     #[serde(default)]
     pub blocked: Option<bool>,
+    #[serde(default)]
+    pub credit_limit: Option<Decimal>,
 }
 
 /// Changes to Customer: absent fields stay as they are.
@@ -157,6 +161,8 @@ pub struct CustomerChanges {
     pub email: Option<String>,
     #[serde(default)]
     pub blocked: Option<bool>,
+    #[serde(default)]
+    pub credit_limit: Option<Decimal>,
 }
 
 impl Customer {
@@ -167,6 +173,7 @@ impl Customer {
             name: new.name,
             email: new.email,
             blocked: new.blocked.unwrap_or(false),
+            credit_limit: new.credit_limit.unwrap_or_else(|| Decimal::from(1000)),
         }
     }
 
@@ -180,6 +187,9 @@ impl Customer {
         }
         if let Some(value) = changes.blocked {
             self.blocked = value;
+        }
+        if let Some(value) = changes.credit_limit {
+            self.credit_limit = value;
         }
     }
 
@@ -275,6 +285,19 @@ impl Order {
             violations.push(Violation::rule(
                 "Order.nonNegativeTotal",
                 "rule \"non negative total\": the total is at least 0",
+            ));
+        }
+        violations
+    }
+
+    /// The rules that read other objects and do not hold for this object.
+    pub fn linked_violations(&self, customer: &Customer) -> Vec<Violation> {
+        let mut violations = Vec::new();
+        let holds = self.total <= customer.credit_limit;
+        if !holds {
+            violations.push(Violation::rule(
+                "Order.withinCredit",
+                "rule \"within credit\": the total is at most the credit limit of the customer",
             ));
         }
         violations

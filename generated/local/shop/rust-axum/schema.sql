@@ -6,6 +6,7 @@ CREATE TABLE "customer" (
   "name" text NOT NULL,
   "email" text NOT NULL,
   "blocked" boolean NOT NULL,
+  "credit_limit" numeric NOT NULL,
   CONSTRAINT "customer_pkey" PRIMARY KEY ("id")
 );
 
@@ -25,3 +26,4 @@ ALTER TABLE "order" ADD CONSTRAINT "order_customer_id_fkey"
 CREATE INDEX "order_customer_id_idx" ON "order" ("customer_id");
 
 COMMENT ON COLUMN "customer"."blocked" IS 'A blocked customer cannot place orders.';
+COMMENT ON COLUMN "customer"."credit_limit" IS 'The most a single order of the customer may be worth.';

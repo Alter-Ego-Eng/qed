@@ -60,8 +60,9 @@ pub struct Link {
     pub var: String,
     /// The variable it is reached from (`None`: the object of the event).
     pub from: Option<String>,
-    /// The field of that object holding the foreign key.
+    /// The field of that object holding the foreign key, and its column.
     pub key: String,
+    pub column: String,
     /// The store prefix and the type of the object loaded.
     pub store: String,
     pub ty: String,
@@ -73,19 +74,79 @@ pub fn event_links(
     c: &ClassView<'_>,
     e: &Event<'_>,
 ) -> Result<Vec<Link>, CartridgeError> {
-    use qed_cartridge_api::procedure::linked_paths;
+    let values: Vec<&Expr> = e
+        .transitions
+        .iter()
+        .flat_map(|t| {
+            t.guard
+                .iter()
+                .chain(t.effect.iter().map(|a| &a.value))
+                .chain(t.updates.iter().filter_map(|u| u.value.as_ref()))
+        })
+        .collect();
+    let element = e.transitions.first().map_or("", |t| t.id.as_str());
+    links_of(view, c, &values, e.params, element)
+}
+
+/// Whether a rule reads values of another object (step 28d): it is checked
+/// apart, once the handler has loaded that object.
+pub fn reads_linked(e: &Expr) -> bool {
     let mut paths = Vec::new();
-    for t in &e.transitions {
-        let values = t
-            .guard
-            .iter()
-            .chain(t.effect.iter().map(|a| &a.value))
-            .chain(t.updates.iter().filter_map(|u| u.value.as_ref()));
-        for v in values {
-            linked_paths(v, &mut paths);
+    qed_cartridge_api::procedure::linked_paths(e, &mut paths);
+    !paths.is_empty()
+}
+
+/// The objects the rules of a class that read other objects need.
+pub fn rule_links(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<Link>, CartridgeError> {
+    let values: Vec<&Expr> = c
+        .rules
+        .iter()
+        .map(|r| &r.expr)
+        .filter(|e| reads_linked(e))
+        .collect();
+    let element = c
+        .rules
+        .iter()
+        .find(|r| reads_linked(&r.expr))
+        .map_or("", |r| r.id.as_str());
+    let links = links_of(view, c, &values, &[], element)?;
+    // A rule is checked again when an object it reads changes: the handler
+    // of that object finds the objects whose rules read it by their foreign
+    // key, which one association away is a column of their table.
+    if links.iter().any(|l| l.from.is_some()) {
+        return Err(unsupported(
+            element,
+            "a rule that reads through more than one association (\"the code of the country of the customer\") is not checked by services yet",
+        ));
+    }
+    for (i, l) in links.iter().enumerate() {
+        if l.ty == c.name || links[..i].iter().any(|m| m.ty == l.ty) {
+            return Err(unsupported(
+                element,
+                format!(
+                    "the rules of {} read two objects of the class {}, or one of their own class: not checked by services yet",
+                    c.class.name, l.ty
+                ),
+            ));
         }
     }
-    let element = e.transitions.first().map_or("", |t| t.id.as_str());
+    Ok(links)
+}
+
+/// The objects the values read, through associations, in the order to load
+/// them (prefixes first).
+pub fn links_of(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    values: &[&Expr],
+    params: &[Parameter],
+    element: &str,
+) -> Result<Vec<Link>, CartridgeError> {
+    use qed_cartridge_api::procedure::linked_paths;
+    let mut paths = Vec::new();
+    for v in values {
+        linked_paths(v, &mut paths);
+    }
     let mut links: Vec<Link> = Vec::new();
     for path in paths {
         let (near, from) = match &path[..path.len() - 1] {
@@ -129,10 +190,13 @@ pub fn event_links(
             .iter()
             .find(|v| v.class.id == target)
             .ok_or_else(|| unsupported(element, format!("{target} is not stored")))?;
-        if e.params
+        if params
             .iter()
             .any(|p| rust::ident(&rust::snake(&p.name)) == var)
-            || ["item", "db", "tx", "id", "app", "params"].contains(&var.as_str())
+            || [
+                "item", "db", "tx", "id", "app", "params", "new", "changes", "other",
+            ]
+            .contains(&var.as_str())
         {
             return Err(unsupported(
                 element,
@@ -147,6 +211,7 @@ pub fn event_links(
             var,
             from,
             key: key.ident.clone(),
+            column: key.column.name.clone(),
             store: target_view.var.clone(),
             ty: target_view.name.clone(),
         });

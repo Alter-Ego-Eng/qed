@@ -493,8 +493,9 @@ pub fn linked_paths(e: &Expr, out: &mut Vec<Vec<String>>) {
 /// until the repository reads it (roadmap, step 28d).
 pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
     let mut found: Option<(String, &str)> = None;
-    // `events`: a guard or an effect, which may read values of objects
-    // reached through associations (step 28d); the handler loads them.
+    // `events`: anything but a query of a list, which may read values of
+    // objects reached through associations (step 28d); the handler loads
+    // them (rules: one association away, checked by the cartridge).
     let mut look = |e: &Expr, element: &str, events: bool| {
         if found.is_some() {
             return;
@@ -505,7 +506,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
         } else if !events && has(&linked_member) {
-            "a rule, query or postcondition that reads another object (\"the blocked of the customer\") is not checked by services yet; guards and effects may read it"
+            "a query of a list that reads another object (\"the blocked of the customer\") is not generated for services yet; rules, guards, effects, postconditions and finders may read it"
         } else if stray_links(e) {
             "an object reached through an association is used as a whole; services read its values (\"the name of the customer\")"
         } else if has(&|x| matches!(x, Expr::AllDistinct { .. })) {
@@ -529,7 +530,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     };
     for c in &model.classes {
         for r in &c.invariants {
-            look(&r.expr, &r.id, false);
+            look(&r.expr, &r.id, true);
         }
         if let Some(sm) = &c.statemachine {
             for t in &sm.transitions {
@@ -539,15 +540,18 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
                 for a in &t.effect {
                     look(&a.value, &t.id, true);
                 }
+                // Proved by the gate; services do not check it again.
                 if let Some(p) = &t.afterwards {
-                    look(p, &t.id, false);
+                    look(p, &t.id, true);
                 }
             }
         }
     }
     for q in &model.queries {
         if let Some(e) = &q.condition {
-            look(e, &q.id, false);
+            // A finder's condition is SQL, which reads other objects by
+            // subqueries; a query of a list is not yet.
+            look(e, &q.id, q.selects.is_some());
         }
     }
     match found {

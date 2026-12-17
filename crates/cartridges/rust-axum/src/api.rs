@@ -120,9 +120,18 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &[state, format!("Json(new): Json<{}>", c.new_name())],
                 &format!(" -> Result<(StatusCode, Json<{ty}>), ApiError>"),
             ));
-            s.push_str(&format!(
-                "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let db = app.pool.get().await?;\n    store::{var}_insert(&**db, &item).await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
-            ));
+            let own = own_checks(view, c, &[])?;
+            if own.is_empty() {
+                s.push_str(&format!(
+                    "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let db = app.pool.get().await?;\n    store::{var}_insert(&**db, &item).await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
+                ));
+            } else {
+                // Stored first, so that a missing object is the reference
+                // error of the database; then the rules that read it.
+                s.push_str(&format!(
+                    "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    store::{var}_insert(&*tx, &item).await?;\n{own}    tx.commit().await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
+                ));
+            }
         }
         OperationKind::Read => {
             s.push_str(&layout::signature(
@@ -146,8 +155,9 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 ],
                 &format!(" -> Result<Json<{ty}>, ApiError>"),
             ));
+            let checks = format!("{}{}", own_checks(view, c, &[])?, reverse_checks(view, c)?);
             s.push_str(&format!(
-                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n{checks}    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
         }
         OperationKind::Delete => {
@@ -184,15 +194,28 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
             ));
             // Objects reached through associations, read in the same
             // transaction before the event (step 28d).
+            // Those the rules read too are locked, as in `own_checks`.
+            let ruled: Vec<String> = crate::domain::rule_links(view, c)?
+                .into_iter()
+                .map(|l| l.var)
+                .collect();
             let mut loads = String::new();
+            let mut loaded = Vec::new();
             for l in crate::domain::event_links(view, c, e)? {
                 let from = l.from.as_deref().unwrap_or("item");
+                let lock = l.from.is_none() && ruled.contains(&l.var);
                 loads.push_str(&format!(
-                    "    let {} = store::{}_get(&*tx, {from}.{}, false).await?;\n",
+                    "    let {} = store::{}_get(&*tx, {from}.{}, {lock}).await?;\n",
                     l.var, l.store, l.key
                 ));
                 args.push(format!("&{}", l.var));
+                loaded.push(l.var);
             }
+            let checks = format!(
+                "{}{}",
+                own_checks(view, c, &loaded)?,
+                reverse_checks(view, c)?
+            );
             let fire = format!("    item.{}({})?;", e.method, args.join(", "));
             if fire.len() > WIDTH {
                 return Err(unsupported(
@@ -201,7 +224,7 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 ));
             }
             s.push_str(&format!(
-                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{loads}{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
+                "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{loads}{fire}\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n{checks}    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
         }
         OperationKind::Query => {
@@ -356,6 +379,67 @@ fn ensure(violations: Vec<Violation>) -> Result<(), ApiError> {
     s.push_str("        .merge(api)\n        .layer(middleware::from_fn(telemetry::observe))\n        .with_state(app)\n}\n");
     for op in ops {
         s.push_str(&handler(view, op)?);
+    }
+    Ok(s)
+}
+
+/// The rules of the object that read other objects (step 28d): those
+/// objects, loaded and locked in the handler's transaction so that a change
+/// to them waits for it, then the check. `loaded`: already loaded (by the
+/// event, locked).
+fn own_checks(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    loaded: &[String],
+) -> Result<String, CartridgeError> {
+    let links = crate::domain::rule_links(view, c)?;
+    if links.is_empty() {
+        return Ok(String::new());
+    }
+    let mut s = String::new();
+    for l in links.iter().filter(|l| !loaded.contains(&l.var)) {
+        s.push_str(&format!(
+            "    let {} = store::{}_get(&*tx, item.{}, true).await?;\n",
+            l.var, l.store, l.key
+        ));
+    }
+    let args: Vec<String> = links.iter().map(|l| format!("&{}", l.var)).collect();
+    s.push_str(&format!(
+        "    ensure(item.linked_violations({}))?;\n",
+        args.join(", ")
+    ));
+    Ok(s)
+}
+
+/// The rules of other objects that read this one (step 28d), checked again
+/// after it changed: the objects are found by their foreign key, in the
+/// transaction that holds this object locked.
+fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError> {
+    let mut s = String::new();
+    for other in &view.classes {
+        let links = crate::domain::rule_links(view, other)?;
+        for l in links.iter().filter(|l| l.store == c.var) {
+            s.push_str(&format!(
+                "    for other in store::{}_by_{}(&*tx, item.id).await? {{\n",
+                other.var, l.key
+            ));
+            let mut args = Vec::new();
+            for m in &links {
+                if m.var == l.var {
+                    args.push("&item".to_string());
+                } else {
+                    s.push_str(&format!(
+                        "        let {} = store::{}_get(&*tx, other.{}, false).await?;\n",
+                        m.var, m.store, m.key
+                    ));
+                    args.push(format!("&{}", m.var));
+                }
+            }
+            s.push_str(&format!(
+                "        ensure(other.linked_violations({}))?;\n    }}\n",
+                args.join(", ")
+            ));
+        }
     }
     Ok(s)
 }

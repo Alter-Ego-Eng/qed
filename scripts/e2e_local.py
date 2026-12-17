@@ -97,6 +97,22 @@ status, body = call(
     "POST", "/api/orders", dict(order, customer_id="00000000-0000-4000-8000-000000000000")
 )
 check("an order of a missing customer is refused: 409", status == 409 and body["error"] == "reference", body)
+# A rule reads the customer (step 28d): checked when the order is written
+# and again when the customer changes.
+status, body = call("POST", "/api/orders", dict(order, total="2000.00"))
+check(
+    "rule 'within credit' refuses an order above the customer's credit limit: 422",
+    status == 422 and body["violations"][0]["element"] == "Order.withinCredit",
+    body,
+)
+status, body = call("PATCH", f"/api/customers/{cid}", {"credit_limit": "5.00"})
+check(
+    "lowering the credit limit below an order's total is refused: 422 naming the order's rule",
+    status == 422 and body["violations"][0]["element"] == "Order.withinCredit",
+    body,
+)
+status, c = call("GET", f"/api/customers/{cid}")
+check("the refused change was not stored", status == 200 and c["credit_limit"] in ("1000", 1000, "1000.0"), c)
 
 status, body = call("POST", f"/api/orders/{oid}/place")
 check(
@@ -119,8 +135,12 @@ check(
     status == 409 and body["element"] == "Order.Lifecycle[Draft->Placed on place]",
     body,
 )
+status, found = call("GET", "/api/orders/queries/orders-of-blocked-customers")
+check("a finder reads the customer: the blocked customer's order", status == 200 and [x["id"] for x in found] == [oid], found)
 status, c = call("PATCH", f"/api/customers/{cid}", {"blocked": False})
 check("unblock the customer: 200", status == 200 and c["blocked"] is False, c)
+status, found = call("GET", "/api/orders/queries/orders-of-blocked-customers")
+check("no order of a blocked customer once unblocked", status == 200 and found == [], found)
 status, o = call("POST", f"/api/orders/{oid}/place")
 check("place: Placed", status == 200 and o["lifecycle"] == "Placed", o)
 status, body = call("POST", f"/api/orders/{oid}/pay", {"amount": "5"})

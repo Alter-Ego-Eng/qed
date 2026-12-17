@@ -350,6 +350,54 @@ impl SqlScope for FinderScope<'_, '_> {
             .find(|l| l.id == id)
             .map(|l| l.name.clone())
     }
+    /// `(SELECT "blocked" FROM "customer" WHERE "id" = "order"."customer_id")`,
+    /// nested once per association followed.
+    fn linked(&self, object: &qed_model::ir::Expr, attr: &str) -> Result<String, String> {
+        let member = qed_model::ir::Expr::Member {
+            object: Box::new(object.clone()),
+            attr: attr.to_string(),
+        };
+        let links = crate::domain::links_of(self.view, self.class, &[&member], &[], "")
+            .map_err(|e| e.to_string())?;
+        let table = |var: &str| {
+            self.view
+                .classes
+                .iter()
+                .find(|v| v.var == var)
+                .expect("a link reaches a stored class")
+        };
+        // From the selected table outwards: each key is read from the
+        // object before it.
+        let mut key = String::new();
+        for (i, l) in links.iter().enumerate() {
+            let near = match &l.from {
+                None => self.class,
+                Some(v) => table(&links.iter().find(|m| &m.var == v).expect("prefix").store),
+            };
+            key = if i == 0 {
+                format!("{}.{}", quote(&near.table.name), quote(&l.column))
+            } else {
+                format!(
+                    "(SELECT {} FROM {} WHERE \"id\" = {key})",
+                    quote(&l.column),
+                    quote(&near.table.name)
+                )
+            };
+        }
+        let last = links.last().ok_or("no object is followed")?;
+        let target = table(&last.store);
+        let f = target
+            .fields
+            .iter()
+            .find(|f| f.attr.is_some_and(|a| a.id == attr))
+            .filter(|f| !f.column.nullable && f.column.max_elements.is_none())
+            .ok_or_else(|| format!("{attr} is not a stored single value"))?;
+        Ok(format!(
+            "(SELECT {} FROM {} WHERE \"id\" = {key})",
+            quote(&f.column.name),
+            quote(&target.table.name)
+        ))
+    }
 }
 
 /// The SQL and the store function of each finder of a class (`store.rs`).

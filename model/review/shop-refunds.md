@@ -47,6 +47,7 @@ classDiagram
     name: text
     email: text
     blocked: boolean
+    credit limit: decimal
   }
   class Order {
     total: decimal
@@ -74,6 +75,7 @@ classDiagram
     name: text
     email: text
     blocked: boolean
+    credit limit: decimal
   }
   class Order {
     total: decimal
@@ -98,6 +100,7 @@ classDiagram
     name: text
     email: text
     blocked: boolean
+    credit limit: decimal
   }
   class Order {
     total: decimal

@@ -1,7 +1,7 @@
 Model Deliveries, version 1.
 > Navigation through associations (step 28d): a delivery reads its
-> customer and the country the customer lives in, in a guard and in an
-> effect.
+> customer and the country the customer lives in, in a guard, an effect,
+> a postcondition and a finder; a rule reads the customer.
 
 A Country has:
   - code: text
@@ -10,14 +10,19 @@ A Country has:
 A Customer has:
   - name: text
   - blocked: boolean, initially false
+  - heaviest: integer from 0 to 1000, initially 1000
+    > The heaviest delivery the customer accepts.
 
 A Delivery has:
   - weight: integer from 0 to 1000, initially 0
   - destination: text, initially ""
 
+Rule "accepted weight" for a Delivery:
+  the weight is at most the heaviest of the customer.
+
 State machine Route for a Delivery:
   - states: Waiting (initial), Shipped (final)
-  - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer
+  - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer, afterwards the destination is equal to the code of the country of the customer
 
 Association Receives:
   - customer: Customer
@@ -26,3 +31,7 @@ Association Receives:
 Association Lives:
   - residents: list of Customer
   - country: Country
+
+Query stuck deliveries:
+  each Delivery such that the open of the country of the customer is equal to false.
+> The deliveries to countries that are closed.

@@ -110,7 +110,8 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             (f.column.max_elements.is_some() || f.column.max_length.is_some()).then_some((f, a))
         })
         .collect();
-    if c.rules.is_empty() && ranged.is_empty() && sized.is_empty() {
+    let local_rules = c.rules.iter().any(|r| !reads_linked(&r.expr));
+    if !local_rules && ranged.is_empty() && sized.is_empty() {
         s.push_str("        Vec::new()\n    }\n");
     } else {
         s.push_str("        let mut violations = Vec::new();\n");
@@ -191,41 +192,36 @@ pub(super) fn gen_impl(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Car
             class: c,
             params: &[],
         };
-        for r in &c.rules {
-            let (cond, _) = rust::expr(&r.id, &r.expr, &scope)?;
-            let text =
-                qed_model::tuml::rule_condition(r).map_err(|e| unsupported(&r.id, e.message))?;
-            let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
-            let holds = format!("let holds = {cond};");
-            let parts = top_level(&cond);
-            if 8 + holds.len() <= layout::WIDTH {
-                s.push_str(&format!("        {holds}\n"));
-            } else if parts.len() > 1
-                && 20 + parts[0].1.len() <= layout::WIDTH
-                && parts[1..]
-                    .iter()
-                    .all(|(op, p)| 12 + op.len() + 1 + p.len() < layout::WIDTH)
-            {
-                // As rustfmt does: one operand of the `||` or `&&` per line.
-                s.push_str(&format!("        let holds = {}\n", parts[0].1));
-                let last = parts.len() - 1;
-                for (i, (op, p)) in parts[1..].iter().enumerate() {
-                    let end = if i + 1 == last { ";" } else { "" };
-                    s.push_str(&format!("            {op} {p}{end}\n"));
-                }
-            } else {
-                s.push_str(&format!("        let holds =\n            {cond};\n"));
-            }
-            s.push_str("        if !holds {\n");
-            let call = layout::list(
-                12,
-                "violations.push(Violation::rule(",
-                &[rust::string(&r.id), rust::string(&message)],
-                "));",
-                // The whole `Violation::rule(..)` is the argument of `push`.
-                CALL - "Violation::rule()".len(),
-            );
-            s.push_str(&format!("            {call}\n        }}\n"));
+        for r in c.rules.iter().filter(|r| !reads_linked(&r.expr)) {
+            push_rule(&mut s, r, &scope)?;
+        }
+        s.push_str("        violations\n    }\n");
+    }
+
+    // Rules that read other objects (step 28d): checked once the handler
+    // has loaded them, here and when one of them changes.
+    let links = rule_links(view, c)?;
+    if !links.is_empty() {
+        s.push_str(
+            "\n    /// The rules that read other objects and do not hold for this object.\n",
+        );
+        let mut params = vec!["&self".to_string()];
+        params.extend(links.iter().map(|l| format!("{}: &{}", l.var, l.ty)));
+        s.push_str(&layout::signature(
+            4,
+            "pub fn linked_violations",
+            &params,
+            " -> Vec<Violation>",
+        ));
+        s.push_str("        let mut violations = Vec::new();\n");
+        let scope = ClassScope {
+            links: &links,
+            view,
+            class: c,
+            params: &[],
+        };
+        for r in c.rules.iter().filter(|r| reads_linked(&r.expr)) {
+            push_rule(&mut s, r, &scope)?;
         }
         s.push_str("        violations\n    }\n");
     }
@@ -507,4 +503,46 @@ pub(super) fn gen_event(
     }
     s.push_str("        }\n    }\n");
     Ok(s)
+}
+
+/// One rule of `violations`: `let holds = …; if !holds { … }`.
+fn push_rule(
+    s: &mut String,
+    r: &Invariant,
+    scope: &ClassScope<'_, '_>,
+) -> Result<(), CartridgeError> {
+    let (cond, _) = rust::expr(&r.id, &r.expr, scope)?;
+    let text = qed_model::tuml::rule_condition(r).map_err(|e| unsupported(&r.id, e.message))?;
+    let message = format!("rule \"{}\": {}", tuml_words(&r.name), text);
+    let holds = format!("let holds = {cond};");
+    let parts = top_level(&cond);
+    if 8 + holds.len() <= layout::WIDTH {
+        s.push_str(&format!("        {holds}\n"));
+    } else if parts.len() > 1
+        && 20 + parts[0].1.len() <= layout::WIDTH
+        && parts[1..]
+            .iter()
+            .all(|(op, p)| 12 + op.len() + 1 + p.len() < layout::WIDTH)
+    {
+        // As rustfmt does: one operand of the `||` or `&&` per line.
+        s.push_str(&format!("        let holds = {}\n", parts[0].1));
+        let last = parts.len() - 1;
+        for (i, (op, p)) in parts[1..].iter().enumerate() {
+            let end = if i + 1 == last { ";" } else { "" };
+            s.push_str(&format!("            {op} {p}{end}\n"));
+        }
+    } else {
+        s.push_str(&format!("        let holds =\n            {cond};\n"));
+    }
+    s.push_str("        if !holds {\n");
+    let call = layout::list(
+        12,
+        "violations.push(Violation::rule(",
+        &[rust::string(&r.id), rust::string(&message)],
+        "));",
+        // The whole `Violation::rule(..)` is the argument of `push`.
+        CALL - "Violation::rule()".len(),
+    );
+    s.push_str(&format!("            {call}\n        }}\n"));
+    Ok(())
 }

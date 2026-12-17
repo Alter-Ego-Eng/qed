@@ -15,6 +15,7 @@ erDiagram
     text name
     text email
     boolean blocked
+    numeric credit_limit
   }
   order {
     uuid id PK
@@ -36,6 +37,7 @@ erDiagram
 | `name` | text | no |  |
 | `email` | text | no |  |
 | `blocked` | boolean | no | A blocked customer cannot place orders. |
+| `credit_limit` | numeric | no | The most a single order of the customer may be worth. |
 
 ### `order`
 
@@ -71,6 +73,7 @@ Base path `/api`. Callers authenticate with a static bearer token.
 | `order.event.cancel` | `POST /api/orders/{id}/cancel` | yes |
 | `order.query.large_orders` | `GET /api/orders/queries/large-orders` | yes |
 | `order.query.currencies_in_use` | `GET /api/orders/queries/currencies-in-use` | yes |
+| `order.query.orders_of_blocked_customers` | `GET /api/orders/queries/orders-of-blocked-customers` | yes |
 
 ## Security
 

@@ -168,6 +168,13 @@ pub trait SqlScope {
     fn column(&self, attr: &str) -> Option<String>;
     fn param(&self, name: &str) -> Option<usize>;
     fn literal(&self, id: &str) -> Option<String>;
+    /// A value of an object reached through associations (`the blocked of
+    /// the customer`, step 28d): a subquery that reads it by the foreign
+    /// keys. `Err` with the reason when it cannot be read.
+    fn linked(&self, object: &qed_model::ir::Expr, attr: &str) -> Result<String, String> {
+        let _ = (object, attr);
+        Err("a finder's condition reads values of the selected class".to_string())
+    }
 }
 
 /// A condition of a finder as a `WHERE` clause (step 24), fully
@@ -224,6 +231,11 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
             )
         }
         E::Length { text } => format!("char_length({})", condition(text, scope)?),
+        E::Member { object, attr }
+            if qed_cartridge_api::procedure::linked_path(object).is_some() =>
+        {
+            scope.linked(object, attr)?
+        }
         E::Contains { text, part } => format!(
             "(strpos({}, {}) > 0)",
             condition(text, scope)?,

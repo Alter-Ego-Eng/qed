@@ -87,7 +87,11 @@ one object, chained as `the code of the country of the customer`; IR
 services in guards and effects: the handler loads the objects by their
 foreign keys in the event's transaction and passes them to the event. The
 shop's `place` refuses orders of blocked customers, checked end to end.
-Next: rules, queries and postconditions that read another object
-(rechecked when that object changes), ends that may be empty (`is
-present`), lists through associations, and the Lean semantics over a
+Then rules (checked again when the object they read changes, both rows
+locked in one order), finders (a SQL subquery per association followed)
+and postconditions (an event changes only its own object), with the
+shop's credit limit checked end to end. Services still refuse rules that
+read through more than one association or two objects of one class, and
+queries of a list that read another object. Next: ends that may be empty
+(`is present`), lists through associations, and the Lean semantics over a
 population.

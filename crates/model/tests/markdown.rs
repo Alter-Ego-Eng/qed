@@ -17,6 +17,8 @@ A **Customer** has:
 * *email*: text
 * **blocked**: boolean, initially false
   > A blocked customer cannot place orders.
+* *credit limit*: decimal, initially 1000
+  > The most a single order of the customer may be worth.
 
 ### An **Order** has:
   - **total**: decimal
@@ -26,6 +28,10 @@ A **Customer** has:
 
 Rule "non negative total" for an **Order**:
   the **total** is *at least* 0.
+
+Rule "within credit" for an **Order**:
+  the total is *at most* the **credit limit** of the `customer`.
+> An order is worth no more than its customer's credit limit, checked again when the limit changes.
 
 State machine **Lifecycle** for an Order:
   - states: **Draft** (initial), Placed, Paid, Delivered (final), Cancelled (final)
@@ -46,6 +52,10 @@ Query **large orders** with minimum (decimal):
 Query currencies in use:
   the **distinct** currency of each Order.
 > The currencies customers have ordered in, each once.
+
+Query **orders of blocked customers**:
+  each Order such that the *blocked* of the customer is equal to true.
+> The orders whose customer is blocked, for follow-up by support.
 "#;
 
 #[test]
@@ -93,7 +103,7 @@ fn decorated_patches_apply() {
         ["total", "itemCount", "paidAmount", "currency", "discount"]
     );
     let customer = m.classes.iter().find(|c| c.name == "Customer").unwrap();
-    assert_eq!(customer.attrs.len(), 2);
+    assert_eq!(customer.attrs.len(), 3);
 }
 
 fn error(text: &str) -> String {

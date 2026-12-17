@@ -89,6 +89,28 @@
               "prim": "Bool"
             }
           }
+        },
+        {
+          "description": "The most a single order of the customer may be worth.",
+          "id": "Customer.creditLimit",
+          "initial": {
+            "IntLit": {
+              "value": 1000
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "creditLimit",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Decimal"
+            }
+          }
         }
       ],
       "derived": [],
@@ -198,6 +220,31 @@
           },
           "id": "Order.nonNegativeTotal",
           "name": "nonNegativeTotal"
+        },
+        {
+          "description": "An order is worth no more than its customer's credit limit, checked again when the limit changes.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Order.total"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "Member": {
+                  "attr": "Customer.creditLimit",
+                  "object": {
+                    "Linked": {
+                      "end": "Places.customer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Order.withinCredit",
+          "name": "withinCredit"
         }
       ],
       "name": "Order",
@@ -478,6 +525,40 @@
       "ordering": null,
       "params": [],
       "projection": "Order.currency",
+      "selects": "Order"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "Member": {
+              "attr": "Customer.blocked",
+              "object": {
+                "Linked": {
+                  "end": "Places.customer"
+                }
+              }
+            }
+          },
+          "op": "Eq",
+          "rhs": {
+            "BoolLit": {
+              "value": true
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": "The orders whose customer is blocked, for follow-up by support.",
+      "distinct": false,
+      "element": null,
+      "follows": null,
+      "id": "query.ordersOfBlockedCustomers",
+      "list": null,
+      "name": "ordersOfBlockedCustomers",
+      "ordering": null,
+      "params": [],
+      "projection": null,
       "selects": "Order"
     }
   ],

@@ -150,6 +150,31 @@
               "prim": "Bool"
             }
           }
+        },
+        {
+          "description": "The heaviest delivery the customer accepts.",
+          "id": "Customer.heaviest",
+          "initial": {
+            "IntLit": {
+              "value": 1000
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "heaviest",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
         }
       ],
       "derived": [],
@@ -214,7 +239,33 @@
       "derived": [],
       "description": null,
       "id": "Delivery",
-      "invariants": [],
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Delivery.weight"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "Member": {
+                  "attr": "Customer.heaviest",
+                  "object": {
+                    "Linked": {
+                      "end": "Receives.customer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Delivery.acceptedWeight",
+          "name": "acceptedWeight"
+        }
+      ],
       "name": "Delivery",
       "statemachine": {
         "description": null,
@@ -238,7 +289,31 @@
         "transitions": [
           {
             "after": null,
-            "afterwards": null,
+            "afterwards": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Delivery.destination"
+                  }
+                },
+                "op": "Eq",
+                "rhs": {
+                  "Member": {
+                    "attr": "Country.code",
+                    "object": {
+                      "LinkedFrom": {
+                        "end": "Lives.country",
+                        "object": {
+                          "Linked": {
+                            "end": "Receives.customer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "calls": [],
             "description": null,
             "effect": [
@@ -326,13 +401,53 @@
     }
   ],
   "declared": [],
-  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard and in an\neffect.",
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; a rule reads the customer.",
   "enums": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Deliveries",
   "operations": [],
-  "queries": [],
+  "queries": [
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "Member": {
+              "attr": "Country.open",
+              "object": {
+                "LinkedFrom": {
+                  "end": "Lives.country",
+                  "object": {
+                    "Linked": {
+                      "end": "Receives.customer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "op": "Eq",
+          "rhs": {
+            "BoolLit": {
+              "value": false
+            }
+          }
+        }
+      },
+      "context": null,
+      "description": "The deliveries to countries that are closed.",
+      "distinct": false,
+      "element": null,
+      "follows": null,
+      "id": "query.stuckDeliveries",
+      "list": null,
+      "name": "stuckDeliveries",
+      "ordering": null,
+      "params": [],
+      "projection": null,
+      "selects": "Delivery"
+    }
+  ],
   "requirements": [],
   "uses": [],
   "version": 1

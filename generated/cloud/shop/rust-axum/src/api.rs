@@ -66,6 +66,10 @@ pub fn router(app: App) -> Router {
             "/api/orders/queries/currencies-in-use",
             get(order_query_currencies_in_use),
         )
+        .route(
+            "/api/orders/queries/orders-of-blocked-customers",
+            get(order_query_orders_of_blocked_customers),
+        )
         .route_layer(middleware::from_fn_with_state(
             app.clone(),
             auth::authenticate,
@@ -126,6 +130,9 @@ async fn customer_update(
     item.apply(changes);
     ensure(item.violations())?;
     store::customer_update(&*tx, &item).await?;
+    for other in store::order_by_customer_id(&*tx, item.id).await? {
+        ensure(other.linked_violations(&item))?;
+    }
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -159,8 +166,12 @@ async fn order_create(
 ) -> Result<(StatusCode, Json<Order>), ApiError> {
     let item = Order::new(Uuid::new_v4(), new);
     ensure(item.violations())?;
-    let db = app.pool.get().await?;
-    store::order_insert(&**db, &item).await?;
+    let mut db = app.pool.get().await?;
+    let tx = db.transaction().await?;
+    store::order_insert(&*tx, &item).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
+    ensure(item.linked_violations(&customer))?;
+    tx.commit().await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
 
@@ -184,6 +195,8 @@ async fn order_update(
     item.apply(changes);
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
+    ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -197,10 +210,11 @@ async fn order_place(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
-    let customer = store::customer_get(&*tx, item.customer_id, false).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     item.place(&customer)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -218,6 +232,8 @@ async fn order_pay(
     item.pay(params.amount)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
+    ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -234,6 +250,8 @@ async fn order_deliver(
     item.deliver()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
+    ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -250,6 +268,8 @@ async fn order_cancel(
     item.cancel()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
+    ensure(item.linked_violations(&customer))?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -271,4 +291,13 @@ async fn order_query_currencies_in_use(
 ) -> Result<Json<Vec<Currency>>, ApiError> {
     let db = app.pool.get().await?;
     Ok(Json(store::order_query_currencies_in_use(&**db).await?))
+}
+
+/// `GET /api/orders/queries/orders-of-blocked-customers`: operation `order.query.orders_of_blocked_customers`.
+#[tracing::instrument(name = "GET /api/orders/queries/orders-of-blocked-customers", skip_all)]
+async fn order_query_orders_of_blocked_customers(
+    State(app): State<App>,
+) -> Result<Json<Vec<Order>>, ApiError> {
+    let db = app.pool.get().await?;
+    Ok(Json(store::order_query_orders_of_blocked_customers(&**db).await?))
 }

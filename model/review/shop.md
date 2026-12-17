@@ -17,6 +17,7 @@ classDiagram
     name: text
     email: text
     blocked: boolean
+    credit limit: decimal
   }
   class Order {
     total: decimal
@@ -48,6 +49,10 @@ Attributes:
 
   A blocked customer cannot place orders.
 
+- **credit limit**: decimal
+
+  The most a single order of the customer may be worth.
+
 ## Order
 
 *Class.*
@@ -62,6 +67,10 @@ Attributes:
 Rules:
 
 - **non negative total**: the total is at least 0.
+
+- **within credit**: the total is at most the credit limit of the customer.
+
+  An order is worth no more than its customer's credit limit, checked again when the limit changes.
 
 ### State machine Lifecycle
 
@@ -107,4 +116,8 @@ Transitions:
 - **currencies in use**: the distinct currency of each Order.
 
   The currencies customers have ordered in, each once.
+
+- **orders of blocked customers**: each Order such that the blocked of the customer is equal to true.
+
+  The orders whose customer is blocked, for follow-up by support.
 

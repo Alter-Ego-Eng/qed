@@ -177,7 +177,7 @@ fn enumeration_values_can_be_removed() {
 #[test]
 fn removed_rules_and_state_machines() {
     let out = apply(&format!(
-        "{HEAD}Remove from an Order:\n  - Rule \"non negative total\"\n  - State machine Lifecycle\n"
+        "{HEAD}Remove from an Order:\n  - Rule \"non negative total\"\n  - Rule \"within credit\"\n  - State machine Lifecycle\n"
     ));
     assert!(
         !out.contains("Rule") && !out.contains("State machine"),
