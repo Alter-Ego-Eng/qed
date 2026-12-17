@@ -552,6 +552,11 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
             if *all { "forAll" } else { "exists" },
             expr(body, pre)?
         ),
+        Expr::LinkedSum { var, end, value } => format!(
+            "self.{}{at}->collect({var} | {})->sum()",
+            last_segment(end),
+            expr(value, pre)?
+        ),
         // OCL's max() and min() are undefined on an empty collection; qed's
         // value then (`empty`) comes back from the list's range on import.
         Expr::Extreme { list, extremum, .. } => format!(

@@ -218,6 +218,37 @@
           "expr": {
             "Binary": {
               "lhs": {
+                "LinkedSum": {
+                  "end": "Receives.deliveries",
+                  "value": {
+                    "Member": {
+                      "attr": "Delivery.weight",
+                      "object": {
+                        "ParamRef": {
+                          "name": "delivery"
+                        }
+                      }
+                    }
+                  },
+                  "var": "delivery"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "IntLit": {
+                  "value": 20000
+                }
+              }
+            }
+          },
+          "id": "Customer.boundedLoad",
+          "name": "boundedLoad"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
                 "Binary": {
                   "lhs": {
                     "LinkedCount": {
@@ -524,7 +555,7 @@
     }
   ],
   "declared": [],
-  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, and the\ncustomer's deliveries.",
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, and the\ncustomer's deliveries, their number and the sum of their weights.",
   "enums": [],
   "irVersion": 1,
   "libraries": [],

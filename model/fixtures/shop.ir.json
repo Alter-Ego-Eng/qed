@@ -91,7 +91,7 @@
           }
         },
         {
-          "description": "The most a single order of the customer may be worth.",
+          "description": "The most the customer's orders may be worth together.",
           "id": "Customer.creditLimit",
           "initial": {
             "IntLit": {
@@ -161,6 +161,37 @@
           },
           "id": "Customer.withinOrderLimit",
           "name": "withinOrderLimit"
+        },
+        {
+          "description": "The orders of a customer are worth no more than their credit limit together, checked again when an order is added, changed or moved.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "LinkedSum": {
+                  "end": "Places.orders",
+                  "value": {
+                    "Member": {
+                      "attr": "Order.total",
+                      "object": {
+                        "ParamRef": {
+                          "name": "order"
+                        }
+                      }
+                    }
+                  },
+                  "var": "order"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Customer.creditLimit"
+                }
+              }
+            }
+          },
+          "id": "Customer.withinTotalCredit",
+          "name": "withinTotalCredit"
         }
       ],
       "name": "Customer",

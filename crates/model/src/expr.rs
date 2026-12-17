@@ -33,7 +33,7 @@ fn rename_in(e: &mut Expr, from: &str, to: &str) {
             Expr::ElementsOf { object, .. } | Expr::Parts { object, .. } => {
                 rename_in(object, from, to)
             }
-            Expr::LinkedEach { .. } => {}
+            Expr::LinkedEach { .. } | Expr::LinkedSum { .. } => {}
             Expr::Repeat { start, .. } => rename_in(start, from, to),
             Expr::Spell { text, .. } => rename_in(text, from, to),
             _ => {}
@@ -123,6 +123,8 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
             Some(attr(list)?.r#type.clone())
         }
         Expr::ParamRef { .. } => None,
+        // An integer or decimal value of each object, added (step 28d).
+        Expr::LinkedSum { value, .. } => type_of(model, value),
         // The class at the far end (step 28d).
         Expr::Linked { end } | Expr::LinkedFrom { end, .. } => {
             let e = model

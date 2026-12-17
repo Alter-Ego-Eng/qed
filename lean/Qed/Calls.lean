@@ -263,6 +263,13 @@ def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
       | some k => typedCalls (Γ.bindObj v k) b
       | none => []
     | none => []
+  | .LinkedSum v e b =>
+    match Γ.self with
+    | some c =>
+      match Γ.linkList c e with
+      | some k => typedCalls (Γ.bindObj v k) b
+      | none => []
+    | none => []
   | .ElementsOf _ v o a b =>
     typedCalls Γ o ++
       match infer Γ o with

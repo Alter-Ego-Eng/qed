@@ -425,6 +425,15 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             ),
             3,
         ),
+        Expr::LinkedSum { var, end, value: v } => (
+            format!(
+                "(the sum, for each {} of the {}, of {})",
+                words(var),
+                words(last_segment(end)),
+                value(element, v, 0)?
+            ),
+            3,
+        ),
         Expr::Repeat {
             var,
             start,

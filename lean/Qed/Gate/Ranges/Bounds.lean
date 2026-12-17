@@ -582,6 +582,7 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | LinkedFrom _ _ _ => intro i v hb he; simp [bound] at hb
   | LinkedCount _ => intro i v hb he; simp [bound] at hb
   | LinkedEach _ _ _ _ _ => intro i v hb he; simp [bound] at hb
+  | LinkedSum _ _ _ _ => intro i v hb he; simp [bound] at hb
   | Presence x _ _ => intro i v hb he; simp [bound] at hb
   | ElementsOf _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Parts _ _ _ _ _ _ => intro i v hb he; simp [eval] at he

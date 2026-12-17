@@ -177,6 +177,7 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Parts _ _ _ b => (B, b) :: bodies B b
   -- The objects of a far end (step 28d): the object is named, like a part.
   | .LinkedEach _ _ _ b => (B, b) :: bodies B b
+  | .LinkedSum _ _ b => (B, b) :: bodies B b
   | .Unary _ e => bodies B e
   | .Length e => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r

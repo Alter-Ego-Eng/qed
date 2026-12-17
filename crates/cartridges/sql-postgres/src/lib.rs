@@ -262,6 +262,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::LinkedFrom { .. }
         | E::LinkedCount { .. }
         | E::LinkedEach { .. }
+        | E::LinkedSum { .. }
         | E::Exists { .. }
         | E::ForAll { .. } => {
             return Err(

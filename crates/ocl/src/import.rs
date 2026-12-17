@@ -349,6 +349,45 @@ impl<'a> Scope<'a> {
                         list: self.list(l)?,
                     },
                 },
+                // `self.orders->collect(o | o.total)->sum()`: a sum over the
+                // objects of an end (step 28d).
+                ("sum", None, []) if matches!(&**l, X::Arrow(_, c, Some(_), b) if c == "collect" && b.len() == 1) =>
+                {
+                    let X::Arrow(objects, _, Some(v), b) = &**l else {
+                        unreachable!("matched")
+                    };
+                    let Some((end, class)) = self.list_end(objects) else {
+                        return self.refuse(
+                            "->collect(…)->sum() adds a value of the objects of an association end"
+                                .to_string(),
+                        );
+                    };
+                    if self.params.contains(v)
+                        || self
+                            .class
+                            .is_some_and(|c| c.attrs.iter().any(|a| &a.name == v))
+                    {
+                        return self.refuse(format!(
+                            "the variable {v} has the name of an attribute or parameter"
+                        ));
+                    }
+                    let mut inner = Scope {
+                        model: self.model,
+                        class: self.class,
+                        params: self.params.clone(),
+                        vars: self.vars.clone(),
+                        classes: self.classes.clone(),
+                        when: self.when,
+                        line: self.line,
+                    };
+                    inner.vars.push(v.clone());
+                    inner.classes.push((v.clone(), class));
+                    Expr::LinkedSum {
+                        var: v.clone(),
+                        end,
+                        value: Box::new(inner.expr(&b[0])?),
+                    }
+                }
                 ("sum", None, []) => Expr::Sum {
                     list: self.list(l)?,
                 },

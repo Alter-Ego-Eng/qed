@@ -143,6 +143,7 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .Linked _ | .LinkedFrom _ _ => some (.bool false)
   | .LinkedCount _ => some (.int 0)
   | .LinkedEach _ _ _ _ => some (.bool false)
+  | .LinkedSum _ _ _ => some (.int 0)
   | .TextTest _ _ => some (.bool false)
   -- Never reached either: fixed-size targets refuse texts made from texts.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ => some (.bool false)

@@ -259,7 +259,12 @@ impl<'t> Parser<'t> {
         if self.eat_word(w) {
             Ok(())
         } else {
-            self.error(&format!("\"{w}\""))
+            // The word is what a fix inserts when nothing else was tried here.
+            let mut e = self.error_value(&format!("\"{w}\""));
+            if e.expected.is_empty() {
+                e.expected = vec![Expected::Word(w.to_string())];
+            }
+            Err(e)
         }
     }
     fn punct(&mut self, t: Tok) -> Result<(), Error> {

@@ -437,13 +437,18 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 ty: ty.clone(),
             };
             let b = translate(element, value, &inner)?;
-            if b.ty != Ty::Int {
-                return Err(unsupported(
-                    element,
-                    "a sum of values that are not integers".to_string(),
-                ));
-            }
-            let pattern = if ty == Ty::Text {
+            // Decimals only over the objects of an association (step 28d).
+            let sum = match b.ty {
+                Ty::Int => "sum::<i64>",
+                Ty::Decimal => "sum::<Decimal>",
+                _ => {
+                    return Err(unsupported(
+                        element,
+                        "a sum of values that are not numbers".to_string(),
+                    ));
+                }
+            };
+            let pattern = if matches!(ty, Ty::Text | Ty::Object) {
                 local
             } else {
                 format!("&{local}")
@@ -461,8 +466,8 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                 Doc::atom(text)
                     .method("iter", vec![])
                     .method("map", vec![Doc::closure(format!("|{pattern}|"), b.doc)])
-                    .method("sum::<i64>", vec![]),
-                Ty::Int,
+                    .method(sum, vec![]),
+                b.ty,
             )
         }
         // A value computed in rounds: a block with a bounded loop.

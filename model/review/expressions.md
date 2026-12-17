@@ -141,6 +141,9 @@ classDiagram
     all: boolean
     var: text
   }
+  class LinkedSum {
+    var: text
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -244,6 +247,9 @@ classDiagram
   Expr <|-- LinkedEach
   LinkedEach --> "1" AssociationEnd : end
   LinkedEach *-- "1" Expr : body
+  Expr <|-- LinkedSum
+  LinkedSum --> "1" AssociationEnd : end
+  LinkedSum *-- "1" Expr : value
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -274,6 +280,7 @@ classDiagram
   click LinkedFrom href "#linkedfrom" "#96;the customer of the order#96;: the same, followed from another object."
   click LinkedCount href "#linkedcount" "#96;the number of the orders#96;: how many objects the far end of an"
   click LinkedEach href "#linkedeach" "#96;for each order of the orders, …#96; (all true) and #96;there is an order of"
+  click LinkedSum href "#linkedsum" "#96;(the sum, for each order of the orders, of the total of the order)#96;:"
 ```
 
 ## UnaryOp
@@ -893,4 +900,27 @@ Attributes:
   The far end, named by its name in the association.
 
 - **body**: Expr
+
+## LinkedSum
+
+*Class, a kind of [Expr](#expr).*
+
+`(the sum, for each order of the orders, of the total of the order)`:
+the sum of a value over the objects the far end of an association holds
+for this object, 0 when it holds none (step 28d). The object is named in
+the value as in a quantifier.
+
+Attributes:
+
+- **var**: text
+
+  The object's name in the value.
+
+- **end**: reference to AssociationEnd
+
+  The far end, named by its name in the association.
+
+- **value**: Expr
+
+  An integer, read for each object.
 

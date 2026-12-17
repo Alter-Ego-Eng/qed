@@ -1,0 +1,1 @@
+- `qed fix` inserts a required word the parser expected where it tried nothing else (`(the sum, each order of the orders, …)` gets its `for` back); before, such a problem came with no fix.

@@ -135,7 +135,7 @@ pub struct Customer {
     pub email: String,
     /// A blocked customer cannot place orders.
     pub blocked: bool,
-    /// The most a single order of the customer may be worth.
+    /// The most the customer's orders may be worth together.
     pub credit_limit: Decimal,
     /// The most orders the customer may have.
     pub order_limit: i64,
@@ -223,6 +223,13 @@ impl Customer {
             violations.push(Violation::rule(
                 "Customer.withinOrderLimit",
                 "rule \"within order limit\": the number of the orders is at most the order limit",
+            ));
+        }
+        let holds = orders.iter().map(|order| order.total).sum::<Decimal>() <= self.credit_limit;
+        if !holds {
+            violations.push(Violation::rule(
+                "Customer.withinTotalCredit",
+                "rule \"within total credit\": (the sum, for each order of the orders, of the total of the order) is at most the credit limit",
             ));
         }
         violations

@@ -513,6 +513,16 @@ impl Resolver {
                     args: values,
                 }
             }
+            // A sum over the objects of an end of an association (step 28d).
+            S::Accumulate(var, list, value) if self.list_end(scope, list)?.is_some() => {
+                let end = self.list_end(scope, list)?.expect("tested");
+                let (var, value) = self.linked_each(scope, var, &end, value)?;
+                Expr::LinkedSum {
+                    var,
+                    end,
+                    value: Box::new(value),
+                }
+            }
             S::Accumulate(var, list, value) => {
                 let (var, list, value) = self.quantified(scope, var, list, value)?;
                 Expr::Accumulate {

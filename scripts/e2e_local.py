@@ -131,6 +131,14 @@ check(
 )
 status, c = call("PATCH", f"/api/customers/{cid}", {"order_limit": 20})
 check("the order limit restored: 200", status == 200 and c["order_limit"] == 20, c)
+# A rule of the customer sums the totals of its orders (step 28d): checked
+# again when an order is added.
+status, body = call("POST", "/api/orders", dict(order, total="995.00"))
+check(
+    "a second order within the credit limit alone but not with the first: 422 naming the customer's rule",
+    status == 422 and body["violations"][0]["element"] == "Customer.withinTotalCredit",
+    body,
+)
 
 status, body = call("POST", f"/api/orders/{oid}/place")
 check(

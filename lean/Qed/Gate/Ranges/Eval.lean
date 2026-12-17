@@ -254,6 +254,9 @@ def eval : Env → Expr → Option Val
   | ρ, .LinkedEach all v e b =>
     let holds := fun o => eval (ρ.bind v (.obj o)) b == some (.bool true)
     some (.bool (if all then (ρ.link e).all holds else (ρ.link e).any holds))
+  | ρ, .LinkedSum v e b =>
+    (evalEach (fun x => eval (ρ.bind v x) b) ((ρ.link e).map .obj)).bind fun ys =>
+      (sumVals ys).map .int
   -- An optional value is given when it has a value; a new object's optional
   -- value without an initial value is absent. A value of another object is
   -- given when that object is there and has it.

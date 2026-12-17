@@ -926,7 +926,9 @@ object is followed as one object.
 An end holding a list (`the orders` of a customer) is read as a list of
 objects: `the number of the orders`, `for each order of the orders, …` and
 `there is an order of the orders such that …`, the order named in the
-condition:
+condition. `(the sum, for each order of the orders, of the total of the
+order)` adds a value of each object, an integer or a decimal (0 when the end
+holds none):
 
 ```tuml
 Model Shop, version 1.
@@ -943,10 +945,17 @@ Rule "few orders" for a Customer:
 Rule "orders within credit" for a Customer:
   for each order of the orders, the total of the order is at most the credit limit.
 
+Rule "all orders within credit" for a Customer:
+  (the sum, for each order of the orders, of the total of the order) is at most the credit limit.
+
 Association Places:
   - customer: Customer
   - orders: list of Order
 ```
+
+Such a number or sum has no range: compare it
+in a rule or a condition; an effect cannot store it in an attribute with a
+range.
 
 An end that may be empty (`assignee: optional Person`) is read as an
 optional value: `is present` and `is absent` say whether the object is
@@ -984,7 +993,8 @@ for each other rather than both passing. A rule that reads the objects of
 an end holding a list (`the number of the orders`) is checked when its
 object is written, and again when one of those objects is added, changed,
 moved to another owner (both owners) or deleted: raising a customer's
-orders above their order limit is refused with the customer's rule. A finder reads another object in
+orders above their order limit, or their total above the credit limit, is
+refused with the customer's rule. A finder reads another object in
 SQL, by a subquery. A rule that reads through more than one association, or
 two objects of the same class, an end that may be empty (services do not
 generate optional values yet), and a query of a list that reads another

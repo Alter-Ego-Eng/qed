@@ -52,7 +52,7 @@ Attributes:
 
 - **credit limit**: decimal
 
-  The most a single order of the customer may be worth.
+  The most the customer's orders may be worth together.
 
 - **order limit**: integer from 0 to 100
 
@@ -63,6 +63,10 @@ Rules:
 - **within order limit**: the number of the orders is at most the order limit.
 
   A customer has no more orders than their limit, checked again when an order is added or moved.
+
+- **within total credit**: (the sum, for each order of the orders, of the total of the order) is at most the credit limit.
+
+  The orders of a customer are worth no more than their credit limit together, checked again when an order is added, changed or moved.
 
 ## Order
 

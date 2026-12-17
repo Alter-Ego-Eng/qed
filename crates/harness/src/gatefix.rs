@@ -214,6 +214,16 @@ fn effect_range(model: &Model, transition: &str, message: &str) -> Option<String
             continue;
         };
         let name = the(&target.name);
+        // A number or sum over the objects of an association has no range
+        // (step 28d): there is no condition to add.
+        let linked = |e: &Expr| matches!(e, Expr::LinkedCount { .. } | Expr::LinkedSum { .. });
+        if message.contains(&format!("that {name} stays within"))
+            && qed_model::expr::any(&a.value, &linked)
+        {
+            return Some(format!(
+                "a number or sum over the objects of an association has no range, so {name} cannot be set to it: compare it in a rule or a condition instead (\"… is at most {max}\")"
+            ));
+        }
         // One diagnostic per attribute: its message starts with the name.
         if !message.starts_with(&format!("{name} may become")) {
             continue;
@@ -746,6 +756,26 @@ mod tests {
             d[0].hint.as_deref(),
             Some(
                 "add the condition \"if the limit of the customer is at most 100\" before \", then\""
+            )
+        );
+    }
+
+    #[test]
+    fn a_sum_over_objects_is_not_stored() {
+        let m = tuml::parse(
+            "Model M, version 1.\n\nA Truck has:\n  - load: integer from 0 to 1000, initially 0\n\nState machine Trip for a Truck:\n  - states: Parked (initial), Loaded (final)\n  - on weigh, Parked becomes Loaded, then set the load to (the sum, for each crate of the crates, of the weight of the crate)\n\nA Crate has:\n  - weight: integer from 1 to 10\n\nAssociation Carries:\n  - truck: Truck\n  - crates: list of Crate\n",
+        )
+        .unwrap();
+        let mut d = [diag(
+            "Truck.Trip[Parked->Loaded on weigh]",
+            "R.EffectRange",
+            "cannot show that the load stays within its range (from 0 to 1000): the value uses a number without a range",
+        )];
+        concrete(&m, &mut d);
+        assert_eq!(
+            d[0].hint.as_deref(),
+            Some(
+                "a number or sum over the objects of an association has no range, so the load cannot be set to it: compare it in a rule or a condition instead (\"… is at most 1000\")"
             )
         );
     }

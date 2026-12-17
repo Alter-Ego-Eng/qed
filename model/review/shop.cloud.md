@@ -38,7 +38,7 @@ erDiagram
 | `name` | text | no |  |
 | `email` | text | no |  |
 | `blocked` | boolean | no | A blocked customer cannot place orders. |
-| `credit_limit` | numeric | no | The most a single order of the customer may be worth. |
+| `credit_limit` | numeric | no | The most the customer's orders may be worth together. |
 | `order_limit` | bigint | no | The most orders the customer may have. |
 
 ### `order`

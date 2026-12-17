@@ -107,5 +107,10 @@ their ranges (the induction step of the gate's proof for its own class).
 The range analysis bounds a value of another object by its attribute's
 range, narrowed by conditions, and postconditions follow other objects
 because an event leaves the population as it was (`eval_linkedChain_after`).
-Next: sums over the objects of a list, and rules that read through more
-than one association in services.
+Sums over the objects of a list (`(the sum, for each order of the orders,
+of the total of the order)`, IR `LinkedSum`, integers or decimals) are typed
+and evaluated by the gate and read by services; the shop limits the total
+of a customer's orders to the credit limit. Like the number of the
+objects, they have no range: conditions compare them, effects cannot store
+them. Next: rules that read through more than one association in
+services.

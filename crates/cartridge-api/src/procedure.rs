@@ -204,6 +204,11 @@ pub fn lower(e: &Expr) -> Value {
             list: list_input(end),
             condition: b(body),
         },
+        Expr::LinkedSum { var, end, value } => Value::Accumulate {
+            variable: var.clone(),
+            list: list_input(end),
+            value: b(value),
+        },
         // `qed_codegen` expands derived values before any cartridge runs.
         Expr::DerivedRef { derived } => {
             unreachable!("derived value {derived} not expanded before generation")
@@ -494,7 +499,8 @@ pub fn list_input(end: &str) -> String {
 
 /// The ends holding a list whose objects the expression reads, once each.
 pub fn list_ends(e: &Expr, out: &mut Vec<String>) {
-    if let Expr::LinkedCount { end } | Expr::LinkedEach { end, .. } = e
+    if let Expr::LinkedCount { end } | Expr::LinkedEach { end, .. } | Expr::LinkedSum { end, .. } =
+        e
         && !out.contains(end)
     {
         out.push(end.clone());
@@ -515,7 +521,10 @@ fn stray_members(e: &Expr, bound: &mut Vec<String>) -> bool {
             false
         }
         Expr::Member { .. } => true,
-        Expr::LinkedEach { var, body, .. } => {
+        Expr::LinkedEach { var, body, .. }
+        | Expr::LinkedSum {
+            var, value: body, ..
+        } => {
             bound.push(var.clone());
             let stray = stray_members(body, bound);
             bound.pop();
@@ -577,7 +586,12 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
         } else if !events
-            && has(&|x| matches!(x, Expr::LinkedCount { .. } | Expr::LinkedEach { .. }))
+            && has(&|x| {
+                matches!(
+                    x,
+                    Expr::LinkedCount { .. } | Expr::LinkedEach { .. } | Expr::LinkedSum { .. }
+                )
+            })
         {
             "a query of a list that reads the objects of an end holding a list is not generated for services yet"
         } else if has(

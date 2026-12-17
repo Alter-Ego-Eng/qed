@@ -296,3 +296,18 @@ narrowed by a condition as a whole, like a calculation. Experiment idea:
 count, over the benchmark models extended with associations, the effects
 accepted only thanks to this, and check none fails at run time in the
 end-to-end tests.
+
+## 2026-12-18: sums over the objects of an association, conditions only
+
+`(the sum, for each order of the orders, of the total of the order)` reuses
+the wording of a sum over a list attribute; the resolver picks the
+association when the name is a far end (IR `LinkedSum`). Unlike a sum over a
+list attribute, it may add decimals: the shop's credit limit is a decimal,
+and a customer-level credit rule is the case people write. Decision: such a
+sum, like the number of the objects, has no range, because an end holding a
+list has no maximum the population is known to respect; conditions compare
+it, effects cannot store it. Giving it a range needs the population
+invariant to include multiplicities (`list of at most N` on an end), which
+services would then have to enforce on insert. Experiment idea: how often
+models in the benchmarks would store such an aggregate rather than compare
+it.

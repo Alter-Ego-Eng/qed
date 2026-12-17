@@ -260,7 +260,8 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             | Expr::ElementsOf { var, .. }
             | Expr::Repeat { var, .. }
             | Expr::Parts { var, .. }
-            | Expr::LinkedEach { var, .. } => var == name,
+            | Expr::LinkedEach { var, .. }
+            | Expr::LinkedSum { var, .. } => var == name,
             Expr::Distinct { var, other, .. } => var == name || other == name,
             Expr::Spell { var, index, .. } => var == name || index == name,
             _ => false,
@@ -273,6 +274,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             | Expr::ForAll { var, .. }
             | Expr::Accumulate { var, .. }
             | Expr::LinkedEach { var, .. }
+            | Expr::LinkedSum { var, .. }
                 if var == from => {}
             Expr::ElementsOf { var, object, .. } | Expr::Parts { var, object, .. }
                 if var == from =>
@@ -318,6 +320,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
         | Expr::Repeat { var, .. }
         | Expr::Parts { var, .. }
         | Expr::LinkedEach { var, .. }
+        | Expr::LinkedSum { var, .. }
         | Expr::Distinct { var, .. } = e
         {
             out.insert(var.clone());
@@ -619,7 +622,12 @@ fn every_requirement_of_qed_has_evidence() {
         }
     }
     let mut sources = Vec::new();
-    for dir in ["lean/Qed", "lean/Qed/Gate", "crates/model/tests"] {
+    for dir in [
+        "lean/Qed",
+        "lean/Qed/Gate",
+        "lean/Qed/Gate/Expressions",
+        "crates/model/tests",
+    ] {
         for e in std::fs::read_dir(root.join(dir)).unwrap() {
             let p = e.unwrap().path();
             if p.extension().is_some_and(|x| x == "lean" || x == "rs") {

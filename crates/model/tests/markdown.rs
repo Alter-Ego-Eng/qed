@@ -18,13 +18,17 @@ A **Customer** has:
 * **blocked**: boolean, initially false
   > A blocked customer cannot place orders.
 * *credit limit*: decimal, initially 1000
-  > The most a single order of the customer may be worth.
+  > The most the customer's orders may be worth together.
 * **order limit**: integer from 0 to 100, initially 20
   > The most orders the customer may have.
 
 Rule "within order limit" for a **Customer**:
   the *number* of the **orders** is at most the order limit.
 > A customer has no more orders than their limit, checked again when an order is added or moved.
+
+Rule "within total credit" for a **Customer**:
+  (the *sum*, for each `order` of the **orders**, of the total of the order) is at most the credit limit.
+> The orders of a customer are worth no more than their credit limit together, checked again when an order is added, changed or moved.
 
 ### An **Order** has:
   - **total**: decimal

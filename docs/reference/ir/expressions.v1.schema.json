@@ -1108,6 +1108,36 @@
             "LinkedEach"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`(the sum, for each order of the orders, of the total of the order)`:\nthe sum of a value over the objects the far end of an association holds\nfor this object, 0 when it holds none (step 28d). The object is named in\nthe value as in a quantifier.",
+          "properties": {
+            "LinkedSum": {
+              "additionalProperties": false,
+              "properties": {
+                "end": {
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "var",
+                "end",
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LinkedSum"
+          ],
+          "type": "object"
         }
       ]
     },

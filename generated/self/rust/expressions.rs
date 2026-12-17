@@ -485,6 +485,15 @@ pub enum Expr {
         end: Id,
         body: Box<Expr>,
     },
+    /// `(the sum, for each order of the orders, of the total of the order)`:
+    /// the sum of a value over the objects the far end of an association holds
+    /// for this object, 0 when it holds none (step 28d). The object is named in
+    /// the value as in a quantifier.
+    LinkedSum {
+        var: String,
+        end: Id,
+        value: Box<Expr>,
+    },
 }
 
 /// One part of a list of values that `are distinct` compares: the lists
@@ -531,6 +540,7 @@ impl Expr {
             Expr::PowerOfTwo { exponent, .. } => vec![&**exponent],
             Expr::LinkedFrom { object, .. } => vec![&**object],
             Expr::LinkedEach { body, .. } => vec![&**body],
+            Expr::LinkedSum { value, .. } => vec![&**value],
             _ => Vec::new(),
         }
     }
@@ -563,6 +573,7 @@ impl Expr {
             Expr::PowerOfTwo { exponent, .. } => vec![&mut **exponent],
             Expr::LinkedFrom { object, .. } => vec![&mut **object],
             Expr::LinkedEach { body, .. } => vec![&mut **body],
+            Expr::LinkedSum { value, .. } => vec![&mut **value],
             _ => Vec::new(),
         }
     }
@@ -603,5 +614,5 @@ pub fn reads(e: &Expr, list: &str) -> bool {
 /// name (`qed_model::expr::rename_param` leaves such parts alone).
 #[rustfmt::skip]
 pub fn binds(e: &Expr, name: &str) -> bool {
-    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name)) || matches!(e, Expr::Spell { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Spell { index: e_index, .. } if (*e_index) == (*name)) || matches!(e, Expr::LinkedEach { var: e_var, .. } if (*e_var) == (*name))
+    matches!(e, Expr::Exists { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ForAll { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Accumulate { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::ElementsOf { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Repeat { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Parts { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Distinct { other: e_other, .. } if (*e_other) == (*name)) || matches!(e, Expr::Spell { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::Spell { index: e_index, .. } if (*e_index) == (*name)) || matches!(e, Expr::LinkedEach { var: e_var, .. } if (*e_var) == (*name)) || matches!(e, Expr::LinkedSum { var: e_var, .. } if (*e_var) == (*name))
 }

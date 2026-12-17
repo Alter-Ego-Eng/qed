@@ -80,6 +80,7 @@ Operation binds with e (Expr) and name (text of at most 200 characters) gives bo
   - true if the e is a Spell and the var of the e is equal to the name
   - true if the e is a Spell and the index of the e is equal to the name
   - true if the e is a LinkedEach and the var of the e is equal to the name
+  - true if the e is a LinkedSum and the var of the e is equal to the name
   - false otherwise
 
 An Expr is abstract.
@@ -369,3 +370,15 @@ A LinkedEach is a kind of Expr and has:
   - end: reference to AssociationEnd
     > The far end, named by its name in the association.
   - body: Expr
+
+A LinkedSum is a kind of Expr and has:
+> `(the sum, for each order of the orders, of the total of the order)`:
+> the sum of a value over the objects the far end of an association holds
+> for this object, 0 when it holds none (step 28d). The object is named in
+> the value as in a quantifier.
+  - var: text
+    > The object's name in the value.
+  - end: reference to AssociationEnd
+    > The far end, named by its name in the association.
+  - value: Expr
+    > An integer, read for each object.

@@ -615,6 +615,7 @@ impl<'a> Sim<'a> {
             | Expr::LinkedFrom { .. }
             | Expr::LinkedCount { .. }
             | Expr::LinkedEach { .. }
+            | Expr::LinkedSum { .. }
             | Expr::DecimalLit { .. }
             | Expr::StringLit { .. }
             | Expr::Length { .. }

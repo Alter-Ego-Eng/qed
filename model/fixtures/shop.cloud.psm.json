@@ -251,7 +251,7 @@
           },
           {
             "allowed": [],
-            "comment": "The most a single order of the customer may be worth.",
+            "comment": "The most the customer's orders may be worth together.",
             "id": "customer.credit_limit",
             "initialValue": null,
             "maxElements": null,

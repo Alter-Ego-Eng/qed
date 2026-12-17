@@ -126,7 +126,7 @@ def wp (t : Transition) : Expr → Option Expr
   -- changes only its own object (step 28d). A condition on each of them
   -- may read this object's values: not followed.
   | .LinkedCount e => some (.LinkedCount e)
-  | .LinkedEach _ _ _ _ => none
+  | .LinkedEach _ _ _ _ | .LinkedSum _ _ _ => none
   | .Presence _ _ => none
   | .ElementsOf _ _ _ _ _ => none
   | .Parts _ _ _ _ => none
@@ -220,7 +220,7 @@ theorem wp_sound (ρ : Env) (t : Transition) :
     simp only [wp, Option.some.injEq] at h
     subst h
     simpa only [eval, after] using hw
-  | LinkedEach _ _ _ _ _ => intro q h; simp [wp] at h
+  | LinkedEach _ _ _ _ _ | LinkedSum _ _ _ _ => intro q h; simp [wp] at h
   | Presence _ _ _ => intro q h; simp [wp] at h
   | ElementsOf _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Parts _ _ _ _ _ _ => intro q h; simp [wp] at h
@@ -569,7 +569,7 @@ theorem lin_sound (ρ : Env) : ∀ (e : Expr) (v : Int), eval ρ e = some (.int 
       exact lval_add (ihl x hx) (lval_neg (ihr y hy))
     | Mul | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp only [lin]; exact atom_sound h
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
-  | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Linked _ | LinkedFrom _ _ _ | LinkedCount _ | LinkedEach _ _ _ _ _ | Presence _ _ _
+  | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Linked _ | LinkedFrom _ _ _ | LinkedCount _ | LinkedEach _ _ _ _ _ | LinkedSum _ _ _ _ | Presence _ _ _
   | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
   | EndOf _ _ | AllDistinct _ =>
@@ -707,7 +707,7 @@ theorem isInt_sound {ρ : Env} {e : Expr} {v : Val} (hi : isInt e = true) (h : e
     | Mul => exact binop_arith (Or.inr (Or.inr rfl)) h
     | Lt | Le | Gt | Ge | Eq | Ne | And | Or => simp [isInt] at hi
   | BoolLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _ | Before _
-  | DerivedRef _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ | Member _ _ | Linked _ | LinkedFrom _ _ | LinkedCount _ | LinkedEach _ _ _ _
+  | DerivedRef _ | Invoke _ _ | Repeat _ _ _ _ _ | Accumulate _ _ _ | Contains _ _ | Exists _ _ _ | ForAll _ _ _ | Choice _ _ _ | Member _ _ | Linked _ | LinkedFrom _ _ | LinkedCount _ | LinkedEach _ _ _ _ | LinkedSum _ _ _
   | Presence _ _ | ElementsOf _ _ _ _ _ | Parts _ _ _ _ | Reachable _ _ _ _ _ | TextTest _ _
   | Distinct _ _ _ _ _ | Concat _ _ | Slice _ _ _ | Lowercase _ | Spell _ _ _ _ | EndOf _ _
   | AllDistinct _ =>
@@ -919,7 +919,7 @@ theorem proves_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) {facts : List Expr
     | Add | Sub | Mul | Lt | Le | Gt | Ge | Eq | Ne =>
       simp only [proves] at hp; exact atomOk_sound hB hf hp h
   | BoolLit _ | IntLit _ | DecimalLit _ | StringLit _ | EnumLit _ | AttrRef _ | ParamRef _
-  | Before _ | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Linked _ | LinkedFrom _ _ _ | LinkedCount _ | LinkedEach _ _ _ _ _ | Presence _ _ _
+  | Before _ | DerivedRef _ | Invoke _ _ _ | Repeat _ _ _ _ _ _ _ _ | Accumulate _ _ _ _ | Count _ | Sum _ | Extreme _ _ _ | Member _ _ _ | Linked _ | LinkedFrom _ _ _ | LinkedCount _ | LinkedEach _ _ _ _ _ | LinkedSum _ _ _ _ | Presence _ _ _
   | ElementsOf _ _ _ _ _ _ _ | Parts _ _ _ _ _ _ | Reachable _ _ _ _ _ _ _ | TextTest _ _ _
   | Distinct _ _ _ _ _ _ _ | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _
   | EndOf _ _ | AllDistinct _ =>
