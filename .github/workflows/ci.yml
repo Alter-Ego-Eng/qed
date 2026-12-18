@@ -33,13 +33,13 @@ jobs:
         run: cargo fmt --all --check
       - name: Rust lint
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: Rust tests
-        run: cargo test --workspace
+      # The Lean gate first: tests that run it must not meet a cached gate
+      # older than the IR of this commit.
       - name: Lean build (specs, checkers, proofs, and every generated module)
         working-directory: lean
         run: lake build && lake build QedGenerated
-      - name: Rust tests that need the Lean gate (skipped above when it was not cached)
-        run: cargo test -p qed-cli --test translate --test lift_edits --test variants
+      - name: Rust tests
+        run: cargo test --workspace
       - name: Rust and Lean agree on the IR
         run: cargo build -p qed-cli && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical

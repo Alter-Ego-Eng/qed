@@ -13,6 +13,8 @@ use qed_model::ir::{Datum, Expr, Instance, Slot};
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub(super) struct Evaluation {
     pub class: String,
+    /// The preference's id in the IR (`Room.generousBedrooms`).
+    pub element: String,
     pub instance: String,
     pub preference: String,
     /// `holds`, `fails`, `not applicable` or `unevaluated`.
@@ -59,11 +61,7 @@ fn datum(e: &Expr) -> Option<Datum> {
 
 /// `Patch for MODEL …` replacing the instance with the fix's values.
 fn fix_patch(composed: &Model, models: &[&Model], e: &Evaluation) -> Result<Option<String>> {
-    let Some(p) = composed
-        .preferences
-        .iter()
-        .find(|p| p.class == e.class && tuml::names::words(&p.name) == e.preference)
-    else {
+    let Some(p) = composed.preferences.iter().find(|p| p.id == e.element) else {
         return Ok(None);
     };
     if p.fix.is_empty() {

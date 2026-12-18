@@ -74,6 +74,7 @@ fn preferences_are_evaluated_and_their_fixes_apply() {
     );
     let den = evaluation(&v, "Den", "generous bedrooms");
     assert_eq!(den["result"], "fails");
+    assert_eq!(den["element"], "Room.generousBedrooms");
     let fix = den["fix"].as_str().unwrap();
     assert!(fix.starts_with("Patch for Home, version 1."), "{fix}");
 

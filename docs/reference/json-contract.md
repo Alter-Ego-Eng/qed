@@ -57,8 +57,9 @@ passes and 1 when it does not.
   generators refuse. When the model passes and has
   [preferences](../guide/preferences.md) and instances (its own or those
   of the models it uses), `evaluations`: one per instance and preference
-  of its class, `{"class", "instance", "preference", "weight", "result",
-  "fix"}`, with `result` one of `holds`, `fails`, `not applicable` and
+  of its class, `{"class", "element", "instance", "preference", "weight",
+  "result", "fix"}`, with `element` the preference's id in the IR (as in
+  problems), `preference` its name as written (as in `conflicts with`), `result` one of `holds`, `fails`, `not applicable` and
   `unevaluated`, and `fix` the patch that applies the preference's fix to
   the model that writes the instance (or `null`).
 - `apply`: `applied`, whether the model file was rewritten (never with

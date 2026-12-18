@@ -98,3 +98,14 @@ Remove from a Flat:
         .to_string();
     assert!(missing.contains("its preferences are"), "{missing}");
 }
+
+#[test]
+fn a_word_of_the_language_in_a_name_is_explained() {
+    let text = "Model T, version 1.\n\nA Room has:\n  - has court: boolean, initially false\n";
+    let e = tuml::parse(text).unwrap_err().to_string();
+    assert!(
+        e.contains("\"has\" is a word of the language")
+            && e.contains("\"court\" rather than \"has court\""),
+        "{e}"
+    );
+}

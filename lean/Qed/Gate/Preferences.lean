@@ -162,13 +162,15 @@ def outcome (m : Model) (i : Instance) (p : Preference) : Outcome :=
 
 structure Evaluation where
   inst : String
+  /-- The preference's id in the IR (`Room.generousBedrooms`). -/
+  element : String
   preference : String
   «class» : String
   weight : Int
   result : Outcome
 
 instance : ToJson Evaluation where
-  toJson e := .obj #[("class", .str e.«class»), ("instance", .str e.inst),
+  toJson e := .obj #[("class", .str e.«class»), ("element", .str e.element), ("instance", .str e.inst),
     ("preference", .str e.preference), ("result", .str e.result.text),
     ("weight", .num e.weight)]
 
@@ -177,7 +179,7 @@ the order of the instances, then of the preferences. -/
 def evaluate (m : Model) : List Evaluation :=
   m.instances.toList.flatMap fun i =>
     (m.preferences.toList.filter (InstanceGate.conforms m i.«class» ·.«class»)).map fun p =>
-      { inst := i.name, preference := written p, «class» := p.«class»,
+      { inst := i.name, element := p.id, preference := written p, «class» := p.«class»,
         weight := p.weight, result := outcome m i p }
 
 end Qed.PreferenceGate

@@ -306,9 +306,39 @@ impl<'t> Parser<'t> {
             self.bump();
         }
         if words.is_empty() {
-            return self.error(what);
+            return Err(self.reserved_in_name(what));
         }
         Ok(Name { words, pos })
+    }
+    /// The error for a missing name; when the word there is a word of the
+    /// language (`has court`), it says so and suggests the words after it.
+    fn reserved_in_name(&self, what: &str) -> Error {
+        let mut e = self.error_value(what);
+        if let Tok::Word(w) = self.peek()
+            && RESERVED.contains(&w.as_str())
+        {
+            let mut rest = Vec::new();
+            while let Tok::Word(x) = self.peek_at(rest.len() + 1) {
+                if !is_name_word(x) {
+                    break;
+                }
+                rest.push(x.as_str());
+            }
+            let example = if rest.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " (for example \"{}\" rather than \"{w} {}\")",
+                    rest.join(" "),
+                    rest.join(" ")
+                )
+            };
+            e.message = format!(
+                "{}: \"{w}\" is a word of the language, which names cannot use; choose other words{example}",
+                e.message
+            );
+        }
+        e
     }
     /// An optional description token.
     fn description(&mut self) -> Option<String> {
