@@ -12,6 +12,7 @@ The Room Galley has:
   - name: "Kitchen"
   - use: Kitchen
   - area: 12
+  - fronts: Divider
 
 The Room Lounge has:
   - name: "Living room"
@@ -33,3 +34,16 @@ The Opening Shutter has:
   - kind: Window
   - facing: South
   - width: 1200
+
+The Partition Divider has:
+> Between the kitchen and the living room, written from both sides.
+  - thickness: 100
+  - material: Glass
+  - first: Galley
+  - second: Lounge
+
+The Partition Party has:
+> Between the bedroom and the living room, written from the bedroom.
+  - thickness: 240
+  - first: Den
+  - second: Lounge

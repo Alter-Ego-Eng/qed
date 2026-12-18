@@ -137,3 +137,8 @@ so a first customer can be created). Known issue, found on 2026-12-18: Rust cann
 parameter named exactly so gives code that does not compile; the target
 model needs a second list of words, written with a suffix (`crate_`), with
 `T.Escape` and `T.Unique` extended to it.
+Still refused by services (found on 2026-12-18 with the house model):
+comparing two objects reached through associations as wholes (`the first
+is not equal to the second`, where both are rooms of a partition). The
+gate evaluates it on instances; services would compare the objects' keys
+(`first_id`, `second_id`) without loading them.
