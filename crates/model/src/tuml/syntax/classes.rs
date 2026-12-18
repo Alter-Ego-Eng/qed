@@ -389,14 +389,7 @@ impl<'t> Parser<'t> {
             }
             _ => return self.error("the rule name in quotes"),
         };
-        let ok = !name.is_empty()
-            && name
-                .split(' ')
-                .all(|w| !w.is_empty() && w.starts_with(|c: char| c.is_ascii_lowercase()))
-            && name
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ');
-        if !ok {
+        if !lowercase_words(&name) {
             return Err(Error::at(
                 name_pos,
                 "a rule name is lowercase words separated by single spaces",
@@ -428,4 +421,16 @@ impl<'t> Parser<'t> {
             description,
         })
     }
+}
+
+/// Lowercase words separated by single spaces: the name of a rule or a
+/// preference.
+pub(super) fn lowercase_words(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .split(' ')
+            .all(|w| !w.is_empty() && w.starts_with(|c: char| c.is_ascii_lowercase()))
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ')
 }

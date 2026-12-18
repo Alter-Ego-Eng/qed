@@ -12,6 +12,7 @@ use super::names::{camel, trigger_words};
 use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TraceItem, TypeItem};
 
 mod instances;
+mod preferences;
 
 pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
     let (doc, mut errors) = apply_all(doc, patch);
@@ -161,6 +162,7 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Derived { .. } => "a derived value",
         Decl::Code { .. } => "an element defined in code",
         Decl::Instance(_) => "an instance",
+        Decl::Preference(_) => "a preference",
     }
 }
 
@@ -310,6 +312,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
     }
     match d {
         Decl::Instance(new) => instances::add(doc, new, d)?,
+        Decl::Preference(_) => preferences::add(doc, d)?,
         Decl::Code { name, pos, .. } => {
             if doc.decls.iter().any(|e| same_code(e, d)) {
                 return Err(Error::at(
@@ -634,7 +637,11 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         doc.decls[i] = d.clone();
         return Ok(());
     }
+    if let Decl::Preference(_) = d {
+        return preferences::replace(doc, d);
+    }
     let (found, pos, what) = match d {
+        Decl::Preference(_) => unreachable!("replaced above"),
         Decl::Instance(i) => (
             instances::find(doc, &i.name.text),
             i.name.pos,
@@ -756,6 +763,9 @@ fn remove_element(doc: &mut Document, name: &Ident) -> Result<(), Error> {
 }
 
 fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(), Error> {
+    if let TypeItem::Preference(name, pos) = item {
+        return preferences::remove(doc, ty, name, *pos);
+    }
     let Some(i) = find_top(doc, &ty.text) else {
         return Err(Error::at(
             ty.pos,
@@ -849,7 +859,7 @@ fn remove_from_type(doc: &mut Document, ty: &Ident, item: &TypeItem) -> Result<(
         (item, _) => {
             let pos = match item {
                 TypeItem::Attribute(n) | TypeItem::Derived(n) => n.pos,
-                TypeItem::Rule(_, p) => *p,
+                TypeItem::Rule(_, p) | TypeItem::Preference(_, p) => *p,
                 TypeItem::Literal(i) | TypeItem::StateMachine(i) => i.pos,
             };
             return Err(Error::at(

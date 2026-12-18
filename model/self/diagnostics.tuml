@@ -324,6 +324,26 @@ A ModelRule is one of:
   - USet
     > Element: transition.
     > a value set to an attribute is of the attribute's unit
+  - PName
+    > Element: preference.
+    > no two preferences of a model have the same name
+  - PCondition
+    > Element: preference.
+    > the condition of a preference, and when it applies, are true/false
+    > conditions on its class, of values of one unit
+  - PWeight
+    > Element: preference.
+    > the weight of a preference is from 1 to 100
+  - PSource
+    > Element: preference.
+    > a preference has a source
+  - PConflict
+    > Element: preference.
+    > a preference conflicts only with other preferences of the model
+  - PFix
+    > Element: preference.
+    > the fix of a preference sets single-valued attributes of its class to
+    > values of their type and range
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

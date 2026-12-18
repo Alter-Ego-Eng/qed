@@ -404,3 +404,23 @@ and accepted, so the theorem says exactly what is checked. Experiment idea:
 inject unit faults (the Mars Climate Orbiter kind: a sum or comparison
 across units) into the benchmark models and measure how many the gate
 catches and how many repair rounds an LLM needs with the U.* diagnostics.
+
+### 2026-12-18: preferences are evaluated, not proved
+
+A preference (`Preference "generous bedrooms" for a Room:`) is a weighted,
+sourced condition kept apart from `Rule`: the gate proves rules and the
+services enforce them, while a preference may be broken and two may
+contradict each other. The gate proves only that a preference is well
+formed (a boolean condition on its class, units that agree, a weight,
+a source, conflicts that name preferences, a fix of the right type and
+range); whether it holds is an evaluation on instances by the same Lean
+evaluator that checks the rules of instances, reported as holds, fails,
+not applicable or unevaluated. Scoring and search are left to the program
+that uses the model (ink): qed supplies the facts, not the judgement. A
+catalogue is a model that uses the model of its classes, so pattern
+languages become packs, versioned and reviewed like any model. A fix is
+data (assignments), not a template: qed turns it into an ordinary patch of
+the model that writes the instance, which goes through the gate like any
+other change. Experiment idea: give an LLM a design and a catalogue and
+measure how many failing preferences it repairs, with and without the
+fixes as patches, and how often its repairs break a rule.

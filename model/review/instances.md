@@ -39,6 +39,14 @@ classDiagram
     instance: text
   }
   class ListDatum
+  class Preference {
+    id: identifier
+    name: text
+    weight: integer from 1 to 100
+    conflicts: list of text
+    source: text
+    description: optional text
+  }
   Instance --> "1" Class : class
   Instance *-- "*" Slot : slots
   Slot *-- "1" Datum : value
@@ -51,12 +59,17 @@ classDiagram
   Datum <|-- ObjectDatum
   Datum <|-- ListDatum
   ListDatum *-- "*" Datum : items
+  Preference --> "1" Class : class
+  Preference *-- "1" Expr : condition
+  Preference *-- "0..1" Expr : applies
+  Preference *-- "*" Assignment : fix
   click Instance href "#instance" "An object written in a model (#96;The House Home has: …#96;): an instance of"
   click Slot href "#slot" "The value written for one attribute, or the objects written at one far"
   click Datum href "#datum" "A value an instance holds."
   click LiteralDatum href "#literaldatum" "A value of an enumeration."
   click ObjectDatum href "#objectdatum" "Another instance, by its name."
   click ListDatum href "#listdatum" "The values of a list attribute, or the instances at an end holding a"
+  click Preference href "#preference" "A weighted condition with its source (#96;Preference #quot;kitchens on the"
 ```
 
 ## Instance
@@ -171,4 +184,53 @@ list, in the order written.
 Attributes:
 
 - **items**: list of Datum
+
+## Preference
+
+*Class.*
+
+A weighted condition with its source (`Preference "kitchens on the
+ground floor" for a Room:`, step 49). Unlike a rule, a preference may not
+hold: the gate checks that it is well formed and evaluates it on the
+instances of its class, and the program that uses the model weighs the
+results. A preference may be written for a class of a model this one
+uses, so a catalogue of preferences is a model of its own.
+
+Attributes:
+
+- **id**: identifier
+
+  The class and the name (`Room.kitchensOnTheGroundFloor`).
+
+- **name**: text
+
+- **class**: reference to Class
+
+- **condition**: Expr
+
+  What the preference asks of an instance.
+
+- **weight**: integer from 1 to 100
+
+  How much it matters, against the other preferences.
+
+- **applies**: optional Expr
+
+  When it applies (`applies if the use is equal to Kitchen`); none:
+  to every instance of the class.
+
+- **conflicts**: list of text
+
+  The names of the preferences it may contradict.
+
+- **source**: text
+
+  Where it comes from: a reference, a standard, a person.
+
+- **fix**: list of Assignment
+
+  Values that would make it hold, set on an instance that does not
+  meet it; qed writes them as a patch.
+
+- **description**: optional text
 

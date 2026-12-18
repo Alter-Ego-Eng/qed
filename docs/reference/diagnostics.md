@@ -251,6 +251,12 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `I.Unevaluated` | instance. A warning | a rule of the instance's class is one the gate cannot evaluate on instances yet (decimals, values computed in rounds, operations) |
 | `U.Mismatch` | rule, transition, derived value | values added, subtracted, compared or chosen between are of one unit: a number written in the model takes the unit it is used with, a product has the product of the units, and another integer or decimal is a plain number |
 | `U.Set` | transition | a value set to an attribute is of the attribute's unit |
+| `P.Name` | preference | no two preferences of a model have the same name |
+| `P.Condition` | preference | the condition of a preference, and when it applies, are true/false conditions on its class, of values of one unit |
+| `P.Weight` | preference | the weight of a preference is from 1 to 100 |
+| `P.Source` | preference | a preference has a source |
+| `P.Conflict` | preference | a preference conflicts only with other preferences of the model |
+| `P.Fix` | preference | the fix of a preference sets single-valued attributes of its class to values of their type and range |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

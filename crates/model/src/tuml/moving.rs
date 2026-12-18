@@ -149,6 +149,7 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
                 queries: Vec::new(),
                 requirements: Vec::new(),
                 instances: Vec::new(),
+                preferences: Vec::new(),
             },
             dir.join(file_name(&mv.to)),
             true,

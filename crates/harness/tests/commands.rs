@@ -50,7 +50,7 @@ fn project(mode: &str, settings: &str) -> PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("profiles")).unwrap();
-    for m in ["house", "home"] {
+    for m in ["house", "home", "patterns"] {
         std::fs::copy(
             format!("{ROOT}/model/domain/{m}.tuml"),
             dir.join(format!("{m}.tuml")),

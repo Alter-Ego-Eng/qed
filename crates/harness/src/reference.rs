@@ -108,6 +108,14 @@ pub(super) fn run_target_gate(target: &qed_model::target::Target) -> Result<Vec<
 }
 
 pub(super) fn run_checker(args: &[&str], json: &str) -> Result<Vec<Diagnostic>> {
+    run_checker_as(args, json)
+}
+
+/// The Lean checker's output on `json`, read as `T`.
+pub(super) fn run_checker_as<T: serde::de::DeserializeOwned>(
+    args: &[&str],
+    json: &str,
+) -> Result<T> {
     let ir = std::env::temp_dir().join(format!("qed-check-{}.json", std::process::id()));
     std::fs::write(&ir, json)?;
     let gate = gate_command();

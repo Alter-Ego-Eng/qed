@@ -456,6 +456,13 @@
           },
           "type": "array"
         },
+        "preferences": {
+          "description": "Weighted conditions with their sources, evaluated on instances.",
+          "items": {
+            "$ref": "instances.v1.schema.json#/$defs/Preference"
+          },
+          "type": "array"
+        },
         "queries": {
           "description": "Questions about the objects of the model, answered without changing\nthem.",
           "items": {
@@ -496,7 +503,8 @@
         "declared",
         "queries",
         "requirements",
-        "instances"
+        "instances",
+        "preferences"
       ],
       "title": "Model",
       "type": "object"

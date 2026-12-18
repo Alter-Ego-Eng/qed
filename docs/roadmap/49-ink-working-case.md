@@ -53,3 +53,10 @@ shapes are computed by the program that draws them.
   measures in whole numbers of a unit ([Measures](../guide/measures.md)),
   with the unit catalogue as a model and the gate's unit checks; the house
   model states its areas and lengths as measures.
+- 2026-12-18: 5 done, preferences ([Preferences](../guide/preferences.md)):
+  `Preference "NAME" for a CLASS:` with a weight, when it applies,
+  conflicts, a source and a fix; catalogues are models that use the
+  model of their classes (`model/domain/patterns.tuml`); the gate checks
+  them (P.*), evaluates them on instances (`qed-check --evaluate`), and
+  `qed check --format json` lists the results with each fix as a patch of
+  the model that writes the instance.

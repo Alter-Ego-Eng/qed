@@ -358,6 +358,7 @@ pub fn compose(model: &Model, used: &[Model]) -> Model {
     join(used, &mut out.requirements, |m| &m.requirements);
     join(used, &mut out.declared, |m| &m.declared);
     join(used, &mut out.instances, |m| &m.instances);
+    join(used, &mut out.preferences, |m| &m.preferences);
     out.declared
         .retain(|d| d.model.is_none() || !present.contains(&d.code));
     out

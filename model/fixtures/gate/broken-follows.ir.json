@@ -186,6 +186,7 @@
   "libraries": [],
   "name": "Bom",
   "operations": [],
+  "preferences": [],
   "queries": [
     {
       "condition": null,

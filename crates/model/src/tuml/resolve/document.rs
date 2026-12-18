@@ -103,6 +103,7 @@ impl Resolver {
             libraries: Vec::new(),
             declared: Vec::new(),
             instances: Vec::new(),
+            preferences: Vec::new(),
         };
         for (list, out, what) in [
             (&doc.uses, &mut model.uses, "model"),
@@ -519,6 +520,7 @@ impl Resolver {
                 | Decl::Requirement(_)
                 | Decl::Derived { .. }
                 | Decl::Instance(_)
+                | Decl::Preference(_)
                 | Decl::Code { .. } => {}
             }
         }
@@ -563,6 +565,7 @@ impl Resolver {
         // Instances last: they name classes, attributes and the ends of
         // associations, of this model and of the models it uses.
         model.instances = r.instances(&model, used, doc);
+        model.preferences = r.preferences(&model, used, doc);
         model.enums.drain(..n_enums);
         model.classes.drain(..n_classes);
         model

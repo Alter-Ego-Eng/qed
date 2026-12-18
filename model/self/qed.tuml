@@ -54,6 +54,8 @@ A Model has:
     > that satisfy it.
   - instances: list of Instance
     > Objects written in the model, checked against its classes.
+  - preferences: list of Preference
+    > Weighted conditions with their sources, evaluated on instances.
 
 Rule "a superclass is a class" for a Model:
   for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).

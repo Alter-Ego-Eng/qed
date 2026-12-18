@@ -69,6 +69,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 r("requirement"),
                 r("code_element"),
                 r("instance"),
+                r("preference"),
             ]),
         ),
         (
@@ -426,6 +427,59 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 lit("true"),
                 lit("false"),
                 r("UPPER"),
+            ]),
+        ),
+        // A preference (step 49): weighted, sourced, evaluated on instances.
+        (
+            "preference",
+            seq(vec![
+                lit("Preference"),
+                r("STRING"),
+                lit("for"),
+                r("small_article"),
+                r("UPPER"),
+                lit(":"),
+                r("condition"),
+                lit("."),
+                r("preference_items"),
+                d(),
+            ]),
+        ),
+        (
+            "preference_items",
+            seq(vec![
+                seq(vec![lit("-"), lit("weight"), r("NUMBER")]),
+                opt(seq(vec![
+                    lit("-"),
+                    lit("applies"),
+                    lit("if"),
+                    r("condition"),
+                ])),
+                opt(seq(vec![
+                    lit("-"),
+                    lit("conflicts"),
+                    lit("with"),
+                    r("STRING"),
+                    star(seq(vec![alt(vec![lit(","), lit("and")]), r("STRING")])),
+                ])),
+                seq(vec![lit("-"), lit("source"), r("STRING")]),
+                opt(seq(vec![
+                    lit("-"),
+                    lit("fix"),
+                    lit(":"),
+                    r("fix_effect"),
+                    star(seq(vec![lit("and"), r("fix_effect")])),
+                ])),
+            ]),
+        ),
+        (
+            "fix_effect",
+            seq(vec![
+                lit("set"),
+                lit("the"),
+                r("name"),
+                lit("to"),
+                r("value"),
             ]),
         ),
         (

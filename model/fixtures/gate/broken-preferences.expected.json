@@ -1,0 +1,51 @@
+[
+  {
+    "element": "Flat.roomy",
+    "hint": "give each preference a name of its own",
+    "message": "two preferences are named \"roomy\"",
+    "rule": "P.Name",
+    "severity": "Error"
+  },
+  {
+    "element": "Flat.roomy",
+    "hint": "write \"- weight N\" with N from 1 to 100",
+    "message": "the weight of the preference \"roomy\" is 0, not from 1 to 100",
+    "rule": "P.Weight",
+    "severity": "Error"
+  },
+  {
+    "element": "Studio.roomy",
+    "hint": "give each preference a name of its own",
+    "message": "two preferences are named \"roomy\"",
+    "rule": "P.Name",
+    "severity": "Error"
+  },
+  {
+    "element": "Studio.roomy",
+    "hint": "write \"- source \\\"\u2026\\\"\": a reference, a standard or a person",
+    "message": "the preference \"roomy\" has no source",
+    "rule": "P.Source",
+    "severity": "Error"
+  },
+  {
+    "element": "Studio.roomy",
+    "hint": "name other preferences of the model, as written in quotes",
+    "message": "the preference \"roomy\" conflicts with a preference the model does not have, or with itself",
+    "rule": "P.Conflict",
+    "severity": "Error"
+  },
+  {
+    "element": "Flat.wide",
+    "hint": "write comparisons such as \"the level is equal to 0\", of values of one unit",
+    "message": "the condition of the preference \"wide\", or when it applies, is not a true/false condition on its class, or mixes units",
+    "rule": "P.Condition",
+    "severity": "Error"
+  },
+  {
+    "element": "Flat.wide",
+    "hint": "set single-valued attributes of the class to values of their type and range",
+    "message": "the fix of the preference \"wide\" sets a value outside the type or the range of its attribute",
+    "rule": "P.Fix",
+    "severity": "Error"
+  }
+]

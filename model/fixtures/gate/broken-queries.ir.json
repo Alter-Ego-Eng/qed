@@ -384,6 +384,7 @@
   "libraries": [],
   "name": "Shop",
   "operations": [],
+  "preferences": [],
   "queries": [
     {
       "condition": {

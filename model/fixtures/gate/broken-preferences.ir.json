@@ -1,0 +1,297 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Flat.rooms",
+          "initial": {
+            "IntLit": {
+              "value": 2
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "rooms",
+          "range": {
+            "max": 9,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        },
+        {
+          "description": null,
+          "id": "Flat.floor",
+          "initial": {
+            "IntLit": {
+              "value": 60
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "floor",
+          "range": {
+            "max": 300,
+            "min": 20
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1,
+            "length": 2,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "square metres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "description": null,
+          "id": "Flat.width",
+          "initial": {
+            "IntLit": {
+              "value": 9000
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "width",
+          "range": {
+            "max": 30000,
+            "min": 3000
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1000,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "millimetres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Flat",
+      "invariants": [],
+      "name": "Flat",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Studio.loft",
+          "initial": {
+            "BoolLit": {
+              "value": false
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "loft",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Bool"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Studio",
+      "invariants": [],
+      "name": "Studio",
+      "statemachine": null,
+      "superclass": "Flat"
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "instances": [
+    {
+      "class": "Flat",
+      "description": null,
+      "name": "Small",
+      "slots": [
+        {
+          "feature": "Flat.floor",
+          "value": {
+            "IntDatum": {
+              "value": 40
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Studio",
+      "description": null,
+      "name": "Attic",
+      "slots": [
+        {
+          "feature": "Flat.floor",
+          "value": {
+            "IntDatum": {
+              "value": 35
+            }
+          }
+        },
+        {
+          "feature": "Studio.loft",
+          "value": {
+            "BoolDatum": {
+              "value": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Flats",
+  "operations": [],
+  "preferences": [
+    {
+      "applies": null,
+      "class": "Flat",
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Flat.floor"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "IntLit": {
+              "value": 50
+            }
+          }
+        }
+      },
+      "conflicts": [],
+      "description": null,
+      "fix": [],
+      "id": "Flat.roomy",
+      "name": "roomy",
+      "source": "Practice",
+      "weight": 0
+    },
+    {
+      "applies": null,
+      "class": "Studio",
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Flat.floor"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "IntLit": {
+              "value": 30
+            }
+          }
+        }
+      },
+      "conflicts": [
+        "roomy",
+        "airy"
+      ],
+      "description": null,
+      "fix": [],
+      "id": "Studio.roomy",
+      "name": "roomy",
+      "source": " ",
+      "weight": 2
+    },
+    {
+      "applies": null,
+      "class": "Flat",
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "AttrRef": {
+              "attr": "Flat.width"
+            }
+          },
+          "op": "Ge",
+          "rhs": {
+            "AttrRef": {
+              "attr": "Flat.floor"
+            }
+          }
+        }
+      },
+      "conflicts": [],
+      "description": null,
+      "fix": [
+        {
+          "target": "Flat.rooms",
+          "value": {
+            "IntLit": {
+              "value": 12
+            }
+          }
+        }
+      ],
+      "id": "Flat.wide",
+      "name": "wide",
+      "source": "Practice",
+      "weight": 3
+    }
+  ],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

@@ -19,6 +19,7 @@ mod machines;
 mod expressions;
 
 mod instances;
+mod preferences;
 
 /// Words that end a name, so they cannot appear inside one.
 pub const RESERVED: &[&str] = &[
@@ -527,6 +528,7 @@ impl<'t> Parser<'t> {
             "A",
             "An",
             "Rule",
+            "Preference",
             "State",
             "Association",
             "Operation",
@@ -639,6 +641,16 @@ impl<'t> Parser<'t> {
     }
 
     fn type_item(&mut self) -> Result<TypeItem, Error> {
+        if self.eat_word("Preference") {
+            let pos = self.pos();
+            return match self.peek().clone() {
+                Tok::Str(s) => {
+                    self.bump();
+                    Ok(TypeItem::Preference(s, pos))
+                }
+                _ => self.error("the preference name in quotes"),
+            };
+        }
         if self.eat_word("Rule") {
             let pos = self.pos();
             return match self.peek().clone() {
@@ -695,6 +707,8 @@ impl<'t> Parser<'t> {
             self.enum_or_class()
         } else if self.is_word("Rule") {
             self.rule()
+        } else if self.is_word("Preference") {
+            self.preference()
         } else if self.is_word("State") {
             self.statemachine(full)
         } else if self.is_word("Association") {
@@ -711,7 +725,7 @@ impl<'t> Parser<'t> {
             self.derived()
         } else {
             self.error(
-                "a declaration (\"A\", \"An\", \"Rule\", \"State machine\", \"Association\", \"Operation\", \"Query\", \"Requirement\" or \"The\")",
+                "a declaration (\"A\", \"An\", \"Rule\", \"Preference\", \"State machine\", \"Association\", \"Operation\", \"Query\", \"Requirement\" or \"The\")",
             )
         }
     }

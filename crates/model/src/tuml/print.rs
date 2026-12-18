@@ -18,7 +18,9 @@ mod conditions;
 pub use conditions::*;
 
 mod instances;
+mod preferences;
 use instances::instance_block;
+use preferences::preference_block;
 
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +80,12 @@ pub enum Detail {
 
 pub fn print(model: &Model) -> Result<String> {
     print_with(model, Detail::Full)
+}
+
+/// One instance as the language writes it (`The Room Galley has: …`), for a
+/// patch that replaces it.
+pub fn instance_text(i: &crate::ir::Instance) -> Result<String> {
+    instance_block(i, Detail::Full)
 }
 
 /// The first sentence of a description, or its first line if shorter.
@@ -250,6 +258,9 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
             s.push_str(&format!("  - {}\n", trace_item(model, r, id)?));
         }
         blocks.push(s);
+    }
+    for p in &model.preferences {
+        blocks.push(preference_block(p, detail)?);
     }
     for i in &model.instances {
         blocks.push(instance_block(i, detail)?);

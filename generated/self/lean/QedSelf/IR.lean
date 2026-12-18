@@ -14,7 +14,7 @@ open QedJson (Json ToJson FromJson toJson fromJson?)
 export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape ListEnd Expr Collected)
 export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Unit Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
 export Qed.Machines (ListOp StateMachine State Transition Event Assignment ListUpdate Call StateMachine.transitionEndsAreStates StateMachine.noExitFromAFinalState StateMachine.theInitialStateIsAState StateMachine.everyStateIsReachable StateMachine.theNameOfAStateMachineIsAnIdentifier StateMachine.transitionsAreDeterministic State.theNameOfAStateIsAnIdentifier Event.theNameOfAnEventIsAnIdentifier)
-export Qed.Instances (Instance Slot Datum)
+export Qed.Instances (Instance Slot Datum Preference)
 
 
 inductive AttrKind where
@@ -604,6 +604,8 @@ structure Model where
   requirements : Array Requirement
   /-- Objects written in the model, checked against its classes. -/
   instances : Array Instance
+  /-- Weighted conditions with their sources, evaluated on instances. -/
+  preferences : Array Preference
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Model where
@@ -621,7 +623,8 @@ instance : ToJson Model where
     ("declared", (Json.ofArray toJson) x.declared),
     ("queries", (Json.ofArray toJson) x.queries),
     ("requirements", (Json.ofArray toJson) x.requirements),
-    ("instances", (Json.ofArray toJson) x.instances)]
+    ("instances", (Json.ofArray toJson) x.instances),
+    ("preferences", (Json.ofArray toJson) x.preferences)]
 
 instance : FromJson Model where
   fromJson? j := do
@@ -639,7 +642,8 @@ instance : FromJson Model where
       declared := (← j.getWith (Json.toArray fromJson?) "declared"),
       queries := (← j.getWith (Json.toArray fromJson?) "queries"),
       requirements := (← j.getWith (Json.toArray fromJson?) "requirements"),
-      instances := (← j.getWith (Json.toArray fromJson?) "instances") }
+      instances := (← j.getWith (Json.toArray fromJson?) "instances"),
+      preferences := (← j.getWith (Json.toArray fromJson?) "preferences") }
 
 /-- A gate finding, phrased with model words. -/
 structure Diagnostic where

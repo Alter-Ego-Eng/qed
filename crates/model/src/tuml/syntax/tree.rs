@@ -122,6 +122,26 @@ pub enum Decl {
     /// `The House Home has:` and its values: an object of the model (step
     /// 38a).
     Instance(Box<InstanceDecl>),
+    /// `Preference "NAME" for a CLASS:` with its condition, weight,
+    /// applicability, conflicts, source and fix (step 49).
+    Preference(Box<PreferenceDecl>),
+}
+
+/// `Preference "NAME" for a CLASS:`, its condition, then `- weight N`,
+/// `- applies if CONDITION`, `- conflicts with "A" and "B"`, `- source
+/// "TEXT"`, `- fix: set the X to V and …`, then its description.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreferenceDecl {
+    pub name: String,
+    pub name_pos: Pos,
+    pub context: Ident,
+    pub condition: Expr,
+    pub weight: Option<(i64, Pos)>,
+    pub applies: Option<Expr>,
+    pub conflicts: Vec<(String, Pos)>,
+    pub source: Option<String>,
+    pub fix: Vec<(Name, Expr)>,
+    pub description: Option<String>,
 }
 
 /// `The CLASS NAME has:` then one value per line (`- plot area: 400`,
@@ -282,6 +302,9 @@ pub enum TypeItem {
     StateMachine(Ident),
     /// `- the room`: a derived value of the class.
     Derived(Name),
+    /// `- Preference "NAME"`: a preference for the class, written in this
+    /// model.
+    Preference(String, Pos),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -26,7 +26,7 @@ static QED: LazyLock<Model> = LazyLock::new(|| {
     let instances = parse(
         "instances",
         include_str!("../../../model/self/instances.tuml"),
-        &[],
+        &[expressions.clone(), machines.clone()],
     );
     let packages = [expressions, types, machines, instances];
     let qed = parse(

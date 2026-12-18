@@ -126,6 +126,7 @@ classDiagram
   Model *-- "*" Query : queries
   Model *-- "*" Requirement : requirements
   Model *-- "*" Instance : instances
+  Model *-- "*" Preference : preferences
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -256,6 +257,10 @@ Attributes:
 - **instances**: list of Instance
 
   Objects written in the model, checked against its classes.
+
+- **preferences**: list of Preference
+
+  Weighted conditions with their sources, evaluated on instances.
 
 Rules:
 

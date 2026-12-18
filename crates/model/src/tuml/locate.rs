@@ -22,6 +22,10 @@ pub fn positions(doc: &Document) -> SourceMap {
     put(doc.name.text.clone(), doc.name.pos);
     for decl in &doc.decls {
         match decl {
+            Decl::Preference(p) => {
+                let words: Vec<String> = p.name.split(' ').map(str::to_string).collect();
+                put(format!("{}.{}", p.context.text, camel(&words)), p.name_pos);
+            }
             Decl::Instance(i) => {
                 put(i.name.text.clone(), i.name.pos);
                 for s in &i.slots {

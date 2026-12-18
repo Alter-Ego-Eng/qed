@@ -3,6 +3,7 @@
   "models": [
     "model/domain/home.tuml",
     "model/domain/house.tuml",
+    "model/domain/patterns.tuml",
     "model/domain/probe.tuml",
     "model/domain/pump.tuml",
     "model/domain/sampler.tuml",

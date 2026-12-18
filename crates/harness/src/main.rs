@@ -12,6 +12,7 @@ mod impact;
 mod lift;
 mod lsp;
 mod mcp;
+mod preferences;
 mod report;
 mod roundtrip;
 mod trace;

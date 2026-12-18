@@ -89,6 +89,7 @@ pub(crate) fn key(d: &Decl) -> String {
         Decl::Query(q) => format!("query {}", words(&q.name)),
         Decl::Requirement(r) => format!("requirement \"{}\"", r.name),
         Decl::Instance(i) => format!("instance {}", i.name.text),
+        Decl::Preference(p) => format!("preference {} \"{}\"", p.context.text, p.name),
     }
 }
 

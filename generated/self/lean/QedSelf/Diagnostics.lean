@@ -329,6 +329,26 @@ inductive ModelRule where
   /-- Element: transition.
     a value set to an attribute is of the attribute's unit -/
   | USet
+  /-- Element: preference.
+    no two preferences of a model have the same name -/
+  | PName
+  /-- Element: preference.
+    the condition of a preference, and when it applies, are true/false
+    conditions on its class, of values of one unit -/
+  | PCondition
+  /-- Element: preference.
+    the weight of a preference is from 1 to 100 -/
+  | PWeight
+  /-- Element: preference.
+    a preference has a source -/
+  | PSource
+  /-- Element: preference.
+    a preference conflicts only with other preferences of the model -/
+  | PConflict
+  /-- Element: preference.
+    the fix of a preference sets single-valued attributes of its class to
+    values of their type and range -/
+  | PFix
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -409,6 +429,12 @@ instance : ToJson ModelRule where
     | .IUnevaluated => .str "IUnevaluated"
     | .UMismatch => .str "UMismatch"
     | .USet => .str "USet"
+    | .PName => .str "PName"
+    | .PCondition => .str "PCondition"
+    | .PWeight => .str "PWeight"
+    | .PSource => .str "PSource"
+    | .PConflict => .str "PConflict"
+    | .PFix => .str "PFix"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -488,11 +514,17 @@ instance : FromJson ModelRule where
     | .str "IUnevaluated" => .ok .IUnevaluated
     | .str "UMismatch" => .ok .UMismatch
     | .str "USet" => .ok .USet
+    | .str "PName" => .ok .PName
+    | .str "PCondition" => .ok .PCondition
+    | .str "PWeight" => .ok .PWeight
+    | .str "PSource" => .ok .PSource
+    | .str "PConflict" => .ok .PConflict
+    | .str "PFix" => .ok .PFix
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet, .PName, .PCondition, .PWeight, .PSource, .PConflict, .PFix]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -572,6 +604,12 @@ def ModelRule.name : ModelRule → _root_.String
   | .IUnevaluated => "IUnevaluated"
   | .UMismatch => "UMismatch"
   | .USet => "USet"
+  | .PName => "PName"
+  | .PCondition => "PCondition"
+  | .PWeight => "PWeight"
+  | .PSource => "PSource"
+  | .PConflict => "PConflict"
+  | .PFix => "PFix"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -651,6 +689,12 @@ def ModelRule.description : ModelRule → _root_.String
   | .IUnevaluated => "Element: instance. A warning.\na rule of the instance's class is one the gate cannot evaluate on\ninstances yet (decimals, values computed in rounds, operations)"
   | .UMismatch => "Element: rule, transition, derived value.\nvalues added, subtracted, compared or chosen between are of one\nunit: a number written in the model takes the unit it is used with,\na product has the product of the units, and another integer or\ndecimal is a plain number"
   | .USet => "Element: transition.\na value set to an attribute is of the attribute's unit"
+  | .PName => "Element: preference.\nno two preferences of a model have the same name"
+  | .PCondition => "Element: preference.\nthe condition of a preference, and when it applies, are true/false\nconditions on its class, of values of one unit"
+  | .PWeight => "Element: preference.\nthe weight of a preference is from 1 to 100"
+  | .PSource => "Element: preference.\na preference has a source"
+  | .PConflict => "Element: preference.\na preference conflicts only with other preferences of the model"
+  | .PFix => "Element: preference.\nthe fix of a preference sets single-valued attributes of its class to\nvalues of their type and range"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

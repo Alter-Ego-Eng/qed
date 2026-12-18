@@ -2,16 +2,15 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedSelf.Expressions
+import QedSelf.Machines
 
 namespace Qed.Instances
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
+export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape ListEnd Expr Collected)
+export Qed.Machines (ListOp StateMachine State Transition Event Assignment ListUpdate Call StateMachine.transitionEndsAreStates StateMachine.noExitFromAFinalState StateMachine.theInitialStateIsAState StateMachine.everyStateIsReachable StateMachine.theNameOfAStateMachineIsAnIdentifier StateMachine.transitionsAreDeterministic State.theNameOfAStateIsAnIdentifier Event.theNameOfAnEventIsAnIdentifier)
 
-/-- Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`. -/
-abbrev Id := String
-
-/-- Exact decimal literal, kept as text. -/
-abbrev Decimal := String
 
 mutual
 /-- A value an instance holds. -/
@@ -120,5 +119,60 @@ instance : FromJson Instance where
       «class» := (← j.getWith fromJson? "class"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       slots := (← j.getWith (Json.toArray fromJson?) "slots") }
+
+/-- A weighted condition with its source (`Preference "kitchens on the
+  ground floor" for a Room:`, step 49). Unlike a rule, a preference may not
+  hold: the gate checks that it is well formed and evaluates it on the
+  instances of its class, and the program that uses the model weighs the
+  results. A preference may be written for a class of a model this one
+  uses, so a catalogue of preferences is a model of its own. -/
+structure Preference where
+  /-- The class and the name (`Room.kitchensOnTheGroundFloor`). -/
+  id : Id
+  name : String
+  «class» : Id
+  /-- What the preference asks of an instance. -/
+  condition : Expr
+  /-- How much it matters, against the other preferences. -/
+  weight : Int
+  /-- When it applies (`applies if the use is equal to Kitchen`); none:
+    to every instance of the class. -/
+  applies : Option Expr
+  /-- The names of the preferences it may contradict. -/
+  conflicts : Array String
+  /-- Where it comes from: a reference, a standard, a person. -/
+  source : String
+  /-- Values that would make it hold, set on an instance that does not
+    meet it; qed writes them as a patch. -/
+  fix : Array Assignment
+  description : Option String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Preference where
+  toJson x := .obj #[
+    ("id", toJson x.id),
+    ("name", toJson x.name),
+    ("class", toJson x.«class»),
+    ("condition", toJson x.condition),
+    ("weight", toJson x.weight),
+    ("applies", (Json.ofOption toJson) x.applies),
+    ("conflicts", (Json.ofArray toJson) x.conflicts),
+    ("source", toJson x.source),
+    ("fix", (Json.ofArray toJson) x.fix),
+    ("description", (Json.ofOption toJson) x.description)]
+
+instance : FromJson Preference where
+  fromJson? j := do
+    return {
+      id := (← j.getWith fromJson? "id"),
+      name := (← j.getWith fromJson? "name"),
+      «class» := (← j.getWith fromJson? "class"),
+      condition := (← j.getWith fromJson? "condition"),
+      weight := (← j.getWith fromJson? "weight"),
+      applies := (← j.getWith (Json.toOption fromJson?) "applies"),
+      conflicts := (← j.getWith (Json.toArray fromJson?) "conflicts"),
+      source := (← j.getWith fromJson? "source"),
+      fix := (← j.getWith (Json.toArray fromJson?) "fix"),
+      description := (← j.getWith (Json.toOption fromJson?) "description") }
 
 end Qed.Instances

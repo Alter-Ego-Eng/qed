@@ -1,0 +1,37 @@
+Model Patterns, version 1, uses House.
+> Preferences for houses (roadmap step 49): weighted, sourced conditions on
+> the house model's classes, evaluated on the instances of the models that
+> use this catalogue. A design need not meet them all, and some contradict
+> each other.
+
+Preference "kitchens on the ground floor" for a Room:
+  the level is equal to 0.
+  - weight 3
+  - applies if the use is equal to Kitchen
+  - conflicts with "kitchens with a view"
+  - source "Accessibility practice: rooms used every day are reached without stairs"
+  - fix: set the level to 0
+> A kitchen is reached from the entrance without stairs.
+
+Preference "kitchens with a view" for a Room:
+  the level is at least 1.
+  - weight 1
+  - applies if the use is equal to Kitchen
+  - conflicts with "kitchens on the ground floor"
+  - source "A client's wish, in the example brief"
+> A kitchen upstairs looks over the garden.
+
+Preference "generous bedrooms" for a Room:
+  the area is at least 12.
+  - weight 2
+  - applies if the use is equal to Bedroom
+  - source "Common practice for a double bedroom"
+  - fix: set the area to 12
+> A bedroom holds a double bed with room around it.
+
+Preference "daylight where people stay" for a Room:
+  the number of the openings is at least 1.
+  - weight 2
+  - applies if the use is equal to Living or the use is equal to Bedroom
+  - source "Daylight practice: rooms people stay in have a window"
+> Living rooms and bedrooms have an opening.

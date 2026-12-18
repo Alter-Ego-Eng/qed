@@ -55,7 +55,8 @@ def usage : String :=
   "       qed-check --trace TRACE.json IR.json\n" ++
   "       qed-check --procedures VIEW.json IR.json PROCEDURES.json\n" ++
   "       qed-check --language LANGUAGE.json | qed-check --language-roundtrip LANGUAGE.json\n" ++
-  "       qed-check --assembly MODELS.json"
+  "       qed-check --assembly MODELS.json\n" ++
+  "       qed-check --evaluate IR.json"
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -182,6 +183,20 @@ def main (args : List String) : IO UInt32 := do
       -- `Qed.AssemblyGate.assembly_gate_sound`: no error means `Spec ms`;
       -- an `A.Cycle` warning is a true cycle (`cycle_sound`).
       emit (Qed.AssemblyGate.check ms.toList ++ Qed.AssemblyGate.advice ms.toList)
+  | ["--evaluate", path] =>
+    -- The preferences on the instances (step 49): holds, fails, not
+    -- applicable or unevaluated, with derived values expanded where used.
+    match decodeModel (← IO.FS.readFile path) with
+    | .error err =>
+      IO.eprintln s!"qed-check: cannot decode IR from {path}: {err}"
+      return 2
+    | .ok raw =>
+      let expanded := Json.parse (← IO.FS.readFile path) |>.map (Qed.Derived.expand raw)
+      let model := match expanded.bind fromJson? with
+        | .ok m => m
+        | .error _ => raw
+      IO.println (toJson (Qed.PreferenceGate.evaluate model).toArray).compress
+      return 0
   | [path] =>
     match decodeModel (← IO.FS.readFile path) with
     | .error err =>

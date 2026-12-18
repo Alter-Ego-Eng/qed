@@ -149,9 +149,16 @@ impl<'m> Meta<'m> {
         // Packages whose types this one holds by value: used, and passed on
         // so that `crate::ir::Expr` names the type wherever it is declared.
         // Sorted, as rustfmt orders them.
-        let mut uses: Vec<String> = self
-            .value_imports()
+        // A package another imported package passes on already is left out:
+        // its names come through that one, and a second glob is unused.
+        let imports = self.value_imports();
+        let mut uses: Vec<String> = imports
             .iter()
+            .filter(|m| {
+                !imports
+                    .iter()
+                    .any(|k| k.name != m.name && passes_on(k, m, self.used))
+            })
             .map(|m| format!("pub use super::{}::*;\n", module(m).to_ascii_lowercase()))
             .collect();
         uses.sort();
@@ -871,6 +878,33 @@ mod rust_rules;
 mod spelling;
 use qed_cartridge_api::rust::{ident as rust_ident, snake};
 use spelling::*;
+
+/// Whether package `k` passes on the names of package `m`: it holds a type of
+/// `m` by value, or passes on a package that does.
+fn passes_on(k: &Model, m: &Model, all: &[Model]) -> bool {
+    fn held(k: &Model) -> BTreeSet<&str> {
+        k.classes
+            .iter()
+            .flat_map(|c| &c.attrs)
+            .filter(|a| a.kind == AttrKind::Value)
+            .filter_map(|a| match &a.r#type {
+                TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => {
+                    Some(target.as_str())
+                }
+                TypeRef::PrimTypeRef { .. } => None,
+            })
+            .collect()
+    }
+    fn declares(m: &Model, t: &str) -> bool {
+        m.enums.iter().any(|e| e.name == t) || m.classes.iter().any(|c| c.name == t)
+    }
+    let h = held(k);
+    k.uses
+        .iter()
+        .filter_map(|u| all.iter().find(|x| x.name == *u))
+        .filter(|u| h.iter().any(|t| declares(u, t)))
+        .any(|u| u.name == m.name || passes_on(u, m, all))
+}
 
 #[cfg(test)]
 mod tests {

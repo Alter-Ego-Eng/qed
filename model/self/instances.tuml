@@ -1,4 +1,4 @@
-Model Instances, version 1.
+Model Instances, version 1, uses Expressions and Machines.
 > Objects written in a model (step 38a): instances of its classes, with the
 > values of their attributes and the objects at the ends of their
 > associations. A package of the IR.
@@ -58,3 +58,30 @@ A ListDatum is a kind of Datum and has:
 > The values of a list attribute, or the instances at an end holding a
 > list, in the order written.
   - items: list of Datum
+
+A Preference has:
+> A weighted condition with its source (`Preference "kitchens on the
+> ground floor" for a Room:`, step 49). Unlike a rule, a preference may not
+> hold: the gate checks that it is well formed and evaluates it on the
+> instances of its class, and the program that uses the model weighs the
+> results. A preference may be written for a class of a model this one
+> uses, so a catalogue of preferences is a model of its own.
+  - id: identifier
+    > The class and the name (`Room.kitchensOnTheGroundFloor`).
+  - name: text
+  - class: reference to Class
+  - condition: Expr
+    > What the preference asks of an instance.
+  - weight: integer from 1 to 100
+    > How much it matters, against the other preferences.
+  - applies: optional Expr
+    > When it applies (`applies if the use is equal to Kitchen`); none:
+    > to every instance of the class.
+  - conflicts: list of text
+    > The names of the preferences it may contradict.
+  - source: text
+    > Where it comes from: a reference, a standard, a person.
+  - fix: list of Assignment
+    > Values that would make it hold, set on an instance that does not
+    > meet it; qed writes them as a patch.
+  - description: optional text

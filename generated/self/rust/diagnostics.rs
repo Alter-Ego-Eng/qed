@@ -341,12 +341,32 @@ pub enum ModelRule {
     /// Element: transition.
     /// a value set to an attribute is of the attribute's unit
     USet,
+    /// Element: preference.
+    /// no two preferences of a model have the same name
+    PName,
+    /// Element: preference.
+    /// the condition of a preference, and when it applies, are true/false
+    /// conditions on its class, of values of one unit
+    PCondition,
+    /// Element: preference.
+    /// the weight of a preference is from 1 to 100
+    PWeight,
+    /// Element: preference.
+    /// a preference has a source
+    PSource,
+    /// Element: preference.
+    /// a preference conflicts only with other preferences of the model
+    PConflict,
+    /// Element: preference.
+    /// the fix of a preference sets single-valued attributes of its class to
+    /// values of their type and range
+    PFix,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 76] = [
+    pub const ALL: [Self; 82] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -423,6 +443,12 @@ impl ModelRule {
         Self::IUnevaluated,
         Self::UMismatch,
         Self::USet,
+        Self::PName,
+        Self::PCondition,
+        Self::PWeight,
+        Self::PSource,
+        Self::PConflict,
+        Self::PFix,
     ];
 
     /// The value's name in the model.
@@ -504,6 +530,12 @@ impl ModelRule {
             Self::IUnevaluated => "IUnevaluated",
             Self::UMismatch => "UMismatch",
             Self::USet => "USet",
+            Self::PName => "PName",
+            Self::PCondition => "PCondition",
+            Self::PWeight => "PWeight",
+            Self::PSource => "PSource",
+            Self::PConflict => "PConflict",
+            Self::PFix => "PFix",
         }
     }
 
@@ -719,6 +751,18 @@ impl ModelRule {
             }
             Self::USet => {
                 "Element: transition.\na value set to an attribute is of the attribute's unit"
+            }
+            Self::PName => "Element: preference.\nno two preferences of a model have the same name",
+            Self::PCondition => {
+                "Element: preference.\nthe condition of a preference, and when it applies, are true/false\nconditions on its class, of values of one unit"
+            }
+            Self::PWeight => "Element: preference.\nthe weight of a preference is from 1 to 100",
+            Self::PSource => "Element: preference.\na preference has a source",
+            Self::PConflict => {
+                "Element: preference.\na preference conflicts only with other preferences of the model"
+            }
+            Self::PFix => {
+                "Element: preference.\nthe fix of a preference sets single-valued attributes of its class to\nvalues of their type and range"
             }
         }
     }

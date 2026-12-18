@@ -48,11 +48,25 @@ pub(super) fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()>
         // The gate reads the model with the types it uses (step 32a).
         tuml::workspace::forward_declarations_hold(&model, &used)
             .map_err(|e| format!("{file}: {e}"))?;
-        let mut diagnostics = run_gate(&tuml::workspace::compose(&model, &used))?;
+        let composed = tuml::workspace::compose(&model, &used);
+        let mut diagnostics = run_gate(&composed)?;
         for p in profiles {
             diagnostics.extend(profile_diagnostics(&model, p)?);
         }
+        // Preferences on instances (step 49), once the model passes.
+        let evaluations = if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+            Vec::new()
+        } else {
+            let models: Vec<&Model> = std::iter::once(&model).chain(used.iter()).collect();
+            preferences::evaluate(&composed, &models)?
+        };
+        if format == Format::Json && !evaluations.is_empty() {
+            contract::set("evaluations", serde_json::to_value(&evaluations)?);
+        }
         let result = report(&diagnostics, &sources, format);
+        if format == Format::Text {
+            print!("{}", preferences::text(&evaluations));
+        }
         // Hints (step 29c): shorter canonical phrases, never errors.
         if format == Format::Text {
             for h in tuml::hints(&text, false) {
