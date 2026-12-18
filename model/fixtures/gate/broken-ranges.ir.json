@@ -365,6 +365,7 @@
   "declared": [],
   "description": null,
   "enums": [],
+  "instances": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Heater",

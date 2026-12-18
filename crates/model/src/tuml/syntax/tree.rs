@@ -119,6 +119,27 @@ pub enum Decl {
         value: Expr,
         description: Option<String>,
     },
+    /// `The House Home has:` and its values: an object of the model (step
+    /// 38a).
+    Instance(Box<InstanceDecl>),
+}
+
+/// `The CLASS NAME has:` then one value per line (`- plot area: 400`,
+/// `- rooms: Galley, Lounge and Den`), or `The CLASS NAME.` with none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceDecl {
+    pub name: Ident,
+    pub class: Ident,
+    pub slots: Vec<SlotDecl>,
+    pub description: Option<String>,
+}
+
+/// The values written for an attribute or the far end of an association,
+/// in the order written: one, or several separated by commas and `and`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlotDecl {
+    pub name: Name,
+    pub values: Vec<Expr>,
 }
 
 /// `Requirement "NAME" [for a CLASS][, refining "P" and …]:` then the model
@@ -247,6 +268,10 @@ pub enum Op {
         to: Ident,
         description: Option<String>,
     },
+    /// `Use House.`, `Use House and Payments.`: models of the directory this
+    /// one then uses, whose classes it names (instances of another model's
+    /// classes, step 38a).
+    Use(Vec<Ident>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

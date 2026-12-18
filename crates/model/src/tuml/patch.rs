@@ -11,6 +11,8 @@ use super::lexer::Pos;
 use super::names::{camel, trigger_words};
 use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TraceItem, TypeItem};
 
+mod instances;
+
 pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
     let (doc, mut errors) = apply_all(doc, patch);
     if errors.is_empty() {
@@ -100,6 +102,20 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
                 }
                 Err(e) => note(Err(e)),
             },
+            Op::Use(names) => {
+                for n in names {
+                    if n.text == doc.name.text {
+                        note(Err(Error::at(n.pos, "a model does not use itself")));
+                    } else if doc.uses.iter().any(|u| u.text == n.text) {
+                        note(Err(Error::at(
+                            n.pos,
+                            format!("{} already uses {}", doc.name.text, n.text),
+                        )));
+                    } else {
+                        doc.uses.push(n.clone());
+                    }
+                }
+            }
             Op::Move { names, .. } => note(Err(Error::at(
                 names[0].pos,
                 "a Move changes two models: give it in a patch of its own to `qed apply`",
@@ -144,6 +160,7 @@ fn kind(d: &Decl) -> &'static str {
         Decl::Requirement(_) => "a requirement",
         Decl::Derived { .. } => "a derived value",
         Decl::Code { .. } => "an element defined in code",
+        Decl::Instance(_) => "an instance",
     }
 }
 
@@ -292,6 +309,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         return Ok(());
     }
     match d {
+        Decl::Instance(new) => instances::add(doc, new, d)?,
         Decl::Code { name, pos, .. } => {
             if doc.decls.iter().any(|e| same_code(e, d)) {
                 return Err(Error::at(
@@ -617,6 +635,11 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         return Ok(());
     }
     let (found, pos, what) = match d {
+        Decl::Instance(i) => (
+            instances::find(doc, &i.name.text),
+            i.name.pos,
+            format!("instance {}", i.name.text),
+        ),
         Decl::Code { name, pos, .. } => (
             doc.decls.iter().position(|e| same_code(e, d)),
             *pos,
@@ -697,6 +720,12 @@ fn replace(doc: &mut Document, d: &Decl) -> Result<(), Error> {
 }
 
 fn remove_element(doc: &mut Document, name: &Ident) -> Result<(), Error> {
+    if find_top(doc, &name.text).is_none()
+        && let Some(i) = instances::find(doc, &name.text)
+    {
+        doc.decls.remove(i);
+        return Ok(());
+    }
     let Some(i) = find_top(doc, &name.text) else {
         let names = doc.decls.iter().filter_map(top_name).map(str::to_string);
         return Err(Error::at(

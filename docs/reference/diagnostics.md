@@ -239,6 +239,16 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `SM.Timed` | transition | a timed transition reaches the gate lowered: qed gives its class a `time in state` attribute and a `time passes` event first |
 | `R.ListEnd` | rule, transition, operation | the first or last element of a list (`the first of`, `the last of`) is read only where a condition shows the list is not empty, such as `if the number of the readings is greater than 0` |
 | `Q.Order` | query | `ordered by the K` names a single integer, decimal or text attribute of the objects a finder selects (the attribute given, with `distinct`), or the element of a list a query reads |
+| `I.Name` | instance | no two instances of a model have the same name |
+| `I.Class` | instance | an instance is of a class of the model that is not abstract |
+| `I.Slot` | instance | each attribute and each end of an instance is written at most once |
+| `I.Type` | instance | each value written has the type of its attribute: a number for an integer, a text for a text, a value of the enumeration, one value for a single attribute and a list for a list, an instance of the class at an end or a class-typed attribute |
+| `I.Range` | instance | an integer lies within the range of its attribute, a text within its length, a list within its capacity |
+| `I.Object` | instance | the instances an instance names exist |
+| `I.Required` | instance | an attribute that is neither optional, a list, nor has an initial value is written |
+| `I.Multiplicity` | instance | the instances linked at each end of an association, written at either end, are as many as the end's multiplicity allows |
+| `I.Rule` | instance | every rule of the instance's class (and of its superclasses) holds for the instance, with the values written and the initial ones |
+| `I.Unevaluated` | instance. A warning | a rule of the instance's class is one the gate cannot evaluate on instances yet (decimals, values computed in rounds, operations) |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

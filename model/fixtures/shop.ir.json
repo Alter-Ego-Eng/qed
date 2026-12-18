@@ -543,6 +543,7 @@
       "name": "Currency"
     }
   ],
+  "instances": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Shop",

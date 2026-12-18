@@ -32,6 +32,8 @@ mod queries;
 
 mod expressions;
 
+mod instances;
+
 /// The identifier of an element defined in code, from its symbol alone (so
 /// that the quoted and unquoted spellings of a symbol agree): an operation
 /// whose symbol is words joined by `_` gets the name of those words

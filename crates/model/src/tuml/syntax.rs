@@ -18,6 +18,8 @@ mod machines;
 
 mod expressions;
 
+mod instances;
+
 /// Words that end a name, so they cannot appear inside one.
 pub const RESERVED: &[&str] = &[
     "a",
@@ -552,6 +554,15 @@ impl<'t> Parser<'t> {
         if self.eat_word("Replace") {
             return Ok(Op::Replace(self.declarations()?));
         }
+        if self.eat_word("Use") {
+            let mut names = vec![self.upper("a model name")?];
+            while self.at(&Tok::Comma) || self.is_word("and") {
+                self.bump();
+                names.push(self.upper("a model name")?);
+            }
+            self.punct(Tok::Period)?;
+            return Ok(Op::Use(names));
+        }
         if self.eat_word("Move") {
             let mut names = vec![self.upper("the name of a class, enumeration or association")?];
             while self.at(&Tok::Comma) || self.is_word("and") {
@@ -569,7 +580,7 @@ impl<'t> Parser<'t> {
             });
         }
         if !self.eat_word("Remove") {
-            return self.error("\"Add:\", \"Replace:\", \"Remove\" or \"Move\"");
+            return self.error("\"Add:\", \"Replace:\", \"Remove\", \"Move\" or \"Use\"");
         }
         if self.eat_word("operation") {
             let name = self.name("an operation name")?;
@@ -694,6 +705,8 @@ impl<'t> Parser<'t> {
             self.query()
         } else if self.is_word("Requirement") {
             self.requirement()
+        } else if self.is_word("The") && matches!(self.peek_at(1), Tok::Word(w) if is_upper(w)) {
+            self.instance()
         } else if self.is_word("The") {
             self.derived()
         } else {

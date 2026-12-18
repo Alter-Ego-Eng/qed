@@ -590,6 +590,13 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
         lit("."),
         d(),
     ]));
+    // Models of the directory the model then uses (step 38a).
+    operations.push(seq(vec![
+        lit("Use"),
+        r("UPPER"),
+        star(seq(vec![alt(vec![lit(","), lit("and")]), r("UPPER")])),
+        lit("."),
+    ]));
     let mut rules = vec![
         ("operation", alt(operations)),
         (
@@ -605,6 +612,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                 r("query"),
                 r("requirement"),
                 r("code_element"),
+                r("instance"),
             ]),
         ),
         (
@@ -631,6 +639,7 @@ fn patch_rules(vocabulary: Option<&Model>) -> Vec<(&'static str, G)> {
                     r("query"),
                     r("requirement"),
                     r("code_element"),
+                    r("instance"),
                 ]),
             ),
             ("removable", r("UPPER")),
@@ -691,6 +700,7 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
     let mut top: Vec<String> = m.enums.iter().map(|e| e.name.clone()).collect();
     top.extend(m.classes.iter().map(|c| c.name.clone()));
     top.extend(m.associations.iter().map(|a| a.name.clone()));
+    top.extend(m.instances.iter().map(|i| i.name.clone()));
     let removable = alt(top.iter().map(|n| lit(n)).collect());
 
     let mut removals = Vec::new();
@@ -875,6 +885,9 @@ fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
             opt(seq(vec![lit("for"), r("small_article"), r("UPPER")])),
             r("requirement_rest"),
         ]));
+    }
+    if !m.instances.is_empty() {
+        heads.push(r("instance"));
     }
     let mut rules = vec![
         ("replacement", alt(heads)),

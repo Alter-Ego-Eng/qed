@@ -160,6 +160,7 @@
   "declared": [],
   "description": "A case that tests whether a Node is an Other, which is not a kind of Node (L.Body).",
   "enums": [],
+  "instances": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Walk",

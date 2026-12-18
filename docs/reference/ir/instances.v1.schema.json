@@ -1,0 +1,217 @@
+{
+  "$defs": {
+    "Datum": {
+      "description": "A value an instance holds.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "IntDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "IntDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "DecimalDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "DecimalDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "TextDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "TextDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "BoolDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "BoolDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value of an enumeration.",
+          "properties": {
+            "LiteralDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "literal": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "literal"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "LiteralDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Another instance, by its name.",
+          "properties": {
+            "ObjectDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "instance": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "instance"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ObjectDatum"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The values of a list attribute, or the instances at an end holding a\nlist, in the order written.",
+          "properties": {
+            "ListDatum": {
+              "additionalProperties": false,
+              "properties": {
+                "items": {
+                  "items": {
+                    "$ref": "#/$defs/Datum"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "items"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "ListDatum"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Instance": {
+      "additionalProperties": false,
+      "description": "An object written in a model (`The House Home has: …`): an instance of\none of its classes, with the values written for its attributes and the\nobjects written at the far ends of its associations. The gate checks it\nagainst its class (catalogue entries I.*).",
+      "properties": {
+        "class": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "How the model names it; unique among the instances of the model.",
+          "type": "string"
+        },
+        "slots": {
+          "description": "The values written, in the order of the class: its attributes (its\nsuperclasses' first), then the far ends of its associations, in the\norder of the model. An attribute not written has its initial value,\nor none; a link may be written at either end.",
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "class",
+        "slots"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "description": "The value written for one attribute, or the objects written at one far\nend of an association, of an instance.",
+      "properties": {
+        "feature": {
+          "description": "The id of the attribute (`House.plotArea`) or of the association end\n(`Contains.rooms`).",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Datum",
+          "description": "A list for a list attribute or an end that holds several objects."
+        }
+      },
+      "required": [
+        "feature",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://qed.dev/schema/ir/instances.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "qed IR v1, package instances"
+}

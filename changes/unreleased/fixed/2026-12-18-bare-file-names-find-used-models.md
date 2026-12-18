@@ -1,0 +1,1 @@
+- A model named by a bare file name (`qed apply home.tuml …`, no directory) finds the models it uses in the current directory.

@@ -22,6 +22,15 @@ pub fn positions(doc: &Document) -> SourceMap {
     put(doc.name.text.clone(), doc.name.pos);
     for decl in &doc.decls {
         match decl {
+            Decl::Instance(i) => {
+                put(i.name.text.clone(), i.name.pos);
+                for s in &i.slots {
+                    put(
+                        format!("{}.{}", i.name.text, camel(&s.name.words)),
+                        s.name.pos,
+                    );
+                }
+            }
             Decl::Enum { name, literals, .. } => {
                 put(name.text.clone(), name.pos);
                 for l in literals {

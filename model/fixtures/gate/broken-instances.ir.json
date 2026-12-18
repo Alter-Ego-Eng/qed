@@ -1,0 +1,1003 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Contains.house",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "house",
+          "participant": "House"
+        },
+        {
+          "description": null,
+          "id": "Contains.rooms",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "rooms",
+          "participant": "Room"
+        }
+      ],
+      "id": "Contains",
+      "name": "Contains"
+    },
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Pierces.room",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "room",
+          "participant": "Room"
+        },
+        {
+          "description": null,
+          "id": "Pierces.openings",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "openings",
+          "participant": "Opening"
+        }
+      ],
+      "id": "Pierces",
+      "name": "Pierces"
+    },
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Leads.towards",
+          "multiplicity": {
+            "lower": 0,
+            "upper": 1
+          },
+          "name": "towards",
+          "participant": "Room"
+        },
+        {
+          "description": null,
+          "id": "Leads.entrances",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "entrances",
+          "participant": "Opening"
+        }
+      ],
+      "id": "Leads",
+      "name": "Leads"
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "House.name",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": "The area of the plot the house stands on.",
+          "id": "House.plotArea",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "plotArea",
+          "range": {
+            "max": 5000,
+            "min": 50
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A house on one plot. Areas are in square metres and lengths in\nmillimetres, as integers, until measures with units exist (step 48).",
+      "id": "House",
+      "invariants": [
+        {
+          "description": "A house with rooms has a kitchen (a new house has none yet).",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "LinkedCount": {
+                      "end": "Contains.rooms"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "LinkedEach": {
+                  "all": false,
+                  "body": {
+                    "Binary": {
+                      "lhs": {
+                        "Member": {
+                          "attr": "Room.use",
+                          "object": {
+                            "ParamRef": {
+                              "name": "room"
+                            }
+                          }
+                        }
+                      },
+                      "op": "Eq",
+                      "rhs": {
+                        "EnumLit": {
+                          "literal": "Use.Kitchen"
+                        }
+                      }
+                    }
+                  },
+                  "end": "Contains.rooms",
+                  "var": "room"
+                }
+              }
+            }
+          },
+          "id": "House.aHouseHasAKitchen",
+          "name": "aHouseHasAKitchen"
+        },
+        {
+          "description": "The rooms, added up, take no more than the plot.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "LinkedSum": {
+                  "end": "Contains.rooms",
+                  "value": {
+                    "Member": {
+                      "attr": "Room.area",
+                      "object": {
+                        "ParamRef": {
+                          "name": "room"
+                        }
+                      }
+                    }
+                  },
+                  "var": "room"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "House.plotArea"
+                }
+              }
+            }
+          },
+          "id": "House.roomsWithinThePlot",
+          "name": "roomsWithinThePlot"
+        }
+      ],
+      "name": "House",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Room.name",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "name",
+          "range": null,
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Room.use",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "use",
+          "range": null,
+          "type": {
+            "EnumTypeRef": {
+              "target": "Use"
+            }
+          }
+        },
+        {
+          "description": "The floor area.",
+          "id": "Room.area",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "area",
+          "range": {
+            "max": 500,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        },
+        {
+          "description": "The floor the room is on; 0 is the ground floor.",
+          "id": "Room.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 3,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A room of a house.",
+      "id": "Room",
+      "invariants": [
+        {
+          "description": "A bedroom has at least 9 square metres.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.use"
+                    }
+                  },
+                  "op": "Ne",
+                  "rhs": {
+                    "EnumLit": {
+                      "literal": "Use.Bedroom"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.area"
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 9
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Room.bedroomsOfADecentSize",
+          "name": "bedroomsOfADecentSize"
+        },
+        {
+          "description": "A court is on the ground floor.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.use"
+                    }
+                  },
+                  "op": "Ne",
+                  "rhs": {
+                    "EnumLit": {
+                      "literal": "Use.Court"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.level"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Room.courtsOnTheGround",
+          "name": "courtsOnTheGround"
+        }
+      ],
+      "name": "Room",
+      "statemachine": null,
+      "superclass": null
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Opening.kind",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "kind",
+          "range": null,
+          "type": {
+            "EnumTypeRef": {
+              "target": "Passage"
+            }
+          }
+        },
+        {
+          "description": null,
+          "id": "Opening.facing",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "facing",
+          "range": null,
+          "type": {
+            "EnumTypeRef": {
+              "target": "Orientation"
+            }
+          }
+        },
+        {
+          "description": "The clear width.",
+          "id": "Opening.width",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "width",
+          "range": {
+            "max": 6000,
+            "min": 300
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "derived": [],
+      "description": "A door or a window in a wall of a room, to another room or to the outside.",
+      "id": "Opening",
+      "invariants": [
+        {
+          "description": "A window gives onto the outside, not onto another room.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Opening.kind"
+                    }
+                  },
+                  "op": "Ne",
+                  "rhs": {
+                    "EnumLit": {
+                      "literal": "Passage.Window"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Presence": {
+                  "present": false,
+                  "value": {
+                    "Linked": {
+                      "end": "Leads.towards"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Opening.windowsOpenOutside",
+          "name": "windowsOpenOutside"
+        },
+        {
+          "description": "A door is at most 2 metres wide.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Opening.kind"
+                    }
+                  },
+                  "op": "Ne",
+                  "rhs": {
+                    "EnumLit": {
+                      "literal": "Passage.Door"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Opening.width"
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 2000
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Opening.doorsFitTheRoom",
+          "name": "doorsFitTheRoom"
+        }
+      ],
+      "name": "Opening",
+      "statemachine": null,
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [
+    {
+      "description": "What a room is used for. A court is a room open to the sky.",
+      "id": "Use",
+      "literals": [
+        {
+          "description": null,
+          "id": "Use.Living",
+          "name": "Living"
+        },
+        {
+          "description": null,
+          "id": "Use.Kitchen",
+          "name": "Kitchen"
+        },
+        {
+          "description": null,
+          "id": "Use.Bedroom",
+          "name": "Bedroom"
+        },
+        {
+          "description": null,
+          "id": "Use.Bath",
+          "name": "Bath"
+        },
+        {
+          "description": null,
+          "id": "Use.Hall",
+          "name": "Hall"
+        },
+        {
+          "description": null,
+          "id": "Use.Court",
+          "name": "Court"
+        }
+      ],
+      "name": "Use"
+    },
+    {
+      "description": "The direction an opening faces.",
+      "id": "Orientation",
+      "literals": [
+        {
+          "description": null,
+          "id": "Orientation.North",
+          "name": "North"
+        },
+        {
+          "description": null,
+          "id": "Orientation.East",
+          "name": "East"
+        },
+        {
+          "description": null,
+          "id": "Orientation.South",
+          "name": "South"
+        },
+        {
+          "description": null,
+          "id": "Orientation.West",
+          "name": "West"
+        }
+      ],
+      "name": "Orientation"
+    },
+    {
+      "description": null,
+      "id": "Passage",
+      "literals": [
+        {
+          "description": null,
+          "id": "Passage.Door",
+          "name": "Door"
+        },
+        {
+          "description": null,
+          "id": "Passage.Window",
+          "name": "Window"
+        }
+      ],
+      "name": "Passage"
+    }
+  ],
+  "instances": [
+    {
+      "class": "House",
+      "description": "A small house around a court.",
+      "name": "Home",
+      "slots": [
+        {
+          "feature": "House.name",
+          "value": {
+            "TextDatum": {
+              "value": "Home"
+            }
+          }
+        },
+        {
+          "feature": "House.plotArea",
+          "value": {
+            "IntDatum": {
+              "value": 80
+            }
+          }
+        },
+        {
+          "feature": "Contains.rooms",
+          "value": {
+            "ListDatum": {
+              "items": [
+                {
+                  "ObjectDatum": {
+                    "instance": "Galley"
+                  }
+                },
+                {
+                  "ObjectDatum": {
+                    "instance": "Lounge"
+                  }
+                },
+                {
+                  "ObjectDatum": {
+                    "instance": "Den"
+                  }
+                },
+                {
+                  "ObjectDatum": {
+                    "instance": "Patio"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Galley",
+      "slots": [
+        {
+          "feature": "Room.name",
+          "value": {
+            "TextDatum": {
+              "value": "Kitchen"
+            }
+          }
+        },
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Kitchen"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 12
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Lounge",
+      "slots": [
+        {
+          "feature": "Room.name",
+          "value": {
+            "TextDatum": {
+              "value": "Living room"
+            }
+          }
+        },
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Living"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 30
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Den",
+      "slots": [
+        {
+          "feature": "Room.name",
+          "value": {
+            "TextDatum": {
+              "value": "Bedroom"
+            }
+          }
+        },
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Bedroom"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 8
+            }
+          }
+        },
+        {
+          "feature": "Pierces.openings",
+          "value": {
+            "ListDatum": {
+              "items": [
+                {
+                  "ObjectDatum": {
+                    "instance": "Shutter"
+                  }
+                },
+                {
+                  "ObjectDatum": {
+                    "instance": "Ghost"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Patio",
+      "slots": [
+        {
+          "feature": "Room.name",
+          "value": {
+            "TextDatum": {
+              "value": "Court"
+            }
+          }
+        },
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Court"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 40
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Opening",
+      "description": null,
+      "name": "Shutter",
+      "slots": [
+        {
+          "feature": "Opening.kind",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Passage.Window"
+            }
+          }
+        },
+        {
+          "feature": "Opening.facing",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Orientation.South"
+            }
+          }
+        },
+        {
+          "feature": "Opening.width",
+          "value": {
+            "IntDatum": {
+              "value": 1200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Loft",
+      "slots": [
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Bedroom"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 20
+            }
+          }
+        },
+        {
+          "feature": "Room.level",
+          "value": {
+            "IntDatum": {
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Opening",
+      "description": null,
+      "name": "Gap",
+      "slots": [
+        {
+          "feature": "Opening.kind",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Passage.Window"
+            }
+          }
+        },
+        {
+          "feature": "Opening.facing",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Orientation.North"
+            }
+          }
+        },
+        {
+          "feature": "Opening.width",
+          "value": {
+            "IntDatum": {
+              "value": 900
+            }
+          }
+        },
+        {
+          "feature": "Leads.towards",
+          "value": {
+            "ObjectDatum": {
+              "instance": "Lounge"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "Room",
+      "description": null,
+      "name": "Attic",
+      "slots": [
+        {
+          "feature": "Room.name",
+          "value": {
+            "TextDatum": {
+              "value": "Attic"
+            }
+          }
+        },
+        {
+          "feature": "Room.use",
+          "value": {
+            "LiteralDatum": {
+              "literal": "Use.Court"
+            }
+          }
+        },
+        {
+          "feature": "Room.area",
+          "value": {
+            "IntDatum": {
+              "value": 600
+            }
+          }
+        },
+        {
+          "feature": "Room.level",
+          "value": {
+            "IntDatum": {
+              "value": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "class": "House",
+      "description": null,
+      "name": "Spare",
+      "slots": [
+        {
+          "feature": "House.name",
+          "value": {
+            "IntDatum": {
+              "value": 5
+            }
+          }
+        },
+        {
+          "feature": "House.plotArea",
+          "value": {
+            "IntDatum": {
+              "value": 100
+            }
+          }
+        },
+        {
+          "feature": "House.plotArea",
+          "value": {
+            "IntDatum": {
+              "value": 120
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "BrokenInstances",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

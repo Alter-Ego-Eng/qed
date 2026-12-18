@@ -68,6 +68,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 r("query"),
                 r("requirement"),
                 r("code_element"),
+                r("instance"),
             ]),
         ),
         (
@@ -379,6 +380,39 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 r("value"),
                 lit("."),
                 d(),
+            ]),
+        ),
+        // An instance (step 38a): `The House Courtyard has:` and its values.
+        (
+            "instance",
+            seq(vec![
+                lit("The"),
+                r("UPPER"),
+                r("UPPER"),
+                alt(vec![
+                    seq(vec![lit("."), d()]),
+                    seq(vec![lit("has"), lit(":"), d(), plus(r("slot"))]),
+                ]),
+            ]),
+        ),
+        (
+            "slot",
+            seq(vec![
+                lit("-"),
+                r("name"),
+                lit(":"),
+                r("datum"),
+                star(seq(vec![alt(vec![lit(","), lit("and")]), r("datum")])),
+            ]),
+        ),
+        (
+            "datum",
+            alt(vec![
+                seq(vec![opt(lit("negative")), r("NUMBER")]),
+                r("STRING"),
+                lit("true"),
+                lit("false"),
+                r("UPPER"),
             ]),
         ),
         (

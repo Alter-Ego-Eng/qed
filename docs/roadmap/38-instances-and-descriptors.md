@@ -67,3 +67,13 @@ manifests are data, so a template engine adds nothing deterministic.
 ## Progress
 
 - 2026-12-13: planned.
+- 2026-12-18: 38a done, first as ink asked (step 49). Instances are written
+  `The House Courtyard has:` with one value per line (a list by commas and
+  `and`), in a model with their classes or in one that uses them; the IR
+  package `Instances` (`model/self/instances.tuml`) holds the values as
+  written, in the order of the class; links are written at either end. The
+  Lean gate (`Qed/Gate/Instances.lean`, rules I.*) checks types, ranges,
+  objects, multiplicities and required values, and evaluates every rule of
+  the class on the instance, following the links; a rule it cannot evaluate
+  is a warning. Patches add, replace and remove instances, and `Use House.`
+  adds a used model. See [Instances](../guide/instances.md).

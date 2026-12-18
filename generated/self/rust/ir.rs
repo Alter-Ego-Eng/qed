@@ -2,6 +2,7 @@
 // Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 pub use super::expressions::*;
+pub use super::instances::*;
 pub use super::machines::*;
 pub use super::types::*;
 
@@ -164,6 +165,8 @@ pub struct Model {
     /// What the model must meet, in words, each traced to the elements
     /// that satisfy it.
     pub requirements: Vec<Requirement>,
+    /// Objects written in the model, checked against its classes.
+    pub instances: Vec<Instance>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

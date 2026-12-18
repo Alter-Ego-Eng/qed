@@ -17,6 +17,9 @@ pub use inventory::*;
 mod conditions;
 pub use conditions::*;
 
+mod instances;
+use instances::instance_block;
+
 /// The IR holds something the language cannot spell (e.g. a multiplicity of 2..5).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrintError {
@@ -247,6 +250,9 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
             s.push_str(&format!("  - {}\n", trace_item(model, r, id)?));
         }
         blocks.push(s);
+    }
+    for i in &model.instances {
+        blocks.push(instance_block(i, detail)?);
     }
     Ok(blocks.join("\n"))
 }

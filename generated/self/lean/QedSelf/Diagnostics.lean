@@ -282,6 +282,44 @@ inductive ModelRule where
     of the objects a finder selects (the attribute given, with
     `distinct`), or the element of a list a query reads -/
   | QOrder
+  /-- Element: instance.
+    no two instances of a model have the same name -/
+  | IName
+  /-- Element: instance.
+    an instance is of a class of the model that is not abstract -/
+  | IClass
+  /-- Element: instance.
+    each attribute and each end of an instance is written at most once -/
+  | ISlot
+  /-- Element: instance.
+    each value written has the type of its attribute: a number for an
+    integer, a text for a text, a value of the enumeration, one value
+    for a single attribute and a list for a list, an instance of the
+    class at an end or a class-typed attribute -/
+  | IType
+  /-- Element: instance.
+    an integer lies within the range of its attribute, a text within
+    its length, a list within its capacity -/
+  | IRange
+  /-- Element: instance.
+    the instances an instance names exist -/
+  | IObject
+  /-- Element: instance.
+    an attribute that is neither optional, a list, nor has an initial
+    value is written -/
+  | IRequired
+  /-- Element: instance.
+    the instances linked at each end of an association, written at
+    either end, are as many as the end's multiplicity allows -/
+  | IMultiplicity
+  /-- Element: instance.
+    every rule of the instance's class (and of its superclasses) holds
+    for the instance, with the values written and the initial ones -/
+  | IRule
+  /-- Element: instance. A warning.
+    a rule of the instance's class is one the gate cannot evaluate on
+    instances yet (decimals, values computed in rounds, operations) -/
+  | IUnevaluated
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -350,6 +388,16 @@ instance : ToJson ModelRule where
     | .SMTimed => .str "SMTimed"
     | .RListEnd => .str "RListEnd"
     | .QOrder => .str "QOrder"
+    | .IName => .str "IName"
+    | .IClass => .str "IClass"
+    | .ISlot => .str "ISlot"
+    | .IType => .str "IType"
+    | .IRange => .str "IRange"
+    | .IObject => .str "IObject"
+    | .IRequired => .str "IRequired"
+    | .IMultiplicity => .str "IMultiplicity"
+    | .IRule => .str "IRule"
+    | .IUnevaluated => .str "IUnevaluated"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -417,11 +465,21 @@ instance : FromJson ModelRule where
     | .str "SMTimed" => .ok .SMTimed
     | .str "RListEnd" => .ok .RListEnd
     | .str "QOrder" => .ok .QOrder
+    | .str "IName" => .ok .IName
+    | .str "IClass" => .ok .IClass
+    | .str "ISlot" => .ok .ISlot
+    | .str "IType" => .ok .IType
+    | .str "IRange" => .ok .IRange
+    | .str "IObject" => .ok .IObject
+    | .str "IRequired" => .ok .IRequired
+    | .str "IMultiplicity" => .ok .IMultiplicity
+    | .str "IRule" => .ok .IRule
+    | .str "IUnevaluated" => .ok .IUnevaluated
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -489,6 +547,16 @@ def ModelRule.name : ModelRule → _root_.String
   | .SMTimed => "SMTimed"
   | .RListEnd => "RListEnd"
   | .QOrder => "QOrder"
+  | .IName => "IName"
+  | .IClass => "IClass"
+  | .ISlot => "ISlot"
+  | .IType => "IType"
+  | .IRange => "IRange"
+  | .IObject => "IObject"
+  | .IRequired => "IRequired"
+  | .IMultiplicity => "IMultiplicity"
+  | .IRule => "IRule"
+  | .IUnevaluated => "IUnevaluated"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -556,6 +624,16 @@ def ModelRule.description : ModelRule → _root_.String
   | .SMTimed => "Element: transition.\na timed transition reaches the gate lowered: qed gives its class a\n`time in state` attribute and a `time passes` event first"
   | .RListEnd => "Element: rule, transition, operation.\nthe first or last element of a list (`the first of`, `the last of`)\nis read only where a condition shows the list is not empty, such as\n`if the number of the readings is greater than 0`"
   | .QOrder => "Element: query.\n`ordered by the K` names a single integer, decimal or text attribute\nof the objects a finder selects (the attribute given, with\n`distinct`), or the element of a list a query reads"
+  | .IName => "Element: instance.\nno two instances of a model have the same name"
+  | .IClass => "Element: instance.\nan instance is of a class of the model that is not abstract"
+  | .ISlot => "Element: instance.\neach attribute and each end of an instance is written at most once"
+  | .IType => "Element: instance.\neach value written has the type of its attribute: a number for an\ninteger, a text for a text, a value of the enumeration, one value\nfor a single attribute and a list for a list, an instance of the\nclass at an end or a class-typed attribute"
+  | .IRange => "Element: instance.\nan integer lies within the range of its attribute, a text within\nits length, a list within its capacity"
+  | .IObject => "Element: instance.\nthe instances an instance names exist"
+  | .IRequired => "Element: instance.\nan attribute that is neither optional, a list, nor has an initial\nvalue is written"
+  | .IMultiplicity => "Element: instance.\nthe instances linked at each end of an association, written at\neither end, are as many as the end's multiplicity allows"
+  | .IRule => "Element: instance.\nevery rule of the instance's class (and of its superclasses) holds\nfor the instance, with the values written and the initial ones"
+  | .IUnevaluated => "Element: instance. A warning.\na rule of the instance's class is one the gate cannot evaluate on\ninstances yet (decimals, values computed in rounds, operations)"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

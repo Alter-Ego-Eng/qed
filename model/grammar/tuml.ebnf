@@ -31,7 +31,7 @@ uses          = "uses" ( UPPER { ( "," | "and" ) UPPER } [ "and" libraries ] | l
 libraries     = "the" ( "library" | "libraries" ) UPPER { ( "," | "and" ) UPPER } ;
 description   = DESCLINE { DESCLINE } ;          (* describes the element whose line it follows *)
 declaration   = enumeration | class | rule | derived | statemachine | association | bridge | query | requirement
-              | code_element ;
+              | code_element | instance ;
 code_element  = ( article UPPER "is" "defined" "in" UPPER "."
                 (* a type of the model named last, named before it is known:
                    only "reference to" it may be written, step 32a *)
@@ -73,6 +73,21 @@ text_length   = "of" "at" "most" NUMBER "characters" ;   (* N at least 1 *)
    of its class and the derived values written before it:
      The room of a Tank is the capacity minus the level. *)
 derived       = "The" name "of" article UPPER "is" value "." [ description ] ;
+
+(* An instance (step 38a): an object of a class of the model or of a model it
+   uses, with values for its attributes and the objects at the far ends of its
+   associations, checked by the gate (catalogue entries I.*):
+     The House Courtyard has:
+       - plot area: 300
+       - rooms: Galley, Lounge and Patio
+   The class comes first, then the instance's name; "The" followed by a name
+   in lowercase starts a derived value instead. *)
+instance      = "The" UPPER UPPER ( "." [ description ]
+                                  | "has" ":" [ description ] slot { slot } ) ;
+slot          = "-" name ":" datum { ( "," | "and" ) datum } ;
+datum         = [ "negative" ] NUMBER | STRING | "true" | "false" | UPPER ;
+                (* UPPER: a value of the attribute's enumeration, or the name of
+                   an instance *)
 
 (* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
 rule          = "Rule" STRING "for" article UPPER ":" condition "." [ description ] ;
@@ -343,18 +358,21 @@ patch         = "Patch" "for" UPPER "," "version" NUMBER "." [ description ] ope
                                                     model file that does not exist creates it *)
 operation     = "Add" ":" patchdecl { patchdecl }
               | "Replace" ":" declaration { declaration }
-              | "Remove" UPPER "."                                  (* a class, enumeration or association *)
+              | "Remove" UPPER "."                       (* a class, enumeration, association or instance *)
               | "Remove" "operation" name "."
               | "Remove" "query" name "."
               | "Remove" "requirement" STRING "."
               | "Remove" "from" ( "a" | "an" ) UPPER ":" typeitem { typeitem }
               | "Remove" "from" "state" "machine" UPPER "for" ( "a" | "an" ) UPPER ":"
                   machineitem { machineitem }
-              | "Move" UPPER { ( "," | "and" ) UPPER } "to" UPPER "." [ description ] ;
+              | "Move" UPPER { ( "," | "and" ) UPPER } "to" UPPER "." [ description ]
+              | "Use" UPPER { ( "," | "and" ) UPPER } "." ;
+                (* models of the directory this one then uses *)
                 (* classes, enumerations and associations to another model of the
                    directory, created if new (with the description), which this
                    one then uses; in a patch of its own *)
 patchdecl     = enumeration | class | rule | association | bridge | query | requirement | code_element
+              | instance
               | "State" "machine" UPPER "for" ( "a" | "an" ) UPPER ":" [ states ] { transition } ;
                 (* the states line may be left out when only transitions are added *)
 typeitem      = "-" ( "Rule" STRING | "the" name | "State" "machine" UPPER | UPPER | name ) ;

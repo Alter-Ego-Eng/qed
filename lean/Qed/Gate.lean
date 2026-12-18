@@ -17,6 +17,7 @@ import Qed.Gate.Post
 import Qed.Gate.Queries
 import Qed.Gate.Requirements
 import Qed.Gate.Ends
+import Qed.Gate.Instances
 
 namespace Qed
 open Qed.IR
@@ -24,29 +25,30 @@ open Qed.IR
 def Spec (m : Model) : Prop :=
   Names.Spec m ∧ Structure.Spec m ∧ StateMachines.Spec m ∧ Expressions.Spec m ∧ Ranges.Spec m
   ∧ Lists.Spec m ∧ Bridges.Spec m ∧ Library.Spec m ∧ Coherence.Spec m ∧ Post.Spec m
-  ∧ Queries.Spec m ∧ Requirements.Spec m ∧ Ends.Spec m
+  ∧ Queries.Spec m ∧ Requirements.Spec m ∧ Ends.Spec m ∧ InstanceGate.Spec m
 
 /-- All diagnostics, root causes first, without duplicates. -/
 def gate (m : Model) : List Diagnostic :=
   (Names.check m ++ Structure.check m ++ StateMachines.check m ++ Expressions.check m
     ++ Ranges.check m ++ Lists.check m ++ Bridges.check m ++ Library.check m
     ++ Coherence.check m ++ Post.check m ++ Queries.check m ++ Requirements.check m
-    ++ Ends.check m).eraseDups
+    ++ Ends.check m ++ InstanceGate.check m).eraseDups
 
 theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
   unfold gate at h
-  have h10 : Names.check m ++ Structure.check m ++ StateMachines.check m
+  have h11 : Names.check m ++ Structure.check m ++ StateMachines.check m
       ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m
       ++ Library.check m ++ Coherence.check m ++ Post.check m ++ Queries.check m
-      ++ Requirements.check m ++ Ends.check m = [] := by
+      ++ Requirements.check m ++ Ends.check m ++ InstanceGate.check m = [] := by
     cases hc : Names.check m ++ Structure.check m ++ StateMachines.check m
       ++ Expressions.check m ++ Ranges.check m ++ Lists.check m ++ Bridges.check m
       ++ Library.check m ++ Coherence.check m ++ Post.check m ++ Queries.check m
-      ++ Requirements.check m ++ Ends.check m with
+      ++ Requirements.check m ++ Ends.check m ++ InstanceGate.check m with
     | nil => rfl
     | cons d ds =>
       rw [hc, List.eraseDups_cons] at h
       cases h
+  have h10 := append_eq_nil_left h11
   have h9 := append_eq_nil_left h10
   have h8 := append_eq_nil_left h9
   have h7 := append_eq_nil_left h8
@@ -64,6 +66,6 @@ theorem gate_sound (m : Model) (h : gate m = []) : Spec m := by
     Bridges.sound m (append_eq_nil_right h4), Library.sound m (append_eq_nil_right h5),
     Coherence.sound m (append_eq_nil_right h6), Post.sound m (append_eq_nil_right h7),
     Queries.sound m (append_eq_nil_right h8), Requirements.sound m (append_eq_nil_right h9),
-    Ends.sound m (append_eq_nil_right h10)⟩
+    Ends.sound m (append_eq_nil_right h10), InstanceGate.sound m (append_eq_nil_right h11)⟩
 
 end Qed

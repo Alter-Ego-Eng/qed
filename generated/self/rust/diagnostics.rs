@@ -294,12 +294,50 @@ pub enum ModelRule {
     /// of the objects a finder selects (the attribute given, with
     /// `distinct`), or the element of a list a query reads
     QOrder,
+    /// Element: instance.
+    /// no two instances of a model have the same name
+    IName,
+    /// Element: instance.
+    /// an instance is of a class of the model that is not abstract
+    IClass,
+    /// Element: instance.
+    /// each attribute and each end of an instance is written at most once
+    ISlot,
+    /// Element: instance.
+    /// each value written has the type of its attribute: a number for an
+    /// integer, a text for a text, a value of the enumeration, one value
+    /// for a single attribute and a list for a list, an instance of the
+    /// class at an end or a class-typed attribute
+    IType,
+    /// Element: instance.
+    /// an integer lies within the range of its attribute, a text within
+    /// its length, a list within its capacity
+    IRange,
+    /// Element: instance.
+    /// the instances an instance names exist
+    IObject,
+    /// Element: instance.
+    /// an attribute that is neither optional, a list, nor has an initial
+    /// value is written
+    IRequired,
+    /// Element: instance.
+    /// the instances linked at each end of an association, written at
+    /// either end, are as many as the end's multiplicity allows
+    IMultiplicity,
+    /// Element: instance.
+    /// every rule of the instance's class (and of its superclasses) holds
+    /// for the instance, with the values written and the initial ones
+    IRule,
+    /// Element: instance. A warning.
+    /// a rule of the instance's class is one the gate cannot evaluate on
+    /// instances yet (decimals, values computed in rounds, operations)
+    IUnevaluated,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 64] = [
+    pub const ALL: [Self; 74] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -364,6 +402,16 @@ impl ModelRule {
         Self::SMTimed,
         Self::RListEnd,
         Self::QOrder,
+        Self::IName,
+        Self::IClass,
+        Self::ISlot,
+        Self::IType,
+        Self::IRange,
+        Self::IObject,
+        Self::IRequired,
+        Self::IMultiplicity,
+        Self::IRule,
+        Self::IUnevaluated,
     ];
 
     /// The value's name in the model.
@@ -433,6 +481,16 @@ impl ModelRule {
             Self::SMTimed => "SMTimed",
             Self::RListEnd => "RListEnd",
             Self::QOrder => "QOrder",
+            Self::IName => "IName",
+            Self::IClass => "IClass",
+            Self::ISlot => "ISlot",
+            Self::IType => "IType",
+            Self::IRange => "IRange",
+            Self::IObject => "IObject",
+            Self::IRequired => "IRequired",
+            Self::IMultiplicity => "IMultiplicity",
+            Self::IRule => "IRule",
+            Self::IUnevaluated => "IUnevaluated",
         }
     }
 
@@ -616,6 +674,32 @@ impl ModelRule {
             }
             Self::QOrder => {
                 "Element: query.\n`ordered by the K` names a single integer, decimal or text attribute\nof the objects a finder selects (the attribute given, with\n`distinct`), or the element of a list a query reads"
+            }
+            Self::IName => "Element: instance.\nno two instances of a model have the same name",
+            Self::IClass => {
+                "Element: instance.\nan instance is of a class of the model that is not abstract"
+            }
+            Self::ISlot => {
+                "Element: instance.\neach attribute and each end of an instance is written at most once"
+            }
+            Self::IType => {
+                "Element: instance.\neach value written has the type of its attribute: a number for an\ninteger, a text for a text, a value of the enumeration, one value\nfor a single attribute and a list for a list, an instance of the\nclass at an end or a class-typed attribute"
+            }
+            Self::IRange => {
+                "Element: instance.\nan integer lies within the range of its attribute, a text within\nits length, a list within its capacity"
+            }
+            Self::IObject => "Element: instance.\nthe instances an instance names exist",
+            Self::IRequired => {
+                "Element: instance.\nan attribute that is neither optional, a list, nor has an initial\nvalue is written"
+            }
+            Self::IMultiplicity => {
+                "Element: instance.\nthe instances linked at each end of an association, written at\neither end, are as many as the end's multiplicity allows"
+            }
+            Self::IRule => {
+                "Element: instance.\nevery rule of the instance's class (and of its superclasses) holds\nfor the instance, with the values written and the initial ones"
+            }
+            Self::IUnevaluated => {
+                "Element: instance. A warning.\na rule of the instance's class is one the gate cannot evaluate on\ninstances yet (decimals, values computed in rounds, operations)"
             }
         }
     }

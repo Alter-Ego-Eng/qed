@@ -368,3 +368,20 @@ different query than the services' methods. Experiment idea: where the
 gate's own semantics of absent values (strict: an expression reading an
 absent value has no value) and this reading differ, and whether to align
 the gate on it.
+
+### 2026-12-18: instances hold what is written, and rules are evaluated on them
+
+Instances (step 38a) were asked first by a design project built on qed
+(step 49), whose scene is a set of objects of its classes. Decisions:
+the IR keeps only the values written, in the order of the class, so text
+and JSON round-trip exactly and a patch that adds one value changes one
+line; initial values, empty lists and absent optionals are the gate's
+reading, not stored copies. A link may be written at either end, and the
+gate reads the union, since a person writes a house's rooms on the house
+and an opening's room on the opening. Rules are evaluated on instances by
+a two-valued evaluator over the links; a rule it cannot evaluate yet is a
+warning, never a pass, so the gate theorem (`InstanceGate.sound`) says
+exactly that every rule evaluated to true. Experiment idea: the share of
+rules of the benchmark models the evaluator covers, and the repair rounds
+an LLM needs to fix broken instances with the gate's diagnostics compared
+with a JSON Schema validator's.

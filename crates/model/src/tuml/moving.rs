@@ -114,7 +114,10 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
             source.name
         ));
     }
-    let dir = file.parent().unwrap_or(Path::new("."));
+    let dir = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let directory = workspace::models_in(dir);
     if let Some(e) = directory.ambiguous.get(&mv.to) {
         return Err(e.clone());
@@ -145,6 +148,7 @@ pub fn apply(file: &Path, text: &str, mv: &Move) -> Result<Moved, String> {
                 declared: Vec::new(),
                 queries: Vec::new(),
                 requirements: Vec::new(),
+                instances: Vec::new(),
             },
             dir.join(file_name(&mv.to)),
             true,

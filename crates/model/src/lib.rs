@@ -20,6 +20,11 @@ pub mod types;
 #[path = "../../../generated/self/rust/machines.rs"]
 pub mod machines;
 
+/// Objects written in a model, instances of its classes
+/// (`model/self/instances.tuml`, step 38a).
+#[path = "../../../generated/self/rust/instances.rs"]
+pub mod instances;
+
 /// Target profiles (`profiles/*.toml`) as a model, generated from
 /// `model/self/profile.tuml`: the second input of the lowering
 /// transformation (step 34).

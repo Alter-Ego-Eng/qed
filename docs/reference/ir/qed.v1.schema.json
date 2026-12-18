@@ -416,6 +416,13 @@
           },
           "type": "array"
         },
+        "instances": {
+          "description": "Objects written in the model, checked against its classes.",
+          "items": {
+            "$ref": "instances.v1.schema.json#/$defs/Instance"
+          },
+          "type": "array"
+        },
         "irVersion": {
           "description": "Version of the IR format, not of the model.",
           "format": "int64",
@@ -477,7 +484,8 @@
         "libraries",
         "declared",
         "queries",
-        "requirements"
+        "requirements",
+        "instances"
       ],
       "title": "Model",
       "type": "object"

@@ -34,12 +34,13 @@ pub fn ir_schema() -> serde_json::Result<String> {
 
 /// The IR's packages, each with the types it declares (step 32c): the
 /// root package first, then the packages it uses.
-fn ir_packages() -> [(&'static str, &'static [&'static str]); 4] {
+fn ir_packages() -> [(&'static str, &'static [&'static str]); 5] {
     [
         ("qed", crate::ir::DECLARED),
         ("expressions", crate::expressions::DECLARED),
         ("types", crate::types::DECLARED),
         ("machines", crate::machines::DECLARED),
+        ("instances", crate::instances::DECLARED),
     ]
 }
 

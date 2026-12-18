@@ -78,6 +78,7 @@
   "declared": [],
   "description": "Texts made from texts (step 35e): joined, cut, lowercased, and made\ncharacter by character. The gate bounds their lengths.",
   "enums": [],
+  "instances": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Texts",

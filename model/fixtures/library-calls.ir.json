@@ -184,6 +184,7 @@
   "declared": [],
   "description": "Library operations called in values (step 35d): an operation calling one\nwritten before it, a rule and a guard calling it.",
   "enums": [],
+  "instances": [],
   "irVersion": 1,
   "libraries": [],
   "name": "Sensor",

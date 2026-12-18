@@ -5,7 +5,8 @@ on qed: it uses qed's controlled language, a UML model as its scene model,
 qed's generation of files, and qed's rules, hints and fixes. qed provides the
 foundations; the design knowledge and the drawing stay in ink. qed's own
 working case is a small house model (`model/domain/house.tuml`): rooms,
-their kinds and areas, openings and orientations.
+their uses and areas, openings and orientations; `model/domain/home.tuml`
+writes one house.
 
 ## Order of work
 
@@ -15,11 +16,9 @@ their kinds and areas, openings and orientations.
    `qed` and the gate `qed-check` to one commit; downloadable release
    binaries only with the maintainer's approval.
 2. **Instances (step 38a).** Objects written in the controlled language
-   (`The House Casa Example has: rooms: (Kitchen, Living).`), checked by
-   the gate (types, ranges, multiplicities, enumerations, references,
-   rules), in canonical JSON shared by Rust and Lean, and changed by
-   patches. It builds on the instance encoding `qed transform` already
-   reads and writes.
+   (`The House Courtyard has:`, one value per line), checked by the gate
+   (types, ranges, multiplicities, enumerations, references, rules), in
+   canonical JSON shared by Rust and Lean, and changed by patches.
 3. **Command cartridges.** A profile names an external program. qed sends it
    the IR, the instances and the profile settings as one JSON object on
    standard input, and receives the files and refusals as JSON. qed writes
@@ -44,3 +43,8 @@ their kinds and areas, openings and orientations.
 Declined: geometric value types in the platform-independent model. The
 model holds the program and the topology, with dimensions as measures;
 shapes are computed by the program that draws them.
+
+## Progress
+
+- 2026-12-18: 1 done, the JSON contract `qed.v1`. 2 done, instances (step
+  38a, [Instances](../guide/instances.md)).

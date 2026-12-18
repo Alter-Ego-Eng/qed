@@ -228,7 +228,9 @@ impl<'m> Meta<'m> {
                     })
                     .collect();
                 // rustfmt keeps struct variants on one line only when every
-                // variant fits within `struct_variant_width` (35).
+                // variant fits within `struct_variant_width` (35), and not
+                // when some variants span several lines (a doc comment
+                // counts) and others one.
                 let one_line = |name: &str, fields: &[String]| {
                     if fields.is_empty() {
                         name.to_string()
@@ -236,7 +238,9 @@ impl<'m> Meta<'m> {
                         format!("{name} {{ {} }}", fields.join(", "))
                     }
                 };
-                let compact = rendered.iter().all(|(n, f, _)| one_line(n, f).len() <= 35);
+                let documented = rendered.iter().filter(|(_, _, d)| !d.is_empty()).count();
+                let compact = rendered.iter().all(|(n, f, _)| one_line(n, f).len() <= 35)
+                    && (documented == 0 || documented == rendered.len());
                 for (name, fields, doc) in &rendered {
                     s.push_str(doc);
                     if compact || fields.is_empty() {

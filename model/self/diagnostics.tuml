@@ -277,6 +277,44 @@ A ModelRule is one of:
     > `ordered by the K` names a single integer, decimal or text attribute
     > of the objects a finder selects (the attribute given, with
     > `distinct`), or the element of a list a query reads
+  - IName
+    > Element: instance.
+    > no two instances of a model have the same name
+  - IClass
+    > Element: instance.
+    > an instance is of a class of the model that is not abstract
+  - ISlot
+    > Element: instance.
+    > each attribute and each end of an instance is written at most once
+  - IType
+    > Element: instance.
+    > each value written has the type of its attribute: a number for an
+    > integer, a text for a text, a value of the enumeration, one value
+    > for a single attribute and a list for a list, an instance of the
+    > class at an end or a class-typed attribute
+  - IRange
+    > Element: instance.
+    > an integer lies within the range of its attribute, a text within
+    > its length, a list within its capacity
+  - IObject
+    > Element: instance.
+    > the instances an instance names exist
+  - IRequired
+    > Element: instance.
+    > an attribute that is neither optional, a list, nor has an initial
+    > value is written
+  - IMultiplicity
+    > Element: instance.
+    > the instances linked at each end of an association, written at
+    > either end, are as many as the end's multiplicity allows
+  - IRule
+    > Element: instance.
+    > every rule of the instance's class (and of its superclasses) holds
+    > for the instance, with the values written and the initial ones
+  - IUnevaluated
+    > Element: instance. A warning.
+    > a rule of the instance's class is one the gate cannot evaluate on
+    > instances yet (decimals, values computed in rounds, operations)
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

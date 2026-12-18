@@ -1,4 +1,4 @@
-Model Qed, version 1, uses Expressions, Types and Machines.
+Model Qed, version 1, uses Expressions, Types, Machines and Instances.
 > The metamodel of qed: the intermediate representation (IR) that every
 > `.tuml` model resolves to.
 >
@@ -52,6 +52,8 @@ A Model has:
   - requirements: list of Requirement
     > What the model must meet, in words, each traced to the elements
     > that satisfy it.
+  - instances: list of Instance
+    > Objects written in the model, checked against its classes.
 
 Rule "a superclass is a class" for a Model:
   for each class of the classes, the superclass of the class is absent or (there is a parent of the classes such that the id of the parent is equal to the superclass of the class).

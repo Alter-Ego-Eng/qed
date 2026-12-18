@@ -193,11 +193,25 @@ pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Res
     if let Ok(Some(mv)) = tuml::moving::of_patch(&patch_text) {
         return apply_move(model_file, &model_text, &mv, &flags);
     }
-    // A model the patch creates uses nothing yet.
-    let used = if std::path::Path::new(model_file).exists() {
-        used_of(model_file)?
+    // A model the patch creates uses nothing yet; `Use House.` adds to
+    // what the model uses before the patch is applied.
+    let exists = std::path::Path::new(model_file).exists();
+    let added = tuml::workspace::patch_uses(&patch_text);
+    let used = if added.is_empty() {
+        if exists {
+            used_of(model_file)?
+        } else {
+            Vec::new()
+        }
     } else {
-        Vec::new()
+        let mut names = if exists {
+            tuml::workspace::uses_of(&model_text)
+        } else {
+            Vec::new()
+        };
+        names.extend(added);
+        let header = format!("Model Patched, version 1, uses {}.\n", names.join(" and "));
+        tuml::workspace::used_models_of(std::path::Path::new(model_file), header)?
     };
     let (model, map) = match tuml::apply_all_with(&model_text, &patch_text, &used) {
         Ok(m) => m,

@@ -1,6 +1,7 @@
 {
   "benchmark": "faults-v1",
   "models": [
+    "model/domain/home.tuml",
     "model/domain/house.tuml",
     "model/domain/probe.tuml",
     "model/domain/pump.tuml",

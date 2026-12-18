@@ -125,6 +125,7 @@ classDiagram
   Model *-- "*" CodeElement : declared
   Model *-- "*" Query : queries
   Model *-- "*" Requirement : requirements
+  Model *-- "*" Instance : instances
   Enum *-- "*" EnumLiteral : literals
   Class --> "0..1" Class : superclass
   Class *-- "*" Attribute : attrs
@@ -250,6 +251,10 @@ Attributes:
 
   What the model must meet, in words, each traced to the elements
   that satisfy it.
+
+- **instances**: list of Instance
+
+  Objects written in the model, checked against its classes.
 
 Rules:
 

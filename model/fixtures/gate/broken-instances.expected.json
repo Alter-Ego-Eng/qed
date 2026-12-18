@@ -1,0 +1,86 @@
+[
+  {
+    "element": "Home",
+    "hint": "change the values of the instance, or of the instances it is linked to, so that the rule holds",
+    "message": "Home breaks the rule \"rooms within the plot\": The rooms, added up, take no more than the plot.",
+    "rule": "I.Rule",
+    "severity": "Error"
+  },
+  {
+    "element": "Den.openings",
+    "hint": "write a value of the attribute's type and range, or the names of instances of the model",
+    "message": "the openings of Den names Ghost, which is not an instance of the model",
+    "rule": "I.Object",
+    "severity": "Error"
+  },
+  {
+    "element": "Den",
+    "hint": "change the values of the instance, or of the instances it is linked to, so that the rule holds",
+    "message": "Den breaks the rule \"bedrooms of a decent size\": A bedroom has at least 9 square metres.",
+    "rule": "I.Rule",
+    "severity": "Error"
+  },
+  {
+    "element": "Loft",
+    "hint": "write \"- name: \u2026\"",
+    "message": "Loft has no name, which is neither optional nor has an initial value",
+    "rule": "I.Required",
+    "severity": "Error"
+  },
+  {
+    "element": "Loft",
+    "hint": "write the house of Loft, or link it from the other end (rooms)",
+    "message": "Loft is linked to 0 house, outside the multiplicity of the end Contains.house",
+    "rule": "I.Multiplicity",
+    "severity": "Error"
+  },
+  {
+    "element": "Gap",
+    "hint": "write the room of Gap, or link it from the other end (openings)",
+    "message": "Gap is linked to 0 room, outside the multiplicity of the end Pierces.room",
+    "rule": "I.Multiplicity",
+    "severity": "Error"
+  },
+  {
+    "element": "Gap",
+    "hint": "change the values of the instance, or of the instances it is linked to, so that the rule holds",
+    "message": "Gap breaks the rule \"windows open outside\": A window gives onto the outside, not onto another room.",
+    "rule": "I.Rule",
+    "severity": "Error"
+  },
+  {
+    "element": "Attic.area",
+    "hint": "write a value of the attribute's type and range, or the names of instances of the model",
+    "message": "a value of the area of Attic is outside its range or length",
+    "rule": "I.Range",
+    "severity": "Error"
+  },
+  {
+    "element": "Attic",
+    "hint": "write the house of Attic, or link it from the other end (rooms)",
+    "message": "Attic is linked to 0 house, outside the multiplicity of the end Contains.house",
+    "rule": "I.Multiplicity",
+    "severity": "Error"
+  },
+  {
+    "element": "Attic",
+    "hint": "change the values of the instance, or of the instances it is linked to, so that the rule holds",
+    "message": "Attic breaks the rule \"courts on the ground\": A court is on the ground floor.",
+    "rule": "I.Rule",
+    "severity": "Error"
+  },
+  {
+    "element": "Spare",
+    "hint": "write each attribute and end of its class once",
+    "message": "Spare writes an attribute or end twice, or one its class does not have",
+    "rule": "I.Slot",
+    "severity": "Error"
+  },
+  {
+    "element": "Spare.name",
+    "hint": "write a value of the attribute's type and range, or the names of instances of the model",
+    "message": "a value of the name of Spare is not of its type",
+    "rule": "I.Type",
+    "severity": "Error"
+  }
+]

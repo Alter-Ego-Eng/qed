@@ -81,10 +81,20 @@ pub fn models_in(dir: &Path) -> Directory {
 /// of files.
 pub fn used_models(file: &Path) -> Result<Vec<Model>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    used_models_of(file, text)
+}
+
+/// The models a model of the directory of `file` uses, read from `text`
+/// (a model's text, or only its first sentence): for a patch that adds
+/// uses (`Use House.`) before the file has them.
+pub fn used_models_of(file: &Path, text: String) -> Result<Vec<Model>, String> {
     if uses_of(&text).is_empty() {
         return Ok(Vec::new());
     }
-    let dir = file.parent().unwrap_or(Path::new("."));
+    let dir = file
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     let directory = models_in(dir);
     let known = directory.models;
     let me = declared_name(&text).unwrap_or_default();
@@ -263,6 +273,24 @@ fn components(edges: &BTreeMap<String, Vec<String>>) -> Vec<Vec<String>> {
     t.out
 }
 
+/// The models a patch adds to the uses of its model (`Use House.`).
+pub fn patch_uses(patch_text: &str) -> Vec<String> {
+    let Ok(tokens) = super::lexer::tokenize_in(patch_text, true) else {
+        return Vec::new();
+    };
+    let Ok(patch) = super::syntax::parse_patch(&tokens) else {
+        return Vec::new();
+    };
+    patch
+        .ops
+        .iter()
+        .flat_map(|o| match o {
+            super::syntax::Op::Use(names) => names.iter().map(|n| n.text.clone()).collect(),
+            _ => Vec::new(),
+        })
+        .collect()
+}
+
 /// The names after `uses` in a model's first sentence.
 pub fn uses_of(text: &str) -> Vec<String> {
     let Ok(tokens) = super::lexer::tokenize(text) else {
@@ -329,6 +357,7 @@ pub fn compose(model: &Model, used: &[Model]) -> Model {
     join(used, &mut out.queries, |m| &m.queries);
     join(used, &mut out.requirements, |m| &m.requirements);
     join(used, &mut out.declared, |m| &m.declared);
+    join(used, &mut out.instances, |m| &m.instances);
     out.declared
         .retain(|d| d.model.is_none() || !present.contains(&d.code));
     out

@@ -1,0 +1,35 @@
+Model Home, version 1, uses House.
+> One house around a court: an example of instances of the house model
+> (roadmap step 49), checked by the gate against its classes and rules.
+
+The House Courtyard has:
+> A small house around a court.
+  - name: "Home"
+  - plot area: 300
+  - rooms: Galley, Lounge, Den and Patio
+
+The Room Galley has:
+  - name: "Kitchen"
+  - use: Kitchen
+  - area: 12
+
+The Room Lounge has:
+  - name: "Living room"
+  - use: Living
+  - area: 30
+
+The Room Den has:
+  - name: "Bedroom"
+  - use: Bedroom
+  - area: 11
+  - openings: Shutter
+
+The Room Patio has:
+  - name: "Court"
+  - use: Court
+  - area: 40
+
+The Opening Shutter has:
+  - kind: Window
+  - facing: South
+  - width: 1200

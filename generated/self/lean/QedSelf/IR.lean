@@ -5,6 +5,7 @@ import QedJson
 import QedSelf.Expressions
 import QedSelf.Types
 import QedSelf.Machines
+import QedSelf.Instances
 import QedRules
 
 namespace Qed.IR
@@ -13,6 +14,7 @@ open QedJson (Json ToJson FromJson toJson fromJson?)
 export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape ListEnd Expr Collected)
 export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
 export Qed.Machines (ListOp StateMachine State Transition Event Assignment ListUpdate Call StateMachine.transitionEndsAreStates StateMachine.noExitFromAFinalState StateMachine.theInitialStateIsAState StateMachine.everyStateIsReachable StateMachine.theNameOfAStateMachineIsAnIdentifier StateMachine.transitionsAreDeterministic State.theNameOfAStateIsAnIdentifier Event.theNameOfAnEventIsAnIdentifier)
+export Qed.Instances (Instance Slot Datum)
 
 
 inductive AttrKind where
@@ -595,6 +597,8 @@ structure Model where
   /-- What the model must meet, in words, each traced to the elements
     that satisfy it. -/
   requirements : Array Requirement
+  /-- Objects written in the model, checked against its classes. -/
+  instances : Array Instance
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Model where
@@ -611,7 +615,8 @@ instance : ToJson Model where
     ("libraries", (Json.ofArray toJson) x.libraries),
     ("declared", (Json.ofArray toJson) x.declared),
     ("queries", (Json.ofArray toJson) x.queries),
-    ("requirements", (Json.ofArray toJson) x.requirements)]
+    ("requirements", (Json.ofArray toJson) x.requirements),
+    ("instances", (Json.ofArray toJson) x.instances)]
 
 instance : FromJson Model where
   fromJson? j := do
@@ -628,7 +633,8 @@ instance : FromJson Model where
       libraries := (← j.getWith (Json.toArray fromJson?) "libraries"),
       declared := (← j.getWith (Json.toArray fromJson?) "declared"),
       queries := (← j.getWith (Json.toArray fromJson?) "queries"),
-      requirements := (← j.getWith (Json.toArray fromJson?) "requirements") }
+      requirements := (← j.getWith (Json.toArray fromJson?) "requirements"),
+      instances := (← j.getWith (Json.toArray fromJson?) "instances") }
 
 /-- A gate finding, phrased with model words. -/
 structure Diagnostic where
