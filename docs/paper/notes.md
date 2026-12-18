@@ -336,3 +336,18 @@ bounded accumulated error). Every rounding is written where it happens, so
 it can be reviewed. Experiment idea: count the floats used for money and the
 unit mix-ups in reverse-engineered projects (step 26), and check whether the
 dimension check catches seeded unit faults that tests miss.
+
+## 2026-12-18: objects of one class locked in the order of their ids
+
+A delivery's rule that reads its origin and its border reads two countries.
+Two deliveries that cross in opposite directions would lock them in
+opposite orders and deadlock. Decision: a handler locks together all the
+objects of one class it needs, sorted by id, as soon as the objects they
+are reached from are loaded. An event's rule objects are loaded with the
+event's, since an event changes only its own object. Total ordering across
+classes and depths is not attempted. What remains, chiefly a rule of a
+class reading an object of the same class reached from one another, is
+left to the database's deadlock detection and answered `409 busy`, so a
+client retries rather than getting a 500. Experiment idea: how often the
+busy answer occurs under a concurrent load generated from the model, with
+and without the sorted locks.

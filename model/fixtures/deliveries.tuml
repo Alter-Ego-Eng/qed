@@ -3,7 +3,9 @@ Model Deliveries, version 1.
 > customer and the country the customer lives in, in a guard, an effect,
 > a postcondition and a finder; rules read the customer, the country of
 > the customer, and the customer's deliveries, their number and the sum of
-> their weights.
+> their weights. Rules also read two objects of one class (the origin, the
+> border and the country of the customer) and one of their own class (the
+> sponsor of a customer).
 
 A Country has:
   - code: text
@@ -14,6 +16,10 @@ A Customer has:
   - blocked: boolean, initially false
   - heaviest: integer from 0 to 1000, initially 1000
     > The heaviest delivery the customer accepts.
+
+Rule "within sponsor reach" for a Customer:
+  the heaviest is at most the heaviest of the sponsor.
+> A customer accepts no heavier deliveries than the customer who sponsors them.
 
 Rule "deliveries within reach" for a Customer:
   for each delivery of the deliveries, the weight of the delivery is at most the heaviest.
@@ -37,6 +43,14 @@ Rule "open destination" for a Delivery:
   the weight is equal to 0 or the open of the country of the customer is equal to true.
 > A delivery with a weight goes to a country that is open, checked again when the country closes or the customer moves.
 
+Rule "open crossing" for a Delivery:
+  the weight is equal to 0 or (the open of the origin is equal to true and the open of the border is equal to true).
+> A delivery with a weight leaves an open country through an open border.
+
+Rule "heavy deliveries stay home" for a Delivery:
+  the weight is at most 500 or the code of the origin is equal to the code of the country of the customer.
+> A delivery above 500 leaves from the country its customer lives in.
+
 State machine Route for a Delivery:
   - states: Waiting (initial), Shipped (final)
   - on ship, Waiting becomes Shipped if the blocked of the customer is equal to false and the open of the country of the customer is equal to true, then set the destination to the code of the country of the customer and set the allowance to the heaviest of the customer, afterwards the destination is equal to the code of the country of the customer
@@ -48,6 +62,18 @@ Association Receives:
 Association Lives:
   - residents: list of Customer
   - country: Country
+
+Association Leaves:
+  - origin: Country
+  - departures: list of Delivery
+
+Association Crosses:
+  - border: Country
+  - crossings: list of Delivery
+
+Association Sponsors:
+  - sponsor: Customer
+  - sponsored: list of Customer
 
 Query stuck deliveries:
   each Delivery such that the open of the country of the customer is equal to false.

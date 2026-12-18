@@ -23,6 +23,9 @@ pub enum ApiError {
     /// A reference to a missing object, or a deletion of an object that
     /// others still refer to: the name of the database constraint.
     Reference(String),
+    /// A concurrent change locked the same objects in another order: the
+    /// database undid this one, which may simply be sent again.
+    Busy,
     Internal(String),
 }
 
@@ -31,6 +34,11 @@ impl From<tokio_postgres::Error> for ApiError {
         if e.code() == Some(&SqlState::FOREIGN_KEY_VIOLATION) {
             let constraint = e.as_db_error().and_then(|d| d.constraint());
             return ApiError::Reference(constraint.unwrap_or("a foreign key").to_string());
+        }
+        if e.code() == Some(&SqlState::T_R_DEADLOCK_DETECTED)
+            || e.code() == Some(&SqlState::T_R_SERIALIZATION_FAILURE)
+        {
+            return ApiError::Busy;
         }
         ApiError::Internal(e.to_string())
     }
@@ -79,6 +87,13 @@ impl IntoResponse for ApiError {
                 json!({
                     "error": "reference",
                     "message": format!("the change would break the reference {constraint}"),
+                }),
+            ),
+            ApiError::Busy => (
+                StatusCode::CONFLICT,
+                json!({
+                    "error": "busy",
+                    "message": "a concurrent change used the same objects: send the request again",
                 }),
             ),
             ApiError::Internal(error) => {

@@ -263,6 +263,7 @@ async fn order_pay(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     item.pay(params.amount)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
@@ -272,7 +273,6 @@ async fn order_pay(
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
         broken.extend(owner.linked_violations(&orders));
     }
-    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     broken.extend(item.linked_violations(&customer));
     ensure(broken)?;
     tx.commit().await?;
@@ -288,6 +288,7 @@ async fn order_deliver(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     item.deliver()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
@@ -297,7 +298,6 @@ async fn order_deliver(
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
         broken.extend(owner.linked_violations(&orders));
     }
-    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     broken.extend(item.linked_violations(&customer));
     ensure(broken)?;
     tx.commit().await?;
@@ -313,6 +313,7 @@ async fn order_cancel(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     let mut item = store::order_get(&*tx, id, true).await?;
+    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     item.cancel()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
@@ -322,7 +323,6 @@ async fn order_cancel(
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
         broken.extend(owner.linked_violations(&orders));
     }
-    let customer = store::customer_get(&*tx, item.customer_id, true).await?;
     broken.extend(item.linked_violations(&customer));
     ensure(broken)?;
     tx.commit().await?;

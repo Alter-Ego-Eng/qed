@@ -214,18 +214,27 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
             // Objects reached through associations, read in the same
             // transaction before the event (step 28d).
             // Those the rules read too are locked, as in `own_checks`.
-            let ruled: Vec<String> = crate::domain::rule_links(view, c)?
-                .into_iter()
-                .map(|l| l.var)
-                .collect();
-            let mut loads = String::new();
-            let mut loaded = Vec::new();
-            for l in crate::domain::event_links(view, c, e)? {
-                let from = l.from.as_deref().unwrap_or("item");
-                let lock = ruled.contains(&l.var);
-                loads.push_str(&format!("    {}\n", l.load(from, lock)));
+            // An event changes only its own object, so the objects its rules
+            // read are loaded with the event's, and all those of one class
+            // are locked together.
+            let rules = crate::domain::rule_links(view, c)?;
+            let ruled: Vec<String> = rules.iter().map(|l| l.var.clone()).collect();
+            let links = crate::domain::event_links(view, c, e)?;
+            let mut refs: Vec<&crate::domain::Link> = links.iter().collect();
+            for l in &rules {
+                if !refs.iter().any(|m| m.var == l.var) {
+                    refs.push(l);
+                }
+            }
+            let loads = crate::domain::loads(
+                &refs,
+                |l| l.from.clone().unwrap_or_else(|| "item".into()),
+                |l| ruled.contains(&l.var),
+                4,
+            );
+            let loaded: Vec<String> = refs.iter().map(|l| l.var.clone()).collect();
+            for l in &links {
                 args.push(format!("&{}", l.var));
-                loaded.push(l.var);
             }
             let checks = collected(format!(
                 "{}{}{}",
@@ -423,11 +432,14 @@ fn own_checks(
     if links.is_empty() {
         return Ok(String::new());
     }
-    let mut s = String::new();
-    for l in links.iter().filter(|l| !loaded.contains(&l.var)) {
-        let from = l.from.as_deref().unwrap_or("item");
-        s.push_str(&format!("    {}\n", l.load(from, true)));
-    }
+    let pending: Vec<&crate::domain::Link> =
+        links.iter().filter(|l| !loaded.contains(&l.var)).collect();
+    let mut s = crate::domain::loads(
+        &pending,
+        |l| l.from.clone().unwrap_or_else(|| "item".into()),
+        |_| true,
+        4,
+    );
     let args: Vec<String> = links.iter().map(|l| format!("&{}", l.var)).collect();
     s.push_str(&format!(
         "    broken.extend(item.linked_violations({}));\n",
@@ -476,20 +488,23 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
             let name = |v: &str, bound: &[(String, String)]| {
                 bound.iter().find(|(b, _)| b == v).map(|(_, n)| n.clone())
             };
-            let mut args = Vec::new();
-            for m in &links {
-                if let Some(n) = name(&m.var, &bound) {
-                    args.push(format!("&{n}"));
-                    continue;
-                }
-                let from = match &m.from {
+            let unbound: Vec<&crate::domain::Link> = links
+                .iter()
+                .filter(|m| name(&m.var, &bound).is_none())
+                .collect();
+            s.push_str(&crate::domain::loads(
+                &unbound,
+                |m| match &m.from {
                     Some(f) => name(f, &bound).unwrap_or_else(|| f.clone()),
                     None => "other".to_string(),
-                };
-                let beyond = m.path.len() > l.path.len() && m.path.starts_with(&l.path);
-                s.push_str(&format!("{pad}{}\n", m.load(&from, beyond && !m.list)));
-                args.push(format!("&{}", m.var));
-            }
+                },
+                |m| m.path.len() > l.path.len() && m.path.starts_with(&l.path) && !m.list,
+                pad.len(),
+            ));
+            let args: Vec<String> = links
+                .iter()
+                .map(|m| format!("&{}", name(&m.var, &bound).unwrap_or_else(|| m.var.clone())))
+                .collect();
             s.push_str(&format!(
                 "{pad}broken.extend(other.linked_violations({}));\n",
                 args.join(", ")

@@ -99,22 +99,112 @@ pub fn rule_links(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<Link>, Cartr
         .iter()
         .find(|r| reads_linked(&r.expr))
         .map_or("", |r| r.id.as_str());
-    let links = links_of(view, c, &values, &[], element)?;
     // A rule is checked again when an object it reads changes: the handler
     // of that object walks back the associations followed, finding the
     // objects at each step by the foreign key they hold (`reverse_checks`).
-    for (i, l) in links.iter().enumerate() {
-        if l.ty == c.name || links[..i].iter().any(|m| m.ty == l.ty) {
-            return Err(unsupported(
-                element,
-                format!(
-                    "the rules of {} read two objects of the class {}, or one of their own class: not checked by services yet",
-                    c.class.name, l.ty
-                ),
-            ));
+    // Two objects of one class, or one of the rule's own class, are found
+    // the same way, once per association.
+    links_of(view, c, &values, &[], element)
+}
+
+/// How a handler loads `links`, each from the object `from_of` names (a
+/// variable: `item`, `other` or another link's), locking those `lock_of`
+/// says. The single objects of one class it locks (`the origin`, `the
+/// border`, `the country of the customer`) are locked together in the order
+/// of their ids, once the objects they are reached from are loaded, so two
+/// handlers that lock several of them do not wait on each other. Lines at
+/// `indent`.
+pub fn loads(
+    links: &[&Link],
+    from_of: impl Fn(&Link) -> String,
+    lock_of: impl Fn(&Link) -> bool,
+    indent: usize,
+) -> String {
+    let pad = " ".repeat(indent);
+    let mut order: Vec<&Link> = links.to_vec();
+    // The first link of each group, and the group's keys.
+    let mut blocks: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut stores: Vec<&str> = Vec::new();
+    for l in links {
+        if !l.list && lock_of(l) && !stores.contains(&l.store.as_str()) {
+            stores.push(&l.store);
         }
     }
-    Ok(links)
+    for store in stores {
+        let members: Vec<&Link> = order
+            .iter()
+            .copied()
+            .filter(|m| !m.list && lock_of(m) && m.store == store)
+            .collect();
+        if members.len() < 2
+            || members
+                .iter()
+                .any(|m| members.iter().any(|n| from_of(m) == n.var))
+        {
+            continue;
+        }
+        // Where every object they are reached from is loaded.
+        let at = members
+            .iter()
+            .map(|m| {
+                let from = from_of(m);
+                order
+                    .iter()
+                    .position(|o| o.var == from)
+                    .map_or(0, |k| k + 1)
+            })
+            .max()
+            .unwrap_or(0);
+        // The members before it move there, unless a link before it is
+        // reached from one of them.
+        let early: Vec<&Link> = order[..at]
+            .iter()
+            .copied()
+            .filter(|o| members.iter().any(|m| m.var == o.var))
+            .collect();
+        if order[..at]
+            .iter()
+            .any(|o| early.iter().any(|m| from_of(o) == m.var))
+        {
+            continue;
+        }
+        let mut rest: Vec<&Link> = order
+            .iter()
+            .copied()
+            .filter(|o| !early.iter().any(|m| m.var == o.var))
+            .collect();
+        let at = at - early.len();
+        rest.splice(at..at, early);
+        order = rest;
+        let first = order
+            .iter()
+            .find(|o| members.iter().any(|m| m.var == o.var))
+            .expect("a group has members");
+        let keys = order
+            .iter()
+            .filter(|o| members.iter().any(|m| m.var == o.var))
+            .map(|m| format!("{}.{}", from_of(m), m.key))
+            .collect();
+        blocks.push((first.var.clone(), store.to_string(), keys));
+    }
+    let mut s = String::new();
+    for l in order {
+        let lock = lock_of(l);
+        if let Some((_, store, keys)) = blocks.iter().find(|(v, ..)| *v == l.var) {
+            let array = crate::layout::list(
+                indent + 4,
+                "let mut keys = [",
+                keys,
+                "];",
+                crate::layout::ARRAY,
+            );
+            s.push_str(&format!(
+                "{pad}{{\n{pad}    {array}\n{pad}    keys.sort();\n{pad}    for key in keys {{\n{pad}        store::{store}_get(&*tx, key, true).await?;\n{pad}    }}\n{pad}}}\n"
+            ));
+        }
+        s.push_str(&format!("{pad}{}\n", l.load(&from_of(l), lock)));
+    }
+    s
 }
 
 /// The objects the values read, through associations, in the order to load

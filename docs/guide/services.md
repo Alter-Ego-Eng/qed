@@ -86,6 +86,7 @@ What the model says is enforced on every change, inside one transaction:
 | `on deliver, Paid becomes Delivered` | An event that cannot happen in the current state is refused: `409` |
 | `then set the paid amount to the amount` | The effect runs, then the rules are checked on the result |
 | `Association Places` | A reference to a missing object, or deleting an object still referred to: `409` |
+| `Rule "different ends" …` reading two countries | The objects a rule reads are locked for the change; two of one class (`the origin`, `the destination`) are locked in the order of their ids. A change that still meets a concurrent one in the opposite order is undone by the database: `409` with `"error": "busy"`, and can be sent again |
 
 ```json
 {
