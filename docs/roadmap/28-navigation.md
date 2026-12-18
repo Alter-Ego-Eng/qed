@@ -90,8 +90,7 @@ shop's `place` refuses orders of blocked customers, checked end to end.
 Then rules (checked again when the object they read changes, both rows
 locked in one order), finders (a SQL subquery per association followed)
 and postconditions (an event changes only its own object), with the
-shop's credit limit checked end to end. Services still refuse queries of
-a list that read another object. Ends that may be empty are read as optional values
+shop's credit limit checked end to end. Ends that may be empty are read as optional values
 (`the assignee is present`; services refuse them, as optional values).
 Lists through associations (`the number of the orders`, `for each order
 of the orders, …`) are typed by the gate and read by services, which load
@@ -123,8 +122,12 @@ are reached from are loaded. A change that still meets another in the
 opposite order (an object of the rule's own class reached from one another)
 is undone by the database's deadlock detection and answered `409 busy`, to
 be sent again. A mandatory end to the rule's own class cannot be filled
-for a first object until ends may be empty. Next: queries of a list that
-read another object. Known issue, found on 2026-12-18: Rust cannot escape
+for a first object until ends may be empty. Queries of a list read other
+objects in services: the handler loads them from the object by their
+foreign keys, outside a transaction since nothing is written, and passes
+them to the class's method, as for an event. With this, services read
+everything the gate types through associations except ends that may be
+empty, which wait for optional values. Known issue, found on 2026-12-18: Rust cannot escape
 `crate`, `self`, `super` and `Self` with `r#`, so an object, attribute or
 parameter named exactly so gives code that does not compile; the target
 model needs a second list of words, written with a suffix (`crate_`), with

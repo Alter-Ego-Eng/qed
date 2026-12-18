@@ -42,14 +42,20 @@ impl Link {
     /// handler, or the one it is reached from); `lock` holds a single object
     /// until the transaction ends.
     pub fn load(&self, from: &str, lock: bool) -> String {
+        self.load_in("&*tx", from, lock)
+    }
+
+    /// The same, from the client `db` (`&*tx`, or `&**db` outside a
+    /// transaction).
+    pub fn load_in(&self, db: &str, from: &str, lock: bool) -> String {
         if self.list {
             format!(
-                "let {} = store::{}_by_{}(&*tx, {from}.id).await?;",
+                "let {} = store::{}_by_{}({db}, {from}.id).await?;",
                 self.var, self.store, self.key
             )
         } else {
             format!(
-                "let {} = store::{}_get(&*tx, {from}.{}, {lock}).await?;",
+                "let {} = store::{}_get({db}, {from}.{}, {lock}).await?;",
                 self.var, self.store, self.key
             )
         }

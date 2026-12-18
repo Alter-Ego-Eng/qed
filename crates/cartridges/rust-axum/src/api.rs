@@ -79,10 +79,17 @@ fn query_of<'v>(view: &'v View<'_>, op: &Operation) -> Result<&'v Query, Cartrid
 }
 
 fn instrument(op: &Operation) -> String {
-    format!(
-        "#[tracing::instrument(name = {}, skip_all)]\n",
-        rust::string(&op.span)
-    )
+    let name = rust::string(&op.span);
+    let args = format!("name = {name}, skip_all");
+    let one = format!("#[tracing::instrument({args})]\n");
+    // rustfmt's `attr_fn_like_width`: 70 characters of arguments.
+    if one.len() <= WIDTH + 1 && args.len() <= 70 {
+        one
+    } else {
+        // rustfmt puts the arguments of a long attribute one per line,
+        // without a trailing comma.
+        format!("#[tracing::instrument(\n    name = {name},\n    skip_all\n)]\n")
+    }
 }
 
 fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {

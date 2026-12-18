@@ -1002,10 +1002,11 @@ associations back. A rule may read two objects of the same class (`the
 open of the origin` and `the open of the border`), or one of its own class
 (`the heaviest of the sponsor`); each is found again through its own
 association, and the objects of one class a change locks are locked in the
-order of their ids. A finder reads another object in SQL, by a subquery. An
-end that may be empty (services do not generate optional values yet), and a
-query of a list that reads another object, are refused by services for now;
-fixed-size targets refuse associations.
+order of their ids. A finder reads another object in SQL, by a subquery; a
+query of a list (below) gets the objects it reads from its handler, which
+loads them by their foreign keys and passes them to the class's method. An
+end that may be empty is refused by services for now (they do not generate
+optional values yet); fixed-size targets refuse associations.
 
 ## Queries
 
@@ -1066,7 +1067,9 @@ Each target answers queries its own way:
 | SystemVerilog | refused: no stored objects | a mask output, one bit per position of the list, computed in the same cycle from the registers; its parameters are inputs ([hardware](hardware.md#lists)) |
 
 A finder's condition reads single values of the class; lists and
-quantifiers in it are refused for SQL, with the reason. Patches add and
+quantifiers in it are refused for SQL, with the reason. The condition of a
+query of a list may read other objects (`the heaviest of the sponsor`, `the
+number of the deliveries`), which services load before calling the method. Patches add and
 replace queries like other declarations, and remove them with
 `Remove query large orders.`; removing a class removes its queries.
 

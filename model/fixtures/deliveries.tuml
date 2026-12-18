@@ -5,7 +5,7 @@ Model Deliveries, version 1.
 > the customer, and the customer's deliveries, their number and the sum of
 > their weights. Rules also read two objects of one class (the origin, the
 > border and the country of the customer) and one of their own class (the
-> sponsor of a customer).
+> sponsor of a customer). Queries of a list read other objects too.
 
 A Country has:
   - code: text
@@ -16,6 +16,8 @@ A Customer has:
   - blocked: boolean, initially false
   - heaviest: integer from 0 to 1000, initially 1000
     > The heaviest delivery the customer accepts.
+  - recent weights: list of at most 8 integer from 0 to 1000
+    > The weights the customer asked for lately.
 
 Rule "within sponsor reach" for a Customer:
   the heaviest is at most the heaviest of the sponsor.
@@ -78,3 +80,11 @@ Association Sponsors:
 Query stuck deliveries:
   each Delivery such that the open of the country of the customer is equal to false.
 > The deliveries to countries that are closed.
+
+Query weights beyond sponsor for a Customer:
+  each weight of the recent weights such that the weight is greater than the heaviest of the sponsor and the open of the country is equal to true.
+> The recent weights the sponsor would not accept, while the customer's country is open.
+
+Query weights beyond load for a Customer with margin (integer from 0 to 1000):
+  each weight of the recent weights such that the weight is greater than the margin and (the sum, for each delivery of the deliveries, of the weight of the delivery) is at least 20000.
+> The recent weights above the margin, once the customer's deliveries reach their bounded load.

@@ -272,6 +272,9 @@ fn lookups(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<(String, String)>, 
         for e in &d.events {
             links.extend(crate::domain::event_links(view, d, e)?);
         }
+        for q in crate::query::of(view, d) {
+            links.extend(crate::query::list_links(view, d, q)?);
+        }
         for l in links.iter().filter(|l| l.list && l.store == c.var) {
             add(l);
         }

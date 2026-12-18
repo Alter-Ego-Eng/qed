@@ -256,6 +256,27 @@
               "prim": "Int"
             }
           }
+        },
+        {
+          "description": "The weights the customer asked for lately.",
+          "id": "Customer.recentWeights",
+          "initial": null,
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 0,
+            "upper": 8
+          },
+          "name": "recentWeights",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
         }
       ],
       "derived": [],
@@ -836,7 +857,7 @@
     }
   ],
   "declared": [],
-  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, the country of\nthe customer, and the customer's deliveries, their number and the sum of\ntheir weights. Rules also read two objects of one class (the origin, the\nborder and the country of the customer) and one of their own class (the\nsponsor of a customer).",
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, the country of\nthe customer, and the customer's deliveries, their number and the sum of\ntheir weights. Rules also read two objects of one class (the origin, the\nborder and the country of the customer) and one of their own class (the\nsponsor of a customer). Queries of a list read other objects too.",
   "enums": [],
   "irVersion": 1,
   "libraries": [],
@@ -881,6 +902,140 @@
       "params": [],
       "projection": null,
       "selects": "Delivery"
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "weight"
+                }
+              },
+              "op": "Gt",
+              "rhs": {
+                "Member": {
+                  "attr": "Customer.heaviest",
+                  "object": {
+                    "Linked": {
+                      "end": "Sponsors.sponsor"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "op": "And",
+          "rhs": {
+            "Binary": {
+              "lhs": {
+                "Member": {
+                  "attr": "Country.open",
+                  "object": {
+                    "Linked": {
+                      "end": "Lives.country"
+                    }
+                  }
+                }
+              },
+              "op": "Eq",
+              "rhs": {
+                "BoolLit": {
+                  "value": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "context": "Customer",
+      "description": "The recent weights the sponsor would not accept, while the customer's country is open.",
+      "distinct": false,
+      "element": "weight",
+      "follows": null,
+      "id": "query.weightsBeyondSponsor",
+      "list": "Customer.recentWeights",
+      "name": "weightsBeyondSponsor",
+      "ordering": null,
+      "params": [],
+      "projection": null,
+      "selects": null
+    },
+    {
+      "condition": {
+        "Binary": {
+          "lhs": {
+            "Binary": {
+              "lhs": {
+                "ParamRef": {
+                  "name": "weight"
+                }
+              },
+              "op": "Gt",
+              "rhs": {
+                "ParamRef": {
+                  "name": "margin"
+                }
+              }
+            }
+          },
+          "op": "And",
+          "rhs": {
+            "Binary": {
+              "lhs": {
+                "LinkedSum": {
+                  "end": "Receives.deliveries",
+                  "value": {
+                    "Member": {
+                      "attr": "Delivery.weight",
+                      "object": {
+                        "ParamRef": {
+                          "name": "delivery"
+                        }
+                      }
+                    }
+                  },
+                  "var": "delivery"
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 20000
+                }
+              }
+            }
+          }
+        }
+      },
+      "context": "Customer",
+      "description": "The recent weights above the margin, once the customer's deliveries reach their bounded load.",
+      "distinct": false,
+      "element": "weight",
+      "follows": null,
+      "id": "query.weightsBeyondLoad",
+      "list": "Customer.recentWeights",
+      "name": "weightsBeyondLoad",
+      "ordering": null,
+      "params": [
+        {
+          "capacity": null,
+          "length": null,
+          "name": "margin",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          }
+        }
+      ],
+      "projection": null,
+      "selects": null
     }
   ],
   "requirements": [],

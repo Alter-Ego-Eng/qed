@@ -1,0 +1,1 @@
+- Generated services are rustfmt-clean for queries with long names or long conditions (attributes and filters laid out as rustfmt does).

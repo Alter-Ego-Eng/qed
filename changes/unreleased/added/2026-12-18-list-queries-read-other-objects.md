@@ -1,0 +1,1 @@
+- Services answer queries of a list whose condition reads other objects (`the heaviest of the sponsor`, `the number of the deliveries`): the handler loads them and passes them to the class's method.

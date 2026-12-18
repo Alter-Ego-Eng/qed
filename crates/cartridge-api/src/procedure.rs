@@ -573,33 +573,19 @@ pub fn linked_paths(e: &Expr, out: &mut Vec<Vec<String>>) {
 /// until the repository reads it (roadmap, step 28d).
 pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::CartridgeError> {
     let mut found: Option<(String, &str)> = None;
-    // `events`: anything but a query of a list, which may read values of
-    // objects reached through associations (step 28d); the handler loads
-    // them (rules: one association away, checked by the cartridge).
-    let mut look = |e: &Expr, element: &str, events: bool| {
+    // Values of objects reached through associations (step 28d) are read
+    // everywhere: the handler loads the objects (a finder reads them in SQL).
+    let mut look = |e: &Expr, element: &str| {
         if found.is_some() {
             return;
         }
         let has = |f: &dyn Fn(&Expr) -> bool| qed_model::expr::any(e, &f);
-        let linked_member =
-            |x: &Expr| matches!(x, Expr::Member { object, .. } if linked_path(object).is_some());
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
-        } else if !events
-            && has(&|x| {
-                matches!(
-                    x,
-                    Expr::LinkedCount { .. } | Expr::LinkedEach { .. } | Expr::LinkedSum { .. }
-                )
-            })
-        {
-            "a query of a list that reads the objects of an end holding a list is not generated for services yet"
         } else if has(
             &|x| matches!(x, Expr::Presence { value, .. } if linked_path(value).is_some()),
         ) {
             "whether an object reached through an association is present (\"the assignee is present\") is not generated for services yet: optional values are not"
-        } else if !events && has(&linked_member) {
-            "a query of a list that reads another object (\"the blocked of the customer\") is not generated for services yet; rules, guards, effects, postconditions and finders may read it"
         } else if stray_links(e) {
             "an object reached through an association is used as a whole; services read its values (\"the name of the customer\")"
         } else if has(&|x| matches!(x, Expr::AllDistinct { .. })) {
@@ -624,19 +610,19 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     };
     for c in &model.classes {
         for r in &c.invariants {
-            look(&r.expr, &r.id, true);
+            look(&r.expr, &r.id);
         }
         if let Some(sm) = &c.statemachine {
             for t in &sm.transitions {
                 if let Some(g) = &t.guard {
-                    look(g, &t.id, true);
+                    look(g, &t.id);
                 }
                 for a in &t.effect {
-                    look(&a.value, &t.id, true);
+                    look(&a.value, &t.id);
                 }
                 // Proved by the gate; services do not check it again.
                 if let Some(p) = &t.afterwards {
-                    look(p, &t.id, true);
+                    look(p, &t.id);
                 }
             }
         }
@@ -644,8 +630,8 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
     for q in &model.queries {
         if let Some(e) = &q.condition {
             // A finder's condition is SQL, which reads other objects by
-            // subqueries; a query of a list is not yet.
-            look(e, &q.id, q.selects.is_some());
+            // subqueries; a query of a list gets them from its handler.
+            look(e, &q.id);
         }
     }
     match found {

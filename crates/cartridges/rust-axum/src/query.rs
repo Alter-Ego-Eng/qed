@@ -6,6 +6,7 @@
 //! query string and are refused outside their ranges.
 
 use qed_cartridge_api::rust::{self, Scope, Ty};
+use qed_cartridge_api::rust_layout::{self, Doc};
 use qed_cartridge_api::{CartridgeError, doc};
 use qed_cartridge_sql_postgres::{SqlScope, quote};
 use qed_model::ir::{Parameter, Query};
@@ -159,9 +160,14 @@ impl Scope for ListScope<'_, '_, '_> {
         if name == self.element {
             return Some((rust::ident(&rust::snake(name)), self.element_ty.clone()));
         }
-        let p = self.params.iter().find(|p| p.name == name)?;
-        let (_, ty) = prim_type(self.model, &p.r#type)?;
-        Some((format!("params.{}", param_ident(p)), ty))
+        match self.params.iter().find(|p| p.name == name) {
+            Some(p) => {
+                let (_, ty) = prim_type(self.model, &p.r#type)?;
+                Some((format!("params.{}", param_ident(p)), ty))
+            }
+            // A value of another object (step 28d): the argument loaded.
+            None => self.class.param(name),
+        }
     }
     fn literal(&self, id: &str) -> Option<(String, String)> {
         self.class.literal(id)
@@ -169,6 +175,30 @@ impl Scope for ListScope<'_, '_, '_> {
     fn call(&self, id: &str) -> Option<(String, Ty)> {
         self.class.call(id)
     }
+}
+
+/// The objects the condition of a query of a list reads, through
+/// associations (step 28d): the handler loads them, the method takes them.
+pub fn list_links(
+    view: &View<'_>,
+    c: &ClassView<'_>,
+    q: &Query,
+) -> Result<Vec<crate::domain::Link>, CartridgeError> {
+    let Some(cond) = q.condition.as_ref().filter(|_| q.list.is_some()) else {
+        return Ok(Vec::new());
+    };
+    let links = crate::domain::links_of(view, c, &[cond], &q.params, &q.id)?;
+    let element = rust::ident(&rust::snake(q.element.as_deref().unwrap_or_default()));
+    if let Some(l) = links.iter().find(|l| l.var == element) {
+        return Err(unsupported(
+            &q.id,
+            format!(
+                "the {} has the name of the element of the query",
+                crate::domain::tuml_words(&l.var.replace('_', " "))
+            ),
+        ));
+    }
+    Ok(links)
 }
 
 fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, CartridgeError> {
@@ -199,6 +229,8 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
     if !q.params.is_empty() {
         params.push(format!("params: &{}", params_name(c, q)));
     }
+    let links = list_links(view, c, q)?;
+    params.extend(links.iter().map(|l| l.param()));
     let checked = checked(q);
     let ret = if checked {
         format!(" -> Result<Vec<{item}>, Refusal>")
@@ -214,10 +246,12 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
     if checked {
         s.push_str("        params.check()?;\n");
     }
+    let f_ident = f.ident.clone();
     let mut chain = vec![format!("self.{}", f.ident), "iter()".to_string()];
+    let mut filter = None;
     if let Some(cond) = &q.condition {
         let class = ClassScope {
-            links: &[],
+            links: &links,
             view,
             class: c,
             params: &[],
@@ -229,11 +263,10 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
             params: &q.params,
             model: view.model,
         };
-        let (cond, _) = rust::expr(&q.id, cond, &scope)?;
-        chain.push(format!(
-            "filter(|&&{}| {cond})",
-            rust::ident(&rust::snake(&element))
-        ));
+        let (doc, _) = rust::expr_doc(&q.id, cond, &scope)?;
+        let params = format!("|&&{}|", rust::ident(&rust::snake(&element)));
+        chain.push(format!("filter({params} {})", doc.flat()));
+        filter = Some(Doc::closure(params, doc));
     }
     if q.condition.is_some() {
         chain.push("copied()".to_string());
@@ -242,14 +275,25 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
         // Every element: the list itself.
         chain = vec![format!("self.{}", f.ident), "clone()".to_string()];
     }
+    // A condition too long for one line: laid out as rustfmt does.
+    let long = filter
+        .filter(|_| chain.iter().any(|c| c.len() + 16 > WIDTH))
+        .map(|f| {
+            Doc::atom(format!("self.{}", f_ident))
+                .method("iter", vec![])
+                .method("filter", vec![f])
+                .method("copied", vec![])
+                .method("collect", vec![])
+        });
     match &q.ordering {
         // `ordered by the reading` (step 27): the values sorted; equal
         // values are the same, so the order is fixed either way.
         Some(o) => {
-            s.push_str(&let_chain(
-                &format!("let mut answers: Vec<{item}> = "),
-                &chain,
-            ));
+            let head = format!("let mut answers: Vec<{item}> =");
+            s.push_str(&match &long {
+                Some(d) => rust_layout::statement(8, &head, d, ";"),
+                None => let_chain(&format!("{head} "), &chain),
+            });
             s.push_str("        answers.sort_unstable();\n");
             if o.descending {
                 s.push_str("        answers.reverse();\n");
@@ -260,7 +304,13 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
                 "        answers\n"
             });
         }
-        None => s.push_str(&chain_text(&chain, checked)),
+        None => match long {
+            Some(d) => {
+                let d = if checked { Doc::call("Ok", vec![d]) } else { d };
+                s.push_str(&format!("        {}\n", rust_layout::expression(8, &d)));
+            }
+            None => s.push_str(&chain_text(&chain, checked)),
+        },
     }
     s.push_str("    }\n");
     Ok(s)
@@ -622,7 +672,39 @@ pub fn handler(
         &format!(" -> Result<Json<Vec<{item}>>, ApiError>"),
     );
     let by_ref = if q.params.is_empty() { "" } else { "&params" };
-    if q.list.is_some() {
+    let links = list_links(view, c, q)?;
+    if q.list.is_some() && !links.is_empty() {
+        // The objects the condition reads, loaded from the object (step
+        // 28d), then passed to the method.
+        s.push_str(&format!(
+            "    let db = app.pool.get().await?;\n    let item = store::{}_get(&**db, id, false).await?;\n",
+            c.var
+        ));
+        let mut args = Vec::new();
+        if !q.params.is_empty() {
+            args.push("&params".to_string());
+        }
+        for l in &links {
+            let from = l.from.as_deref().unwrap_or("item");
+            s.push_str(&format!("    {}\n", l.load_in("&**db", from, false)));
+            args.push(format!("&{}", l.var));
+        }
+        let close = if checked(q) { ")?;" } else { ");" };
+        let call = layout::list(
+            4,
+            &format!("let answers = item.{}(", method(q)),
+            &args,
+            close,
+            CALL,
+        );
+        if call.lines().any(|l| l.len() + 4 > WIDTH) {
+            return Err(unsupported(
+                &q.id,
+                "the query's name is too long for the generated layout",
+            ));
+        }
+        s.push_str(&format!("    {call}\n    Ok(Json(answers))\n}}\n"));
+    } else if q.list.is_some() {
         let call = format!("item.{}({by_ref})", method(q));
         let call = if checked(q) { format!("{call}?") } else { call };
         s.push_str(&format!(
