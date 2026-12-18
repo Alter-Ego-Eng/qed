@@ -116,4 +116,8 @@ them. Rules that read through several associations are checked by
 services: the handler of an object on the way walks the associations back,
 one lookup by foreign key per association, and locks the objects the rule
 reads beyond it, in the order of the path. Next: rules that read two
-objects of one class.
+objects of one class. Known issue, found on 2026-12-18: Rust cannot escape
+`crate`, `self`, `super` and `Self` with `r#`, so an object, attribute or
+parameter named exactly so gives code that does not compile; the target
+model needs a second list of words, written with a suffix (`crate_`), with
+`T.Escape` and `T.Unique` extended to it.
