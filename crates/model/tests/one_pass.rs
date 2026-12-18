@@ -157,3 +157,27 @@ fn a_misspelled_state_in_a_requirement_is_corrected() {
     let (fixed, _) = fix::auto_model(&faulty);
     assert_eq!(fixed, PUMP);
 }
+
+#[test]
+fn a_skipped_attribute_is_still_a_candidate_and_read_through_objects_quietly() {
+    // "use" is skipped (its type is misspelled). A misspelling of it is
+    // corrected to it, not to another attribute, and reading it through
+    // another object (`the use of the room`) is a follow-on problem.
+    let house = include_str!("../../../model/domain/house.tuml")
+        .replace("  - use: Use\n", "  - use: Usl\n")
+        .replace(
+            "the use is not equal to Court",
+            "the nse is not equal to Court",
+        );
+    let problems = tuml::parse_all(&house).unwrap_err();
+    let unknown: Vec<&str> = problems
+        .iter()
+        .filter_map(|e| e.unknown.as_deref())
+        .collect();
+    assert_eq!(unknown, ["Usl", "nse"]);
+    let nse = problems
+        .iter()
+        .find(|e| e.unknown.as_deref() == Some("nse"))
+        .unwrap();
+    assert_eq!(fix::fixes(nse)[0].text, "use");
+}

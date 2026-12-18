@@ -142,13 +142,18 @@ impl Resolver {
                     });
                 }
                 let Some(attr) = self.find_attr(scope.model, class, &n) else {
-                    return Err(Error::at(
-                        name.pos,
-                        format!("{} has no attribute \"{}\"", target, name.words.join(" ")),
-                    )
-                    .about(
-                        name.words.join(" "),
-                        self.attr_names(scope.model, class, false),
+                    return Err(self.missing_attr(
+                        scope.model,
+                        class,
+                        &n,
+                        Error::at(
+                            name.pos,
+                            format!("{} has no attribute \"{}\"", target, name.words.join(" ")),
+                        )
+                        .about(
+                            name.words.join(" "),
+                            self.attr_names(scope.model, class, false),
+                        ),
                     ));
                 };
                 if attr.multiplicity.upper != Some(1) {
@@ -745,13 +750,18 @@ impl Resolver {
                 let owner = class.map_or("the object".to_string(), |c| {
                     scope.model.classes[c].name.clone()
                 });
-                return Err(Error::at(
-                    name.pos,
-                    format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
-                )
-                .about(
-                    name.words.join(" "),
-                    self.attr_names(scope.model, class, false),
+                return Err(self.missing_attr(
+                    scope.model,
+                    class,
+                    &n,
+                    Error::at(
+                        name.pos,
+                        format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
+                    )
+                    .about(
+                        name.words.join(" "),
+                        self.attr_names(scope.model, class, false),
+                    ),
                 ));
             };
             let many = attr.multiplicity.upper != Some(1);

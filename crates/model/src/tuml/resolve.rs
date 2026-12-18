@@ -273,6 +273,14 @@ impl Resolver {
                 c.attrs.iter().collect()
             };
             out.extend(attrs.into_iter().map(|a| words(&a.name)));
+            // Attributes skipped for a problem of their own are still the
+            // names people meant: a misspelling of one is corrected to it.
+            let prefix = format!("{}.", c.name);
+            out.extend(self.failed.borrow().iter().filter_map(|k| {
+                k.strip_prefix(&prefix)
+                    .filter(|n| !n.contains(['.', '(']))
+                    .map(words)
+            }));
             if !lists {
                 out.extend(c.derived.iter().map(|d| words(&d.name)));
             }
