@@ -15,6 +15,12 @@ A ModelRule is one of:
     > Element: any named element.
     > the name is an identifier: `Order` (capital, letters and digits) or
     > `itemCount` (lowercase first)
+  - SSynonym
+    > Element: class or attribute.
+    > a synonym is an identifier of the element's kind (`Client`,
+    > `mailAddress`), names no other element of its namespace (the model's
+    > types and associations for a class; the attributes and derived values
+    > of its class for an attribute), and is declared once
   - SUniqueId
     > Element: any element.
     > every id is used by exactly one element

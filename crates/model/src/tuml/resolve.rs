@@ -36,6 +36,7 @@ mod expressions;
 mod instances;
 mod preferences;
 mod readings;
+mod synonyms;
 
 /// The identifier of an element defined in code, from its symbol alone (so
 /// that the quoted and unquoted spellings of a symbol agree): an operation
@@ -83,7 +84,11 @@ pub fn resolve_all(doc: &Document) -> Result<Model, Vec<Error>> {
 /// (step 32a).
 pub fn resolve_all_with(doc: &Document, used: &[Model]) -> Result<Model, Vec<Error>> {
     let mut r = Resolver::default();
-    let model = r.run(doc, used);
+    let (doc, synonym_errors) = synonyms::canonical(doc, used);
+    for e in synonym_errors {
+        r.note(e);
+    }
+    let model = r.run(&doc, used);
     let quiet = r.quiet.into_inner();
     let mut errors: Vec<Error> = r
         .errors
@@ -497,6 +502,11 @@ impl Resolver {
             ));
         }
         Ok(Attribute {
+            synonyms: decl
+                .synonyms
+                .iter()
+                .map(|n| self.name(n))
+                .collect::<Result<_, _>>()?,
             unit: unit(written_unit.as_ref())?,
             id: format!("{class}.{name}"),
             name,
@@ -530,6 +540,7 @@ impl Resolver {
     fn class(
         &self,
         name: &Ident,
+        synonyms: &[Ident],
         is_abstract: bool,
         superclass: Option<&Ident>,
         attrs: &[AttrDecl],
@@ -554,9 +565,35 @@ impl Resolver {
                 self.note(Error::at(a.name.pos, "attribute declared twice"));
                 continue;
             }
+            // Other names (step 37a): each names this attribute only.
+            let taken = |n: &str| {
+                out.iter()
+                    .any(|b| b.name == n || b.synonyms.iter().any(|s| s == n))
+                    || attrs.iter().any(|b| camel(&b.name.words) == n)
+            };
+            if let Some((s, w)) = attr
+                .synonyms
+                .iter()
+                .zip(&a.synonyms)
+                .enumerate()
+                .find(|(k, (s, _))| taken(s) || attr.synonyms[..*k].contains(s))
+                .map(|(_, p)| p)
+            {
+                self.note(Error::at(
+                    w.pos,
+                    format!(
+                        "\"{}\" already names an attribute of {}: another name of {} must name nothing else",
+                        words(s),
+                        name.text,
+                        words(&attr.name)
+                    ),
+                ));
+                continue;
+            }
             out.push(attr);
         }
         Class {
+            synonyms: synonyms.iter().map(|s| s.text.clone()).collect(),
             id: name.text.clone(),
             name: name.text.clone(),
             r#abstract: is_abstract,
@@ -680,6 +717,14 @@ impl Resolver {
             if let Some(a) = c
                 .attributes_named(name)
                 .and_then(|found| found.first().copied())
+            {
+                return Some(a);
+            }
+            // Another name of the attribute (step 37a).
+            if let Some(a) = c
+                .attrs
+                .iter()
+                .find(|a| a.synonyms.iter().any(|s| s == name))
             {
                 return Some(a);
             }

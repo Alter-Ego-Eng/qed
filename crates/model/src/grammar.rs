@@ -15,6 +15,7 @@ use crate::language::{Grammar, Language, Role, Word};
 use crate::tuml::names::{last_segment, words};
 
 mod common;
+mod conditions;
 use common::*;
 
 mod exports;

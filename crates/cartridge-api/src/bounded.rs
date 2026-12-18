@@ -236,6 +236,7 @@ fn operation(o: &Operation, target: &Target) -> Result<OperationView, CartridgeE
 /// expressions in it see only the operation's parameters.
 pub fn body_class(op: &Operation) -> Class {
     Class {
+        synonyms: Vec::new(),
         id: op.id.clone(),
         name: op.name.clone(),
         r#abstract: false,

@@ -24,6 +24,7 @@
             "max": 1000,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -47,6 +48,7 @@
             "max": 100,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -303,7 +305,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

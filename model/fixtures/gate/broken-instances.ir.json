@@ -102,6 +102,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -125,6 +126,7 @@
             "max": 5000,
             "min": 50
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -223,7 +225,8 @@
       ],
       "name": "House",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -241,6 +244,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -261,6 +265,7 @@
           },
           "name": "use",
           "range": null,
+          "synonyms": [],
           "type": {
             "EnumTypeRef": {
               "target": "Use"
@@ -284,6 +289,7 @@
             "max": 500,
             "min": 1
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -311,6 +317,7 @@
             "max": 3,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -406,7 +413,8 @@
       ],
       "name": "Room",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -424,6 +432,7 @@
           },
           "name": "kind",
           "range": null,
+          "synonyms": [],
           "type": {
             "EnumTypeRef": {
               "target": "Passage"
@@ -444,6 +453,7 @@
           },
           "name": "facing",
           "range": null,
+          "synonyms": [],
           "type": {
             "EnumTypeRef": {
               "target": "Orientation"
@@ -467,6 +477,7 @@
             "max": 6000,
             "min": 300
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -557,7 +568,8 @@
       ],
       "name": "Opening",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

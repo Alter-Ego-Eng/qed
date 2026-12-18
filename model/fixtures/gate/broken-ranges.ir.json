@@ -24,6 +24,7 @@
             "max": 5,
             "min": 50
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -47,6 +48,7 @@
             "max": 3,
             "min": 1
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -74,6 +76,7 @@
             "max": 100,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -101,6 +104,7 @@
             "max": 10,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -128,6 +132,7 @@
             "max": 2000000000,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -148,6 +153,7 @@
           },
           "name": "spare",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -377,7 +383,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

@@ -99,3 +99,10 @@ deterministic for a given data version.
   a citation asked) for verb frames; both may be redistributed, modified or
   not, commercial use included
   ([lexical data](../research/notes/lexical_data.md)).
+- 2026-12-18: 37a done for classes and attributes: `also called` after the
+  name, several joined by `or`; class names written as synonyms are
+  replaced by the class's name before resolution, attributes are found by
+  their synonyms; the Lean names gate checks S.Synonym; IR `synonyms` on
+  Class and Attribute. Not yet: synonyms of association ends, states and
+  enumeration values, and patches that name an element by a synonym
+  ([Language](../guide/language.md#other-names)).

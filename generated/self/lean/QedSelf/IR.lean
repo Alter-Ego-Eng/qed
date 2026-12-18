@@ -172,6 +172,10 @@ structure Attribute where
     3000); values are written as decimals and lowered to counts for the
     gate and the generators. -/
   decimals : Option Int
+  /-- Other names the attribute is also called (`- email, also called mail
+    address: text`), as the IR names them (`mailAddress`), read as the
+    attribute wherever its name is (catalogue entry S.Synonym). -/
+  synonyms : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Attribute where
@@ -186,7 +190,8 @@ instance : ToJson Attribute where
     ("description", (Json.ofOption toJson) x.description),
     ("length", (Json.ofOption toJson) x.length),
     ("unit", (Json.ofOption toJson) x.unit),
-    ("decimals", (Json.ofOption toJson) x.decimals)]
+    ("decimals", (Json.ofOption toJson) x.decimals),
+    ("synonyms", (Json.ofArray toJson) x.synonyms)]
 
 instance : FromJson Attribute where
   fromJson? j := do
@@ -201,7 +206,8 @@ instance : FromJson Attribute where
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       length := (← j.getWith (Json.toOption fromJson?) "length"),
       unit := (← j.getWith (Json.toOption fromJson?) "unit"),
-      decimals := (← j.getWith (Json.toOption fromJson?) "decimals") }
+      decimals := (← j.getWith (Json.toOption fromJson?) "decimals"),
+      synonyms := (← j.getWith (Json.toArray fromJson?) "synonyms") }
 
 structure Invariant where
   id : Id
@@ -261,6 +267,10 @@ structure Class where
   description : Option String
   /-- Values computed from the others, in the order they are written. -/
   derived : Array Derived
+  /-- Other names the class is also called (`A Customer, also called
+    Client, has:`), read as the class wherever its name is; its own name
+    stays the canonical one (catalogue entry S.Synonym). -/
+  synonyms : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Class where
@@ -273,7 +283,8 @@ instance : ToJson Class where
     ("invariants", (Json.ofArray toJson) x.invariants),
     ("statemachine", (Json.ofOption toJson) x.statemachine),
     ("description", (Json.ofOption toJson) x.description),
-    ("derived", (Json.ofArray toJson) x.derived)]
+    ("derived", (Json.ofArray toJson) x.derived),
+    ("synonyms", (Json.ofArray toJson) x.synonyms)]
 
 instance : FromJson Class where
   fromJson? j := do
@@ -286,7 +297,8 @@ instance : FromJson Class where
       invariants := (← j.getWith (Json.toArray fromJson?) "invariants"),
       statemachine := (← j.getWith (Json.toOption fromJson?) "statemachine"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      derived := (← j.getWith (Json.toArray fromJson?) "derived") }
+      derived := (← j.getWith (Json.toArray fromJson?) "derived"),
+      synonyms := (← j.getWith (Json.toArray fromJson?) "synonyms") }
 
 structure AssociationEnd where
   id : Id

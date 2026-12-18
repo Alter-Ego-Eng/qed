@@ -24,6 +24,7 @@
             "max": 30,
             "min": 1
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -63,6 +64,7 @@
             "max": 50000,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -204,7 +206,8 @@
       ],
       "name": "Room",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

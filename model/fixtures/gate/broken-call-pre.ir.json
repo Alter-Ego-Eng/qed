@@ -24,6 +24,7 @@
             "max": 500,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -117,7 +118,8 @@
       ],
       "name": "Tank",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

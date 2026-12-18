@@ -32,6 +32,12 @@ pub enum ModelRule {
     /// the name is an identifier: `Order` (capital, letters and digits) or
     /// `itemCount` (lowercase first)
     SIdentifier,
+    /// Element: class or attribute.
+    /// a synonym is an identifier of the element's kind (`Client`,
+    /// `mailAddress`), names no other element of its namespace (the model's
+    /// types and associations for a class; the attributes and derived values
+    /// of its class for an attribute), and is declared once
+    SSynonym,
     /// Element: any element.
     /// every id is used by exactly one element
     SUniqueId,
@@ -372,8 +378,9 @@ pub enum ModelRule {
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 83] = [
+    pub const ALL: [Self; 84] = [
         Self::SIdentifier,
+        Self::SSynonym,
         Self::SUniqueId,
         Self::SSuperclass,
         Self::SInheritance,
@@ -462,6 +469,7 @@ impl ModelRule {
     pub fn name(&self) -> &'static str {
         match self {
             Self::SIdentifier => "SIdentifier",
+            Self::SSynonym => "SSynonym",
             Self::SUniqueId => "SUniqueId",
             Self::SSuperclass => "SSuperclass",
             Self::SInheritance => "SInheritance",
@@ -552,6 +560,9 @@ impl ModelRule {
         match self {
             Self::SIdentifier => {
                 "Element: any named element.\nthe name is an identifier: `Order` (capital, letters and digits) or\n`itemCount` (lowercase first)"
+            }
+            Self::SSynonym => {
+                "Element: class or attribute.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute), and is declared once"
             }
             Self::SUniqueId => "Element: any element.\nevery id is used by exactly one element",
             Self::SSuperclass => "Element: class.\n`is a kind of` names a declared class",

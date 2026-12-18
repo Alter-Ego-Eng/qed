@@ -62,6 +62,7 @@ impl Resolver {
                     r.classes.insert(name.clone(), imported_classes.len());
                     r.supers.insert(name.clone(), None);
                     imported_classes.push(crate::ir::Class {
+                        synonyms: Vec::new(),
                         id: name.clone(),
                         name: name.clone(),
                         r#abstract: false,
@@ -136,12 +137,13 @@ impl Resolver {
                 }
                 Decl::Class {
                     name,
+                    synonyms,
                     is_abstract,
                     superclass,
                     attrs,
                     description,
                 } => {
-                    let mut c = r.class(name, *is_abstract, superclass.as_ref(), attrs);
+                    let mut c = r.class(name, synonyms, *is_abstract, superclass.as_ref(), attrs);
                     c.description = description.clone();
                     model.classes.push(c);
                 }

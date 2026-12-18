@@ -173,12 +173,14 @@ pub fn used_models_of(file: &Path, text: String) -> Result<Vec<Model>, String> {
                 Decl::Enum { .. } => Some(d.clone()),
                 Decl::Class {
                     name,
+                    synonyms,
                     is_abstract,
                     superclass,
                     description,
                     ..
                 } => Some(Decl::Class {
                     name: name.clone(),
+                    synonyms: synonyms.clone(),
                     is_abstract: *is_abstract,
                     superclass: superclass.clone(),
                     attrs: Vec::new(),

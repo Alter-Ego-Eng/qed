@@ -20,6 +20,12 @@ inductive ModelRule where
     the name is an identifier: `Order` (capital, letters and digits) or
     `itemCount` (lowercase first) -/
   | SIdentifier
+  /-- Element: class or attribute.
+    a synonym is an identifier of the element's kind (`Client`,
+    `mailAddress`), names no other element of its namespace (the model's
+    types and associations for a class; the attributes and derived values
+    of its class for an attribute), and is declared once -/
+  | SSynonym
   /-- Element: any element.
     every id is used by exactly one element -/
   | SUniqueId
@@ -360,6 +366,7 @@ inductive ModelRule where
 instance : ToJson ModelRule where
   toJson
     | .SIdentifier => .str "SIdentifier"
+    | .SSynonym => .str "SSynonym"
     | .SUniqueId => .str "SUniqueId"
     | .SSuperclass => .str "SSuperclass"
     | .SInheritance => .str "SInheritance"
@@ -446,6 +453,7 @@ instance : ToJson ModelRule where
 instance : FromJson ModelRule where
   fromJson?
     | .str "SIdentifier" => .ok .SIdentifier
+    | .str "SSynonym" => .ok .SSynonym
     | .str "SUniqueId" => .ok .SUniqueId
     | .str "SSuperclass" => .ok .SSuperclass
     | .str "SInheritance" => .ok .SInheritance
@@ -532,11 +540,12 @@ instance : FromJson ModelRule where
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet, .PName, .PCondition, .PWeight, .PSource, .PConflict, .PFix, .UConvert]
+  [.SIdentifier, .SSynonym, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet, .PName, .PCondition, .PWeight, .PSource, .PConflict, .PFix, .UConvert]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
   | .SIdentifier => "SIdentifier"
+  | .SSynonym => "SSynonym"
   | .SUniqueId => "SUniqueId"
   | .SSuperclass => "SSuperclass"
   | .SInheritance => "SInheritance"
@@ -623,6 +632,7 @@ def ModelRule.name : ModelRule → _root_.String
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
   | .SIdentifier => "Element: any named element.\nthe name is an identifier: `Order` (capital, letters and digits) or\n`itemCount` (lowercase first)"
+  | .SSynonym => "Element: class or attribute.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute), and is declared once"
   | .SUniqueId => "Element: any element.\nevery id is used by exactly one element"
   | .SSuperclass => "Element: class.\n`is a kind of` names a declared class"
   | .SInheritance => "Element: class.\nno class is a kind of itself, directly or through other classes"

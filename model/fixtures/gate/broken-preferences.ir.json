@@ -24,6 +24,7 @@
             "max": 9,
             "min": 1
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -51,6 +52,7 @@
             "max": 300,
             "min": 20
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -90,6 +92,7 @@
             "max": 30000,
             "min": 3000
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -116,7 +119,8 @@
       "invariants": [],
       "name": "Flat",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -138,6 +142,7 @@
           },
           "name": "loft",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Bool"
@@ -152,7 +157,8 @@
       "invariants": [],
       "name": "Studio",
       "statemachine": null,
-      "superclass": "Flat"
+      "superclass": "Flat",
+      "synonyms": []
     }
   ],
   "declared": [],

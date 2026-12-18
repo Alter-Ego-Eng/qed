@@ -3,6 +3,13 @@ Name rules: every name in the IR has the shape of an identifier, so no markup
 or other stray character can reach generated code (table names, types,
 functions). The `.tuml` lexer already guarantees this; the rule also covers IR
 written by other tools.
+
+- S.Synonym (step 37a): another name of a class (`A Customer, also called
+  Client, has:`) is a capitalised identifier, is not the name of a type or
+  an association of the model, and is no other class's; another name of an
+  attribute (`- email, also called mail address`) is a lowercase identifier,
+  names no attribute or derived value of its class, and is no other
+  attribute's of the class. So a name read in the model means one element.
 -/
 import Qed.Report
 import Qed.Model
@@ -49,7 +56,7 @@ def named (m : Model) : List Named :=
     :: a.ends.toList.map fun e =>
       ⟨e.id, e.name, false, decide (AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier e)⟩)
 
-def Spec (m : Model) : Prop := ∀ n ∈ named m, ValidName n
+def NamesValid (m : Model) : Prop := ∀ n ∈ named m, ValidName n
 
 def nameOk (n : Named) : Option Diagnostic :=
   require (ValidName n)
@@ -58,9 +65,69 @@ def nameOk (n : Named) : Option Diagnostic :=
       (if n.upper then "use a capital letter followed by letters and digits, such as Order"
        else "use lowercase words, such as item count"))
 
-def check (m : Model) : List Diagnostic := report (named m) nameOk
+/-! ## Synonyms -/
 
-theorem sound (m : Model) (h : check m = []) : Spec m :=
-  fun n hn => require_sound (report_sound h n hn)
+def upperIdent (s : String) : Bool :=
+  !s.isEmpty && s.front.isUpper && s.all Char.isAlphanum
+
+def lowerIdent (s : String) : Bool :=
+  !s.isEmpty && s.front.isLower && s.all Char.isAlphanum
+
+/-- The names of the model's types and associations. -/
+def topNames (m : Model) : List String :=
+  m.enums.toList.map (·.name) ++ m.classes.toList.map (·.name)
+    ++ m.associations.toList.map (·.name)
+
+/-- A synonym, the element it names, and why it breaks S.Synonym (none: it
+meets it). -/
+structure Synonym where
+  id : Id
+  name : String
+  upper : Bool
+  fault : Option String
+
+/-- The first reason a synonym breaks S.Synonym, if any. -/
+def synonymFault (shape taken repeated : Bool) (kind : String) : Option String :=
+  if !shape then some s!"is not {kind}"
+  else if taken then some "is already the name of another element"
+  else if repeated then some "is declared more than once"
+  else none
+
+def synonyms (m : Model) : List Synonym :=
+  let classSyns := m.classes.toList.flatMap (·.synonyms.toList)
+  m.classes.toList.flatMap fun c =>
+    let own := c.attrs.toList.map (·.name) ++ c.derived.toList.map (·.name)
+    let attrSyns := c.attrs.toList.flatMap (·.synonyms.toList)
+    c.synonyms.toList.map (fun s =>
+      ⟨c.id, s, true, synonymFault (upperIdent s) ((topNames m).contains s)
+        (classSyns.count s != 1) "a capitalised identifier, such as Client"⟩)
+    ++ c.attrs.toList.flatMap fun a =>
+      a.synonyms.toList.map fun s =>
+        ⟨a.id, s, false, synonymFault (lowerIdent s) (own.contains s)
+          (attrSyns.count s != 1) "a lowercase identifier, such as mailAddress"⟩
+
+def SynonymOk (n : Synonym) : Prop := n.fault = none
+
+instance (n : Synonym) : Decidable (SynonymOk n) := by unfold SynonymOk; infer_instance
+
+def SynonymSpec (m : Model) : Prop := ∀ n ∈ synonyms m, SynonymOk n
+
+def synonymOk (n : Synonym) : Option Diagnostic :=
+  require (SynonymOk n)
+    (err n.id ModelRule.SSynonym
+      s!"the other name \"{n.name}\" {n.fault.getD ""}: a name must mean one element"
+      (if n.upper then "choose a capitalised name that no type, association or other class has, or remove it"
+       else "choose lowercase words that no attribute or derived value of the class has, or remove them"))
+
+def Spec (m : Model) : Prop := NamesValid m ∧ SynonymSpec m
+
+def check (m : Model) : List Diagnostic :=
+  report (named m) nameOk ++ report (synonyms m) synonymOk
+
+theorem sound (m : Model) (h : check m = []) : Spec m := by
+  unfold check at h
+  have h1 := List.append_eq_nil_iff.mp h
+  exact ⟨fun n hn => require_sound (report_sound h1.1 n hn),
+    fun n hn => require_sound (report_sound h1.2 n hn)⟩
 
 end Qed.Names

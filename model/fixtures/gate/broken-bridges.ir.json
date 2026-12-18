@@ -24,6 +24,7 @@
             "max": 100,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -48,6 +49,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -71,6 +73,7 @@
             "max": 50,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -95,6 +98,7 @@
           },
           "name": "flag",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Bool"
@@ -255,7 +259,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

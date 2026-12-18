@@ -46,6 +46,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -66,6 +67,7 @@
           },
           "name": "email",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -90,6 +92,7 @@
           },
           "name": "blocked",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Bool"
@@ -114,6 +117,7 @@
           },
           "name": "creditLimit",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -141,6 +145,7 @@
             "max": 100,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -207,7 +212,8 @@
       ],
       "name": "Customer",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -225,6 +231,7 @@
           },
           "name": "total",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -245,6 +252,7 @@
           },
           "name": "itemCount",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -265,6 +273,7 @@
           },
           "name": "paidAmount",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -285,6 +294,7 @@
           },
           "name": "currency",
           "range": null,
+          "synonyms": [],
           "type": {
             "EnumTypeRef": {
               "target": "Currency"
@@ -540,7 +550,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

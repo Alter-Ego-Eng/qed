@@ -17,6 +17,7 @@
           },
           "name": "code",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -37,6 +38,7 @@
           },
           "name": "slug",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -76,7 +78,8 @@
       ],
       "name": "Label",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

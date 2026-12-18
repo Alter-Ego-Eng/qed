@@ -17,6 +17,7 @@
           },
           "name": "x",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -31,7 +32,8 @@
       "invariants": [],
       "name": "A",
       "statemachine": null,
-      "superclass": "B"
+      "superclass": "B",
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -49,6 +51,7 @@
           },
           "name": "y",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -63,7 +66,8 @@
       "invariants": [],
       "name": "B",
       "statemachine": null,
-      "superclass": "A"
+      "superclass": "A",
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -81,6 +85,7 @@
           },
           "name": "z",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -95,7 +100,8 @@
       "invariants": [],
       "name": "C",
       "statemachine": null,
-      "superclass": "A"
+      "superclass": "A",
+      "synonyms": []
     }
   ],
   "declared": [],

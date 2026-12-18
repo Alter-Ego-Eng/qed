@@ -1,0 +1,37 @@
+[
+  {
+    "element": "Customer",
+    "hint": "choose a capitalised name that no type, association or other class has, or remove it",
+    "message": "the other name \"Client\" is declared more than once: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Customer",
+    "hint": "choose a capitalised name that no type, association or other class has, or remove it",
+    "message": "the other name \"Order\" is already the name of another element: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Customer",
+    "hint": "choose a capitalised name that no type, association or other class has, or remove it",
+    "message": "the other name \"client\" is not a capitalised identifier, such as Client: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Customer.email",
+    "hint": "choose lowercase words that no attribute or derived value of the class has, or remove them",
+    "message": "the other name \"credit\" is already the name of another element: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Customer.email",
+    "hint": "choose lowercase words that no attribute or derived value of the class has, or remove them",
+    "message": "the other name \"mail address\" is not a lowercase identifier, such as mailAddress: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  }
+]

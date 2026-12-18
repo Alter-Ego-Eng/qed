@@ -102,6 +102,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -129,6 +130,7 @@
             "max": 10000,
             "min": 0
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -156,6 +158,7 @@
             "max": 1000,
             "min": 1
           },
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -170,7 +173,8 @@
       "invariants": [],
       "name": "Part",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -181,7 +185,8 @@
       "invariants": [],
       "name": "Supplier",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

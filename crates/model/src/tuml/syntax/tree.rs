@@ -55,6 +55,8 @@ pub enum Decl {
     },
     Class {
         name: Ident,
+        /// `, also called Client or Patron,` (step 37a).
+        synonyms: Vec<Ident>,
         is_abstract: bool,
         superclass: Option<Ident>,
         attrs: Vec<AttrDecl>,
@@ -365,6 +367,8 @@ pub struct RangeDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttrDecl {
     pub name: Name,
+    /// `, also called mail address` (step 37a).
+    pub synonyms: Vec<Name>,
     pub spec: TypeSpec,
     pub range: Option<RangeDecl>,
     /// `initially VALUE`.

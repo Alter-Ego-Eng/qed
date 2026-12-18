@@ -85,8 +85,11 @@ impl Resolver {
                 .collect();
             for a in &associations {
                 for (k, end) in a.ends.iter().enumerate() {
+                    if a.ends.len() != 2 {
+                        break;
+                    }
                     let near = &a.ends[1 - k.min(1)];
-                    if a.ends.len() == 2 && ids.contains(&near.participant.as_str()) {
+                    if ids.contains(&near.participant.as_str()) {
                         features.push(Feature::End(end));
                     }
                 }
@@ -94,7 +97,12 @@ impl Resolver {
             let mut slots: Vec<(usize, Slot)> = Vec::new();
             for slot in &i.slots {
                 let n = camel(&slot.name.words);
-                let Some(k) = features.iter().position(|f| f.name() == n) else {
+                // By its name, or another name of an attribute (step 37a).
+                let Some(k) = features.iter().position(|f| f.name() == n).or_else(|| {
+                    features
+                        .iter()
+                        .position(|f| matches!(f, Feature::Attribute(a) if a.synonyms.contains(&n)))
+                }) else {
                     self.note(
                         Error::at(
                             slot.name.pos,

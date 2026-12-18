@@ -141,6 +141,46 @@ An Author has:
 Built-in types: `text`, `integer`, `decimal`, `boolean`, `identifier`, and
 `measure in UNIT` for whole numbers of a unit ([Measures](measures.md)).
 
+### Other names
+
+Real projects call one thing by several names. A class or an attribute may
+declare other names, `also called`, after its own; each reads as the
+element wherever its name would (types, rules, derived values, state
+machines, associations, queries, requirements, objects):
+
+```tuml
+Model Shop, version 1.
+
+A Customer, also called Client or Patron, has:
+  - email, also called mail address: text of at most 80 characters
+  - credit: integer from 0 to 1000, initially 0
+
+Rule "short address" for a Client:
+  the length of the mail address is at most 80.
+
+An Order has:
+  - total: integer from 0 to 1000, initially 0
+
+Association Places:
+  - patron: Patron
+  - orders: list of Order
+
+The Client Ann has:
+  - mail address: "ann@example.org"
+  - credit: 5
+```
+
+- A class's other names are capitalised (`Client`), an attribute's are
+  lowercase words (`mail address`); several are joined by `or`.
+- A name means one element: another name is refused when it is already a
+  type's or an association's name, another class's other name, or the
+  name or other name of an attribute or derived value of the same class
+  (`S.Synonym`). An enumeration has no other names.
+- The IR keeps each element by its own name, with its other names
+  (`synonyms`); `qed fmt` keeps the names as written, `qed fmt
+  --canonical` and the review write the elements' own names.
+- Patches name the element they change by its own name.
+
 ### Ranges and initial values
 
 An integer can have a **range**, and any value an **initial value**:

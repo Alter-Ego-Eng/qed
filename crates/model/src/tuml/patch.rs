@@ -351,6 +351,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
         },
         Decl::Class {
             name,
+            synonyms,
             is_abstract,
             superclass,
             attrs,
@@ -359,6 +360,7 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
             None => doc.decls.push(d.clone()),
             Some(i) => {
                 let Decl::Class {
+                    synonyms: old_synonyms,
                     is_abstract: old_abstract,
                     superclass: old_super,
                     attrs: old,
@@ -368,6 +370,12 @@ fn add(doc: &mut Document, d: &Decl) -> Result<(), Error> {
                 else {
                     return Err(already(name, &doc.decls[i]));
                 };
+                // Other names added to a class (step 37a).
+                for s in synonyms {
+                    if !old_synonyms.iter().any(|o| o.text == s.text) {
+                        old_synonyms.push(s.clone());
+                    }
+                }
                 describe(old_description, description, name)?;
                 let same_super =
                     superclass.as_ref().map(|s| &s.text) == old_super.as_ref().map(|s| &s.text);

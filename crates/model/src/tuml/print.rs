@@ -446,6 +446,13 @@ fn class(c: &Class, detail: Detail) -> Result<String> {
 /// The head line of a class, e.g. `An Order has:` or `An Expr is abstract.`
 fn class_head(c: &Class) -> Result<String> {
     let mut s = format!("{} {} ", article(&c.name, true), c.name);
+    if !c.synonyms.is_empty() {
+        s = format!(
+            "{}, also called {}, ",
+            s.trim_end(),
+            c.synonyms.join(" or ")
+        );
+    }
     match (&c.superclass, c.r#abstract) {
         (None, false) => {
             s.push_str(if c.attrs.is_empty() {
@@ -491,7 +498,12 @@ pub fn rule_condition(inv: &Invariant) -> Result<String> {
 
 /// An attribute line without its dash, e.g. `item count: integer`.
 fn attribute_line(a: &Attribute) -> Result<String> {
-    let mut s = format!("{}: {}", words(&a.name), attr_type(a)?);
+    let mut s = words(&a.name);
+    if !a.synonyms.is_empty() {
+        let others: Vec<String> = a.synonyms.iter().map(|n| words(n)).collect();
+        s.push_str(&format!(", also called {}", others.join(" or ")));
+    }
+    s.push_str(&format!(": {}", attr_type(a)?));
     if let Some(v) = &a.initial {
         s.push_str(&format!(", initially {}", value(&a.id, v, 0)?));
     }

@@ -1,0 +1,95 @@
+//! Declared synonyms (step 37a): other names of classes and attributes,
+//! read as the element wherever its name is, printed by the element's own
+//! name in the canonical form and kept as written by `qed fmt`.
+
+use qed_model::tuml;
+
+const SHOP: &str = "Model Shop, version 1.
+
+A Customer, also called Client or Patron, has:
+  - email, also called mail address: text of at most 80 characters
+  - credit: integer from 0 to 1000, initially 0
+
+Rule \"short address\" for a Client:
+  the length of the mail address is at most 80.
+
+An Order has:
+  - total: integer from 0 to 1000, initially 0
+
+Association Places:
+  - patron: Patron
+  - orders: list of Order
+
+The Client Ann has:
+  - mail address: \"ann@example.org\"
+  - credit: 5
+";
+
+/// The same model, with the elements' own names.
+const PLAIN: &str = "Model Shop, version 1.
+
+A Customer, also called Client or Patron, has:
+  - email, also called mail address: text of at most 80 characters
+  - credit: integer from 0 to 1000, initially 0
+
+Rule \"short address\" for a Customer:
+  the length of the email is at most 80.
+
+An Order has:
+  - total: integer from 0 to 1000, initially 0
+
+Association Places:
+  - patron: Customer
+  - orders: list of Order
+
+The Customer Ann has:
+  - email: \"ann@example.org\"
+  - credit: 5
+";
+
+#[test]
+fn synonyms_read_as_the_element() {
+    let m = tuml::parse(SHOP).unwrap();
+    assert_eq!(m, tuml::parse(PLAIN).unwrap());
+    assert_eq!(m.classes[0].synonyms, ["Client", "Patron"]);
+    assert_eq!(m.classes[0].attrs[0].synonyms, ["mailAddress"]);
+    assert_eq!(tuml::print(&m).unwrap(), PLAIN);
+    assert_eq!(tuml::format(SHOP).unwrap(), SHOP);
+}
+
+#[test]
+fn a_synonym_names_one_element() {
+    for (from, to, why) in [
+        (
+            "also called Client or Patron,",
+            "also called Client or Order,",
+            "Order is already the name of an element",
+        ),
+        (
+            "Association Places:",
+            "An Item, also called Patron, has:\n  - price: integer from 0 to 10, initially 0\n\nAssociation Places:",
+            "Patron is already another name of Customer",
+        ),
+        (
+            "also called mail address:",
+            "also called credit:",
+            "\"credit\" already names an attribute of Customer",
+        ),
+    ] {
+        assert!(SHOP.contains(from), "{from}");
+        let all: Vec<String> = tuml::problems(&SHOP.replace(from, to))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(all.iter().any(|e| e.contains(why)), "{to}: {all:?}");
+    }
+}
+
+#[test]
+fn an_enumeration_has_no_synonyms() {
+    let e =
+        tuml::parse("Model M, version 1.\n\nA Colour, also called Hue, is one of: Red, Blue.\n")
+            .unwrap_err()
+            .to_string();
+    assert!(e.contains("an enumeration has no other names"), "{e}");
+}

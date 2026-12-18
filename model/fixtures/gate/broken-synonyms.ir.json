@@ -1,0 +1,228 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Places.patron",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "patron",
+          "participant": "Customer"
+        },
+        {
+          "description": null,
+          "id": "Places.orders",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "orders",
+          "participant": "Order"
+        }
+      ],
+      "id": "Places",
+      "name": "Places",
+      "readings": []
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Customer.email",
+          "initial": null,
+          "kind": "Value",
+          "length": 80,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "email",
+          "range": null,
+          "synonyms": [
+            "credit",
+            "mailAddress",
+            "mail address"
+          ],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "String"
+            }
+          },
+          "unit": null
+        },
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Customer.credit",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "credit",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "synonyms": [],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Customer",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Customer.credit"
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 1000
+                    }
+                  }
+                }
+              },
+              "op": "And",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "Length": {
+                      "text": {
+                        "AttrRef": {
+                          "attr": "Customer.email"
+                        }
+                      }
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 80
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Customer.someCredit",
+          "name": "someCredit"
+        }
+      ],
+      "name": "Customer",
+      "statemachine": null,
+      "superclass": null,
+      "synonyms": [
+        "Client",
+        "Order",
+        "client",
+        "Client"
+      ]
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Order.total",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "total",
+          "range": {
+            "max": 1000,
+            "min": 0
+          },
+          "synonyms": [],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Order",
+      "invariants": [],
+      "name": "Order",
+      "statemachine": null,
+      "superclass": null,
+      "synonyms": []
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "instances": [
+    {
+      "class": "Customer",
+      "description": null,
+      "name": "Ann",
+      "slots": [
+        {
+          "feature": "Customer.email",
+          "value": {
+            "TextDatum": {
+              "value": "ann@example.org"
+            }
+          }
+        },
+        {
+          "feature": "Customer.credit",
+          "value": {
+            "IntDatum": {
+              "value": 5
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Shop",
+  "operations": [],
+  "preferences": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

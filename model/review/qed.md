@@ -51,6 +51,7 @@ classDiagram
     name: text
     abstract: boolean
     description: optional text
+    synonyms: list of text
   }
   class Attribute {
     id: identifier
@@ -59,6 +60,7 @@ classDiagram
     description: optional text
     length: optional integer
     decimals: optional integer from 1 to 9
+    synonyms: list of text
   }
   class Association {
     id: identifier
@@ -353,6 +355,12 @@ Attributes:
 
   Values computed from the others, in the order they are written.
 
+- **synonyms**: list of text
+
+  Other names the class is also called (`A Customer, also called
+  Client, has:`), read as the class wherever its name is; its own name
+  stays the canonical one (catalogue entry S.Synonym).
+
 Rules:
 
 - **the name of a class is an identifier**: the name starts with a capital letter and the name has only letters and digits.
@@ -403,6 +411,12 @@ Attributes:
   Its range is in counts of the resolution (`from 0.6 to 30` is 60 to
   3000); values are written as decimals and lowered to counts for the
   gate and the generators.
+
+- **synonyms**: list of text
+
+  Other names the attribute is also called (`- email, also called mail
+  address: text`), as the IR names them (`mailAddress`), read as the
+  attribute wherever its name is (catalogue entry S.Synonym).
 
 Rules:
 

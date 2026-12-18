@@ -133,6 +133,13 @@
             }
           ]
         },
+        "synonyms": {
+          "description": "Other names the attribute is also called (`- email, also called mail\naddress: text`), as the IR names them (`mailAddress`), read as the\nattribute wherever its name is (catalogue entry S.Synonym).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "type": {
           "$ref": "types.v1.schema.json#/$defs/TypeRef"
         },
@@ -153,7 +160,8 @@
         "name",
         "kind",
         "type",
-        "multiplicity"
+        "multiplicity",
+        "synonyms"
       ],
       "type": "object"
     },
@@ -245,6 +253,13 @@
             "string",
             "null"
           ]
+        },
+        "synonyms": {
+          "description": "Other names the class is also called (`A Customer, also called\nClient, has:`), read as the class wherever its name is; its own name\nstays the canonical one (catalogue entry S.Synonym).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -253,7 +268,8 @@
         "abstract",
         "attrs",
         "invariants",
-        "derived"
+        "derived",
+        "synonyms"
       ],
       "type": "object"
     },

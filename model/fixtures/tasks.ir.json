@@ -46,6 +46,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -70,6 +71,7 @@
           },
           "name": "away",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Bool"
@@ -84,7 +86,8 @@
       "invariants": [],
       "name": "Person",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -102,6 +105,7 @@
           },
           "name": "title",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -126,6 +130,7 @@
           },
           "name": "urgent",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Bool"
@@ -269,7 +274,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],

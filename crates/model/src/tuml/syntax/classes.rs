@@ -14,6 +14,24 @@ impl<'t> Parser<'t> {
         if self.is_word("is") && self.is_word_at(1, "defined") {
             return self.defined_in_code(CodeDeclKind::Type, name.text, false, name.pos);
         }
+        // `A Customer, also called Client, has:` (step 37a).
+        let mut synonyms = Vec::new();
+        if self.at(&Tok::Comma) {
+            self.bump();
+            self.word("also")?;
+            self.word("called")?;
+            loop {
+                synonyms.push(self.upper("another name of the class")?);
+                if !self.eat_word("or") {
+                    break;
+                }
+            }
+            self.punct(Tok::Comma)?;
+            if !self.is_word("has") && !(self.is_word("is") && !self.is_word_at(1, "one")) {
+                return self
+                    .error("\"has\" or \"is a kind of\" (an enumeration has no other names)");
+            }
+        }
         if self.eat_word("has") {
             // `A Light has no attributes.`: a thing known by its state alone.
             if self.eat_word("no") {
@@ -21,6 +39,7 @@ impl<'t> Parser<'t> {
                 self.punct(Tok::Period)?;
                 return Ok(Decl::Class {
                     name,
+                    synonyms,
                     is_abstract: false,
                     superclass: None,
                     attrs: Vec::new(),
@@ -32,6 +51,7 @@ impl<'t> Parser<'t> {
             let attrs = self.attributes()?;
             return Ok(Decl::Class {
                 name,
+                synonyms,
                 is_abstract: false,
                 superclass: None,
                 attrs,
@@ -99,6 +119,7 @@ impl<'t> Parser<'t> {
         };
         Ok(Decl::Class {
             name,
+            synonyms,
             is_abstract,
             superclass,
             attrs,
@@ -129,6 +150,19 @@ impl<'t> Parser<'t> {
         {
             self.punct(Tok::Dash)?;
             let name = self.name("an attribute name")?;
+            // `- email, also called mail address: text` (step 37a).
+            let mut synonyms = Vec::new();
+            if self.at(&Tok::Comma) {
+                self.bump();
+                self.word("also")?;
+                self.word("called")?;
+                loop {
+                    synonyms.push(self.name("another name of the attribute")?);
+                    if !self.eat_word("or") {
+                        break;
+                    }
+                }
+            }
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
             let range = self.range_with(spec.decimals.unwrap_or(0))?;
@@ -144,6 +178,7 @@ impl<'t> Parser<'t> {
             let description = self.description();
             Ok(AttrDecl {
                 name,
+                synonyms,
                 spec,
                 range,
                 initial,

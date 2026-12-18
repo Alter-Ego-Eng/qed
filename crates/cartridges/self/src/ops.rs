@@ -75,6 +75,7 @@ impl<'m> Meta<'m> {
             None => Ok(self.model.classes.first().unwrap_or_else(|| {
                 static NONE: std::sync::OnceLock<Class> = std::sync::OnceLock::new();
                 NONE.get_or_init(|| Class {
+                    synonyms: Vec::new(),
                     id: String::new(),
                     name: String::new(),
                     r#abstract: false,

@@ -199,6 +199,10 @@ pub struct Class {
     pub description: Option<String>,
     /// Values computed from the others, in the order they are written.
     pub derived: Vec<Derived>,
+    /// Other names the class is also called (`A Customer, also called
+    /// Client, has:`), read as the class wherever its name is; its own name
+    /// stays the canonical one (catalogue entry S.Synonym).
+    pub synonyms: Vec<String>,
 }
 
 /// A property of a class: a value, or a reference to another class.
@@ -226,6 +230,10 @@ pub struct Attribute {
     /// 3000); values are written as decimals and lowered to counts for the
     /// gate and the generators.
     pub decimals: Option<i64>,
+    /// Other names the attribute is also called (`- email, also called mail
+    /// address: text`), as the IR names them (`mailAddress`), read as the
+    /// attribute wherever its name is (catalogue entry S.Synonym).
+    pub synonyms: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

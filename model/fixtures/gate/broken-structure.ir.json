@@ -64,6 +64,7 @@
           },
           "name": "name",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -84,6 +85,7 @@
           },
           "name": "email",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "String"
@@ -98,7 +100,8 @@
       "invariants": [],
       "name": "Customer",
       "statemachine": null,
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     },
     {
       "abstract": false,
@@ -116,6 +119,7 @@
           },
           "name": "total",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -136,6 +140,7 @@
           },
           "name": "itemCount",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Int"
@@ -156,6 +161,7 @@
           },
           "name": "paidAmount",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -176,6 +182,7 @@
           },
           "name": "currency",
           "range": null,
+          "synonyms": [],
           "type": {
             "EnumTypeRef": {
               "target": "Currency"
@@ -196,6 +203,7 @@
           },
           "name": "total",
           "range": null,
+          "synonyms": [],
           "type": {
             "PrimTypeRef": {
               "prim": "Decimal"
@@ -426,7 +434,8 @@
           }
         ]
       },
-      "superclass": null
+      "superclass": null,
+      "synonyms": []
     }
   ],
   "declared": [],
