@@ -34,6 +34,7 @@ pub const DECLARED: &[&str] = &[
     "Requirement",
     "Derived",
     "Ordering",
+    "Reading",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -234,6 +235,10 @@ pub struct Association {
     pub name: String,
     pub ends: Vec<AssociationEnd>,
     pub description: Option<String>,
+    /// How the association reads as a verb (`the house contains the
+    /// spaces`), in its declaration; the language then reads `the spaces
+    /// that the house contains` and `the house that contains the space`.
+    pub readings: Vec<Reading>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -413,6 +418,18 @@ pub struct Ordering {
     pub key: Option<Id>,
     /// `highest first`; otherwise the lowest first.
     pub descending: bool,
+}
+
+/// A sentence that names an association by a verb, declared with it: the
+/// subject end, the verb's words, then the object end (`the house stands
+/// on the parcel`). Rules, conditions and preferences may then name the
+/// object at one end by the verb from the other.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Reading {
+    pub subject: Id,
+    pub verb: String,
+    pub object: Id,
 }
 
 /// Operation "resolves".

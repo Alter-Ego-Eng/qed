@@ -648,6 +648,33 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 d(),
                 r("end"),
                 plus(r("end")),
+                // `- the house contains the spaces` (step 37d).
+                star(r("reading")),
+            ]),
+        ),
+        (
+            "reading",
+            seq(vec![
+                lit("-"),
+                lit("the"),
+                r("name"),
+                r("verb"),
+                lit("the"),
+                r("name"),
+            ]),
+        ),
+        // The words of a declared verb: lowercase words that cannot follow
+        // a value (`stands on`, `holds in its garden`).
+        ("verb", plus(r("name"))),
+        // `that the house stands on`, `that contains the space`.
+        (
+            "relative",
+            seq(vec![
+                lit("that"),
+                alt(vec![
+                    seq(vec![lit("the"), r("name"), r("verb")]),
+                    seq(vec![r("verb"), lit("the"), r("name")]),
+                ]),
             ]),
         ),
         (
@@ -680,14 +707,20 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     phrase("there is"),
                     alt(vec![r("small_article"), lit("no")]),
                     r("name"),
-                    opt(seq(vec![phrase("of the"), r("name")])),
+                    opt(alt(vec![
+                        seq(vec![phrase("of the"), r("name")]),
+                        r("relative"),
+                    ])),
                     phrase("such that"),
                     r("condition"),
                 ]),
                 seq(vec![
                     phrase("for each"),
                     r("name"),
-                    opt(seq(vec![phrase("of the"), r("name")])),
+                    opt(alt(vec![
+                        seq(vec![phrase("of the"), r("name")]),
+                        r("relative"),
+                    ])),
                     lit(","),
                     r("condition"),
                 ]),
@@ -870,6 +903,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 // `the source of the transition`: an attribute of an object.
                 seq(vec![lit("the"), r("name"), lit("of"), r("factor")]),
                 seq(vec![lit("the"), r("name"), opt(phrase("before the event"))]),
+                seq(vec![lit("the"), r("name"), r("relative")]),
                 // The element of the innermost quantifier, else the object.
                 seq(vec![lit("its"), r("name")]),
                 seq(vec![lit("("), r("value"), opt(r("cases")), lit(")")]),

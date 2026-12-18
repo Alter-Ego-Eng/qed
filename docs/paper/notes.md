@@ -459,3 +459,22 @@ would be invisible in the model), and rational factors with a stated
 rounding (needed only for coarser conversions, which no user has asked
 for yet). Experiment idea: whether LLM-written models pick the finer unit
 after one refusal.
+
+### 2026-12-18: verbs are words for navigation, not new meaning
+
+An association may declare a reading (`- the house stands on the parcel`),
+and the language then reads `the parcel that the house stands on` and
+`for each space that the house contains, …`. The parser stays independent
+of any model: a relative clause runs to the first word that may follow a
+value (`is`, `such`, `,` …), which a declared verb may therefore not use,
+and the resolver splits the words into subject and verb against the
+readings in scope. The clause resolves to the navigation and the
+quantifiers over association ends the gate already proves, so the Lean
+gate is untouched; the readings are kept on the association, and `qed fmt`
+keeps the verbs as written. Rejected: verbs inferred from the
+association's name (ink's `Planted` reads badly as "plants"), and a
+parser that knows the model's verbs (patches, used models and the
+editor would all need the vocabulary before parsing). Experiment idea:
+whether LLM-written rules use declared verbs unprompted once they are in
+the context, and whether that lowers repair rounds.
+

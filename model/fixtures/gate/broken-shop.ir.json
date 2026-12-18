@@ -25,7 +25,8 @@
         }
       ],
       "id": "Places",
-      "name": "Places"
+      "name": "Places",
+      "readings": []
     }
   ],
   "classes": [

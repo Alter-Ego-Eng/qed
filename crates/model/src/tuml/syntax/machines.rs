@@ -261,8 +261,28 @@ impl<'t> Parser<'t> {
         self.punct(Tok::Colon)?;
         let description = self.description();
         let mut ends = Vec::new();
+        let mut readings = Vec::new();
         while self.at(&Tok::Dash) {
             self.bump();
+            // `- the house contains the spaces`: a reading, after the ends.
+            if self.is_word("the") {
+                let pos = self.pos();
+                self.bump();
+                let mut words = Vec::new();
+                while let Tok::Word(w) = self.peek().clone() {
+                    if self.tokens[self.i].pos.line != pos.line {
+                        break;
+                    }
+                    self.bump();
+                    words.push(w);
+                }
+                readings.push(ReadingDecl { words, pos });
+                continue;
+            }
+            if !readings.is_empty() {
+                return self
+                    .error("\"- the …\": the readings of an association come after its ends");
+            }
             let end_name = self.name("an association end name")?;
             self.punct(Tok::Colon)?;
             let mult = self.multiplicity()?;
@@ -280,6 +300,7 @@ impl<'t> Parser<'t> {
         Ok(Decl::Association {
             name,
             ends,
+            readings,
             description,
         })
     }

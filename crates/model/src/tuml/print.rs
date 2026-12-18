@@ -244,6 +244,15 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
             s.push_str(&format!("  - {}\n", end_line(end)?));
             desc(&mut s, &end.description, "    ", detail);
         }
+        for r in &a.readings {
+            let end = |id: &str| words(id.rsplit('.').next().unwrap_or(id));
+            s.push_str(&format!(
+                "  - the {} {} the {}\n",
+                end(&r.subject),
+                r.verb,
+                end(&r.object)
+            ));
+        }
         blocks.push(s);
     }
     for q in &model.queries {

@@ -33,7 +33,7 @@ impl<'t> Parser<'t> {
         let pos = self.pos();
         let mut words = Vec::new();
         while let Tok::Word(w) = self.peek().clone() {
-            if w == "of" || !is_name_word(&w) {
+            if w == "of" || !is_name_word(&w) || (w == "that" && !words.is_empty()) {
                 break;
             }
             self.bump();
@@ -74,6 +74,48 @@ impl<'t> Parser<'t> {
         let mut list = self.name("a list attribute name")?;
         let object = self.list_object(&mut list)?;
         Ok((list, object))
+    }
+
+    /// `that the house stands on` or `that contains the space`, after an
+    /// object's name: a relative clause with a declared verb.
+    pub(super) fn relative(&mut self) -> Result<Rel, Error> {
+        self.word("that")?;
+        if self.eat_word("the") {
+            let pos = self.pos();
+            let mut words = Vec::new();
+            while let Tok::Word(w) = self.peek().clone() {
+                if AFTER_VALUE.contains(&w.as_str()) || is_upper(&w) {
+                    break;
+                }
+                self.bump();
+                words.push(w);
+            }
+            if words.len() < 2 {
+                return Err(Error::at(
+                    pos,
+                    "expected a name and a declared verb (\"that the house contains\")",
+                ));
+            }
+            return Ok(Rel::Object(words, pos));
+        }
+        let pos = self.pos();
+        let mut verb = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            if AFTER_VALUE.contains(&w.as_str()) || is_upper(&w) {
+                break;
+            }
+            self.bump();
+            verb.push(w);
+        }
+        if verb.is_empty() {
+            return Err(Error::at(
+                pos,
+                "expected a declared verb (\"that contains the space\", \"that the house contains\")",
+            ));
+        }
+        self.word("the")?;
+        let object = self.name("the name of an end of the association")?;
+        Ok(Rel::Subject(verb, object))
     }
 
     /// `no two states [such that …] have the same name [and the same name
@@ -123,6 +165,13 @@ impl<'t> Parser<'t> {
                 self.lower_article()?;
             }
             let var = self.element_name()?;
+            if self.is_word("that") {
+                let rel = self.relative()?;
+                self.word("such")?;
+                self.word("that")?;
+                let e = Expr::Each(false, var, rel, Box::new(self.condition()?));
+                return Ok(if none { Expr::Not(Box::new(e)) } else { e });
+            }
             let (list, object) = self.quantified_list(&var)?;
             self.word("such")?;
             self.word("that")?;
@@ -137,6 +186,11 @@ impl<'t> Parser<'t> {
             self.bump();
             self.bump();
             let var = self.element_name()?;
+            if self.is_word("that") {
+                let rel = self.relative()?;
+                self.punct(Tok::Comma)?;
+                return Ok(Expr::Each(true, var, rel, Box::new(self.condition()?)));
+            }
             let (list, object) = self.quantified_list(&var)?;
             self.punct(Tok::Comma)?;
             let body = self.condition()?;
@@ -586,6 +640,10 @@ impl<'t> Parser<'t> {
                         self.word("the")?;
                         self.word("event")?;
                         return Ok(Expr::Before(name));
+                    }
+                    if self.is_word("that") {
+                        let rel = self.relative()?;
+                        return Ok(Expr::Relative(name, rel));
                     }
                     Ok(Expr::The(name))
                 }

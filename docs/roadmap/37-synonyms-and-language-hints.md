@@ -49,3 +49,11 @@ its licences are checked before it is packaged (WordNet's licence allows
 redistribution; VerbNet's is checked separately); it is never committed
 to this repository but fetched by the install script. Hints are
 deterministic for a given data version.
+
+## Progress
+
+- 2026-12-18: 37d started, ahead of 37a-c for step 49: verbs are declared
+  with an association (`- the house contains the spaces`) and read in
+  relative clauses (`the spaces that the house contains`, `the house that
+  contains the space`); no lexical data yet, the author writes the verb
+  ([Language](../guide/language.md#associations-read-as-verbs)).

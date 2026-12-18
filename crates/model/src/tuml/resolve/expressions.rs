@@ -386,6 +386,8 @@ impl Resolver {
                     exponent: Box::new(self.expr(scope, exponent)?),
                 }
             }
+            S::Relative(head, rel) => self.relative(scope, head, rel)?,
+            S::Each(all, var, rel, body) => self.each(scope, *all, var, rel, body)?,
             S::Convert(value, phrase) => {
                 let value = self.expr(scope, value)?;
                 let unit = super::unit(Some(phrase))?.expect("a unit was written");
@@ -856,7 +858,7 @@ impl Resolver {
 
     /// `for each order of the orders, …`: the order names each object of
     /// the far end in the condition, as a parameter of its class.
-    fn linked_each(
+    pub(super) fn linked_each(
         &self,
         scope: &Scope<'_>,
         var: &Name,

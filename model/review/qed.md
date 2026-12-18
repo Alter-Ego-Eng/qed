@@ -119,6 +119,9 @@ classDiagram
   class Ordering {
     descending: boolean
   }
+  class Reading {
+    verb: text
+  }
   Model *-- "*" Enum : enums
   Model *-- "*" Class : classes
   Model *-- "*" Association : associations
@@ -140,6 +143,7 @@ classDiagram
   Attribute *-- "0..1" Expr : initial
   Attribute *-- "0..1" Unit : unit
   Association *-- "1..*" AssociationEnd : ends
+  Association *-- "*" Reading : readings
   AssociationEnd --> "1" Class : participant
   AssociationEnd *-- "1" Multiplicity : multiplicity
   Invariant *-- "1" Expr : expr
@@ -162,6 +166,8 @@ classDiagram
   Requirement --> "*" Requirement : refines
   Derived *-- "1" Expr : value
   Ordering --> "0..1" Attribute : key
+  Reading --> "1" AssociationEnd : subject
+  Reading --> "1" AssociationEnd : object
   click CodeKind href "#codekind" "What an element defined in code is, at the structure level."
   click Model href "#model" "A whole model: one package of enumerations, classes and associations."
   click Attribute href "#attribute" "A property of a class: a value, or a reference to another class."
@@ -173,6 +179,7 @@ classDiagram
   click Requirement href "#requirement" "A requirement in words (its description), traced to the model elements"
   click Derived href "#derived" "A value computed from others (#96;The excess of a Pump is the delivered"
   click Ordering href "#ordering" "The order a query gives its answers in (step 27): #96;ordered by the"
+  click Reading href "#reading" "A sentence that names an association by a verb, declared with it: the"
 ```
 
 ## AttrKind
@@ -411,9 +418,18 @@ Rules:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **ends**: one or more AssociationEnd
+
 - **description**: optional text
+
+- **readings**: list of Reading
+
+  How the association reads as a verb (`the house contains the
+  spaces`), in its declaration; the language then reads `the spaces
+  that the house contains` and `the house that contains the space`.
 
 Rules:
 
@@ -705,6 +721,21 @@ Attributes:
 - **descending**: boolean
 
   `highest first`; otherwise the lowest first.
+
+## Reading
+
+*Class.*
+
+A sentence that names an association by a verb, declared with it: the
+subject end, the verb's words, then the object end (`the house stands
+on the parcel`). Rules, conditions and preferences may then name the
+object at one end by the verb from the other.
+
+Attributes:
+
+- **subject**: reference to AssociationEnd
+- **verb**: text
+- **object**: reference to AssociationEnd
 
 ## Requirements
 

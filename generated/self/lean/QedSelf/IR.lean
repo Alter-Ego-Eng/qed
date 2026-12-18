@@ -313,11 +313,38 @@ instance : FromJson AssociationEnd where
       multiplicity := (← j.getWith fromJson? "multiplicity"),
       description := (← j.getWith (Json.toOption fromJson?) "description") }
 
+/-- A sentence that names an association by a verb, declared with it: the
+  subject end, the verb's words, then the object end (`the house stands
+  on the parcel`). Rules, conditions and preferences may then name the
+  object at one end by the verb from the other. -/
+structure Reading where
+  subject : Id
+  verb : String
+  object : Id
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Reading where
+  toJson x := .obj #[
+    ("subject", toJson x.subject),
+    ("verb", toJson x.verb),
+    ("object", toJson x.object)]
+
+instance : FromJson Reading where
+  fromJson? j := do
+    return {
+      subject := (← j.getWith fromJson? "subject"),
+      verb := (← j.getWith fromJson? "verb"),
+      object := (← j.getWith fromJson? "object") }
+
 structure Association where
   id : Id
   name : String
   ends : Array AssociationEnd
   description : Option String
+  /-- How the association reads as a verb (`the house contains the
+    spaces`), in its declaration; the language then reads `the spaces
+    that the house contains` and `the house that contains the space`. -/
+  readings : Array Reading
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Association where
@@ -325,7 +352,8 @@ instance : ToJson Association where
     ("id", toJson x.id),
     ("name", toJson x.name),
     ("ends", (Json.ofArray toJson) x.ends),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("readings", (Json.ofArray toJson) x.readings)]
 
 instance : FromJson Association where
   fromJson? j := do
@@ -333,7 +361,8 @@ instance : FromJson Association where
       id := (← j.getWith fromJson? "id"),
       name := (← j.getWith fromJson? "name"),
       ends := (← j.getWith (Json.toArray fromJson?) "ends"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      readings := (← j.getWith (Json.toArray fromJson?) "readings") }
 
 /-- One case of an operation's body (`- 0 if the value is less than 0`,
   `- refuses if the raw is greater than 4000`, `- the value otherwise`). -/

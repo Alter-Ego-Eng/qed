@@ -25,7 +25,8 @@
         }
       ],
       "id": "Contains",
-      "name": "Contains"
+      "name": "Contains",
+      "readings": []
     },
     {
       "description": null,
@@ -52,7 +53,8 @@
         }
       ],
       "id": "Pierces",
-      "name": "Pierces"
+      "name": "Pierces",
+      "readings": []
     },
     {
       "description": null,
@@ -79,7 +81,8 @@
         }
       ],
       "id": "Leads",
-      "name": "Leads"
+      "name": "Leads",
+      "readings": []
     }
   ],
   "classes": [

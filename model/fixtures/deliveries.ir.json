@@ -25,7 +25,8 @@
         }
       ],
       "id": "Receives",
-      "name": "Receives"
+      "name": "Receives",
+      "readings": []
     },
     {
       "description": null,
@@ -52,7 +53,8 @@
         }
       ],
       "id": "Lives",
-      "name": "Lives"
+      "name": "Lives",
+      "readings": []
     },
     {
       "description": null,
@@ -79,7 +81,8 @@
         }
       ],
       "id": "Leaves",
-      "name": "Leaves"
+      "name": "Leaves",
+      "readings": []
     },
     {
       "description": null,
@@ -106,7 +109,8 @@
         }
       ],
       "id": "Crosses",
-      "name": "Crosses"
+      "name": "Crosses",
+      "readings": []
     },
     {
       "description": null,
@@ -133,7 +137,8 @@
         }
       ],
       "id": "Sponsors",
-      "name": "Sponsors"
+      "name": "Sponsors",
+      "readings": []
     }
   ],
   "classes": [

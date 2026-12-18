@@ -62,6 +62,32 @@ pub const RESERVED: &[&str] = &[
     "exceeds",
 ];
 
+/// Words that end the words of a relative clause (`that the house stands
+/// on`), and that a declared verb therefore cannot use: what may follow a
+/// value in a condition or an effect.
+pub const AFTER_VALUE: &[&str] = &[
+    "such",
+    "is",
+    "are",
+    "plus",
+    "minus",
+    "times",
+    "and",
+    "or",
+    "if",
+    "then",
+    "otherwise",
+    "has",
+    "have",
+    "becomes",
+    "until",
+    "equals",
+    "exceeds",
+    "the",
+    "that",
+    "afterwards",
+];
+
 pub fn parse(tokens: &[Token]) -> Result<Document, Error> {
     Parser::new(tokens, false).document()
 }
@@ -305,6 +331,11 @@ impl<'t> Parser<'t> {
             // A conversion (`the width in millimetres`): a name ends before
             // `in` and a unit, so names never end with `in` and a unit.
             if w == "in" && !words.is_empty() && self.unit_ahead(1) {
+                break;
+            }
+            // A relative clause with a declared verb (`the parcel that the
+            // house stands on`): names never end with `that`.
+            if w == "that" && !words.is_empty() {
                 break;
             }
             words.push(w.clone());

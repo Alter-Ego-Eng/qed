@@ -69,3 +69,7 @@ shapes are computed by the program that draws them.
   factor is a whole number computed by the resolver and checked by the
   gate (U.Convert); coarser conversions are refused, so no rounding is
   ever implied ([Measures](../guide/measures.md#conversions)).
+- 2026-12-18: 6 started, associations read as verbs (step 37d): a reading
+  per association (`- the house stands on the parcel`), relative clauses
+  in both directions and in quantifiers, with `there is no` for negation
+  ([Language](../guide/language.md#associations-read-as-verbs)).

@@ -77,6 +77,8 @@ pub enum Decl {
     Association {
         name: Ident,
         ends: Vec<EndDecl>,
+        /// `- the house contains the spaces`: the association read as a verb.
+        readings: Vec<ReadingDecl>,
         description: Option<String>,
     },
     /// `A Basket is defined in code.`, `Operation place order is defined in
@@ -422,6 +424,23 @@ pub struct TransitionDecl {
     pub pos: Pos,
     pub description: Option<String>,
 }
+/// `the house stands on the parcel`: the words after `the`, split into the
+/// subject end, the verb and the object end when names are resolved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingDecl {
+    pub words: Vec<String>,
+    pub pos: Pos,
+}
+
+/// A relative clause after an object's name, with a declared verb.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rel {
+    /// `that the house stands on`: the words after `that the`, the subject's
+    /// name then the verb, split when names are resolved.
+    Object(Vec<String>, Pos),
+    /// `that contains the space`: the verb, then the object's name.
+    Subject(Vec<String>, Name),
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndDecl {
@@ -497,6 +516,12 @@ pub enum Expr {
     Power(Box<Expr>, Box<Expr>, Pos),
     /// `the width in millimetres`: a measure in another unit.
     Convert(Box<Expr>, UnitPhrase),
+    /// `the parcel that the house stands on`: the object at an end of an
+    /// association, named by a declared verb.
+    Relative(Name, Rel),
+    /// `for each space that the house contains, …` (true) and `there is a
+    /// space that the house contains such that …` (false).
+    Each(bool, Name, Rel, Box<Expr>),
     /// `the doses is empty` (true) or `… is not empty` (false): a list
     /// without elements or a text without characters (step 29e).
     Empty(Box<Expr>, bool),

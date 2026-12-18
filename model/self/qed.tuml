@@ -149,6 +149,10 @@ An Association has:
   - name: text
   - ends: one or more AssociationEnd
   - description: optional text
+  - readings: list of Reading
+    > How the association reads as a verb (`the house contains the
+    > spaces`), in its declaration; the language then reads `the spaces
+    > that the house contains` and `the house that contains the space`.
 
 Rule "an association has two ends" for an Association:
   the number of the ends is at least 2.
@@ -318,6 +322,15 @@ An Ordering has:
     > themselves (the elements of a list of values).
   - descending: boolean
     > `highest first`; otherwise the lowest first.
+
+A Reading has:
+> A sentence that names an association by a verb, declared with it: the
+> subject end, the verb's words, then the object end (`the house stands
+> on the parcel`). Rules, conditions and preferences may then name the
+> object at one end by the verb from the other.
+  - subject: reference to AssociationEnd
+  - verb: text
+  - object: reference to AssociationEnd
 
 Query list attributes for a Class:
   each attribute of the attrs such that the upper of the multiplicity of the attribute is absent or the upper of the multiplicity of the attribute is not equal to 1.

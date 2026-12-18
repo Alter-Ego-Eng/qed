@@ -20,12 +20,20 @@
         },
         "name": {
           "type": "string"
+        },
+        "readings": {
+          "description": "How the association reads as a verb (`the house contains the\nspaces`), in its declaration; the language then reads `the spaces\nthat the house contains` and `the house that contains the space`.",
+          "items": {
+            "$ref": "#/$defs/Reading"
+          },
+          "type": "array"
         }
       },
       "required": [
         "id",
         "name",
-        "ends"
+        "ends",
+        "readings"
       ],
       "type": "object"
     },
@@ -697,6 +705,27 @@
         "name",
         "params",
         "distinct"
+      ],
+      "type": "object"
+    },
+    "Reading": {
+      "additionalProperties": false,
+      "description": "A sentence that names an association by a verb, declared with it: the\nsubject end, the verb's words, then the object end (`the house stands\non the parcel`). Rules, conditions and preferences may then name the\nobject at one end by the verb from the other.",
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "verb",
+        "object"
       ],
       "type": "object"
     },

@@ -25,7 +25,8 @@
         }
       ],
       "id": "Assembly",
-      "name": "Assembly"
+      "name": "Assembly",
+      "readings": []
     },
     {
       "description": "A part may be replaced by newer parts, and replace older ones.",
@@ -52,7 +53,8 @@
         }
       ],
       "id": "Succession",
-      "name": "Succession"
+      "name": "Succession",
+      "readings": []
     },
     {
       "description": null,
@@ -79,7 +81,8 @@
         }
       ],
       "id": "Supply",
-      "name": "Supply"
+      "name": "Supply",
+      "readings": []
     }
   ],
   "classes": [

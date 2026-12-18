@@ -35,6 +35,7 @@ mod expressions;
 
 mod instances;
 mod preferences;
+mod readings;
 
 /// The identifier of an element defined in code, from its symbol alone (so
 /// that the quoted and unquoted spellings of a symbol agree): an operation

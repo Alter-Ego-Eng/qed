@@ -343,6 +343,7 @@ impl Resolver {
             if let Decl::Association {
                 name,
                 ends,
+                readings,
                 description,
             } = decl
             {
@@ -392,10 +393,19 @@ impl Resolver {
                         }
                     }
                 }
+                let readings = if out.len() == ends.len() {
+                    super::readings::declared(&out, readings).unwrap_or_else(|e| {
+                        r.note(e);
+                        Vec::new()
+                    })
+                } else {
+                    Vec::new()
+                };
                 model.associations.push(Association {
                     id: name.text.clone(),
                     name: name.text.clone(),
                     ends: out,
+                    readings,
                     description: description.clone(),
                 });
             }

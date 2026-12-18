@@ -25,7 +25,8 @@
         }
       ],
       "id": "Places",
-      "name": "Places"
+      "name": "Places",
+      "readings": []
     },
     {
       "description": null,
@@ -42,7 +43,8 @@
         }
       ],
       "id": "Lonely",
-      "name": "Lonely"
+      "name": "Lonely",
+      "readings": []
     }
   ],
   "classes": [

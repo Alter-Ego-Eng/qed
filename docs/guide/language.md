@@ -1019,6 +1019,71 @@ too. A value that may be absent of an object that may be missing is read
 when it is a number or a truth value; a text or a value of an enumeration
 in that position is refused. Fixed-size targets refuse associations.
 
+### Associations read as verbs
+
+An association may declare how it reads as a verb, after its ends: `- the
+house contains the spaces` is the subject end, the verb, then the object
+end, each end by its name or in the singular. Rules, conditions, effects
+and preferences may then name the object at either end by the verb, from
+the object at the other:
+
+```tuml
+Model Site, version 1.
+
+A House has:
+  - storey height: measure in millimetres from 2000 to 4000, initially 2700
+
+Rule "spaces are usable" for a House:
+  for each space that the house contains, the target area of the space is at least 4.
+
+Rule "no tiny space" for a House:
+  there is no space that the house contains such that the target area of the space is less than 2.
+
+Rule "fits the parcel" for a House:
+  the storey height is less than the depth of the parcel that the house stands on.
+
+A Parcel has:
+  - depth: measure in millimetres from 1000 to 100000, initially 20000
+
+A Space has:
+  - target area: measure in square metres from 0 to 200, initially 12
+
+Rule "in a house" for a Space:
+  the storey height of the house that contains the space is at least 2000.
+
+Association Contains:
+  - house: House
+  - spaces: list of Space
+  - the house contains the spaces
+
+Association SitedOn:
+  - house: House
+  - parcel: Parcel
+  - the house stands on the parcel
+```
+
+| Written | Means |
+| --- | --- |
+| `the parcel that the house stands on` (on a house) | `the parcel` |
+| `the house that contains the space` (on a space) | `the house` |
+| `for each space that the house contains, …` | `for each space of the spaces, …` |
+| `there is a space that the house contains such that …` | `there is a space of the spaces such that …` |
+| `there is no space that the house contains such that …` | `not (there is a space of the spaces such that …)` |
+
+- The subject of `that the house …` is the object the rule is about, named
+  by its end; one reading gives both directions (`that the house stands
+  on`, `that stands on the parcel`).
+- A verb is lowercase words that cannot follow a value: not `is`, `are`,
+  `has`, `have`, `and`, `or`, `plus`, `minus`, `times`, `such`, `the`,
+  `that`, … (`holds in its garden`, not `has in its garden`). Two readings
+  of one association may not share a subject and a verb.
+- A clause that matches no reading is refused with the readings declared;
+  one that names a list where one object is expected (`the spaces that
+  the house contains`) is refused with the quantifier to use.
+- A reading adds words, never a meaning: the IR holds the navigation and
+  the quantifier, and the association its readings. `qed fmt` keeps the
+  verbs as written; `qed fmt --canonical` writes the ends' names.
+
 ## Queries
 
 A query asks a question about objects without changing them. It has a name,
