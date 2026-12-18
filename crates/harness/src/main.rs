@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 mod agents;
 mod change;
+mod command;
 mod conform;
 mod contract;
 mod gatefix;
@@ -506,6 +507,7 @@ fn gen_command(profile: &str, args: &[&str]) -> Result<()> {
 
 fn generate(profile: &str, model: Option<&str>, out: Option<&str>, check: bool) -> Result<()> {
     let p = load_profile(profile)?;
+    command::CHECKING.store(check, std::sync::atomic::Ordering::Relaxed);
     let mut stale = Vec::new();
     if let Some(output) = &p.output {
         if model.is_some() || out.is_some() {
@@ -577,7 +579,18 @@ fn run_cartridge(
     profile: &str,
     platform: Option<&qed_model::psm::Platform>,
     cartridges: &[String],
-) -> Result<std::collections::BTreeMap<String, String>> {
+) -> Result<command::Files> {
+    let p = load_profile(profile)?;
+    if let Some(c) = p.commands.get(id) {
+        if qed_codegen::find(id).is_some() {
+            return Err(format!(
+                "command `{id}` has the name of a cartridge of qed; give it another name"
+            )
+            .into());
+        }
+        let model = qed_model::lowering::lower(&tuml::workspace::compose(model, used));
+        return command::run(id, c, &model, &p);
+    }
     let cartridge = qed_codegen::find(id).ok_or_else(|| format!("unknown cartridge `{id}`"))?;
     let mut out = qed_cartridge_api::Emitter::default();
     let model = &qed_model::lowering::lower(model);
@@ -593,19 +606,23 @@ fn run_cartridge(
             &mut out,
         )
         .map_err(|e| format!("cartridge `{id}`: {e}"))?;
-    Ok(out.files().clone())
+    Ok(out
+        .files()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone().into_bytes()))
+        .collect())
 }
 
 /// Write files under `base`, or with `check`, record those that differ.
 fn sync_files(
-    files: &std::collections::BTreeMap<String, String>,
+    files: &command::Files,
     base: &std::path::Path,
     check: bool,
     stale: &mut Vec<String>,
 ) -> Result<()> {
     for (rel, contents) in files {
         let target = base.join(rel);
-        let same = std::fs::read_to_string(&target).is_ok_and(|old| old == *contents);
+        let same = std::fs::read(&target).is_ok_and(|old| old == *contents);
         if same {
             continue;
         }

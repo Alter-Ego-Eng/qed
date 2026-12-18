@@ -47,4 +47,6 @@ shapes are computed by the program that draws them.
 ## Progress
 
 - 2026-12-18: 1 done, the JSON contract `qed.v1`. 2 done, instances (step
-  38a, [Instances](../guide/instances.md)).
+  38a, [Instances](../guide/instances.md)). 3 done, command cartridges
+  ([Command cartridges](../guide/commands.md)): text and bytes, refusals,
+  an optional timeout, a second run compared byte for byte.

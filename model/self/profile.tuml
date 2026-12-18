@@ -30,6 +30,10 @@ A LogOutput is one of: JsonStdout.
 An Export is one of: Otlp, Off.
 > Whether traces or metrics are exported over OTLP.
 
+A Rerun is one of: Always, OnCheck.
+> When qed runs a command cartridge a second time to check that it gives
+> the same files: on every generation, or only with `--check`.
+
 A Profile has:
 > One target profile.
   - name: text
@@ -44,6 +48,9 @@ A Profile has:
   - security: optional SecuritySettings
   - observability: optional ObservabilitySettings
   - scaling: optional ScalingSettings
+  - commands: list of CommandSettings
+    > Programs outside qed that generate files from the model, named in
+    > `cartridges` like the cartridges built into qed (step 49).
 
 A DeploymentSettings has:
 > Where and how the service is deployed.
@@ -87,3 +94,15 @@ A ScalingSettings has:
     > CPU reserved for each replica, in thousandths of a core.
   - memory mebibytes: optional integer
     > Memory reserved for each replica (and its limit), in MiB.
+
+A CommandSettings has:
+> A command cartridge: a program that reads the model and the profile as
+> one JSON object on its standard input and writes the files it makes,
+> or what it refuses, as one JSON object on its standard output.
+  - name: text
+    > The name `cartridges` gives it.
+  - program: list of text
+    > The program and its arguments, run from the current directory.
+  - timeout seconds: optional integer
+    > How long a run may take; none: no limit.
+  - rerun: Rerun

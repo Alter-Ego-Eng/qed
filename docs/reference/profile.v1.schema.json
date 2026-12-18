@@ -8,6 +8,40 @@
       ],
       "type": "string"
     },
+    "CommandSettings": {
+      "additionalProperties": false,
+      "description": "A command cartridge: a program that reads the model and the profile as\none JSON object on its standard input and writes the files it makes,\nor what it refuses, as one JSON object on its standard output.",
+      "properties": {
+        "name": {
+          "description": "The name `cartridges` gives it.",
+          "type": "string"
+        },
+        "program": {
+          "description": "The program and its arguments, run from the current directory.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rerun": {
+          "$ref": "#/$defs/Rerun"
+        },
+        "timeoutSeconds": {
+          "description": "How long a run may take; none: no limit.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "program",
+        "rerun"
+      ],
+      "type": "object"
+    },
     "DatabaseSettings": {
       "additionalProperties": false,
       "description": "The database of the service.",
@@ -116,6 +150,14 @@
       ],
       "type": "string"
     },
+    "Rerun": {
+      "description": "When qed runs a command cartridge a second time to check that it gives\nthe same files: on every generation, or only with `--check`.",
+      "enum": [
+        "Always",
+        "OnCheck"
+      ],
+      "type": "string"
+    },
     "ScalingSettings": {
       "additionalProperties": false,
       "description": "How many replicas of the service run, and what each reserves.",
@@ -206,6 +248,13 @@
       },
       "type": "array"
     },
+    "commands": {
+      "description": "Programs outside qed that generate files from the model, named in\n`cartridges` like the cartridges built into qed (step 49).",
+      "items": {
+        "$ref": "#/$defs/CommandSettings"
+      },
+      "type": "array"
+    },
     "database": {
       "anyOf": [
         {
@@ -277,7 +326,8 @@
   "required": [
     "name",
     "models",
-    "cartridges"
+    "cartridges",
+    "commands"
   ],
   "title": "qed target profile v1",
   "type": "object"

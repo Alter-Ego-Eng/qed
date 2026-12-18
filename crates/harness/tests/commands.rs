@@ -1,0 +1,147 @@
+//! Command cartridges (step 49): `qed gen PROFILE --model MODEL` runs a
+//! program named in the profile, with the model and the profile as JSON on
+//! its standard input, and writes the files it answers, text or bytes.
+//! Programs that are not deterministic, take too long, write outside the
+//! output or refuse the model are refused. Needs python3 and the Lean gate;
+//! skipped without them.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+/// A program that lists the instances of the model, one per line, and
+/// writes a small binary file; `mode` makes it misbehave.
+const PROGRAM: &str = r#"
+import base64, json, sys, time
+mode = sys.argv[1]
+request = json.load(sys.stdin)
+assert request["format"] == "qed.command.v1"
+model = request["model"]
+names = [i["class"] + " " + i["name"] for i in model["instances"]]
+if mode == "clock":
+    names.append(str(time.time_ns()))
+if mode == "slow":
+    time.sleep(10)
+files = [
+    {"path": "instances.txt", "text": "\n".join(names) + "\n"},
+    {"path": "plates/cover.bin", "base64": base64.b64encode(bytes(range(256))).decode()},
+]
+if mode == "escape":
+    files.append({"path": "../outside.txt", "text": "no"})
+refusals = []
+if mode == "refuse":
+    refusals.append({"element": "Courtyard", "reason": "the plates need a site plan"})
+json.dump({"format": "qed.command.v1", "files": files, "refusals": refusals}, sys.stdout)
+"#;
+
+fn gate() -> Option<String> {
+    let g = format!("{ROOT}/lean/.lake/build/bin/qed-check");
+    Path::new(&g).exists().then_some(g)
+}
+
+/// A directory with the house models, the program and a profile running it
+/// in `mode`, with extra settings.
+fn project(mode: &str, settings: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "qed-commands-{mode}-{}-{}",
+        settings.len(),
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("profiles")).unwrap();
+    for m in ["house", "home"] {
+        std::fs::copy(
+            format!("{ROOT}/model/domain/{m}.tuml"),
+            dir.join(format!("{m}.tuml")),
+        )
+        .unwrap();
+    }
+    std::fs::write(dir.join("plates.py"), PROGRAM).unwrap();
+    std::fs::write(
+        dir.join("profiles/plates.toml"),
+        format!(
+            "name = \"plates\"\ncartridges = [\"plates\"]\n\n[commands.plates]\nprogram = [\"python3\", \"plates.py\", \"{mode}\"]\n{settings}"
+        ),
+    )
+    .unwrap();
+    dir
+}
+
+fn generate(dir: &Path, gate: &str, extra: &[&str]) -> (bool, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_qed"))
+        .args(["gen", "plates", "--model", "home.tuml", "--out", "out"])
+        .args(extra)
+        .current_dir(dir)
+        .env("QED_CHECK", gate)
+        .output()
+        .unwrap();
+    (
+        out.status.success(),
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        ),
+    )
+}
+
+fn ready() -> Option<String> {
+    if Command::new("python3").arg("--version").output().is_err() {
+        eprintln!("skipped: python3 not found");
+        return None;
+    }
+    let g = gate();
+    if g.is_none() {
+        eprintln!("skipped: the Lean gate is not built");
+    }
+    g
+}
+
+#[test]
+fn a_command_writes_text_and_bytes_and_check_compares_them() {
+    let Some(gate) = ready() else { return };
+    let dir = project("good", "");
+    let (ok, out) = generate(&dir, &gate, &[]);
+    assert!(ok, "{out}");
+    let listed = std::fs::read_to_string(dir.join("out/plates/instances.txt")).unwrap();
+    assert!(listed.contains("House Courtyard\n"), "{listed}");
+    assert!(listed.contains("Partition Divider\n"), "{listed}");
+    let bytes = std::fs::read(dir.join("out/plates/plates/cover.bin")).unwrap();
+    assert_eq!(bytes, (0..=255).collect::<Vec<u8>>());
+    let (ok, out) = generate(&dir, &gate, &["--check"]);
+    assert!(ok, "{out}");
+    std::fs::write(dir.join("out/plates/plates/cover.bin"), b"edited").unwrap();
+    let (ok, out) = generate(&dir, &gate, &["--check"]);
+    assert!(!ok && out.contains("cover.bin"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn programs_that_misbehave_are_refused() {
+    let Some(gate) = ready() else { return };
+    for (mode, settings, says) in [
+        ("clock", "", "is not deterministic"),
+        ("slow", "timeout_seconds = 1\n", "took more than 1 seconds"),
+        ("escape", "", "is not a relative path inside the output"),
+        ("refuse", "", "Courtyard: the plates need a site plan"),
+    ] {
+        let dir = project(mode, settings);
+        let (ok, out) = generate(&dir, &gate, &[]);
+        assert!(!ok, "{mode}: {out}");
+        assert!(out.contains(says), "{mode}: {out}");
+        assert!(!dir.join("out").exists(), "{mode}: nothing is written");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[test]
+fn a_rerun_on_check_only_runs_once_otherwise() {
+    let Some(gate) = ready() else { return };
+    let dir = project("clock", "rerun = \"on-check\"\n");
+    let (ok, out) = generate(&dir, &gate, &[]);
+    assert!(ok, "{out}");
+    let (ok, out) = generate(&dir, &gate, &["--check"]);
+    assert!(!ok && out.contains("is not deterministic"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

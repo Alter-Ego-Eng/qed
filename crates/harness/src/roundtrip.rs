@@ -23,8 +23,11 @@ fn generate(model: &Model, p: &qed_mda::Profile) -> std::result::Result<Files, S
     for id in &p.cartridges {
         let out = crate::run_cartridge(id, model, &[], &p.name, platform.as_ref(), &p.cartridges)
             .map_err(|e| e.to_string())?;
-        for (path, text) in out {
-            files.insert(format!("{id}/{path}"), text);
+        for (path, bytes) in out {
+            files.insert(
+                format!("{id}/{path}"),
+                String::from_utf8_lossy(&bytes).into_owned(),
+            );
         }
     }
     Ok(files)

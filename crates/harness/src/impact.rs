@@ -30,8 +30,11 @@ fn files(model: &Model, profile: &str) -> std::result::Result<BTreeMap<String, S
         }));
         match run {
             Ok(Ok(files)) => {
-                for (path, text) in files {
-                    out.insert(format!("{id}/{path}"), text);
+                for (path, bytes) in files {
+                    out.insert(
+                        format!("{id}/{path}"),
+                        String::from_utf8_lossy(&bytes).into_owned(),
+                    );
                 }
             }
             Ok(Err(e)) => return Err(e),

@@ -18,11 +18,52 @@ pub struct Profile {
     pub security: Option<Security>,
     pub observability: Option<Observability>,
     pub scaling: Option<Scaling>,
+    /// Command cartridges (`[commands.plates]`), by the name `cartridges`
+    /// gives them (step 49).
+    #[serde(default)]
+    pub commands: std::collections::BTreeMap<String, Command>,
+}
+
+/// A program outside qed that generates files from the model.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Command {
+    /// The program and its arguments.
+    pub program: Vec<String>,
+    /// How long a run may take, in seconds; none: no limit.
+    pub timeout_seconds: Option<i64>,
+    /// When the second run that checks determinism happens.
+    #[serde(default)]
+    pub rerun: Rerun,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Rerun {
+    #[default]
+    Always,
+    OnCheck,
 }
 
 impl Profile {
     pub fn parse(text: &str) -> Result<Profile, String> {
-        toml::from_str(text).map_err(|e| e.to_string())
+        let p: Profile = toml::from_str(text).map_err(|e| e.to_string())?;
+        for (name, c) in &p.commands {
+            if !p.cartridges.contains(name) {
+                return Err(format!(
+                    "command `{name}` is not among the cartridges; add it to `cartridges`"
+                ));
+            }
+            if c.program.is_empty() {
+                return Err(format!("command `{name}` has no program"));
+            }
+            if c.timeout_seconds.is_some_and(|t| t < 1) {
+                return Err(format!(
+                    "command `{name}`: a timeout is at least one second"
+                ));
+            }
+        }
+        Ok(p)
     }
 
     /// The profile as an instance of its metamodel (`model/self/profile.tuml`),
@@ -77,6 +118,19 @@ impl Profile {
                     collector_image: o.collector_image.clone(),
                 }
             }),
+            commands: self
+                .commands
+                .iter()
+                .map(|(name, c)| m::CommandSettings {
+                    name: name.clone(),
+                    program: c.program.clone(),
+                    timeout_seconds: c.timeout_seconds,
+                    rerun: match c.rerun {
+                        Rerun::Always => m::Rerun::Always,
+                        Rerun::OnCheck => m::Rerun::OnCheck,
+                    },
+                })
+                .collect(),
             scaling: self.scaling.as_ref().map(|s| m::ScalingSettings {
                 min_replicas: s.min_replicas,
                 max_replicas: s.max_replicas,

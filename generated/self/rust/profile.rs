@@ -20,12 +20,14 @@ pub const DECLARED: &[&str] = &[
     "SecretOrigin",
     "LogOutput",
     "Export",
+    "Rerun",
     "Profile",
     "DeploymentSettings",
     "DatabaseSettings",
     "SecuritySettings",
     "ObservabilitySettings",
     "ScalingSettings",
+    "CommandSettings",
 ];
 
 /// Where the service runs: Docker Compose on one host, or a Kubernetes
@@ -247,6 +249,39 @@ impl Export {
     }
 }
 
+/// When qed runs a command cartridge a second time to check that it gives
+/// the same files: on every generation, or only with `--check`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum Rerun {
+    Always,
+    OnCheck,
+}
+
+impl Rerun {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 2] = [
+        Self::Always,
+        Self::OnCheck,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Always => "Always",
+            Self::OnCheck => "OnCheck",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Always => "",
+            Self::OnCheck => "",
+        }
+    }
+}
+
 /// One target profile.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -263,6 +298,9 @@ pub struct Profile {
     pub security: Option<SecuritySettings>,
     pub observability: Option<ObservabilitySettings>,
     pub scaling: Option<ScalingSettings>,
+    /// Programs outside qed that generate files from the model, named in
+    /// `cartridges` like the cartridges built into qed (step 49).
+    pub commands: Vec<CommandSettings>,
 }
 
 /// Where and how the service is deployed.
@@ -321,4 +359,19 @@ pub struct ScalingSettings {
     pub cpu_millicores: Option<i64>,
     /// Memory reserved for each replica (and its limit), in MiB.
     pub memory_mebibytes: Option<i64>,
+}
+
+/// A command cartridge: a program that reads the model and the profile as
+/// one JSON object on its standard input and writes the files it makes,
+/// or what it refuses, as one JSON object on its standard output.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CommandSettings {
+    /// The name `cartridges` gives it.
+    pub name: String,
+    /// The program and its arguments, run from the current directory.
+    pub program: Vec<String>,
+    /// How long a run may take; none: no limit.
+    pub timeout_seconds: Option<i64>,
+    pub rerun: Rerun,
 }

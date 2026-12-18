@@ -223,6 +223,38 @@ def Export.description : Export → _root_.String
   | .Otlp => ""
   | .Off => ""
 
+/-- When qed runs a command cartridge a second time to check that it gives
+  the same files: on every generation, or only with `--check`. -/
+inductive Rerun where
+  | Always
+  | OnCheck
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Rerun where
+  toJson
+    | .Always => .str "Always"
+    | .OnCheck => .str "OnCheck"
+
+instance : FromJson Rerun where
+  fromJson?
+    | .str "Always" => .ok .Always
+    | .str "OnCheck" => .ok .OnCheck
+    | _ => .error "expected a Rerun"
+
+/-- Every value, in the order of the model. -/
+def Rerun.all : _root_.List Rerun :=
+  [.Always, .OnCheck]
+
+/-- The value's name in the model. -/
+def Rerun.name : Rerun → _root_.String
+  | .Always => "Always"
+  | .OnCheck => "OnCheck"
+
+/-- The value's description in the model (empty if it has none). -/
+def Rerun.description : Rerun → _root_.String
+  | .Always => ""
+  | .OnCheck => ""
+
 /-- Where and how the service is deployed. -/
 structure DeploymentSettings where
   target : DeploymentTarget
@@ -342,6 +374,34 @@ instance : FromJson ScalingSettings where
       cpuMillicores := (← j.getWith (Json.toOption fromJson?) "cpuMillicores"),
       memoryMebibytes := (← j.getWith (Json.toOption fromJson?) "memoryMebibytes") }
 
+/-- A command cartridge: a program that reads the model and the profile as
+  one JSON object on its standard input and writes the files it makes,
+  or what it refuses, as one JSON object on its standard output. -/
+structure CommandSettings where
+  /-- The name `cartridges` gives it. -/
+  name : String
+  /-- The program and its arguments, run from the current directory. -/
+  program : Array String
+  /-- How long a run may take; none: no limit. -/
+  timeoutSeconds : Option Int
+  rerun : Rerun
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson CommandSettings where
+  toJson x := .obj #[
+    ("name", toJson x.name),
+    ("program", (Json.ofArray toJson) x.program),
+    ("timeoutSeconds", (Json.ofOption toJson) x.timeoutSeconds),
+    ("rerun", toJson x.rerun)]
+
+instance : FromJson CommandSettings where
+  fromJson? j := do
+    return {
+      name := (← j.getWith fromJson? "name"),
+      program := (← j.getWith (Json.toArray fromJson?) "program"),
+      timeoutSeconds := (← j.getWith (Json.toOption fromJson?) "timeoutSeconds"),
+      rerun := (← j.getWith fromJson? "rerun") }
+
 /-- One target profile. -/
 structure Profile where
   name : String
@@ -356,6 +416,9 @@ structure Profile where
   security : Option SecuritySettings
   observability : Option ObservabilitySettings
   scaling : Option ScalingSettings
+  /-- Programs outside qed that generate files from the model, named in
+    `cartridges` like the cartridges built into qed (step 49). -/
+  commands : Array CommandSettings
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Profile where
@@ -368,7 +431,8 @@ instance : ToJson Profile where
     ("database", (Json.ofOption toJson) x.database),
     ("security", (Json.ofOption toJson) x.security),
     ("observability", (Json.ofOption toJson) x.observability),
-    ("scaling", (Json.ofOption toJson) x.scaling)]
+    ("scaling", (Json.ofOption toJson) x.scaling),
+    ("commands", (Json.ofArray toJson) x.commands)]
 
 instance : FromJson Profile where
   fromJson? j := do
@@ -381,6 +445,7 @@ instance : FromJson Profile where
       database := (← j.getWith (Json.toOption fromJson?) "database"),
       security := (← j.getWith (Json.toOption fromJson?) "security"),
       observability := (← j.getWith (Json.toOption fromJson?) "observability"),
-      scaling := (← j.getWith (Json.toOption fromJson?) "scaling") }
+      scaling := (← j.getWith (Json.toOption fromJson?) "scaling"),
+      commands := (← j.getWith (Json.toArray fromJson?) "commands") }
 
 end Qed.Profile
