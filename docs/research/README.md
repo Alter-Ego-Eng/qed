@@ -19,6 +19,7 @@ are committed** (copyright and repository size): keep local copies under any
   - [making LLM–tool interaction cheap](notes/llm_tool_efficiency.md)
   - [deterministic repair before and alongside LLMs](notes/deterministic_repair.md)
   - [benchmarks against agentic and spec-driven frameworks](notes/benchmarks_sota_frameworks.md)
+  - [lexical data for synonyms and hints: sources and licences](notes/lexical_data.md) (2026-12-18)
   - reverse engineering and round trip (2026-12-08):
     [static model recovery](notes/reverse_engineering/static_model_recovery.md),
     [LLM code-to-model](notes/reverse_engineering/llm_code_to_model.md),

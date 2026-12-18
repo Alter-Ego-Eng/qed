@@ -45,8 +45,9 @@ Plan:
   the seeded set.
 
 Constraints: the lexical data is versioned and pinned, used offline, and
-its licences are checked before it is packaged (WordNet's licence allows
-redistribution; VerbNet's is checked separately); it is never committed
+its licences are checked before it is packaged (checked 2026-12-18: Open
+English WordNet is CC BY 4.0, VerbNet 3.x allows redistribution with its
+notice; [lexical data](../research/notes/lexical_data.md)); it is never committed
 to this repository but fetched by the install script. Hints are
 deterministic for a given data version.
 
@@ -57,3 +58,8 @@ deterministic for a given data version.
   relative clauses (`the spaces that the house contains`, `the house that
   contains the space`); no lexical data yet, the author writes the verb
   ([Language](../guide/language.md#associations-read-as-verbs)).
+- 2026-12-18: licences checked: Open English WordNet (CC BY 4.0) for nouns
+  and adjectives, VerbNet 3.x (its own licence: notice and disclaimer kept,
+  a citation asked) for verb frames; both may be redistributed, modified or
+  not, commercial use included
+  ([lexical data](../research/notes/lexical_data.md)).
