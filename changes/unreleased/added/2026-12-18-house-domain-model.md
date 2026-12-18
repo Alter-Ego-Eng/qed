@@ -1,0 +1,1 @@
+- A house domain model (`model/domain/house.tuml`): rooms with uses, areas and levels, openings with orientations, an end that may be empty for openings to the outside, and rules over the rooms of a house; the working case for building design (roadmap step 49).

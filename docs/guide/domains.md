@@ -24,6 +24,7 @@ A domain is added as a **domain pack**:
 | Digital hardware | SystemVerilog with assertions; VHDL | `hardware` profile, `verilog` cartridge (registers as wide as the ranges, rules as assertions) |
 | Systems and real time | SysML v2 textual models; timing models | planned |
 | Electronics | Netlists for KiCad or SKiDL | planned |
+| Building design | the program and topology of a building (rooms, uses, areas, openings, orientations) as a model; drawings and design knowledge in programs built on qed (roadmap step 49) | `model/domain/house.tuml`, checked by the gate and generated as services |
 | Civil engineering | IFC (BIM) | planned |
 
 The research supports this design: in several domains a compact semantic model
