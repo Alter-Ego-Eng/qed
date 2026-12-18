@@ -39,6 +39,42 @@ Plan:
 - **37d. Verbs.** VerbNet frames propose the reading of associations as
   verbs (step 31, `the orders that the customer places`); the author
   declares the verb, which then is part of the vocabulary like a synonym.
+- **37f. Verb synonyms from frames** (maintainer, 2026-12-18). An
+  undeclared verb in a relative clause (`the parcel that the house sits
+  on`) is matched with the declared ones: a candidate is a declared reading
+  whose verb shares a WordNet synset with it (or is its direct hypernym or
+  troponym) *and* whose VerbNet class has the clause's frame (`NP V PP.on
+  NP`). Same frame alone is not enough: a VerbNet class groups verbs by
+  behaviour, not meaning (`give`, `lend`, `sell`; `increase`,
+  `decrease`), so a WordNet antonym or a different class removes the
+  candidate. One candidate left: a hint with the rewrite (`the parcel that
+  the house stands on`), applied by `qed fmt --fix` or the repair loop and
+  written into the text for review; the author can then declare it as a
+  second reading. Never resolved silently: a verb is part of what a rule
+  means, and the model's text says it.
+- **37g. Phrases outside the grammar, fitted to frames.** For a sentence
+  that does not parse, the words are tagged with the parts of speech
+  WordNet allows them (no statistical tagger: the model's names, keywords
+  and declared verbs decide first), and the sequence is fitted to the
+  VerbNet frames of its verbs (`NP V NP`, `NP V PP NP`, `NP V NP PP NP`),
+  each noun phrase mapped onto a class, an end or an attribute. Each fit
+  that maps onto a declared reading gives a candidate sentence in the
+  grammar; only candidates that parse and type-check are proposed, as in
+  37c. Deterministic for a given data version; several fits are listed,
+  never chosen.
+- **37h. Frames in the grammar.** The readings of 37d are the frame
+  `NP V NP` with a preposition allowed in the verb (`NP V PP NP`). Next,
+  still model-independent: the passive (`the spaces that are contained
+  by the house`, generated from a transitive reading, which needs `are`
+  out of the verb's banned words only after `that`), agreement for
+  plural subjects (`the houses that contain the space`), and VerbNet's
+  thematic roles on ends (`Agent`, `Theme`, `Location`) as hints for
+  diagrams and for checking that an end's class suits its role
+  (selectional restrictions such as `+concrete`). Frames with three
+  participants (`NP V NP to NP`: the seller sells the goods to the buyer)
+  read association classes. Taking all of VerbNet's frames is not
+  planned: each frame added is a shape the gate and the printer must
+  know, and a model declares few verbs.
 - **37e. Measures.** The fault and gate benchmarks: first-time acceptance
   of naturally phrased patches, repairs saved by hints, and wrong
   rewrites (a hint that changes the meaning), which must stay at zero on

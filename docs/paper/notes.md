@@ -478,3 +478,21 @@ editor would all need the vocabulary before parsing). Experiment idea:
 whether LLM-written rules use declared verbs unprompted once they are in
 the context, and whether that lowers repair rounds.
 
+### 2026-12-18: VerbNet frames for verb synonyms and for hints, never for meaning
+
+Proposed by the maintainer: an unknown verb that fits the same VerbNet
+frame as a declared one could read as it; a phrase outside the grammar
+could be fitted, word class by word class, to a frame to propose a valid
+sentence; the grammar could take VerbNet's frames. Decision: all three,
+as proposals the author confirms (roadmap 37f-h). A VerbNet class groups
+verbs by syntactic behaviour (Levin classes), not meaning: `give`, `lend`
+and `sell` share frames, as do `increase` and `decrease`; so a candidate
+synonym must also share a WordNet synset (or be a direct hypernym or
+troponym) and not be an antonym, and even then it is written into the text
+as a rewrite, never resolved silently. Frames in the grammar stay a small
+closed set of shapes (transitive, prepositional, passive, three
+participants for association classes), so the parser stays independent of
+the model. Experiment idea: on naturally phrased rules, how often frame
+fitting finds the intended sentence, and how often a frame-only synonym
+(without WordNet) would have changed the meaning.
+
