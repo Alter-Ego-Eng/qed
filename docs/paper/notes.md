@@ -440,3 +440,22 @@ wrong scale. This also closed an older gap: `900.5` beside millimetres
 used to pass. Experiment idea: count, on models written by an LLM, how
 often resolutions are exceeded and whether the diagnostics repair them in
 one round.
+
+### 2026-12-18: conversions are exact, and the gate checks their factor
+
+`the width in millimetres` is kept in the IR as a conversion with its
+factor (10, from hundredths of a metre), not as a multiplication: the
+reader sees what was meant, and the unit check can verify it. The resolver
+computes the factor from the unit catalogue and the resolution; the Lean
+unit gate checks it again (same dimension, factor equal to the ratio of
+the sizes), and every other part of the gate reads the conversion as the
+value times the factor, with proofs extended by one case each. Only
+conversions to a unit as fine or finer are allowed, so a conversion is
+always a multiplication by a whole number: no rounding mode has to be
+chosen, stated or proved. A coarser conversion is refused with the advice
+to compare in the finer unit, which is always possible. Alternatives
+rejected: implicit conversion in comparisons (silent, and the factor
+would be invisible in the model), and rational factors with a stated
+rounding (needed only for coarser conversions, which no user has asked
+for yet). Experiment idea: whether LLM-written models pick the finer unit
+after one refusal.

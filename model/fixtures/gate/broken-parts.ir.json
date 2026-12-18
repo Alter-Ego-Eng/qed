@@ -234,6 +234,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "n",
           "range": null,
@@ -246,6 +247,7 @@
         },
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "v",
           "range": {
@@ -263,6 +265,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": null,
         "name": "result",
         "range": null,
@@ -357,6 +360,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "n",
           "range": null,
@@ -369,6 +373,7 @@
         },
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "v",
           "range": {
@@ -386,6 +391,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": null,
         "name": "result",
         "range": null,

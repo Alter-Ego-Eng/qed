@@ -68,7 +68,12 @@ The Room Nook has:
   - depth: 2.75
 ```
 
-- From 1 to 9 decimals, on attributes (parameters come later).
+- From 1 to 9 decimals, on attributes and on the parameters of events and
+  operations (`on resize with new width (measure in metres with 2
+  decimals from 0.6 to 30)`). A parameter is lowered like an attribute:
+  numbers written beside it in a condition or a case, and numbers given
+  for it in a call (`the result of trimmed with (1.5)`), are counts of its
+  resolution.
 - Values are written as decimals with at most that many decimals: `2.405`
   in metres with 2 decimals is refused where it is written (an initial
   value, a value of an instance, a fix), or by the gate in a rule or a
@@ -91,6 +96,7 @@ The gate (catalogue entries `U.Mismatch` and `U.Set`) reads the unit of
 every value in rules, conditions, effects and derived values:
 - an attribute or parameter has its unit; another integer or decimal, and
   the number of a list, is a plain number;
+- a conversion (`the width in millimetres`) has the unit converted to;
 - a number written in the model takes the unit it is used with; one with
   more decimals than a measure holds is refused beside it (`900.5` beside
   millimetres);
@@ -110,8 +116,49 @@ error[U.Mismatch] Room.span: compares millimetres with metres: the same quantity
 error[U.Set] Room.Life[Planned->Built on build]: sets the floor, in square metres, to a value in metres
 ```
 
-Conversions between units of one quantity (`the width in metres`), with
-the rounding stated where precision is lost, come next.
+## Conversions
+
+`VALUE in UNIT` converts a measure to another unit of the same quantity:
+
+```tuml
+Model Hall, version 1.
+
+A Hall has:
+> A hall and the door that opens into it.
+  - width: measure in metres with 2 decimals from 0.6 to 30, initially 2.4
+  - door: measure in millimetres from 600 to 1200, initially 900
+
+Rule "the door fits" for a Hall:
+  the width in millimetres is at least the door.
+
+State machine Use for a Hall:
+  - states: Open (initial)
+  - on widen with extra (measure in metres with 1 decimals from 0 to 5), Open becomes Open if the width plus the extra in centimetres is at most 30, then set the width to the width plus the extra in centimetres
+```
+
+- A conversion is exact: the unit converted to is as fine as the value's,
+  or finer, so the value times a whole number. qed computes that number,
+  the **factor**, from the unit catalogue and the resolution: metres with
+  2 decimals are hundredths of a metre, which are 10 millimetres, so
+  `the width in millimetres` is the width times 10.
+- A conversion to a coarser unit would lose precision and is refused where
+  it is written (`the door in metres`: "millimetres are not a whole number
+  of metres: convert the other value to millimetres instead"). Compare in
+  the finer unit.
+- Only a measure is converted: an attribute, a parameter, a value of
+  another object, a sum or an extreme of a list of measures, or a sum or
+  difference of those. Converting to a unit of another quantity (`the
+  width in seconds`) is refused.
+- It binds like `2 to the power of`, tighter than `times`, `plus` and
+  `minus`: `the width plus the extra in centimetres` converts the extra
+  only.
+- The gate (catalogue entry `U.Convert`) checks every conversion of the IR
+  again: the same quantity, and a factor that is exactly the ratio of the
+  two sizes. A tampered factor or unit is refused.
+- The IR keeps the conversion as written (`{"Convert": {"factor": 10,
+  "unit": …, "value": …}}`); the generators and the interpreter read the
+  value times the factor (`qed ir expand`), so generated code stays in
+  integers: `self->width * 10 >= self->door`.
 
 ## In generated code
 

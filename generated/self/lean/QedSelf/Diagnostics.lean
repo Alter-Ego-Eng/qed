@@ -349,6 +349,11 @@ inductive ModelRule where
     the fix of a preference sets single-valued attributes of its class to
     values of their type and range -/
   | PFix
+  /-- Element: rule, transition, derived value.
+    a value converted to another unit (`the width in millimetres`) is a
+    measure of the same quantity, and its factor is the whole number of
+    the new unit that one of the old makes -/
+  | UConvert
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -435,6 +440,7 @@ instance : ToJson ModelRule where
     | .PSource => .str "PSource"
     | .PConflict => .str "PConflict"
     | .PFix => .str "PFix"
+    | .UConvert => .str "UConvert"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -520,11 +526,12 @@ instance : FromJson ModelRule where
     | .str "PSource" => .ok .PSource
     | .str "PConflict" => .ok .PConflict
     | .str "PFix" => .ok .PFix
+    | .str "UConvert" => .ok .UConvert
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet, .PName, .PCondition, .PWeight, .PSource, .PConflict, .PFix]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet, .PName, .PCondition, .PWeight, .PSource, .PConflict, .PFix, .UConvert]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -610,6 +617,7 @@ def ModelRule.name : ModelRule → _root_.String
   | .PSource => "PSource"
   | .PConflict => "PConflict"
   | .PFix => "PFix"
+  | .UConvert => "UConvert"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -695,6 +703,7 @@ def ModelRule.description : ModelRule → _root_.String
   | .PSource => "Element: preference.\na preference has a source"
   | .PConflict => "Element: preference.\na preference conflicts only with other preferences of the model"
   | .PFix => "Element: preference.\nthe fix of a preference sets single-valued attributes of its class to\nvalues of their type and range"
+  | .UConvert => "Element: rule, transition, derived value.\na value converted to another unit (`the width in millimetres`) is a\nmeasure of the same quantity, and its factor is the whole number of\nthe new unit that one of the old makes"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

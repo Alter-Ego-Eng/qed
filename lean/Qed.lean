@@ -4,6 +4,7 @@ import Qed.Model
 import Qed.Gate
 import Qed.Derived
 import Qed.Calls
+import Qed.Convert
 import Qed.PlatformGate
 import Qed.TargetGate
 import Qed.LanguageGate

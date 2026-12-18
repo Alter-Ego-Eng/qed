@@ -380,6 +380,16 @@ pub(super) fn value(element: &str, e: &Expr, min: u8) -> Result<String> {
             format!("2 to the power of {}", value(element, exponent, 3)?),
             2,
         ),
+        // `the width in millimetres`: at the level of a power, around one
+        // factor (or a power of two).
+        Expr::Convert { value: v, unit, .. } => {
+            let min = if matches!(**v, Expr::PowerOfTwo { .. }) {
+                2
+            } else {
+                3
+            };
+            (format!("{} in {}", value(element, v, min)?, unit.name), 2)
+        }
         Expr::Binary {
             op: BinaryOp::Mul,
             lhs,

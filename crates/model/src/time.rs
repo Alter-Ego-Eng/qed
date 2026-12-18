@@ -100,6 +100,7 @@ pub fn lower(model: &Model) -> Model {
         let tick = Event {
             name: TICK.to_string(),
             params: vec![Parameter {
+                decimals: None,
                 unit: None,
                 name: ELAPSED.to_string(),
                 r#type: int(),

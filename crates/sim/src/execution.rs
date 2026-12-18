@@ -513,6 +513,9 @@ impl<'a> Sim<'a> {
                     BinaryOp::And | BinaryOp::Or => r,
                 }
             }
+            Expr::Convert { value, factor, .. } => {
+                Val::Int(int(self.eval(obj, scope, value)?)? * factor)
+            }
             Expr::Count { list: l } => Val::Int(list(l)?.len() as i64),
             Expr::Sum { list: l } => Val::Int(list(l)?.into_iter().map(int).sum::<Option<i64>>()?),
             Expr::Extreme {

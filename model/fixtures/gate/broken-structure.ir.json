@@ -316,6 +316,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": null,
                   "name": "amount",
                   "range": null,

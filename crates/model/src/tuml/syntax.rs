@@ -302,6 +302,11 @@ impl<'t> Parser<'t> {
             if w == "followed" && matches!(self.peek_at(1), Tok::Word(b) if b == "by") {
                 break;
             }
+            // A conversion (`the width in millimetres`): a name ends before
+            // `in` and a unit, so names never end with `in` and a unit.
+            if w == "in" && !words.is_empty() && self.unit_ahead(1) {
+                break;
+            }
             words.push(w.clone());
             self.bump();
         }
@@ -309,6 +314,18 @@ impl<'t> Parser<'t> {
             return Err(self.reserved_in_name(what));
         }
         Ok(Name { words, pos })
+    }
+    /// Whether the words from token `k` on start with a unit (`square
+    /// metres`): what `in` before them converts to.
+    fn unit_ahead(&self, k: usize) -> bool {
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek_at(k + words.len()) {
+            if words.len() == 8 {
+                break;
+            }
+            words.push(w.clone());
+        }
+        crate::units::phrase_len(&words).is_some_and(|n| n > 0)
     }
     /// The error for a missing name; when the word there is a word of the
     /// language (`has court`), it says so and suggests the words after it.

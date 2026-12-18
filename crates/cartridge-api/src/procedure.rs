@@ -255,6 +255,12 @@ pub fn lower(e: &Expr) -> Value {
             left: b(lhs),
             right: b(rhs),
         },
+        // A conversion is exact: the value times its factor.
+        Expr::Convert { value, factor, .. } => Value::Binary {
+            operator: operator(&BinaryOp::Mul),
+            left: b(value),
+            right: Box::new(Value::Constant { value: *factor }),
+        },
         Expr::Count { list } => Value::Count { list: list.clone() },
         Expr::Sum { list } => Value::Total { list: list.clone() },
         Expr::Extreme {

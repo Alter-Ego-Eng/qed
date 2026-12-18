@@ -64,3 +64,8 @@ shapes are computed by the program that draws them.
   2 decimals`): values as written in the model, whole numbers of the
   resolution for the gate and the generators. Conversions between units,
   then decimals on parameters, when a user needs them.
+- 2026-12-18: 4 continued, decimals on the parameters of events and
+  operations, and exact conversions (`the width in millimetres`): the
+  factor is a whole number computed by the resolver and checked by the
+  gate (U.Convert); coarser conversions are refused, so no rounding is
+  ever implied ([Measures](../guide/measures.md#conversions)).

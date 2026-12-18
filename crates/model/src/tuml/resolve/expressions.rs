@@ -386,6 +386,16 @@ impl Resolver {
                     exponent: Box::new(self.expr(scope, exponent)?),
                 }
             }
+            S::Convert(value, phrase) => {
+                let value = self.expr(scope, value)?;
+                let unit = super::unit(Some(phrase))?.expect("a unit was written");
+                let factor = super::conversions::factor(scope, &value, &unit, phrase.pos)?;
+                Expr::Convert {
+                    value: Box::new(value),
+                    unit,
+                    factor,
+                }
+            }
             S::Empty(value, empty) => {
                 // A list attribute: its number of elements; otherwise a text:
                 // its length.
@@ -875,6 +885,7 @@ impl Resolver {
             .unwrap_or_default();
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            decimals: None,
             unit: None,
             name: v.clone(),
             r#type: crate::ir::TypeRef::ClassTypeRef {

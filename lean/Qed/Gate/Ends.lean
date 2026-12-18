@@ -37,6 +37,7 @@ def ends (B : Bounds) : Expr → List (Bounds × Id)
   | .Binary _ l r => ends B l ++ ends B r
   | .Unary _ x => ends B x
   | .Length t => ends B t
+  | .Convert t _ _ => ends B t
   | .Contains t p => ends B t ++ ends B p
   | .Member o _ => ends B o
   | .Presence v _ => ends B v

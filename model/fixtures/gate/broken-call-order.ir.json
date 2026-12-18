@@ -139,6 +139,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": null,
                   "name": "value",
                   "range": {
@@ -297,6 +298,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "raw",
           "range": {
@@ -314,6 +316,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": null,
         "name": "result",
         "range": {
@@ -378,6 +381,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "raw",
           "range": {
@@ -395,6 +399,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": null,
         "name": "result",
         "range": {

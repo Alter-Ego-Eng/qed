@@ -23,6 +23,7 @@ def refs : Expr → List Id
   | .Unary _ x => refs x
   | .Binary _ l r => refs l ++ refs r
   | .Length t => refs t
+  | .Convert e _ _ => refs e
   | .Contains t p => refs t ++ refs p
   | .Exists _ _ b => refs b
   | .ForAll _ _ b | .Accumulate _ _ b => refs b

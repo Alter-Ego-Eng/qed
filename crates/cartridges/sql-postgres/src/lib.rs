@@ -230,6 +230,7 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
                 condition(rhs, scope)?
             )
         }
+        E::Convert { value, factor, .. } => format!("({} * {factor})", condition(value, scope)?),
         E::Length { text } => format!("char_length({})", condition(text, scope)?),
         E::Member { object, attr }
             if qed_cartridge_api::procedure::linked_path(object).is_some() =>

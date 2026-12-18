@@ -456,6 +456,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": null,
                   "name": "amount",
                   "range": null,
@@ -597,6 +598,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": null,
           "name": "minimum",
           "range": null,

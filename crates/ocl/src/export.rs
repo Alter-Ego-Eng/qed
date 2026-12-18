@@ -639,6 +639,8 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
         Expr::LinkedFrom { object, end } => {
             format!("{}.{}", atom(object, pre)?, last_segment(end))
         }
+        // A conversion is exact: a multiplication by its factor.
+        Expr::Convert { value, factor, .. } => format!("({} * {factor})", atom(value, pre)?),
         Expr::PowerOfTwo { exponent } => format!(
             "Sequence{{1..{}}}->iterate(i; p : Integer = 1 | p * 2)",
             atom(exponent, pre)?

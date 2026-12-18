@@ -305,6 +305,12 @@ def eval : Env → Expr → Option Val
     match eval ρ e with
     | some (.int n) => if 0 ≤ n then some (.int (2 ^ n.toNat)) else none
     | _ => none
+  -- A conversion: the value times its factor (`lean/Qed/Gate/Units.lean`
+  -- checks the factor).
+  | ρ, .Convert e _ f =>
+    match eval ρ e with
+    | some (.int n) => some (.int (n * f))
+    | _ => none
   | ρ, .Contains t p =>
     match eval ρ t, eval ρ p with
     | some (.text a), some (.text b) => some (.bool (textContains a b))

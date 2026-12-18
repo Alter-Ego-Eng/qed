@@ -235,7 +235,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             "bridge_type",
             seq(vec![
                 opt(seq(vec![phrase("list of at most"), r("NUMBER")])),
-                r("typename"),
+                alt(vec![r("decimal_measure"), r("typename")]),
                 opt(r("range")),
             ]),
         ),
@@ -338,7 +338,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 alt(vec![r("decimal_measure"), r("typename")]),
             ]),
         ),
-        // A measure with decimals (attributes only): its resolution.
+        // A measure with decimals (attributes and parameters): its resolution.
         (
             "decimal_measure",
             seq(vec![
@@ -599,7 +599,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             seq(vec![
                 r("name"),
                 lit("("),
-                r("typename"),
+                alt(vec![r("decimal_measure"), r("typename")]),
                 opt(r("range")),
                 lit(")"),
             ]),
@@ -818,6 +818,8 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             seq(vec![
                 r("factor"),
                 opt(seq(vec![phrase("to the power of"), r("factor")])),
+                // A measure converted to another unit of its quantity.
+                opt(seq(vec![lit("in"), r("unit")])),
             ]),
         ),
         (

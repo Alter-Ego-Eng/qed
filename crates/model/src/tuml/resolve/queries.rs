@@ -147,6 +147,7 @@ impl Resolver {
                     return None;
                 }
                 scope_params.push(Parameter {
+                    decimals: None,
                     unit: None,
                     name: v.clone(),
                     r#type: attr.r#type.clone(),
@@ -387,6 +388,7 @@ impl Resolver {
         }
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            decimals: None,
             unit: None,
             name: v.clone(),
             r#type: crate::expr::read_type(attr),
@@ -453,6 +455,7 @@ impl Resolver {
         }
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            decimals: None,
             unit: None,
             name: v.clone(),
             r#type: TypeRef::ClassTypeRef { target: root },
@@ -571,6 +574,7 @@ impl Resolver {
             }
         }
         let param = |name: &str| Parameter {
+            decimals: None,
             unit: None,
             name: name.to_string(),
             r#type: crate::expr::read_type(attr),
@@ -650,6 +654,7 @@ impl Resolver {
         }
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            decimals: None,
             unit: None,
             name: v.clone(),
             r#type: crate::expr::read_type(attr),
@@ -701,6 +706,7 @@ impl Resolver {
         }
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            decimals: None,
             unit: None,
             name: v.clone(),
             r#type: TypeRef::PrimTypeRef {
@@ -767,6 +773,7 @@ impl Resolver {
             (&i, crate::ir::PrimType::Int),
         ] {
             params.push(Parameter {
+                decimals: None,
                 unit: None,
                 name: name.clone(),
                 r#type: TypeRef::PrimTypeRef { prim },

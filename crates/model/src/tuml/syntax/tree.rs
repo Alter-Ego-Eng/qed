@@ -381,6 +381,8 @@ pub struct ParamDecl {
     pub capacity: Option<i64>,
     /// `measure in UNIT`: the unit's words.
     pub unit: Option<UnitPhrase>,
+    /// `with N decimals`, after the unit.
+    pub decimals: Option<u32>,
 }
 
 /// `set the TARGET to the result of OPERATION with (ARG, …) [or refuse]`.
@@ -493,6 +495,8 @@ pub enum Expr {
     /// `BASE to the power of EXPONENT` (step 28c); the resolver accepts the
     /// base 2 only.
     Power(Box<Expr>, Box<Expr>, Pos),
+    /// `the width in millimetres`: a measure in another unit.
+    Convert(Box<Expr>, UnitPhrase),
     /// `the doses is empty` (true) or `… is not empty` (false): a list
     /// without elements or a text without characters (step 29e).
     Empty(Box<Expr>, bool),

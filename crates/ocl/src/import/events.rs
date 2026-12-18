@@ -35,6 +35,7 @@ pub(super) fn import_event(
             Some(p) => p.clone(),
             None => Parameter {
                 unit: None,
+                decimals: None,
                 name: n.clone(),
                 r#type: param_type(old, ty)
                     .ok_or_else(|| format!("line {line}: {ty} is not a type of qed"))?,

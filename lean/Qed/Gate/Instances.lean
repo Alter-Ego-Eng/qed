@@ -213,6 +213,9 @@ partial def eval (m : Model) (self : String) (env : Env) : Expr → Option Val
   | .Length t => match eval m self env t with
     | some (.text s) => some (.int s.length)
     | _ => none
+  | .Convert e _ f => match eval m self env e with
+    | some (.int n) => some (.int (n * f))
+    | _ => none
   | .Contains t p => match eval m self env t, eval m self env p with
     | some (.text s), some (.text q) => some (.bool ((s.splitOn q).length > 1))
     | _, _ => none

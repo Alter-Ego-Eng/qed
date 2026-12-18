@@ -191,6 +191,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": null,
                   "name": "level",
                   "range": null,
@@ -244,6 +245,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": null,
                   "name": "value",
                   "range": {
@@ -295,6 +297,7 @@
               "params": [
                 {
                   "capacity": null,
+                  "decimals": null,
                   "length": 9,
                   "name": "name",
                   "range": null,

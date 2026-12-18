@@ -60,6 +60,7 @@ def lower : Expr → Value
   | .Extreme l w k => .Pick l (w == .Largest) k
   | .EndOf l w => .Item l (w == .Last)
   | .Length t => .Length (lower t)
+  | .Convert e _ f => .Binary (binary .Mul) (lower e) (.Constant f)
   | .Contains t p => .Contains (lower t) (lower p)
   | .Exists v l b => .Exists v l (lower b)
   | .ForAll v l b => .ForAll v l (lower b)
@@ -101,7 +102,8 @@ def lower : Expr → Value
 /-- Whether an expression names the parameter. -/
 def names (p : String) : Expr → Bool
   | .ParamRef q => q == p
-  | .Unary _ x | .Length x | .PowerOfTwo x | .Exists _ _ x | .ForAll _ _ x | .Accumulate _ _ x => names p x
+  | .Unary _ x | .Length x | .PowerOfTwo x | .Convert x _ _ | .Exists _ _ x | .ForAll _ _ x
+  | .Accumulate _ _ x => names p x
   | .Binary _ l r | .Contains l r => names p l || names p r
   | .Choice c a b | .Repeat _ c a b _ => names p c || names p a || names p b
   | _ => false

@@ -1,4 +1,4 @@
-Model Expressions, version 1.
+Model Expressions, version 1, uses Types.
 > The expressions of qed's IR: values and conditions in rules, guards,
 > effects, derived values and queries. A package of the IR (step 32b): the
 > model `Qed` holds them by value; they name its attributes, values of
@@ -382,3 +382,12 @@ A LinkedSum is a kind of Expr and has:
     > The far end, named by its name in the association.
   - value: Expr
     > An integer, read for each object.
+
+A Convert is a kind of Expr and has:
+> `the width in millimetres`: a measure in another unit of the same
+> quantity. The factor is how many of the new unit one of the old makes,
+> a whole number qed fills in (never written), so a conversion is exact:
+> only to a unit as fine or finer. The unit gate checks the factor.
+  - value: Expr
+  - unit: Unit
+  - factor: integer

@@ -107,6 +107,7 @@ def callsIn (el : Id) (B : Bounds) : Expr → List CallSite
   | .Unary _ x => callsIn el B x
   | .Binary _ l r => callsIn el B l ++ callsIn el B r
   | .Length t => callsIn el B t
+  | .Convert t _ _ => callsIn el B t
   | .Contains t p => callsIn el B t ++ callsIn el B p
   | .Member o _ => callsIn el B o
   | .Presence v _ => callsIn el B v
@@ -237,6 +238,7 @@ def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
   | .Choice c a b => typedCalls Γ c ++ typedCalls Γ a ++ typedCalls Γ b
   | .Unary _ x => typedCalls Γ x
   | .Length x => typedCalls Γ x
+  | .Convert x _ _ => typedCalls Γ x
   | .Member x _ => typedCalls Γ x
   | .Presence x _ => typedCalls Γ x
   | .TextTest x _ => typedCalls Γ x

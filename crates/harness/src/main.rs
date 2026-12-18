@@ -374,7 +374,9 @@ fn ir_compact(file: &str) -> Result<()> {
 /// `qed-check --expand` gives (the IR agreement script compares them).
 fn ir_expand(file: &str) -> Result<()> {
     let model = canonical::from_str::<Model>(&std::fs::read_to_string(file)?)?;
-    let model = qed_model::invoke::expand(&qed_model::derived::expand(&model));
+    let model = qed_model::units::expand(&qed_model::invoke::expand(&qed_model::derived::expand(
+        &model,
+    )));
     println!("{}", serde_json::to_string(&serde_json::to_value(&model)?)?);
     Ok(())
 }

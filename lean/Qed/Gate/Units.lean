@@ -14,6 +14,9 @@ an attribute is of the attribute's unit (catalogue entries U.*).
 - U.Mismatch: a sum, a difference, a comparison or a choice between two
   values of different units.
 - U.Set: a value set to an attribute in another unit than the attribute's.
+- U.Convert: a conversion (`the width in millimetres`) of a measure to a
+  unit of the same quantity, by the whole number of the new unit that one
+  of the old makes (the resolver computes the factor; this checks it).
 
 `unitOf` is the analysis; what it does not follow (calls of operations,
 derived values read elsewhere, objects at the ends of associations, text
@@ -108,8 +111,31 @@ def mul : U → U → U
   | .known a, .known b => .known (times a b)
   | _, _ => .any
 
+/-- Why units do not agree, and whether a conversion is at fault. -/
+structure Fault where
+  convert : Bool
+  msg : String
+
+abbrev R := Except Fault U
+
+def plain : Except String U → R
+  | .ok u => .ok u
+  | .error m => .error ⟨false, m⟩
+
+/-- `e in u` by the factor `f`: `e` is a measure of the same quantity, and
+one of its unit is `f` of `u`. -/
+def convertOk (u : Measure) (f : Int) : U → R
+  | .known s =>
+    if dims s != dims u then
+      .error ⟨true, s!"converts {unitText s} to {unitText u}, which measure different quantities"⟩
+    else if 1 ≤ f && s.numerator * u.denominator == f * u.numerator * s.denominator then
+      .ok (.known u)
+    else
+      .error ⟨true, s!"converts {unitText s} to {unitText u} by {f}, the wrong factor: one in {unitText s} is not {f} in {unitText u}"⟩
+  | _ => .error ⟨true, s!"converts a value that is not a measure to {unitText u}"⟩
+
 /-- The unit of an expression, or why its units do not agree. -/
-def unitOf (Γ : Ctx) : Expr → Except String U
+def unitOf (Γ : Ctx) : Expr → R
   | .IntLit _ => .ok .poly
   | .DecimalLit _ => .ok .decimal
   | .AttrRef a => .ok ((Γ.attrs.find? (·.id == a)).elim .any ofAttr)
@@ -121,10 +147,11 @@ def unitOf (Γ : Ctx) : Expr → Except String U
     let a ← unitOf Γ l
     let b ← unitOf Γ r
     match op with
-    | .Add => agree "adds" "and" a b
-    | .Sub => agree "subtracts" "and" a b
+    | .Add => plain (agree "adds" "and" a b)
+    | .Sub => plain (agree "subtracts" "and" a b)
     | .Mul => pure (mul a b)
-    | .Eq | .Ne | .Lt | .Le | .Gt | .Ge => do let _ ← agree "compares" "with" a b; pure .any
+    | .Eq | .Ne | .Lt | .Le | .Gt | .Ge => do
+      let _ ← plain (agree "compares" "with" a b); pure .any
     | .And | .Or => pure .any
   | .Count _ => .ok (.known one)
   | .LinkedCount _ => .ok (.known one)
@@ -138,7 +165,7 @@ def unitOf (Γ : Ctx) : Expr → Except String U
     let _ ← unitOf Γ c
     let a ← unitOf Γ x
     let b ← unitOf Γ y
-    agree "chooses between" "and" a b
+    plain (agree "chooses between" "and" a b)
   | .Exists v a b | .ForAll v a b =>
     match Γ.listAttr a with
     | some x => do let _ ← unitOf (Γ.bind v x) b; pure .any
@@ -151,23 +178,25 @@ def unitOf (Γ : Ctx) : Expr → Except String U
     match Γ.self.bind (Γ.linkList · e) with
     | some k => do let _ ← unitOf (Γ.bindObj v k) b; pure .any
     | none => .ok .any
+  | .Convert e u f => do convertOk u f (← unitOf Γ e)
   | _ => .ok .any
 
-def isOk : Except String U → Bool
+def isOk : R → Bool
   | .ok _ => true
   | .error _ => false
 
 /-- The value set to `target` is of its unit. -/
-def setOk (Γ : Ctx) (a : Assignment) : Except String U := do
+def setOk (Γ : Ctx) (a : Assignment) : R := do
   let v ← unitOf Γ a.value
   match Γ.attrs.find? (·.id == a.target) with
   | some x =>
     match agree "" "" (ofAttr x) v, ofAttr x, v with
     | .error _, .known t, .known w =>
-      .error s!"sets the {words x.name}, in {unitText t}, to a value in {unitText w}"
+      .error ⟨false, s!"sets the {words x.name}, in {unitText t}, to a value in {unitText w}"⟩
     | .error _, .known t, .decimal =>
-      .error s!"sets the {words x.name}, in {unitText t}, to a number with more decimals than it holds"
-    | r, _, _ => r
+      .error ⟨false,
+        s!"sets the {words x.name}, in {unitText t}, to a number with more decimals than it holds"⟩
+    | r, _, _ => plain r
   | none => pure .any
 
 /-! ## Obligations -/
@@ -183,7 +212,7 @@ def tasks (m : Model) : List Task :=
   ++ (classAssignments m).map .set
   ++ m.classes.toList.flatMap fun c => c.derived.toList.map (.derived c)
 
-def outcome (m : Model) : Task → Except String U
+def outcome (m : Model) : Task → R
   | .rule p => unitOf (classCtx m p.1 []) p.2.expr
   | .guard p => match p.2.guard with
     | some g => unitOf (transitionCtx m p) g
@@ -206,10 +235,12 @@ def element : Task → String
 def taskCheck (m : Model) (t : Task) : Option Diagnostic :=
   match outcome m t, t with
   | .ok _, _ => none
-  | .error msg, .set _ => some (err (element t) ModelRule.USet msg
-      "set a value of the attribute's unit: convert it, or change the attribute's unit")
-  | .error msg, _ => some (err (element t) ModelRule.UMismatch msg
-      "combine values of one unit: convert one of them, or change an attribute's unit")
+  | .error ⟨true, msg⟩, _ => some (err (element t) ModelRule.UConvert msg
+      "convert a measure to a unit of its quantity as fine or finer: write `the X in UNIT`")
+  | .error ⟨false, msg⟩, .set _ => some (err (element t) ModelRule.USet msg
+      "set a value of the attribute's unit: convert it (`the X in UNIT`), or change the attribute's unit")
+  | .error ⟨false, msg⟩, _ => some (err (element t) ModelRule.UMismatch msg
+      "combine values of one unit: convert one of them (`the X in UNIT`), or change an attribute's unit")
 
 def check (m : Model) : List Diagnostic := report (tasks m) (taskCheck m)
 
@@ -220,7 +251,9 @@ theorem taskCheck_sound (m : Model) (t : Task) (h : taskCheck m t = none) : Good
   unfold taskCheck at h
   cases ho : outcome m t with
   | ok _ => rfl
-  | error msg => cases t <;> simp [ho] at h
+  | error fl =>
+    obtain ⟨c, msg⟩ := fl
+    cases c <;> cases t <;> simp [ho] at h
 
 theorem sound (m : Model) (h : check m = []) : Spec m :=
   fun t ht => taskCheck_sound m t (report_sound h t ht)

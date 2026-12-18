@@ -146,6 +146,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": 40,
           "name": "name",
           "range": null,
@@ -160,6 +161,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": 80,
         "name": "result",
         "range": null,
@@ -258,6 +260,7 @@
       "params": [
         {
           "capacity": null,
+          "decimals": null,
           "length": 40,
           "name": "name",
           "range": null,
@@ -272,6 +275,7 @@
       "refuses": false,
       "result": {
         "capacity": null,
+        "decimals": null,
         "length": 42,
         "name": "result",
         "range": null,

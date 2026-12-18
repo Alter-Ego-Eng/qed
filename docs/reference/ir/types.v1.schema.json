@@ -31,6 +31,14 @@
             "null"
           ]
         },
+        "decimals": {
+          "description": "For a measure parameter written with decimals (`measure in metres\nwith 2 decimals`): its resolution is one unit divided by 10 to this\npower. Its range is in counts of the resolution, as an attribute's.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "length": {
           "description": "The most characters a text parameter holds.",
           "format": "int64",

@@ -401,9 +401,50 @@ impl<'t> Parser<'t> {
             self.bump();
             self.word("of")?;
             let exponent = self.factor()?;
-            return Ok(Expr::Power(Box::new(base), Box::new(exponent), pos));
+            return self.conversion(Expr::Power(Box::new(base), Box::new(exponent), pos));
         }
-        Ok(base)
+        self.conversion(base)
+    }
+
+    /// `VALUE in UNIT` (`the width in millimetres`): the unit is the longest
+    /// run of words that names one, so the words after it stay unread.
+    fn conversion(&mut self, value: Expr) -> Result<Expr, Error> {
+        self.probe(self.i, Expected::Word("in".into()));
+        if !self.is_word("in") {
+            return Ok(value);
+        }
+        self.bump();
+        let pos = self.pos();
+        let mut words = Vec::new();
+        let mut k = 0;
+        while let Tok::Word(w) = self.peek_at(k) {
+            if is_upper(w) || words.len() == 8 {
+                break;
+            }
+            words.push(w.clone());
+            k += 1;
+        }
+        let Some(n) = crate::units::phrase_len(&words).filter(|n| *n > 0) else {
+            let found = words.first().cloned().unwrap_or_default();
+            let e = Error::at(
+                pos,
+                if found.is_empty() {
+                    "a unit to convert to (millimetres, square metres)".to_string()
+                } else {
+                    format!("unknown unit \"{found}\"")
+                },
+            );
+            return Err(if found.is_empty() {
+                e
+            } else {
+                e.about(found, crate::units::names())
+            });
+        };
+        for _ in 0..n {
+            self.bump();
+        }
+        words.truncate(n);
+        Ok(Expr::Convert(Box::new(value), UnitPhrase { words, pos }))
     }
 
     pub(super) fn factor(&mut self) -> Result<Expr, Error> {

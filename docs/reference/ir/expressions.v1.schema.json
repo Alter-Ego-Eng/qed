@@ -1138,6 +1138,37 @@
             "LinkedSum"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`the width in millimetres`: a measure in another unit of the same\nquantity. The factor is how many of the new unit one of the old makes,\na whole number qed fills in (never written), so a conversion is exact:\nonly to a unit as fine or finer. The unit gate checks the factor.",
+          "properties": {
+            "Convert": {
+              "additionalProperties": false,
+              "properties": {
+                "factor": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "unit": {
+                  "$ref": "types.v1.schema.json#/$defs/Unit"
+                },
+                "value": {
+                  "$ref": "#/$defs/Expr"
+                }
+              },
+              "required": [
+                "value",
+                "unit",
+                "factor"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "Convert"
+          ],
+          "type": "object"
         }
       ]
     },

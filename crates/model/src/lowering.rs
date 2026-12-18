@@ -7,15 +7,16 @@
 
 use crate::ir::Model;
 
-/// The model with derived values and calls expanded and timed transitions
-/// lowered.
+/// The model with derived values, calls and conversions expanded and timed
+/// transitions lowered.
 pub fn lower(model: &Model) -> Model {
-    crate::invoke::expand(&for_gate(model))
+    crate::units::expand(&crate::invoke::expand(&for_gate(model)))
 }
 
 /// The model as the Lean gate reads it: like [`lower`], but with the calls
-/// of library operations kept, for the gate checks their arguments before
-/// expanding them itself (`lean/Qed/Calls.lean`) exactly as [`lower`] does.
+/// of library operations and the conversions of units kept, for the gate
+/// checks them before expanding them itself (`lean/Qed/Calls.lean`,
+/// `lean/Qed/Convert.lean`) exactly as [`lower`] does.
 pub fn for_gate(model: &Model) -> Model {
     crate::time::lower(&crate::derived::expand(&crate::decimals::lower(model)))
 }

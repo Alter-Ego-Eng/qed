@@ -441,7 +441,12 @@ impl<'t> Parser<'t> {
             None
         };
         let unit = self.measure_unit(&ty)?;
-        let range = self.range()?;
+        let decimals = if unit.is_some() {
+            self.decimals()?
+        } else {
+            None
+        };
+        let range = self.range_with(decimals.unwrap_or(0))?;
         Ok(ParamDecl {
             name,
             ty,
@@ -449,6 +454,7 @@ impl<'t> Parser<'t> {
             length,
             capacity,
             unit,
+            decimals,
         })
     }
 }

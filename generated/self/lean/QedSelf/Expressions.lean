@@ -2,16 +2,13 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedSelf.Types
 
 namespace Qed.Expressions
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
+export Qed.Types (Id Decimal PrimType Multiplicity Range TypeRef Parameter Unit Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
 
-/-- Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`. -/
-abbrev Id := String
-
-/-- Exact decimal literal, kept as text. -/
-abbrev Decimal := String
 
 inductive UnaryOp where
   | Not
@@ -382,6 +379,11 @@ inductive Expr where
     for this object, 0 when it holds none (step 28d). The object is named in
     the value as in a quantifier. -/
   | LinkedSum (var : String) («end» : Id) (value : Expr)
+  /-- `the width in millimetres`: a measure in another unit of the same
+    quantity. The factor is how many of the new unit one of the old makes,
+    a whole number qed fills in (never written), so a conversion is exact:
+    only to a unit as fine or finer. The unit gate checks the factor. -/
+  | Convert (value : Expr) (unit : Unit) (factor : Int)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -441,6 +443,7 @@ partial def Expr.toJsonImpl : Expr → Json
   | .LinkedCount «end» => .obj #[("LinkedCount", .obj #[("end", toJson «end»)])]
   | .LinkedEach all var «end» body => .obj #[("LinkedEach", .obj #[("all", toJson all), ("var", toJson var), ("end", toJson «end»), ("body", Expr.toJsonImpl body)])]
   | .LinkedSum var «end» value => .obj #[("LinkedSum", .obj #[("var", toJson var), ("end", toJson «end»), ("value", Expr.toJsonImpl value)])]
+  | .Convert value unit factor => .obj #[("Convert", .obj #[("value", Expr.toJsonImpl value), ("unit", toJson unit), ("factor", toJson factor)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -488,6 +491,7 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "LinkedCount" => return .LinkedCount (← body.getWith fromJson? "end")
   | "LinkedEach" => return .LinkedEach (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith fromJson? "end") (← body.getWith Expr.fromJsonImpl "body")
   | "LinkedSum" => return .LinkedSum (← body.getWith fromJson? "var") (← body.getWith fromJson? "end") (← body.getWith Expr.fromJsonImpl "value")
+  | "Convert" => return .Convert (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "unit") (← body.getWith fromJson? "factor")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -526,6 +530,7 @@ def uses (e : Expr) (name : String) : Bool :=
       | .LinkedFrom part1 _ => decide ((uses part1 name) = true)
       | .LinkedEach _ _ _ part4 => decide ((uses part4 name) = true)
       | .LinkedSum _ _ part3 => decide ((uses part3 name) = true)
+      | .Convert part1 _ _ => decide ((uses part1 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -571,6 +576,7 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .LinkedFrom part1 _ => decide ((calls part1 operation) = true)
       | .LinkedEach _ _ _ part4 => decide ((calls part4 operation) = true)
       | .LinkedSum _ _ part3 => decide ((calls part3 operation) = true)
+      | .Convert part1 _ _ => decide ((calls part1 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -617,6 +623,7 @@ def reads (e : Expr) (list : String) : Bool :=
       | .LinkedFrom part1 _ => decide ((reads part1 list) = true)
       | .LinkedEach _ _ _ part4 => decide ((reads part4 list) = true)
       | .LinkedSum _ _ part3 => decide ((reads part3 list) = true)
+      | .Convert part1 _ _ => decide ((reads part1 list) = true)
       | _ => false) = true) then true else
   false)
   match e with

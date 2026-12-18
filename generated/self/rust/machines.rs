@@ -2,7 +2,6 @@
 // Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 pub use super::expressions::*;
-pub use super::types::*;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

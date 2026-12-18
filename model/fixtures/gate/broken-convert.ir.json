@@ -1,0 +1,223 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Room.width",
+          "initial": {
+            "IntLit": {
+              "value": 3
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "width",
+          "range": {
+            "max": 30,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "metres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Room.gap",
+          "initial": {
+            "IntLit": {
+              "value": 900
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "gap",
+          "range": {
+            "max": 50000,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1000,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "millimetres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Room",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Convert": {
+                  "factor": 1000,
+                  "unit": {
+                    "amount": 0,
+                    "angle": 0,
+                    "current": 0,
+                    "denominator": 1000,
+                    "length": 1,
+                    "luminosity": 0,
+                    "mass": 0,
+                    "name": "millimetres",
+                    "numerator": 1,
+                    "temperature": 0,
+                    "time": 0
+                  },
+                  "value": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  }
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.gap"
+                }
+              }
+            }
+          },
+          "id": "Room.rightFactor",
+          "name": "rightFactor"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Convert": {
+                  "factor": 100,
+                  "unit": {
+                    "amount": 0,
+                    "angle": 0,
+                    "current": 0,
+                    "denominator": 1000,
+                    "length": 1,
+                    "luminosity": 0,
+                    "mass": 0,
+                    "name": "millimetres",
+                    "numerator": 1,
+                    "temperature": 0,
+                    "time": 0
+                  },
+                  "value": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  }
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.gap"
+                }
+              }
+            }
+          },
+          "id": "Room.wrongFactor",
+          "name": "wrongFactor"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Convert": {
+                  "factor": 1000,
+                  "unit": {
+                    "amount": 0,
+                    "angle": 0,
+                    "current": 0,
+                    "denominator": 1000,
+                    "length": 0,
+                    "luminosity": 0,
+                    "mass": 0,
+                    "name": "milliseconds",
+                    "numerator": 1,
+                    "temperature": 0,
+                    "time": 1
+                  },
+                  "value": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  }
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.gap"
+                }
+              }
+            }
+          },
+          "id": "Room.wrongQuantity",
+          "name": "wrongQuantity"
+        }
+      ],
+      "name": "Room",
+      "statemachine": null,
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "instances": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Rooms",
+  "operations": [],
+  "preferences": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

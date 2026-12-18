@@ -344,6 +344,11 @@ A ModelRule is one of:
     > Element: preference.
     > the fix of a preference sets single-valued attributes of its class to
     > values of their type and range
+  - UConvert
+    > Element: rule, transition, derived value.
+    > a value converted to another unit (`the width in millimetres`) is a
+    > measure of the same quantity, and its factor is the whole number of
+    > the new unit that one of the old makes
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

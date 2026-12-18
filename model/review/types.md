@@ -39,6 +39,7 @@ classDiagram
     name: text
     length: optional integer
     capacity: optional integer
+    decimals: optional integer from 1 to 9
   }
   class Unit {
     name: text
@@ -161,6 +162,12 @@ Attributes:
 - **unit**: optional Unit
 
   The unit of a measure parameter; none: a plain number.
+
+- **decimals**: optional integer from 1 to 9
+
+  For a measure parameter written with decimals (`measure in metres
+  with 2 decimals`): its resolution is one unit divided by 10 to this
+  power. Its range is in counts of the resolution, as an attribute's.
 
 Rules:
 

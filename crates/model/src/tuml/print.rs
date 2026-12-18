@@ -489,12 +489,8 @@ fn attribute_line(a: &Attribute) -> Result<String> {
     Ok(s)
 }
 
-/// ` from 0 to 1200`, ` from negative 40 to 125`.
-fn range_text(r: &Option<Range>) -> String {
-    range_text_with(r, 0)
-}
-
-/// A range in counts of `10^-decimals`, as written (` from 0.6 to 30`).
+/// A range in counts of `10^-decimals`, as written (` from 0.6 to 30`,
+/// ` from negative 40 to 125` with none).
 fn range_text_with(r: &Option<Range>, decimals: u32) -> String {
     let bound = |v: i64| {
         let t = crate::decimals::text(v.abs(), decimals);
@@ -597,12 +593,13 @@ fn state_line(sm: &StateMachine, st: &State) -> String {
 /// A parameter's type: `list of at most 8 integer from 0 to 1000`.
 fn param_type(p: &Parameter) -> String {
     format!(
-        "{}{}{}{}",
+        "{}{}{}{}{}",
         p.capacity
             .map_or(String::new(), |n| format!("list of at most {n} ")),
         measure_name(&p.r#type, p.unit.as_ref()),
+        decimals_text(p.decimals),
         length_text(p.length),
-        range_text(&p.range)
+        range_text_with(&p.range, p.decimals.unwrap_or(0) as u32)
     )
 }
 

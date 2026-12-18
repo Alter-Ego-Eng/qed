@@ -54,7 +54,18 @@ enum Scale {
 }
 
 struct Lowering {
+    /// Attributes with decimals, by identifier.
     decimals: BTreeMap<String, u32>,
+    /// The decimals of each operation's parameters, in order, and of its
+    /// result (0: none).
+    operations: BTreeMap<String, (Vec<u32>, u32)>,
+}
+
+/// Parameters with decimals in scope, by name.
+type Params = BTreeMap<String, u32>;
+
+fn param_decimals(p: &crate::ir::Parameter) -> u32 {
+    p.decimals.unwrap_or(0) as u32
 }
 
 /// The model with measures with decimals as whole numbers (see the module).
@@ -65,12 +76,28 @@ pub fn lower(model: &Model) -> Model {
         .flat_map(|c| c.attrs.iter())
         .filter_map(|a| a.decimals.map(|d| (a.id.clone(), d as u32)))
         .collect();
-    if decimals.is_empty() {
+    let operations: BTreeMap<String, (Vec<u32>, u32)> = model
+        .operations
+        .iter()
+        .map(|o| {
+            (
+                o.id.clone(),
+                (
+                    o.params.iter().map(param_decimals).collect(),
+                    param_decimals(&o.result),
+                ),
+            )
+        })
+        .collect();
+    let mut json = serde_json::to_value(model).expect("the IR serializes");
+    if decimals.is_empty() && !has_param_decimals(&json) {
         return model.clone();
     }
-    let l = Lowering { decimals };
-    let mut json = serde_json::to_value(model).expect("the IR serializes");
-    l.walk(&mut json);
+    let l = Lowering {
+        decimals,
+        operations,
+    };
+    l.walk(&mut json, &Params::new());
     let mut m: Model = serde_json::from_value(json).expect("lowering keeps the IR's shape");
     for a in m.classes.iter_mut().flat_map(|c| c.attrs.iter_mut()) {
         let Some(d) = a.decimals else { continue };
@@ -86,6 +113,63 @@ pub fn lower(model: &Model) -> Model {
         }
     }
     m
+}
+
+/// Whether a parameter anywhere has decimals (`{"capacity", "decimals": N}`).
+fn has_param_decimals(v: &Value) -> bool {
+    match v {
+        Value::Array(items) => items.iter().any(has_param_decimals),
+        Value::Object(o) => {
+            (o.contains_key("capacity") && o.get("decimals").is_some_and(|d| !d.is_null()))
+                || o.values().any(has_param_decimals)
+        }
+        _ => false,
+    }
+}
+
+/// A parameter (`{"capacity", "decimals", "unit", …}`) with decimals: its
+/// unit becomes its resolution, as an attribute's.
+fn parameter(o: &mut Map<String, Value>) {
+    if !o.contains_key("capacity") {
+        return;
+    }
+    let Some(d) = o.get("decimals").and_then(Value::as_i64) else {
+        return;
+    };
+    let Some(Value::Object(u)) = o.get_mut("unit") else {
+        return;
+    };
+    let name = u
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let num = u.get("numerator").and_then(Value::as_i64).unwrap_or(1);
+    let den = u.get("denominator").and_then(Value::as_i64).unwrap_or(1) * 10i64.pow(d as u32);
+    let g = gcd(num, den);
+    u.insert("name".into(), json!(format!("{name} with {d} decimals")));
+    u.insert("numerator".into(), json!(num / g));
+    u.insert("denominator".into(), json!(den / g));
+}
+
+/// The parameters an element brings into scope: an operation's, or those of
+/// a transition's event.
+fn scope_of(o: &Map<String, Value>, outer: &Params) -> Option<Params> {
+    let params = o
+        .get("params")
+        .or_else(|| o.get("event").and_then(|e| e.get("params")))?
+        .as_array()?;
+    let mut scope = outer.clone();
+    for p in params {
+        let (Some(name), d) = (
+            p.get("name").and_then(Value::as_str),
+            p.get("decimals").and_then(Value::as_i64).unwrap_or(0),
+        ) else {
+            continue;
+        };
+        scope.insert(name.to_string(), d as u32);
+    }
+    Some(scope)
 }
 
 fn gcd(a: i64, b: i64) -> i64 {
@@ -139,7 +223,7 @@ impl Lowering {
             .and_then(|i| self.decimals.get(i).copied())
     }
 
-    fn scale(&self, e: &Value) -> Scale {
+    fn scale(&self, e: &Value, params: &Params) -> Scale {
         let Some((tag, body)) = e.as_object().and_then(|o| o.iter().next()) else {
             return Scale::Unknown { decimals: false };
         };
@@ -149,14 +233,33 @@ impl Lowering {
         };
         match tag.as_str() {
             "IntLit" | "DecimalLit" => Scale::Literal,
-            "AttrRef" => known(self.of(body.get("attr"))),
+            "AttrRef" | "Before" => known(self.of(body.get("attr"))),
+            "ParamRef" => known(
+                body.get("name")
+                    .and_then(Value::as_str)
+                    .and_then(|n| params.get(n).copied()),
+            ),
+            // In the unit converted to, which has no decimals.
+            "Convert" => Scale::Known(0),
+            "Invoke" => known(
+                body.get("operation")
+                    .and_then(Value::as_str)
+                    .and_then(|o| self.operations.get(o))
+                    .map(|(_, r)| *r),
+            ),
             "Member" => known(self.of(body.get("attr"))),
             "Sum" | "Extreme" => known(self.of(body.get("list"))),
             "Count" | "Length" => Scale::Known(0),
-            "Unary" => self.scale(&body["operand"]),
-            "Choice" => self.join(self.scale(&body["chosen"]), self.scale(&body["other"])),
+            "Unary" => self.scale(&body["operand"], params),
+            "Choice" => self.join(
+                self.scale(&body["chosen"], params),
+                self.scale(&body["other"], params),
+            ),
             "Binary" => {
-                let (l, r) = (self.scale(&body["lhs"]), self.scale(&body["rhs"]));
+                let (l, r) = (
+                    self.scale(&body["lhs"], params),
+                    self.scale(&body["rhs"], params),
+                );
                 match body["op"].as_str() {
                     Some("Add" | "Sub") => self.join(l, r),
                     Some("Mul") => match (l, r) {
@@ -205,7 +308,7 @@ impl Lowering {
 
     /// Place the literal `side` next to a value of scale `other`.
     fn place(&self, side: &mut Value, other: Scale) {
-        if self.scale(side) != Scale::Literal {
+        if self.scale(side, &Params::new()) != Scale::Literal {
             return;
         }
         let new = match other {
@@ -218,22 +321,66 @@ impl Lowering {
         }
     }
 
-    fn walk(&self, v: &mut Value) {
+    fn walk(&self, v: &mut Value, params: &Params) {
         match v {
-            Value::Array(items) => items.iter_mut().for_each(|x| self.walk(x)),
+            Value::Array(items) => items.iter_mut().for_each(|x| self.walk(x, params)),
             Value::Object(o) => {
-                o.values_mut().for_each(|x| self.walk(x));
-                self.binary(o);
+                let inner = scope_of(o, params);
+                let params = inner.as_ref().unwrap_or(params);
+                o.values_mut().for_each(|x| self.walk(x, params));
+                self.binary(o, params);
                 self.assignment(o);
                 self.slot(o);
+                self.arguments(o);
+                self.results(o);
+                parameter(o);
             }
             _ => {}
         }
     }
 
+    /// The arguments of a call (`Invoke`, or a `Call` in an effect):
+    /// each at the scale of its parameter.
+    fn arguments(&self, o: &mut Map<String, Value>) {
+        let body = match o.get_mut("Invoke") {
+            Some(Value::Object(b)) => b,
+            _ => o,
+        };
+        let Some((params, _)) = body
+            .get("operation")
+            .and_then(Value::as_str)
+            .and_then(|id| self.operations.get(id))
+        else {
+            return;
+        };
+        if let Some(Value::Array(args)) = body.get_mut("args") {
+            for (arg, d) in args.iter_mut().zip(params) {
+                self.place(arg, Scale::Known(*d));
+            }
+        }
+    }
+
+    /// The results of an operation's cases, at the scale of its result.
+    fn results(&self, o: &mut Map<String, Value>) {
+        let Some(&(_, d)) = o
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|id| self.operations.get(id))
+        else {
+            return;
+        };
+        if let Some(Value::Array(cases)) = o.get_mut("cases") {
+            for c in cases {
+                if let Some(r) = c.get_mut("result") {
+                    self.place(r, Scale::Known(d));
+                }
+            }
+        }
+    }
+
     /// `{"Binary": {op, lhs, rhs}}`: a literal beside a measure with
     /// decimals, in a comparison, a sum or a difference.
-    fn binary(&self, o: &mut Map<String, Value>) {
+    fn binary(&self, o: &mut Map<String, Value>, params: &Params) {
         let Some(Value::Object(b)) = o.get_mut("Binary") else {
             return;
         };
@@ -243,7 +390,7 @@ impl Lowering {
         ) {
             return;
         }
-        let (l, r) = (self.scale(&b["lhs"]), self.scale(&b["rhs"]));
+        let (l, r) = (self.scale(&b["lhs"], params), self.scale(&b["rhs"], params));
         if let Some(lhs) = b.get_mut("lhs") {
             self.place(lhs, r);
         }

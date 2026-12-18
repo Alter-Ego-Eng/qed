@@ -74,7 +74,7 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"qed-check: cannot expand {path}: {err}"
         return 2
       | .ok (called : Qed.IR.Model) =>
-        IO.println (Qed.Calls.expand called (toJson called)).compress
+        IO.println (Qed.Convert.expand (Qed.Calls.expand called (toJson called))).compress
         return 0
   | ["--roundtrip", path] =>
     -- Decode and re-encode compactly; CI compares this with `qed ir compact`.

@@ -432,6 +432,7 @@ def bound (B : Bounds) : Expr → Option Iv
   | .EndOf a _ => B.elem a
   | .Length e => lengthBound B e
   | .PowerOfTwo e => (bound B e).map powIv
+  | .Convert e _ f => (bound B e).map (mulIv · ⟨f, f⟩)
   | .Choice c a b => lift2 hullIv (bound (assume B c) a) (bound (assumeNot B c) b)
   | .Invoke o _ => B.result o
   -- An attribute of another object: within its declared range.
@@ -677,6 +678,17 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
         subst he
         exact powIv_sound (ih hB j n hj hn) h0
       next => cases he
+    next => cases he
+  | Convert e u f ih =>
+    intro i v hb he
+    simp only [bound, Option.map_eq_some_iff] at hb
+    obtain ⟨j, hj, rfl⟩ := hb
+    simp only [eval] at he
+    split at he
+    next n hn =>
+      simp only [Option.some.injEq, Val.int.injEq] at he
+      subst he
+      exact mulIv_sound (ih hB j n hj hn) (by unfold Iv.has; simp)
     next => cases he
   | Unary op e ih =>
     intro i v hb he

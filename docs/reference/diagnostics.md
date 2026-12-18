@@ -257,6 +257,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | `P.Source` | preference | a preference has a source |
 | `P.Conflict` | preference | a preference conflicts only with other preferences of the model |
 | `P.Fix` | preference | the fix of a preference sets single-valued attributes of its class to values of their type and range |
+| `U.Convert` | rule, transition, derived value | a value converted to another unit (`the width in millimetres`) is a measure of the same quantity, and its factor is the whole number of the new unit that one of the old makes |
 <!-- end qed rules -->
 
 Typing rules for expressions (`HasType` in `lean/Qed/Gate/Expressions.lean`):

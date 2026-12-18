@@ -180,6 +180,10 @@ structure Parameter where
   capacity : Option Int
   /-- The unit of a measure parameter; none: a plain number. -/
   unit : Option Unit
+  /-- For a measure parameter written with decimals (`measure in metres
+    with 2 decimals`): its resolution is one unit divided by 10 to this
+    power. Its range is in counts of the resolution, as an attribute's. -/
+  decimals : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Parameter where
@@ -189,7 +193,8 @@ instance : ToJson Parameter where
     ("range", (Json.ofOption toJson) x.range),
     ("length", (Json.ofOption toJson) x.length),
     ("capacity", (Json.ofOption toJson) x.capacity),
-    ("unit", (Json.ofOption toJson) x.unit)]
+    ("unit", (Json.ofOption toJson) x.unit),
+    ("decimals", (Json.ofOption toJson) x.decimals)]
 
 instance : FromJson Parameter where
   fromJson? j := do
@@ -199,7 +204,8 @@ instance : FromJson Parameter where
       range := (← j.getWith (Json.toOption fromJson?) "range"),
       length := (← j.getWith (Json.toOption fromJson?) "length"),
       capacity := (← j.getWith (Json.toOption fromJson?) "capacity"),
-      unit := (← j.getWith (Json.toOption fromJson?) "unit") }
+      unit := (← j.getWith (Json.toOption fromJson?) "unit"),
+      decimals := (← j.getWith (Json.toOption fromJson?) "decimals") }
 
 /-! ## Rules -/
 

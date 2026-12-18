@@ -30,6 +30,7 @@ mod requirements;
 
 mod queries;
 
+mod conversions;
 mod expressions;
 
 mod instances;
@@ -374,6 +375,7 @@ impl Resolver {
     fn param(&self, p: &ParamDecl) -> Result<Parameter, Error> {
         Ok(Parameter {
             unit: unit(p.unit.as_ref())?,
+            decimals: p.decimals.map(i64::from),
             name: self.name(&p.name)?,
             r#type: self.type_ref(&p.ty)?,
             range: p.range.map(|r| Range {

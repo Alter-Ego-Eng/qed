@@ -144,6 +144,9 @@ classDiagram
   class LinkedSum {
     var: text
   }
+  class Convert {
+    factor: integer
+  }
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -250,6 +253,9 @@ classDiagram
   Expr <|-- LinkedSum
   LinkedSum --> "1" AssociationEnd : end
   LinkedSum *-- "1" Expr : value
+  Expr <|-- Convert
+  Convert *-- "1" Expr : value
+  Convert *-- "1" Unit : unit
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -281,6 +287,7 @@ classDiagram
   click LinkedCount href "#linkedcount" "#96;the number of the orders#96;: how many objects the far end of an"
   click LinkedEach href "#linkedeach" "#96;for each order of the orders, …#96; (all true) and #96;there is an order of"
   click LinkedSum href "#linkedsum" "#96;(the sum, for each order of the orders, of the total of the order)#96;:"
+  click Convert href "#convert" "#96;the width in millimetres#96;: a measure in another unit of the same"
 ```
 
 ## UnaryOp
@@ -923,4 +930,19 @@ Attributes:
 - **value**: Expr
 
   An integer, read for each object.
+
+## Convert
+
+*Class, a kind of [Expr](#expr).*
+
+`the width in millimetres`: a measure in another unit of the same
+quantity. The factor is how many of the new unit one of the old makes,
+a whole number qed fills in (never written), so a conversion is exact:
+only to a unit as fine or finer. The unit gate checks the factor.
+
+Attributes:
+
+- **value**: Expr
+- **unit**: Unit
+- **factor**: integer
 

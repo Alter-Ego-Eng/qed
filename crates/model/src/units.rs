@@ -274,9 +274,51 @@ pub fn resolve(words: &[String]) -> Result<Unit, Refusal> {
     })
 }
 
+/// How many of `words` a unit phrase takes (`square metres per hour is` takes
+/// 4): the longest start that names a unit, none if it names none. Lets the
+/// parser end a conversion (`the width in millimetres is …`) without
+/// backtracking.
+pub fn phrase_len(words: &[String]) -> Option<usize> {
+    let (_, used) = factor(words, false).ok()?;
+    if words.get(used).map(String::as_str) == Some("per") {
+        if let Ok((_, more)) = factor(&words[used + 1..], true) {
+            return Some(used + 1 + more);
+        }
+    }
+    Some(used)
+}
+
 /// The product of two units, unnamed.
 pub fn times(a: &Unit, b: &Unit) -> Option<Unit> {
     combine(a, b, 1, String::new())
+}
+
+/// The model with every conversion (`the width in millimetres`) replaced by
+/// the value times its factor: what the generators and the interpreter read,
+/// once the gate has checked the factor (`lean/Qed/Convert.lean` does the
+/// same, so `qed-check --expand` and `qed ir expand` agree).
+pub fn expand(model: &crate::ir::Model) -> crate::ir::Model {
+    use serde_json::{Value, json};
+    fn walk(v: &mut Value) {
+        match v {
+            Value::Array(items) => items.iter_mut().for_each(walk),
+            Value::Object(o) => {
+                o.values_mut().for_each(walk);
+                if let Some(Value::Object(c)) = o.get("Convert") {
+                    let value = c.get("value").cloned().unwrap_or(Value::Null);
+                    let factor = c.get("factor").cloned().unwrap_or(Value::Null);
+                    *v = json!({"Binary": {"lhs": value, "op": "Mul", "rhs": {"IntLit": {"value": factor}}}});
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut json = serde_json::to_value(model).expect("the IR serializes");
+    if !json.to_string().contains("\"Convert\"") {
+        return model.clone();
+    }
+    walk(&mut json);
+    serde_json::from_value(json).expect("expansion keeps the IR's shape")
 }
 
 #[cfg(test)]

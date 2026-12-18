@@ -1,0 +1,23 @@
+[
+  {
+    "element": "Room.wrongFactor",
+    "hint": "change an initial value so that the rule holds, or change the rule",
+    "message": "a new Room breaks the rule \"wrong factor\": its initial values do not meet it",
+    "rule": "R.InitialRule",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.wrongFactor",
+    "hint": "convert a measure to a unit of its quantity as fine or finer: write `the X in UNIT`",
+    "message": "converts metres to millimetres by 100, the wrong factor: one in metres is not 100 in millimetres",
+    "rule": "U.Convert",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.wrongQuantity",
+    "hint": "convert a measure to a unit of its quantity as fine or finer: write `the X in UNIT`",
+    "message": "converts metres to milliseconds, which measure different quantities",
+    "rule": "U.Convert",
+    "severity": "Error"
+  }
+]

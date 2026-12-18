@@ -91,6 +91,9 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   | length {Γ : Ctx} {e : Expr} : HasType Γ e textT → HasType Γ (.Length e) intT
   /-- `2 to the power of E`: an integer of an integer (step 28c). -/
   | powerOfTwo {Γ : Ctx} {e : Expr} : HasType Γ e intT → HasType Γ (.PowerOfTwo e) intT
+  /-- `E in UNIT`: an integer of an integer (its unit: `Qed.UnitGate`). -/
+  | convert {Γ : Ctx} {e : Expr} {u : Qed.Types.Unit} {f : Int} :
+      HasType Γ e intT → HasType Γ (.Convert e u f) intT
   /-- `TEXT contains PART`. -/
   | contains {Γ : Ctx} {t p : Expr} :
       HasType Γ t textT → HasType Γ p textT → HasType Γ (.Contains t p) boolT
@@ -249,6 +252,7 @@ def infer : Ctx → Expr → Option TypeRef
     | none => none
   | Γ, .Length e => if infer Γ e = some textT then some intT else none
   | Γ, .PowerOfTwo e => if infer Γ e = some intT then some intT else none
+  | Γ, .Convert e _ _ => if infer Γ e = some intT then some intT else none
   | Γ, .Contains t p =>
     if infer Γ t = some textT ∧ infer Γ p = some textT then some boolT else none
   | Γ, .TextTest t _ => if infer Γ t = some textT then some boolT else none
@@ -469,6 +473,12 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     simp only [infer] at h
     split at h
     next he => cases h; exact .powerOfTwo (ih _ _ he)
+    next => cases h
+  | Convert e u f ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next he => cases h; exact .convert (ih _ _ he)
     next => cases h
   | Contains a b iha ihb =>
     intro t h

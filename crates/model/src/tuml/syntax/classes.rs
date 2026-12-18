@@ -229,12 +229,7 @@ impl<'t> Parser<'t> {
         }
     }
 
-    /// `from [negative] N to [negative] M`, after an integer type.
-    pub(super) fn range(&mut self) -> Result<Option<RangeDecl>, Error> {
-        self.range_with(0)
-    }
-
-    /// `from MIN to MAX`, for a measure with `decimals` decimals: bounds in
+    /// `from [negative] N to [negative] M`, for a measure with `decimals` decimals: bounds in
     /// counts of its resolution (`from 0.6 to 30` with 2 is 60 to 3000).
     pub(super) fn range_with(&mut self, decimals: u32) -> Result<Option<RangeDecl>, Error> {
         if !self.is_word("from") {
@@ -267,7 +262,7 @@ impl<'t> Parser<'t> {
     }
 
     /// `with N decimals`, after the unit of a measure.
-    fn decimals(&mut self) -> Result<Option<u32>, Error> {
+    pub(super) fn decimals(&mut self) -> Result<Option<u32>, Error> {
         if !self.is_word("with") {
             return Ok(None);
         }

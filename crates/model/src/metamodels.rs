@@ -12,12 +12,12 @@ fn parse(name: &str, text: &str, used: &[Model]) -> Model {
 }
 
 static QED: LazyLock<Model> = LazyLock::new(|| {
+    let types = parse("types", include_str!("../../../model/self/types.tuml"), &[]);
     let expressions = parse(
         "expressions",
         include_str!("../../../model/self/expressions.tuml"),
-        &[],
+        std::slice::from_ref(&types),
     );
-    let types = parse("types", include_str!("../../../model/self/types.tuml"), &[]);
     let machines = parse(
         "machines",
         include_str!("../../../model/self/machines.tuml"),

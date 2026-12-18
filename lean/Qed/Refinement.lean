@@ -156,6 +156,10 @@ def evalE (now : Obj) (before : Option Obj) (env : Env) : Expr → Option Val
   | .Extreme l w k => pick (w == .Largest) k (now.get l)
   | .EndOf l w => item (w == .Last) (now.get l)
   | .Length t => length (evalE now before env t)
+  -- A conversion: the value times its factor.
+  | .Convert e _ f => match evalE now before env e with
+    | some a => op2 (binary .Mul) a (.int f)
+    | none => none
   | .Contains t p => contains (evalE now before env t) (evalE now before env p)
   | .Exists v l b => match now.get l with
     | some (.list xs) => some (.bool (xs.attach.any fun x => isTrue (evalE now before ((v, x.1) :: env) b)))
@@ -211,6 +215,9 @@ theorem evalV_lower (now : Obj) (before : Option Obj) :
   | Unary op x ih => intro env; simp only [lower, evalV, evalE, ih]
   | Binary op l r ihl ihr => intro env; simp only [lower, evalV, evalE, ihl, ihr]
   | Length t ih => intro env; simp only [lower, evalV, evalE, ih]
+  | Convert e u f ih =>
+    intro env; simp only [lower, evalV, evalE, ih]
+    cases evalE now before env e <;> rfl
   | Contains t p iht ihp => intro env; simp only [lower, evalV, evalE, iht, ihp]
   | Exists v l b ih => intro env; simp only [lower, evalV, evalE, ih]
   | ForAll v l b ih => intro env; simp only [lower, evalV, evalE, ih]

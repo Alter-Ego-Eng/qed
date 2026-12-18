@@ -124,6 +124,7 @@ def arithTerms : Expr → List Expr
   | .Count a => [.Count a]
   | .Sum a => [.Sum a]
   | .Length e => [.Length e]
+  | .Convert e u f => [.Convert e u f] ++ arithTerms e
   | .Choice c a b => arithTerms c ++ arithTerms a ++ arithTerms b
   -- The step and the stop condition are sites of their own (`bodies`).
   | .Repeat _ s _ _ _ => arithTerms s
@@ -180,6 +181,7 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .LinkedSum _ _ b => (B, b) :: bodies B b
   | .Unary _ e => bodies B e
   | .Length e => bodies B e
+  | .Convert e _ _ => bodies B e
   | .Binary _ l r => bodies B l ++ bodies B r
   | .Contains l r => bodies B l ++ bodies B r
   | .Choice c a b => bodies B c ++ bodies B a ++ bodies B b

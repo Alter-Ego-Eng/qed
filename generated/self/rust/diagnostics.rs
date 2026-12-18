@@ -361,12 +361,17 @@ pub enum ModelRule {
     /// the fix of a preference sets single-valued attributes of its class to
     /// values of their type and range
     PFix,
+    /// Element: rule, transition, derived value.
+    /// a value converted to another unit (`the width in millimetres`) is a
+    /// measure of the same quantity, and its factor is the whole number of
+    /// the new unit that one of the old makes
+    UConvert,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 82] = [
+    pub const ALL: [Self; 83] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -449,6 +454,7 @@ impl ModelRule {
         Self::PSource,
         Self::PConflict,
         Self::PFix,
+        Self::UConvert,
     ];
 
     /// The value's name in the model.
@@ -536,6 +542,7 @@ impl ModelRule {
             Self::PSource => "PSource",
             Self::PConflict => "PConflict",
             Self::PFix => "PFix",
+            Self::UConvert => "UConvert",
         }
     }
 
@@ -763,6 +770,9 @@ impl ModelRule {
             }
             Self::PFix => {
                 "Element: preference.\nthe fix of a preference sets single-valued attributes of its class to\nvalues of their type and range"
+            }
+            Self::UConvert => {
+                "Element: rule, transition, derived value.\na value converted to another unit (`the width in millimetres`) is a\nmeasure of the same quantity, and its factor is the whole number of\nthe new unit that one of the old makes"
             }
         }
     }

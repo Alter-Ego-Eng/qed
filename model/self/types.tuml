@@ -48,6 +48,10 @@ A Parameter has:
     > most 8 integer`); events take single values.
   - unit: optional Unit
     > The unit of a measure parameter; none: a plain number.
+  - decimals: optional integer from 1 to 9
+    > For a measure parameter written with decimals (`measure in metres
+    > with 2 decimals`): its resolution is one unit divided by 10 to this
+    > power. Its range is in counts of the resolution, as an attribute's.
 
 Rule "the name of a parameter is an identifier" for a Parameter:
   the name starts with a lowercase letter and the name has only letters and digits.

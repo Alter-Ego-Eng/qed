@@ -104,6 +104,10 @@ pub struct Parameter {
     pub capacity: Option<i64>,
     /// The unit of a measure parameter; none: a plain number.
     pub unit: Option<Unit>,
+    /// For a measure parameter written with decimals (`measure in metres
+    /// with 2 decimals`): its resolution is one unit divided by 10 to this
+    /// power. Its range is in counts of the resolution, as an attribute's.
+    pub decimals: Option<i64>,
 }
 
 /// The unit of a measure (`measure in square metres`, step 48): its name as
