@@ -1804,6 +1804,10 @@ State machine Use for a Cistern:
   an error (`R.InitialRule`). A new object's lists are empty, except those
   declared `one or more`, which the check leaves undecided: a rule `there is
   a state of the states such that …` needs `states: one or more State`.
+  The objects at the ends of associations are linked after an object is
+  made, so a rule that reads them (`there is a space that the house
+  contains such that …`) is left undecided too; instances are checked
+  against it (`I.Rule`).
 - `SM.Never`: the level is at most 100, so the cistern never closes from
   Filling.
 - `SM.Stuck`: Blocked has no way out and is not final.

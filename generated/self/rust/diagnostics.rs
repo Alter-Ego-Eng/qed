@@ -105,8 +105,9 @@ pub enum ModelRule {
     /// Element: rule.
     /// a new object meets the rule: with its initial values, its lists empty,
     /// the rule is not false. A rule that reads a value without an initial
-    /// value, or a list of at least one element (`one or more`), is not
-    /// decided here
+    /// value, a list of at least one element (`one or more`), or the objects
+    /// at the ends of an association (linked after the object is made), is
+    /// not decided here
     RInitialRule,
     /// Element: rule.
     /// the rule is a well-typed true/false condition
@@ -594,7 +595,7 @@ impl ModelRule {
                 "Element: rule; a warning.\nthe rule can hold for values within their ranges, as for `SM.Never`;\notherwise no object can be valid. A true finding (`ruleNever_sound`)"
             }
             Self::RInitialRule => {
-                "Element: rule.\na new object meets the rule: with its initial values, its lists empty,\nthe rule is not false. A rule that reads a value without an initial\nvalue, or a list of at least one element (`one or more`), is not\ndecided here"
+                "Element: rule.\na new object meets the rule: with its initial values, its lists empty,\nthe rule is not false. A rule that reads a value without an initial\nvalue, a list of at least one element (`one or more`), or the objects\nat the ends of an association (linked after the object is made), is\nnot decided here"
             }
             Self::ERuleType => "Element: rule.\nthe rule is a well-typed true/false condition",
             Self::EGuardType => {

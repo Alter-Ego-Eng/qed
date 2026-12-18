@@ -1,0 +1,1 @@
+- A rule that reads the objects at the ends of associations (`there is a space that the house contains such that …`) is no longer refused as broken by a new object (R.InitialRule): links are made after the object, so instances are checked against it instead (I.Rule).

@@ -4,6 +4,10 @@ Coherence: what a model says that cannot be meant.
 - `R.InitialRule` (error, in `Qed.Spec`): a new object, with its initial
   values and empty lists, breaks a rule of its class. A list of at least one
   element (`one or more`) is not empty in any object: it is unknown here.
+  So are the objects at the ends of its associations, which are linked
+  after the object is made (`there is a space that the house contains …`):
+  a rule that reads them is not decided for a new object, and instances
+  are checked against it instead (`I.Rule`).
 - `R.Never` (warning): a rule cannot hold for any values within their
   ranges: no object can be valid.
 - `SM.Never` (warning): a transition's condition cannot hold in any state
@@ -120,10 +124,18 @@ def newObject (attrs : List Attribute) : Env where
   list a := (attrs.find? (·.id == a)).bind fun x =>
     if single x || x.multiplicity.lower ≥ 1 then none else some []
 
+/-- Whether a value reads the objects at the ends of associations
+(`Linked`, `LinkedFrom`, `LinkedCount`, `LinkedEach`, `LinkedSum`). -/
+partial def readsLinks : QedJson.Json → Bool
+  | .obj kvs => kvs.any fun (k, v) => k.startsWith "Linked" || readsLinks v
+  | .arr items => items.any readsLinks
+  | _ => false
+
 /-- A new object of a class does not break the rule: it holds, or cannot be
-decided without values the object only gets later. -/
+decided without values or links the object only gets later. -/
 def InitialOk (m : Model) (p : Class × Invariant) : Prop :=
-  eval (newObject (classCtx m p.1 []).attrs) p.2.expr ≠ some (.bool false)
+  readsLinks (QedJson.toJson p.2.expr) = false →
+    eval (newObject (classCtx m p.1 []).attrs) p.2.expr ≠ some (.bool false)
 
 instance (m : Model) (p : Class × Invariant) : Decidable (InitialOk m p) := by
   unfold InitialOk; infer_instance
