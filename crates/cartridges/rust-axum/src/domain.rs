@@ -388,7 +388,12 @@ impl Scope for ClassScope<'_, '_> {
             ));
         }
         if let Some((path, attr)) = qed_cartridge_api::procedure::parse_linked_input(name) {
-            let link = self.links.iter().find(|l| !l.list && l.path == path)?;
+            // An object that may be missing is read only in a comparison
+            // or a presence test (`optional`).
+            let link = self
+                .links
+                .iter()
+                .find(|l| !l.list && !l.optional && l.path == path)?;
             let target = self.view.classes.iter().find(|v| v.name == link.ty)?;
             let f = target
                 .fields
@@ -420,6 +425,91 @@ impl Scope for ClassScope<'_, '_> {
     }
     fn call(&self, id: &str) -> Option<(String, Ty)> {
         functions::function(self.view.model, id)
+    }
+    fn optional(&self, input: &str) -> Option<rust::Optional> {
+        // Not `Copy`: texts and enumerations are compared borrowed.
+        let by_ref = |ty: &Ty| matches!(ty, Ty::Text | Ty::Enum(_));
+        // A stored single value that may be absent, and its type.
+        let value = |f: &Field<'_>| {
+            let a = f.attr?;
+            if a.kind != AttrKind::Value || f.column.max_elements.is_some() {
+                return None;
+            }
+            prim_type(self.view.model, &a.r#type).map(|(_, ty)| ty)
+        };
+        let field_of = |class: &str, attr: &str| {
+            self.view
+                .classes
+                .iter()
+                .find(|v| v.name == class)?
+                .fields
+                .iter()
+                .find(|f| f.attr.is_some_and(|a| a.id == attr))
+        };
+        // The object itself (`the assignee is present`).
+        if let Some(path) = input.strip_prefix('@').filter(|p| !p.contains('/')) {
+            let path: Vec<String> = path.split('>').map(str::to_string).collect();
+            let link = self
+                .links
+                .iter()
+                .find(|l| !l.list && l.optional && l.path == path)?;
+            return Some(rust::Optional {
+                option: link.var.clone(),
+                by_ref: false,
+                field: None,
+                through: None,
+                ty: Ty::Object,
+            });
+        }
+        // A value of another object: the object may be missing, or the
+        // value, not both.
+        if let Some((path, attr)) = qed_cartridge_api::procedure::parse_linked_input(input) {
+            let link = self.links.iter().find(|l| !l.list && l.path == path)?;
+            let f = field_of(&link.ty, &attr)?;
+            let ty = value(f)?;
+            return match (link.optional, f.column.nullable) {
+                (true, false) => Some(rust::Optional {
+                    option: link.var.clone(),
+                    by_ref: false,
+                    field: Some(f.ident.clone()),
+                    through: None,
+                    ty,
+                }),
+                (false, true) => Some(rust::Optional {
+                    option: format!("{}.{}", link.var, f.ident),
+                    by_ref: by_ref(&ty),
+                    field: None,
+                    through: None,
+                    ty,
+                }),
+                // Both: a value that is `Copy`, read through the object.
+                (true, true) if !by_ref(&ty) => Some(rust::Optional {
+                    option: link.var.clone(),
+                    by_ref: false,
+                    field: None,
+                    through: Some(f.ident.clone()),
+                    ty,
+                }),
+                _ => None,
+            };
+        }
+        // An attribute of the object that may be absent.
+        let f = self
+            .class
+            .fields
+            .iter()
+            .find(|f| f.attr.is_some_and(|a| a.id == input))?;
+        if !f.column.nullable {
+            return None;
+        }
+        let ty = value(f)?;
+        Some(rust::Optional {
+            option: format!("self.{}", f.ident),
+            by_ref: by_ref(&ty),
+            field: None,
+            through: None,
+            ty,
+        })
     }
 }
 

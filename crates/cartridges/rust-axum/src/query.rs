@@ -175,6 +175,9 @@ impl Scope for ListScope<'_, '_, '_> {
     fn call(&self, id: &str) -> Option<(String, Ty)> {
         self.class.call(id)
     }
+    fn optional(&self, input: &str) -> Option<rust::Optional> {
+        self.class.optional(input)
+    }
 }
 
 /// The objects the condition of a query of a list reads, through
@@ -277,7 +280,8 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
     }
     // A condition too long for one line: laid out as rustfmt does.
     let long = filter
-        .filter(|_| chain.iter().any(|c| c.len() + 16 > WIDTH))
+        // `            .filter(…)`: past 100 columns at indent 12.
+        .filter(|_| chain.iter().any(|c| 12 + 1 + c.len() > WIDTH))
         .map(|f| {
             Doc::atom(format!("self.{}", f_ident))
                 .method("iter", vec![])
@@ -684,10 +688,17 @@ pub fn handler(
         if !q.params.is_empty() {
             args.push("&params".to_string());
         }
+        let mut optional: Vec<String> = Vec::new();
         for l in &links {
             let from = l.from.as_deref().unwrap_or("item");
-            s.push_str(&format!("    {}\n", l.load_in("&**db", from, false)));
-            args.push(format!("&{}", l.var));
+            let from_optional = optional.iter().any(|v| v == from);
+            for line in l.load_in("&**db", from, from_optional, false).lines() {
+                s.push_str(&format!("    {line}\n"));
+            }
+            if l.loads_optional(from_optional) {
+                optional.push(l.var.clone());
+            }
+            args.push(l.arg_of(&l.var, &optional));
         }
         let close = if checked(q) { ")?;" } else { ");" };
         let call = layout::list(

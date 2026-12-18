@@ -20,8 +20,8 @@ A Customer has:
     > The weights the customer asked for lately.
 
 Rule "within sponsor reach" for a Customer:
-  the heaviest is at most the heaviest of the sponsor.
-> A customer accepts no heavier deliveries than the customer who sponsors them.
+  the sponsor is absent or the heaviest is at most the heaviest of the sponsor.
+> A customer accepts no heavier deliveries than the customer who sponsors them, if any.
 
 Rule "deliveries within reach" for a Customer:
   for each delivery of the deliveries, the weight of the delivery is at most the heaviest.
@@ -74,7 +74,7 @@ Association Crosses:
   - crossings: list of Delivery
 
 Association Sponsors:
-  - sponsor: Customer
+  - sponsor: optional Customer
   - sponsored: list of Customer
 
 Query stuck deliveries:

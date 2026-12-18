@@ -115,7 +115,7 @@
           "description": null,
           "id": "Sponsors.sponsor",
           "multiplicity": {
-            "lower": 1,
+            "lower": 0,
             "upper": 1
           },
           "name": "sponsor",
@@ -284,21 +284,36 @@
       "id": "Customer",
       "invariants": [
         {
-          "description": "A customer accepts no heavier deliveries than the customer who sponsors them.",
+          "description": "A customer accepts no heavier deliveries than the customer who sponsors them, if any.",
           "expr": {
             "Binary": {
               "lhs": {
-                "AttrRef": {
-                  "attr": "Customer.heaviest"
-                }
-              },
-              "op": "Le",
-              "rhs": {
-                "Member": {
-                  "attr": "Customer.heaviest",
-                  "object": {
+                "Presence": {
+                  "present": false,
+                  "value": {
                     "Linked": {
                       "end": "Sponsors.sponsor"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Customer.heaviest"
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "Member": {
+                      "attr": "Customer.heaviest",
+                      "object": {
+                        "Linked": {
+                          "end": "Sponsors.sponsor"
+                        }
+                      }
                     }
                   }
                 }

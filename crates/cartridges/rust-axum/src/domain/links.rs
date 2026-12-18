@@ -25,40 +25,79 @@ pub struct Link {
     /// The objects of an end holding a list (`the orders`): loaded by the
     /// foreign key `key` of their table, which refers to this object.
     pub list: bool,
+    /// The end may be empty (`assignee: optional Person`): the key is an
+    /// `Option`.
+    pub nullable: bool,
+    /// The object may be missing: its end, or one before it on the path,
+    /// may be empty. Methods take it as an `Option<&T>`.
+    pub optional: bool,
 }
 
 impl Link {
     /// The argument of a method that reads it: `customer: &Customer`,
-    /// `orders: &[Order]`.
+    /// `orders: &[Order]`, `assignee: Option<&Person>`.
     pub fn param(&self) -> String {
         if self.list {
             format!("{}: &[{}]", self.var, self.ty)
+        } else if self.optional {
+            format!("{}: Option<&{}>", self.var, self.ty)
         } else {
             format!("{}: &{}", self.var, self.ty)
         }
     }
 
-    /// How a handler loads it, from the object `from` (the object of the
-    /// handler, or the one it is reached from); `lock` holds a single object
-    /// until the transaction ends.
-    pub fn load(&self, from: &str, lock: bool) -> String {
-        self.load_in("&*tx", from, lock)
+    /// The argument passing its variable, loaded from the object of the
+    /// handler: an `Option` when the object may be missing.
+    pub fn arg(&self) -> String {
+        if self.optional {
+            format!("{}.as_ref()", self.var)
+        } else {
+            format!("&{}", self.var)
+        }
     }
 
-    /// The same, from the client `db` (`&*tx`, or `&**db` outside a
-    /// transaction).
-    pub fn load_in(&self, db: &str, from: &str, lock: bool) -> String {
+    /// The argument passing the variable `var` (an `Option` when it is in
+    /// `optional`) to a method that reads this object.
+    pub fn arg_of(&self, var: &str, optional: &[String]) -> String {
+        match (self.optional, optional.iter().any(|v| v == var)) {
+            (true, true) => format!("{var}.as_ref()"),
+            (true, false) => format!("Some(&{var})"),
+            (false, _) => format!("&{var}"),
+        }
+    }
+
+    /// How a handler loads it, from the object `from` (the object of the
+    /// handler, or the one it is reached from) with the client `db` (`&*tx`,
+    /// or `&**db` outside a transaction); `lock` holds a single object until
+    /// the transaction ends; `from_optional`: `from` is an `Option`. The variable is
+    /// an `Option` when that object may be missing.
+    pub fn load_in(&self, db: &str, from: &str, from_optional: bool, lock: bool) -> String {
         if self.list {
-            format!(
+            return format!(
                 "let {} = store::{}_by_{}({db}, {from}.id).await?;",
                 self.var, self.store, self.key
-            )
-        } else {
-            format!(
-                "let {} = store::{}_get({db}, {from}.{}, {lock}).await?;",
-                self.var, self.store, self.key
-            )
+            );
         }
+        let key = match (from_optional, self.nullable) {
+            (false, false) => {
+                return format!(
+                    "let {} = store::{}_get({db}, {from}.{}, {lock}).await?;",
+                    self.var, self.store, self.key
+                );
+            }
+            (false, true) => format!("{from}.{}", self.key),
+            (true, false) => format!("{from}.as_ref().map(|o| o.{})", self.key),
+            (true, true) => format!("{from}.as_ref().and_then(|o| o.{})", self.key),
+        };
+        format!(
+            "let {} = match {key} {{\n    Some(key) => Some(store::{}_get({db}, key, {lock}).await?),\n    None => None,\n}};",
+            self.var, self.store
+        )
+    }
+
+    /// Whether the variable `load_in` gives is an `Option`.
+    pub fn loads_optional(&self, from_optional: bool) -> bool {
+        !self.list && (from_optional || self.nullable)
     }
 }
 
@@ -118,13 +157,16 @@ pub fn rule_links(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<Link>, Cartr
 /// says. The single objects of one class it locks (`the origin`, `the
 /// border`, `the country of the customer`) are locked together in the order
 /// of their ids, once the objects they are reached from are loaded, so two
-/// handlers that lock several of them do not wait on each other. Lines at
-/// `indent`.
+/// handlers that lock several of them do not wait on each other (objects
+/// that may be missing are locked one by one). Lines at `indent`;
+/// `optional`: the variables holding an `Option`, extended with those
+/// loaded so.
 pub fn loads(
     links: &[&Link],
     from_of: impl Fn(&Link) -> String,
     lock_of: impl Fn(&Link) -> bool,
     indent: usize,
+    optional: &mut Vec<String>,
 ) -> String {
     let pad = " ".repeat(indent);
     let mut order: Vec<&Link> = links.to_vec();
@@ -140,7 +182,7 @@ pub fn loads(
         let members: Vec<&Link> = order
             .iter()
             .copied()
-            .filter(|m| !m.list && lock_of(m) && m.store == store)
+            .filter(|m| !m.list && !m.optional && lock_of(m) && m.store == store)
             .collect();
         if members.len() < 2
             || members
@@ -208,7 +250,14 @@ pub fn loads(
                 "{pad}{{\n{pad}    {array}\n{pad}    keys.sort();\n{pad}    for key in keys {{\n{pad}        store::{store}_get(&*tx, key, true).await?;\n{pad}    }}\n{pad}}}\n"
             ));
         }
-        s.push_str(&format!("{pad}{}\n", l.load(&from_of(l), lock)));
+        let from = from_of(l);
+        let from_optional = optional.contains(&from);
+        for line in l.load_in("&*tx", &from, from_optional, lock).lines() {
+            s.push_str(&format!("{pad}{line}\n"));
+        }
+        if l.loads_optional(from_optional) {
+            optional.push(l.var.clone());
+        }
     }
     s
 }
@@ -229,8 +278,8 @@ pub fn links_of(
     }
     let mut links: Vec<Link> = Vec::new();
     for path in paths {
-        let (near, from) = match &path[..path.len() - 1] {
-            [] => (c.class.id.clone(), None),
+        let (near, from, after_optional) = match &path[..path.len() - 1] {
+            [] => (c.class.id.clone(), None, false),
             before => {
                 let prev = links
                     .iter()
@@ -239,6 +288,7 @@ pub fn links_of(
                 (
                     participant(view.model, &before[before.len() - 1]),
                     Some(prev.var.clone()),
+                    prev.optional,
                 )
             }
         };
@@ -251,23 +301,10 @@ pub fn links_of(
             .iter()
             .find(|v| v.class.id == near)
             .ok_or_else(|| unsupported(element, format!("{near} is not stored")))?;
-        if near_view
-            .fields
-            .iter()
-            .any(|f| f.column.source.as_deref() == Some(end.as_str()) && f.column.nullable)
-        {
-            return Err(unsupported(
-                element,
-                format!(
-                    "the {} may be absent: services do not read an end that may be empty yet (optional values are not generated for services)",
-                    tuml_words(&name(end))
-                ),
-            ));
-        }
         let key = near_view
             .fields
             .iter()
-            .find(|f| f.column.source.as_deref() == Some(end.as_str()) && !f.column.nullable)
+            .find(|f| f.column.source.as_deref() == Some(end.as_str()))
             .ok_or_else(|| {
                 unsupported(
                     element,
@@ -305,6 +342,8 @@ pub fn links_of(
             store: target_view.var.clone(),
             ty: target_view.name.clone(),
             list: false,
+            nullable: key.column.nullable,
+            optional: key.column.nullable || after_optional,
         });
     }
     // The objects of ends holding a list: the far class refers to this one.
@@ -342,16 +381,6 @@ pub fn links_of(
                     ),
                 )
             })?;
-        if key.column.nullable {
-            return Err(unsupported(
-                element,
-                format!(
-                    "an object of the {} may have no {}: services do not read such a list yet (optional values are not generated for services)",
-                    tuml_words(name),
-                    tuml_words(near_end.rsplit_once('.').map_or("", |(_, n)| n))
-                ),
-            ));
-        }
         if params
             .iter()
             .any(|p| rust::ident(&rust::snake(&p.name)) == var)
@@ -375,14 +404,17 @@ pub fn links_of(
             store: target_view.var.clone(),
             ty: target_view.name.clone(),
             list: true,
+            nullable: key.column.nullable,
+            optional: false,
         });
     }
     Ok(links)
 }
 
 /// Names of the handlers' own variables, which an object cannot take.
-const RESERVED: [&str; 11] = [
+const RESERVED: [&str; 12] = [
     "item", "db", "tx", "id", "app", "params", "new", "changes", "other", "owner", "broken",
+    "given",
 ];
 
 fn participant(model: &Model, end: &str) -> String {

@@ -472,9 +472,13 @@ Rule "a nickname is not the name" for a Contact:
 
 Only an optional value, or an end of an association that may be empty, can
 be present or absent. In a new object, an
-optional value without an initial value is absent. Services and fixed-size
-targets do not generate these conditions yet (fixed-size targets refuse
-optional values altogether).
+optional value without an initial value is absent. Services generate these
+conditions: a comparison reads `self.age.is_some_and(|given| given >= 18)`,
+so it holds only when the value is given, and `not` around it holds when
+the value is absent. They refuse a comparison of two optional values
+(compare one of them after `is present`). Fixed-size targets refuse
+optional values altogether, and SQL finders refuse them, since SQL's
+`NULL` does not negate the same way.
 
 ### Text tests
 
@@ -1005,8 +1009,13 @@ association, and the objects of one class a change locks are locked in the
 order of their ids. A finder reads another object in SQL, by a subquery; a
 query of a list (below) gets the objects it reads from its handler, which
 loads them by their foreign keys and passes them to the class's method. An
-end that may be empty is refused by services for now (they do not generate
-optional values yet); fixed-size targets refuse associations.
+end that may be empty gives services an object that may be missing
+(`Option<&Person>`): `the assignee is present` tests it, `the away of the
+assignee is equal to false` holds only when the assignee is there, and an
+object reached through it (`the country of the assignee`) may be missing
+too. A value that may be absent of an object that may be missing is read
+when it is a number or a truth value; a text or a value of an enumeration
+in that position is refused. Fixed-size targets refuse associations.
 
 ## Queries
 

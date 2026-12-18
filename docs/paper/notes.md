@@ -351,3 +351,20 @@ left to the database's deadlock detection and answered `409 busy`, so a
 client retries rather than getting a 500. Experiment idea: how often the
 busy answer occurs under a concurrent load generated from the model, with
 and without the sorted locks.
+
+## 2026-12-18: optional values in services, as the self cartridge reads them
+
+A comparison that reads an optional value holds only when the value is
+given, so `not (the age is at least 18)` holds for a contact with no age.
+This is the reading the self cartridge already generates for qed's own
+rules (`is_some_and`). Decision: services read optional values the same way,
+for values of the object, of objects reached through ends that may be
+empty, and for those objects themselves (`the assignee is present`). Two
+optional values are not compared to each other, because which reading
+people expect is unclear (both absent: equal or not?). SQL finders keep
+refusing optional values, because SQL's three-valued logic makes `NOT` of
+an unknown comparison unknown rather than true, which would answer a
+different query than the services' methods. Experiment idea: where the
+gate's own semantics of absent values (strict: an expression reading an
+absent value has no value) and this reading differ, and whether to align
+the gate on it.

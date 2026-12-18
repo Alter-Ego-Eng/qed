@@ -42,6 +42,10 @@ pub fn string(text: &str) -> String {
     format!("{text:?}")
 }
 
+mod optional;
+pub use optional::{GIVEN, Optional};
+use optional::{Given, optional_operand};
+
 /// Types of model expressions, as far as Rust generation needs them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ty {
@@ -79,6 +83,11 @@ pub trait Scope {
     fn call(&self, _id: &str) -> Option<(String, Ty)> {
         None
     }
+    /// An optional value (an attribute by id, a value of another object or
+    /// that object, as [`procedure::optional_input`] names them).
+    fn optional(&self, _input: &str) -> Option<Optional> {
+        None
+    }
 }
 
 /// The scope of a quantifier's condition: its element, named like a
@@ -112,6 +121,9 @@ impl Scope for Element<'_> {
     }
     fn call(&self, id: &str) -> Option<(String, Ty)> {
         self.inner.call(id)
+    }
+    fn optional(&self, input: &str) -> Option<Optional> {
+        self.inner.optional(input)
     }
 }
 
@@ -279,10 +291,41 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             })?;
             atom(text, ty)
         }
+        // Whether an optional value is given.
+        Value::Name { name } if procedure::parse_presence_input(name).is_some() => {
+            let (input, present) = procedure::parse_presence_input(name).expect("checked");
+            let o = scope.optional(&input).ok_or_else(|| {
+                unsupported(
+                    element,
+                    format!("whether {input} is present is not generated for this target"),
+                )
+            })?;
+            let test = if present { "is_some" } else { "is_none" };
+            node(Doc::atom(o.option).method(test, vec![]), Ty::Bool)
+        }
         Value::Name { name } => {
-            let (text, ty) = scope
-                .param(name)
-                .ok_or_else(|| unsupported(element, format!("unknown parameter {name}")))?;
+            let (text, ty) = scope.param(name).ok_or_else(|| {
+                if let Some((path, attr)) = procedure::parse_linked_input(name)
+                    && scope.optional(name).is_some()
+                {
+                    let end = path.last().map_or("", |e| e.rsplit('.').next().unwrap_or(e));
+                    unsupported(
+                        element,
+                        format!(
+                            "{attr} of the {end}, which may be missing, is read only in a comparison (\"… is at least 18\") or with \"is present\""
+                        ),
+                    )
+                } else if procedure::parse_linked_input(name).is_some() {
+                    unsupported(
+                        element,
+                        format!(
+                            "{name}: a text or a value of an enumeration that may be absent, of an object that may be missing, is not read by this target: test \"is present\" on the object and compare a value that is always given"
+                        ),
+                    )
+                } else {
+                    unsupported(element, format!("unknown parameter {name}"))
+                }
+            })?;
             atom(text, ty)
         }
         Value::Apply {
@@ -571,6 +614,53 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             right: rhs,
         } if matches!(rhs.as_ref(), Value::Constant { value: 1 }) => {
             translate(element, lhs, scope)?
+        }
+        // A comparison with an optional value holds when it is given and
+        // compares so: `self.age.is_some_and(|given| given >= 18)`.
+        Value::Binary {
+            operator:
+                op @ (Operator::Eq
+                | Operator::Ne
+                | Operator::Lt
+                | Operator::Le
+                | Operator::Gt
+                | Operator::Ge),
+            left: lhs,
+            right: rhs,
+        } if optional_operand(lhs, scope).is_some() || optional_operand(rhs, scope).is_some() => {
+            let (input, o) = match (optional_operand(lhs, scope), optional_operand(rhs, scope)) {
+                (Some(_), Some(_)) => {
+                    return Err(unsupported(
+                        element,
+                        "a comparison of two optional values (compare one of them after \"is present\")"
+                            .to_string(),
+                    ));
+                }
+                (Some(x), None) | (None, Some(x)) => x,
+                (None, None) => unreachable!("matched"),
+            };
+            let inner = Given {
+                inner: scope,
+                input: &input,
+                given: o.given(),
+                ty: o.ty.clone(),
+            };
+            let body = translate(
+                element,
+                &Value::Binary {
+                    operator: op.clone(),
+                    left: lhs.clone(),
+                    right: rhs.clone(),
+                },
+                &inner,
+            )?;
+            node(
+                o.tested().method(
+                    "is_some_and",
+                    vec![Doc::closure(format!("|{GIVEN}|"), body.doc)],
+                ),
+                Ty::Bool,
+            )
         }
         // `x == true` is `x`, `x == false` is `!x` (clippy's
         // `bool_comparison`).

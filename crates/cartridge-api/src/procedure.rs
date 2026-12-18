@@ -150,8 +150,12 @@ pub fn lower(e: &Expr) -> Value {
         Expr::Member { attr, .. } => {
             unreachable!("navigation to {attr} is refused before lowering")
         }
-        // The bounded view refuses optional values (`Construct::OptionalValue`).
-        Expr::Presence { .. } => unreachable!("optional values are refused before lowering"),
+        // Whether an optional value is given (the bounded view refuses
+        // optional values, `Construct::OptionalValue`): an input the
+        // cartridge's scope answers, `?yes:Contact.age`.
+        Expr::Presence { value, present } => Value::Name {
+            name: presence_input(&optional_input(value), *present),
+        },
         // The bounded view refuses text tests (`Construct::Text`).
         Expr::TextTest { .. } => unreachable!("text tests are refused before lowering"),
         Expr::Reachable { edges, .. } => {
@@ -486,9 +490,40 @@ pub fn linked_path(e: &Expr) -> Option<Vec<String>> {
 fn stray_links(e: &Expr) -> bool {
     match e {
         Expr::Member { object, .. } if linked_path(object).is_some() => false,
+        // Whether the object is there (`the assignee is present`).
+        Expr::Presence { value, .. } if linked_path(value).is_some() => false,
         Expr::Linked { .. } | Expr::LinkedFrom { .. } => true,
         _ => qed_model::expr::children(e).into_iter().any(stray_links),
     }
+}
+
+/// What an optional value read in an expression is, as the cartridge's
+/// scope names it: an attribute of the object (`Contact.age`), a value of
+/// an object reached through associations (`@Assigns.assignee/Person.away`),
+/// or that object itself (`@Assigns.assignee`).
+pub fn optional_input(e: &Expr) -> String {
+    match e {
+        Expr::AttrRef { attr } => attr.clone(),
+        Expr::Member { object, attr } if linked_path(object).is_some() => {
+            linked_input(&linked_path(object).expect("checked"), attr)
+        }
+        _ => match linked_path(e) {
+            Some(path) => format!("@{}", path.join(">")),
+            None => unreachable!("only values and objects are present or absent"),
+        },
+    }
+}
+
+/// The name under which whether an optional value is given is an input of
+/// the expression: `?yes:Contact.age`, `?no:@Assigns.assignee`.
+pub fn presence_input(input: &str, present: bool) -> String {
+    format!("?{}:{input}", if present { "yes" } else { "no" })
+}
+
+/// The optional value and whether it must be given, or `None`.
+pub fn parse_presence_input(name: &str) -> Option<(String, bool)> {
+    let (which, input) = name.strip_prefix('?')?.split_once(':')?;
+    Some((input.to_string(), which == "yes"))
 }
 
 /// The name under which the objects of an end holding a list are an input
@@ -554,9 +589,12 @@ pub fn parse_linked_input(name: &str) -> Option<(Vec<String>, String)> {
 /// Every object path an expression reads values of, prefixes first: the
 /// objects to load before the event, in the order to load them.
 pub fn linked_paths(e: &Expr, out: &mut Vec<Vec<String>>) {
-    if let Expr::Member { object, .. } = e
-        && let Some(p) = linked_path(object)
-    {
+    let object = match e {
+        Expr::Member { object, .. } => Some(object.as_ref()),
+        Expr::Presence { value, .. } if linked_path(value).is_some() => Some(value.as_ref()),
+        _ => None,
+    };
+    if let Some(p) = object.and_then(linked_path) {
         for n in 1..=p.len() {
             if !out.contains(&p[..n].to_vec()) {
                 out.push(p[..n].to_vec());
@@ -582,10 +620,6 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         let has = |f: &dyn Fn(&Expr) -> bool| qed_model::expr::any(e, &f);
         let reason = if has(&|x| matches!(x, Expr::PowerOfTwo { .. })) {
             "`2 to the power of …` is not generated for services yet"
-        } else if has(
-            &|x| matches!(x, Expr::Presence { value, .. } if linked_path(value).is_some()),
-        ) {
-            "whether an object reached through an association is present (\"the assignee is present\") is not generated for services yet: optional values are not"
         } else if stray_links(e) {
             "an object reached through an association is used as a whole; services read its values (\"the name of the customer\")"
         } else if has(&|x| matches!(x, Expr::AllDistinct { .. })) {
@@ -593,8 +627,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
         } else if has(&|x| {
             matches!(
                 x,
-                Expr::Presence { .. }
-                    | Expr::ElementsOf { .. }
+                Expr::ElementsOf { .. }
                     | Expr::Parts { .. }
                     | Expr::Reachable { .. }
                     | Expr::TextTest { .. }
@@ -602,7 +635,7 @@ pub fn refuse_navigation(model: &qed_model::ir::Model) -> Result<(), crate::Cart
             )
         }) || stray_members(e, &mut Vec::new())
         {
-            "reading an attribute of another object (\"the source of the transition\") or whether an optional value is present is not generated for services yet"
+            "reading an attribute of another object (\"the source of the transition\") is not generated for services yet"
         } else {
             return;
         };

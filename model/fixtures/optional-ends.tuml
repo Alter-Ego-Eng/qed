@@ -1,0 +1,56 @@
+Model Assignments, version 1.
+> Optional values and ends that may be empty, read by services: whether a
+> value or an object is present, comparisons that hold only when it is,
+> a value of an object that may be missing, a chain through such an object,
+> and the objects of a list whose end may be empty.
+
+A Country has:
+  - code: text
+  - open: boolean, initially true
+  - motto: optional text
+
+A Person has:
+  - name: text
+  - nickname: optional text
+  - age: optional integer from 0 to 150
+  - away: boolean, initially false
+  - estimates: list of at most 8 integer from 0 to 100
+
+Rule "a nickname is not the name" for a Person:
+  the nickname is absent or the nickname is not equal to the name.
+
+Rule "a motto is not a name" for a Person:
+  the motto of the country is absent or the motto of the country is not equal to the name.
+
+Rule "few tasks" for a Person:
+  the number of the tasks is at most 20.
+
+A Task has:
+  - title: text
+  - urgent: boolean, initially false
+  - effort: integer from 0 to 100, initially 0
+
+Rule "urgent tasks have someone present" for a Task:
+  the urgent is equal to false or (the assignee is present and the away of the assignee is equal to false).
+
+Rule "assigned in an open country" for a Task:
+  the assignee is absent or the open of the country of the assignee is equal to true.
+
+Rule "big tasks for adults" for a Task:
+  the effort is at most 50 or the age of the assignee is at least 18.
+
+State machine Progress for a Task:
+  - states: Open (initial), Started (final)
+  - on start, Open becomes Started if the assignee is present
+
+Association Assigns:
+  - assignee: optional Person
+  - tasks: list of Task
+
+Association Lives:
+  - residents: list of Person
+  - country: Country
+
+Query long estimates for a Person:
+  each estimate of the estimates such that the age is present and the estimate is greater than the age.
+> The estimates above the person's age, when the age is known.

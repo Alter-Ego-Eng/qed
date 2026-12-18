@@ -238,10 +238,11 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 |l| l.from.clone().unwrap_or_else(|| "item".into()),
                 |l| ruled.contains(&l.var),
                 4,
+                &mut Vec::new(),
             );
             let loaded: Vec<String> = refs.iter().map(|l| l.var.clone()).collect();
             for l in &links {
-                args.push(format!("&{}", l.var));
+                args.push(l.arg());
             }
             let checks = collected(format!(
                 "{}{}{}",
@@ -446,8 +447,13 @@ fn own_checks(
         |l| l.from.clone().unwrap_or_else(|| "item".into()),
         |_| true,
         4,
+        &mut links
+            .iter()
+            .filter(|l| l.optional && loaded.contains(&l.var))
+            .map(|l| l.var.clone())
+            .collect(),
     );
-    let args: Vec<String> = links.iter().map(|l| format!("&{}", l.var)).collect();
+    let args: Vec<String> = links.iter().map(|l| l.arg()).collect();
     s.push_str(&format!(
         "    broken.extend(item.linked_violations({}));\n",
         args.join(", ")
@@ -499,6 +505,7 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
                 .iter()
                 .filter(|m| name(&m.var, &bound).is_none())
                 .collect();
+            let mut optional = Vec::new();
             s.push_str(&crate::domain::loads(
                 &unbound,
                 |m| match &m.from {
@@ -507,10 +514,18 @@ fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
                 },
                 |m| m.path.len() > l.path.len() && m.path.starts_with(&l.path) && !m.list,
                 pad.len(),
+                &mut optional,
             ));
+            // An object found on the way back is there, even where the
+            // rule's end may be empty: `Some(&item)`.
             let args: Vec<String> = links
                 .iter()
-                .map(|m| format!("&{}", name(&m.var, &bound).unwrap_or_else(|| m.var.clone())))
+                .map(|m| {
+                    m.arg_of(
+                        &name(&m.var, &bound).unwrap_or_else(|| m.var.clone()),
+                        &optional,
+                    )
+                })
                 .collect();
             s.push_str(&format!(
                 "{pad}broken.extend(other.linked_violations({}));\n",
@@ -545,11 +560,24 @@ fn owner_checks(
                 }
                 // Both owners, locked in the order of their ids so that two
                 // moves in opposite directions do not wait on each other.
+                // An object with no owner (its end may be empty) has none
+                // to check.
+                let each = if l.nullable {
+                    "owners.into_iter().flatten()"
+                } else {
+                    "owners"
+                };
                 (
                     format!(
-                        "    let mut owners = [{was}, item.{}];\n    owners.sort();\n    for key in owners {{\n",
+                        "    let mut owners = [{was}, item.{}];\n    owners.sort();\n    for key in {each} {{\n",
                         l.key
                     ),
+                    "key".to_string(),
+                    "        ",
+                )
+            } else if l.nullable {
+                (
+                    format!("    if let Some(key) = item.{} {{\n", l.key),
                     "key".to_string(),
                     "        ",
                 )
@@ -561,12 +589,16 @@ fn owner_checks(
                 "{pad}let owner = store::{}_get(&*tx, {key}, true).await?;\n",
                 owner.var
             ));
-            let mut args = Vec::new();
-            for m in &links {
-                let from = m.from.as_deref().unwrap_or("owner");
-                after.push_str(&format!("{pad}{}\n", m.load(from, false)));
-                args.push(format!("&{}", m.var));
-            }
+            let all: Vec<&crate::domain::Link> = links.iter().collect();
+            let mut optional = Vec::new();
+            after.push_str(&crate::domain::loads(
+                &all,
+                |m| m.from.clone().unwrap_or_else(|| "owner".into()),
+                |_| false,
+                pad.len(),
+                &mut optional,
+            ));
+            let args: Vec<String> = links.iter().map(|m| m.arg_of(&m.var, &optional)).collect();
             after.push_str(&format!(
                 "{pad}broken.extend(owner.linked_violations({}));\n    }}\n",
                 args.join(", ")

@@ -121,13 +121,18 @@ class it needs together, in the order of their ids, once the objects they
 are reached from are loaded. A change that still meets another in the
 opposite order (an object of the rule's own class reached from one another)
 is undone by the database's deadlock detection and answered `409 busy`, to
-be sent again. A mandatory end to the rule's own class cannot be filled
-for a first object until ends may be empty. Queries of a list read other
+be sent again. Queries of a list read other
 objects in services: the handler loads them from the object by their
 foreign keys, outside a transaction since nothing is written, and passes
-them to the class's method, as for an event. With this, services read
-everything the gate types through associations except ends that may be
-empty, which wait for optional values. Known issue, found on 2026-12-18: Rust cannot escape
+them to the class's method, as for an event. Optional values and ends
+that may be empty are read by services: `is present` and `is absent`, and
+comparisons that hold only when the value or the object is there
+(`is_some_and`), as the self cartridge already reads them. A handler loads
+an object that may be missing as an `Option`, and so every object reached
+through it; an object with no owner has no owner's rules to check. With
+this, services read everything the gate types through associations
+(`model/fixtures/optional-ends.tuml`; the deliveries' sponsor is optional,
+so a first customer can be created). Known issue, found on 2026-12-18: Rust cannot escape
 `crate`, `self`, `super` and `Self` with `r#`, so an object, attribute or
 parameter named exactly so gives code that does not compile; the target
 model needs a second list of words, written with a suffix (`crate_`), with
