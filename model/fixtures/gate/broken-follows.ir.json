@@ -87,6 +87,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Part.name",
           "initial": null,
@@ -106,6 +107,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Part.stock",
           "initial": {
@@ -132,6 +134,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Part.weight",
           "initial": {

@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Sensor.readings",
           "initial": null,
@@ -27,6 +28,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Sensor.latest",
           "initial": {
@@ -53,6 +55,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Sensor.firstSeen",
           "initial": {

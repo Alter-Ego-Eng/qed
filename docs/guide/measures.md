@@ -46,13 +46,54 @@ resistances. A misspelled unit is refused with the nearest names. Degrees
 Celsius and Fahrenheit, whose zero is not zero, come later with affine
 units.
 
+## Decimals
+
+A measure may be written with a fixed number of decimals: its
+**resolution**. `measure in metres with 2 decimals` holds lengths to the
+centimetre, written in metres:
+
+```tuml
+Model Flat, version 1.
+
+A Room has:
+> A room of a flat.
+  - width: measure in metres with 2 decimals from 0.6 to 30, initially 2.4
+  - depth: measure in metres with 2 decimals from 0.6 to 30, initially 3
+
+Rule "rooms are wider than a door" for a Room:
+  the width is at least 0.9.
+
+The Room Nook has:
+  - width: 2.5
+  - depth: 2.75
+```
+
+- From 1 to 9 decimals, on attributes (parameters come later).
+- Values are written as decimals with at most that many decimals: `2.405`
+  in metres with 2 decimals is refused where it is written (an initial
+  value, a value of an instance, a fix), or by the gate in a rule or a
+  condition.
+- The model keeps values as written (`"2.5"` in the IR). The range is
+  stored in counts of the resolution: `from 0.6 to 30` is `{"min": 60,
+  "max": 3000}` with `"decimals": 2`.
+- For the gate, the evaluator and the generators, the measure becomes a
+  whole number of its resolution: the width above is a count of hundredths
+  of a metre, and every number written beside it is scaled (`0.9` is 90).
+  Generated code stays in integers (fixed point); no floating point is
+  involved.
+- The resolution is part of the unit: metres with 2 decimals and metres
+  with 3 decimals are the same quantity at different sizes, and the gate
+  refuses to compare them, as for millimetres and metres.
+
 ## What the gate checks
 
 The gate (catalogue entries `U.Mismatch` and `U.Set`) reads the unit of
 every value in rules, conditions, effects and derived values:
 - an attribute or parameter has its unit; another integer or decimal, and
   the number of a list, is a plain number;
-- a number written in the model takes the unit it is used with;
+- a number written in the model takes the unit it is used with; one with
+  more decimals than a measure holds is refused beside it (`900.5` beside
+  millimetres);
 - a product has the product of the units: millimetres times millimetres are
   square millimetres;
 - a sum, a difference, a comparison or a choice between two values of

@@ -70,6 +70,14 @@
       "additionalProperties": false,
       "description": "A property of a class: a value, or a reference to another class.",
       "properties": {
+        "decimals": {
+          "description": "For a measure written with decimals (`measure in metres with 2\ndecimals`): its resolution is one unit divided by 10 to this power.\nIts range is in counts of the resolution (`from 0.6 to 30` is 60 to\n3000); values are written as decimals and lowered to counts for the\ngate and the generators.",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "description": {
           "type": [
             "string",

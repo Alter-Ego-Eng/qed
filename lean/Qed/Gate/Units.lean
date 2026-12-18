@@ -37,6 +37,11 @@ inductive U where
   /-- A number written in the model: of the unit it is used with. -/
   | poly
   | known (u : Measure)
+  /-- A decimal written in the model. Beside a measure it is refused: the
+  lowering (`crates/model/src/decimals.rs`) makes every decimal that fits a
+  measure's resolution a whole number, so one left there has more
+  decimals than the measure holds. -/
+  | decimal
   /-- Not a number, or not followed by the analysis. -/
   | any
   deriving Inhabited
@@ -74,12 +79,21 @@ def ofType (t : TypeRef) (unit : Option Measure) : U :=
 
 def ofAttr (x : Attribute) : U := ofType x.type x.unit
 
+/-- A unit of the catalogue or a product of units, not a plain number. -/
+def isMeasure (u : Measure) : Bool := !same u one
+
+def finer (verb joiner : String) (a : Measure) : String :=
+  s!"{verb} {unitText a} {joiner} a number with more decimals than they hold"
+
 /-- `a` and `b` are of one unit: that unit. -/
 def agree (verb joiner : String) : U → U → Except String U
   | .poly, b => .ok b
   | a, .poly => .ok a
   | .any, _ => .ok .any
   | _, .any => .ok .any
+  | .decimal, .decimal => .ok .decimal
+  | .known a, .decimal | .decimal, .known a =>
+    if isMeasure a then .error (finer verb joiner a) else .ok (.known a)
   | .known a, .known b =>
     if same a b then .ok (.known a)
     else if dims a == dims b then
@@ -89,13 +103,15 @@ def agree (verb joiner : String) : U → U → Except String U
 def mul : U → U → U
   | .poly, b => b
   | a, .poly => a
+  | .decimal, b => b
+  | a, .decimal => a
   | .known a, .known b => .known (times a b)
   | _, _ => .any
 
 /-- The unit of an expression, or why its units do not agree. -/
 def unitOf (Γ : Ctx) : Expr → Except String U
   | .IntLit _ => .ok .poly
-  | .DecimalLit _ => .ok .poly
+  | .DecimalLit _ => .ok .decimal
   | .AttrRef a => .ok ((Γ.attrs.find? (·.id == a)).elim .any ofAttr)
   | .Before a => .ok ((Γ.attrs.find? (·.id == a)).elim .any ofAttr)
   | .ParamRef p => .ok ((Γ.params.find? (·.name == p)).elim .any fun x => ofType x.type x.unit)
@@ -149,6 +165,8 @@ def setOk (Γ : Ctx) (a : Assignment) : Except String U := do
     match agree "" "" (ofAttr x) v, ofAttr x, v with
     | .error _, .known t, .known w =>
       .error s!"sets the {words x.name}, in {unitText t}, to a value in {unitText w}"
+    | .error _, .known t, .decimal =>
+      .error s!"sets the {words x.name}, in {unitText t}, to a number with more decimals than it holds"
     | r, _, _ => r
   | none => pure .any
 

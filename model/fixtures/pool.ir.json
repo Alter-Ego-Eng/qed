@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Pool.slots",
           "initial": {
@@ -31,6 +32,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Pool.tenants",
           "initial": {
@@ -57,6 +59,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Pool.reserved",
           "initial": {

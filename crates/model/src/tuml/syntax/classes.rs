@@ -131,7 +131,7 @@ impl<'t> Parser<'t> {
             let name = self.name("an attribute name")?;
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
-            let range = self.range()?;
+            let range = self.range_with(spec.decimals.unwrap_or(0))?;
             // After the type and range, a comma is always `, initially`: a
             // missing word is reported (and repaired) where it belongs.
             let initial = if self.at(&Tok::Comma) {
@@ -194,7 +194,7 @@ impl<'t> Parser<'t> {
         self.word("at")?;
         self.word("most")?;
         let pos = self.pos();
-        let n = self.bound()?;
+        let n = self.bound(0)?;
         if n < least {
             return Err(Error::at(pos, format!("{what} holds at least {least}")));
         }
@@ -231,28 +231,60 @@ impl<'t> Parser<'t> {
 
     /// `from [negative] N to [negative] M`, after an integer type.
     pub(super) fn range(&mut self) -> Result<Option<RangeDecl>, Error> {
+        self.range_with(0)
+    }
+
+    /// `from MIN to MAX`, for a measure with `decimals` decimals: bounds in
+    /// counts of its resolution (`from 0.6 to 30` with 2 is 60 to 3000).
+    pub(super) fn range_with(&mut self, decimals: u32) -> Result<Option<RangeDecl>, Error> {
         if !self.is_word("from") {
             return Ok(None);
         }
         let pos = self.pos();
         self.bump();
-        let min = self.bound()?;
+        let min = self.bound(decimals)?;
         self.word("to")?;
-        let max = self.bound()?;
+        let max = self.bound(decimals)?;
         Ok(Some(RangeDecl { min, max, pos }))
     }
 
-    pub(super) fn bound(&mut self) -> Result<i64, Error> {
+    pub(super) fn bound(&mut self, decimals: u32) -> Result<i64, Error> {
         let negative = self.eat_word("negative");
         let pos = self.pos();
         match self.peek().clone() {
-            Tok::Number(n) if !n.contains('.') => {
+            Tok::Number(n) if decimals > 0 || !n.contains('.') => {
                 self.bump();
-                let v: i64 = n.parse().map_err(|_| Error::at(pos, "number too large"))?;
+                let v = crate::decimals::count(&n, decimals).ok_or_else(|| {
+                    Error::at(
+                        pos,
+                        format!("{n} is not a number with at most {decimals} decimals"),
+                    )
+                })?;
                 Ok(if negative { -v } else { v })
             }
             _ => self.error("a whole number (a bound of the range)"),
         }
+    }
+
+    /// `with N decimals`, after the unit of a measure.
+    fn decimals(&mut self) -> Result<Option<u32>, Error> {
+        if !self.is_word("with") {
+            return Ok(None);
+        }
+        self.bump();
+        let pos = self.pos();
+        let n = match self.peek().clone() {
+            Tok::Number(n) => n.parse::<u32>().ok().filter(|d| (1..=9).contains(d)),
+            _ => None,
+        };
+        let Some(n) = n else {
+            return self.error("a number of decimals, from 1 to 9");
+        };
+        self.bump();
+        if !self.eat_word("decimals") {
+            return Err(Error::at(pos, "write \"with N decimals\""));
+        }
+        Ok(Some(n))
     }
 
     pub(super) fn type_spec(&mut self) -> Result<TypeSpec, Error> {
@@ -284,6 +316,11 @@ impl<'t> Parser<'t> {
             None
         };
         let unit = self.measure_unit(&ty)?;
+        let decimals = if unit.is_some() {
+            self.decimals()?
+        } else {
+            None
+        };
         Ok(TypeSpec {
             mult,
             max,
@@ -291,6 +328,7 @@ impl<'t> Parser<'t> {
             ty,
             length,
             unit,
+            decimals,
         })
     }
 
@@ -310,6 +348,7 @@ impl<'t> Parser<'t> {
                 Tok::Word(w)
                     if self.tokens[self.i].pos.line == line
                         && w != "from"
+                        && w != "with"
                         && w != "initially"
                         && !is_upper(&w) =>
                 {

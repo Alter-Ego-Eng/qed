@@ -59,6 +59,7 @@ pub(super) fn lower(model: &Model) -> Result<Model, CartridgeError> {
             .ok_or_else(|| unsupported(&sm.id, "an initial state that is not a state"))?;
         c.attrs.push(Attribute {
             unit: None,
+            decimals: None,
             id: format!("{}.{}", c.name, state_attr(sm)),
             name: state_attr(sm),
             kind: AttrKind::Value,

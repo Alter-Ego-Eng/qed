@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Meter.total",
           "initial": {
@@ -31,6 +32,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Meter.readings",
           "initial": null,

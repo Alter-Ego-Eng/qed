@@ -112,6 +112,12 @@ impl Resolver {
                     fine = false;
                     continue;
                 };
+                if let Some(d) = attr.decimals
+                    && self.ok(super::fits(&value, d as u32, target.pos)).is_none()
+                {
+                    fine = false;
+                    continue;
+                }
                 fix.push(Assignment {
                     target: attr.id.clone(),
                     value,

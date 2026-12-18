@@ -424,3 +424,19 @@ the model that writes the instance, which goes through the gate like any
 other change. Experiment idea: give an LLM a design and a catalogue and
 measure how many failing preferences it repairs, with and without the
 fixes as patches, and how often its repairs break a rule.
+
+### 2026-12-18: decimals are a resolution, lowered to fixed point
+
+A measure with decimals (`measure in metres with 2 decimals`) is not a new
+number type: the canonical model keeps what people wrote (`2.40`), and a
+lowering pass, run before the gate, the evaluator and every generator,
+makes the resolution the unit (a hundredth of a metre) and every number
+beside it a count of that resolution. The integer range analysis, the
+unit check and the fixed-size targets (C, Rust no_std, SystemVerilog) are
+reused unchanged, and no floating point enters generated code. Where the
+lowering cannot place a number it leaves it a decimal, which the unit
+check refuses beside a measure: a value is never silently read at the
+wrong scale. This also closed an older gap: `900.5` beside millimetres
+used to pass. Experiment idea: count, on models written by an LLM, how
+often resolutions are exceeded and whether the diagnostics repair them in
+one round.

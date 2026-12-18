@@ -60,3 +60,7 @@ shapes are computed by the program that draws them.
   them (P.*), evaluates them on instances (`qed-check --evaluate`), and
   `qed check --format json` lists the results with each fix as a patch of
   the model that writes the instance.
+- 2026-12-18: 4 continued, measures with decimals (`measure in metres with
+  2 decimals`): values as written in the model, whole numbers of the
+  resolution for the gate and the generators. Conversions between units,
+  then decimals on parameters, when a user needs them.

@@ -33,6 +33,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Person.name",
           "initial": null,
@@ -52,6 +53,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Person.away",
           "initial": {
@@ -87,6 +89,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Task.title",
           "initial": null,
@@ -106,6 +109,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Task.urgent",
           "initial": {

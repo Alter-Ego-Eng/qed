@@ -219,6 +219,12 @@ pub struct Attribute {
     /// The unit of a measure (`measure in millimetres`), whose values are
     /// whole numbers of that unit; none: a plain number.
     pub unit: Option<Unit>,
+    /// For a measure written with decimals (`measure in metres with 2
+    /// decimals`): its resolution is one unit divided by 10 to this power.
+    /// Its range is in counts of the resolution (`from 0.6 to 30` is 60 to
+    /// 3000); values are written as decimals and lowered to counts for the
+    /// gate and the generators.
+    pub decimals: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

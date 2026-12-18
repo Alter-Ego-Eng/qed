@@ -341,6 +341,8 @@ pub struct TypeSpec {
     pub length: Option<i64>,
     /// `measure in UNIT`: the unit's words.
     pub unit: Option<UnitPhrase>,
+    /// `with N decimals`, after the unit.
+    pub decimals: Option<u32>,
 }
 
 /// The unit of a measure as written (`square metres`).

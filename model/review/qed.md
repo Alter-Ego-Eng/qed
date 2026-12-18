@@ -58,6 +58,7 @@ classDiagram
     kind: AttrKind
     description: optional text
     length: optional integer
+    decimals: optional integer from 1 to 9
   }
   class Association {
     id: identifier
@@ -387,6 +388,14 @@ Attributes:
 
   The unit of a measure (`measure in millimetres`), whose values are
   whole numbers of that unit; none: a plain number.
+
+- **decimals**: optional integer from 1 to 9
+
+  For a measure written with decimals (`measure in metres with 2
+  decimals`): its resolution is one unit divided by 10 to this power.
+  Its range is in counts of the resolution (`from 0.6 to 30` is 60 to
+  3000); values are written as decimals and lowered to counts for the
+  gate and the generators.
 
 Rules:
 

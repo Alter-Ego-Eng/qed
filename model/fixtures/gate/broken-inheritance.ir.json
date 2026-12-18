@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "A.x",
           "initial": null,
@@ -36,6 +37,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "B.y",
           "initial": null,
@@ -67,6 +69,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "C.z",
           "initial": null,

@@ -87,6 +87,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "House.name",
           "initial": null,
@@ -106,6 +107,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The area of the plot the house stands on.",
           "id": "House.plotArea",
           "initial": null,
@@ -224,6 +226,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Room.name",
           "initial": null,
@@ -243,6 +246,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Room.use",
           "initial": null,
@@ -262,6 +266,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The floor area.",
           "id": "Room.area",
           "initial": null,
@@ -284,6 +289,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The floor the room is on; 0 is the ground floor.",
           "id": "Room.level",
           "initial": {
@@ -403,6 +409,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Opening.kind",
           "initial": null,
@@ -422,6 +429,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Opening.facing",
           "initial": null,
@@ -441,6 +449,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The clear width.",
           "id": "Opening.width",
           "initial": null,

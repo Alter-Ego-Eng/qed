@@ -33,6 +33,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Customer.name",
           "initial": null,
@@ -52,6 +53,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Customer.email",
           "initial": null,
@@ -83,6 +85,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Order.total",
           "initial": null,
@@ -102,6 +105,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Order.itemCount",
           "initial": null,
@@ -121,6 +125,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Order.paidAmount",
           "initial": null,
@@ -140,6 +145,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Order.currency",
           "initial": null,

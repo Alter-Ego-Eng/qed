@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Basket.items",
           "initial": null,
@@ -27,6 +28,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Basket.heavy",
           "initial": {
@@ -53,6 +55,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Basket.load",
           "initial": {

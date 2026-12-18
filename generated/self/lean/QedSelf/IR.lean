@@ -166,6 +166,12 @@ structure Attribute where
   /-- The unit of a measure (`measure in millimetres`), whose values are
     whole numbers of that unit; none: a plain number. -/
   unit : Option Unit
+  /-- For a measure written with decimals (`measure in metres with 2
+    decimals`): its resolution is one unit divided by 10 to this power.
+    Its range is in counts of the resolution (`from 0.6 to 30` is 60 to
+    3000); values are written as decimals and lowered to counts for the
+    gate and the generators. -/
+  decimals : Option Int
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Attribute where
@@ -179,7 +185,8 @@ instance : ToJson Attribute where
     ("initial", (Json.ofOption toJson) x.initial),
     ("description", (Json.ofOption toJson) x.description),
     ("length", (Json.ofOption toJson) x.length),
-    ("unit", (Json.ofOption toJson) x.unit)]
+    ("unit", (Json.ofOption toJson) x.unit),
+    ("decimals", (Json.ofOption toJson) x.decimals)]
 
 instance : FromJson Attribute where
   fromJson? j := do
@@ -193,7 +200,8 @@ instance : FromJson Attribute where
       initial := (← j.getWith (Json.toOption fromJson?) "initial"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       length := (← j.getWith (Json.toOption fromJson?) "length"),
-      unit := (← j.getWith (Json.toOption fromJson?) "unit") }
+      unit := (← j.getWith (Json.toOption fromJson?) "unit"),
+      decimals := (← j.getWith (Json.toOption fromJson?) "decimals") }
 
 structure Invariant where
   id : Id

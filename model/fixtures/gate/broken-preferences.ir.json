@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Flat.rooms",
           "initial": {
@@ -31,6 +32,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Flat.floor",
           "initial": {
@@ -69,6 +71,7 @@
           }
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Flat.width",
           "initial": {
@@ -119,6 +122,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Studio.loft",
           "initial": {

@@ -478,6 +478,7 @@ impl Resolver {
             ty,
             length,
             unit: written_unit,
+            decimals,
         } = &decl.spec;
         let r#type = self.type_ref(ty)?;
         if *reference && !matches!(r#type, TypeRef::ClassTypeRef { .. }) {
@@ -508,9 +509,16 @@ impl Resolver {
                 max: r.max,
             }),
             initial: match &decl.initial {
-                Some(e) => Some(self.literal(e)?),
+                Some(e) => {
+                    let v = self.literal(e)?;
+                    if let Some(d) = decimals {
+                        fits(&v, *d, decl.name.pos)?;
+                    }
+                    Some(v)
+                }
                 None => None,
             },
+            decimals: decimals.map(i64::from),
             length: *length,
             description: decl.description.clone(),
         })
@@ -760,4 +768,21 @@ fn unit(written: Option<&syntax::UnitPhrase>) -> Result<Option<crate::types::Uni
             None => e,
         }
     })
+}
+
+/// A value written for a measure with `d` decimals (`2.40`): a number with
+/// at most `d` decimals.
+pub(super) fn fits(v: &Expr, d: u32, pos: Pos) -> Result<(), Error> {
+    let text = match v {
+        Expr::IntLit { value } => value.unsigned_abs().to_string(),
+        Expr::DecimalLit { value } => value.trim_start_matches('-').to_string(),
+        _ => return Ok(()),
+    };
+    if crate::decimals::count(&text, d).is_none() {
+        return Err(Error::at(
+            pos,
+            format!("{text} has more than {d} decimals, the resolution of this measure"),
+        ));
+    }
+    Ok(())
 }

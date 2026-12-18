@@ -335,7 +335,17 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                     alt(vec![lit("reference"), lit("references")]),
                     lit("to"),
                 ])),
-                r("typename"),
+                alt(vec![r("decimal_measure"), r("typename")]),
+            ]),
+        ),
+        // A measure with decimals (attributes only): its resolution.
+        (
+            "decimal_measure",
+            seq(vec![
+                r("measure"),
+                lit("with"),
+                r("NUMBER"),
+                lit("decimals"),
             ]),
         ),
         (

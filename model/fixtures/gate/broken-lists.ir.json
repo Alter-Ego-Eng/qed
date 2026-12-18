@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Logger.readings",
           "initial": null,
@@ -27,6 +28,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Logger.small",
           "initial": null,
@@ -49,6 +51,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Logger.label",
           "initial": {
@@ -72,6 +75,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Logger.total",
           "initial": {

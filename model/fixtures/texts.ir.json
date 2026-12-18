@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Label.code",
           "initial": null,
@@ -24,6 +25,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Label.slug",
           "initial": null,

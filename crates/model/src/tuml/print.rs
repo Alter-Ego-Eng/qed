@@ -491,12 +491,14 @@ fn attribute_line(a: &Attribute) -> Result<String> {
 
 /// ` from 0 to 1200`, ` from negative 40 to 125`.
 fn range_text(r: &Option<Range>) -> String {
+    range_text_with(r, 0)
+}
+
+/// A range in counts of `10^-decimals`, as written (` from 0.6 to 30`).
+fn range_text_with(r: &Option<Range>, decimals: u32) -> String {
     let bound = |v: i64| {
-        if v < 0 {
-            format!("negative {}", v.unsigned_abs())
-        } else {
-            v.to_string()
-        }
+        let t = crate::decimals::text(v.abs(), decimals);
+        if v < 0 { format!("negative {t}") } else { t }
     };
     match r {
         Some(r) => format!(" from {} to {}", bound(r.min), bound(r.max)),
@@ -542,6 +544,11 @@ fn measure_name(t: &TypeRef, unit: Option<&crate::types::Unit>) -> String {
     }
 }
 
+/// ` with 2 decimals`, after the unit of a measure.
+fn decimals_text(d: Option<i64>) -> String {
+    d.map(|d| format!(" with {d} decimals")).unwrap_or_default()
+}
+
 fn attr_type(a: &Attribute) -> Result<String> {
     let m = mult(&a.id, &a.multiplicity)?;
     let reference = match a.kind {
@@ -550,10 +557,11 @@ fn attr_type(a: &Attribute) -> Result<String> {
         AttrKind::Ref => "reference to ",
     };
     Ok(format!(
-        "{m}{reference}{}{}{}",
+        "{m}{reference}{}{}{}{}",
         measure_name(&a.r#type, a.unit.as_ref()),
+        decimals_text(a.decimals),
         length_text(a.length),
-        range_text(&a.range)
+        range_text_with(&a.range, a.decimals.unwrap_or(0) as u32)
     ))
 }
 

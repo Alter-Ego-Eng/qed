@@ -5,6 +5,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Room.width",
           "initial": {
@@ -43,6 +44,7 @@
           }
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Room.depth",
           "initial": {
@@ -81,6 +83,7 @@
           }
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Room.floor",
           "initial": {
@@ -119,6 +122,7 @@
           }
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Room.span",
           "initial": {
@@ -157,6 +161,7 @@
           }
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Room.doors",
           "initial": {

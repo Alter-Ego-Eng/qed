@@ -77,6 +77,7 @@ pub fn lower(model: &Model) -> Model {
         let counter = format!("{}.{COUNTER}", c.name);
         c.attrs.push(Attribute {
             unit: None,
+            decimals: None,
             id: counter.clone(),
             name: COUNTER.to_string(),
             kind: AttrKind::Value,

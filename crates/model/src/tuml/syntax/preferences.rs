@@ -41,7 +41,7 @@ impl Parser<'_> {
             self.bump();
             self.bump();
             let pos = self.pos();
-            weight = Some((self.bound()?, pos));
+            weight = Some((self.bound(0)?, pos));
         }
         if item(self, "applies") {
             self.bump();

@@ -141,6 +141,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Country.code",
           "initial": null,
@@ -160,6 +161,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Country.open",
           "initial": {
@@ -195,6 +197,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Customer.name",
           "initial": null,
@@ -214,6 +217,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Customer.blocked",
           "initial": {
@@ -237,6 +241,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The heaviest delivery the customer accepts.",
           "id": "Customer.heaviest",
           "initial": {
@@ -263,6 +268,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The weights the customer asked for lately.",
           "id": "Customer.recentWeights",
           "initial": null,
@@ -453,6 +459,7 @@
       "abstract": false,
       "attrs": [
         {
+          "decimals": null,
           "description": null,
           "id": "Delivery.weight",
           "initial": {
@@ -479,6 +486,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": null,
           "id": "Delivery.destination",
           "initial": {
@@ -502,6 +510,7 @@
           "unit": null
         },
         {
+          "decimals": null,
           "description": "The heaviest weight the customer accepted when the delivery shipped.",
           "id": "Delivery.allowance",
           "initial": {

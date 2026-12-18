@@ -164,10 +164,23 @@ fn datum(feature: &Feature, v: &SynExpr) -> Result<Datum, Error> {
         Expr::DecimalLit { value } => Datum::DecimalDatum { value },
         _ => unreachable!("a number is an integer or a decimal"),
     };
+    // A measure with decimals holds no finer value (`2.405` with 2).
+    let fine = |text: &str, pos: Pos| match feature {
+        Feature::Attribute(Attribute {
+            decimals: Some(d), ..
+        }) => super::fits(&number(text, false, pos)?, *d as u32, pos),
+        _ => Ok(()),
+    };
     match v {
-        SynExpr::Number(text, pos) => Ok(literal(number(text, false, *pos)?)),
+        SynExpr::Number(text, pos) => {
+            fine(text, *pos)?;
+            Ok(literal(number(text, false, *pos)?))
+        }
         SynExpr::Negative(x) => match x.as_ref() {
-            SynExpr::Number(text, pos) => Ok(literal(number(text, true, *pos)?)),
+            SynExpr::Number(text, pos) => {
+                fine(text, *pos)?;
+                Ok(literal(number(text, true, *pos)?))
+            }
             _ => Err(not_a_value(v)),
         },
         SynExpr::Text(s) => Ok(Datum::TextDatum { value: s.clone() }),

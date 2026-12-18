@@ -75,6 +75,7 @@ pub mod transformation;
 pub mod diagnostics;
 
 pub mod canonical;
+pub mod decimals;
 pub mod derived;
 pub mod expr;
 pub mod grammar;
