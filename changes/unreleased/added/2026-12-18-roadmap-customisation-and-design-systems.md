@@ -1,0 +1,1 @@
+- Roadmap steps 50, cartridges outside qed made stable and simple (protocol schema, conformance test, views, starter kits, optional sandboxed templates), and 51, design systems lifted into models and coupled with interaction flows to generate accessible, consistent interfaces.

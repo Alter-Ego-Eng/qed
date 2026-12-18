@@ -1,0 +1,97 @@
+# Open to customisation: cartridges outside qed (step 50)
+
+Asked by the maintainer on 2026-12-18.
+
+A team should be able to add its own generator without forking qed. It
+should write it in its own repository, in the language it likes, and keep
+it as trustworthy as the cartridges built into qed. Command cartridges
+(step 49, [Command cartridges](../guide/commands.md)) already give the
+boundary: JSON in, files out, two runs compared byte for byte. This step
+makes that boundary stable, documented and easy to start from. It also
+lets a team describe its generator in the controlled language, not only
+in code.
+
+## Order of work
+
+1. **A stable protocol.** `qed.command.v1` gets a JSON Schema for its input
+   and its output (`docs/reference/command.v1.schema.json`), a
+   compatibility policy (fields are only added within a version), and a
+   conformance test any program can run (`qed command-test PROFILE`):
+   - malformed output, unsafe paths and nondeterminism are reported with
+     the rule broken, as the gate reports a model's problems;
+   - a refusal names its model element, so it shows in the editor like a
+     gate diagnostic.
+2. **Profiles that travel.** `program` paths resolve from the profile's
+   directory (`{profile_dir}`), so a committed profile runs wherever qed
+   is run from. A profile can live in the team's repository
+   (`qed gen --profile-file PATH`). The program is pinned by version and
+   hash, and qed refuses it when they differ.
+3. **What the program reads, chosen.** The raw IR is a lot to read. A
+   profile asks for a *view* instead: the bounded view (`qed view`), the
+   procedures of each event (step 21), the lowered platform model, or the
+   instances alone. Each view has a schema, so the program reads only what
+   it needs, in qed's names.
+4. **Starter kits.** `qed new-cartridge NAME --lang rust|python|typescript`
+   writes a small working cartridge: it reads the input, prints one file,
+   has a test that runs it through the conformance test, and has a CI
+   workflow. The Rust kit depends on `qed-cartridge-api` from crates.io, so
+   a Rust cartridge can share `Emitter`, the naming rules and the target
+   models (`targets.rs`) with the built-in ones.
+5. **The generator described in the controlled language.** A cartridge
+   states in a `.tuml` model what it needs and gives:
+   - the profile settings it reads;
+   - the model constructs it supports, so qed refuses the others before
+     running it, with the same diagnostics as built-in refusals;
+   - its target conventions, as target models (`model/targets/`):
+     reserved words, storage types, naming.
+   The Lean target gate checks these models as it checks qed's own. The
+   program keeps the printing; the model keeps everything a reviewer reads.
+6. **Registration in a library.** A Rust program can also embed qed and
+   register its cartridges at run time (a `Registry` passed to the
+   harness), for teams that want one binary.
+
+## Templates: a judgement
+
+Should cartridges print through a template engine (minijinja, Tera,
+Askama, Handlebars)? Templates help when the output is mostly fixed text
+with holes in it: configuration files, boilerplate and documentation. They
+hurt where qed's guarantees live:
+- logic moves into templates, out of reach of the type checker and the
+  tests;
+- whitespace and indentation become hard to keep rustfmt- or
+  clang-format-clean, which the fixed point needs;
+- a template can read any field, so the input a generator depends on is no
+  longer stated anywhere;
+- a typo in a variable name shows up when the template runs, not when it is
+  written.
+
+Decision: qed's own cartridges stay hand-written printers in Rust, as
+step 8e and step 38 decided. For cartridges outside qed, templates are
+offered as one option of the starter kits, with these guards:
+- minijinja (pure Rust, small, sandboxed), with no access to the
+  environment, the clock or the file system beyond the cartridge's own
+  templates;
+- iteration only over the view's lists, which are already in a
+  deterministic order;
+- each template declares the view it reads. `qed command-test` checks
+  every variable a template uses against that view's schema, so a misspelt
+  field is caught before generation;
+- the output still goes through the formatter of its language and through
+  the two-run comparison.
+
+A template-driven cartridge is then a set of template files plus a profile
+entry, and needs no code at all. qed runs it in process through the same
+protocol. Whether this is worth its cost is measured on the first external
+cartridges: lines written, mistakes caught, time to the first file.
+
+## Documentation
+
+- A guide, "Writing a cartridge": the protocol, the views, the kits, the
+  templates, the refusals, determinism and pinning.
+- A reference page per view schema, generated like the IR schemas.
+- An example repository outside qed, built in CI against qed's latest
+  release.
+
+## Progress
+
+- 2026-12-18: planned. Command cartridges (the boundary) exist since step 49.
