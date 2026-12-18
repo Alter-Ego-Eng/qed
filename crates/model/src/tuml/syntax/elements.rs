@@ -440,6 +440,7 @@ impl<'t> Parser<'t> {
         } else {
             None
         };
+        let unit = self.measure_unit(&ty)?;
         let range = self.range()?;
         Ok(ParamDecl {
             name,
@@ -447,6 +448,7 @@ impl<'t> Parser<'t> {
             range,
             length,
             capacity,
+            unit,
         })
     }
 }

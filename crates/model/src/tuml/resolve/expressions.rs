@@ -875,6 +875,7 @@ impl Resolver {
             .unwrap_or_default();
         let mut params = scope.params.to_vec();
         params.push(Parameter {
+            unit: None,
             name: v.clone(),
             r#type: crate::ir::TypeRef::ClassTypeRef {
                 target: participant,

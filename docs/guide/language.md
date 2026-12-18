@@ -138,7 +138,8 @@ An Author has:
 | `authors: one or more Author` | one or more | |
 | `reference to Author` / `references to Author` | | points to an existing Author instead of containing one; plural after `list of` and `one or more` |
 
-Built-in types: `text`, `integer`, `decimal`, `boolean`, `identifier`.
+Built-in types: `text`, `integer`, `decimal`, `boolean`, `identifier`, and
+`measure in UNIT` for whole numbers of a unit ([Measures](measures.md)).
 
 ### Ranges and initial values
 

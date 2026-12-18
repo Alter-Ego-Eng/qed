@@ -119,6 +119,17 @@
         },
         "type": {
           "$ref": "types.v1.schema.json#/$defs/TypeRef"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "types.v1.schema.json#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit of a measure (`measure in millimetres`), whose values are\nwhole numbers of that unit; none: a plain number."
         }
       },
       "required": [

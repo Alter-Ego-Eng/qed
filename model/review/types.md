@@ -40,6 +40,19 @@ classDiagram
     length: optional integer
     capacity: optional integer
   }
+  class Unit {
+    name: text
+    length: integer from negative 6 to 6
+    mass: integer from negative 6 to 6
+    time: integer from negative 6 to 6
+    current: integer from negative 6 to 6
+    temperature: integer from negative 6 to 6
+    amount: integer from negative 6 to 6
+    luminosity: integer from negative 6 to 6
+    angle: integer from negative 6 to 6
+    numerator: integer from 1 to 1000000000000000
+    denominator: integer from 1 to 1000000000000000
+  }
   TypeRef <|-- PrimTypeRef
   TypeRef <|-- EnumTypeRef
   EnumTypeRef --> "1" Enum : target
@@ -47,8 +60,10 @@ classDiagram
   ClassTypeRef --> "1" Class : target
   Parameter *-- "1" TypeRef : type
   Parameter *-- "0..1" Range : range
+  Parameter *-- "0..1" Unit : unit
   click Range href "#range" "The inclusive bounds of an integer: #96;from 0 to 1200#96;."
   click TypeRef href "#typeref" "The type of an attribute or parameter."
+  click Unit href "#unit" "The unit of a measure (#96;measure in square metres#96;, step 48): its name as"
 ```
 
 ## PrimType
@@ -143,10 +158,51 @@ Attributes:
   The most values a list parameter of an operation holds (`list of at
   most 8 integer`); events take single values.
 
+- **unit**: optional Unit
+
+  The unit of a measure parameter; none: a plain number.
+
 Rules:
 
 - **the name of a parameter is an identifier**: the name starts with a lowercase letter and the name has only letters and digits.
 
   Like `itemCount`: no markup or other stray character reaches generated code
   (catalogue entry S.Identifier).
+
+## Unit
+
+*Class.*
+
+The unit of a measure (`measure in square metres`, step 48): its name as
+written, its dimension as powers of the base quantities, and its size
+as an exact fraction of the coherent SI unit of that dimension (a
+millimetre is 1/1000 of a metre). Two units of the same dimension and
+size are the same unit.
+
+Attributes:
+
+- **name**: text
+
+- **length**: integer from negative 6 to 6
+
+- **mass**: integer from negative 6 to 6
+
+- **time**: integer from negative 6 to 6
+
+- **current**: integer from negative 6 to 6
+
+- **temperature**: integer from negative 6 to 6
+
+- **amount**: integer from negative 6 to 6
+
+- **luminosity**: integer from negative 6 to 6
+
+- **angle**: integer from negative 6 to 6
+
+  Plane angle, kept apart from pure numbers so that degrees are never
+  added to counts.
+
+- **numerator**: integer from 1 to 1000000000000000
+
+- **denominator**: integer from 1 to 1000000000000000
 

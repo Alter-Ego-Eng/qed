@@ -102,7 +102,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The area of the plot the house stands on.",
@@ -123,7 +124,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -237,7 +239,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -255,7 +258,8 @@
             "EnumTypeRef": {
               "target": "Use"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The floor area.",
@@ -276,7 +280,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The floor the room is on; 0 is the ground floor.",
@@ -301,7 +306,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -412,7 +418,8 @@
             "EnumTypeRef": {
               "target": "Passage"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -430,7 +437,8 @@
             "EnumTypeRef": {
               "target": "Orientation"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The clear width.",
@@ -451,7 +459,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],

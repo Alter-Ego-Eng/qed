@@ -332,12 +332,21 @@ pub enum ModelRule {
     /// a rule of the instance's class is one the gate cannot evaluate on
     /// instances yet (decimals, values computed in rounds, operations)
     IUnevaluated,
+    /// Element: rule, transition, derived value.
+    /// values added, subtracted, compared or chosen between are of one
+    /// unit: a number written in the model takes the unit it is used with,
+    /// a product has the product of the units, and another integer or
+    /// decimal is a plain number
+    UMismatch,
+    /// Element: transition.
+    /// a value set to an attribute is of the attribute's unit
+    USet,
 }
 
 impl ModelRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 74] = [
+    pub const ALL: [Self; 76] = [
         Self::SIdentifier,
         Self::SUniqueId,
         Self::SSuperclass,
@@ -412,6 +421,8 @@ impl ModelRule {
         Self::IMultiplicity,
         Self::IRule,
         Self::IUnevaluated,
+        Self::UMismatch,
+        Self::USet,
     ];
 
     /// The value's name in the model.
@@ -491,6 +502,8 @@ impl ModelRule {
             Self::IMultiplicity => "IMultiplicity",
             Self::IRule => "IRule",
             Self::IUnevaluated => "IUnevaluated",
+            Self::UMismatch => "UMismatch",
+            Self::USet => "USet",
         }
     }
 
@@ -700,6 +713,12 @@ impl ModelRule {
             }
             Self::IUnevaluated => {
                 "Element: instance. A warning.\na rule of the instance's class is one the gate cannot evaluate on\ninstances yet (decimals, values computed in rounds, operations)"
+            }
+            Self::UMismatch => {
+                "Element: rule, transition, derived value.\nvalues added, subtracted, compared or chosen between are of one\nunit: a number written in the model takes the unit it is used with,\na product has the product of the units, and another integer or\ndecimal is a plain number"
+            }
+            Self::USet => {
+                "Element: transition.\na value set to an attribute is of the attribute's unit"
             }
         }
     }

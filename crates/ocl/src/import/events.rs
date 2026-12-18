@@ -34,6 +34,7 @@ pub(super) fn import_event(
         let mut p = match existing {
             Some(p) => p.clone(),
             None => Parameter {
+                unit: None,
                 name: n.clone(),
                 r#type: param_type(old, ty)
                     .ok_or_else(|| format!("line {line}: {ty} is not a type of qed"))?,

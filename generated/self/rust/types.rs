@@ -18,6 +18,7 @@ pub const DECLARED: &[&str] = &[
     "Range",
     "TypeRef",
     "Parameter",
+    "Unit",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -101,6 +102,31 @@ pub struct Parameter {
     /// The most values a list parameter of an operation holds (`list of at
     /// most 8 integer`); events take single values.
     pub capacity: Option<i64>,
+    /// The unit of a measure parameter; none: a plain number.
+    pub unit: Option<Unit>,
+}
+
+/// The unit of a measure (`measure in square metres`, step 48): its name as
+/// written, its dimension as powers of the base quantities, and its size
+/// as an exact fraction of the coherent SI unit of that dimension (a
+/// millimetre is 1/1000 of a metre). Two units of the same dimension and
+/// size are the same unit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Unit {
+    pub name: String,
+    pub length: i64,
+    pub mass: i64,
+    pub time: i64,
+    pub current: i64,
+    pub temperature: i64,
+    pub amount: i64,
+    pub luminosity: i64,
+    /// Plane angle, kept apart from pure numbers so that degrees are never
+    /// added to counts.
+    pub angle: i64,
+    pub numerator: i64,
+    pub denominator: i64,
 }
 
 #[rustfmt::skip]

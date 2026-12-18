@@ -523,6 +523,14 @@ fn type_name(t: &TypeRef) -> String {
     }
 }
 
+/// `measure in UNIT` for a measure, else the type's name.
+fn measure_name(t: &TypeRef, unit: Option<&crate::types::Unit>) -> String {
+    match unit {
+        Some(u) => format!("measure in {}", u.name),
+        None => type_name(t),
+    }
+}
+
 fn attr_type(a: &Attribute) -> Result<String> {
     let m = mult(&a.id, &a.multiplicity)?;
     let reference = match a.kind {
@@ -532,7 +540,7 @@ fn attr_type(a: &Attribute) -> Result<String> {
     };
     Ok(format!(
         "{m}{reference}{}{}{}",
-        type_name(&a.r#type),
+        measure_name(&a.r#type, a.unit.as_ref()),
         length_text(a.length),
         range_text(&a.range)
     ))
@@ -573,7 +581,7 @@ fn param_type(p: &Parameter) -> String {
         "{}{}{}{}",
         p.capacity
             .map_or(String::new(), |n| format!("list of at most {n} ")),
-        type_name(&p.r#type),
+        measure_name(&p.r#type, p.unit.as_ref()),
         length_text(p.length),
         range_text(&p.range)
     )

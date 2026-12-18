@@ -20,7 +20,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -50,7 +51,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -80,7 +82,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],

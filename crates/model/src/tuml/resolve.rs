@@ -372,6 +372,7 @@ impl Resolver {
 
     fn param(&self, p: &ParamDecl) -> Result<Parameter, Error> {
         Ok(Parameter {
+            unit: unit(p.unit.as_ref())?,
             name: self.name(&p.name)?,
             r#type: self.type_ref(&p.ty)?,
             range: p.range.map(|r| Range {
@@ -438,6 +439,8 @@ impl Resolver {
             "decimal" => Some(PrimType::Decimal),
             "boolean" => Some(PrimType::Bool),
             "identifier" => Some(PrimType::Id),
+            // Whole numbers of its unit (step 48).
+            "measure" => Some(PrimType::Int),
             _ => None,
         };
         if let Some(prim) = prim {
@@ -473,6 +476,7 @@ impl Resolver {
             reference,
             ty,
             length,
+            unit: written_unit,
         } = &decl.spec;
         let r#type = self.type_ref(ty)?;
         if *reference && !matches!(r#type, TypeRef::ClassTypeRef { .. }) {
@@ -488,6 +492,7 @@ impl Resolver {
             ));
         }
         Ok(Attribute {
+            unit: unit(written_unit.as_ref())?,
             id: format!("{class}.{name}"),
             name,
             kind: if *reference {
@@ -740,4 +745,18 @@ fn syntax_pos(e: &syntax::Expr) -> Pos {
         syntax::Expr::The(n) | syntax::Expr::Member(n, _) | syntax::Expr::Its(n) => n.pos,
         _ => Pos::default(),
     }
+}
+
+/// The unit of a measure, resolved against the catalogue.
+fn unit(written: Option<&syntax::UnitPhrase>) -> Result<Option<crate::types::Unit>, Error> {
+    let Some(u) = written else {
+        return Ok(None);
+    };
+    crate::units::resolve(&u.words).map(Some).map_err(|r| {
+        let e = Error::at(u.pos, r.message);
+        match r.unknown {
+            Some(w) => e.about(w, r.candidates),
+            None => e,
+        }
+    })
 }

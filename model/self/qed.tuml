@@ -127,6 +127,9 @@ An Attribute has:
   - description: optional text
   - length: optional integer
     > The most characters a text holds (`text of at most 80 characters`).
+  - unit: optional Unit
+    > The unit of a measure (`measure in millimetres`), whose values are
+    > whole numbers of that unit; none: a plain number.
 
 Rule "the name of an attribute is an identifier" for an Attribute:
   the name starts with a lowercase letter and the name has only letters and digits.

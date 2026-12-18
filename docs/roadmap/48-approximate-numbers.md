@@ -97,3 +97,12 @@ model, never from a table in its code:
    target models.
 5. Uncertainty and tolerance comparisons, with interval propagation in the
    gate, and floating point as a profile choice with bounded error.
+
+## Progress
+
+- 2026-12-18: 3 started, brought forward by step 49. Measures in whole
+  numbers of a unit (`measure in square metres`), the unit catalogue as a
+  model of instances (`model/units/units.tuml`; square, cubic and per
+  composed), the unit in the IR, and the Lean unit gate (U.Mismatch, U.Set):
+  sums, comparisons, choices and effects of one unit, products of units.
+  Next: conversions by exact factor, then affine units with 1.

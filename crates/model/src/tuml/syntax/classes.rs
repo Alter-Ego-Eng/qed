@@ -283,17 +283,57 @@ impl<'t> Parser<'t> {
         } else {
             None
         };
+        let unit = self.measure_unit(&ty)?;
         Ok(TypeSpec {
             mult,
             max,
             reference,
             ty,
             length,
+            unit,
         })
     }
 
+    /// `in UNIT`, after `measure`: the words of the unit, up to `from`,
+    /// `initially`, a punctuation mark or the end of the line.
+    pub(super) fn measure_unit(&mut self, ty: &Ident) -> Result<Option<UnitPhrase>, Error> {
+        if ty.text != "measure" {
+            return Ok(None);
+        }
+        self.word("in")?;
+        let pos = self.pos();
+        let line = pos.line;
+        let mut words = Vec::new();
+        loop {
+            self.probe(self.i, Expected::Word("from".into()));
+            match self.peek().clone() {
+                Tok::Word(w)
+                    if self.tokens[self.i].pos.line == line
+                        && w != "from"
+                        && w != "initially"
+                        && !is_upper(&w) =>
+                {
+                    self.bump();
+                    words.push(w);
+                }
+                _ => break,
+            }
+        }
+        if words.is_empty() {
+            return self.error("a unit (millimetres, square metres, millilitres per hour)");
+        }
+        Ok(Some(UnitPhrase { words, pos }))
+    }
+
     pub(super) fn type_name(&mut self) -> Result<Ident, Error> {
-        for w in ["text", "integer", "decimal", "boolean", "identifier"] {
+        for w in [
+            "text",
+            "integer",
+            "decimal",
+            "boolean",
+            "identifier",
+            "measure",
+        ] {
             self.probe(self.i, Expected::Word(w.into()));
         }
         self.probe(self.i, Expected::Upper("a type name".into()));
@@ -301,13 +341,22 @@ impl<'t> Parser<'t> {
         match self.peek().clone() {
             Tok::Word(w)
                 if is_upper(&w)
-                    || ["text", "integer", "decimal", "boolean", "identifier"]
-                        .contains(&w.as_str()) =>
+                    || [
+                        "text",
+                        "integer",
+                        "decimal",
+                        "boolean",
+                        "identifier",
+                        "measure",
+                    ]
+                    .contains(&w.as_str()) =>
             {
                 self.bump();
                 Ok(Ident { text: w, pos })
             }
-            _ => self.error("a type (text, integer, decimal, boolean, identifier or a type name)"),
+            _ => self.error(
+                "a type (text, integer, decimal, boolean, identifier, measure or a type name)",
+            ),
         }
     }
 

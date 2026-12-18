@@ -12,10 +12,9 @@ A Material is one of: Brick, Timber, Glass.
 > What a partition is built of.
 
 A House has:
-> A house on one plot. Areas are in square metres and lengths in
-> millimetres, as integers, until measures with units exist (step 48).
+> A house on one plot.
   - name: text
-  - plot area: integer from 50 to 5000
+  - plot area: measure in square metres from 50 to 5000
     > The area of the plot the house stands on.
 
 Rule "a house has a kitchen" for a House:
@@ -30,7 +29,7 @@ A Room has:
 > A room of a house.
   - name: text
   - use: Use
-  - area: integer from 1 to 500
+  - area: measure in square metres from 1 to 500
     > The floor area.
   - level: integer from 0 to 3, initially 0
     > The floor the room is on; 0 is the ground floor.
@@ -47,7 +46,7 @@ An Opening has:
 > A door or a window in a wall of a room, to another room or to the outside.
   - kind: Passage
   - facing: Orientation
-  - width: integer from 300 to 6000
+  - width: measure in millimetres from 300 to 6000
     > The clear width.
 
 Rule "windows open outside" for an Opening:
@@ -60,8 +59,7 @@ Rule "doors fit the room" for an Opening:
 
 A Partition has:
 > A wall between two rooms of a house, with its own properties.
-  - thickness: integer from 50 to 600
-    > In millimetres.
+  - thickness: measure in millimetres from 50 to 600
   - material: Material, initially Brick
 
 Rule "glass stays thin" for a Partition:

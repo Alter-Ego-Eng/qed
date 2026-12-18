@@ -356,9 +356,22 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 lit("decimal"),
                 lit("boolean"),
                 lit("identifier"),
+                r("measure"),
                 r("UPPER"),
             ]),
         ),
+        // A measure (step 48): whole numbers of a unit, an integer in the IR.
+        ("measure", seq(vec![lit("measure"), lit("in"), r("unit")])),
+        // The unit of a measure: names from `model/units/units.tuml`.
+        (
+            "unit",
+            seq(vec![
+                opt(r("unit_power")),
+                r("name"),
+                opt(seq(vec![lit("per"), opt(r("unit_power")), r("name")])),
+            ]),
+        ),
+        ("unit_power", alt(vec![lit("square"), lit("cubic")])),
         (
             "text_length",
             seq(vec![

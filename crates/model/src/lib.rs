@@ -96,6 +96,7 @@ pub mod rule_terms;
 pub mod rules;
 pub mod time;
 pub mod tuml;
+pub mod units;
 
 /// Version of the IR exchange format, stored in `Model::ir_version`.
 pub const IR_VERSION: i64 = 1;

@@ -156,7 +156,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -178,7 +179,8 @@
             "PrimTypeRef": {
               "prim": "Bool"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -208,7 +210,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -230,7 +233,8 @@
             "PrimTypeRef": {
               "prim": "Bool"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The heaviest delivery the customer accepts.",
@@ -255,7 +259,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The weights the customer asked for lately.",
@@ -276,7 +281,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -469,7 +475,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -491,7 +498,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": "The heaviest weight the customer accepted when the delivery shipped.",
@@ -516,7 +524,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -1047,7 +1056,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "projection": null,

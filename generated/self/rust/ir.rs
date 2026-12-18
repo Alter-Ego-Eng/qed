@@ -217,6 +217,9 @@ pub struct Attribute {
     pub description: Option<String>,
     /// The most characters a text holds (`text of at most 80 characters`).
     pub length: Option<i64>,
+    /// The unit of a measure (`measure in millimetres`), whose values are
+    /// whole numbers of that unit; none: a plain number.
+    pub unit: Option<Unit>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -118,6 +118,56 @@ partial def TypeRef.fromJsonImpl (j : Json) : Except String TypeRef := do
 
 instance : FromJson TypeRef := ⟨TypeRef.fromJsonImpl⟩
 
+/-- The unit of a measure (`measure in square metres`, step 48): its name as
+  written, its dimension as powers of the base quantities, and its size
+  as an exact fraction of the coherent SI unit of that dimension (a
+  millimetre is 1/1000 of a metre). Two units of the same dimension and
+  size are the same unit. -/
+structure Unit where
+  name : String
+  length : Int
+  mass : Int
+  time : Int
+  current : Int
+  temperature : Int
+  amount : Int
+  luminosity : Int
+  /-- Plane angle, kept apart from pure numbers so that degrees are never
+    added to counts. -/
+  angle : Int
+  numerator : Int
+  denominator : Int
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson Unit where
+  toJson x := .obj #[
+    ("name", toJson x.name),
+    ("length", toJson x.length),
+    ("mass", toJson x.mass),
+    ("time", toJson x.time),
+    ("current", toJson x.current),
+    ("temperature", toJson x.temperature),
+    ("amount", toJson x.amount),
+    ("luminosity", toJson x.luminosity),
+    ("angle", toJson x.angle),
+    ("numerator", toJson x.numerator),
+    ("denominator", toJson x.denominator)]
+
+instance : FromJson Unit where
+  fromJson? j := do
+    return {
+      name := (← j.getWith fromJson? "name"),
+      length := (← j.getWith fromJson? "length"),
+      mass := (← j.getWith fromJson? "mass"),
+      time := (← j.getWith fromJson? "time"),
+      current := (← j.getWith fromJson? "current"),
+      temperature := (← j.getWith fromJson? "temperature"),
+      amount := (← j.getWith fromJson? "amount"),
+      luminosity := (← j.getWith fromJson? "luminosity"),
+      angle := (← j.getWith fromJson? "angle"),
+      numerator := (← j.getWith fromJson? "numerator"),
+      denominator := (← j.getWith fromJson? "denominator") }
+
 structure Parameter where
   name : String
   type : TypeRef
@@ -128,6 +178,8 @@ structure Parameter where
   /-- The most values a list parameter of an operation holds (`list of at
     most 8 integer`); events take single values. -/
   capacity : Option Int
+  /-- The unit of a measure parameter; none: a plain number. -/
+  unit : Option Unit
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Parameter where
@@ -136,7 +188,8 @@ instance : ToJson Parameter where
     ("type", toJson x.type),
     ("range", (Json.ofOption toJson) x.range),
     ("length", (Json.ofOption toJson) x.length),
-    ("capacity", (Json.ofOption toJson) x.capacity)]
+    ("capacity", (Json.ofOption toJson) x.capacity),
+    ("unit", (Json.ofOption toJson) x.unit)]
 
 instance : FromJson Parameter where
   fromJson? j := do
@@ -145,7 +198,8 @@ instance : FromJson Parameter where
       type := (← j.getWith fromJson? "type"),
       range := (← j.getWith (Json.toOption fromJson?) "range"),
       length := (← j.getWith (Json.toOption fromJson?) "length"),
-      capacity := (← j.getWith (Json.toOption fromJson?) "capacity") }
+      capacity := (← j.getWith (Json.toOption fromJson?) "capacity"),
+      unit := (← j.getWith (Json.toOption fromJson?) "unit") }
 
 /-! ## Rules -/
 

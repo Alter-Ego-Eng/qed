@@ -49,4 +49,7 @@ shapes are computed by the program that draws them.
 - 2026-12-18: 1 done, the JSON contract `qed.v1`. 2 done, instances (step
   38a, [Instances](../guide/instances.md)). 3 done, command cartridges
   ([Command cartridges](../guide/commands.md)): text and bytes, refusals,
-  an optional timeout, a second run compared byte for byte.
+  an optional timeout, a second run compared byte for byte. 4 started:
+  measures in whole numbers of a unit ([Measures](../guide/measures.md)),
+  with the unit catalogue as a model and the gate's unit checks; the house
+  model states its areas and lengths as measures.

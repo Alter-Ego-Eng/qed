@@ -58,6 +58,7 @@ pub(super) fn lower(model: &Model) -> Result<Model, CartridgeError> {
             .find(|s| s.id == sm.initial)
             .ok_or_else(|| unsupported(&sm.id, "an initial state that is not a state"))?;
         c.attrs.push(Attribute {
+            unit: None,
             id: format!("{}.{}", c.name, state_attr(sm)),
             name: state_attr(sm),
             kind: AttrKind::Value,

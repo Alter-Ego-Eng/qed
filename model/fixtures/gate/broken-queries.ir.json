@@ -48,7 +48,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -66,7 +67,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -96,7 +98,8 @@
             "PrimTypeRef": {
               "prim": "Decimal"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -114,7 +117,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -132,7 +136,8 @@
             "PrimTypeRef": {
               "prim": "Decimal"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -150,7 +155,8 @@
             "EnumTypeRef": {
               "target": "Currency"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -274,7 +280,8 @@
                     "PrimTypeRef": {
                       "prim": "Decimal"
                     }
-                  }
+                  },
+                  "unit": null
                 }
               ]
             },
@@ -413,7 +420,8 @@
             "PrimTypeRef": {
               "prim": "Decimal"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "projection": null,
@@ -472,7 +480,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "projection": null,

@@ -385,3 +385,22 @@ exactly that every rule evaluated to true. Experiment idea: the share of
 rules of the benchmark models the evaluator covers, and the repair rounds
 an LLM needs to fix broken instances with the gate's diagnostics compared
 with a JSON Schema validator's.
+
+### 2026-12-18: measures are integers with a unit, checked apart from their type
+
+A measure (`measure in square metres`) is an integer in the IR with an
+optional unit beside it, not a new primitive type. Every cartridge,
+range analysis and proof that knows integers keeps working unchanged, and
+the dimension check is one more gate family (`Qed.UnitGate`) over the same
+expressions. A unit is a vector of base-quantity powers with an exact
+rational size, so `millimetres times millimetres` equals `square
+millimetres` by computation, not by name, and the catalogue of names is
+itself a qed model of instances (`model/units/units.tuml`). Numbers written
+in a model are unit-polymorphic: `the width is at least 900` reads 900
+millimetres. Plane angle is kept as a base quantity, and degrees as its
+unit, so that an angle never meets a count and no irrational factor
+(radians) is needed. What the analysis does not follow is of unknown unit
+and accepted, so the theorem says exactly what is checked. Experiment idea:
+inject unit faults (the Mars Climate Orbiter kind: a sum or comparison
+across units) into the benchmark models and measure how many the gate
+catches and how many repair rounds an LLM needs with the U.* diagnostics.

@@ -161,22 +161,23 @@ theorem listAttributes_are_lists {c : Class} {a : Attribute} :
 /-- An element of a list, named in a quantifier's condition like a parameter,
 with the list's type, range and length. -/
 def elemParam (x : Attribute) (v : String) : Parameter :=
-  { name := v, type := readType x, range := x.range, length := x.length, capacity := none }
+  { name := v, type := readType x, range := x.range, length := x.length, capacity := none,
+    unit := x.unit }
 
 /-- The context of the step and the stop condition of a value computed in
 rounds: its variable, an integer, comes first. -/
 def Ctx.bindInt (Γ : Ctx) (v : String) : Ctx :=
   { Γ with params := { name := v, type := intT, range := none, length := none,
-                       capacity := none } :: Γ.params }
+                       capacity := none, unit := none } :: Γ.params }
 
 /-- The context of the value of `(the concatenation, for each character V at
 position I of …, of …)` (step 35e): the character, a text, then its
 position, an integer, come first. -/
 def Ctx.bindSpell (Γ : Ctx) (v i : String) : Ctx :=
   { Γ with params := { name := i, type := intT, range := none, length := none,
-                       capacity := none } ::
+                       capacity := none, unit := none } ::
                      { name := v, type := textT, range := none, length := some 1,
-                       capacity := none } :: Γ.params }
+                       capacity := none, unit := none } :: Γ.params }
 
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=
@@ -191,6 +192,6 @@ def Ctx.root (Γ : Ctx) (c : Id) : Id :=
 part, an object of the root class, comes first. -/
 def Ctx.bindObj (Γ : Ctx) (v : String) (c : Id) : Ctx :=
   { Γ with params := { name := v, type := .ClassTypeRef c, range := none, length := none,
-                       capacity := none } :: Γ.params }
+                       capacity := none, unit := none } :: Γ.params }
 
 end Qed.Expressions

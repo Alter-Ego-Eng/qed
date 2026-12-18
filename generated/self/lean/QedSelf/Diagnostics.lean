@@ -320,6 +320,15 @@ inductive ModelRule where
     a rule of the instance's class is one the gate cannot evaluate on
     instances yet (decimals, values computed in rounds, operations) -/
   | IUnevaluated
+  /-- Element: rule, transition, derived value.
+    values added, subtracted, compared or chosen between are of one
+    unit: a number written in the model takes the unit it is used with,
+    a product has the product of the units, and another integer or
+    decimal is a plain number -/
+  | UMismatch
+  /-- Element: transition.
+    a value set to an attribute is of the attribute's unit -/
+  | USet
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson ModelRule where
@@ -398,6 +407,8 @@ instance : ToJson ModelRule where
     | .IMultiplicity => .str "IMultiplicity"
     | .IRule => .str "IRule"
     | .IUnevaluated => .str "IUnevaluated"
+    | .UMismatch => .str "UMismatch"
+    | .USet => .str "USet"
 
 instance : FromJson ModelRule where
   fromJson?
@@ -475,11 +486,13 @@ instance : FromJson ModelRule where
     | .str "IMultiplicity" => .ok .IMultiplicity
     | .str "IRule" => .ok .IRule
     | .str "IUnevaluated" => .ok .IUnevaluated
+    | .str "UMismatch" => .ok .UMismatch
+    | .str "USet" => .ok .USet
     | _ => .error "expected a ModelRule"
 
 /-- Every value, in the order of the model. -/
 def ModelRule.all : _root_.List ModelRule :=
-  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated]
+  [.SIdentifier, .SUniqueId, .SSuperclass, .SInheritance, .STypeResolves, .SMultiplicity, .SAssociationEnds, .SAssociationEnd, .SMInitial, .SMEndpoints, .SMReachable, .SMFinalNoExit, .SMDeterministic, .SMExclusive, .SMStuck, .SMProgress, .SMNever, .RNever, .RInitialRule, .ERuleType, .EGuardType, .EAssignTarget, .EAssignType, .RRangeType, .RRangeEmpty, .RInitialType, .RInitialRange, .REffectRange, .ROverflow, .PType, .PUnproved, .PUnsupported, .RAggregate, .RListFull, .RTextLength, .RLength, .BContract, .BCall, .BPre, .BPost, .BRefusal, .LBody, .LCover, .LMeets, .LCall, .LCallPre, .LCallType, .LMeasure, .QSource, .QType, .QProjection, .QThrough, .RQName, .RQUnique, .RQElement, .RQOrder, .RQUnmet, .EUpdateTarget, .EUpdateType, .EDerivedOrder, .EDerivedType, .SMTimed, .RListEnd, .QOrder, .IName, .IClass, .ISlot, .IType, .IRange, .IObject, .IRequired, .IMultiplicity, .IRule, .IUnevaluated, .UMismatch, .USet]
 
 /-- The value's name in the model. -/
 def ModelRule.name : ModelRule → _root_.String
@@ -557,6 +570,8 @@ def ModelRule.name : ModelRule → _root_.String
   | .IMultiplicity => "IMultiplicity"
   | .IRule => "IRule"
   | .IUnevaluated => "IUnevaluated"
+  | .UMismatch => "UMismatch"
+  | .USet => "USet"
 
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
@@ -634,6 +649,8 @@ def ModelRule.description : ModelRule → _root_.String
   | .IMultiplicity => "Element: instance.\nthe instances linked at each end of an association, written at\neither end, are as many as the end's multiplicity allows"
   | .IRule => "Element: instance.\nevery rule of the instance's class (and of its superclasses) holds\nfor the instance, with the values written and the initial ones"
   | .IUnevaluated => "Element: instance. A warning.\na rule of the instance's class is one the gate cannot evaluate on\ninstances yet (decimals, values computed in rounds, operations)"
+  | .UMismatch => "Element: rule, transition, derived value.\nvalues added, subtracted, compared or chosen between are of one\nunit: a number written in the model takes the unit it is used with,\na product has the product of the units, and another integer or\ndecimal is a plain number"
+  | .USet => "Element: transition.\na value set to an attribute is of the attribute's unit"
 
 /-- The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the
   platform-specific model a profile lowers to. -/

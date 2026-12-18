@@ -15,6 +15,7 @@
 
 - [The model language](guide/language.md)
 - [Instances](guide/instances.md)
+- [Measures](guide/measures.md)
 - [Command cartridges](guide/commands.md)
 - [Requirements and traceability](guide/requirements.md)
 - [Patches](guide/patches.md)

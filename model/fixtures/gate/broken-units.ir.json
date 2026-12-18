@@ -1,0 +1,505 @@
+{
+  "associations": [],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "description": null,
+          "id": "Room.width",
+          "initial": {
+            "IntLit": {
+              "value": 3000
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "width",
+          "range": {
+            "max": 12000,
+            "min": 600
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1000,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "millimetres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "description": null,
+          "id": "Room.depth",
+          "initial": {
+            "IntLit": {
+              "value": 3000
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "depth",
+          "range": {
+            "max": 12000,
+            "min": 600
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1000,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "millimetres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "description": null,
+          "id": "Room.floor",
+          "initial": {
+            "IntLit": {
+              "value": 9
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "floor",
+          "range": {
+            "max": 200,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1,
+            "length": 2,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "square metres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "description": null,
+          "id": "Room.span",
+          "initial": {
+            "IntLit": {
+              "value": 3
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "span",
+          "range": {
+            "max": 12,
+            "min": 1
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": {
+            "amount": 0,
+            "angle": 0,
+            "current": 0,
+            "denominator": 1,
+            "length": 1,
+            "luminosity": 0,
+            "mass": 0,
+            "name": "metres",
+            "numerator": 1,
+            "temperature": 0,
+            "time": 0
+          }
+        },
+        {
+          "description": null,
+          "id": "Room.doors",
+          "initial": {
+            "IntLit": {
+              "value": 1
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "doors",
+          "range": {
+            "max": 4,
+            "min": 0
+          },
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [
+        {
+          "description": null,
+          "id": "Room.ratio",
+          "name": "ratio",
+          "value": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Room.floor"
+                }
+              },
+              "op": "Add",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.doors"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": null,
+      "id": "Room",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 900
+                    }
+                  }
+                }
+              },
+              "op": "And",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  },
+                  "op": "Le",
+                  "rhs": {
+                    "Binary": {
+                      "lhs": {
+                        "AttrRef": {
+                          "attr": "Room.depth"
+                        }
+                      },
+                      "op": "Mul",
+                      "rhs": {
+                        "IntLit": {
+                          "value": 3
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Room.notTooNarrow",
+          "name": "notTooNarrow"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  },
+                  "op": "Mul",
+                  "rhs": {
+                    "AttrRef": {
+                      "attr": "Room.depth"
+                    }
+                  }
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.floor"
+                }
+              }
+            }
+          },
+          "id": "Room.floorInTwoUnits",
+          "name": "floorInTwoUnits"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.width"
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "AttrRef": {
+                      "attr": "Room.span"
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.depth"
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "AttrRef": {
+                      "attr": "Room.span"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Room.lengthsInTwoUnits",
+          "name": "lengthsInTwoUnits"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "AttrRef": {
+                  "attr": "Room.doors"
+                }
+              },
+              "op": "Le",
+              "rhs": {
+                "AttrRef": {
+                  "attr": "Room.width"
+                }
+              }
+            }
+          },
+          "id": "Room.doorsAndLengths",
+          "name": "doorsAndLengths"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Room.floor"
+                    }
+                  },
+                  "op": "Add",
+                  "rhs": {
+                    "AttrRef": {
+                      "attr": "Room.span"
+                    }
+                  }
+                }
+              },
+              "op": "Ge",
+              "rhs": {
+                "IntLit": {
+                  "value": 0
+                }
+              }
+            }
+          },
+          "id": "Room.areaPlusLength",
+          "name": "areaPlusLength"
+        }
+      ],
+      "name": "Room",
+      "statemachine": {
+        "description": null,
+        "id": "Room.Life",
+        "initial": "Room.Life.Planned",
+        "name": "Life",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Room.Life.Planned",
+            "name": "Planned"
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Room.Life.Built",
+            "name": "Built"
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [
+              {
+                "target": "Room.floor",
+                "value": {
+                  "AttrRef": {
+                    "attr": "Room.span"
+                  }
+                }
+              },
+              {
+                "target": "Room.depth",
+                "value": {
+                  "Binary": {
+                    "lhs": {
+                      "AttrRef": {
+                        "attr": "Room.depth"
+                      }
+                    },
+                    "op": "Add",
+                    "rhs": {
+                      "ParamRef": {
+                        "name": "extra"
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "event": {
+              "name": "build",
+              "params": [
+                {
+                  "capacity": null,
+                  "length": null,
+                  "name": "extra",
+                  "range": {
+                    "max": 100,
+                    "min": 0
+                  },
+                  "type": {
+                    "PrimTypeRef": {
+                      "prim": "Int"
+                    }
+                  },
+                  "unit": {
+                    "amount": 0,
+                    "angle": 0,
+                    "current": 0,
+                    "denominator": 1000,
+                    "length": 1,
+                    "luminosity": 0,
+                    "mass": 0,
+                    "name": "millimetres",
+                    "numerator": 1,
+                    "temperature": 0,
+                    "time": 0
+                  }
+                }
+              ]
+            },
+            "guard": {
+              "Binary": {
+                "lhs": {
+                  "AttrRef": {
+                    "attr": "Room.depth"
+                  }
+                },
+                "op": "Le",
+                "rhs": {
+                  "IntLit": {
+                    "value": 11000
+                  }
+                }
+              }
+            },
+            "id": "Room.Life[Planned->Built on build]",
+            "source": "Room.Life.Planned",
+            "target": "Room.Life.Built",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [],
+  "instances": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Rooms",
+  "operations": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

@@ -1,0 +1,51 @@
+[
+  {
+    "element": "Room.floorInTwoUnits",
+    "hint": "change an initial value so that the rule holds, or change the rule",
+    "message": "a new Room breaks the rule \"floor in two units\": its initial values do not meet it",
+    "rule": "R.InitialRule",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.floorInTwoUnits",
+    "hint": "combine values of one unit: convert one of them, or change an attribute's unit",
+    "message": "compares millimetres times millimetres with square metres: the same quantity in two units",
+    "rule": "U.Mismatch",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.lengthsInTwoUnits",
+    "hint": "combine values of one unit: convert one of them, or change an attribute's unit",
+    "message": "compares millimetres with metres: the same quantity in two units",
+    "rule": "U.Mismatch",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.doorsAndLengths",
+    "hint": "combine values of one unit: convert one of them, or change an attribute's unit",
+    "message": "compares a plain number with millimetres, which measure different quantities",
+    "rule": "U.Mismatch",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.areaPlusLength",
+    "hint": "combine values of one unit: convert one of them, or change an attribute's unit",
+    "message": "adds square metres and metres, which measure different quantities",
+    "rule": "U.Mismatch",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.Life[Planned->Built on build]",
+    "hint": "set a value of the attribute's unit: convert it, or change the attribute's unit",
+    "message": "sets the floor, in square metres, to a value in metres",
+    "rule": "U.Set",
+    "severity": "Error"
+  },
+  {
+    "element": "Room.ratio",
+    "hint": "combine values of one unit: convert one of them, or change an attribute's unit",
+    "message": "adds square metres and a plain number, which measure different quantities",
+    "rule": "U.Mismatch",
+    "severity": "Error"
+  }
+]

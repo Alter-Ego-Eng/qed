@@ -12,7 +12,7 @@ namespace Qed.IR
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
 export Qed.Expressions (Id Decimal UnaryOp BinaryOp Extremum TextShape ListEnd Expr Collected)
-export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
+export Qed.Types (PrimType Multiplicity Range TypeRef Parameter Unit Multiplicity.aMultiplicityIsARange Parameter.theNameOfAParameterIsAnIdentifier)
 export Qed.Machines (ListOp StateMachine State Transition Event Assignment ListUpdate Call StateMachine.transitionEndsAreStates StateMachine.noExitFromAFinalState StateMachine.theInitialStateIsAState StateMachine.everyStateIsReachable StateMachine.theNameOfAStateMachineIsAnIdentifier StateMachine.transitionsAreDeterministic State.theNameOfAStateIsAnIdentifier Event.theNameOfAnEventIsAnIdentifier)
 export Qed.Instances (Instance Slot Datum)
 
@@ -163,6 +163,9 @@ structure Attribute where
   description : Option String
   /-- The most characters a text holds (`text of at most 80 characters`). -/
   length : Option Int
+  /-- The unit of a measure (`measure in millimetres`), whose values are
+    whole numbers of that unit; none: a plain number. -/
+  unit : Option Unit
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Attribute where
@@ -175,7 +178,8 @@ instance : ToJson Attribute where
     ("range", (Json.ofOption toJson) x.range),
     ("initial", (Json.ofOption toJson) x.initial),
     ("description", (Json.ofOption toJson) x.description),
-    ("length", (Json.ofOption toJson) x.length)]
+    ("length", (Json.ofOption toJson) x.length),
+    ("unit", (Json.ofOption toJson) x.unit)]
 
 instance : FromJson Attribute where
   fromJson? j := do
@@ -188,7 +192,8 @@ instance : FromJson Attribute where
       range := (← j.getWith (Json.toOption fromJson?) "range"),
       initial := (← j.getWith (Json.toOption fromJson?) "initial"),
       description := (← j.getWith (Json.toOption fromJson?) "description"),
-      length := (← j.getWith (Json.toOption fromJson?) "length") }
+      length := (← j.getWith (Json.toOption fromJson?) "length"),
+      unit := (← j.getWith (Json.toOption fromJson?) "unit") }
 
 structure Invariant where
   id : Id

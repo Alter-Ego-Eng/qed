@@ -172,9 +172,16 @@ pub fn faults(text: &str, kind: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// The first `from A to B` of an integer range on a line, and its offset.
+/// The first `from A to B` of an integer range on a line, and its offset;
+/// a measure's range too (`measure in square metres from 1 to 500`).
 fn range(l: &str) -> Option<(i64, i64, usize)> {
-    let at = l.find("integer from ")? + "integer ".len();
+    let at = match l.find("integer from ") {
+        Some(i) => i + "integer ".len(),
+        None => {
+            let m = l.find("measure in ")?;
+            m + l[m..].find(" from ")? + 1
+        }
+    };
     let mut w = l[at..].split([' ', ',', ')']);
     let (_, a, _, b) = (w.next()?, w.next()?, w.next()?, w.next()?);
     Some((a.parse().ok()?, b.parse().ok()?, at))
@@ -547,6 +554,10 @@ mod tests {
     fn faults_of_each_kind() {
         let b = faults(LINE, "bounds");
         assert_eq!(b[0].1, "  - rate: integer from 1200 to 0, initially 0");
+        assert_eq!(
+            range("  - area: measure in square metres from 1 to 500"),
+            Some((1, 500, 35))
+        );
         let i = faults(LINE, "initial");
         assert_eq!(i[0].1, "  - rate: integer from 0 to 1200, initially 1201");
         let g = faults(

@@ -55,6 +55,17 @@
         },
         "type": {
           "$ref": "#/$defs/TypeRef"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit of a measure parameter; none: a plain number."
         }
       },
       "required": [
@@ -159,6 +170,70 @@
           "type": "object"
         }
       ]
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "description": "The unit of a measure (`measure in square metres`, step 48): its name as\nwritten, its dimension as powers of the base quantities, and its size\nas an exact fraction of the coherent SI unit of that dimension (a\nmillimetre is 1/1000 of a metre). Two units of the same dimension and\nsize are the same unit.",
+      "properties": {
+        "amount": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "angle": {
+          "description": "Plane angle, kept apart from pure numbers so that degrees are never\nadded to counts.",
+          "format": "int64",
+          "type": "integer"
+        },
+        "current": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "denominator": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "length": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "luminosity": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "mass": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "numerator": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "temperature": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "time": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "length",
+        "mass",
+        "time",
+        "current",
+        "temperature",
+        "amount",
+        "luminosity",
+        "angle",
+        "numerator",
+        "denominator"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://qed.dev/schema/ir/types.v1.schema.json",

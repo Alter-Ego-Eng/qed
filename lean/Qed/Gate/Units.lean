@@ -1,0 +1,210 @@
+/-
+Units of measures (step 48, brought forward by step 49): numbers added,
+subtracted, compared or chosen between are of one unit, and a value set to
+an attribute is of the attribute's unit (catalogue entries U.*).
+
+- A measure (`measure in millimetres`) has the unit of its attribute or
+  parameter; another integer or decimal is a plain number (unit one).
+- A number written in the model (`900`) takes the unit of what it is used
+  with: `the width is at least 900` reads 900 millimetres.
+- A product has the product of the units (millimetres times millimetres
+  are square millimetres). Two units are the same when they have the same
+  dimension and the same size; units of the same dimension and another
+  size (millimetres, metres) are refused with a hint to convert.
+- U.Mismatch: a sum, a difference, a comparison or a choice between two
+  values of different units.
+- U.Set: a value set to an attribute in another unit than the attribute's.
+
+`unitOf` is the analysis; what it does not follow (calls of operations,
+derived values read elsewhere, objects at the ends of associations, text
+and list operations other than sums, extremes and sums over linked
+objects) is of unknown unit (`any`)
+and accepted, never refused.
+-/
+import Qed.Gate.Expressions
+
+namespace Qed.UnitGate
+open Qed Qed.IR Qed.Expressions
+open Qed.Diagnostics (ModelRule)
+
+/-- The unit of a measure (`Qed.Types.Unit`). -/
+abbrev Measure := Qed.Types.Unit
+
+/-! ## Units -/
+
+/-- What is known of the unit of an expression. -/
+inductive U where
+  /-- A number written in the model: of the unit it is used with. -/
+  | poly
+  | known (u : Measure)
+  /-- Not a number, or not followed by the analysis. -/
+  | any
+  deriving Inhabited
+
+/-- The unit of plain numbers: no dimension, size one. -/
+def one : Measure :=
+  { name := "", length := 0, mass := 0, time := 0, current := 0, temperature := 0,
+    amount := 0, luminosity := 0, angle := 0, numerator := 1, denominator := 1 }
+
+def dims (u : Measure) : List Int :=
+  [u.length, u.mass, u.time, u.current, u.temperature, u.amount, u.luminosity, u.angle]
+
+/-- The same dimension and the same size. -/
+def same (a b : Measure) : Bool :=
+  dims a == dims b && a.numerator * b.denominator == b.numerator * a.denominator
+
+def times (a b : Measure) : Measure :=
+  { name := if a.name = "" then b.name else if b.name = "" then a.name
+      else s!"{a.name} times {b.name}",
+    length := a.length + b.length, mass := a.mass + b.mass, time := a.time + b.time,
+    current := a.current + b.current, temperature := a.temperature + b.temperature,
+    amount := a.amount + b.amount, luminosity := a.luminosity + b.luminosity,
+    angle := a.angle + b.angle,
+    numerator := a.numerator * b.numerator, denominator := a.denominator * b.denominator }
+
+/-- How a unit is named in messages. -/
+def unitText (u : Measure) : String :=
+  if u.name ≠ "" then u.name
+  else if dims u == dims one then "a plain number" else "a product of units"
+
+def ofType (t : TypeRef) (unit : Option Measure) : U :=
+  match unit with
+  | some u => .known u
+  | none => if t == intT || t == decT then .known one else .any
+
+def ofAttr (x : Attribute) : U := ofType x.type x.unit
+
+/-- `a` and `b` are of one unit: that unit. -/
+def agree (verb joiner : String) : U → U → Except String U
+  | .poly, b => .ok b
+  | a, .poly => .ok a
+  | .any, _ => .ok .any
+  | _, .any => .ok .any
+  | .known a, .known b =>
+    if same a b then .ok (.known a)
+    else if dims a == dims b then
+      .error s!"{verb} {unitText a} {joiner} {unitText b}: the same quantity in two units"
+    else .error s!"{verb} {unitText a} {joiner} {unitText b}, which measure different quantities"
+
+def mul : U → U → U
+  | .poly, b => b
+  | a, .poly => a
+  | .known a, .known b => .known (times a b)
+  | _, _ => .any
+
+/-- The unit of an expression, or why its units do not agree. -/
+def unitOf (Γ : Ctx) : Expr → Except String U
+  | .IntLit _ => .ok .poly
+  | .DecimalLit _ => .ok .poly
+  | .AttrRef a => .ok ((Γ.attrs.find? (·.id == a)).elim .any ofAttr)
+  | .Before a => .ok ((Γ.attrs.find? (·.id == a)).elim .any ofAttr)
+  | .ParamRef p => .ok ((Γ.params.find? (·.name == p)).elim .any fun x => ofType x.type x.unit)
+  | .Unary .Neg e => unitOf Γ e
+  | .Unary .Not e => do let _ ← unitOf Γ e; pure .any
+  | .Binary op l r => do
+    let a ← unitOf Γ l
+    let b ← unitOf Γ r
+    match op with
+    | .Add => agree "adds" "and" a b
+    | .Sub => agree "subtracts" "and" a b
+    | .Mul => pure (mul a b)
+    | .Eq | .Ne | .Lt | .Le | .Gt | .Ge => do let _ ← agree "compares" "with" a b; pure .any
+    | .And | .Or => pure .any
+  | .Count _ => .ok (.known one)
+  | .LinkedCount _ => .ok (.known one)
+  | .Sum a => .ok ((Γ.listAttr a).elim .any ofAttr)
+  | .Extreme a _ _ => .ok ((Γ.listAttr a).elim .any ofAttr)
+  | .Member o a =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) => .ok ((Γ.attrOf (some c) a).elim .any ofAttr)
+    | _ => .ok .any
+  | .Choice c x y => do
+    let _ ← unitOf Γ c
+    let a ← unitOf Γ x
+    let b ← unitOf Γ y
+    agree "chooses between" "and" a b
+  | .Exists v a b | .ForAll v a b =>
+    match Γ.listAttr a with
+    | some x => do let _ ← unitOf (Γ.bind v x) b; pure .any
+    | none => .ok .any
+  | .LinkedSum v e b =>
+    match Γ.self.bind (Γ.linkList · e) with
+    | some k => unitOf (Γ.bindObj v k) b
+    | none => .ok .any
+  | .LinkedEach _ v e b =>
+    match Γ.self.bind (Γ.linkList · e) with
+    | some k => do let _ ← unitOf (Γ.bindObj v k) b; pure .any
+    | none => .ok .any
+  | _ => .ok .any
+
+def isOk : Except String U → Bool
+  | .ok _ => true
+  | .error _ => false
+
+/-- The value set to `target` is of its unit. -/
+def setOk (Γ : Ctx) (a : Assignment) : Except String U := do
+  let v ← unitOf Γ a.value
+  match Γ.attrs.find? (·.id == a.target) with
+  | some x =>
+    match agree "" "" (ofAttr x) v, ofAttr x, v with
+    | .error _, .known t, .known w =>
+      .error s!"sets the {words x.name}, in {unitText t}, to a value in {unitText w}"
+    | r, _, _ => r
+  | none => pure .any
+
+/-! ## Obligations -/
+
+inductive Task where
+  | rule (p : Class × Invariant)
+  | guard (p : Class × Transition)
+  | set (q : Class × Transition × Assignment)
+  | derived (c : Class) (d : Derived)
+
+def tasks (m : Model) : List Task :=
+  (classInvariants m).map .rule ++ (classTransitions m).map .guard
+  ++ (classAssignments m).map .set
+  ++ m.classes.toList.flatMap fun c => c.derived.toList.map (.derived c)
+
+def outcome (m : Model) : Task → Except String U
+  | .rule p => unitOf (classCtx m p.1 []) p.2.expr
+  | .guard p => match p.2.guard with
+    | some g => unitOf (transitionCtx m p) g
+    | none => .ok .any
+  | .set q => setOk (transitionCtx m (q.1, q.2.1)) q.2.2
+  | .derived c d => unitOf (classCtx m c []) d.value
+
+/-- Every value of a rule, a condition, an effect or a derived value is
+combined with values of its unit only. -/
+def Good (m : Model) (t : Task) : Prop := isOk (outcome m t) = true
+
+def Spec (m : Model) : Prop := ∀ t ∈ tasks m, Good m t
+
+def element : Task → String
+  | .rule p => p.2.id
+  | .guard p => p.2.id
+  | .set q => q.2.1.id
+  | .derived _ d => d.id
+
+def taskCheck (m : Model) (t : Task) : Option Diagnostic :=
+  match outcome m t, t with
+  | .ok _, _ => none
+  | .error msg, .set _ => some (err (element t) ModelRule.USet msg
+      "set a value of the attribute's unit: convert it, or change the attribute's unit")
+  | .error msg, _ => some (err (element t) ModelRule.UMismatch msg
+      "combine values of one unit: convert one of them, or change an attribute's unit")
+
+def check (m : Model) : List Diagnostic := report (tasks m) (taskCheck m)
+
+/-! ## Soundness -/
+
+theorem taskCheck_sound (m : Model) (t : Task) (h : taskCheck m t = none) : Good m t := by
+  unfold Good isOk
+  unfold taskCheck at h
+  cases ho : outcome m t with
+  | ok _ => rfl
+  | error msg => cases t <;> simp [ho] at h
+
+theorem sound (m : Model) (h : check m = []) : Spec m :=
+  fun t ht => taskCheck_sound m t (report_sound h t ht)
+
+end Qed.UnitGate

@@ -316,6 +316,15 @@ pub struct TypeSpec {
     pub ty: Ident,
     /// `text of at most N characters`.
     pub length: Option<i64>,
+    /// `measure in UNIT`: the unit's words.
+    pub unit: Option<UnitPhrase>,
+}
+
+/// The unit of a measure as written (`square metres`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnitPhrase {
+    pub words: Vec<String>,
+    pub pos: Pos,
 }
 
 /// `from MIN to MAX`: inclusive integer bounds.
@@ -345,6 +354,8 @@ pub struct ParamDecl {
     pub length: Option<i64>,
     /// `list of at most N ...`: operations only.
     pub capacity: Option<i64>,
+    /// `measure in UNIT`: the unit's words.
+    pub unit: Option<UnitPhrase>,
 }
 
 /// `set the TARGET to the result of OPERATION with (ARG, …) [or refuse]`.

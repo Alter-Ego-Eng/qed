@@ -34,7 +34,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -64,7 +65,8 @@
             "ClassTypeRef": {
               "target": "Node"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -82,7 +84,8 @@
             "ClassTypeRef": {
               "target": "Node"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -112,7 +115,8 @@
             "ClassTypeRef": {
               "target": "Node"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -145,7 +149,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -266,7 +271,8 @@
             "ClassTypeRef": {
               "target": "Node"
             }
-          }
+          },
+          "unit": null
         },
         {
           "capacity": null,
@@ -280,7 +286,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "refuses": false,
@@ -293,7 +300,8 @@
           "PrimTypeRef": {
             "prim": "Bool"
           }
-        }
+        },
+        "unit": null
       }
     },
     {
@@ -386,7 +394,8 @@
             "ClassTypeRef": {
               "target": "Node"
             }
-          }
+          },
+          "unit": null
         },
         {
           "capacity": null,
@@ -400,7 +409,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "refuses": false,
@@ -413,7 +423,8 @@
           "PrimTypeRef": {
             "prim": "Bool"
           }
-        }
+        },
+        "unit": null
       }
     }
   ],

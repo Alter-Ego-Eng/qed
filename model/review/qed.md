@@ -136,6 +136,7 @@ classDiagram
   Attribute *-- "1" Multiplicity : multiplicity
   Attribute *-- "0..1" Range : range
   Attribute *-- "0..1" Expr : initial
+  Attribute *-- "0..1" Unit : unit
   Association *-- "1..*" AssociationEnd : ends
   AssociationEnd --> "1" Class : participant
   AssociationEnd *-- "1" Multiplicity : multiplicity
@@ -376,6 +377,11 @@ Attributes:
 - **length**: optional integer
 
   The most characters a text holds (`text of at most 80 characters`).
+
+- **unit**: optional Unit
+
+  The unit of a measure (`measure in millimetres`), whose values are
+  whole numbers of that unit; none: a plain number.
 
 Rules:
 

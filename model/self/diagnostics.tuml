@@ -315,6 +315,15 @@ A ModelRule is one of:
     > Element: instance. A warning.
     > a rule of the instance's class is one the gate cannot evaluate on
     > instances yet (decimals, values computed in rounds, operations)
+  - UMismatch
+    > Element: rule, transition, derived value.
+    > values added, subtracted, compared or chosen between are of one
+    > unit: a number written in the model takes the unit it is used with,
+    > a product has the product of the units, and another integer or
+    > decimal is a plain number
+  - USet
+    > Element: transition.
+    > a value set to an attribute is of the attribute's unit
 
 A PlatformRule is one of:
 > The rules of the platform gate (`lean/Qed/PlatformGate.lean`), on the

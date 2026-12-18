@@ -1,0 +1,269 @@
+Model Units, version 1.
+
+A Unit has:
+> A unit a measure can be stated in (`measure in millimetres`). Square,
+> cubic and per are composed from these (`square metres`, `millilitres per
+> hour`). The dimension is given as powers of the base quantities, and the
+> size as an exact fraction of the coherent SI unit of that dimension. The
+> symbols are those of UCUM, where it has one.
+  - name: text
+    > The plural, written after `measure in`.
+  - singular: text
+    > Written after `per` (`per hour`).
+  - symbol: text
+  - length: integer from negative 6 to 6, initially 0
+  - mass: integer from negative 6 to 6, initially 0
+  - time: integer from negative 6 to 6, initially 0
+  - current: integer from negative 6 to 6, initially 0
+  - temperature: integer from negative 6 to 6, initially 0
+  - amount: integer from negative 6 to 6, initially 0
+  - luminosity: integer from negative 6 to 6, initially 0
+  - angle: integer from negative 6 to 6, initially 0
+  - numerator: integer from 1 to 1000000000000000, initially 1
+  - denominator: integer from 1 to 1000000000000000, initially 1
+
+Rule "a unit is named in lowercase" for a Unit:
+  the name starts with a lowercase letter.
+> Unit names are written within sentences.
+
+The Unit Millimetre has:
+  - name: "millimetres"
+  - singular: "millimetre"
+  - symbol: "mm"
+  - length: 1
+  - denominator: 1000
+
+The Unit Centimetre has:
+  - name: "centimetres"
+  - singular: "centimetre"
+  - symbol: "cm"
+  - length: 1
+  - denominator: 100
+
+The Unit Metre has:
+  - name: "metres"
+  - singular: "metre"
+  - symbol: "m"
+  - length: 1
+
+The Unit Kilometre has:
+  - name: "kilometres"
+  - singular: "kilometre"
+  - symbol: "km"
+  - length: 1
+  - numerator: 1000
+
+The Unit Millilitre has:
+  - name: "millilitres"
+  - singular: "millilitre"
+  - symbol: "mL"
+  - length: 3
+  - denominator: 1000000
+
+The Unit Litre has:
+  - name: "litres"
+  - singular: "litre"
+  - symbol: "L"
+  - length: 3
+  - denominator: 1000
+
+The Unit Milligram has:
+  - name: "milligrams"
+  - singular: "milligram"
+  - symbol: "mg"
+  - mass: 1
+  - denominator: 1000000
+
+The Unit Gram has:
+  - name: "grams"
+  - singular: "gram"
+  - symbol: "g"
+  - mass: 1
+  - denominator: 1000
+
+The Unit Kilogram has:
+  - name: "kilograms"
+  - singular: "kilogram"
+  - symbol: "kg"
+  - mass: 1
+
+The Unit Tonne has:
+  - name: "tonnes"
+  - singular: "tonne"
+  - symbol: "t"
+  - mass: 1
+  - numerator: 1000
+
+The Unit Millisecond has:
+  - name: "milliseconds"
+  - singular: "millisecond"
+  - symbol: "ms"
+  - time: 1
+  - denominator: 1000
+
+The Unit Second has:
+  - name: "seconds"
+  - singular: "second"
+  - symbol: "s"
+  - time: 1
+
+The Unit Minute has:
+  - name: "minutes"
+  - singular: "minute"
+  - symbol: "min"
+  - time: 1
+  - numerator: 60
+
+The Unit Hour has:
+  - name: "hours"
+  - singular: "hour"
+  - symbol: "h"
+  - time: 1
+  - numerator: 3600
+
+The Unit Day has:
+  - name: "days"
+  - singular: "day"
+  - symbol: "d"
+  - time: 1
+  - numerator: 86400
+
+The Unit Milliampere has:
+  - name: "milliamperes"
+  - singular: "milliampere"
+  - symbol: "mA"
+  - current: 1
+  - denominator: 1000
+
+The Unit Ampere has:
+  - name: "amperes"
+  - singular: "ampere"
+  - symbol: "A"
+  - current: 1
+
+The Unit Kelvin has:
+  - name: "kelvins"
+  - singular: "kelvin"
+  - symbol: "K"
+  - temperature: 1
+
+The Unit Mole has:
+  - name: "moles"
+  - singular: "mole"
+  - symbol: "mol"
+  - amount: 1
+
+The Unit Candela has:
+  - name: "candelas"
+  - singular: "candela"
+  - symbol: "cd"
+  - luminosity: 1
+
+The Unit Degree has:
+> The unit of plane angle here: radians have no exact factor to degrees.
+  - name: "degrees"
+  - singular: "degree"
+  - symbol: "deg"
+  - angle: 1
+
+The Unit Hertz has:
+  - name: "hertz"
+  - singular: "hertz"
+  - symbol: "Hz"
+  - time: negative 1
+
+The Unit Newton has:
+  - name: "newtons"
+  - singular: "newton"
+  - symbol: "N"
+  - length: 1
+  - mass: 1
+  - time: negative 2
+
+The Unit Pascal has:
+  - name: "pascals"
+  - singular: "pascal"
+  - symbol: "Pa"
+  - length: negative 1
+  - mass: 1
+  - time: negative 2
+
+The Unit Kilopascal has:
+  - name: "kilopascals"
+  - singular: "kilopascal"
+  - symbol: "kPa"
+  - length: negative 1
+  - mass: 1
+  - time: negative 2
+  - numerator: 1000
+
+The Unit Bar has:
+  - name: "bars"
+  - singular: "bar"
+  - symbol: "bar"
+  - length: negative 1
+  - mass: 1
+  - time: negative 2
+  - numerator: 100000
+
+The Unit Joule has:
+  - name: "joules"
+  - singular: "joule"
+  - symbol: "J"
+  - length: 2
+  - mass: 1
+  - time: negative 2
+
+The Unit KilowattHour has:
+  - name: "kilowatt hours"
+  - singular: "kilowatt hour"
+  - symbol: "kW.h"
+  - length: 2
+  - mass: 1
+  - time: negative 2
+  - numerator: 3600000
+
+The Unit Watt has:
+  - name: "watts"
+  - singular: "watt"
+  - symbol: "W"
+  - length: 2
+  - mass: 1
+  - time: negative 3
+
+The Unit Kilowatt has:
+  - name: "kilowatts"
+  - singular: "kilowatt"
+  - symbol: "kW"
+  - length: 2
+  - mass: 1
+  - time: negative 3
+  - numerator: 1000
+
+The Unit Millivolt has:
+  - name: "millivolts"
+  - singular: "millivolt"
+  - symbol: "mV"
+  - length: 2
+  - mass: 1
+  - time: negative 3
+  - current: negative 1
+  - denominator: 1000
+
+The Unit Volt has:
+  - name: "volts"
+  - singular: "volt"
+  - symbol: "V"
+  - length: 2
+  - mass: 1
+  - time: negative 3
+  - current: negative 1
+
+The Unit Ohm has:
+  - name: "ohms"
+  - singular: "ohm"
+  - symbol: "Ohm"
+  - length: 2
+  - mass: 1
+  - time: negative 3
+  - current: negative 2

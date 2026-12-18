@@ -75,7 +75,8 @@
             "PrimTypeRef": {
               "prim": "String"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -100,7 +101,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         },
         {
           "description": null,
@@ -125,7 +127,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "derived": [],
@@ -199,7 +202,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "projection": null,
@@ -290,7 +294,8 @@
             "PrimTypeRef": {
               "prim": "Int"
             }
-          }
+          },
+          "unit": null
         }
       ],
       "projection": null,
