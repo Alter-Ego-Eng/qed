@@ -112,5 +112,8 @@ of the total of the order)`, IR `LinkedSum`, integers or decimals) are typed
 and evaluated by the gate and read by services; the shop limits the total
 of a customer's orders to the credit limit. Like the number of the
 objects, they have no range: conditions compare them, effects cannot store
-them. Next: rules that read through more than one association in
-services.
+them. Rules that read through several associations are checked by
+services: the handler of an object on the way walks the associations back,
+one lookup by foreign key per association, and locks the objects the rule
+reads beyond it, in the order of the path. Next: rules that read two
+objects of one class.

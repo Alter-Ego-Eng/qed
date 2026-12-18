@@ -81,7 +81,7 @@ What the model says is enforced on every change, inside one transaction:
 
 | The model | The service |
 | --- | --- |
-| `Rule "non negative total" …` | A change that breaks a rule is refused: `422`, with each broken rule's id and condition |
+| `Rule "non negative total" …` | A change that breaks a rule is refused: `422`, with each broken rule's id and condition, the rules of other objects that read the changed one included, all at once |
 | `… if the amount is equal to the total` | An event whose condition does not hold is refused: `409`, naming the transition |
 | `on deliver, Paid becomes Delivered` | An event that cannot happen in the current state is refused: `409` |
 | `then set the paid amount to the amount` | The effect runs, then the rules are checked on the result |

@@ -311,3 +311,16 @@ invariant to include multiplicities (`list of at most N` on an end), which
 services would then have to enforce on insert. Experiment idea: how often
 models in the benchmarks would store such an aggregate rather than compare
 it.
+
+## 2026-12-18: rules through several associations, checked by walking back
+
+A rule of a delivery that reads `the open of the country of the customer`
+must hold again when the country closes or the customer moves. Decision:
+the handler of each object on the path walks the associations back, one
+lookup by foreign key per association (countries to customers to
+deliveries), rather than a single SQL join, so the generated code stays the
+same shape as for one association and reuses the indexed lookups. The
+objects the rule reads beyond the changed one are locked in the order of
+the path, the order every handler locks them in, so handlers wait rather
+than deadlock. Experiment idea: the cost of a country change against the
+number of deliveries, walked back versus a join.

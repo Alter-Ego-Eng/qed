@@ -1,8 +1,9 @@
 Model Deliveries, version 1.
 > Navigation through associations (step 28d): a delivery reads its
 > customer and the country the customer lives in, in a guard, an effect,
-> a postcondition and a finder; rules read the customer, and the
-> customer's deliveries, their number and the sum of their weights.
+> a postcondition and a finder; rules read the customer, the country of
+> the customer, and the customer's deliveries, their number and the sum of
+> their weights.
 
 A Country has:
   - code: text
@@ -31,6 +32,10 @@ A Delivery has:
 
 Rule "accepted weight" for a Delivery:
   the weight is at most the heaviest of the customer.
+
+Rule "open destination" for a Delivery:
+  the weight is equal to 0 or the open of the country of the customer is equal to true.
+> A delivery with a weight goes to a country that is open, checked again when the country closes or the customer moves.
 
 State machine Route for a Delivery:
   - states: Waiting (initial), Shipped (final)

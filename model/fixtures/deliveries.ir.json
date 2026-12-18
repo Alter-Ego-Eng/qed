@@ -405,6 +405,56 @@
           },
           "id": "Delivery.acceptedWeight",
           "name": "acceptedWeight"
+        },
+        {
+          "description": "A delivery with a weight goes to a country that is open, checked again when the country closes or the customer moves.",
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "AttrRef": {
+                      "attr": "Delivery.weight"
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 0
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "Member": {
+                      "attr": "Country.open",
+                      "object": {
+                        "LinkedFrom": {
+                          "end": "Lives.country",
+                          "object": {
+                            "Linked": {
+                              "end": "Receives.customer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "op": "Eq",
+                  "rhs": {
+                    "BoolLit": {
+                      "value": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "Delivery.openDestination",
+          "name": "openDestination"
         }
       ],
       "name": "Delivery",
@@ -555,7 +605,7 @@
     }
   ],
   "declared": [],
-  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, and the\ncustomer's deliveries, their number and the sum of their weights.",
+  "description": "Navigation through associations (step 28d): a delivery reads its\ncustomer and the country the customer lives in, in a guard, an effect,\na postcondition and a finder; rules read the customer, the country of\nthe customer, and the customer's deliveries, their number and the sum of\ntheir weights.",
   "enums": [],
   "irVersion": 1,
   "libraries": [],

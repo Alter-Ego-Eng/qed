@@ -1,0 +1,1 @@
+- Generated services report every broken rule of a change at once, those of other objects that read the changed one included (step 28d); before, the first rule that read another object stopped the check.

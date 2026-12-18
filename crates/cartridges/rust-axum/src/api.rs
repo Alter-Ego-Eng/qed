@@ -121,11 +121,11 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &format!(" -> Result<(StatusCode, Json<{ty}>), ApiError>"),
             ));
             // The owners first: the object's own rules may lock one of them.
-            let own = format!(
+            let own = collected(format!(
                 "{}{}",
                 owner_checks(view, c, false)?.1,
                 own_checks(view, c, &[])?
-            );
+            ));
             if own.is_empty() {
                 s.push_str(&format!(
                     "    let item = {ty}::new(Uuid::new_v4(), new);\n    ensure(item.violations())?;\n    let db = app.pool.get().await?;\n    store::{var}_insert(&**db, &item).await?;\n    Ok((StatusCode::CREATED, Json(item)))\n}}\n"
@@ -161,11 +161,11 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &format!(" -> Result<Json<{ty}>, ApiError>"),
             ));
             let (was, owners) = owner_checks(view, c, true)?;
-            let checks = format!(
+            let checks = collected(format!(
                 "{owners}{}{}",
                 own_checks(view, c, &[])?,
                 reverse_checks(view, c)?
-            );
+            ));
             s.push_str(&format!(
                 "    let mut db = app.pool.get().await?;\n    let tx = db.transaction().await?;\n    let mut item = store::{var}_get(&*tx, id, true).await?;\n{was}    item.apply(changes);\n    ensure(item.violations())?;\n    store::{var}_update(&*tx, &item).await?;\n{checks}    tx.commit().await?;\n    Ok(Json(item))\n}}\n"
             ));
@@ -177,7 +177,7 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 &[state, path],
                 " -> Result<StatusCode, ApiError>",
             ));
-            let (_, owners) = owner_checks(view, c, false)?;
+            let owners = collected(owner_checks(view, c, false)?.1);
             if owners.is_empty() {
                 s.push_str(&format!(
                     "    let db = app.pool.get().await?;\n    if store::{var}_delete(&**db, id).await? {{\n        Ok(StatusCode::NO_CONTENT)\n    }} else {{\n        Err(ApiError::NotFound)\n    }}\n}}\n"
@@ -222,17 +222,17 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
             let mut loaded = Vec::new();
             for l in crate::domain::event_links(view, c, e)? {
                 let from = l.from.as_deref().unwrap_or("item");
-                let lock = l.from.is_none() && ruled.contains(&l.var);
+                let lock = ruled.contains(&l.var);
                 loads.push_str(&format!("    {}\n", l.load(from, lock)));
                 args.push(format!("&{}", l.var));
                 loaded.push(l.var);
             }
-            let checks = format!(
+            let checks = collected(format!(
                 "{}{}{}",
                 owner_checks(view, c, false)?.1,
                 own_checks(view, c, &loaded)?,
                 reverse_checks(view, c)?
-            );
+            ));
             let fire = format!("    item.{}({})?;", e.method, args.join(", "));
             if fire.len() > WIDTH {
                 return Err(unsupported(
@@ -400,6 +400,16 @@ fn ensure(violations: Vec<Violation>) -> Result<(), ApiError> {
     Ok(s)
 }
 
+/// The checks of rules that read other objects, reporting every rule broken
+/// at once: each check adds to `broken`, refused together at the end.
+fn collected(checks: String) -> String {
+    if checks.is_empty() {
+        checks
+    } else {
+        format!("    let mut broken = Vec::new();\n{checks}    ensure(broken)?;\n")
+    }
+}
+
 /// The rules of the object that read other objects (step 28d): those
 /// objects, loaded and locked in the handler's transaction so that a change
 /// to them waits for it, then the check. `loaded`: already loaded (by the
@@ -415,11 +425,12 @@ fn own_checks(
     }
     let mut s = String::new();
     for l in links.iter().filter(|l| !loaded.contains(&l.var)) {
-        s.push_str(&format!("    {}\n", l.load("item", true)));
+        let from = l.from.as_deref().unwrap_or("item");
+        s.push_str(&format!("    {}\n", l.load(from, true)));
     }
     let args: Vec<String> = links.iter().map(|l| format!("&{}", l.var)).collect();
     s.push_str(&format!(
-        "    ensure(item.linked_violations({}))?;\n",
+        "    broken.extend(item.linked_violations({}));\n",
         args.join(", ")
     ));
     Ok(s)
@@ -427,29 +438,65 @@ fn own_checks(
 
 /// The rules of other objects that read this one (step 28d), checked again
 /// after it changed: the objects are found by their foreign key, in the
-/// transaction that holds this object locked.
+/// transaction that holds this object locked. A rule that reads through
+/// several associations (`the open of the country of the customer`) is
+/// found by walking them back, one lookup per association; the objects it
+/// reads beyond this one are locked, as their own handlers lock them.
 fn reverse_checks(view: &View<'_>, c: &ClassView<'_>) -> Result<String, CartridgeError> {
     let mut s = String::new();
     for other in &view.classes {
         let links = crate::domain::rule_links(view, other)?;
         for l in links.iter().filter(|l| !l.list && l.store == c.var) {
-            s.push_str(&format!(
-                "    for other in store::{}_by_{}(&*tx, item.id).await? {{\n",
-                other.var, l.key
-            ));
+            // From this object back to the one whose rule reads it.
+            let mut chain = vec![l];
+            while let Some(from) = &chain[chain.len() - 1].from {
+                let prev = links
+                    .iter()
+                    .find(|m| &m.var == from)
+                    .expect("the links of a path come first");
+                chain.push(prev);
+            }
+            // The Rust name each object of the chain has in the checks.
+            let mut bound: Vec<(String, String)> = vec![(l.var.clone(), "item".to_string())];
+            let mut current = "item".to_string();
+            for (k, link) in chain.iter().enumerate() {
+                let (store, var) = match chain.get(k + 1) {
+                    Some(holder) => (holder.store.clone(), holder.var.clone()),
+                    None => (other.var.clone(), "other".to_string()),
+                };
+                s.push_str(&format!(
+                    "{}for {var} in store::{store}_by_{}(&*tx, {current}.id).await? {{\n",
+                    "    ".repeat(k + 1),
+                    link.key
+                ));
+                bound.push((var.clone(), var.clone()));
+                current = var;
+            }
+            let pad = "    ".repeat(chain.len() + 1);
+            let name = |v: &str, bound: &[(String, String)]| {
+                bound.iter().find(|(b, _)| b == v).map(|(_, n)| n.clone())
+            };
             let mut args = Vec::new();
             for m in &links {
-                if m.var == l.var {
-                    args.push("&item".to_string());
-                } else {
-                    s.push_str(&format!("        {}\n", m.load("other", false)));
-                    args.push(format!("&{}", m.var));
+                if let Some(n) = name(&m.var, &bound) {
+                    args.push(format!("&{n}"));
+                    continue;
                 }
+                let from = match &m.from {
+                    Some(f) => name(f, &bound).unwrap_or_else(|| f.clone()),
+                    None => "other".to_string(),
+                };
+                let beyond = m.path.len() > l.path.len() && m.path.starts_with(&l.path);
+                s.push_str(&format!("{pad}{}\n", m.load(&from, beyond && !m.list)));
+                args.push(format!("&{}", m.var));
             }
             s.push_str(&format!(
-                "        ensure(other.linked_violations({}))?;\n    }}\n",
+                "{pad}broken.extend(other.linked_violations({}));\n",
                 args.join(", ")
             ));
+            for k in (0..chain.len()).rev() {
+                s.push_str(&format!("{}}}\n", "    ".repeat(k + 1)));
+            }
         }
     }
     Ok(s)
@@ -494,11 +541,12 @@ fn owner_checks(
             ));
             let mut args = Vec::new();
             for m in &links {
-                after.push_str(&format!("{pad}{}\n", m.load("owner", false)));
+                let from = m.from.as_deref().unwrap_or("owner");
+                after.push_str(&format!("{pad}{}\n", m.load(from, false)));
                 args.push(format!("&{}", m.var));
             }
             after.push_str(&format!(
-                "{pad}ensure(owner.linked_violations({}))?;\n    }}\n",
+                "{pad}broken.extend(owner.linked_violations({}));\n    }}\n",
                 args.join(", ")
             ));
         }

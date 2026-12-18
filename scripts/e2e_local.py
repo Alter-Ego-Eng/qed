@@ -99,16 +99,19 @@ status, body = call(
 check("an order of a missing customer is refused: 409", status == 409 and body["error"] == "reference", body)
 # A rule reads the customer (step 28d): checked when the order is written
 # and again when the customer changes.
+# Every rule broken is reported at once.
+def broken(body):
+    return sorted(v["element"] for v in body.get("violations", []))
 status, body = call("POST", "/api/orders", dict(order, total="2000.00"))
 check(
-    "rule 'within credit' refuses an order above the customer's credit limit: 422",
-    status == 422 and body["violations"][0]["element"] == "Order.withinCredit",
+    "an order above the customer's credit limit is refused: 422 naming the order's rule and the customer's",
+    status == 422 and broken(body) == ["Customer.withinTotalCredit", "Order.withinCredit"],
     body,
 )
 status, body = call("PATCH", f"/api/customers/{cid}", {"credit_limit": "5.00"})
 check(
-    "lowering the credit limit below an order's total is refused: 422 naming the order's rule",
-    status == 422 and body["violations"][0]["element"] == "Order.withinCredit",
+    "lowering the credit limit below an order's total is refused: 422 naming the order's rule and the customer's",
+    status == 422 and broken(body) == ["Customer.withinTotalCredit", "Order.withinCredit"],
     body,
 )
 status, c = call("GET", f"/api/customers/{cid}")
@@ -136,7 +139,7 @@ check("the order limit restored: 200", status == 200 and c["order_limit"] == 20,
 status, body = call("POST", "/api/orders", dict(order, total="995.00"))
 check(
     "a second order within the credit limit alone but not with the first: 422 naming the customer's rule",
-    status == 422 and body["violations"][0]["element"] == "Customer.withinTotalCredit",
+    status == 422 and broken(body) == ["Customer.withinTotalCredit"],
     body,
 )
 

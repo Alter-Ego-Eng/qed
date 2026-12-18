@@ -994,9 +994,12 @@ an end holding a list (`the number of the orders`) is checked when its
 object is written, and again when one of those objects is added, changed,
 moved to another owner (both owners) or deleted: raising a customer's
 orders above their order limit, or their total above the credit limit, is
-refused with the customer's rule. A finder reads another object in
-SQL, by a subquery. A rule that reads through more than one association, or
-two objects of the same class, an end that may be empty (services do not
+refused with the customer's rule. A rule that reads through
+several associations (`the open of the country of the customer`) is checked
+again when any object on the way changes: closing a country checks the
+deliveries of the customers who live there, found by walking the
+associations back. A finder reads another object in SQL, by a subquery. A
+rule that reads two objects of the same class, an end that may be empty (services do not
 generate optional values yet), and a query of a list that reads another
 object, are refused by services for now; fixed-size targets refuse
 associations.

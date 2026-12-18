@@ -101,14 +101,8 @@ pub fn rule_links(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<Link>, Cartr
         .map_or("", |r| r.id.as_str());
     let links = links_of(view, c, &values, &[], element)?;
     // A rule is checked again when an object it reads changes: the handler
-    // of that object finds the objects whose rules read it by their foreign
-    // key, which one association away is a column of their table.
-    if links.iter().any(|l| l.from.is_some()) {
-        return Err(unsupported(
-            element,
-            "a rule that reads through more than one association (\"the code of the country of the customer\") is not checked by services yet",
-        ));
-    }
+    // of that object walks back the associations followed, finding the
+    // objects at each step by the foreign key they hold (`reverse_checks`).
     for (i, l) in links.iter().enumerate() {
         if l.ty == c.name || links[..i].iter().any(|m| m.ty == l.ty) {
             return Err(unsupported(
@@ -291,8 +285,8 @@ pub fn links_of(
 }
 
 /// Names of the handlers' own variables, which an object cannot take.
-const RESERVED: [&str; 10] = [
-    "item", "db", "tx", "id", "app", "params", "new", "changes", "other", "owner",
+const RESERVED: [&str; 11] = [
+    "item", "db", "tx", "id", "app", "params", "new", "changes", "other", "owner", "broken",
 ];
 
 fn participant(model: &Model, end: &str) -> String {

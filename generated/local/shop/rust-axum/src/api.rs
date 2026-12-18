@@ -105,8 +105,10 @@ async fn customer_create(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     store::customer_insert(&*tx, &item).await?;
+    let mut broken = Vec::new();
     let orders = store::order_by_customer_id(&*tx, item.id).await?;
-    ensure(item.linked_violations(&orders))?;
+    broken.extend(item.linked_violations(&orders));
+    ensure(broken)?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
@@ -134,11 +136,13 @@ async fn customer_update(
     item.apply(changes);
     ensure(item.violations())?;
     store::customer_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     let orders = store::order_by_customer_id(&*tx, item.id).await?;
-    ensure(item.linked_violations(&orders))?;
+    broken.extend(item.linked_violations(&orders));
     for other in store::order_by_customer_id(&*tx, item.id).await? {
-        ensure(other.linked_violations(&item))?;
+        broken.extend(other.linked_violations(&item));
     }
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -175,13 +179,15 @@ async fn order_create(
     let mut db = app.pool.get().await?;
     let tx = db.transaction().await?;
     store::order_insert(&*tx, &item).await?;
+    let mut broken = Vec::new();
     {
         let owner = store::customer_get(&*tx, item.customer_id, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
@@ -207,15 +213,17 @@ async fn order_update(
     item.apply(changes);
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     let mut owners = [was_customer_id, item.customer_id];
     owners.sort();
     for key in owners {
         let owner = store::customer_get(&*tx, key, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -233,12 +241,14 @@ async fn order_place(
     item.place(&customer)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     {
         let owner = store::customer_get(&*tx, item.customer_id, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -256,13 +266,15 @@ async fn order_pay(
     item.pay(params.amount)?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     {
         let owner = store::customer_get(&*tx, item.customer_id, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -279,13 +291,15 @@ async fn order_deliver(
     item.deliver()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     {
         let owner = store::customer_get(&*tx, item.customer_id, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }
@@ -302,13 +316,15 @@ async fn order_cancel(
     item.cancel()?;
     ensure(item.violations())?;
     store::order_update(&*tx, &item).await?;
+    let mut broken = Vec::new();
     {
         let owner = store::customer_get(&*tx, item.customer_id, true).await?;
         let orders = store::order_by_customer_id(&*tx, owner.id).await?;
-        ensure(owner.linked_violations(&orders))?;
+        broken.extend(owner.linked_violations(&orders));
     }
     let customer = store::customer_get(&*tx, item.customer_id, true).await?;
-    ensure(item.linked_violations(&customer))?;
+    broken.extend(item.linked_violations(&customer));
+    ensure(broken)?;
     tx.commit().await?;
     Ok(Json(item))
 }

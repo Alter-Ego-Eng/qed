@@ -250,11 +250,22 @@ fn lookups(view: &View<'_>, c: &ClassView<'_>) -> Result<Vec<(String, String)>, 
             keys.push(k);
         }
     };
-    for l in crate::domain::rule_links(view, c)?
-        .iter()
-        .filter(|l| !l.list)
-    {
-        add(l);
+    // The key a rule's link follows is held by the object it starts from:
+    // the object of the rule, or the one before it on the path.
+    for d in &view.classes {
+        let links = crate::domain::rule_links(view, d)?;
+        for l in links.iter().filter(|l| !l.list) {
+            let holder = match &l.from {
+                Some(f) => links
+                    .iter()
+                    .find(|m| &m.var == f)
+                    .map_or("", |m| m.store.as_str()),
+                None => d.var.as_str(),
+            };
+            if holder == c.var {
+                add(l);
+            }
+        }
     }
     for d in &view.classes {
         let mut links = crate::domain::rule_links(view, d)?;
