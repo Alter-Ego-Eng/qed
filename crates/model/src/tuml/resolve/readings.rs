@@ -21,6 +21,76 @@ fn names(words: &[String], end: &AssociationEnd) -> bool {
         || crate::naming::plural(&crate::naming::snake(&written)) == crate::naming::snake(&end.name)
 }
 
+/// Whether two forms of a verb's word differ at most by number, by
+/// spelling (`contains` and `contain`, `carries` and `carry`; step 37h).
+fn agree(a: &str, b: &str) -> bool {
+    a == b || crate::naming::plural(a) == b || crate::naming::plural(b) == a
+}
+
+/// Whether a verb as written is the declared verb, its first word in
+/// either number (`the spaces that the houses contain`, `the house that
+/// contains the space` for `the house contains the spaces`).
+fn same_verb(written: &[String], declared: &[String]) -> bool {
+    written.len() == declared.len()
+        && !written.is_empty()
+        && agree(&written[0], &declared[0])
+        && written[1..] == declared[1..]
+}
+
+/// The bases a verb's word may come from: itself, or the word it is the
+/// third person of (`contains` from `contain`, `carries` from `carry`).
+fn bases(word: &str) -> Vec<String> {
+    let mut out = vec![word.to_string()];
+    for (end, by) in [("ies", "y"), ("es", ""), ("s", "")] {
+        if let Some(stem) = word.strip_suffix(end) {
+            let b = format!("{stem}{by}");
+            if !b.is_empty() && crate::naming::plural(&b) == word && !out.contains(&b) {
+                out.push(b);
+            }
+        }
+    }
+    out
+}
+
+/// Whether `written` is a regular past participle of the verb's word
+/// (`contained`, `placed`, `carried`, `stopped`). Irregular ones (`held`)
+/// need the lexical data of steps 37f-g.
+fn participle(written: &str, word: &str) -> bool {
+    bases(word).iter().any(|b| {
+        let mut forms = Vec::new();
+        if b.ends_with('e') {
+            forms.push(format!("{b}d"));
+        } else if let Some(stem) = b.strip_suffix('y')
+            && !stem.ends_with(['a', 'e', 'i', 'o', 'u'])
+        {
+            forms.push(format!("{stem}ied"));
+        } else {
+            forms.push(format!("{b}ed"));
+            // A consonant after one vowel doubles: `stop`, `stopped`.
+            let vowel = |c: char| "aeiou".contains(c);
+            let c: Vec<char> = b.chars().collect();
+            if let [.., x, y, z] = c[..]
+                && !vowel(x)
+                && vowel(y)
+                && !vowel(z)
+                && !"wxy".contains(z)
+            {
+                forms.push(format!("{b}{z}ed"));
+            }
+        }
+        forms.iter().any(|f| f == written)
+    })
+}
+
+/// Whether a passive as written is the declared verb's
+/// (`contained` for `contains`, `placed in` for `places in`).
+fn same_passive(written: &[String], declared: &[String]) -> bool {
+    written.len() == declared.len()
+        && !written.is_empty()
+        && participle(&written[0], &declared[0])
+        && written[1..] == declared[1..]
+}
+
 /// The readings declared with an association whose ends are `ends`.
 pub(super) fn declared(
     ends: &[AssociationEnd],
@@ -97,7 +167,7 @@ impl Resolver {
         let model = scope.model;
         let pos = match rel {
             Rel::Object(_, pos) => *pos,
-            Rel::Subject(_, object) => object.pos,
+            Rel::Subject(_, object) | Rel::Passive(_, object) => object.pos,
         };
         let Some(class) = scope.class else {
             return Err(Error::at(
@@ -130,17 +200,24 @@ impl Resolver {
                 let far = match rel {
                     // `the parcel that the house stands on`, from the house.
                     Rel::Object(w, _) => (w.len() > verb.len()
-                        && w.ends_with(&verb)
+                        && same_verb(&w[w.len() - verb.len()..], &verb)
                         && names(&w[..w.len() - verb.len()], s)
                         && kinds.contains(&s.participant)
                         && names(&head.words, o))
                     .then_some(o),
                     // `the house that stands on the parcel`, from the parcel.
-                    Rel::Subject(v, object) => (*v == verb
+                    Rel::Subject(v, object) => (same_verb(v, &verb)
                         && names(&object.words, o)
                         && kinds.contains(&o.participant)
                         && names(&head.words, s))
                     .then_some(s),
+                    // `the space that is contained by the house`, from the
+                    // house.
+                    Rel::Passive(v, subject) => (same_passive(v, &verb)
+                        && names(&subject.words, s)
+                        && kinds.contains(&s.participant)
+                        && names(&head.words, o))
+                    .then_some(o),
                 };
                 if let Some(f) = far
                     && !found.iter().any(|x| x.id == f.id)
@@ -157,6 +234,12 @@ impl Resolver {
                 v.join(" "),
                 o.words.join(" ")
             ),
+            Rel::Passive(v, o) => format!(
+                "the {} that is {} by the {}",
+                head.words.join(" "),
+                v.join(" "),
+                o.words.join(" ")
+            ),
         };
         match found.as_slice() {
             [one] => Ok(one),
@@ -168,9 +251,14 @@ impl Resolver {
                     )
                 } else {
                     format!(
-                        "\"{clause}\" matches no reading of an association for a {}; declared: {}",
+                        "\"{clause}\" matches no reading of an association for a {}; declared: {}{}",
                         model.classes[class].name,
-                        known.join("; ")
+                        known.join("; "),
+                        if matches!(rel, Rel::Passive(..)) {
+                            " (a passive is read from regular participles, such as \"contained\": write an irregular one in the active, \"the space that the house holds\")"
+                        } else {
+                            ""
+                        }
                     )
                 },
             )),

@@ -1109,10 +1109,20 @@ Association SitedOn:
 | `for each space that the house contains, …` | `for each space of the spaces, …` |
 | `there is a space that the house contains such that …` | `there is a space of the spaces such that …` |
 | `there is no space that the house contains such that …` | `not (there is a space of the spaces such that …)` |
+| `for each space that is contained by the house, …` (on a house) | `for each space of the spaces, …` |
 
 - The subject of `that the house …` is the object the rule is about, named
   by its end; one reading gives both directions (`that the house stands
   on`, `that stands on the parcel`).
+- The verb agrees with its subject in number, by spelling: a reading
+  declared `the spaces lie in the house` reads `the house that the space
+  lies in` on a space, and `for each space that lies in the house, …` on a
+  house.
+- A reading reads in the passive from the object's side: `the space that
+  is contained by the house`, `there is a bus that is stopped at by the
+  house such that …`. The participle is formed by spelling (`contained`,
+  `placed`, `carried`, `stopped`); an irregular one (`held`) is refused,
+  with the active form to write instead.
 - A verb is lowercase words that cannot follow a value: not `is`, `are`,
   `has`, `have`, `and`, `or`, `plus`, `minus`, `times`, `such`, `the`,
   `that`, … (`holds in its garden`, not `has in its garden`). Two readings

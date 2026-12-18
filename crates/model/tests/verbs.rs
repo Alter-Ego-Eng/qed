@@ -141,3 +141,81 @@ fn wrong_readings_and_clauses_are_refused() {
         assert!(all.iter().any(|e| e.contains(why)), "{to}: {all:?}");
     }
 }
+
+/// Verbs agree in number, and transitive readings read in the passive
+/// (step 37h).
+const FORMS: &str = "Model Site, version 1.
+
+A House has:
+  - storey height: measure in millimetres from 2000 to 4000, initially 2700
+
+Rule \"spaces are usable\" for a House:
+  for each space that is contained by the house, the target area of the space is at least 4.
+
+Rule \"trees are tall\" for a House:
+  for each tree that belongs to the house, the height of the tree is at least 1.
+
+Rule \"some stop\" for a House:
+  there is a bus that is stopped at by the house such that the line of the bus is at least 1.
+
+A Space has:
+  - target area: measure in square metres from 0 to 200, initially 12
+
+Rule \"in a house\" for a Space:
+  the storey height of the house that the space lies in is at least 2000.
+
+A Tree has:
+  - height: integer from 0 to 50, initially 3
+
+Rule \"planted\" for a Tree:
+  the storey height of the house that the tree belongs to is at least 2000.
+
+A Bus has:
+  - line: integer from 0 to 99, initially 1
+
+Association Contains:
+  - house: House
+  - spaces: list of Space
+  - the house contains the spaces
+  - the spaces lie in the house
+
+Association Planted:
+  - house: House
+  - trees: list of Tree
+  - the trees belong to the house
+
+Association Stops:
+  - house: House
+  - buses: list of Bus
+  - the house stops at the buses
+";
+
+#[test]
+fn verbs_agree_and_read_in_the_passive() {
+    let m = tuml::parse(FORMS).unwrap();
+    let ends: Vec<String> = m.classes[0]
+        .invariants
+        .iter()
+        .map(|i| match &i.expr {
+            Expr::LinkedEach { end, .. } => end.clone(),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(ends, ["Contains.spaces", "Planted.trees", "Stops.buses"]);
+    assert_eq!(tuml::format(FORMS).unwrap(), FORMS);
+    for (from, to, why) in [
+        ("is contained by", "is held by", "regular participles"),
+        ("is contained by", "is containned by", "matches no reading"),
+        (
+            "the space lies in",
+            "the space lie inside",
+            "matches no reading",
+        ),
+    ] {
+        let all: Vec<String> = tuml::problems(&FORMS.replace(from, to))
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(all.iter().any(|e| e.contains(why)), "{to}: {all:?}");
+    }
+}

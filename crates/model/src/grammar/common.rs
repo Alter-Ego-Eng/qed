@@ -693,6 +693,14 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 alt(vec![
                     seq(vec![lit("the"), r("name"), r("verb")]),
                     seq(vec![r("verb"), lit("the"), r("name")]),
+                    // `that is contained by the house` (step 37h).
+                    seq(vec![
+                        alt(vec![lit("is"), lit("are")]),
+                        r("verb"),
+                        lit("by"),
+                        lit("the"),
+                        r("name"),
+                    ]),
                 ]),
             ]),
         ),

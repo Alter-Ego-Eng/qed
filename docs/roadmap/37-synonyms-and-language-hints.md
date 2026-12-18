@@ -106,3 +106,8 @@ deterministic for a given data version.
   Class and Attribute. Not yet: synonyms of association ends, states and
   enumeration values, and patches that name an element by a synonym
   ([Language](../guide/language.md#other-names)).
+- 2026-12-18: 37h started: agreement in number (by spelling, the noun
+  plural rule reused for the third person) and the passive from the
+  object's side (`that is contained by the house`), regular participles
+  only; irregular ones (`held`) wait for WordNet's exception lists with
+  37f-g. Not yet: thematic roles on ends, frames with three participants.

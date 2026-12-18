@@ -444,6 +444,9 @@ pub enum Rel {
     Object(Vec<String>, Pos),
     /// `that contains the space`: the verb, then the object's name.
     Subject(Vec<String>, Name),
+    /// `that is contained by the house` (step 37h): the participle and the
+    /// rest of the verb, then the subject's name.
+    Passive(Vec<String>, Name),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

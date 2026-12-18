@@ -99,6 +99,31 @@ impl<'t> Parser<'t> {
             return Ok(Rel::Object(words, pos));
         }
         let pos = self.pos();
+        // `that is contained by the house`, `that are placed by the
+        // customer` (step 37h).
+        if (self.is_word("is") || self.is_word("are"))
+            && matches!(self.peek_at(1), Tok::Word(w) if w != "the" && !is_upper(w))
+        {
+            self.bump();
+            let mut verb = Vec::new();
+            while let Tok::Word(w) = self.peek().clone() {
+                if w == "by" || AFTER_VALUE.contains(&w.as_str()) || is_upper(&w) {
+                    break;
+                }
+                self.bump();
+                verb.push(w);
+            }
+            if verb.is_empty() {
+                return Err(Error::at(
+                    pos,
+                    "expected a declared verb in the passive (\"that is contained by the house\")",
+                ));
+            }
+            self.word("by")?;
+            self.word("the")?;
+            let subject = self.name("the name of an end of the association")?;
+            return Ok(Rel::Passive(verb, subject));
+        }
         let mut verb = Vec::new();
         while let Tok::Word(w) = self.peek().clone() {
             if AFTER_VALUE.contains(&w.as_str()) || is_upper(&w) {
