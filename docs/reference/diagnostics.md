@@ -28,8 +28,10 @@ pump.tuml:29:105: error: unknown state Programed
   something it does not have, replacing an element that does not exist) is
   skipped and reported.
 
-`--format json` gives each problem as `{"rule": "Read", "message", "location",
-"fixes": [{"title", "automatic", "edit": {"line", "column", "length", "text"}}]}`.
+`--format json` gives each problem as `{"rule": "Read", "severity":
+"error", "element": null, "message", "hint": null, "location", "fixes":
+[{"title", "automatic", "edit": {"line", "column", "length", "text"}}]}`, in
+the result object of [the JSON contract](json-contract.md).
 
 ### Fixes
 
@@ -122,7 +124,8 @@ For IR JSON input there is no location.
     hint: add a transition that ends in Archived, or remove the state
   ```
 
-- `json` (or `--json`): the list above, each item with a `location`
+- `json` (or `--json`): one object in [the JSON contract](json-contract.md)
+  (`qed.v1`), its `problems` the list above, each with a `location`
   (`{"column", "file", "line"}`, or `null`).
 - `markdown`: a section per diagnostic, quoting the offending line (for a rule,
   its head and condition) in a `tuml` block, then the message and the fix. It

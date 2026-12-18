@@ -42,6 +42,7 @@
 - [Grammar (EBNF)](reference/grammar.md)
 - [IR and JSON Schema](reference/ir.md)
 - [Diagnostics](reference/diagnostics.md)
+- [The JSON contract](reference/json-contract.md)
 
 # Project
 

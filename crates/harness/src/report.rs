@@ -306,10 +306,7 @@ impl Reading<'_> {
     pub fn render(&self, format: Format) -> String {
         match format {
             Format::Text => self.text(),
-            Format::Json => format!(
-                "{}\n",
-                serde_json::to_string_pretty(&self.json()).expect("json")
-            ),
+            Format::Json => crate::contract::render(self.json()),
             Format::Markdown => self.markdown(),
         }
     }

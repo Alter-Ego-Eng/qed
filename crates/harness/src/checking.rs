@@ -154,9 +154,9 @@ pub(super) fn check_assembly(dir: &str, format: Format, profiles: &[&str]) -> Re
                 println!("qed: {} models pass the gate together", models.len());
             }
         }
-        Format::Json => println!(
+        Format::Json => print!(
             "{}",
-            serde_json::to_string_pretty(&report::json(&diagnostics, &locations))?
+            contract::render(report::json(&diagnostics, &locations))
         ),
         Format::Markdown => print!("{}", report::markdown(&diagnostics, &locations)),
     }
@@ -235,9 +235,9 @@ pub(super) fn report(
     let locations: Vec<_> = diagnostics.iter().map(|d| sources.locate(d)).collect();
     match format {
         Format::Text => print!("{}", report::text(diagnostics, &locations)),
-        Format::Json => println!(
+        Format::Json => print!(
             "{}",
-            serde_json::to_string_pretty(&report::json(diagnostics, &locations))?
+            contract::render(report::json(diagnostics, &locations))
         ),
         Format::Markdown => print!("{}", report::markdown(diagnostics, &locations)),
     }

@@ -5,6 +5,7 @@ use std::process::ExitCode;
 mod agents;
 mod change;
 mod conform;
+mod contract;
 mod gatefix;
 mod impact;
 mod lift;
@@ -192,8 +193,15 @@ usage:
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // The JSON contract (`qed.v1`) names the command and the file.
+    if let [command @ ("parse" | "check" | "apply"), file, ..] = args.as_slice() {
+        contract::start(command, file);
+    }
     let result = match args.as_slice() {
-        ["parse", file] => parse(file),
+        ["parse", file] => parse(file, Format::Text),
+        ["parse", file, "--json"] | ["parse", file, "--format", "json"] => {
+            parse(file, Format::Json)
+        }
         ["fmt", "--check", "--canonical", files @ ..]
         | ["fmt", "--canonical", "--check", files @ ..]
             if !files.is_empty() =>
@@ -369,8 +377,11 @@ fn ir_expand(file: &str) -> Result<()> {
     Ok(())
 }
 
-fn parse(file: &str) -> Result<()> {
+fn parse(file: &str, format: Format) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
+    if format == Format::Json {
+        return parse_json(file, &text);
+    }
     if tuml::target::is_target(&text) {
         let target = tuml::target::parse(&text).map_err(|e| format!("{file}: {e}"))?;
         print!("{}", canonical::to_string(&target)?);
@@ -384,6 +395,42 @@ fn parse(file: &str) -> Result<()> {
     let model = tuml::parse_with(&text, &used_of(file)?).map_err(|e| format!("{file}: {e}"))?;
     print!("{}", canonical::to_string(&model)?);
     Ok(())
+}
+
+/// `qed parse FILE --format json`: the contract's object, with the canonical
+/// IR as `model` when the text reads as a model, else every problem reading
+/// it. The gate is not run (`qed check` runs it).
+fn parse_json(file: &str, text: &str) -> Result<()> {
+    let model = if tuml::target::is_target(text) {
+        tuml::target::parse(text)
+            .map_err(|e| format!("{file}: {e}"))
+            .and_then(|t| canonical_value(&t).map_err(|e| e.to_string()))?
+    } else if tuml::transformation::is_transformation(text) {
+        tuml::transformation::parse(text)
+            .map_err(|e| format!("{file}: {e}"))
+            .and_then(|t| canonical_value(&t).map_err(|e| e.to_string()))?
+    } else {
+        match tuml::parse_all_with(text, &used_of(file)?) {
+            Ok((m, _)) => canonical_value(&m)?,
+            Err(problems) => {
+                let r = report::Reading {
+                    problems: &problems,
+                    model: (file, text),
+                    patch: None,
+                };
+                print!("{}", r.render(Format::Json));
+                return Err(Rejected.into());
+            }
+        }
+    };
+    contract::set("model", model);
+    print!("{}", contract::render(serde_json::Value::Null));
+    Ok(())
+}
+
+/// A value as canonical JSON, read back as a JSON value.
+fn canonical_value<T: serde::Serialize>(t: &T) -> Result<serde_json::Value> {
+    Ok(serde_json::from_str(&canonical::to_string(t)?)?)
 }
 
 /// The models a model file uses, with what they use (step 32a).

@@ -197,10 +197,12 @@ fn warnings(
         .args(["--format", "json"])
         .output()?;
     let v: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
-    Ok(v.as_array()
+    // The `qed.v1` contract: problems with lower-case severities.
+    Ok(v["problems"]
+        .as_array()
         .into_iter()
         .flatten()
-        .filter(|d| d["severity"] == "Warning")
+        .filter(|d| d["severity"] == "warning")
         .map(|d| {
             (
                 d["location"]["line"].as_u64().unwrap_or(0) as usize,
@@ -229,15 +231,11 @@ fn check(
     }
     let v: Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| format!("qed check: {e}: {}", String::from_utf8_lossy(&out.stderr)))?;
-    Ok(v.as_array()
+    Ok(v["problems"]
+        .as_array()
         .into_iter()
         .flatten()
-        // Gate errors (`Error`) and reading errors (`error`).
-        .filter(|d| {
-            d["severity"]
-                .as_str()
-                .is_some_and(|v| v.eq_ignore_ascii_case("error"))
-        })
+        .filter(|d| d["severity"] == "error")
         .map(|d| {
             (
                 d["location"]["line"].as_u64().unwrap_or(0) as usize,

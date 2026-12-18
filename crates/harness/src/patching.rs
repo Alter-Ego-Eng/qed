@@ -162,6 +162,9 @@ pub(super) fn apply_move(
 
 pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Result<()> {
     let mut patch_text = std::fs::read_to_string(patch_file)?;
+    // Whether the model was rewritten, and what was corrected (`qed.v1`).
+    crate::contract::set("applied", serde_json::json!(false));
+    crate::contract::set("corrections", serde_json::json!([]));
     let model_text = match std::fs::read_to_string(model_file) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => new_model(model_file, &patch_text)?,
@@ -171,11 +174,18 @@ pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Res
         let (fixed, applied) = tuml::fix::auto_patch(&model_text, &patch_text);
         for f in &applied {
             let line = format!("qed: corrected the patch, line {}: {}", f.pos.line, f.title);
-            // Told on standard output too, so an agent sees it with the result.
-            if flags.format == Format::Text {
-                eprintln!("{line}");
-            } else {
-                println!("{line}\n");
+            // Told with the result too, so an agent sees it.
+            match flags.format {
+                Format::Text => eprintln!("{line}"),
+                Format::Json => crate::contract::push(
+                    "corrections",
+                    serde_json::json!({
+                        "title": f.title,
+                        "line": f.pos.line,
+                        "column": f.pos.column,
+                    }),
+                ),
+                Format::Markdown => println!("{line}\n"),
             }
         }
         patch_text = fixed;
@@ -225,9 +235,15 @@ pub(super) fn apply(model_file: &str, patch_file: &str, flags: Flags<'_>) -> Res
         std::fs::write(page, format!("{page_text}\n"))?;
     }
     if flags.dry_run {
-        print!("{text}");
+        // The model as the patch would leave it: in the result for JSON.
+        if flags.format == Format::Json {
+            crate::contract::set("text", serde_json::json!(text));
+        } else {
+            print!("{text}");
+        }
     } else {
         std::fs::write(model_file, text)?;
+        crate::contract::set("applied", serde_json::json!(true));
         if flags.format == Format::Text {
             println!("qed: patch applied; the model passes the gate");
         }
