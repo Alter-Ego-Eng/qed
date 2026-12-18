@@ -84,6 +84,64 @@ USWDS) are worth lifting as examples. Only their names and the lifted
 models would be committed, under their licences; their documents never
 are.
 
+## Reverse engineering an existing interface
+
+Many interfaces were never built from a design system, or have drifted from
+the one they had. qed should read an existing interface, find its flaws, and
+propose a coherent design system that fixes them. What it finds goes through
+the same patches and gate as everything else.
+
+- **Reading the interface.** The running application is explored by a
+  browser driven deterministically (Playwright), from its routes, links and
+  forms, with the data and accounts the team provides. For each screen and
+  state, qed records:
+  - the accessibility tree;
+  - the computed styles;
+  - the layout boxes;
+  - screenshots at each breakpoint and theme.
+  The source code (CSS, Tailwind classes, component files, stories) is read
+  where available (step 18), so each finding points to its code.
+  Exploration stays within the hosts and paths the team names.
+- **Recovering the system that is there.** Values that occur are
+  clustered into candidate tokens:
+  - colours, by perceptual distance (OKLCH);
+  - font sizes and line heights, fitted to a type scale;
+  - spacings, fitted to a base unit;
+  - radii and shadows.
+  Repeated subtrees with the same structure and styles become components;
+  their differences become variants and states. Each screen becomes a view
+  in an interaction flow (42b), with the navigation observed between
+  screens. Everything recovered is an instance of the design system
+  metamodel, marked as lifted, with how sure qed is and where it was seen.
+- **Flaws, as diagnostics.** The gate's checks run on the recovered model:
+  - contrast failures and missing labels (WCAG 2.2);
+  - focus that is lost or invisible;
+  - parts that cannot be reached with the keyboard;
+  - targets too small;
+  - flows that dead-end;
+  - states that are never designed (no empty or error state);
+  - near-duplicates: 14 greys where 5 would do, 3.5 px where the scale
+    says 4, two buttons that differ only by accident.
+  Each diagnostic names its screen, element and rule, with a screenshot
+  crop. As in step 13, a deterministic fix comes with it, for example
+  "use `grey-600`, contrast 4.8:1" or "merge into `Button/secondary`".
+- **A coherent design system, proposed.** From the clusters and the fixes,
+  qed proposes one design system: tokens snapped to scales, colours
+  adjusted to pass contrast in every theme while staying as close as
+  possible to the originals, components merged, and missing states added.
+  The proposal is a patch through the gate. Its review shows every screen
+  before and after, with the accessibility results side by side, and
+  people accept or change it piece by piece.
+- **Back into the code.** From the accepted system, qed either generates
+  the interface (above), or writes the fixes into the existing code as
+  diffs: token files, CSS variables, class names and component props. Those
+  diffs are checked by re-exploring the application and comparing
+  screenshots, as edits are lifted in step 26.
+- **Hints, not verdicts, on taste.** Alignment, rhythm, hierarchy and
+  density are reported as hints with their measure (for example, "12
+  left edges within 3 px of each other on this screen"). They never fail
+  the gate.
+
 ## What each target gets
 
 Cartridges print the interface from the flows, the views and the design
@@ -108,8 +166,12 @@ Native mobile and desktop come later, from the same models.
    screenshots in the review page.
 5. Lifting components from Storybook and design-tool exports; a second
    framework.
+6. Reverse engineering of existing interfaces: exploration, recovered
+   tokens and components, flaws as diagnostics with fixes, a proposed
+   coherent design system, and fixes written back into the code.
 
 ## Progress
 
-- 2026-12-18: planned. Depends on use cases (36), exposure (39), state
+- 2026-12-18: planned, then extended the same day with reverse engineering
+  of existing interfaces. Depends on use cases (36), exposure (39), state
   charts for interfaces (42b) and measures (48).
