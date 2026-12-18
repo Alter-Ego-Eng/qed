@@ -324,3 +324,15 @@ objects the rule reads beyond the changed one are locked in the order of
 the path, the order every handler locks them in, so handlers wait rather
 than deadlock. Experiment idea: the cost of a country change against the
 number of deliveries, walked back versus a join.
+
+## 2026-12-18: approximate numbers are stated, not represented (step 48)
+
+Money, measures and computed values are approximate in different ways. A
+model should say which one a number is (places and rounding, currency, unit
+and resolution, uncertainty), not how it is stored. Decision: binary
+floating point is never a model type, only a representation a profile may
+choose, under gate checks (no equality, no NaN or infinity within the ranges,
+bounded accumulated error). Every rounding is written where it happens, so
+it can be reviewed. Experiment idea: count the floats used for money and the
+unit mix-ups in reverse-engineered projects (step 26), and check whether the
+dimension check catches seeded unit faults that tests miss.
