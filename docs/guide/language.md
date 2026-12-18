@@ -40,7 +40,8 @@ An **Order** has:
 
 qed never guesses. A marker inside a word (`item_count`, `Or**der`), a marker
 that is not closed on its line, or a marker that stands alone is an error at
-its exact position. Text in quotes is literal: `"**vip**"` keeps its stars.
+its exact position. Text in quotes is literal: `"**vip**"` keeps its stars;
+`\"` writes a double quote inside it and `\\` a backslash.
 
 ## Descriptions
 

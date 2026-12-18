@@ -51,7 +51,8 @@ The Room Nook has:
   separated by commas and `and`, in order.
 - A value is a number (`negative 3`, `2.5`), a text in quotes, `true` or
   `false`, a value of the attribute's enumeration, or the name of an
-  instance.
+  instance. Inside a text, `\"` writes a double quote and `\\` a
+  backslash, as in every text of a model.
 - An attribute not written has its initial value (`level` above is 0), an
   optional one has none, a list is empty.
 - A link is written at either end: `rooms: Galley and Nook` on the flat, or

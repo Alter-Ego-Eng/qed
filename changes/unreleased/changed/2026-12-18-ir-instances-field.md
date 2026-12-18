@@ -1,0 +1,1 @@
+- The IR's `Model` has a new field `instances` (step 38a), an empty list for a model that writes none: `qed parse` prints `"instances": []`, and readers of qed's IR that refuse unknown fields need regenerating.
