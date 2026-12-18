@@ -1,0 +1,46 @@
+# A design project as a working case (step 49)
+
+Asked on 2026-12-18. ink, a sibling project for building design, builds
+on qed: it uses qed's controlled language, a UML model as its scene model,
+qed's generation of files, and qed's rules, hints and fixes. qed provides the
+foundations; the design knowledge and the drawing stay in ink. qed's own
+working case is a small house model (`model/domain/house.tuml`): rooms,
+their kinds and areas, openings and orientations.
+
+## Order of work
+
+1. **A stable interface for a pinned binary.** `parse`, `check` and `apply`
+   print one JSON object per run, with a version (`qed.v1`), documented in
+   [the JSON contract](../reference/json-contract.md). A program pins both
+   `qed` and the gate `qed-check` to one commit; downloadable release
+   binaries only with the maintainer's approval.
+2. **Instances (step 38a).** Objects written in the controlled language
+   (`The House Casa Example has: rooms: (Kitchen, Living).`), checked by
+   the gate (types, ranges, multiplicities, enumerations, references,
+   rules), in canonical JSON shared by Rust and Lean, and changed by
+   patches. It builds on the instance encoding `qed transform` already
+   reads and writes.
+3. **Command cartridges.** A profile names an external program. qed sends it
+   the IR, the instances and the profile settings as one JSON object on
+   standard input, and receives the files and refusals as JSON. qed writes
+   the files, runs the program twice and compares the bytes, and keeps
+   `--check`. The program must be pinned.
+4. **Measures for buildings (step 48, part 3, brought forward).** Length,
+   area, angle and orientation, with dimensions checked by the gate and
+   conversions by exact factors. Tolerances follow with step 48's
+   uncertainty work.
+5. **Preferences.** Weighted, sourced conditions, apart from `Rule`, so
+   rules stay invariants the gate proves and services enforce. A preference
+   has a weight, a condition, an applicability condition, conflicts with
+   other preferences, a mandatory source, and an optional fix as a patch
+   template over instances. The gate checks a catalogue is well formed and
+   evaluates each preference on instances; `qed check --format json` lists
+   per instance and preference its name, weight, result (holds, does not
+   hold, not applicable) and the elements involved. Scoring and search
+   stay in the program that uses them. Catalogues are packs other models
+   use (step 32).
+6. **Declared verbs (step 37)**, after preferences.
+
+Declined: geometric value types in the platform-independent model. The
+model holds the program and the topology, with dimensions as measures;
+shapes are computed by the program that draws them.

@@ -1,0 +1,1 @@
+- Roadmap step 49: a design project as a working case (JSON contract, instances, command cartridges, building measures, preferences, declared verbs).
