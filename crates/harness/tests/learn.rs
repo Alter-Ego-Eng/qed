@@ -45,7 +45,10 @@ fn the_keypad_is_learned_and_a_late_block_is_caught() {
     ]);
     assert!(ok, "{text}");
     let model = out.join("keypad.tuml").to_string_lossy().into_owned();
-    let binding = out.join("keypad.binding.json").to_string_lossy().into_owned();
+    let binding = out
+        .join("keypad.binding.json")
+        .to_string_lossy()
+        .into_owned();
     let src = std::fs::read_to_string(fixture.join("keypad.rs")).unwrap();
     let run = |name: &str, source: &str, more: &[&str]| {
         let dir = temp(name);
@@ -71,13 +74,21 @@ fn the_keypad_is_learned_and_a_late_block_is_caught() {
 
     let (ok, text, drawn) = run("keypad", &src, &[]);
     assert!(ok, "{text}");
-    assert!(text.contains("Keypad: learned 6 states over 12 inputs from the Rust"), "{text}");
+    assert!(
+        text.contains("Keypad: learned 6 states over 12 inputs from the Rust"),
+        "{text}"
+    );
     assert!(
         text.contains("the learned machine is the model's: the Rust answers every sequence of these inputs as the model does, if it has at most 6 states"),
         "{text}"
     );
     // The counter of wrong codes, unrolled: three locked states.
-    for part in ["s3: Locked 2", "s4: Locked 3", "s5: Blocked 1", "s5 --> s0: reset(1234) / ok"] {
+    for part in [
+        "s3: Locked 2",
+        "s4: Locked 3",
+        "s5: Blocked 1",
+        "s5 --> s0: reset(1234) / ok",
+    ] {
         assert!(drawn.contains(part), "{part}:\n{drawn}");
     }
     // One more state in the suite's reach.

@@ -3,6 +3,7 @@
 //! the line [`Sim::show`] prints; the integrator's functions return the
 //! results the test chooses. Needs gcc.
 
+use crate::process::Built;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -268,7 +269,7 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, prefix: &str, limits: Limits) -> Resul
 /// The outcome as hand-written C can show it: `ok` or `no` when its event
 /// functions return whether the event was taken, `-` when they return
 /// nothing. The line of `init` is always `ok` when outcomes are shown.
-pub(crate) fn coarse(line: &str, results: &Results) -> String {
+pub fn coarse(line: &str, results: &Results) -> String {
     let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
     let word = match results {
         Results::Truth if word == "ok" => "ok",
@@ -382,6 +383,32 @@ pub fn foreign_driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     Ok(s)
 }
 
+/// Hand-written C with its driver, built by `gcc`.
+pub fn build_foreign(sim: &Sim<'_>, dir: &Path, b: &Binding) -> Result<Built, String> {
+    let work = Built::work("conform-foreign", &snake(&b.class))?;
+    let built = Built {
+        exe: work.join("driver"),
+        args: Vec::new(),
+        work: work.clone(),
+    };
+    std::fs::write(work.join("driver.c"), foreign_driver(sim, b)?).map_err(|e| e.to_string())?;
+    let mut gcc = Command::new("gcc");
+    gcc.args(["-std=c11", "-O1", "-w", "-I"]).arg(dir);
+    // Without a header the driver includes the source itself.
+    if b.header != b.source {
+        gcc.arg(dir.join(&b.source));
+    }
+    gcc.arg(work.join("driver.c")).arg("-o").arg(&built.exe);
+    let out = run_within(gcc, None, COMPILE_LIMIT, "gcc")?;
+    if !out.status.success() {
+        return Err(format!(
+            "the C does not compile:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(built)
+}
+
 /// Run the tests derived from the model on hand-written C in `dir`,
 /// through its binding.
 pub fn conform_foreign(
@@ -399,33 +426,8 @@ pub fn conform_foreign(
             *e = coarse(e, &b.results);
         }
     }
-    let work = std::env::temp_dir().join(format!(
-        "qed-conform-foreign-{}-{}",
-        std::process::id(),
-        snake(&b.class)
-    ));
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let result = (|| {
-        std::fs::write(work.join("driver.c"), foreign_driver(sim, b)?)
-            .map_err(|e| e.to_string())?;
-        let exe = work.join("driver");
-        let mut gcc = Command::new("gcc");
-        gcc.args(["-std=c11", "-O1", "-w", "-I"]).arg(dir);
-        // Without a header the driver includes the source itself.
-        if b.header != b.source {
-            gcc.arg(dir.join(&b.source));
-        }
-        gcc.arg(work.join("driver.c")).arg("-o").arg(&exe);
-        let out = run_within(gcc, None, COMPILE_LIMIT, "gcc")?;
-        if !out.status.success() {
-            return Err(format!(
-                "the C does not compile:\n{}",
-                String::from_utf8_lossy(&out.stderr)
-            ));
-        }
-        first_difference(&exe, &t.cases)
-    })();
-    let _ = std::fs::remove_dir_all(&work);
+    let result =
+        build_foreign(sim, dir, b).and_then(|p| first_difference_of(p.command(), &t.cases));
     Ok(Report {
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),

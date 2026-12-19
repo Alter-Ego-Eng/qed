@@ -13,6 +13,36 @@ pub const COMPILE_LIMIT: Duration = Duration::from_secs(60);
 /// The most output read from a program, on each of its two streams.
 const OUTPUT_LIMIT: u64 = 16 << 20;
 
+/// A program built for conformance, in a work directory that is removed
+/// with it.
+pub struct Built {
+    pub exe: std::path::PathBuf,
+    pub args: Vec<std::ffi::OsString>,
+    pub work: std::path::PathBuf,
+}
+
+impl Built {
+    /// A work directory for building, named after what it is for.
+    pub fn work(what: &str, class: &str) -> Result<std::path::PathBuf, String> {
+        let work = std::env::temp_dir().join(format!("qed-{what}-{}-{class}", std::process::id()));
+        std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+        Ok(work)
+    }
+
+    /// The command that runs the program.
+    pub fn command(&self) -> Command {
+        let mut c = Command::new(&self.exe);
+        c.args(&self.args);
+        c
+    }
+}
+
+impl Drop for Built {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.work);
+    }
+}
+
 /// Run `cmd` (`what` names it in messages) with `input` on its standard
 /// input; its output once it ends. It is stopped, with every process it
 /// started, after `limit`; that is an error.

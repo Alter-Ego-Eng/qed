@@ -7,6 +7,10 @@
 //! `--binding FILE`: hand-written C or Python, through the binding
 //! `qed translate` wrote (steps 20a, 20d): its own functions, fields and
 //! constants. DIR holding a `Cargo.toml`: the generated `no_std` Rust.
+//! `--learn` (hand-written code): also learn what the code does, by active
+//! automata learning with the model as mapper and equivalence oracle
+//! (`qed_sim::learn`); `--extra K` makes the final suite complete for K
+//! more states; `--machine FILE` writes the learned machine as a diagram.
 
 use std::path::Path;
 
@@ -21,11 +25,22 @@ use crate::Result;
 pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     let mut model_file = None;
     let mut binding_file = None;
+    let mut learn = false;
+    let mut extra = 0;
+    let mut machine_file = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match *a {
             "--model" => model_file = Some(*it.next().ok_or("--model needs a file")?),
             "--binding" => binding_file = Some(*it.next().ok_or("--binding needs a file")?),
+            "--learn" => learn = true,
+            "--extra" => {
+                extra = it
+                    .next()
+                    .and_then(|k| k.parse().ok())
+                    .ok_or("--extra needs a number")?;
+            }
+            "--machine" => machine_file = Some(*it.next().ok_or("--machine needs a file")?),
             other => return Err(format!("qed conform: unexpected argument {other:?}").into()),
         }
     }
@@ -112,6 +127,19 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
             }
         }
     }
+    if learn {
+        let b = binding
+            .as_ref()
+            .ok_or("--learn needs --binding: it learns hand-written code")?;
+        let mut machines = String::new();
+        for sim in &sims {
+            differ |= learn_class(sim, base, b, lang, extra, &mut machines)?;
+        }
+        if let Some(f) = machine_file {
+            std::fs::write(f, machines)?;
+            println!("learned machines: {f}");
+        }
+    }
     for line in coverage(&model, &fired) {
         println!("{line}");
     }
@@ -119,6 +147,97 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
         return Err(format!("the {lang} does not conform to the model").into());
     }
     Ok(())
+}
+
+/// Learn what the hand-written code of one class does, and compare it with
+/// the model; whether it differs. The learned machine, as Markdown with a
+/// diagram, goes to `machines`.
+fn learn_class(
+    sim: &Sim<'_>,
+    base: &Path,
+    b: &qed_model::binding::Binding,
+    lang: &str,
+    extra: usize,
+    machines: &mut String,
+) -> Result<bool> {
+    use qed_sim::learn::{LearnLimits, Program, Verdict, learn};
+    let built = match lang {
+        "Python" => qed_sim::python::build(sim, base, b)?,
+        "Rust" => qed_sim::rust_source::build(sim, base, b)?,
+        _ => qed_sim::c::build_foreign(sim, base, b)?,
+    };
+    let names = sim
+        .events()
+        .into_iter()
+        .map(|(n, _)| qed_cartridge_api::rust::snake(&n))
+        .collect();
+    let mut program = Program {
+        command: Box::new(|| built.command()),
+        names,
+        runs: 0,
+    };
+    let coarse = |l: &str| qed_sim::c::coarse(l, &b.results);
+    let limits = LearnLimits {
+        extra,
+        ..LearnLimits::default()
+    };
+    let r = learn(sim, &mut program, &coarse, limits)?;
+    let runs = program.runs;
+    println!(
+        "{}: learned {} states over {} inputs from the {lang} ({} queries, {} steps, {runs} runs)",
+        sim.name(),
+        r.states.len(),
+        r.inputs.len(),
+        r.queries,
+        r.steps
+    );
+    let _ = std::fmt::Write::write_fmt(
+        machines,
+        format_args!(
+            "# {} as learned from the {lang}\n\nInputs: {}.\n\n",
+            sim.name(),
+            r.inputs.join(", ")
+        ),
+    );
+    if r.states.len() <= 60 {
+        machines.push_str("```mermaid\n");
+        machines.push_str(&r.mermaid());
+        machines.push_str("```\n\n");
+    } else {
+        let _ = std::fmt::Write::write_fmt(
+            machines,
+            format_args!("{} states: too many to draw.\n\n", r.states.len()),
+        );
+    }
+    Ok(match r.verdict {
+        Verdict::Equivalent { complete_up_to } => {
+            println!(
+                "{}: the learned machine is the model's: the {lang} answers every sequence of these inputs as the model does, if it has at most {complete_up_to} states (the queries are a complete test suite for that many)",
+                sim.name()
+            );
+            false
+        }
+        Verdict::Differs {
+            events,
+            model,
+            code,
+        } => {
+            println!(
+                "{}: the {lang} answers differently from the model after:",
+                sim.name()
+            );
+            for e in &events {
+                println!("  {e}");
+            }
+            println!("  model: {model}\n  {:<7}{code}", format!("{lang}:"));
+            println!("  (each answer: outcome, then state index)");
+            true
+        }
+        Verdict::Unknown(why) => {
+            println!("{}: not learned in full: {why}", sim.name());
+            false
+        }
+    })
 }
 
 /// What the tests exercised of each requirement: the transitions of the

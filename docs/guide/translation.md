@@ -378,6 +378,16 @@ The Rust must keep its state in the **state idiom**:
   also `+=` and `-=`), `return`, tail values (`true`, `Ok(())`, `Err(…)`),
   `assert!`, `panic!` and output macros (`println!`, `log::info!`, …,
   which change nothing).
+- **Bindings, queries and helpers** are read where they are used:
+  `let hotter = self.temperature + degrees;` stands for its value
+  wherever `hotter` appears; a query (`fn fits(&self, more: u8) -> bool`,
+  `let` bindings then one value) stands for its value with the call's
+  arguments; a helper (`fn cool(&mut self)`, returning nothing, without an
+  early `return`) stands for its statements; `matches!(self.mode,
+  Mode::Filled | Mode::KeepingWarm)` is the test it makes. A binding
+  read after a field its value reads was assigned (`let m = self.n;
+  self.n = 1; m < 3`) is refused rather than misread, as are `let mut`,
+  and helpers that call themselves.
 - **Tests of the state** may be a `match self.mode` (arms in order, `|` and
   guards included: `Mode::Heating if degrees <= 10 => …`), an `if` chain or
   a guard clause (`if self.mode != Mode::Filled { return Err(…); }`); each
@@ -388,11 +398,65 @@ The Rust must keep its state in the **state idiom**:
   gives them (`u8` is 0 to 255), stated as assumptions; integers wider than
   32 signed bits (`u32`, `u64`, `usize`) are refused.
 
-Methods taking `&self` (queries), private methods, trait implementations,
-free functions and other types stay outside the model; the report lists
-them. Conformance copies the source and appends a driver as a child module,
+Queries and helpers are not events: they stay outside the model, as do
+other private methods, trait implementations, free functions and other
+types; the report lists them. Conformance copies the source and appends a driver as a child module,
 so it reads private fields without changing the code, and builds it with
-`rustc` in debug, where arithmetic that leaves its type panics.
+`rustc` in debug, where arithmetic that leaves its type panics. An
+argument the parameter's type cannot hold (`-1` for a `u16`) is no call
+the Rust can receive: the event is not taken, as the model says.
+
+## Learning what the code does
+
+Conformance runs tests the model chooses. `qed conform --learn` also
+**learns** the code: active automata learning (L*, with Rivest and
+Schapire's counterexample analysis) asks the code words of inputs and
+builds the smallest machine that answers them as the code does, looking
+only at what each step answers (the outcome) and the state the object is
+then in, not at the values of its fields.
+
+```sh
+qed translate model/fixtures/translate/keypad/keypad.rs --out keypad --lift-only
+qed conform model/fixtures/translate/keypad --model keypad/keypad.tuml \
+  --binding keypad/keypad.binding.json --learn --machine keypad/learned.md
+```
+
+```text
+Keypad: learned 6 states over 12 inputs from the Rust (898 queries, 3197 steps, 8 runs)
+Keypad: the learned machine is the model's: the Rust answers every sequence of these inputs as the model does, if it has at most 6 states (the queries are a complete test suite for that many)
+```
+
+The model does the two parts learning usually needs by hand:
+
+- **The inputs** (the mapper): each event, with the ends of each
+  parameter's range and the values around each number its conditions
+  compare it with (`enter(1233)`, `enter(1234)`, `enter(1235)`, `enter(0)`,
+  `enter(65535)`), every value of an enumeration and both truth values.
+- **The equivalence check**: each hypothesis is compared with the model
+  itself, by a search over both together, which gives the shortest word
+  they answer differently. If the code answers that word as the model
+  does, learning goes on; if not, the code does not conform, and the word
+  is the shortest test that shows it:
+
+```text
+Keypad: the Rust answers differently from the model after:
+  enter(0)
+  enter(0)
+  enter(0)
+  model: ok 3
+  Rust:  ok 0
+```
+
+When the learned machine is the model's, the verdict is stated at its real
+strength: every query of the final table, taken together, is a complete
+test suite (the W-method) for implementations with at most that many
+states. `--extra K` adds K inputs in the middle of each test, for K more
+states. The learned machine is written as a diagram with `--machine
+FILE.md`; a counter of the code is unrolled there (the keypad's wrong
+codes are `Locked 1`, `Locked 2`, `Locked 3`), which is why counters belong
+in the model as integer attributes, not states (the kettle learns as 1905
+states, with 824,665 queries: minutes, not seconds). Learning works for
+hand-written C, Python and Rust through their bindings.
 
 ## Limits
 
@@ -404,9 +468,13 @@ so it reads private fields without changing the code, and builds it with
   out of names, and the report lists each choice (`is_alive` is the event
   `alive`). A name made only of reserved words (`clear`), or one that then
   equals another name, is refused: rename it in the source.
-- Rust: no `let`, loops, `if let`, method or function calls, division,
-  references or data-carrying variants in events (such events are set
-  aside, with their line).
+- Rust: no `let mut`, loops, `if let`, calls other than of the object's
+  queries and helpers, division, references or data-carrying variants in
+  events (such events are set aside, with their line).
+- Learning: the code is assumed to answer the same word the same way
+  every time; a class that calls operations of the integrator is not
+  learned yet; machines larger than the limits (5000 states) are reported
+  as not learned in full.
 - Python: no loops, calls whose value is used or that reach `self`, local
   variables, text, floats, `None` or collections in events (such events are set aside); the generated Rust
   is driven back to back without lists, queries or operations of the

@@ -18,6 +18,7 @@
 //! testing: an implementation that differs on any sequence does not conform.
 
 pub mod c;
+pub mod learn;
 pub mod process;
 pub mod python;
 pub mod rust;
@@ -880,6 +881,26 @@ pub fn suite(sim: &Sim<'_>, limits: Limits) -> Suite {
     Suite { tests, fired }
 }
 
+/// The driver's line of one step: the event, named as in `names`, its
+/// arguments, then what the integrator's functions return.
+fn line(names: &[String], step: &Step) -> String {
+    let mut input = names[step.event].clone();
+    for a in &step.args {
+        input.push_str(&format!(" {a}"));
+    }
+    if !step.results.is_empty() {
+        input.push_str(" |");
+        for r in &step.results {
+            match r {
+                Some(v) => input.push_str(&format!(" {v}")),
+                None => input.push_str(" refuse"),
+            }
+        }
+    }
+    input.push('\n');
+    input
+}
+
 /// The driver input of a test (`init`, then one line per event, named as
 /// in `names`) and the lines the model expects.
 pub fn script(sim: &Sim<'_>, names: &[String], test: &[Step]) -> (String, Vec<String>) {
@@ -887,20 +908,7 @@ pub fn script(sim: &Sim<'_>, names: &[String], test: &[Step]) -> (String, Vec<St
     let mut input = String::from("init\n");
     let mut expected = vec![sim.show(o, &obj)];
     for step in test {
-        input.push_str(&names[step.event]);
-        for a in &step.args {
-            input.push_str(&format!(" {a}"));
-        }
-        if !step.results.is_empty() {
-            input.push_str(" |");
-            for r in &step.results {
-                match r {
-                    Some(v) => input.push_str(&format!(" {v}")),
-                    None => input.push_str(" refuse"),
-                }
-            }
-        }
-        input.push('\n');
+        input.push_str(&line(names, step));
         let (o, after, _) = sim.fire(&obj, step);
         expected.push(sim.show(o, &after));
         obj = after;

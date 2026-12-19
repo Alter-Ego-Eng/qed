@@ -133,7 +133,7 @@ pub enum Verdict {
 pub struct LearnLimits {
     /// States of the hypothesis.
     pub states: usize,
-    /// Pairs of hypothesis state and model object the comparison explores.
+    /// Objects of the model the comparison explores.
     pub pairs: usize,
     /// Inputs inserted in the middle of each test of the final suite.
     pub extra: usize,
@@ -143,7 +143,7 @@ impl Default for LearnLimits {
     fn default() -> Self {
         LearnLimits {
             states: 5000,
-            pairs: 2_000_000,
+            pairs: 1_000_000,
             extra: 0,
         }
     }
@@ -241,38 +241,66 @@ fn observed(line: &str) -> String {
     line.split(' ').take(2).collect::<Vec<_>>().join(" ")
 }
 
-/// Answers already known, as a prefix tree of inputs.
+/// Answers as numbers, each distinct answer once.
 #[derive(Default)]
+struct Answers {
+    index: HashMap<String, u32>,
+    text: Vec<String>,
+}
+
+impl Answers {
+    fn id(&mut self, a: String) -> u32 {
+        if let Some(i) = self.index.get(&a) {
+            return *i;
+        }
+        let i = self.text.len() as u32;
+        self.index.insert(a.clone(), i);
+        self.text.push(a);
+        i
+    }
+}
+
+/// Answers already known, as a prefix tree of inputs.
 struct Cache {
     /// Each node's children by input, and the answer of the step into it.
     next: Vec<HashMap<usize, usize>>,
-    out: Vec<String>,
+    out: Vec<u32>,
 }
 
 impl Cache {
     fn new() -> Self {
         Cache {
             next: vec![HashMap::new()],
-            out: vec![String::new()],
+            out: vec![0],
         }
     }
-    fn get(&self, w: &[usize]) -> Option<Vec<String>> {
+    fn get(&self, w: &[usize]) -> Option<Vec<u32>> {
         let mut n = 0;
         let mut v = Vec::with_capacity(w.len());
         for a in w {
             n = *self.next[n].get(a)?;
-            v.push(self.out[n].clone());
+            v.push(self.out[n]);
         }
         Some(v)
     }
-    fn put(&mut self, w: &[usize], outs: &[String]) {
+    fn known(&self, w: &[usize]) -> bool {
+        let mut n = 0;
+        for a in w {
+            match self.next[n].get(a) {
+                Some(m) => n = *m,
+                None => return false,
+            }
+        }
+        true
+    }
+    fn put(&mut self, w: &[usize], outs: &[u32]) {
         let mut n = 0;
         for (a, o) in w.iter().zip(outs) {
             n = match self.next[n].get(a) {
                 Some(m) => *m,
                 None => {
                     self.next.push(HashMap::new());
-                    self.out.push(o.clone());
+                    self.out.push(*o);
                     let m = self.out.len() - 1;
                     self.next[n].insert(*a, m);
                     m
@@ -282,10 +310,75 @@ impl Cache {
     }
 }
 
+/// The model's objects reachable with the inputs, as tables: the object
+/// each input leads to, and what it answers.
+struct ModelGraph {
+    next: Vec<Vec<u32>>,
+    out: Vec<Vec<u32>>,
+}
+
+impl ModelGraph {
+    /// `None` when there are more objects than `limit`.
+    fn explore(
+        sim: &Sim<'_>,
+        inputs: &[Step],
+        coarse: &dyn Fn(&str) -> String,
+        answers: &mut Answers,
+        limit: usize,
+    ) -> Option<ModelGraph> {
+        let (_, start) = sim.init();
+        let mut index: HashMap<Object, u32> = HashMap::from([(start.clone(), 0)]);
+        let mut objects = vec![start];
+        let mut g = ModelGraph {
+            next: Vec::new(),
+            out: Vec::new(),
+        };
+        let mut k = 0;
+        while k < objects.len() {
+            let obj = objects[k].clone();
+            let mut next = Vec::with_capacity(inputs.len());
+            let mut out = Vec::with_capacity(inputs.len());
+            for step in inputs {
+                let (o, after, _) = sim.fire(&obj, step);
+                out.push(answers.id(observed(&coarse(&sim.show(o, &after)))));
+                let n = match index.get(&after) {
+                    Some(n) => *n,
+                    None => {
+                        if objects.len() >= limit {
+                            return None;
+                        }
+                        let n = objects.len() as u32;
+                        index.insert(after.clone(), n);
+                        objects.push(after);
+                        n
+                    }
+                };
+                next.push(n);
+            }
+            g.next.push(next);
+            g.out.push(out);
+            k += 1;
+        }
+        Some(g)
+    }
+
+    fn answers(&self, w: &[usize]) -> Vec<u32> {
+        let mut m = 0;
+        w.iter()
+            .map(|a| {
+                let o = self.out[m][*a];
+                m = self.next[m][*a] as usize;
+                o
+            })
+            .collect()
+    }
+}
+
 struct Learner<'a, 't> {
     inputs: &'a [Step],
     teacher: &'t mut dyn Teacher,
     cache: Cache,
+    answers: Answers,
     queries: usize,
     steps: usize,
 }
@@ -293,17 +386,14 @@ struct Learner<'a, 't> {
 impl Learner<'_, '_> {
     /// The answers to words, asking the program only what is not known,
     /// and no word that is the prefix of another asked with it.
-    fn ask(&mut self, words: &[Vec<usize>]) -> Result<Vec<Vec<String>>, String> {
-        let mut todo: Vec<&Vec<usize>> = words
-            .iter()
-            .filter(|w| self.cache.get(w).is_none())
-            .collect();
+    fn ask(&mut self, words: &[Vec<usize>]) -> Result<Vec<Vec<u32>>, String> {
+        let mut todo: Vec<&Vec<usize>> = words.iter().filter(|w| !self.cache.known(w)).collect();
         todo.sort_by_key(|w| std::cmp::Reverse(w.len()));
         let mut pending = Cache::new();
         let mut asked: Vec<Vec<usize>> = Vec::new();
         for w in todo {
-            if pending.get(w).is_none() {
-                pending.put(w, &vec![String::new(); w.len()]);
+            if !pending.known(w) {
+                pending.put(w, &vec![0; w.len()]);
                 asked.push(w.clone());
             }
         }
@@ -312,9 +402,9 @@ impl Learner<'_, '_> {
                 .iter()
                 .map(|w| w.iter().map(|a| self.inputs[*a].clone()).collect())
                 .collect();
-            let answers = self.teacher.answer(&steps)?;
-            for (w, a) in asked.iter().zip(answers) {
-                let a: Vec<String> = a.iter().map(|l| observed(l)).collect();
+            let got = self.teacher.answer(&steps)?;
+            for (w, a) in asked.iter().zip(got) {
+                let a: Vec<u32> = a.iter().map(|l| self.answers.id(observed(l))).collect();
                 self.queries += 1;
                 self.steps += w.len();
                 self.cache.put(w, &a);
@@ -331,75 +421,40 @@ impl Learner<'_, '_> {
     }
 }
 
-/// The model's answers to a word: each step's line, as the program would
-/// print it (`coarse` turns the model's line into the implementation's).
-fn model_answers(
-    sim: &Sim<'_>,
-    inputs: &[Step],
-    w: &[usize],
-    coarse: &dyn Fn(&str) -> String,
-) -> Vec<String> {
-    let (_, mut obj) = sim.init();
-    w.iter()
-        .map(|a| {
-            let (o, next, _) = sim.fire(&obj, &inputs[*a]);
-            obj = next;
-            observed(&coarse(&sim.show(o, &obj)))
-        })
-        .collect()
-}
-
 /// A hypothesis: transitions and outputs of each state.
 struct Hypothesis {
     next: Vec<Vec<usize>>,
-    out: Vec<Vec<String>>,
+    out: Vec<Vec<u32>>,
 }
 
 /// The shortest word on which the hypothesis and the model answer
-/// differently, with the model's answers; `Err` when the search reached its
-/// limit.
-fn compare(
-    sim: &Sim<'_>,
-    inputs: &[Step],
-    h: &Hypothesis,
-    coarse: &dyn Fn(&str) -> String,
-    limit: usize,
-) -> Result<Option<Vec<usize>>, usize> {
-    let (_, start) = sim.init();
-    let mut seen: HashSet<(usize, Object)> = HashSet::new();
+/// differently.
+fn compare(g: &ModelGraph, h: &Hypothesis, n_in: usize) -> Option<Vec<usize>> {
+    let mut seen: HashSet<(usize, u32)> = HashSet::from([(0, 0)]);
     let mut parent: Vec<(usize, usize)> = vec![(usize::MAX, usize::MAX)];
-    let mut queue: VecDeque<(usize, Object, usize)> = VecDeque::from([(0, start.clone(), 0)]);
-    seen.insert((0, start));
-    let word = |parent: &[(usize, usize)], mut at: usize| {
-        let mut w = Vec::new();
-        while at != 0 {
-            let (p, a) = parent[at];
-            w.push(a);
-            at = p;
-        }
-        w.reverse();
-        w
-    };
-    while let Some((q, obj, node)) = queue.pop_front() {
-        for (a, step) in inputs.iter().enumerate() {
-            let (o, next, _) = sim.fire(&obj, step);
-            let m = observed(&coarse(&sim.show(o, &next)));
+    let mut queue: VecDeque<(usize, u32, usize)> = VecDeque::from([(0, 0, 0)]);
+    while let Some((q, m, node)) = queue.pop_front() {
+        for a in 0..n_in {
             parent.push((node, a));
             let here = parent.len() - 1;
-            if m != h.out[q][a] {
-                return Ok(Some(word(&parent, here)));
-            }
-            let key = (h.next[q][a], next);
-            if !seen.contains(&key) {
-                if seen.len() >= limit {
-                    return Err(seen.len());
+            if g.out[m as usize][a] != h.out[q][a] {
+                let mut w = Vec::new();
+                let mut at = here;
+                while at != 0 {
+                    let (p, a) = parent[at];
+                    w.push(a);
+                    at = p;
                 }
-                seen.insert(key.clone());
+                w.reverse();
+                return Some(w);
+            }
+            let key = (h.next[q][a], g.next[m as usize][a]);
+            if seen.insert(key) {
                 queue.push_back((key.0, key.1, here));
             }
         }
     }
-    Ok(None)
+    None
 }
 
 /// Learn the implementation behind `teacher`, comparing it with the model.
@@ -431,29 +486,42 @@ pub fn learn(
         inputs: &inputs,
         teacher,
         cache: Cache::new(),
+        answers: Answers::default(),
         queries: 0,
         steps: 0,
     };
+    let Some(graph) = ModelGraph::explore(sim, &inputs, coarse, &mut l.answers, limits.pairs)
+    else {
+        return Ok(finish(
+            sim,
+            &label,
+            n_in,
+            &[Vec::new()],
+            None,
+            &l,
+            Verdict::Unknown(format!(
+                "the model has more than {} objects reachable with these inputs, the limit",
+                limits.pairs
+            )),
+        ));
+    };
+    let differs = |w: &[usize], code: &[u32], l: &Learner<'_, '_>| {
+        let model = graph.answers(w);
+        (0..w.len())
+            .find(|k| code[*k] != model[*k])
+            .map(|k| Verdict::Differs {
+                events: w[..=k].iter().map(|a| label(*a)).collect(),
+                model: l.answers.text[model[k] as usize].clone(),
+                code: l.answers.text[code[k] as usize].clone(),
+            })
+    };
     let mut access: Vec<Vec<usize>> = vec![Vec::new()];
     let mut suffixes: Vec<Vec<usize>> = (0..n_in).map(|a| vec![a]).collect();
-    // A row: the answers to every suffix, after a prefix.
-    let row = |l: &mut Learner<'_, '_>, prefixes: &[Vec<usize>], suffixes: &[Vec<usize>]| {
-        let words: Vec<Vec<usize>> = prefixes
-            .iter()
-            .flat_map(|u| suffixes.iter().map(move |e| [u.as_slice(), e].concat()))
-            .collect();
-        let answers = l.ask(&words)?;
-        let mut rows = Vec::with_capacity(prefixes.len());
-        for (k, u) in prefixes.iter().enumerate() {
-            let mut r = Vec::new();
-            for (j, _) in suffixes.iter().enumerate() {
-                r.extend_from_slice(&answers[k * suffixes.len() + j][u.len()..]);
-            }
-            rows.push(r);
-        }
-        Ok::<_, String>(rows)
-    };
-    let verdict = loop {
+    // Each prefix's row: the answers to the suffixes it has been asked so
+    // far, in order; extended when suffixes are added.
+    let mut rows: HashMap<Vec<usize>, Vec<u32>> = HashMap::new();
+    let mut columns: HashMap<Vec<usize>, usize> = HashMap::new();
+    let (h, verdict) = loop {
         // Close the table: every successor's row is a state's row.
         let h = loop {
             let mut prefixes = access.clone();
@@ -462,28 +530,53 @@ pub fn learn(
                     prefixes.push([u.as_slice(), &[a]].concat());
                 }
             }
-            let rows = row(&mut l, &prefixes, &suffixes)?;
-            let mut index: HashMap<&Vec<String>, usize> = HashMap::new();
-            for (q, r) in rows[..access.len()].iter().enumerate() {
-                index.entry(r).or_insert(q);
+            // An access sequence is often also a successor: once each.
+            let mut stale: Vec<&Vec<usize>> = Vec::new();
+            let mut once = HashSet::new();
+            for u in &prefixes {
+                if columns.get(u).copied().unwrap_or(0) < suffixes.len() && once.insert(u) {
+                    stale.push(u);
+                }
             }
-            let mut added = Vec::new();
-            for (k, r) in rows[access.len()..].iter().enumerate() {
-                if !index.contains_key(r) {
-                    index.insert(r, access.len() + added.len());
-                    added.push(prefixes[access.len() + k].clone());
+            let mut words = Vec::new();
+            for u in &stale {
+                let done = columns.get(*u).copied().unwrap_or(0);
+                for e in &suffixes[done..] {
+                    words.push([u.as_slice(), e].concat());
+                }
+            }
+            let got = l.ask(&words)?;
+            let mut k = 0;
+            for u in stale {
+                let done = columns.get(u).copied().unwrap_or(0);
+                let r = rows.entry(u.clone()).or_default();
+                for _ in done..suffixes.len() {
+                    r.extend_from_slice(&got[k][u.len()..]);
+                    k += 1;
+                }
+                columns.insert(u.clone(), suffixes.len());
+            }
+            let mut index: HashMap<&Vec<u32>, usize> = HashMap::new();
+            for (q, u) in access.iter().enumerate() {
+                index.entry(&rows[u]).or_insert(q);
+            }
+            let mut added: Vec<Vec<usize>> = Vec::new();
+            for u in &prefixes[access.len()..] {
+                if !index.contains_key(&rows[u]) {
+                    index.insert(&rows[u], access.len() + added.len());
+                    added.push(u.clone());
                 }
             }
             if added.is_empty() {
                 let n = access.len();
                 let mut next = vec![vec![0; n_in]; n];
-                let mut out = vec![vec![String::new(); n_in]; n];
-                for q in 0..n {
+                let mut out = vec![vec![0; n_in]; n];
+                for (q, u) in access.iter().enumerate() {
                     for a in 0..n_in {
-                        let r = &rows[n + q * n_in + a];
-                        next[q][a] = index[r];
+                        let ua = [u.as_slice(), &[a]].concat();
+                        next[q][a] = index[&rows[&ua]];
                         // The suffix `a` comes first in every row.
-                        out[q][a] = rows[q][a].clone();
+                        out[q][a] = rows[u][a];
                     }
                 }
                 break Hypothesis { next, out };
@@ -492,12 +585,11 @@ pub fn learn(
             if access.len() > limits.states {
                 return Ok(finish(
                     sim,
-                    &inputs,
                     &label,
+                    n_in,
                     &access,
                     None,
                     &l,
-                    coarse,
                     Verdict::Unknown(format!(
                         "learning stopped at {} states, the limit",
                         limits.states
@@ -505,69 +597,48 @@ pub fn learn(
                 ));
             }
         };
-        match compare(sim, &inputs, &h, coarse, limits.pairs) {
-            Err(n) => {
-                break (
-                    h,
-                    Verdict::Unknown(format!(
-                        "the comparison with the model stopped after {n} pairs of states, the limit"
-                    )),
-                );
+        let Some(w) = compare(&graph, &h, n_in) else {
+            break (
+                h,
+                Verdict::Equivalent {
+                    complete_up_to: access.len() + limits.extra,
+                },
+            );
+        };
+        let code = l.ask(std::slice::from_ref(&w))?.remove(0);
+        if let Some(v) = differs(&w, &code, &l) {
+            break (h, v);
+        }
+        // The hypothesis was wrong: Rivest and Schapire's suffix.
+        let state_after = |u: &[usize]| u.iter().fold(0, |q, a| h.next[q][*a]);
+        let agrees = |l: &mut Learner<'_, '_>, i: usize| -> Result<bool, String> {
+            let q = state_after(&w[..i]);
+            let word = [access[q].as_slice(), &w[i..]].concat();
+            let got = l.ask(&[word])?.remove(0);
+            let mut p = q;
+            for (j, a) in w[i..].iter().enumerate() {
+                if got[access[q].len() + j] != h.out[p][*a] {
+                    return Ok(false);
+                }
+                p = h.next[p][*a];
             }
-            Ok(None) => {
-                break (
-                    h,
-                    Verdict::Equivalent {
-                        complete_up_to: access.len() + limits.extra,
-                    },
-                );
-            }
-            Ok(Some(w)) => {
-                let model = model_answers(sim, &inputs, &w, coarse);
-                let code = l.ask(std::slice::from_ref(&w))?.remove(0);
-                if let Some(k) = (0..w.len()).find(|k| code[*k] != model[*k]) {
-                    break (
-                        h,
-                        Verdict::Differs {
-                            events: w[..=k].iter().map(|a| label(*a)).collect(),
-                            model: model[k].clone(),
-                            code: code[k].clone(),
-                        },
-                    );
-                }
-                // The hypothesis was wrong: Rivest and Schapire's suffix.
-                let state_after = |u: &[usize]| u.iter().fold(0, |q, a| h.next[q][*a]);
-                let agrees = |l: &mut Learner<'_, '_>, i: usize| -> Result<bool, String> {
-                    let q = state_after(&w[..i]);
-                    let word = [access[q].as_slice(), &w[i..]].concat();
-                    let got = l.ask(&[word])?.remove(0);
-                    let mut p = q;
-                    for (j, a) in w[i..].iter().enumerate() {
-                        if got[access[q].len() + j] != h.out[p][*a] {
-                            return Ok(false);
-                        }
-                        p = h.next[p][*a];
-                    }
-                    Ok(true)
-                };
-                let (mut lo, mut hi) = (0, w.len());
-                while hi - lo > 1 {
-                    let mid = (lo + hi) / 2;
-                    if agrees(&mut l, mid)? {
-                        hi = mid;
-                    } else {
-                        lo = mid;
-                    }
-                }
-                let v = w[hi..].to_vec();
-                if v.is_empty() || suffixes.contains(&v) {
-                    return Err("learning found no new suffix in a counterexample".into());
-                }
-                suffixes.push(v);
+            Ok(true)
+        };
+        let (mut lo, mut hi) = (0, w.len());
+        while hi - lo > 1 {
+            let mid = (lo + hi) / 2;
+            if agrees(&mut l, mid)? {
+                hi = mid;
+            } else {
+                lo = mid;
             }
         }
+        let v = w[hi..].to_vec();
+        if v.is_empty() || suffixes.contains(&v) {
+            return Err("learning found no new suffix in a counterexample".into());
+        }
+        suffixes.push(v);
     };
-    let (h, verdict) = verdict;
     // The final suite with `extra` inputs in the middle of each test.
     let verdict = match verdict {
         Verdict::Equivalent { .. } if limits.extra > 0 => {
@@ -590,50 +661,31 @@ pub fn learn(
                     }
                 }
             }
-            let answers = l.ask(&words)?;
-            let mut found = None;
-            for (w, code) in words.iter().zip(&answers) {
-                let model = model_answers(sim, &inputs, w, coarse);
-                if let Some(k) = (0..w.len()).find(|k| code[*k] != model[*k]) {
-                    found = Some(Verdict::Differs {
-                        events: w[..=k].iter().map(|a| label(*a)).collect(),
-                        model: model[k].clone(),
-                        code: code[k].clone(),
-                    });
-                    break;
-                }
-            }
-            found.unwrap_or(verdict)
+            let got = l.ask(&words)?;
+            words
+                .iter()
+                .zip(&got)
+                .find_map(|(w, code)| differs(w, code, &l))
+                .unwrap_or(verdict)
         }
         v => v,
     };
-    Ok(finish(
-        sim,
-        &inputs,
-        &label,
-        &access,
-        Some(&h),
-        &l,
-        coarse,
-        verdict,
-    ))
+    Ok(finish(sim, &label, n_in, &access, Some(&h), &l, verdict))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn finish(
     sim: &Sim<'_>,
-    inputs: &[Step],
     label: &dyn Fn(usize) -> String,
+    n_in: usize,
     access: &[Vec<usize>],
     h: Option<&Hypothesis>,
     l: &Learner<'_, '_>,
-    _coarse: &dyn Fn(&str) -> String,
     verdict: Verdict,
 ) -> Learned {
     // Each state named by the model's state the implementation is in after
     // its access sequence, numbered within it.
     let mut count: BTreeMap<String, usize> = BTreeMap::new();
-    let states_names: Vec<String> = sim
+    let state_names: Vec<String> = sim
         .machine()
         .states
         .iter()
@@ -642,14 +694,14 @@ fn finish(
     let states = access
         .iter()
         .map(|u| {
-            let name = match l.cache.get(u).and_then(|a| a.last().cloned()) {
-                Some(o) => o
+            let name = match l.cache.get(u).and_then(|a| a.last().copied()) {
+                Some(o) => l.answers.text[o as usize]
                     .split(' ')
                     .nth(1)
                     .and_then(|s| s.parse::<usize>().ok())
-                    .and_then(|i| states_names.get(i).cloned())
+                    .and_then(|i| state_names.get(i).cloned())
                     .unwrap_or_else(|| "?".into()),
-                None => states_names.first().cloned().unwrap_or_default(),
+                None => state_names.first().cloned().unwrap_or_default(),
             };
             let k = count.entry(name.clone()).or_insert(0);
             *k += 1;
@@ -660,12 +712,12 @@ fn finish(
     if let Some(h) = h {
         for (q, next) in h.next.iter().enumerate() {
             for (a, to) in next.iter().enumerate() {
-                transitions.push((q, a, h.out[q][a].clone(), *to));
+                transitions.push((q, a, l.answers.text[h.out[q][a] as usize].clone(), *to));
             }
         }
     }
     Learned {
-        inputs: (0..inputs.len()).map(label).collect(),
+        inputs: (0..n_in).map(label).collect(),
         states,
         transitions,
         queries: l.queries,

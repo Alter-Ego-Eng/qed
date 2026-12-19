@@ -7,9 +7,9 @@
 //! exception (`raise`, a failed `assert`) means the event was not taken.
 //! Needs `python3` (or the interpreter `QED_PYTHON` names).
 
+use crate::process::Built;
 use std::fmt::Write as _;
 use std::path::Path;
-use std::process::Command;
 
 use qed_cartridge_api::rust::snake;
 use qed_model::binding::{Binding, Results};
@@ -132,6 +132,26 @@ pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     Ok(s)
 }
 
+/// The driver script, run by `python3` (`QED_PYTHON` names another) on
+/// the source.
+pub fn build(sim: &Sim<'_>, dir: &Path, b: &Binding) -> Result<Built, String> {
+    let work = Built::work("conform-python", &snake(&b.class))?;
+    let script = work.join("driver.py");
+    let python = std::env::var("QED_PYTHON").unwrap_or_else(|_| "python3".into());
+    let built = Built {
+        exe: python.into(),
+        args: vec![
+            "-I".into(),
+            "-B".into(),
+            script.clone().into(),
+            dir.join(&b.source).into(),
+        ],
+        work,
+    };
+    std::fs::write(&script, driver(sim, b)?).map_err(|e| e.to_string())?;
+    Ok(built)
+}
+
 /// Run the tests derived from the model on the Python in `dir`, through
 /// its binding.
 pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result<Report, String> {
@@ -144,25 +164,8 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result
             *e = coarse(e, &b.results);
         }
     }
-    let work = std::env::temp_dir().join(format!(
-        "qed-conform-python-{}-{}",
-        std::process::id(),
-        snake(&b.class)
-    ));
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let result = (|| {
-        let script = work.join("driver.py");
-        std::fs::write(&script, driver(sim, b)?).map_err(|e| e.to_string())?;
-        let python = std::env::var("QED_PYTHON").unwrap_or_else(|_| "python3".into());
-        // One process for every test: the script reads them all.
-        let mut cmd = Command::new(python);
-        cmd.arg("-I")
-            .arg("-B")
-            .arg(&script)
-            .arg(dir.join(&b.source));
-        first_difference_of(cmd, &t.cases)
-    })();
-    let _ = std::fs::remove_dir_all(&work);
+    // One process for every test: the script reads them all.
+    let result = build(sim, dir, b).and_then(|p| first_difference_of(p.command(), &t.cases));
     Ok(Report {
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),

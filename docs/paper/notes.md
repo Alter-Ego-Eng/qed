@@ -535,3 +535,26 @@ with qed kept as the nickname, the command, the MCP server and the library
 names in code. Cargo's dependency renaming (`qed-model = { package =
 "qedra-model", … }`) and `[lib] name = "qed_model"` keep every import and
 path unchanged, so the rename touched manifests and documentation only.
+
+### 2026-12-19: automata learning with the model as mapper and oracle
+
+`qed conform --learn` runs L* (Rivest–Schapire counterexamples, batched
+queries, a prefix-tree cache) on hand-written code through its binding.
+The lifted model supplies both parts that took most of the effort in the
+industrial cases (Philips, Océ): the input abstraction (each parameter's
+range ends and the values around each constant its guards compare it with)
+and the equivalence oracle (a product search of hypothesis and model gives
+the shortest distinguishing word). When the hypothesis equals the model,
+the final table is a W-method suite, so the verdict is "complete for
+implementations with at most n (+k) states", never "proved". Observations
+are the outcome and the bound state, not field values: black-box enough to
+be independent of the lifted logic, while `void` events stay observable.
+Keypad fixture: 6 states, 898 queries, about a second; a mutant that blocks
+one try late is caught with the shortest word (three wrong codes).
+Kettle fixture (counters of water, temperature and warm minutes unrolled):
+1905 states over 13 inputs, 824,665 queries, 32.5 million steps, 968 runs
+of the driver, 10.5 minutes and 1.1 GB with a debug build of qed; the
+learned machine equals the model's. Counters dominate the cost, which
+supports keeping them as integer attributes in models. Experiment idea:
+compare model-supplied inputs with Tomte-style automatic abstraction
+refinement on the same sources.

@@ -10,6 +10,7 @@
 //! `assert!`, an overflow) means the event was not taken. Needs `rustc`
 //! (or the compiler `QED_RUSTC` names).
 
+use crate::process::Built;
 use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
@@ -43,7 +44,7 @@ fn path(name: &str) -> Result<&str, String> {
 /// The driver: a module appended to the source.
 pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     let mut s = String::from(
-        "\n\n// Appended by `qed conform` (step 18d): the tests come on stdin, the\n// results go to stdout.\n#[allow(dead_code, unused_imports, unreachable_patterns, clippy::all)]\npub mod qed_driver {\n    use super::*;\n    use std::io::{BufRead, Write};\n\n    pub trait Taken {\n        fn taken(self) -> &'static str;\n    }\n    impl Taken for bool {\n        fn taken(self) -> &'static str {\n            if self { \"ok\" } else { \"no\" }\n        }\n    }\n    impl Taken for () {\n        fn taken(self) -> &'static str {\n            \"-\"\n        }\n    }\n    impl<T, E> Taken for Result<T, E> {\n        fn taken(self) -> &'static str {\n            if self.is_ok() { \"ok\" } else { \"no\" }\n        }\n    }\n\n    pub trait Arg {\n        fn arg(x: i64) -> Self;\n    }\n    macro_rules! int_arg {\n        ($($t:ty),*) => {$(impl Arg for $t {\n            fn arg(x: i64) -> Self {\n                x as $t\n            }\n        })*};\n    }\n    int_arg!(u8, u16, i8, i16, i32);\n    impl Arg for bool {\n        fn arg(x: i64) -> Self {\n            x != 0\n        }\n    }\n    fn arg<T: Arg>(a: &[i64], k: usize) -> T {\n        T::arg(a.get(k).copied().unwrap_or(0))\n    }\n\n",
+        "\n\n// Appended by `qed conform` (step 18d): the tests come on stdin, the\n// results go to stdout.\n#[allow(dead_code, unused_imports, unreachable_patterns, clippy::all)]\npub mod qed_driver {\n    use super::*;\n    use std::io::{BufRead, Write};\n\n    pub trait Taken {\n        fn taken(self) -> &'static str;\n    }\n    impl Taken for bool {\n        fn taken(self) -> &'static str {\n            if self { \"ok\" } else { \"no\" }\n        }\n    }\n    impl Taken for () {\n        fn taken(self) -> &'static str {\n            \"-\"\n        }\n    }\n    impl<T, E> Taken for Result<T, E> {\n        fn taken(self) -> &'static str {\n            if self.is_ok() { \"ok\" } else { \"no\" }\n        }\n    }\n\n    pub trait Arg {\n        fn arg(x: i64) -> Self;\n    }\n    macro_rules! int_arg {\n        ($($t:ty),*) => {$(impl Arg for $t {\n            // A value the type cannot hold is no call the Rust can\n            // receive: the event is not taken, as the model says.\n            fn arg(x: i64) -> Self {\n                <$t>::try_from(x).expect(\"out of range\")\n            }\n        })*};\n    }\n    int_arg!(u8, u16, i8, i16, i32);\n    impl Arg for bool {\n        fn arg(x: i64) -> Self {\n            x != 0\n        }\n    }\n    fn arg<T: Arg>(a: &[i64], k: usize) -> T {\n        T::arg(a.get(k).copied().unwrap_or(0))\n    }\n\n",
     );
     let state = ident(&b.state)?;
     let structure = ident(&b.structure)?;
@@ -126,6 +127,40 @@ pub fn driver(sim: &Sim<'_>, b: &Binding) -> Result<String, String> {
     Ok(s)
 }
 
+/// The source with its driver, built by `rustc` (`QED_RUSTC` names
+/// another).
+pub fn build(sim: &Sim<'_>, dir: &Path, b: &Binding) -> Result<Built, String> {
+    let work = Built::work("conform-rust", &snake(&b.class))?;
+    let built = Built {
+        exe: work.join("driver"),
+        args: Vec::new(),
+        work: work.clone(),
+    };
+    let source = std::fs::read_to_string(dir.join(&b.source))
+        .map_err(|e| format!("{}: {e}", dir.join(&b.source).display()))?;
+    // Inner attributes and doc comments of the source stay at its top.
+    std::fs::write(work.join("source.rs"), source + &driver(sim, b)?).map_err(|e| e.to_string())?;
+    std::fs::write(
+        work.join("main.rs"),
+        "#[path = \"source.rs\"]\n#[allow(dead_code)]\nmod source;\n\nfn main() {\n    source::qed_driver::main();\n}\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let rustc = std::env::var("QED_RUSTC").unwrap_or_else(|_| "rustc".into());
+    let out = Command::new(rustc)
+        .args(["--edition", "2024", "-A", "warnings", "-o"])
+        .arg(work.join("driver"))
+        .arg(work.join("main.rs"))
+        .output()
+        .map_err(|e| format!("rustc: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "rustc did not build the source with its driver:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(built)
+}
+
 /// Run the tests derived from the model on the Rust in `dir`, through its
 /// binding.
 pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result<Report, String> {
@@ -138,39 +173,7 @@ pub fn conform(sim: &Sim<'_>, dir: &Path, b: &Binding, limits: Limits) -> Result
             *e = coarse(e, &b.results);
         }
     }
-    let work = std::env::temp_dir().join(format!(
-        "qed-conform-rust-{}-{}",
-        std::process::id(),
-        snake(&b.class)
-    ));
-    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let result = (|| {
-        let source = std::fs::read_to_string(dir.join(&b.source))
-            .map_err(|e| format!("{}: {e}", dir.join(&b.source).display()))?;
-        // Inner attributes and doc comments of the source stay at its top.
-        std::fs::write(work.join("source.rs"), source + &driver(sim, b)?)
-            .map_err(|e| e.to_string())?;
-        std::fs::write(
-            work.join("main.rs"),
-            "#[path = \"source.rs\"]\n#[allow(dead_code)]\nmod source;\n\nfn main() {\n    source::qed_driver::main();\n}\n",
-        )
-        .map_err(|e| e.to_string())?;
-        let rustc = std::env::var("QED_RUSTC").unwrap_or_else(|_| "rustc".into());
-        let built = Command::new(rustc)
-            .args(["--edition", "2024", "-A", "warnings", "-o"])
-            .arg(work.join("driver"))
-            .arg(work.join("main.rs"))
-            .output()
-            .map_err(|e| format!("rustc: {e}"))?;
-        if !built.status.success() {
-            return Err(format!(
-                "rustc did not build the source with its driver:\n{}",
-                String::from_utf8_lossy(&built.stderr)
-            ));
-        }
-        first_difference_of(Command::new(work.join("driver")), &t.cases)
-    })();
-    let _ = std::fs::remove_dir_all(&work);
+    let result = build(sim, dir, b).and_then(|p| first_difference_of(p.command(), &t.cases));
     Ok(Report {
         tests: t.cases.len(),
         steps: t.cases.iter().map(|(_, e)| e.len()).sum(),
