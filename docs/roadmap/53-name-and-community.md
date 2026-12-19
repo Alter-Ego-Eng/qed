@@ -111,6 +111,18 @@ DNS and live USPTO marks; the survivors against TMview.
 | Qeda, Certo, Axio, Veri | crates taken | live marks in classes 9 or 42 | rejected |
 | Probo, Plano, Edra, Tuma, Provo, Verbo, Dicta, Dimo, Sayit | npm or GitHub taken, or live marks | | rejected |
 
+Third round, 2026-12-19: Italian and Latin words (proof, said, therefore)
+and coined two-syllable names with hard consonants.
+
+| Name | Registries | Marks (USPTO live; TMview) | Verdict |
+| --- | --- | --- | --- |
+| Dunque ("so, therefore", the word before a conclusion) | crate, npm free; 3 tiny repos; .dev and .io without DNS | none in software: fashion and wine (Germany, Switzerland), a grey "dunque" logo in Italy for class 35, an ended Brazilian class 42 | clear; hard for English speakers to say ("DOON-kweh") |
+| Dekta | crate, npm free; 7 tiny repos; .dev and .io without DNS | "D DEKTA" registered in Argentina 2026 (classes 35, 40, 42); a Turkish figurative mark in 42; DEKTAK (Bruker instruments, class 9, EU) | usable outside Argentina, some risk |
+| Detto ("said") | crate free, npm taken | no live software mark; DETTO FATTO is RAI's (class 9, Italy) and a well-known TV show | crowded in Italy |
+| Tekto | crate, npm free | TEKTO at EUIPO in class 9 (registered) and Tekto filed 2026 in 9 and 42 | blocked |
+| Quindi | crate, npm free | "Quindi Production AI Agent" at EUIPO, classes 9 and 42 (2025) | blocked |
+| Dixi, Fatto, Tesi, Ecco, Segno, Certa, Saldo, Zedo, Provi, Lemmo, Vekta, Kesto, Kudo, Nodo, Sigillo | npm or crate taken, crowded GitHub, or live software marks | | rejected |
+
 Still to do before the decision:
 1. a trademark search (EUIPO, USPTO, WIPO Global Brand Database) for the
    chosen name in classes 9 and 42;
