@@ -140,6 +140,16 @@ fn wrong_readings_and_clauses_are_refused() {
             .collect();
         assert!(all.iter().any(|e| e.contains(why)), "{to}: {all:?}");
     }
+    // An irregular participle, from qed's list (`held` for `holds`).
+    let held = FORMS
+        .replace(
+            "  - the trees belong to the house\n",
+            "  - the trees belong to the house\n  - the house holds the trees\n",
+        )
+        .replace("tree that belongs to", "tree that is held by");
+    let m = tuml::parse(&held).unwrap();
+    assert!(matches!(&m.classes[0].invariants[1].expr,
+        Expr::LinkedEach { end, .. } if end == "Planted.trees"));
 }
 
 /// Verbs agree in number, and transitive readings read in the passive
@@ -204,7 +214,8 @@ fn verbs_agree_and_read_in_the_passive() {
     assert_eq!(ends, ["Contains.spaces", "Planted.trees", "Stops.buses"]);
     assert_eq!(tuml::format(FORMS).unwrap(), FORMS);
     for (from, to, why) in [
-        ("is contained by", "is held by", "regular participles"),
+        ("is contained by", "is held by", "matches no reading"),
+        ("is contained by", "is holdenn by", "past participle"),
         ("is contained by", "is containned by", "matches no reading"),
         (
             "the space lies in",
@@ -218,4 +229,14 @@ fn verbs_agree_and_read_in_the_passive() {
             .collect();
         assert!(all.iter().any(|e| e.contains(why)), "{to}: {all:?}");
     }
+    // An irregular participle, from qed's list (`held` for `holds`).
+    let held = FORMS
+        .replace(
+            "  - the trees belong to the house\n",
+            "  - the trees belong to the house\n  - the house holds the trees\n",
+        )
+        .replace("tree that belongs to", "tree that is held by");
+    let m = tuml::parse(&held).unwrap();
+    assert!(matches!(&m.classes[0].invariants[1].expr,
+        Expr::LinkedEach { end, .. } if end == "Planted.trees"));
 }

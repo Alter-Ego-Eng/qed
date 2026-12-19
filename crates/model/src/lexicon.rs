@@ -1,0 +1,312 @@
+//! The word table of step 37: senses, verb forms, hypernyms and antonyms
+//! from Open English WordNet, classes and frames from VerbNet, reduced by
+//! `scripts/build-lexicon.py` and installed by `scripts/fetch-lexicon.sh`
+//! (never committed). qed reads it for **hints only**: whether a model is
+//! accepted, and what it means, never depend on it.
+//!
+//! The table is text, one record per line, tab-separated (see the build
+//! script): `w` senses, `f` irregular verb forms, `h` hypernyms, `x`
+//! antonyms, `c` members of a VerbNet class, `r` frames of a class.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+/// The first line of a table this version reads.
+pub const HEADER: &str = "# qed lexicon 1";
+
+#[derive(Debug, Default, Clone)]
+pub struct Lexicon {
+    senses: BTreeMap<(String, String), Vec<String>>,
+    forms: BTreeMap<String, Vec<String>>,
+    lemma_of_form: BTreeMap<String, Vec<String>>,
+    hypernyms: BTreeMap<String, Vec<String>>,
+    antonyms: BTreeMap<(String, String), Vec<String>>,
+    classes: BTreeMap<String, Vec<String>>,
+    frames: BTreeMap<String, Vec<String>>,
+}
+
+/// How two verbs are related in WordNet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sense {
+    /// They share a sense (`hold` and `contain`).
+    Same,
+    /// The written verb is a way of doing the declared one (a troponym).
+    Narrower,
+    /// The declared verb is a way of doing the written one.
+    Broader,
+}
+
+/// Why a written verb may mean a declared one (step 37f): both are members
+/// of one VerbNet class, so they take the same frames, and WordNet relates
+/// their senses; they are not antonyms.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Kinship {
+    /// The two verbs, as in the dictionary (`hold`, `contain`).
+    pub written: String,
+    pub declared: String,
+    pub class: String,
+    pub sense: Sense,
+}
+
+fn list(field: &str) -> Vec<String> {
+    field.split(',').map(str::to_string).collect()
+}
+
+impl Lexicon {
+    /// Reads a table; refuses one of another version.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut lines = text.lines();
+        if lines.next() != Some(HEADER) {
+            return Err(format!("not a word table of this version (\"{HEADER}\")"));
+        }
+        let mut lx = Lexicon::default();
+        for line in lines.filter(|l| !l.starts_with('#') && !l.is_empty()) {
+            let f: Vec<&str> = line.split('\t').collect();
+            match f.as_slice() {
+                ["w", lemma, pos, ids] => {
+                    lx.senses
+                        .insert((lemma.to_string(), pos.to_string()), list(ids));
+                }
+                ["f", lemma, forms] => {
+                    for form in list(forms) {
+                        lx.lemma_of_form
+                            .entry(form)
+                            .or_default()
+                            .push(lemma.to_string());
+                    }
+                    lx.forms.insert(lemma.to_string(), list(forms));
+                }
+                ["h", id, ids] => {
+                    lx.hypernyms.insert(id.to_string(), list(ids));
+                }
+                ["x", lemma, pos, others] => {
+                    lx.antonyms
+                        .insert((lemma.to_string(), pos.to_string()), list(others));
+                }
+                ["c", class, members] => {
+                    for m in list(members) {
+                        lx.classes.entry(m).or_default().push(class.to_string());
+                    }
+                }
+                ["r", class, frame] => {
+                    lx.frames
+                        .entry(class.to_string())
+                        .or_default()
+                        .push(frame.to_string());
+                }
+                _ => return Err(format!("unreadable line in the word table: {line}")),
+            }
+        }
+        Ok(lx)
+    }
+
+    /// Where the table is: `$QED_LEXICON/lexicon.tsv`, or
+    /// `~/.local/share/qed/lexicon/lexicon.tsv` (as the fetch script puts it).
+    pub fn path() -> Option<PathBuf> {
+        let dir = match std::env::var_os("QED_LEXICON") {
+            Some(d) => PathBuf::from(d),
+            None => match std::env::var_os("XDG_DATA_HOME") {
+                Some(d) => PathBuf::from(d).join("qed/lexicon"),
+                None => PathBuf::from(std::env::var_os("HOME")?).join(".local/share/qed/lexicon"),
+            },
+        };
+        Some(dir.join("lexicon.tsv"))
+    }
+
+    /// The installed table, if there is a readable one.
+    pub fn load() -> Option<Self> {
+        Self::parse(&std::fs::read_to_string(Self::path()?).ok()?).ok()
+    }
+
+    fn is_verb(&self, lemma: &str) -> bool {
+        self.senses
+            .contains_key(&(lemma.to_string(), "v".to_string()))
+    }
+
+    /// The verbs a written word may be a form of: itself, the base of a
+    /// third person (`holds`, `carries`), of an irregular form (`held`) or
+    /// of a regular past (`contained`, `stopped`, `carried`).
+    pub fn verb_lemmas(&self, word: &str) -> Vec<String> {
+        let mut out = BTreeSet::new();
+        let mut try_ = |b: String| {
+            if self.is_verb(&b) {
+                out.insert(b);
+            }
+        };
+        try_(word.to_string());
+        for l in self.lemma_of_form.get(word).into_iter().flatten() {
+            try_(l.clone());
+        }
+        for (end, by) in [
+            ("ies", "y"),
+            ("es", ""),
+            ("s", ""),
+            ("ied", "y"),
+            ("ed", ""),
+            ("d", ""),
+        ] {
+            if let Some(stem) = word.strip_suffix(end) {
+                try_(format!("{stem}{by}"));
+                // `stopped`: the doubled consonant.
+                let c: Vec<char> = stem.chars().collect();
+                if end == "ed" && c.len() > 2 && c[c.len() - 1] == c[c.len() - 2] {
+                    try_(c[..c.len() - 1].iter().collect());
+                }
+            }
+        }
+        out.into_iter().collect()
+    }
+
+    /// The irregular forms of a verb (`held` for `hold`).
+    pub fn forms(&self, lemma: &str) -> &[String] {
+        self.forms.get(lemma).map_or(&[], Vec::as_slice)
+    }
+
+    /// The VerbNet classes a verb is a member of.
+    pub fn classes(&self, lemma: &str) -> &[String] {
+        self.classes.get(lemma).map_or(&[], Vec::as_slice)
+    }
+
+    /// The frames of a VerbNet class (`NP:Agent V NP:Theme`).
+    pub fn frames(&self, class: &str) -> &[String] {
+        self.frames.get(class).map_or(&[], Vec::as_slice)
+    }
+
+    fn verb_senses(&self, lemma: &str) -> &[String] {
+        self.senses
+            .get(&(lemma.to_string(), "v".to_string()))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether a sense of `lemma` has one of `targets` among its hypernyms,
+    /// at most `depth` steps up.
+    fn below(&self, lemma: &str, targets: &[String], depth: usize) -> bool {
+        let mut level: BTreeSet<&str> =
+            self.verb_senses(lemma).iter().map(String::as_str).collect();
+        for _ in 0..depth {
+            let next: BTreeSet<&str> = level
+                .iter()
+                .flat_map(|s| self.hypernyms.get(*s).into_iter().flatten())
+                .map(String::as_str)
+                .collect();
+            if next.iter().any(|s| targets.iter().any(|t| t == s)) {
+                return true;
+            }
+            level = next;
+        }
+        false
+    }
+
+    /// Whether the verb written (as written: `holds`, `held`) may mean the
+    /// verb declared (`contains`): the evidence of step 37f, or nothing.
+    pub fn kinship(&self, written: &str, declared: &str) -> Option<Kinship> {
+        for a in self.verb_lemmas(written) {
+            for b in self.verb_lemmas(declared) {
+                if a == b
+                    || self
+                        .antonyms
+                        .get(&(a.clone(), "v".to_string()))
+                        .is_some_and(|x| x.contains(&b))
+                {
+                    continue;
+                }
+                let Some(class) = self
+                    .classes(&a)
+                    .iter()
+                    .find(|c| self.classes(&b).contains(c))
+                else {
+                    continue;
+                };
+                let (sa, sb) = (self.verb_senses(&a), self.verb_senses(&b));
+                let sense = if sa.iter().any(|s| sb.contains(s)) {
+                    Sense::Same
+                } else if self.below(&a, sb, 2) {
+                    Sense::Narrower
+                } else if self.below(&b, sa, 2) {
+                    Sense::Broader
+                } else {
+                    continue;
+                };
+                return Some(Kinship {
+                    written: a.clone(),
+                    declared: b.clone(),
+                    class: class.clone(),
+                    sense,
+                });
+            }
+        }
+        None
+    }
+
+    /// The hint for a clause whose verb matches no reading: for each pair
+    /// (verb as written, verb of a reading whose ends the clause names), the
+    /// first with a kinship.
+    pub fn verb_hint(&self, pairs: &[(String, String)]) -> Option<String> {
+        pairs.iter().find_map(|(w, d)| {
+            let k = self.kinship(w, d)?;
+            let how = match k.sense {
+                Sense::Same => "WordNet gives them a common sense",
+                Sense::Narrower => "WordNet makes it a way of the other",
+                Sense::Broader => "WordNet makes the other a way of it",
+            };
+            Some(format!(
+                "\"{}\" may mean \"{}\" (both in VerbNet class {}; {how}): use the verb \"{}\", or declare a reading with \"{}\"",
+                k.written, k.declared, k.class, k.declared, k.written
+            ))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Hand-written entries, in the table's form (not the data).
+    pub(crate) const TABLE: &str = "# qed lexicon 1
+# test entries
+c\tcontain-1\tcontain,hold
+c\tmove-2\tlift,raise,lower
+f\thold\theld
+h\t3-v\t1-v
+w\tcontain\tv\t1-v,2-v
+w\thold\tv\t1-v,4-v
+w\tlift\tv\t5-v
+w\traise\tv\t5-v,6-v
+w\tlower\tv\t7-v
+w\tcarry\tv\t3-v
+x\traise\tv\tlower
+x\tlower\tv\traise
+r\tcontain-1\tNP:Pivot V NP:Theme
+";
+
+    #[test]
+    fn reads_forms_and_kinship() {
+        let lx = Lexicon::parse(TABLE).unwrap();
+        assert_eq!(lx.verb_lemmas("held"), ["hold"]);
+        assert_eq!(lx.verb_lemmas("holds"), ["hold"]);
+        assert_eq!(lx.verb_lemmas("contained"), ["contain"]);
+        assert_eq!(lx.verb_lemmas("carries"), ["carry"]);
+        assert_eq!(
+            lx.kinship("holds", "contains"),
+            Some(Kinship {
+                written: "hold".into(),
+                declared: "contain".into(),
+                class: "contain-1".into(),
+                sense: Sense::Same
+            })
+        );
+        assert_eq!(
+            lx.kinship("lifts", "raises").map(|k| k.sense),
+            Some(Sense::Same)
+        );
+        // Antonyms in one class are never proposed; nor verbs in no common class.
+        assert_eq!(lx.kinship("lowers", "raises"), None);
+        assert_eq!(lx.kinship("carries", "contains"), None);
+        assert_eq!(lx.frames("contain-1"), ["NP:Pivot V NP:Theme"]);
+        let hint = lx
+            .verb_hint(&[("holds".into(), "contains".into())])
+            .unwrap();
+        assert!(hint.contains("contain-1"), "{hint}");
+        assert!(Lexicon::parse("# qed lexicon 0\n").is_err());
+    }
+}

@@ -1,0 +1,1 @@
+- Readings in the passive accept irregular participles (`the space that is held by the house`) from a list of common verbs written in qed.

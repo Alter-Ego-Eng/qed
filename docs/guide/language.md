@@ -1120,9 +1120,11 @@ Association SitedOn:
   house.
 - A reading reads in the passive from the object's side: `the space that
   is contained by the house`, `there is a bus that is stopped at by the
-  house such that …`. The participle is formed by spelling (`contained`,
-  `placed`, `carried`, `stopped`); an irregular one (`held`) is refused,
-  with the active form to write instead.
+  house such that …`. A regular participle is formed by spelling
+  (`contained`, `placed`, `carried`, `stopped`), an irregular one comes
+  from qed's list of common verbs (`held`, `written`, `built`, `sent`); a
+  participle qed does not know is refused, with the active form to write
+  instead.
 - A verb is lowercase words that cannot follow a value: not `is`, `are`,
   `has`, `have`, `and`, `or`, `plus`, `minus`, `times`, `such`, `the`,
   `that`, … (`holds in its garden`, not `has in its garden`). Two readings
@@ -1130,6 +1132,23 @@ Association SitedOn:
 - A clause that matches no reading is refused with the readings declared;
   one that names a list where one object is expected (`the spaces that
   the house contains`) is refused with the quantifier to use.
+- With the word table installed (`scripts/fetch-lexicon.sh`, below), a
+  clause whose verb matches no reading also gets a hint when its verb may
+  mean a declared one: both verbs are members of one VerbNet class, so
+  they take the same frames, WordNet gives them a common sense (or makes
+  one a way of the other), and they are not antonyms. `the space that is
+  held by the house`, with only `the house contains the spaces` declared,
+  is refused with `hint: "hold" may mean "contain" (both in VerbNet class
+  contain-15.4; …): use the verb "contain", or declare a reading with
+  "hold"`. A hint never makes the clause valid: qed reads a model the
+  same way with or without the table.
+
+The word table is built from Open English WordNet (CC BY 4.0) and VerbNet
+3.4 (VerbNet licence) by `scripts/fetch-lexicon.sh`, which fetches pinned
+releases, checks their checksums and writes `lexicon.tsv` and the sources'
+`NOTICE` into `~/.local/share/qed/lexicon` (or `$QED_LEXICON`);
+`scripts/install-tools.sh` runs it. The data is not part of qed's
+repository.
 - A reading adds words, never a meaning: the IR holds the navigation and
   the quantifier, and the association its readings. `qed fmt` keeps the
   verbs as written; `qed fmt --canonical` writes the ends' names.

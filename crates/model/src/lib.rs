@@ -81,6 +81,7 @@ pub mod expr;
 pub mod grammar;
 pub mod inheritance;
 pub mod invoke;
+pub mod lexicon;
 pub mod lowering;
 pub mod metamodels;
 pub mod naming;

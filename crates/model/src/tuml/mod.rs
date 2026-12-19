@@ -41,12 +41,33 @@ pub struct Error {
     /// spelling fixes).
     pub unknown: Option<String>,
     pub candidates: Vec<String>,
+    /// What few errors carry (boxed, so errors stay small).
+    pub more: Option<Box<More>>,
+}
+
+/// What few errors carry besides their message.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct More {
     /// For a syntax error the parser recovered from: the lines it skipped
     /// (first, and the one where it resumed, excluded).
     pub skipped: Option<(u32, u32)>,
+    /// For a relative clause whose verb matches no reading: pairs of the
+    /// verb as written and the verb of a reading whose ends the clause
+    /// names (`holds`, `contains`), for hints from the word table (step 37f).
+    pub verbs: Vec<(String, String)>,
 }
 
 impl Error {
+    /// The lines a recovered syntax error skipped.
+    pub fn skipped(&self) -> Option<(u32, u32)> {
+        self.more.as_ref()?.skipped
+    }
+
+    /// The verb pairs of a clause that matches no reading.
+    pub fn verbs(&self) -> &[(String, String)] {
+        self.more.as_ref().map_or(&[], |m| m.verbs.as_slice())
+    }
+
     pub(crate) fn at(pos: Pos, message: impl Into<String>) -> Self {
         Self {
             pos,
@@ -54,7 +75,7 @@ impl Error {
             expected: Vec::new(),
             unknown: None,
             candidates: Vec::new(),
-            skipped: None,
+            more: None,
         }
     }
 
@@ -239,7 +260,7 @@ fn with_names(
             } else {
                 model_text
             };
-            match e.skipped {
+            match e.skipped() {
                 Some((from, to)) => text
                     .lines()
                     .enumerate()

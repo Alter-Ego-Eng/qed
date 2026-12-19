@@ -34,6 +34,7 @@ mod conversions;
 mod expressions;
 
 mod instances;
+mod participles;
 mod preferences;
 mod readings;
 mod synonyms;

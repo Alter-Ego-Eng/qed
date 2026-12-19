@@ -7,7 +7,8 @@
 #   - cppcheck (MISRA C), Verilator, Yosys, z3 (4.13 or later, from the
 #     release builds when the system's is older), the Arm GNU compiler;
 #   - the Frama-C image for scripts/check-frama-c.sh (with Docker), or
-#     nothing when frama-c is already on PATH.
+#     nothing when frama-c is already on PATH;
+#   - the word table of hints (scripts/fetch-lexicon.sh: WordNet, VerbNet).
 # Rust and Lean go into the user's home; system packages need sudo.
 # Idempotent: run it again to update.
 set -euo pipefail
@@ -58,5 +59,8 @@ fi
 if ! command -v frama-c >/dev/null && command -v docker >/dev/null; then
   docker pull -q "${QED_FRAMA_C_IMAGE:-framac/frama-c:33.0}" >/dev/null
 fi
+
+# The word table of step 37 (hints only; never committed).
+"$(dirname "$0")/fetch-lexicon.sh" || echo "word table not built: hints from WordNet and VerbNet are off"
 
 echo "installed: $(rustc --version); $("$HOME"/.elan/bin/elan --version 2>/dev/null || elan --version)"

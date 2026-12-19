@@ -52,33 +52,13 @@ fn bases(word: &str) -> Vec<String> {
     out
 }
 
-/// Whether `written` is a regular past participle of the verb's word
-/// (`contained`, `placed`, `carried`, `stopped`). Irregular ones (`held`)
-/// need the lexical data of steps 37f-g.
+/// Whether `written` is a past participle of the verb's word
+/// (`contained`, `placed`, `carried`, `stopped`, `held`).
 fn participle(written: &str, word: &str) -> bool {
     bases(word).iter().any(|b| {
-        let mut forms = Vec::new();
-        if b.ends_with('e') {
-            forms.push(format!("{b}d"));
-        } else if let Some(stem) = b.strip_suffix('y')
-            && !stem.ends_with(['a', 'e', 'i', 'o', 'u'])
-        {
-            forms.push(format!("{stem}ied"));
-        } else {
-            forms.push(format!("{b}ed"));
-            // A consonant after one vowel doubles: `stop`, `stopped`.
-            let vowel = |c: char| "aeiou".contains(c);
-            let c: Vec<char> = b.chars().collect();
-            if let [.., x, y, z] = c[..]
-                && !vowel(x)
-                && vowel(y)
-                && !vowel(z)
-                && !"wxy".contains(z)
-            {
-                forms.push(format!("{b}{z}ed"));
-            }
-        }
-        forms.iter().any(|f| f == written)
+        super::participles::participles(b)
+            .iter()
+            .any(|f| f == written)
     })
 }
 
@@ -185,6 +165,7 @@ impl Resolver {
         };
         let mut found: Vec<&'m AssociationEnd> = Vec::new();
         let mut known = Vec::new();
+        let mut pairs = Vec::new();
         for a in &model.associations {
             for r in &a.readings {
                 let (Some(s), Some(o)) = (end(&r.subject), end(&r.object)) else {
@@ -197,6 +178,31 @@ impl Resolver {
                     words(&o.name)
                 ));
                 let verb: Vec<String> = r.verb.split(' ').map(str::to_string).collect();
+                // The verb as written where the clause names this reading's
+                // ends, for hints (step 37f).
+                let written: Option<&[String]> = match rel {
+                    Rel::Object(w, _) => (1..w.len()).find_map(|k| {
+                        (names(&w[..k], s)
+                            && kinds.contains(&s.participant)
+                            && names(&head.words, o))
+                        .then(|| &w[k..])
+                    }),
+                    Rel::Subject(v, object) => (names(&object.words, o)
+                        && kinds.contains(&o.participant)
+                        && names(&head.words, s))
+                    .then_some(v.as_slice()),
+                    Rel::Passive(v, subject) => (names(&subject.words, s)
+                        && kinds.contains(&s.participant)
+                        && names(&head.words, o))
+                    .then_some(v.as_slice()),
+                };
+                if let Some(w) = written
+                    && w.len() == verb.len()
+                    && w[1..] == verb[1..]
+                    && w[0] != verb[0]
+                {
+                    pairs.push((w[0].clone(), verb[0].clone()));
+                }
                 let far = match rel {
                     // `the parcel that the house stands on`, from the house.
                     Rel::Object(w, _) => (w.len() > verb.len()
@@ -243,25 +249,35 @@ impl Resolver {
         };
         match found.as_slice() {
             [one] => Ok(one),
-            [] => Err(Error::at(
-                head.pos,
-                if known.is_empty() {
-                    format!(
-                        "\"{clause}\": no association declares a reading (\"- the house contains the spaces\", after its ends)"
-                    )
-                } else {
-                    format!(
-                        "\"{clause}\" matches no reading of an association for a {}; declared: {}{}",
-                        model.classes[class].name,
-                        known.join("; "),
-                        if matches!(rel, Rel::Passive(..)) {
-                            " (a passive is read from regular participles, such as \"contained\": write an irregular one in the active, \"the space that the house holds\")"
-                        } else {
-                            ""
-                        }
-                    )
-                },
-            )),
+            [] => Err(Error {
+                more: (!pairs.is_empty()).then(|| {
+                    Box::new(crate::tuml::More {
+                        verbs: pairs,
+                        ..Default::default()
+                    })
+                }),
+                ..Error::at(
+                    head.pos,
+                    if known.is_empty() {
+                        format!(
+                            "\"{clause}\": no association declares a reading (\"- the house contains the spaces\", after its ends)"
+                        )
+                    } else {
+                        format!(
+                            "\"{clause}\" matches no reading of an association for a {}; declared: {}{}",
+                            model.classes[class].name,
+                            known.join("; "),
+                            if let Rel::Passive(v, _) = rel
+                                && !super::participles::known(&v[0])
+                            {
+                                " (a passive is read from the verb's past participle, such as \"contained\" or \"held\"; for a verb whose participle qed does not know, write the clause in the active: \"the space that the house holds\")"
+                            } else {
+                                ""
+                            }
+                        )
+                    },
+                )
+            }),
             _ => Err(Error::at(
                 head.pos,
                 format!(

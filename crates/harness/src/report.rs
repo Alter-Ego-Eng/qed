@@ -194,6 +194,22 @@ impl Reading<'_> {
         }
     }
 
+    /// A hint from the word table of step 37, when it is installed: for a
+    /// verb that matches no reading, the declared verb it may mean. Never
+    /// changes whether the text is accepted.
+    fn hint(e: &tuml::Error) -> Option<String> {
+        static LEXICON: std::sync::OnceLock<Option<qed_model::lexicon::Lexicon>> =
+            std::sync::OnceLock::new();
+        let verbs = e.verbs();
+        if verbs.is_empty() {
+            return None;
+        }
+        LEXICON
+            .get_or_init(qed_model::lexicon::Lexicon::load)
+            .as_ref()?
+            .verb_hint(verbs)
+    }
+
     fn fix_note(f: &Fix) -> String {
         match f.applicability {
             Applicability::MachineApplicable => format!("{} (qed fix applies it)", f.title),
@@ -214,6 +230,9 @@ impl Reading<'_> {
             for f in self.fixes(e) {
                 out += &format!("  fix: {}\n", Self::fix_note(&f));
             }
+            if let Some(h) = Self::hint(e) {
+                out += &format!("  hint: {h}\n");
+            }
         }
         out += &format!("{}\n", plural(self.problems.len(), "error"));
         out
@@ -228,6 +247,7 @@ impl Reading<'_> {
                         "rule": "Read",
                         "severity": "error",
                         "message": e.message,
+                        "hint": Self::hint(e),
                         "location": {"file": self.file(e).0, "line": e.pos.line, "column": e.pos.column},
                         "fixes": self.fixes(e).iter().map(|f| json!({
                             "title": f.title,
@@ -266,6 +286,9 @@ impl Reading<'_> {
                     .join("; or ");
                 out += ".\n";
             }
+            if let Some(h) = Self::hint(e) {
+                out += &format!("\n**Hint:** {h}.\n");
+            }
         }
         out
     }
@@ -287,6 +310,9 @@ impl Reading<'_> {
             let fixes: Vec<String> = self.fixes(e).iter().map(|f| f.title.clone()).collect();
             if !fixes.is_empty() {
                 l += &format!(" Fix: {}.", fixes.join("; or "));
+            }
+            if let Some(h) = Self::hint(e) {
+                l += &format!(" Hint: {h}.");
             }
             l
         };

@@ -496,3 +496,15 @@ the model. Experiment idea: on naturally phrased rules, how often frame
 fitting finds the intended sentence, and how often a frame-only synonym
 (without WordNet) would have changed the meaning.
 
+
+### 2026-12-19: word data for hints, a written list for meaning
+
+The passive needs irregular participles (`held`), which WordNet lists only
+as forms of a verb, without saying which form is the participle; and a
+model must read the same on every machine. So the participles the
+language accepts come from a short list written in qed, and the word table
+built from WordNet and VerbNet (installed, not committed) only adds hints
+to refusals: a verb that shares a VerbNet class and a WordNet sense with a
+declared one is named as what the author may mean. Experiment: how often
+such a hint is right on refused clauses from LLM patches, and whether a
+patch repaired from it passes on the next turn.

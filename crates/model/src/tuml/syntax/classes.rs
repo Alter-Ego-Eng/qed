@@ -197,7 +197,7 @@ impl<'t> Parser<'t> {
             self.tokens[self.i].pos.line
         };
         if let Some(e) = self.errors.last_mut() {
-            e.skipped = Some((from, to));
+            e.more.get_or_insert_default().skipped = Some((from, to));
         }
     }
 
@@ -471,7 +471,10 @@ impl<'t> Parser<'t> {
             let mut e = self.error_value("\"for\"");
             // Nothing was skipped but the header itself: the names of the
             // condition are checked.
-            e.skipped = Some((e.pos.line, e.pos.line + 1));
+            e.more = Some(Box::new(crate::tuml::More {
+                skipped: Some((e.pos.line, e.pos.line + 1)),
+                ..Default::default()
+            }));
             self.errors.push(e);
         } else {
             self.word("for")?;

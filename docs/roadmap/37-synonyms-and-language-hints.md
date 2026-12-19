@@ -111,3 +111,14 @@ deterministic for a given data version.
   object's side (`that is contained by the house`), regular participles
   only; irregular ones (`held`) wait for WordNet's exception lists with
   37f-g. Not yet: thematic roles on ends, frames with three participants.
+- 2026-12-19: the word table: `scripts/fetch-lexicon.sh` fetches Open
+  English WordNet 2026 and VerbNet 3.4 (commit `ae8e9cf`) with their
+  checksums, `scripts/build-lexicon.py` reduces them to a sorted table
+  (senses, irregular verb forms, hypernyms, antonyms, VerbNet classes and
+  frames; 6.5 MB, the same bytes on each run) with the notices beside it;
+  `qed_model::lexicon` reads it. 37f started: a verb that matches no
+  reading gets a hint naming the declared verb it may mean (same VerbNet
+  class, a common WordNet sense or a troponym, not antonyms), in every
+  report of a refused text. 37h: irregular participles (`held`,
+  `written`) from a list written in qed, so acceptance never depends on
+  the table. Not yet: 37g, thematic roles, frames with three participants.
