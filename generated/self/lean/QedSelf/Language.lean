@@ -205,6 +205,26 @@ def Language.acceptedPhrasesDoNotChain (x : Language) (tolerance : Tolerance) : 
 instance (x : Language) (tolerance : Tolerance) : Decidable (Language.acceptedPhrasesDoNotChain x tolerance) := by
   unfold Language.acceptedPhrasesDoNotChain; infer_instance
 
+/-- Rule "the type words are the types of the ir": (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "boolean", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "integer", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "decimal", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "text", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "identifier", otherwise 0)) is equal to 1 and (for each word of the words, the role of the word is not equal to TypeWord or (the spelling of the word is equal to "boolean" or the spelling of the word is equal to "integer" or the spelling of the word is equal to "decimal" or the spelling of the word is equal to "text" or the spelling of the word is equal to "identifier")).
+
+  The type words are exactly the IR's built-in types, each once: the
+  language and the IR agree (catalogue entry L.Types). -/
+def Language.theTypeWordsAreTheTypesOfTheIr (x : Language) : Prop :=
+  (((((((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.TypeWord) ∧ (word.spelling = "boolean")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int)) ∧ ((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.TypeWord) ∧ (word.spelling = "integer")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int))) ∧ ((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.TypeWord) ∧ (word.spelling = "decimal")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int))) ∧ ((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.TypeWord) ∧ (word.spelling = "text")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int))) ∧ ((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.TypeWord) ∧ (word.spelling = "identifier")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int))) ∧ (∀ word ∈ x.words.toList, ((word.role ≠ Role.TypeWord) ∨ (((((word.spelling = "boolean") ∨ (word.spelling = "integer")) ∨ (word.spelling = "decimal")) ∨ (word.spelling = "text")) ∨ (word.spelling = "identifier")))))
+
+instance (x : Language) : Decidable (Language.theTypeWordsAreTheTypesOfTheIr x) := by
+  unfold Language.theTypeWordsAreTheTypesOfTheIr; infer_instance
+
+/-- Rule "the value words are true and false": (the sum, for each word of the words, of (1 if the role of the word is equal to Value and the spelling of the word is equal to "true", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to Value and the spelling of the word is equal to "false", otherwise 0)) is equal to 1 and (for each word of the words, the role of the word is not equal to Value or (the spelling of the word is equal to "true" or the spelling of the word is equal to "false")).
+
+  The value words are exactly `true` and `false` (catalogue entry
+  L.Values). -/
+def Language.theValueWordsAreTrueAndFalse (x : Language) : Prop :=
+  ((((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.Value) ∧ (word.spelling = "true")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int)) ∧ ((x.words.toList.foldl (fun acc word => acc + (if ((word.role = Role.Value) ∧ (word.spelling = "false")) then (1 : Int) else (0 : Int))) (0 : Int)) = (1 : Int))) ∧ (∀ word ∈ x.words.toList, ((word.role ≠ Role.Value) ∨ ((word.spelling = "true") ∨ (word.spelling = "false")))))
+
+instance (x : Language) : Decidable (Language.theValueWordsAreTrueAndFalse x) := by
+  unfold Language.theValueWordsAreTrueAndFalse; infer_instance
+
 /-- Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
 
   Letters and digits, starting with a letter, capitalised exactly when the
@@ -214,6 +234,16 @@ def Word.aWordIsSpelledCanonically (x : Word) : Prop :=
 
 instance (x : Word) : Decidable (Word.aWordIsSpelledCanonically x) := by
   unfold Word.aWordIsSpelledCanonically; infer_instance
+
+/-- Rule "a word is used by a kind of text": the number of the grammars is at least 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to ModelText, otherwise 0)) is at most 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to PatchText, otherwise 0)) is at most 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to TargetText, otherwise 0)) is at most 1.
+
+  A word belongs to at least one kind of text (models, patches, targets),
+  each listed once (catalogue entry L.Grammars). -/
+def Word.aWordIsUsedByAKindOfText (x : Word) : Prop :=
+  (((((x.grammars.size : Int) ≥ (1 : Int)) ∧ ((x.grammars.toList.foldl (fun acc grammar => acc + (if (grammar = Grammar.ModelText) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int))) ∧ ((x.grammars.toList.foldl (fun acc grammar => acc + (if (grammar = Grammar.PatchText) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int))) ∧ ((x.grammars.toList.foldl (fun acc grammar => acc + (if (grammar = Grammar.TargetText) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int)))
+
+instance (x : Word) : Decidable (Word.aWordIsUsedByAKindOfText x) := by
+  unfold Word.aWordIsUsedByAKindOfText; infer_instance
 
 /-- Rule "a tolerated phrase is not its own canonical phrase": the written is not equal to the canonical.
 

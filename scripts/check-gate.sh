@@ -56,6 +56,14 @@ for f in model/fixtures/targets/*.target.json; do
     echo "FAIL (target diagnostics differ): $f"; status=1
   fi
 done
+for f in model/fixtures/language/*.language.json; do
+  expected=${f%.language.json}.expected.json
+  if diff <("$gate" --language "$f" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2, sort_keys=True))') "$expected"; then
+    echo "language diagnostics as expected: $f"
+  else
+    echo "FAIL (language diagnostics differ): $f"; status=1
+  fi
+done
 for f in model/targets/*.tuml; do
   if QED_CHECK=$gate "$qed" check "$f" >/dev/null; then echo "target passes: $f"
   else echo "FAIL (target expected to pass): $f"; status=1; fi

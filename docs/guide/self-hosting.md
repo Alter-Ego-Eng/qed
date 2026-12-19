@@ -84,7 +84,7 @@ transition as an argument, so that the gate reports each failing transition.
 The gate's checker uses the proposition as its specification: `require`
 makes the decidable check and proves it sound, and the checker keeps the
 message and hint of its catalogue entry, which name the element and say how
-to repair it. Fifteen checks of the gates are written this way so far:
+to repair it. These checks of the gates are written this way:
 `S.Identifier` (eleven rules, one per kind of named element),
 `SM.Initial`, `SM.Endpoints`, `SM.Reachable`, `SM.FinalNoExit`, `S.AssociationEnds`,
 `S.Multiplicity`, `S.Superclass`, `S.Inheritance`, `S.AssociationEnd`, `S.UniqueId` (rules of `qed.tuml`), and every check of the
@@ -94,7 +94,21 @@ platform gate: `P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas`, `P.Column`,
 have the same method and the same path`, `for each setting of the settings
 of the component, …`), the rule is what the gate guarantees, and the
 per-element check only says which element breaks it (`byRule` in
-`lean/Qed/Model.lean`). `S.TypeResolves` is an operation of `qed.tuml` (`resolves`, with a
+`lean/Qed/Model.lean`). The target gate is decided by rules of
+`target.tuml` (`T.Fact` and `T.Values` counted with `(the sum, for each
+fact of the facts, of (1 if the typing of the fact is present, otherwise
+0))`, the `{}` of a spelling counted character by character), the language
+gate by rules of `language.tuml` except `L.Canonical`, and the trace gate's
+`X.Lines` by a rule of `trace.tuml`. Still hand-written: `L.Canonical` (the
+words of a phrase: the language cannot split a text into words),
+`X.Order` (consecutive spans: it has no words for the next element of a
+list), and `X.Model` and `X.Element`, which relate a trace to another
+model.
+
+Generated rules may compare two optional values (the comparison holds when
+both are present, so `no two facts have the same typing` ignores facts
+without one) and add integers over a list (`(the sum, for each X of the
+Ys, of VALUE)`). `S.TypeResolves` is an operation of `qed.tuml` (`resolves`, with a
 case for each kind of type, step 27): the gate keeps its readable
 specification, proves the generated function decides it
 (`Structure.resolves_iff`) and runs the generated code. The structural

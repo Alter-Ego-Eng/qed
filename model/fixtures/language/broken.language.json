@@ -1,0 +1,74 @@
+{
+  "descriptionMarker": ">",
+  "extensions": [
+    "tuml",
+    "tpatch"
+  ],
+  "name": "qed",
+  "scope": "source.tuml",
+  "tolerances": [],
+  "words": [
+    {
+      "grammars": [
+        "ModelText",
+        "ModelText"
+      ],
+      "role": "Opener",
+      "spelling": "Model"
+    },
+    {
+      "grammars": [],
+      "role": "Connector",
+      "spelling": "of"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "TypeWord",
+      "spelling": "boolean"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "TypeWord",
+      "spelling": "integer"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "TypeWord",
+      "spelling": "number"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "TypeWord",
+      "spelling": "text"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "TypeWord",
+      "spelling": "identifier"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "Value",
+      "spelling": "true"
+    },
+    {
+      "grammars": [
+        "ModelText"
+      ],
+      "role": "Value",
+      "spelling": "maybe"
+    }
+  ]
+}

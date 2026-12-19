@@ -766,7 +766,18 @@ fn generated_target_rules_agree_with_the_target_gate() {
                         .iter()
                         .all(|u| t.iterator_idioms_are_not_emulated(u)),
             ),
-            ("T.Values", t.a_kind_of_value_is_spelled_once()),
+            (
+                "T.Values",
+                t.a_kind_of_value_is_spelled_once()
+                    && t.values
+                        .iter()
+                        .all(|v| t.a_spelling_marks_the_value_it_holds(v)),
+            ),
+            (
+                "T.Fact",
+                t.each_thing_is_stated_once()
+                    && t.facts.iter().all(|f| t.each_fact_states_one_thing(f)),
+            ),
         ]
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

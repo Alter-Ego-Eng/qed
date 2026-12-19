@@ -52,3 +52,11 @@ pub struct Span {
     /// The line of the element in the model.
     pub line: i64,
 }
+
+#[rustfmt::skip]
+impl Span {
+    /// Rule "a span has lines": the first is at least 1 and the first is at most the last.
+    pub fn a_span_has_lines(&self) -> bool {
+        (self.first >= 1) && (self.first <= self.last)
+    }
+}

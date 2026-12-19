@@ -383,6 +383,10 @@ def emulationOk (t : Target) (r : Rewrite) : Option Diagnostic :=
 
 /-! ## T.Fact: each language fact states one thing, once
 
+Decided by the rules "each fact states one thing" and "each thing is stated
+once" of `model/self/target.tuml` (step 28c); `OnceKey` only says which
+thing is stated twice.
+
 A fact (step 20b) sets exactly one of typing, absence, unsigned overflow,
 signed overflow and errors; no two facts are about the same thing. -/
 
@@ -400,12 +404,11 @@ def allKeys : List String := ["typing", "absence", "unsigned overflow", "signed 
 
 def factKeys (t : Target) : List String := (facts t).flatMap keys
 
-def FactOk (f : LanguageFact) : Prop := (keys f).length = 1
-
-instance (f : LanguageFact) : Decidable (FactOk f) := by unfold FactOk; infer_instance
+/-- Generated from the rule "each fact states one thing". -/
+abbrev FactOk := Target.eachFactStatesOneThing
 
 def factOk (t : Target) (f : LanguageFact) : Option Diagnostic :=
-  require (FactOk f)
+  require (FactOk t f)
     (err t.name TargetRule.TFact
       s!"a language fact states {(keys f).length} things ({", ".intercalate (keys f)}): each states one"
       "write one fact per line under \"Language:\"")
@@ -679,6 +682,15 @@ def valueWords : ValueKind → String
   | .Lists => "lists"
   | .OwnKind => "values of their own kind"
 
+/-- The rules "a kind of value is spelled once" and "a spelling marks the
+value it holds" of `model/self/target.tuml` decide (step 28c); `ValuesOk`
+only says which spelling breaks them. -/
+def ValuesRules (t : Target) : Prop :=
+  Target.aKindOfValueIsSpelledOnce t
+  ∧ ∀ v ∈ t.values.toList, Target.aSpellingMarksTheValueItHolds t v
+
+instance (t : Target) : Decidable (ValuesRules t) := by unfold ValuesRules; infer_instance
+
 def ValuesOk (t : Target) (v : TypeSpelling) : Prop :=
   ((valueKinds t).filter (· == v.kind)).length ≤ 1
   ∧ holes v.spelling = (if holdsAValue v.kind then 1 else 0)
@@ -709,12 +721,12 @@ def Spec (t : Target) : Prop :=
   ∧ (∀ o ∈ allOutcomes, OutcomeOk t o)
   ∧ (∀ c ∈ allConstructs, RefusesOk t c)
   ∧ (∀ r ∈ allRewrites, EmulationOk t r)
-  ∧ (∀ f ∈ facts t, FactOk f)
-  ∧ (∀ k ∈ allKeys, OnceKey t k)
+  ∧ (∀ f ∈ facts t, FactOk t f)
+  ∧ Target.eachThingIsStatedOnce t
   ∧ (∀ o ∈ overflows t, OverflowOk t o)
   ∧ (∀ n ∈ spellings t, once (allNames t) n)
   ∧ (∀ i ∈ allIdioms, IdiomOk t i)
-  ∧ (∀ v ∈ t.values.toList, ValuesOk t v)
+  ∧ ValuesRules t
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -728,11 +740,15 @@ def gate (t : Target) : List Diagnostic :=
   ++ refusals t
   ++ emulationReport t
   ++ report (facts t) (factOk t)
-  ++ report allKeys (onceKeyOk t)
+  ++ byRule (Target.eachThingIsStatedOnce t) (report allKeys (onceKeyOk t))
+      (err t.name TargetRule.TFact "a language fact is stated more than once"
+        "keep one fact about it")
   ++ overflowReport t
   ++ spellingReport t
   ++ idiomReport t
-  ++ report t.values.toList (valuesOk t)
+  ++ byRule (ValuesRules t) (report t.values.toList (valuesOk t))
+      (err t.name TargetRule.TValues "a kind of value is spelled more than once, or without its \"{}\""
+        "spell each kind once, with one \"{}\" where it holds a value")
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
@@ -768,7 +784,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     next hr => exact emulations_of_rules hr.1 hr.2
     next => exact fun r hr => require_sound (report_sound hEm r hr)
   · exact fun f hf => require_sound (report_sound hFact f hf)
-  · exact fun k hk => require_sound (report_sound hKey k hk)
+  · exact byRule_sound hKey
   · unfold overflowReport at hOver
     split at hOver
     next hr => exact overflows_of_rule hr
@@ -781,7 +797,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     split at hIdiom
     next hr => exact idioms_of_rules hr.1 hr.2
     next => exact fun i hi => require_sound (report_sound hIdiom i hi)
-  · exact fun v hv => require_sound (report_sound hValues v hv)
+  · exact byRule_sound hValues
 
 /-! ## What cartridges rely on -/
 

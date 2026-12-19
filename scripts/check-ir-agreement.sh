@@ -20,6 +20,7 @@ done
 for f in model/fixtures/*.ir.json model/fixtures/gate/*.ir.json \
          model/fixtures/*.psm.json model/fixtures/platform/*.psm.json \
          model/fixtures/targets/*.target.json "$work"/*.target.json "$work"/*.view.json \
+         model/fixtures/language/*.language.json \
          "$work"/*.language.json; do
   case $f in
     *.view.json) mode=--view-roundtrip ;;

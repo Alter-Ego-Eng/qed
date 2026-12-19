@@ -2,6 +2,7 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedRules
 
 namespace Qed.Target
 
@@ -883,6 +884,38 @@ def Target.aKindOfValueIsSpelledOnce (x : Target) : Prop :=
 
 instance (x : Target) : Decidable (Target.aKindOfValueIsSpelledOnce x) := by
   unfold Target.aKindOfValueIsSpelledOnce; infer_instance
+
+/-- Rule "each fact states one thing": for each fact of the facts, (1 if the typing of the fact is present, otherwise 0) plus (1 if the absence of the fact is present, otherwise 0) plus (1 if the unsigned overflow of the fact is present, otherwise 0) plus (1 if the signed overflow of the fact is present, otherwise 0) plus (1 if the errors of the fact is present, otherwise 0) is equal to 1.
+
+  Each line under `Language:` sets one of typing, absent values, unsigned
+  or signed overflow and errors (catalogue entry T.Fact). -/
+def Target.eachFactStatesOneThing (_ : Target) (fact : LanguageFact) : Prop :=
+  ((((((if (fact.typing.isSome = true) then (1 : Int) else (0 : Int)) + (if (fact.absence.isSome = true) then (1 : Int) else (0 : Int))) + (if (fact.unsignedOverflow.isSome = true) then (1 : Int) else (0 : Int))) + (if (fact.signedOverflow.isSome = true) then (1 : Int) else (0 : Int))) + (if (fact.errors.isSome = true) then (1 : Int) else (0 : Int))) = (1 : Int))
+
+instance (x : Target) (fact : LanguageFact) : Decidable (Target.eachFactStatesOneThing x fact) := by
+  unfold Target.eachFactStatesOneThing; infer_instance
+
+/-- Rule "each thing is stated once": (the sum, for each fact of the facts, of (1 if the typing of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the absence of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the unsigned overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the signed overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the errors of the fact is present, otherwise 0)) is at most 1.
+
+  Facts never contradict each other: each is stated at most once
+  (catalogue entry T.Fact). -/
+def Target.eachThingIsStatedOnce (x : Target) : Prop :=
+  ((((((x.facts.toList.foldl (fun acc fact => acc + (if (fact.typing.isSome = true) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int)) ∧ ((x.facts.toList.foldl (fun acc fact => acc + (if (fact.absence.isSome = true) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int))) ∧ ((x.facts.toList.foldl (fun acc fact => acc + (if (fact.unsignedOverflow.isSome = true) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int))) ∧ ((x.facts.toList.foldl (fun acc fact => acc + (if (fact.signedOverflow.isSome = true) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int))) ∧ ((x.facts.toList.foldl (fun acc fact => acc + (if (fact.errors.isSome = true) then (1 : Int) else (0 : Int))) (0 : Int)) ≤ (1 : Int)))
+
+instance (x : Target) : Decidable (Target.eachThingIsStatedOnce x) := by
+  unfold Target.eachThingIsStatedOnce; infer_instance
+
+/-- Rule "a spelling marks the value it holds": for each written of the values, the length of (the concatenation, for each character c at position i of the spelling of the written, of ("x" if the characters the i to (the i plus 1) of the spelling of the written is equal to "{}", otherwise "")) is equal to (1 if the kind of the written is equal to OptionalValues or the kind of the written is equal to Lists or the kind of the written is equal to OwnKind, otherwise 0).
+
+  The spelling of a form that holds another value (optional values, lists,
+  a value of its own kind) marks the type held with one `{}`; the others
+  have none, so a printer substitutes exactly where the target says
+  (catalogue entry T.Values). -/
+def Target.aSpellingMarksTheValueItHolds (_ : Target) (written : TypeSpelling) : Prop :=
+  (((QedRules.spell written.spelling (fun _ i => (if ((QedRules.slice written.spelling i (i + (1 : Int))) = "{}") then "x" else ""))).length : Int) = (if (((written.kind = ValueKind.OptionalValues) ∨ (written.kind = ValueKind.Lists)) ∨ (written.kind = ValueKind.OwnKind)) then (1 : Int) else (0 : Int)))
+
+instance (x : Target) (written : TypeSpelling) : Decidable (Target.aSpellingMarksTheValueItHolds x written) := by
+  unfold Target.aSpellingMarksTheValueItHolds; infer_instance
 
 /-- Rule "a type holds what its bits hold": the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
 

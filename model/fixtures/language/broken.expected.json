@@ -1,0 +1,30 @@
+[
+  {
+    "element": "qed.Model",
+    "hint": "list the kinds of text (models, patches, targets) that use the word, once each",
+    "message": "the word Model must be used in at least one kind of text, each listed once",
+    "rule": "L.Grammars",
+    "severity": "Error"
+  },
+  {
+    "element": "qed.of",
+    "hint": "list the kinds of text (models, patches, targets) that use the word, once each",
+    "message": "the word of must be used in at least one kind of text, each listed once",
+    "rule": "L.Grammars",
+    "severity": "Error"
+  },
+  {
+    "element": "qed",
+    "hint": "give each built-in type of the IR exactly one type word",
+    "message": "the type words are [boolean, integer, number, text, identifier], but the built-in types of the IR are [boolean, integer, decimal, text, identifier]",
+    "rule": "L.Types",
+    "severity": "Error"
+  },
+  {
+    "element": "qed",
+    "hint": "the boolean values are written true and false",
+    "message": "the value words are [true, maybe], not exactly true and false",
+    "rule": "L.Values",
+    "severity": "Error"
+  }
+]

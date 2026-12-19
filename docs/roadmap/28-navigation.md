@@ -79,8 +79,13 @@ gate fixtures and the gate benchmark (identical diagnostics). On
 `P.ForeignKey`, `P.SecretRef`, `P.SecretValue` and the replicas of each
 service added to `psm.tuml`; a credential's name ending in `_URL` is read
 with a slice), with a Rust test that the generated rules and the gate
-agree on the fixtures. Left: `T.Fact` and `T.Values` of the target gate,
-three checks of the language gate, and the trace gate.
+agree on the fixtures. Then the target gate (`T.Fact`, `T.Values`), three
+checks of the language gate (`L.Grammars`, `L.Types`, `L.Values`, with a
+broken-language fixture checked against the earlier gate) and `X.Lines`:
+generated rules learnt sums over lists and comparisons of two optional
+values. Left, each needing words the language does not have: `L.Canonical`
+(the words of a text), `X.Order` (the next element of a list), `X.Model`
+and `X.Element` (rules across two models).
 
 **28d, navigation through associations.** `the country of the customer of
 the order` in services: the Lean semantics over a population of objects, the

@@ -25,3 +25,8 @@ A Span has:
   - element: identifier
   - line: integer
     > The line of the element in the model.
+
+Rule "a span has lines" for a Span:
+  the first is at least 1 and the first is at most the last.
+> A span runs from its first line to its last, counted from 1 (catalogue
+> entry X.Lines).

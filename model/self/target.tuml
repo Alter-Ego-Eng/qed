@@ -157,6 +157,23 @@ Rule "a kind of value is spelled once" for a Target:
 > A generator writes one type for each kind of value, so the type it
 > writes is never a choice (catalogue entry T.Values).
 
+Rule "each fact states one thing" for a Target:
+  for each fact of the facts, (1 if the typing of the fact is present, otherwise 0) plus (1 if the absence of the fact is present, otherwise 0) plus (1 if the unsigned overflow of the fact is present, otherwise 0) plus (1 if the signed overflow of the fact is present, otherwise 0) plus (1 if the errors of the fact is present, otherwise 0) is equal to 1.
+> Each line under `Language:` sets one of typing, absent values, unsigned
+> or signed overflow and errors (catalogue entry T.Fact).
+
+Rule "each thing is stated once" for a Target:
+  (the sum, for each fact of the facts, of (1 if the typing of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the absence of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the unsigned overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the signed overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the errors of the fact is present, otherwise 0)) is at most 1.
+> Facts never contradict each other: each is stated at most once
+> (catalogue entry T.Fact).
+
+Rule "a spelling marks the value it holds" for a Target:
+  for each written of the values, the length of (the concatenation, for each character c at position i of the spelling of the written, of ("x" if the characters the i to (the i plus 1) of the spelling of the written is equal to "{}", otherwise "")) is equal to (1 if the kind of the written is equal to OptionalValues or the kind of the written is equal to Lists or the kind of the written is equal to OwnKind, otherwise 0).
+> The spelling of a form that holds another value (optional values, lists,
+> a value of its own kind) marks the type held with one `{}`; the others
+> have none, so a printer substitutes exactly where the target says
+> (catalogue entry T.Values).
+
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
   - name: text

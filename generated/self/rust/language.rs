@@ -165,10 +165,34 @@ impl Language {
 }
 
 #[rustfmt::skip]
+impl Language {
+    /// Rule "the type words are the types of the ir": (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "boolean", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "integer", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "decimal", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "text", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to TypeWord and the spelling of the word is equal to "identifier", otherwise 0)) is equal to 1 and (for each word of the words, the role of the word is not equal to TypeWord or (the spelling of the word is equal to "boolean" or the spelling of the word is equal to "integer" or the spelling of the word is equal to "decimal" or the spelling of the word is equal to "text" or the spelling of the word is equal to "identifier")).
+    pub fn the_type_words_are_the_types_of_the_ir(&self) -> bool {
+        (((((self.words.iter().map(|word| -> i64 { if (word.role == Role::TypeWord) && (word.spelling == "boolean") { 1 } else { 0 } }).sum::<i64>() == 1) && (self.words.iter().map(|word| -> i64 { if (word.role == Role::TypeWord) && (word.spelling == "integer") { 1 } else { 0 } }).sum::<i64>() == 1)) && (self.words.iter().map(|word| -> i64 { if (word.role == Role::TypeWord) && (word.spelling == "decimal") { 1 } else { 0 } }).sum::<i64>() == 1)) && (self.words.iter().map(|word| -> i64 { if (word.role == Role::TypeWord) && (word.spelling == "text") { 1 } else { 0 } }).sum::<i64>() == 1)) && (self.words.iter().map(|word| -> i64 { if (word.role == Role::TypeWord) && (word.spelling == "identifier") { 1 } else { 0 } }).sum::<i64>() == 1)) && self.words.iter().all(|word| (word.role != Role::TypeWord) || (((((word.spelling == "boolean") || (word.spelling == "integer")) || (word.spelling == "decimal")) || (word.spelling == "text")) || (word.spelling == "identifier")))
+    }
+}
+
+#[rustfmt::skip]
+impl Language {
+    /// Rule "the value words are true and false": (the sum, for each word of the words, of (1 if the role of the word is equal to Value and the spelling of the word is equal to "true", otherwise 0)) is equal to 1 and (the sum, for each word of the words, of (1 if the role of the word is equal to Value and the spelling of the word is equal to "false", otherwise 0)) is equal to 1 and (for each word of the words, the role of the word is not equal to Value or (the spelling of the word is equal to "true" or the spelling of the word is equal to "false")).
+    pub fn the_value_words_are_true_and_false(&self) -> bool {
+        ((self.words.iter().map(|word| -> i64 { if (word.role == Role::Value) && (word.spelling == "true") { 1 } else { 0 } }).sum::<i64>() == 1) && (self.words.iter().map(|word| -> i64 { if (word.role == Role::Value) && (word.spelling == "false") { 1 } else { 0 } }).sum::<i64>() == 1)) && self.words.iter().all(|word| (word.role != Role::Value) || ((word.spelling == "true") || (word.spelling == "false")))
+    }
+}
+
+#[rustfmt::skip]
 impl Word {
     /// Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
     pub fn a_word_is_spelled_canonically(&self) -> bool {
         crate::rule_terms::letters_and_digits(&self.spelling) && (((self.role == Role::Opener) && crate::rule_terms::capital_first(&self.spelling)) || ((self.role != Role::Opener) && crate::rule_terms::lowercase_first(&self.spelling)))
+    }
+}
+
+#[rustfmt::skip]
+impl Word {
+    /// Rule "a word is used by a kind of text": the number of the grammars is at least 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to ModelText, otherwise 0)) is at most 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to PatchText, otherwise 0)) is at most 1 and (the sum, for each grammar of the grammars, of (1 if the grammar is equal to TargetText, otherwise 0)) is at most 1.
+    pub fn a_word_is_used_by_a_kind_of_text(&self) -> bool {
+        ((((self.grammars.len() as i64) >= 1) && (self.grammars.iter().map(|grammar| -> i64 { if (*grammar) == Grammar::ModelText { 1 } else { 0 } }).sum::<i64>() <= 1)) && (self.grammars.iter().map(|grammar| -> i64 { if (*grammar) == Grammar::PatchText { 1 } else { 0 } }).sum::<i64>() <= 1)) && (self.grammars.iter().map(|grammar| -> i64 { if (*grammar) == Grammar::TargetText { 1 } else { 0 } }).sum::<i64>() <= 1)
     }
 }
 

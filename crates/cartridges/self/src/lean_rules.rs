@@ -63,19 +63,22 @@ impl<'m> Meta<'m> {
                     }
                 }
                 let body = self.lean_expr(c, e, &r.id)?;
-                // A binder only named to reach the next list is unused: `_`.
+                // A binder only named to reach the next list is unused: `_`,
+                // the owner too when the rule speaks only of an element.
                 let used = |v: &str| {
                     body.match_indices(v).any(|(i, _)| {
                         let before = body[..i].chars().next_back();
                         let after = body[i + v.len()..].chars().next();
-                        !before.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
-                            && !after.is_some_and(|ch| ch.is_alphanumeric() || ch == '_')
+                        // Inside a text literal, `"x"` is no use of `x`.
+                        !before.is_some_and(|ch| ch.is_alphanumeric() || ch == '_' || ch == '"')
+                            && !after
+                                .is_some_and(|ch| ch.is_alphanumeric() || ch == '_' || ch == '"')
                     })
                 };
                 let params: String = binders
                     .iter()
                     .map(|(v, t)| {
-                        if v == "x" || used(v) {
+                        if used(v) {
                             format!("({v} : {t})")
                         } else {
                             format!("(_ : {t})")
@@ -293,12 +296,12 @@ impl<'m> Meta<'m> {
                         go(lhs)?,
                         self.lean_expr(c, rhs, rule)?
                     ),
-                    _ => {
-                        return Err(unsupported(
-                            rule,
-                            "a comparison of two optional values (compare one of them after \"is present\")",
-                        ));
-                    }
+                    // Two optional values compare when both are present.
+                    _ => format!(
+                        "(Option.any (fun a => Option.any (fun b => decide (a {o} b)) {}) {} = true)",
+                        self.lean_expr(c, rhs, rule)?,
+                        self.lean_expr(c, lhs, rule)?
+                    ),
                 }
             }
             Expr::Presence { value, present } => {
@@ -516,6 +519,17 @@ impl<'m> Meta<'m> {
                     lean_ident(var),
                     lean_ident(&a.name),
                     go(body)?
+                )
+            }
+            // `(the sum, for each X of the Ys, of VALUE)`: integers added
+            // in the order of the list.
+            Expr::Accumulate { var, list, value } => {
+                let a = self.list_attr(c, list, rule)?;
+                format!(
+                    "(x.{}.toList.foldl (fun acc {} => acc + {}) (0 : Int))",
+                    lean_ident(&a.name),
+                    lean_ident(var),
+                    go(value)?
                 )
             }
             _ => {

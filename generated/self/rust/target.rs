@@ -733,6 +733,30 @@ impl Target {
 }
 
 #[rustfmt::skip]
+impl Target {
+    /// Rule "each fact states one thing": for each fact of the facts, (1 if the typing of the fact is present, otherwise 0) plus (1 if the absence of the fact is present, otherwise 0) plus (1 if the unsigned overflow of the fact is present, otherwise 0) plus (1 if the signed overflow of the fact is present, otherwise 0) plus (1 if the errors of the fact is present, otherwise 0) is equal to 1.
+    pub fn each_fact_states_one_thing(&self, fact: &LanguageFact) -> bool {
+        (((((if fact.typing.is_some() { 1 } else { 0 }) + (if fact.absence.is_some() { 1 } else { 0 })) + (if fact.unsigned_overflow.is_some() { 1 } else { 0 })) + (if fact.signed_overflow.is_some() { 1 } else { 0 })) + (if fact.errors.is_some() { 1 } else { 0 })) == 1
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "each thing is stated once": (the sum, for each fact of the facts, of (1 if the typing of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the absence of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the unsigned overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the signed overflow of the fact is present, otherwise 0)) is at most 1 and (the sum, for each fact of the facts, of (1 if the errors of the fact is present, otherwise 0)) is at most 1.
+    pub fn each_thing_is_stated_once(&self) -> bool {
+        ((((self.facts.iter().map(|fact| -> i64 { if fact.typing.is_some() { 1 } else { 0 } }).sum::<i64>() <= 1) && (self.facts.iter().map(|fact| -> i64 { if fact.absence.is_some() { 1 } else { 0 } }).sum::<i64>() <= 1)) && (self.facts.iter().map(|fact| -> i64 { if fact.unsigned_overflow.is_some() { 1 } else { 0 } }).sum::<i64>() <= 1)) && (self.facts.iter().map(|fact| -> i64 { if fact.signed_overflow.is_some() { 1 } else { 0 } }).sum::<i64>() <= 1)) && (self.facts.iter().map(|fact| -> i64 { if fact.errors.is_some() { 1 } else { 0 } }).sum::<i64>() <= 1)
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a spelling marks the value it holds": for each written of the values, the length of (the concatenation, for each character c at position i of the spelling of the written, of ("x" if the characters the i to (the i plus 1) of the spelling of the written is equal to "{}", otherwise "")) is equal to (1 if the kind of the written is equal to OptionalValues or the kind of the written is equal to Lists or the kind of the written is equal to OwnKind, otherwise 0).
+    pub fn a_spelling_marks_the_value_it_holds(&self, written: &TypeSpelling) -> bool {
+        crate::rule_terms::length(&crate::rule_terms::spell(&written.spelling, |_c, i| if crate::rule_terms::slice(&written.spelling, *i, (*i) + 1) == "{}" { "x".to_string() } else { "".to_string() })) == (if ((written.kind == ValueKind::OptionalValues) || (written.kind == ValueKind::Lists)) || (written.kind == ValueKind::OwnKind) { 1 } else { 0 })
+    }
+}
+
+#[rustfmt::skip]
 impl StorageType {
     /// Rule "a type holds what its bits hold": the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
     pub fn a_type_holds_what_its_bits_hold(&self) -> bool {

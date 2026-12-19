@@ -79,4 +79,16 @@ instance : FromJson Trace where
       model := (← j.getWith fromJson? "model"),
       files := (← j.getWith (Json.toArray fromJson?) "files") }
 
+/-! ## Rules -/
+
+/-- Rule "a span has lines": the first is at least 1 and the first is at most the last.
+
+  A span runs from its first line to its last, counted from 1 (catalogue
+  entry X.Lines). -/
+def Span.aSpanHasLines (x : Span) : Prop :=
+  ((x.first ≥ (1 : Int)) ∧ (x.first ≤ x.last))
+
+instance (x : Span) : Decidable (Span.aSpanHasLines x) := by
+  unfold Span.aSpanHasLines; infer_instance
+
 end Qed.Trace

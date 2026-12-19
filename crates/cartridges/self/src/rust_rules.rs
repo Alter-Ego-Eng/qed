@@ -147,12 +147,12 @@ impl<'m> Meta<'m> {
                         self.rust_term(c, rhs, rule)?,
                         go(lhs)?
                     ),
-                    _ => {
-                        return Err(unsupported(
-                            rule,
-                            "a comparison of two optional values (compare one of them after \"is present\")",
-                        ));
-                    }
+                    // Two optional values compare when both are present.
+                    _ => format!(
+                        "{}.as_ref().is_some_and(|a| {}.as_ref().is_some_and(|b| *a {o} *b))",
+                        self.rust_term(c, lhs, rule)?,
+                        self.rust_term(c, rhs, rule)?
+                    ),
                 }
             }
             Expr::Presence { value, present } => {
@@ -442,6 +442,17 @@ impl<'m> Meta<'m> {
                     },
                     rust_ident(&snake(var)),
                     bare(go(body)?)
+                )
+            }
+            // `(the sum, for each X of the Ys, of VALUE)`: integers added
+            // in the order of the list.
+            Expr::Accumulate { var, list, value } => {
+                let a = self.list_attr(c, list, rule)?;
+                format!(
+                    "self.{}.iter().map(|{}| -> i64 {{ {} }}).sum::<i64>()",
+                    rust_ident(&snake(&a.name)),
+                    rust_ident(&snake(var)),
+                    bare(go(value)?)
                 )
             }
             _ => {

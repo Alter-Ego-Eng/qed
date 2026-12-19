@@ -41,7 +41,11 @@ abbrev ModelOk (t : Trace) (m : Model) : Prop := t.model = m.name
 
 abbrev ElementOk (m : Model) (p : TracedFile × Span) : Prop := p.2.element ∈ elementIds m
 
-abbrev LinesOk (p : TracedFile × Span) : Prop := 1 ≤ p.2.first ∧ p.2.first ≤ p.2.last
+/-- Generated from the rule "a span has lines" of `model/self/trace.tuml`
+(step 28c). `ModelOk` and `ElementOk` relate the trace to another model, and
+`OrderOk` compares consecutive spans: the language has no words for these
+yet. -/
+abbrev LinesOk (p : TracedFile × Span) : Prop := Span.aSpanHasLines p.2
 
 abbrev OrderOk (q : TracedFile × Span × Span) : Prop := q.2.1.last < q.2.2.first
 

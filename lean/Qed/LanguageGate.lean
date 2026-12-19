@@ -75,12 +75,9 @@ def spellingOk (l : Language) (w : Word) : Option Diagnostic :=
 
 /-! ## L.Grammars: every word is used, in kinds of text listed once -/
 
-def allGrammars : List Grammar := [.ModelText, .PatchText, .TargetText]
-
-def GrammarsOk (w : Word) : Prop :=
-  w.grammars.toList ≠ [] ∧ ∀ g ∈ allGrammars, (w.grammars.toList.filter (· == g)).length ≤ 1
-
-instance (w : Word) : Decidable (GrammarsOk w) := by unfold GrammarsOk; infer_instance
+/-- Generated from the rule "a word is used by a kind of text" of
+`model/self/language.tuml` (step 28c). -/
+abbrev GrammarsOk := Word.aWordIsUsedByAKindOfText
 
 def grammarsOk (l : Language) (w : Word) : Option Diagnostic :=
   require (GrammarsOk w)
@@ -103,24 +100,17 @@ def allPrims : List PrimType := [.Bool, .Int, .Decimal, .String, .Id]
 def withRole (l : Language) (r : Role) : List String :=
   ((words l).filter (·.role == r)).map (·.spelling)
 
-/-- `xs` holds each of `expected` once, and nothing else. -/
-def Exactly (xs expected : List String) : Prop :=
-  (∀ e ∈ expected, once xs e) ∧ ∀ x ∈ xs, x ∈ expected
-
-instance (xs expected : List String) : Decidable (Exactly xs expected) := by
-  unfold Exactly; infer_instance
-
 def typesOk (l : Language) : Option Diagnostic :=
-  require (Exactly (withRole l .TypeWord) (allPrims.map primWord))
+  -- Generated from the rule "the type words are the types of the ir" (step 28c).
+  require (Language.theTypeWordsAreTheTypesOfTheIr l)
     (err l.name LanguageRule.LTypes
       s!"the type words are {withRole l .TypeWord}, but the built-in types of the IR are \
         {allPrims.map primWord}"
       "give each built-in type of the IR exactly one type word")
 
-def valueWords : List String := ["true", "false"]
-
 def valuesOk (l : Language) : Option Diagnostic :=
-  require (Exactly (withRole l .Value) valueWords)
+  -- Generated from the rule "the value words are true and false" (step 28c).
+  require (Language.theValueWordsAreTrueAndFalse l)
     (err l.name LanguageRule.LValues
       s!"the value words are {withRole l .Value}, not exactly true and false"
       "the boolean values are written true and false")
@@ -200,8 +190,8 @@ def Spec (l : Language) : Prop :=
   (∀ s ∈ spellings l, once (spellings l) s)
   ∧ (∀ w ∈ words l, SpellingOk w)
   ∧ (∀ w ∈ words l, GrammarsOk w)
-  ∧ Exactly (withRole l .TypeWord) (allPrims.map primWord)
-  ∧ Exactly (withRole l .Value) valueWords
+  ∧ Language.theTypeWordsAreTheTypesOfTheIr l
+  ∧ Language.theValueWordsAreTrueAndFalse l
   ∧ (∀ t ∈ tolerances l, TolOk l t)
   ∧ (∀ t ∈ tolerances l, CanonOk l t)
   ∧ (∀ t ∈ tolerances l, AcceptedOk l t)
