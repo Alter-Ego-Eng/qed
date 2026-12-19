@@ -60,6 +60,12 @@ pub mod language;
 /// by `qed_cartridge_api::procedure`.
 #[path = "../../../generated/self/rust/procedure.rs"]
 pub mod procedure;
+
+/// The data structures of a metamodel (records, unions, choices), generated
+/// from `model/self/structure.tuml`; made by
+/// `model/transformations/structure.tuml` and printed by the self cartridge.
+#[path = "../../../generated/self/rust/structure.rs"]
+pub mod structure;
 /// Where each part of the generated files of a model comes from, generated
 /// from `model/self/trace.tuml`; computed by `qed trace MODEL --dir DIR`.
 #[path = "../../../generated/self/rust/trace.rs"]

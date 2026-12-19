@@ -582,3 +582,18 @@ cartridge that only prints: what it writes is data, what remains is the
 mapping (a class to a struct, an enumeration to an enum) and the printers.
 Borrowed parameters (`&str`) stay in the cartridge: they are a calling
 convention, not a type of value.
+
+### 2026-12-19: the self cartridge's mapping as a transformation
+
+The mapping from a metamodel to data structures (enumerations as choices,
+classes as records, abstract classes as unions of their kinds with the
+class's fields first, boxing of a union's own single values, the form from
+the multiplicity) moved from the self cartridge's Rust into a transformation
+written in qed, `model/transformations/structure.tuml` (37 lines), to a
+new metamodel, `model/self/structure.tuml`. The Rust declarations and the
+Lean types and JSON codecs are printed from its result. No oracle was
+needed beyond the fixed point: `generated/self/` stayed byte for byte the
+same, which is the test that the 37 lines say what about 150 lines of the
+cartridge said. What still reads the classes directly: the walks over
+unions (`children`), the Lean declaration order, the rules, queries,
+operations and machines, which are behaviour rather than structure.

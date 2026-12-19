@@ -1,0 +1,79 @@
+Model Structure, version 1.
+> The data structures of a metamodel, independent of the language that
+> writes them (step 8e): enumerations as choices, classes as records, and
+> abstract classes as unions of their kinds, each field with the kind of
+> value it holds and its form. The transformation
+> `model/transformations/structure.tuml` makes them from qed's own
+> metamodels; the self cartridge prints them in Rust and Lean, spelling
+> each kind of value as the target model says (`Values are written:`).
+
+A Base is one of: TruthValue, Integer, DecimalNumber, TextValue, IdentifierValue, Named.
+> The kind of value a field holds: one of the model's values, or a value
+> of a named enumeration or class (`named`). A reference to an object
+> holds its identifier.
+
+A Shape is one of: Single, Optional, Many.
+> How many values a field holds: exactly one, at most one, or a list.
+
+A Structure has:
+> The data structures of one metamodel.
+  - name: text
+  - choices: list of Choice
+    > The enumerations, in the order of the model.
+  - records: list of Record
+    > The classes that are not kinds of another, in the order of the
+    > model.
+
+A Choice has:
+> An enumeration.
+  - name: text
+  - description: optional text
+  - values: list of ChoiceValue
+
+A ChoiceValue has:
+> One value of an enumeration.
+  - name: text
+  - description: optional text
+
+A Record has:
+> A class: its fields, or, for an abstract class, its kinds.
+  - name: text
+  - description: optional text
+  - union: boolean
+    > An abstract class: a value is one of its kinds (`variants`), and
+    > the record has no fields of its own.
+  - fields: list of Field
+  - variants: list of Variant
+
+Rule "a union has kinds and no fields" for a Record:
+  (the union is equal to true and the number of the fields is equal to 0) or (the union is equal to false and the number of the variants is equal to 0).
+> The fields of an abstract class are given to each of its kinds.
+
+A Variant has:
+> A kind of an abstract class: the fields of the class, then its own.
+  - name: text
+  - description: optional text
+  - fields: list of Field
+
+A Field has:
+> An attribute, with the kind of value it holds and how many.
+  - name: text
+    > The attribute's name in the model; printers name it in their
+    > language's convention.
+  - description: optional text
+  - base: Base
+  - named: optional text
+    > The enumeration or class, when the base is Named.
+  - shape: Shape
+  - boxed: boolean
+    > A single value of the union that holds the field: held through an
+    > indirection, so the union has a size (`Box<…>` in Rust).
+
+Rule "named fields name their type" for a Field:
+  (the base is equal to Named and the named is present) or (the base is not equal to Named and the named is absent).
+> A field names an enumeration or a class exactly when it holds one.
+
+Rule "only single values are boxed" for a Field:
+  the boxed is equal to false or (the shape is not equal to Many and the base is equal to Named).
+> A list already has a size of its own; a value or an optional value of
+> the union is held through an indirection.

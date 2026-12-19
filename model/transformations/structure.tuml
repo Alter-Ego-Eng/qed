@@ -1,0 +1,43 @@
+Transformation Structures, version 1, from Qed to Structure.
+> The data structures of a metamodel (step 8e): what the self cartridge
+> prints in Rust and Lean. Enumerations become choices; a class that is not
+> a kind of another becomes a record; an abstract class becomes a union of
+> its kinds, each with the fields of the class first, then its own. Each
+> field says the kind of value it holds and how many; the printers spell
+> them as the Rust and Lean target models say (`Values are written:`).
+
+Make a Structure from a Model:
+  - name: the name of the model
+  - choices: a Choice from each enum of the enums of the model
+  - records: a Record from each class of the classes of the model such that the class has no superclass
+
+Make a Choice from an Enum:
+  - name: the name of the enum
+  - description: the description of the enum
+  - values: a ChoiceValue from each literal of the literals of the enum
+
+Make a ChoiceValue from an EnumLiteral:
+  - name: the name of the enum literal
+  - description: the description of the enum literal
+
+Make a Record from a Class:
+  - name: the name of the class
+  - description: the description of the class
+  - union: the abstract of the class
+  - fields: (nothing if the abstract of the class is equal to true, otherwise a Field from each attribute of the attrs of the class, and the class)
+  - variants: a Variant from each kind of the classes of the model such that the kind has a superclass and the superclass of the kind is equal to the name of the class, and the class
+
+Make a Variant from a Class and a Class (the union):
+  - name: the name of the class
+  - description: the description of the class
+  - fields: a Field from each attribute of (the attrs of the union followed by the attrs of the class), and the union
+
+Make a Field from an Attribute and a Class (the holder):
+> A reference to an object holds its identifier. A single value of the
+> union that holds the field is boxed.
+  - name: the name of the attribute
+  - description: the description of the attribute
+  - base: ("IdentifierValue" if the kind of the attribute is equal to "Ref", "Named" if not (the type of the attribute is a PrimTypeRef), "TruthValue" if the prim of the type of the attribute is equal to "Bool", "Integer" if the prim of the type of the attribute is equal to "Int", "DecimalNumber" if the prim of the type of the attribute is equal to "Decimal", "TextValue" if the prim of the type of the attribute is equal to "String", otherwise "IdentifierValue")
+  - named: (nothing if the kind of the attribute is equal to "Ref", nothing if the type of the attribute is a PrimTypeRef, otherwise the target of the type of the attribute)
+  - shape: ("Many" if the multiplicity of the attribute has no upper, "Optional" if the lower of the multiplicity of the attribute is equal to 0 and the upper of the multiplicity of the attribute is equal to 1, otherwise "Single")
+  - boxed: whether the abstract of the holder is equal to true and the kind of the attribute is equal to "Value" and the type of the attribute is a ClassTypeRef and the target of the type of the attribute is equal to the name of the holder and the multiplicity of the attribute has an upper

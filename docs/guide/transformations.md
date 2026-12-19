@@ -11,6 +11,11 @@ The first transformation written this way is the one every fixed-size
 cartridge relies on: what each event of a state machine does, from the
 bounded view of a model
 ([`model/transformations/procedures.tuml`](../../model/transformations/procedures.tuml)).
+Two more are run by qed: the lowering of a domain model to its platform
+([`lowering.tuml`](../../model/transformations/lowering.tuml)), and the data
+structures of qed's own metamodels, which the self cartridge prints in Rust
+and Lean
+([`structure.tuml`](../../model/transformations/structure.tuml)).
 
 ## A first look
 

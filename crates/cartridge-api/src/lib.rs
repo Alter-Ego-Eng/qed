@@ -10,6 +10,7 @@ pub mod procedure;
 pub mod rewrite;
 pub mod rust;
 pub mod rust_layout;
+pub mod structure;
 pub mod targets;
 pub mod yaml;
 

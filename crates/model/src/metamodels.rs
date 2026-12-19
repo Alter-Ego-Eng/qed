@@ -61,6 +61,14 @@ static PROFILE: LazyLock<Model> = LazyLock::new(|| {
     )
 });
 
+static STRUCTURE: LazyLock<Model> = LazyLock::new(|| {
+    parse(
+        "structure",
+        include_str!("../../../model/self/structure.tuml"),
+        &[],
+    )
+});
+
 static PSM: LazyLock<Model> =
     LazyLock::new(|| parse("psm", include_str!("../../../model/self/psm.tuml"), &[]));
 
@@ -77,6 +85,11 @@ pub fn bounded() -> &'static Model {
 /// Procedures (`procedure.tuml`).
 pub fn procedure() -> &'static Model {
     &PROCEDURE
+}
+
+/// Data structures of a metamodel (`structure.tuml`).
+pub fn structure() -> &'static Model {
+    &STRUCTURE
 }
 
 /// Target profiles (`profile.tuml`).

@@ -2,59 +2,60 @@
 //! generated Rust and Lean.
 
 use super::*;
+use qed_cartridge_api::structure::{self, Base, Choice, Field, Shape};
 use qed_cartridge_api::targets::{self, Target, ValueKind};
 
 /// The encoder of an attribute's value; `rec`: the union being defined,
 /// whose own values use its function (its instance does not exist yet).
-pub(crate) fn lean_enc(a: &Attribute, rec: Option<&str>) -> String {
-    let base = base_type(a, false);
+pub(crate) fn lean_enc(a: &Field, rec: Option<&str>) -> String {
+    let base = structure::base(targets::lean(), a);
     let f = match rec {
         Some(r) if r == base => format!("{r}.toJsonImpl"),
         _ => "toJson".to_string(),
     };
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("(Json.ofArray {f})"),
-        (0, Some(1)) => format!("(Json.ofOption {f})"),
-        _ => f,
+    match a.shape {
+        Shape::Many => format!("(Json.ofArray {f})"),
+        Shape::Optional => format!("(Json.ofOption {f})"),
+        Shape::Single => f,
     }
 }
 
-pub(crate) fn lean_dec(a: &Attribute, rec: Option<&str>) -> String {
-    let base = base_type(a, false);
+pub(crate) fn lean_dec(a: &Field, rec: Option<&str>) -> String {
+    let base = structure::base(targets::lean(), a);
     let f = match rec {
         Some(r) if r == base => format!("{r}.fromJsonImpl"),
         _ => "fromJson?".to_string(),
     };
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("(Json.toArray {f})"),
-        (0, Some(1)) => format!("(Json.toOption {f})"),
-        _ => f,
+    match a.shape {
+        Shape::Many => format!("(Json.toArray {f})"),
+        Shape::Optional => format!("(Json.toOption {f})"),
+        Shape::Single => f,
     }
 }
 
 /// Every value of an enumeration, its name and its description, so that a
 /// model listing things (the rules of `model/self/diagnostics.tuml`) is
 /// read as data: `ALL`, `name`, `description`.
-pub(crate) fn rust_catalogue(e: &Enum) -> String {
+pub(crate) fn rust_catalogue(e: &Choice) -> String {
     // One value per line, whatever rustfmt would choose for the width.
     let mut s = format!(
         "\nimpl {} {{\n    /// Every value, in the order of the model.\n    #[rustfmt::skip]\n    pub const ALL: [Self; {}] = [\n",
         e.name,
-        e.literals.len()
+        e.values.len()
     );
-    for l in &e.literals {
+    for l in &e.values {
         s.push_str(&format!("        Self::{},\n", l.name));
     }
     s.push_str("    ];\n");
     s.push_str("\n    /// The value's name in the model.\n    pub fn name(&self) -> &'static str {\n        match self {\n");
-    for l in &e.literals {
+    for l in &e.values {
         s.push_str(&format!(
             "            Self::{} => \"{}\",\n",
             l.name, l.name
         ));
     }
     s.push_str("        }\n    }\n\n    /// The value's description in the model (empty if it has none).\n    pub fn description(&self) -> &'static str {\n        match self {\n");
-    for l in &e.literals {
+    for l in &e.values {
         let text = format!("{:?}", l.description.as_deref().unwrap_or(""));
         let arm = format!("            Self::{} => {text},", l.name);
         // rustfmt (style 2024) puts an arm longer than 100 columns in a block.
@@ -73,13 +74,13 @@ pub(crate) fn rust_catalogue(e: &Enum) -> String {
 }
 
 /// The Lean counterpart of [`rust_catalogue`]: `all`, `name`, `description`.
-pub(crate) fn lean_catalogue(e: &Enum) -> String {
+pub(crate) fn lean_catalogue(e: &Choice) -> String {
     let n = &e.name;
     let mut s = format!(
         "\n/-- Every value, in the order of the model. -/\ndef {n}.all : _root_.List {n} :=\n  ["
     );
     let values: Vec<String> = e
-        .literals
+        .values
         .iter()
         .map(|l| format!(".{}", lean_ident(&l.name)))
         .collect();
@@ -87,13 +88,13 @@ pub(crate) fn lean_catalogue(e: &Enum) -> String {
     s.push_str(&format!(
         "]\n\n/-- The value's name in the model. -/\ndef {n}.name : {n} → _root_.String\n"
     ));
-    for l in &e.literals {
+    for l in &e.values {
         s.push_str(&format!("  | .{} => \"{}\"\n", lean_ident(&l.name), l.name));
     }
     s.push_str(&format!(
         "\n/-- The value's description in the model (empty if it has none). -/\ndef {n}.description : {n} → _root_.String\n"
     ));
-    for l in &e.literals {
+    for l in &e.values {
         s.push_str(&format!(
             "  | .{} => {}\n",
             lean_ident(&l.name),
@@ -180,36 +181,18 @@ pub(crate) fn base_type(a: &Attribute, rust: bool) -> String {
     targets::spell(target(rust), kind, "")
 }
 
-/// The type of an attribute: its base type, held by the forms its
-/// multiplicity needs (`Vec<…>`, `Option<…>`), as the target spells them.
-fn wrapped(a: &Attribute, base: &str, rust: bool) -> String {
-    let form = match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => ValueKind::Lists,
-        (0, Some(1)) => ValueKind::OptionalValues,
-        _ => return base.to_string(),
-    };
-    targets::spell(target(rust), form, base)
-}
-
-/// `boxed_in`: the tagged union being generated, whose direct self-references need a `Box`.
-pub(crate) fn rust_type(a: &Attribute, boxed_in: Option<&str>) -> String {
-    let mut base = base_type(a, true);
-    let many = a.multiplicity.upper.is_none();
-    if !many && boxed_in == Some(base.as_str()) {
-        base = targets::spell(targets::rust(), ValueKind::OwnKind, &base);
-    }
-    wrapped(a, &base, true)
-}
-
 /// A list of the union being defined (`args: list of Expr` in `Expr`).
-pub(crate) fn is_self_list(a: &Attribute, union: &str) -> bool {
-    a.kind == AttrKind::Value
-        && a.multiplicity.upper.is_none()
-        && matches!(&a.r#type, TypeRef::ClassTypeRef { target } if target == union)
+pub(crate) fn is_self_list(f: &Field, union: &str) -> bool {
+    f.shape == Shape::Many && holds_named(f, union)
 }
 
-pub(crate) fn lean_type(a: &Attribute) -> String {
-    wrapped(a, &base_type(a, false), false)
+/// Whether a field holds values of the named enumeration or class.
+pub(crate) fn holds_named(f: &Field, name: &str) -> bool {
+    f.base == Base::Named && f.named.as_deref() == Some(name)
+}
+
+pub(crate) fn lean_type(f: &Field) -> String {
+    structure::field_type(targets::lean(), f)
 }
 
 /// `an Expr`, `a Value`: the class name with its article, for documentation.
