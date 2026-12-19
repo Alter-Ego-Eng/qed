@@ -1,1 +1,0 @@
-- Operations of a class may call themselves with a decreasing measure (`Operation weeks for a Calendar with n (…) gives …, decreasing the n:`), proved by the gate as library operations are; services generate them as methods of the class (`self.weeks(n - 1)`), fixed-size targets refuse them like other recursion.

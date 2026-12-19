@@ -1,1 +1,0 @@
-- Renaming a parameter no longer renames the variable of `the parts of` inside its own condition when both have the same name.

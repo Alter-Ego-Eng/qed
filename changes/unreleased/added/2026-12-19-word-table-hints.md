@@ -1,1 +1,0 @@
-- The word table of step 37: `scripts/fetch-lexicon.sh` fetches pinned releases of Open English WordNet and VerbNet, checks their checksums and builds a small table with their notices (not committed); with it, a verb that matches no reading is refused with a hint naming the declared verb it may mean (same VerbNet class, a common WordNet sense, not antonyms).

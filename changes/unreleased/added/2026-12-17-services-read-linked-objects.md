@@ -1,1 +1,0 @@
-- Services read the objects a guard or an effect follows through associations: the handler loads them by their foreign keys in the event's transaction and passes them to the event (`item.place(&customer)`); the shop's `place` now refuses orders of blocked customers, checked end to end (step 28d).

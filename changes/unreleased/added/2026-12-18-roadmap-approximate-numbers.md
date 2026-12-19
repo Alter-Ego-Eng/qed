@@ -1,1 +1,0 @@
-- Roadmap step 48: approximate numbers (decimal precision and stated rounding, money with currencies, measures with units and dimensions, uncertainties and tolerances, floating point as a profile choice, fixed point on fixed-size targets).

@@ -1,1 +1,0 @@
-- Services check rules that read through several associations (step 28d): `the open of the country of the customer` in a delivery's rule is checked when the delivery is written, and again when the customer moves or the country changes, the handler walking the associations back to the deliveries concerned.

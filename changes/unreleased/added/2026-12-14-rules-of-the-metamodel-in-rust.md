@@ -1,1 +1,0 @@
-- The self cartridge generates the rules of qed's metamodels as Rust checks as well as Lean propositions (`StateMachine::every_state_is_reachable`, …); a test runs both on every IR fixture and they agree.

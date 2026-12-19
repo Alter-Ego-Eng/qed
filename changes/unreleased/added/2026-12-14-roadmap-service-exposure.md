@@ -1,1 +1,0 @@
-- Roadmap step 39: services exposed by stereotypes on classes, operations, events and queries (REST, web sockets, MCP, gRPC, GraphQL, messages), each protocol a cartridge, and authentication required in the model (second factor, hardware key, service credentials), mapped by the profile.

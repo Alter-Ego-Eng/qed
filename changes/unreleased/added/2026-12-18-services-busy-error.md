@@ -1,1 +1,0 @@
-- Services answer `409` with `"error": "busy"` when the database undoes a change that met a concurrent one locking the same objects in the opposite order, so the client can send it again.

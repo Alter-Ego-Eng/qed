@@ -1,1 +1,0 @@
-- `… are distinct`: no value occurs twice across lists collected through objects and joined by `followed by` (`the ids of the enums followed by the ids of the literals of the enums are distinct`); the gate checks S.UniqueId, T.Unique (statuses and reserved words) and T.Spelling through rules written this way (step 28c).

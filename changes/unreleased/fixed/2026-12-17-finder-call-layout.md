@@ -1,1 +1,0 @@
-- A finder whose function name is long is generated rustfmt-clean (the call goes on a line of its own).

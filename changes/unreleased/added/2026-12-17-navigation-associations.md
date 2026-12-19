@@ -1,1 +1,0 @@
-- Following an association in rules, guards and effects: `the customer` and `the blocked of the customer` read the object at an end holding one object, chained as `the code of the country of the customer` (IR `Linked`, `LinkedFrom`); the gate types them; generators refuse them for now (step 28d).

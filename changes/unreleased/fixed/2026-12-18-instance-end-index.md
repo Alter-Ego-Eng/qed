@@ -1,1 +1,0 @@
-- Resolving an object no longer panics when one of its class's associations lost an end to an earlier problem.

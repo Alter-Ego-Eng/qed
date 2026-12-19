@@ -1,1 +1,0 @@
-- The README and the benchmark summary give the current gate-fault result, 37 of 37 repaired in one round (`docs/benchmarks/results/gate.json`), instead of an older 35 of 35.

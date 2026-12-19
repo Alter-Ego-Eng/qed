@@ -1,1 +1,0 @@
-- Services whose text attribute is initially empty pass Clippy (`unwrap_or_default`).

@@ -1,1 +1,0 @@
-- An attribute skipped for a problem of its own (a misspelled type) is still offered as the correction of a misspelling of its name, and reading it through another object (`the use of the room`) is a follow-on problem, not reported again; before, qed could offer another attribute as the fix (found by the fault benchmark on the house model).

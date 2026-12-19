@@ -1,1 +1,0 @@
-- Generated Rust for a `no two … have the same K` rule with one key no longer has double parentheses (clippy `double_parens`).

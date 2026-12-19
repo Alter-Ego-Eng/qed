@@ -1,1 +1,0 @@
-- Operations of a class, `Operation spare for a Pool gives …:`, whose bodies read the attributes of the class's objects; only that class's rules, transitions, derived values and operations call them (checked by the parser and by the gate, `L.Call`), and every target that takes library calls takes them.

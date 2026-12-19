@@ -1,1 +1,0 @@
-- Services check rules that read two objects of one class (`the origin` and `the border`) or one of the rule's own class (`the sponsor` of a customer); the objects of one class a handler locks are locked in the order of their ids.

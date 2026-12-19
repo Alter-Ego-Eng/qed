@@ -1,1 +1,0 @@
-- `qed translate` reads more hand-written Rust: `let` bindings, queries (`&self` methods with one value), helpers (`&mut self` methods returning nothing) and `matches!` are read where they are used; a binding read after a field its value reads was assigned is refused rather than misread.

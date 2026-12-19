@@ -1,1 +1,0 @@
-- Roadmap step 40: refactorings at model level that keep behaviour, an anti-patch for every patch, and an anti-migration for every migration of stored state.

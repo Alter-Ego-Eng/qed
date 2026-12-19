@@ -1,1 +1,0 @@
-- Roadmap step 41: concurrency safety stated in the model (immutables, idempotence, locks, semaphores, split and join, atomic groups) through UML profiles, which also organise the stereotypes of steps 38 and 39.

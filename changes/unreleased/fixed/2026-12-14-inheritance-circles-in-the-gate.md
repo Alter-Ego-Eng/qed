@@ -1,1 +1,0 @@
-- The gate refuses a class that is a kind of itself (`S.Inheritance`, from the new rule "inheritance has no circles" of `model/self/qed.tuml`); only the parser did, so an IR file with a circle of superclasses passed the gate. The parser now reports the circle at its `is a kind of`, and no longer reports classes that only inherit from a class on a circle.

@@ -1,1 +1,0 @@
-- A name that starts with a word of the language (`has court`) is refused with the reason and a suggestion (`"court" rather than "has court"`).

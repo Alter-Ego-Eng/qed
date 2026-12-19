@@ -1,1 +1,0 @@
-- Conformance of hand-written Rust no longer passes an argument its parameter's type cannot hold (it was cast, `-1` becoming 65535 for a `u16`): such an event is not taken, as the model says.

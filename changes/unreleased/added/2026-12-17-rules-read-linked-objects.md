@@ -1,1 +1,0 @@
-- Rules, postconditions and finders may read another object through an association (step 28d): services check such a rule when its object is written and again when the other object changes, finders read it by a SQL subquery, and the gate proves postconditions knowing an event changes only its own object. The shop's orders stay within their customer's credit limit.

@@ -1,1 +1,0 @@
-- A sentence the grammar refuses that names two objects of one association and a form of its verb gets a hint with the clause the language reads (`the parcel on which the house stands` → `the parcel that the house stands on`); with the word table, related verbs are fitted too and new readings are proposed.

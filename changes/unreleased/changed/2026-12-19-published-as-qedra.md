@@ -1,1 +1,0 @@
-- The project is published as Qedra: crates are `qedra-*` (the main crate `qedra`), and the VS Code extension, the Claude Code plugin (`/plugin install qedra@qedra`), the Gemini extension and release archives are named `qedra`; the command, the MCP server and library names stay `qed`.

@@ -1,1 +1,0 @@
-- Roadmap steps 44 (complex queries and a default natural order), 45 (natural keys, constraints and indexes, with proposed improvements) and 46 (fixes for reported vulnerabilities).

@@ -1,1 +1,0 @@
-- Services read optional values and ends that may be empty: `is present` and `is absent`, comparisons that hold only when the value or object is there, objects that may be missing loaded as `Option` (and those reached through them), and lists whose objects may have no owner.

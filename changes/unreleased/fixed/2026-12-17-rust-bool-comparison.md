@@ -1,1 +1,0 @@
-- Generated Rust writes `x == false` as `!x` and `x == true` as `x`, as Clippy asks.

@@ -1,1 +1,0 @@
-- `qed-bench phrases`: how often qed's rewrite of a refused phrase gives back the model's meaning (23 cases: 15 right, 0 wrong).

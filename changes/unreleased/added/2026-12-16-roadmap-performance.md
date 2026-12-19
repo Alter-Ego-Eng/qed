@@ -1,1 +1,0 @@
-- Roadmap step 47: performance analysis from the model, the generated code, query plans and measurements on an infrastructure, with fixes proposed as patches (keyed maps, query rewrites, indexes, proved equivalent algorithms).

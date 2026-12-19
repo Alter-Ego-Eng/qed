@@ -1,1 +1,0 @@
-- Roadmap step 42: the UML and OMG standards qed still lacks (full state machines, user interfaces as state charts with IFML, SysML v2, XMI and ReqIF, activities with BPMN and DMN, interactions, RAAML and SACM, SBVR, KDM, MARTE), in order of value.

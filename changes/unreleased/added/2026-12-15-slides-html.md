@@ -1,1 +1,0 @@
-- The slides as one HTML page (`docs/pitch/index.html`), readable on a phone and navigable on a wide screen, published at <https://alter-ego-eng.github.io/qedra/pitch/>; `scripts/check-pitch.py` checks in CI that it has the slides of the PDF, in order.

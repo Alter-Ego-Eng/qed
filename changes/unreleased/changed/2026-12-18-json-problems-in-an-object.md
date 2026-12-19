@@ -1,1 +1,0 @@
-- `qed check --format json` and `qed apply --format json` print an object with the problems under `problems` instead of a bare list; every problem has the same keys, and severities are lower case (`error`, `warning`). `apply --fix --format json` lists its corrections in the object instead of printing lines before it.

@@ -1,1 +1,0 @@
-- Declared synonyms (step 37a): `A Customer, also called Client or Patron, has:` and `- email, also called mail address: text` give classes and attributes other names, read as the element wherever its name would be; the gate refuses another name that names another element (S.Synonym), and `qed fmt` keeps the names as written ([Language](docs/guide/language.md#other-names)).

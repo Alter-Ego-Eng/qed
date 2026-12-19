@@ -1,1 +1,0 @@
-- The JSON contract `qed.v1`: `qed parse`, `qed check` and `qed apply` with `--format json` print one object per run (`format`, `command`, `file`, `passes`, `problems`, and per command `model`, `applied`, `corrections`, `text`), documented in the reference and stable within the version.

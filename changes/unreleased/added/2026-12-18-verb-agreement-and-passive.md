@@ -1,1 +1,0 @@
-- Verbs of associations agree in number (`the house that the space lies in` for `the spaces lie in the house`) and read in the passive from the object's side (`for each space that is contained by the house, …`), with regular participles formed by spelling (step 37h) ([Language](docs/guide/language.md#associations-read-as-verbs)).

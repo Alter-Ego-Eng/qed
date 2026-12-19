@@ -9,6 +9,8 @@ New entries are fragments, one file each in `changes/unreleased/<section>/`
 (`scripts/changelog.py --print` shows this section with them; they are
 joined here at release).
 
+## [0.1.0] - 2026-12-19
+
 ### Added
 
 - Step 29a: `qed apply` and `qed change` keep what was written. Declarations
@@ -223,6 +225,118 @@ joined here at release).
   the other spelling is the one used; requirement items recover one by one
   and get spelling corrections. Fault benchmark re-recorded on the pump with
   requirements: `qed fix` restores 100% at every number of faults.
+- The gate checks calls of library operations in values before expanding them itself: `L.Call` (an earlier operation with a body that never refuses, one value per parameter, only where the gate follows calls) and `L.CallPre` (every argument within its parameter's range and length, conditions of conditional values counted; `Qed.Calls.pre_sound`). `qed ir expand` and `qed-check --expand` print both sides' expansions, compared by the IR agreement script.
+- Values call library operations: `the result of OPERATION with (…)` in a rule, a guard, a derived value or another operation's body, for an operation written before that never refuses; the model lowering expands each call into the operation's cases, so the gate proves the caller's ranges on them (step 35d). The Lean IR keeps decidable equality on expressions through a mutual list (`ExprList`) emitted by the self cartridge.
+- Steps 34e and 34g: the lowering to a platform is written in qed
+  (`model/transformations/lowering.tuml`) and agrees with the Rust lowering on
+  every model of the repository and both service profiles, refusals included,
+  and on seeded faults. Transformations refuse inputs (`Refuse a CLASS [of M]
+  [at ELEMENT] if CONDITION: REASON.`, checked on the inputs and on the
+  output, every refusal reported), and gain `the last of`, `the number of`,
+  `for each X of L, VALUE`, `X is a CLASS`, the inputs named by their class
+  everywhere, and numbers written as texts where texts are stored.
+- Operations of a class, `Operation spare for a Pool gives …:`, whose bodies read the attributes of the class's objects; only that class's rules, transitions, derived values and operations call them (checked by the parser and by the gate, `L.Call`), and every target that takes library calls takes them.
+- Patches create models: a patch for a model file that does not exist starts
+  from the empty model its header names (the file must be named after the
+  model), and `>` lines after a patch's header set or replace the model's
+  description. The patch grammar and EBNF have the description.
+- Step 34a: target profiles as a model. `model/self/profile.tuml` (created by
+  a patch) generates `qed_model::profile` and the Lean `QedSelf.Profile`;
+  `qed profile NAME` prints `profiles/NAME.toml` as canonical JSON with its
+  defaults filled in, the second input the lowering transformation will
+  read; its schema is published (`docs/reference/profile.v1.schema.json`).
+  CI now builds every generated Lean module, imported or not.
+- Operations that call themselves (`Operation remainder with n (…) gives …, decreasing the n:`, step 35b): the gate proves that the named parameter decreases at every self-call (`L.Measure`, by linear arithmetic, `measure_sound`), types every argument (`L.CallType`), and proves the contract by induction (calls known by their contract: `Env.call`, `Fits.result`). Such operations are not expanded: services generate a Rust function for each, the simulator runs them, and fixed-size targets refuse them (`Refused: a recursive operation`, required by the target gate). In a transition, a call as the whole new value is written in parentheses, `set the X to (the result of …)`. A false `is equal to` now narrows an interval at its ends (`the n is equal to 0` false leaves 1 to 100).
+- Roadmap steps 36 (use cases, actors as roles with inherited rights,
+  authorization per operation checked by the platform gate) and 37 (declared
+  synonyms, and natural-language hints that propose rewrites in the language,
+  never a second parser).
+- Roadmap step 38: instances of a model in JSON, YAML, XML, CSV and TOML, schemas generated from classes, serialisation stereotypes, and DevOps descriptors (pipelines, Helm, Terraform, `pyproject.toml`, `pom.xml`) as qed metamodels.
+- Embedded C and no_std Rust compute values computed in rounds: C with a static function holding one bounded loop, its ACSL contract requiring the start's interval and its loop invariant the interval the variable stays in (`qed_cartridge_api::intervals`, the gate's round-by-round run on the printer's facts); no_std Rust with a function of its own, rustfmt- and clippy-pedantic-clean. The embedded checks and Frama-C run on `model/fixtures/rounds.tuml`, with behaviour tests.
+- Step 32c: the IR's JSON Schema in one file per package of the metamodel
+  (`docs/reference/ir/{qed,expressions,types,machines}.v1.schema.json`),
+  joined by `$ref` across files under a root `ir.v1.schema.json` of seven
+  lines; `qed schema --dir DIR [--check]` writes or checks every published
+  schema. The self cartridge lists the types each package declares
+  (`DECLARED`). `qed schema` still prints the IR in one file. The platform
+  model, target models and bounded views are one package each.
+- Sums over a list, `(the sum, for each item of the items, of VALUE)`, in rules, guards and effects: the gate bounds them by the number of elements times the value's interval (proved sound in Lean), and services, embedded C (contract proved by Frama-C WP) and no_std Rust generate them.
+- Step 34f: transformations sort (`each … of … sorted by …`), choose among
+  mappings of one class by label (`Make a Secret, the token, from a
+  Settings:`, `a Secret, the token, from the settings`), name sources of one
+  class (`a Kind (the child) and a Kind (the parent)`), group values in
+  parentheses, read the fields of objects already made, and pass every input
+  to an entry mapping that has a source for each.
+- Steps 34b to 34d: the transformation language joins texts and lists
+  (`"/api/" followed by …`), applies the platform's naming conventions
+  (`the snake case of`, `the kebab case of`, `the plural of`, shared with the
+  Rust lowering in `qed_model::naming`), chooses values by conditions
+  (`(A if C, otherwise B)`), and lets derived attributes use themselves (the
+  chain of a class's ancestors), stopping a cycle after 64 levels. The
+  transformation metamodel, the exported grammars and the EBNF have them.
+- Values computed in rounds (step 35c): `(starting at the n, the x becomes the x minus 7 until the x is less than 7, at most 150 times)`. The gate follows the rounds interval by interval (`roundsBound`, proved sound), so it proves the result's range and that the stated rounds suffice; the step and the condition are overflow sites. Services compute it with a bounded loop; fixed-size targets refuse it (`Refused: a value computed in rounds`). `becomes` and `until` are now reserved words.
+- `the first of the readings` and `the last of the readings`: the ends of a list of values. The gate accepts them only where a condition shows the list is not empty (new rule R.ListEnd, proved sound) and reports any it does not follow. Services, embedded C (proved by Frama-C) and `no_std` Rust generate them, without a read outside the list; the simulator and OCL (`->first()`, `->last()`) read them. The temperature probe records its drift across a window with them.
+- Queries of qed's own models are generated: a Rust method of the class and a Lean function with a theorem saying which elements it gives (proved by `simp`). The first, `list attributes` of `qed.tuml`, names the lists of a class for the resolver; a Lean theorem proves it gives the attributes the gate takes for lists, and a test compares it with the gate on every model and fixture.
+- Operations of a class may call themselves with a decreasing measure (`Operation weeks for a Calendar with n (…) gives …, decreasing the n:`), proved by the gate as library operations are; services generate them as methods of the class (`self.weeks(n - 1)`), fixed-size targets refuse them like other recursion.
+- Operations may decrease an object: a case tests its kind (`if the n is a Leaf`) and reads that kind's attributes, `the parts of the n` are the objects it holds, and the gate checks that every call is on a part. qed's own walk `uses` is now written this way in the metamodel and generated as Rust and as structurally recursive Lean.
+- `ordered by the total, highest first` after a query: its answers in the order of an integer, decimal or text attribute (a list's elements by themselves), equal keys in the order the query has without it, texts by their bytes on every target. The gate checks the key (new rule Q.Order, proved sound). Services order in SQL (`ORDER BY "total" DESC, "id"`, texts `COLLATE "C"`) and sort the elements of a list; OCL exports `sortedBy`. Fixed-size targets refuse it, with the reason.
+- qed's processes as state machines: the change loop is the state machine `Progress` of a `Change` in `model/self/process.tuml`, generated into Rust and Lean, and `qed change` fires its events, so the round limit is the model's condition (`--rounds` is now from 1 to 20). Lean theorems proved from the generated functions: a proposal counts one round and never passes the limit, and an accepted or abandoned run moves no more. The self cartridge generates state machines of self models: the states as an enumeration, the current one as an attribute, and a method or function per event.
+- qed's own requirements: three system requirements and five software requirements in its self models (`QED-SYS-1 a change ends`, `QED-SYS-2 well-formed models`, `QED-SYS-3 sound state machines`), each naming the rules, operations, queries, states and transitions that meet it. The Lean theorems and Rust tests that back them cite them by label, and a test checks that every software requirement is cited and every citation is written.
+- Queries that follow an association of a class with itself again and again, `Query parts below for a Part: each Part reachable through the components.`: every object reached in one or more steps, each once, so links that go round in a circle end. The gate checks the association (`Q.Through`); services answer with a recursive SQL query (`GET /api/parts/{id}/queries/parts-below`), checked end to end against PostgreSQL by `scripts/e2e-queries.sh`; the OCL export writes `closure`; fixed-size targets refuse them.
+- Roadmap step 41: concurrency safety stated in the model (immutables, idempotence, locks, semaphores, split and join, atomic groups) through UML profiles, which also organise the stereotypes of steps 38 and 39.
+- Roadmap step 43: engineering concepts (caching, contracts, resilience, asynchrony, sanitisation, memory, data structures, security, privacy and more) as profiles in the controlled language, with safe defaults and global or local configuration.
+- Roadmap step 40: refactorings at model level that keep behaviour, an anti-patch for every patch, and an anti-migration for every migration of stored state.
+- Roadmap step 39: services exposed by stereotypes on classes, operations, events and queries (REST, web sockets, MCP, gRPC, GraphQL, messages), each protocol a cartridge, and authentication required in the model (second factor, hardware key, service credentials), mapped by the profile.
+- Roadmap step 42: the UML and OMG standards qed still lacks (full state machines, user interfaces as state charts with IFML, SysML v2, XMI and ReqIF, activities with BPMN and DMN, interactions, RAAML and SACM, SBVR, KDM, MARTE), in order of value.
+- The self cartridge generates the rules of qed's metamodels as Rust checks as well as Lean propositions (`StateMachine::every_state_is_reachable`, …); a test runs both on every IR fixture and they agree.
+- Texts made from texts: `A followed by B`, `the character I of X`, `the characters I to J of X`, `the lowercase of X`, `starts with a digit`, and `(the concatenation, for each character c at position i of X, of VALUE)`. The gate types them and proves their length bounds; the self cartridge generates them in Rust and Lean; services, fixed-size targets and OCL refuse them for now.
+- `… are distinct`: no value occurs twice across lists collected through objects and joined by `followed by` (`the ids of the enums followed by the ids of the literals of the enums are distinct`); the gate checks S.UniqueId, T.Unique (statuses and reserved words) and T.Spelling through rules written this way (step 28c).
+- Roadmap steps 44 (complex queries and a default natural order), 45 (natural keys, constraints and indexes, with proposed improvements) and 46 (fixes for reported vulnerabilities).
+- Roadmap 29g: names written between backticks may contain the language's reserved words, quoted only when needed in the canonical form, so a new reserved word becomes a rewrite by `qed fmt` instead of a parse error; multi-line texts in fences of three backticks; descriptions keep `>` lines of Markdown, rendered on review pages, with names in backticks checked against the model.
+- The self cartridge generates queries with parameters (a value outside the range gives no answer) and orderings (a stable sort, with a Lean proof that the answers are in order for an integer key), and events with parameters. A list of objects can be ordered by an attribute of its elements. New self queries `attributes named`, `secrets by name`, `settings by name` and `replicated components` replace hand-written lookups and sorts.
+- The slides as one HTML page (`docs/pitch/index.html`), readable on a phone and navigable on a wide screen, published at <https://alter-ego-eng.github.io/qedra/pitch/>; `scripts/check-pitch.py` checks in CI that it has the slides of the PDF, in order.
+- Slides about qed for a technical audience (`docs/pitch/qed-pitch.tex`), built on every push to `main` and published with the documentation at <https://alter-ego-eng.github.io/qedra/pitch/qed-pitch.pdf>.
+- Roadmap step 47: performance analysis from the model, the generated code, query plans and measurements on an infrastructure, with fixes proposed as patches (keyed maps, query rewrites, indexes, proved equivalent algorithms).
+- The objects of an end holding a list are read in rules, guards and effects: `the number of the orders`, `for each order of the orders, …`, `there is an order of the orders such that …` (step 28d). The gate types them; services load the list by its foreign key and check such a rule again when one of the objects is added, changed, moved or deleted. The shop limits each customer's orders.
+- Following an association in rules, guards and effects: `the customer` and `the blocked of the customer` read the object at an end holding one object, chained as `the code of the country of the customer` (IR `Linked`, `LinkedFrom`); the gate types them; generators refuse them for now (step 28d).
+- An end of an association that may be empty (`assignee: optional Person`) is read as an optional value: `the assignee is present`, and a comparison that reads it holds only when it is there (step 28d). Services refuse it for now, as they refuse optional values.
+- The gate evaluates other objects (step 28d): its semantics is over a population, so a number read from another object lies within that attribute's range, narrowed by conditions. `set the quota to the order limit of the customer` is accepted when the ranges fit, and otherwise refused with the condition to add (`if the order limit of the customer is at most 50`), where before it was refused as a number without a range.
+- `2 to the power of N`: an integer whose range the gate derives from the exponent's; qed's own rule for T.TypeRange is written with it and decides that check (step 28c). Services and fixed-size targets refuse it for now, with a reason naming the construct.
+- Rules, postconditions and finders may read another object through an association (step 28d): services check such a rule when its object is written and again when the other object changes, finders read it by a SQL subquery, and the gate proves postconditions knowing an event changes only its own object. The shop's orders stay within their customer's credit limit.
+- Services read the objects a guard or an effect follows through associations: the handler loads them by their foreign keys in the event's transaction and passes them to the event (`item.place(&customer)`); the shop's `place` now refuses orders of blocked customers, checked end to end (step 28d).
+- Associations read as verbs (step 37d, for step 49): `- the house stands on the parcel` after an association's ends declares a reading; rules, conditions and preferences then write `the parcel that the house stands on`, `the house that contains the space`, `for each space that the house contains, …` and `there is (no) space that the house contains such that …`, resolved to the navigation and quantifiers the gate already checks ([Language](docs/guide/language.md#associations-read-as-verbs)).
+- Command cartridges: a profile names programs outside qed under `[commands.NAME]`; `qed gen` sends each the model, with the models it uses and its instances, and the profile as JSON on standard input, and writes the files it answers, text or base64-encoded bytes. A refusal, a failure, a path outside the output, a run past `timeout_seconds` or a second run giving other bytes (`rerun = "on-check"`: only with `--check`) fails the generation ([Command cartridges](docs/guide/commands.md), step 49).
+- Measures with decimals (step 49): `measure in metres with 2 decimals from 0.6 to 30`, written and kept as decimals, lowered to whole numbers of the resolution for the gate, the evaluator and the generators (fixed point, no floating point). A value with more decimals than the measure holds is refused where it is written, or by the gate (U.Mismatch, U.Set), also beside measures without decimals (`900.5` beside millimetres) ([Measures](docs/guide/measures.md#decimals)).
+- Declared synonyms (step 37a): `A Customer, also called Client or Patron, has:` and `- email, also called mail address: text` give classes and attributes other names, read as the element wherever its name would be; the gate refuses another name that names another element (S.Synonym), and `qed fmt` keeps the names as written ([Language](docs/guide/language.md#other-names)).
+- A house domain model (`model/domain/house.tuml`): rooms with uses, areas and levels, openings with orientations, an end that may be empty for openings to the outside, and rules over the rooms of a house; the working case for building design (roadmap step 49).
+- Instances (step 38a): objects written in a model, `The House Courtyard has:` with one value per line, in the model of their classes or in one that uses it; checked by the gate (rules I.*: types, ranges, objects, multiplicities, required values, and every rule of the class evaluated on the instance), changed by patches (`Add:`, `Replace:`, `Remove Courtyard.`), and in canonical JSON as the IR package `Instances`. The patch operation `Use House.` adds a used model. Example: `model/domain/home.tuml`. The house model gains partitions, a class between two rooms with its own attributes, linked to them by two associations.
+- The JSON contract `qed.v1`: `qed parse`, `qed check` and `qed apply` with `--format json` print one object per run (`format`, `command`, `file`, `passes`, `problems`, and per command `model`, `applied`, `corrections`, `text`), documented in the reference and stable within the version.
+- Services answer queries of a list whose condition reads other objects (`the heaviest of the sponsor`, `the number of the deliveries`): the handler loads them and passes them to the class's method.
+- Measures with units: `measure in millimetres`, `measure in square metres`, `measure in millilitres per hour`, whole numbers of a unit named from the unit catalogue `model/units/units.tuml` (a model of instances; square, cubic and per composed). The unit is in the IR (`unit` on attributes and parameters), and the gate refuses sums, comparisons, choices and effects across units (U.Mismatch, U.Set), with products of units computed ([Measures](docs/guide/measures.md), steps 48 and 49). The house example states its areas and lengths as measures.
+- Services read optional values and ends that may be empty: `is present` and `is absent`, comparisons that hold only when the value or object is there, objects that may be missing loaded as `Option` (and those reached through them), and lists whose objects may have no owner.
+- Decimals on the parameters of events and operations (`new width (measure in metres with 2 decimals from 0.6 to 30)`), lowered like attributes, with arguments of calls scaled to their parameter; and exact conversions between units of one quantity (`the width in millimetres`), by a whole factor qed computes and the gate checks (U.Convert); conversions to a coarser unit are refused ([Measures](docs/guide/measures.md#conversions)).
+- Preferences (step 49): `Preference "NAME" for a CLASS:` with a weight, an applicability condition, conflicts, a mandatory source and a fix. The gate checks them (P.*) and evaluates them on instances; `qed check` prints a summary and `--format json` lists `evaluations`, with fixes as patches. Catalogues of preferences are models that use the model of their classes ([Preferences](docs/guide/preferences.md)).
+- Roadmap step 48: approximate numbers (decimal precision and stated rounding, money with currencies, measures with units and dimensions, uncertainties and tolerances, floating point as a profile choice, fixed point on fixed-size targets).
+- Roadmap steps 50, cartridges outside qed made stable and simple (protocol schema, conformance test, views, starter kits, optional sandboxed templates), and 51, design systems lifted into models and coupled with interaction flows to generate accessible, consistent interfaces, and existing interfaces reverse engineered into a coherent design system with their flaws fixed or hinted.
+- Roadmap step 49: a design project as a working case (JSON contract, instances, command cartridges, building measures, preferences, declared verbs).
+- Services check rules that read two objects of one class (`the origin` and `the border`) or one of the rule's own class (`the sponsor` of a customer); the objects of one class a handler locks are locked in the order of their ids.
+- Services check rules that read through several associations (step 28d): `the open of the country of the customer` in a delivery's rule is checked when the delivery is written, and again when the customer moves or the country changes, the handler walking the associations back to the deliveries concerned.
+- Services answer `409` with `"error": "busy"` when the database undoes a change that met a concurrent one locking the same objects in the opposite order, so the client can send it again.
+- Sums over the objects of an association (step 28d): `(the sum, for each order of the orders, of the total of the order)` adds an integer or decimal value of each object, in rules, guards and conditions, typed and evaluated by the gate and generated for services, which check such a rule again when an object of the list is added, changed or moved. The shop limits the total of each customer's orders to their credit limit, checked end to end. Storing such a sum in an attribute with a range is refused with a hint to compare it in a condition instead.
+- Verbs of associations agree in number (`the house that the space lies in` for `the spaces lie in the house`) and read in the passive from the object's side (`for each space that is contained by the house, …`), with regular participles formed by spelling (step 37h) ([Language](docs/guide/language.md#associations-read-as-verbs)).
+- `qed conform --learn` learns what hand-written C, Python or Rust does by active automata learning (L*), with the model as the mapper (its ranges and thresholds give the inputs) and as the equivalence oracle; it states the verdict at its real strength (a complete test suite for implementations with at most N states, `--extra K` for more) or gives the shortest word the code answers differently, and `--machine FILE.md` draws the learned machine.
+- Readings in the passive accept irregular participles (`the space that is held by the house`) from a list of common verbs written in qed.
+- With the word table installed, `qed check` hints at likely duplicates: classes whose names share a WordNet sense and most attributes (`Customer` and `Client`), and attributes of one class with synonymous names and the same type.
+- Rewrites for clauses ending in a preposition (`the parcel the house stands on`), `there is a … such that`, other tenses, and a lone preposition read through its only reading (`each space in the house`): 22 of 25 benchmark phrases rewritten to the same model, none wrong.
+- Association ends, states and enumeration values may declare other names (`- spaces, also called rooms: list of Space`, `Running (also called Active)`, `Eco (also called Economy)`), read as the element wherever its name is and checked by S.Synonym in their scope.
+- A patch may name the class, attribute, state or value it changes by another name the model declares; the element keeps its own name.
+- `qed-bench phrases`: how often qed's rewrite of a refused phrase gives back the model's meaning (23 cases: 15 right, 0 wrong).
+- A sentence the grammar refuses that names two objects of one association and a form of its verb gets a hint with the clause the language reads (`the parcel on which the house stands` → `the parcel that the house stands on`); with the word table, related verbs are fitted too and new readings are proposed.
+- qed's own verb lexicon, `model/lexicon/verbs.tuml`: classes of verbs as models use them and the irregular participles, compiled in, so verb hints and rewrites work without the fetched word data.
+- A refused phrase fitted to a reading is offered as a rewrite fix (in reports, JSON and the editor) when the edited model reads on that line; never applied unasked.
+- `qed translate` reads more hand-written Rust: `let` bindings, queries (`&self` methods with one value), helpers (`&mut self` methods returning nothing) and `matches!` are read where they are used; a binding read after a field its value reads was assigned is refused rather than misread.
+- `qed translate SOURCE.rs`: hand-written Rust in the state idiom (an `enum` of states, `match self.state`, `Result` or `bool` events) is lifted into a model and checked back to back against the Rust, compiled with `rustc` (step 18d).
+- The word table of step 37: `scripts/fetch-lexicon.sh` fetches pinned releases of Open English WordNet and VerbNet, checks their checksums and builds a small table with their notices (not committed); with it, a verb that matches no reading is refused with a hint naming the declared verb it may mean (same VerbNet class, a common WordNet sense, not antonyms).
 
 ### Fixed
 - Conformance on Python keeps the source's standard input and output apart
@@ -241,6 +355,26 @@ joined here at release).
   line's names also resolve is applied (`set the level to oNrmal`: `Normal`,
   not `insert "the"`); a lowercase word after `each` is offered the class it
   was meant to be.
+- The gate's call checks now follow calls inside sums over a list and values computed in rounds, as they do in other values.
+- The gate refuses a class that is a kind of itself (`S.Inheritance`, from the new rule "inheritance has no circles" of `model/self/qed.tuml`); only the parser did, so an IR file with a circle of superclasses passed the gate. The parser now reports the circle at its `is a kind of`, and no longer reports classes that only inherit from a class on a circle.
+- Renaming a parameter no longer renames the variable of `the parts of` inside its own condition when both have the same name.
+- Generated services stay rustfmt-clean with long query names: a route whose arguments pass 60 characters, and a database call whose chain does, are broken as rustfmt breaks them; a query of every element of a list clones the list.
+- The README and the benchmark summary give the current gate-fault result, 37 of 37 repaired in one round (`docs/benchmarks/results/gate.json`), instead of an older 35 of 35.
+- Generated Rust for a `no two … have the same K` rule with one key no longer has double parentheses (clippy `double_parens`).
+- An association with a misspelt class no longer makes each read of its ends (`the customer`) a second reported problem: those reads are follow-ons of the first.
+- Services whose text attribute is initially empty pass Clippy (`unwrap_or_default`).
+- A finder whose function name is long is generated rustfmt-clean (the call goes on a line of its own).
+- The gate's semantics no longer takes an optional value of another object (`the nickname of the contact is present`) to be absent: like the other object's values, it is unknown to the gate.
+- A rule header missing `for` (`Rule "x" an Order:`) is reported and read as if it were there, so the names in its condition are checked in the same report.
+- Generated Rust writes `x == false` as `!x` and `x == true` as `x`, as Clippy asks.
+- Generated services are rustfmt-clean for every model: expressions are laid out by a port of rustfmt's rules (binary operators, method chains, call arguments, `if` expressions, closures, blocks, the right-hand side of `let`), checked against rustfmt on every fixture and on random expressions. A value computed in rounds on the left of an operator is in parentheses, so it is not read as a statement.
+- A model named by a bare file name (`qed apply home.tuml …`, no directory) finds the models it uses in the current directory.
+- `qed fix` inserts a required word the parser expected where it tried nothing else (`(the sum, each order of the orders, …)` gets its `for` back); before, such a problem came with no fix.
+- A rule that reads the objects at the ends of associations (`there is a space that the house contains such that …`) is no longer refused as broken by a new object (R.InitialRule): links are made after the object, so instances are checked against it instead (I.Rule).
+- Resolving an object no longer panics when one of its class's associations lost an end to an earlier problem.
+- Generated services are rustfmt-clean for queries with long names or long conditions (attributes and filters laid out as rustfmt does).
+- An attribute skipped for a problem of its own (a misspelled type) is still offered as the correction of a misspelling of its name, and reading it through another object (`the use of the room`) is a follow-on problem, not reported again; before, qed could offer another attribute as the fix (found by the fault benchmark on the house model).
+- Conformance of hand-written Rust no longer passes an argument its parameter's type cannot hold (it was cast, `-1` becoming 65535 for a `u16`): such an event is not taken, as the model says.
 
 ### Changed
 - Each branch of a procedure carries what it does as language-independent
@@ -266,6 +400,42 @@ joined here at release).
   every language, then frozen. Held out, TypeScript's top 5 went from 46%
   to 63%, Java's from 71% to 77%, and no language lost anything
   (`docs/benchmarks/swe-ceiling.md`, third round).
+- Step 32f: changes are recorded as fragments, one file each in
+  `changes/unreleased/<section>/`, so parallel branches no longer edit the
+  same lines of `CHANGELOG.md`; `scripts/changelog.py` checks them (CI),
+  prints the joined `[Unreleased]` section and joins them at release. Steps
+  28 to 33 of the roadmap have their own pages in `docs/roadmap/`.
+- Step 32d (first part): the self cartridge generates `children` and
+  `children_mut` for every recursive abstract class of the metamodels
+  (`Expr`, procedure `Value`, transformation `Term`); the hand-written walks
+  in `qed_model::expr` and `qed_cartridge_api::procedure` now use them, so a
+  new kind of expression is walked by every generic pass without editing them.
+- `qed lower`, `qed gen` and `qed check --profile` run the lowering written in
+  qed (`model/transformations/lowering.tuml`); the Rust lowering is kept as its
+  oracle (`qed_mda::oracle`). When the platform cannot hold a model, every
+  reason is reported, each at its element, instead of the first only.
+- Step 32e: no source file above 1000 lines. The parser, resolver, printer,
+  the C, `no_std` Rust and SystemVerilog cartridges, the self cartridge, the
+  harness commands, translation, lifting, the simulator, OCL import and the
+  Lean range gate are split by concern into modules; nothing else changed
+  (generated artifacts are identical byte for byte). CI keeps the limit
+  (`scripts/check-file-sizes.py`, exceptions with a ceiling in
+  `scripts/file-sizes.allow`).
+- no_std Rust writes a long conditional value as a function with an `if` chain, so the crate stays rustfmt-clean when calls expand into nested choices; services and no_std write `x - 0`, `x + 0` and `x * 1` as `x`.
+- qed's naming conventions (snake case, plural, kebab case) are written in `model/self/naming.tuml` and generated in Rust and Lean; `qed_model::naming` calls the generated functions, compared with the former hand-written ones on every word of the repository.
+- Roadmap step 27 (a more expressive language, and more of qed generated from its own models) is done: its last items were list ends, query orderings, metamodel queries, structural checks from rules, the change loop as a state machine and qed's own requirements.
+- The gate's check that a type resolves (S.TypeResolves) runs code generated from `qed.tuml`: an operation `resolves` with a case for each kind of type, proved to decide the gate's specification (`resolves_iff`) and compared with the gate on every fixture in Rust. The self cartridge generates operations and rules that read classes and attributes of the models a metamodel uses.
+- qed's walks `calls` (an expression calls an operation), `reads` (it reads a list attribute) and `binds` (it names one of its own variables) are written in the metamodel and generated as Rust and Lean; renaming a parameter asks `binds`, and the self cartridge accepts `identifier` parameters.
+- The change loop's state machine decides acceptance: `accept` and `refuse` become one event, `check with errors`, which accepts a patch exactly when the grammar and the gates report no error (proved in `lean/Qed/Process.lean`).
+- The language gate decides `L.Unique`, `L.Spelling`, `L.Tolerated` and `L.Accepted` with rules of `model/self/language.tuml`, proved in Lean to imply its specification; diagnostics are unchanged.
+- The target gate decides `T.Covers`, `T.Exact`, `T.Outcomes`, `T.Escape`, `T.Refuses`, `T.Emulation`, `T.Overflow`, `T.Idiom` and the uniqueness of type names with fourteen rules of `model/self/target.tuml`, proved in Lean to imply its specification; its diagnostics are unchanged, and a test runs the generated Rust rules on every target model. The self cartridge generates `(the X if the X is present, otherwise D)` as one value.
+- The IR's `Model` has a new field `instances` (step 38a), an empty list for a model that writes none: `qed parse` prints `"instances": []`, and readers of qed's IR that refuse unknown fields need regenerating.
+- The IR gains `unit` (null for a plain number) on every attribute and parameter, so IR JSON written before needs the field added.
+- `qed check --format json` and `qed apply --format json` print an object with the problems under `problems` instead of a bare list; every problem has the same keys, and severities are lower case (`error`, `warning`). `apply --fix --format json` lists its corrections in the object instead of printing lines before it.
+- A name that starts with a word of the language (`has court`) is refused with the reason and a suggestion (`"court" rather than "has court"`).
+- Generated services report every broken rule of a change at once, those of other objects that read the changed one included (step 28d); before, the first rule that read another object stopped the check.
+- Crates are ready for crates.io: the language is the crate `tuml` (with `tuml::parse`, `tuml::print` and `tuml::apply` at its root), the OCL export and the review pages are `tuml-ocl` and `tuml-review`, the rest `qedra-*`; each crate is packaged and built alone in CI (`scripts/vendor-crates.py`, `.github/workflows/crates.yml`) and published on a `v*` tag; the minimum Rust is 1.88, checked in CI.
+- The project is published as Qedra: crates are `qedra-*` (the main crate `qedra`), and the VS Code extension, the Claude Code plugin (`/plugin install qedra@qedra`), the Gemini extension and release archives are named `qedra`; the command, the MCP server and library names stay `qed`.
 
 ### Added
 - The README pitches qed from measured facts, with diagrams of how people,
@@ -975,3 +1145,4 @@ joined here at release).
 - Paper draft (`docs/paper/qed.tex`, pdflatex) with a bibliography taken from
   the research notes.
 - Documentation: user guide, tutorial, reference, research bibliography, paper notes.
+
