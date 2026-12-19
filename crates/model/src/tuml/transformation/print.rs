@@ -172,6 +172,7 @@ fn term(t: &Term) -> String {
             match naming {
                 Naming::SnakeCase => "snake case",
                 Naming::KebabCase => "kebab case",
+                Naming::CamelCase => "camel case",
                 Naming::Plural => "plural",
             },
             primary(text)

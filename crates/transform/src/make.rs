@@ -196,6 +196,28 @@ impl<'a> Run<'a> {
                         x
                     }
                 }
+                // A reference holds the id of the object it refers to.
+                (TypeRef::ClassTypeRef { .. }, V::Text(s)) if a.kind == AttrKind::Ref => {
+                    Value::String(s)
+                }
+                // An object of the input is copied as it is when the input
+                // and the output have the same metamodel (a transformation
+                // from Qed to Qed keeps what it does not change).
+                (TypeRef::ClassTypeRef { target: c }, V::Obj(m, class, fields))
+                    if self.models[m].name == self.models[target].name
+                        && self.is_a(target, class, c) =>
+                {
+                    let abstract_ = self.class(target, c).is_some_and(|x| x.r#abstract);
+                    match (abstract_, fields) {
+                        (true, Value::Null) => Value::String(class.to_string()),
+                        (true, f) => {
+                            let mut tagged = Map::new();
+                            tagged.insert(class.to_string(), f.clone());
+                            Value::Object(tagged)
+                        }
+                        (false, f) => f.clone(),
+                    }
+                }
                 (_, v) => return Err(format!("{} does not fit", shape(&v))),
             })
         };

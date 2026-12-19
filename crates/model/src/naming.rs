@@ -22,6 +22,13 @@ pub fn kebab(name: &str) -> String {
     crate::conventions::kebab(name)
 }
 
+/// `Progress` or `OrderLine` to `progress` or `orderLine`: the first letter
+/// in lowercase, as attributes are named. The operation `camel` of
+/// `model/self/naming.tuml`.
+pub fn camel(name: &str) -> String {
+    crate::conventions::camel(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

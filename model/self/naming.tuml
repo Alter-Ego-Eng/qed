@@ -24,3 +24,8 @@ Operation plural with name (text of at most 200 characters) gives text of at mos
 Operation kebab with name (text of at most 200 characters) gives text of at most 400 characters:
 > `itemCount` to `item-count`: the snake case with `-` for `_`.
   - (the concatenation, for each character c at position i of the result of snake with (the name), of ("-" if the c is equal to "_", otherwise the c)) otherwise
+
+Operation camel with name (text of at most 200 characters) gives text of at most 400 characters:
+> `Progress` or `OrderLine` to `progress` or `orderLine`: the first
+> letter in lowercase, as attributes are named.
+  - the lowercase of the character 1 of the name followed by the characters 2 to (the length of the name) of the name otherwise

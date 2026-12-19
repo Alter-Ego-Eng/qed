@@ -509,6 +509,8 @@ name = "qedra-cartridge-self"
 version = "0.1.0"
 dependencies = [
  "qedra-cartridge-api",
+ "qedra-transform",
+ "serde_json",
  "tuml",
 ]
 

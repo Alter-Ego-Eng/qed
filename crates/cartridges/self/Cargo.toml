@@ -17,3 +17,5 @@ name = "qed_cartridge_self"
 [dependencies]
 qed-model.workspace = true
 qed-cartridge-api.workspace = true
+qed-transform.workspace = true
+serde_json.workspace = true

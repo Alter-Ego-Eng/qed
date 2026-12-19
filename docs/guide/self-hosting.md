@@ -250,6 +250,14 @@ types, structures and JSON codecs. The committed output did not change, so
 the fixed point is the test that the transformation says what the
 cartridge's Rust used to.
 
+State machines go through a transformation too, from Qed to Qed,
+[`model/transformations/machines.tuml`](../../model/transformations/machines.tuml):
+each machine becomes an enumeration of its states and an attribute of its
+class (its name in camel case, `progress` for `Progress`), initially the
+initial state, and everything else is copied as it is. The structures of
+the result are then printed like any other class; only the methods that
+fire events are printed from the machine.
+
 ### Types of values, read from target models
 
 The types the self cartridge writes for qed's own values (`bool` and

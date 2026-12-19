@@ -46,3 +46,12 @@ pub fn plural(name: &str) -> String {
 pub fn kebab(name: &str) -> String {
     crate::rule_terms::spell(&crate::rule_terms::spell(name, |c, i| crate::rule_terms::concat(&(if (crate::rule_terms::capital_first(c) && ((*i) > 1)) && ((crate::rule_terms::lowercase_first(&crate::rule_terms::slice(name, (*i) - 1, (*i) - 1)) || crate::rule_terms::digit_first(&crate::rule_terms::slice(name, (*i) - 1, (*i) - 1))) || (crate::rule_terms::capital_first(&crate::rule_terms::slice(name, (*i) - 1, (*i) - 1)) && crate::rule_terms::lowercase_first(&crate::rule_terms::slice(name, (*i) + 1, (*i) + 1)))) { "_".to_string() } else { "".to_string() }), &crate::rule_terms::lowercase(c))), |c, _i| if c == "_" { "-".to_string() } else { c.to_string() })
 }
+
+/// Operation "camel".
+///
+/// `Progress` or `OrderLine` to `progress` or `orderLine`: the first
+/// letter in lowercase, as attributes are named.
+#[rustfmt::skip]
+pub fn camel(name: &str) -> String {
+    crate::rule_terms::concat(&crate::rule_terms::lowercase(&crate::rule_terms::slice(name, 1, 1)), &crate::rule_terms::slice(name, 2, crate::rule_terms::length(name)))
+}

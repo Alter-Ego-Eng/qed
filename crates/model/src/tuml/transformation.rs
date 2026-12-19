@@ -613,6 +613,7 @@ impl Parser {
                         ("snake case of", Naming::SnakeCase),
                         ("kebab case of", Naming::KebabCase),
                         ("plural of", Naming::Plural),
+                        ("camel case of", Naming::CamelCase),
                     ] {
                         let ws: Vec<&str> = phrase.split(' ').collect();
                         if ws.iter().enumerate().all(|(k, w)| self.is_word_at(k, w)) {

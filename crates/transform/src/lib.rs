@@ -679,6 +679,7 @@ impl<'a> Run<'a> {
                 V::Text(t) => V::Text(match naming {
                     Naming::SnakeCase => naming::snake(&t),
                     Naming::KebabCase => naming::kebab(&t),
+                    Naming::CamelCase => naming::camel(&t),
                     Naming::Plural => naming::plural(&t),
                 }),
                 V::Null => V::Null,

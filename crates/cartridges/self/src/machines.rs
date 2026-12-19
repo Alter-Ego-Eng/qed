@@ -6,81 +6,41 @@
 //! in Rust and a function in Lean that fire the first transition whose state
 //! and condition hold, with the effects computed from the values before it.
 
-use qed_model::ir::{
-    AttrKind, Attribute, Enum, EnumLiteral, Expr, Multiplicity, StateMachine, Transition, TypeRef,
-};
+use qed_model::ir::{Expr, StateMachine, Transition};
+
+use std::sync::LazyLock;
+
+use qed_model::metamodels;
+use qed_model::transformation::Transformation;
+use qed_model::tuml;
 
 use super::*;
 use crate::rust_rules::bare;
 
-/// The attribute that holds the current state of a machine: its name in
-/// lower case (`progress` for `Progress`).
+/// The attribute that holds the current state of a machine, as the
+/// transformation names it: its name in camel case (`progress` for
+/// `Progress`).
 fn state_attr(sm: &StateMachine) -> String {
-    let mut n = sm.name.clone();
-    n[..1].make_ascii_lowercase();
-    n
+    qed_model::naming::camel(&sm.name)
 }
 
+static TRANSFORMATION: LazyLock<Transformation> = LazyLock::new(|| {
+    tuml::transformation::parse(include_str!(
+        "../../../../model/transformations/machines.tuml"
+    ))
+    .unwrap_or_else(|e| panic!("model/transformations/machines.tuml: {e}"))
+});
+
 /// The model with each machine as an enumeration of its states and an
-/// attribute of its class, initially its initial state.
+/// attribute of its class, initially its initial state: the transformation
+/// `model/transformations/machines.tuml`, written in qed.
 pub(super) fn lower(model: &Model) -> Result<Model, CartridgeError> {
-    let mut out = model.clone();
-    for c in out.classes.iter_mut() {
-        let Some(sm) = &c.statemachine else {
-            continue;
-        };
-        if c.r#abstract || c.superclass.is_some() {
-            return Err(unsupported(
-                &sm.id,
-                "a state machine of an abstract class or of a kind of one",
-            ));
-        }
-        out.enums.push(Enum {
-            id: sm.name.clone(),
-            name: sm.name.clone(),
-            literals: sm
-                .states
-                .iter()
-                .map(|s| EnumLiteral {
-                    id: format!("{}.{}", sm.name, s.name),
-                    name: s.name.clone(),
-                    description: s.description.clone(),
-                    synonyms: s.synonyms.clone(),
-                })
-                .collect(),
-            description: Some(format!(
-                "The states of the state machine {} of a {}.",
-                sm.name, c.name
-            )),
-        });
-        let initial = sm
-            .states
-            .iter()
-            .find(|s| s.id == sm.initial)
-            .ok_or_else(|| unsupported(&sm.id, "an initial state that is not a state"))?;
-        c.attrs.push(Attribute {
-            synonyms: Vec::new(),
-            unit: None,
-            decimals: None,
-            id: format!("{}.{}", c.name, state_attr(sm)),
-            name: state_attr(sm),
-            kind: AttrKind::Value,
-            r#type: TypeRef::EnumTypeRef {
-                target: sm.name.clone(),
-            },
-            multiplicity: Multiplicity {
-                lower: 1,
-                upper: Some(1),
-            },
-            range: None,
-            initial: Some(Expr::EnumLit {
-                literal: format!("{}.{}", sm.name, initial.name),
-            }),
-            description: Some(format!("Where the {} is in {}.", c.name, sm.name)),
-            length: None,
-        });
-    }
-    Ok(out)
+    let input =
+        serde_json::to_value(model).map_err(|e| CartridgeError::Transformation(e.to_string()))?;
+    let qed = metamodels::qed();
+    let out = qed_transform::run(&TRANSFORMATION, &[qed], qed, &[input])
+        .map_err(CartridgeError::Transformation)?;
+    serde_json::from_value(out).map_err(|e| CartridgeError::Transformation(e.to_string()))
 }
 
 impl<'m> Meta<'m> {
@@ -298,5 +258,17 @@ impl<'m> Meta<'m> {
             }
         }
         Ok(s)
+    }
+}
+
+/// A machine of an abstract class is refused by the transformation, with
+/// the reason.
+#[test]
+fn machines_of_abstract_classes_are_refused() {
+    let text = "Model M, version 1.\n\nA Run is abstract and has:\n  - count: integer from 0 to 9, initially 0\n\nState machine Life for a Run:\n  - states: Idle (initial), Busy\n  - on start, Idle becomes Busy\n";
+    let model = qed_model::tuml::parse(text).unwrap();
+    match lower(&model) {
+        Err(CartridgeError::Transformation(e)) => assert!(e.contains("abstract class"), "{e}"),
+        other => panic!("{other:?}"),
     }
 }

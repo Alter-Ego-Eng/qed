@@ -41,4 +41,11 @@ def plural (name : String) : String :=
 def kebab (name : String) : String :=
   (QedRules.spell (QedRules.spell name (fun c i => ((if (((QedRules.capitalFirst c = true) ∧ (i > (1 : Int))) ∧ (((QedRules.lowercaseFirst (QedRules.slice name (i - (1 : Int)) (i - (1 : Int))) = true) ∨ (QedRules.digitFirst (QedRules.slice name (i - (1 : Int)) (i - (1 : Int))) = true)) ∨ ((QedRules.capitalFirst (QedRules.slice name (i - (1 : Int)) (i - (1 : Int))) = true) ∧ (QedRules.lowercaseFirst (QedRules.slice name (i + (1 : Int)) (i + (1 : Int))) = true)))) then "_" else "") ++ (QedRules.lowercase c)))) (fun c _ => (if (c = "_") then "-" else c)))
 
+/-- Operation "camel".
+
+  `Progress` or `OrderLine` to `progress` or `orderLine`: the first
+  letter in lowercase, as attributes are named. -/
+def camel (name : String) : String :=
+  ((QedRules.lowercase (QedRules.slice name (1 : Int) (1 : Int))) ++ (QedRules.slice name (2 : Int) (name.length : Int)))
+
 end Qed.Naming

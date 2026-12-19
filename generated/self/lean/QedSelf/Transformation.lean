@@ -65,11 +65,13 @@ def Relation.description : Relation → _root_.String
 
 /-- The naming conventions of the platform (`docs/guide/lowering.md`):
   `itemCount` in snake case is `item_count`, in kebab case `item-count`;
-  the plural of `order_line` is `order_lines`. -/
+  the plural of `order_line` is `order_lines`; `Progress` in camel case is
+  `progress`, as attributes are named. -/
 inductive Naming where
   | SnakeCase
   | KebabCase
   | Plural
+  | CamelCase
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Naming where
@@ -77,29 +79,33 @@ instance : ToJson Naming where
     | .SnakeCase => .str "SnakeCase"
     | .KebabCase => .str "KebabCase"
     | .Plural => .str "Plural"
+    | .CamelCase => .str "CamelCase"
 
 instance : FromJson Naming where
   fromJson?
     | .str "SnakeCase" => .ok .SnakeCase
     | .str "KebabCase" => .ok .KebabCase
     | .str "Plural" => .ok .Plural
+    | .str "CamelCase" => .ok .CamelCase
     | _ => .error "expected a Naming"
 
 /-- Every value, in the order of the model. -/
 def Naming.all : _root_.List Naming :=
-  [.SnakeCase, .KebabCase, .Plural]
+  [.SnakeCase, .KebabCase, .Plural, .CamelCase]
 
 /-- The value's name in the model. -/
 def Naming.name : Naming → _root_.String
   | .SnakeCase => "SnakeCase"
   | .KebabCase => "KebabCase"
   | .Plural => "Plural"
+  | .CamelCase => "CamelCase"
 
 /-- The value's description in the model (empty if it has none). -/
 def Naming.description : Naming → _root_.String
   | .SnakeCase => ""
   | .KebabCase => ""
   | .Plural => ""
+  | .CamelCase => ""
 
 /-- A value: an object, a list, a number, a text or a truth value. Conditions
   are terms whose value is a truth value (`whether ...` writes one where a

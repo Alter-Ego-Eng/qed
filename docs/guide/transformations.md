@@ -68,7 +68,7 @@ Make a Branch from a Transition:
 | `12`, `negative 3`, `"text"`, `true`, `false` | literals |
 | `nothing` | no value, for an optional attribute; no element, for a list |
 | `"/api/" followed by the plural of the table` | texts joined into one text (a number among texts is written in digits); otherwise a list of the parts, where a list adds its elements and nothing adds none |
-| `the snake case of ...`, `the kebab case of ...`, `the plural of ...` | the naming conventions of the platform: `itemCount` is `item_count`, `item-count`; the plural of `order_line` is `order_lines` ([lowering](lowering.md)) |
+| `the snake case of ...`, `the kebab case of ...`, `the plural of ...`, `the camel case of ...` | the naming conventions of the platform: `itemCount` is `item_count`, `item-count`; the plural of `order_line` is `order_lines`; `Progress` in camel case is `progress` ([lowering](lowering.md)) |
 | `("large" if the size of the kind is greater than 10, otherwise "small")` | the value of the first case whose condition holds, otherwise the last; as in models |
 | `(a Secret, the url, from the settings followed by ...)` | a value in parentheses, where a single value is read |
 | `each kind of the kinds of the shapes sorted by the name of the kind` | the elements in the order of a value of each (texts or numbers); equal ones stay in the list's order |
@@ -101,6 +101,12 @@ The chain of a Kind are (the chain of the Kind identified by the parent of the k
 A cycle (a kind that is its own ancestor) stops with an error after 64
 derived attributes computed within one another, rather than running
 forever.
+
+An input object is copied as it is when the input and the output have the
+same metamodel: a transformation from Qed to Qed writes `- associations:
+the associations of the model` and changes only what it makes. A reference
+holds an id, so a text fits it (`- target: the name of the state machine`
+for a `reference to Enum`).
 
 ## Kinds
 

@@ -9,10 +9,11 @@ Model Transformation, version 1.
 
 A Relation is one of: Equal, NotEqual, Less, Greater, AtLeast, AtMost.
 
-A Naming is one of: SnakeCase, KebabCase, Plural.
+A Naming is one of: SnakeCase, KebabCase, Plural, CamelCase.
 > The naming conventions of the platform (`docs/guide/lowering.md`):
 > `itemCount` in snake case is `item_count`, in kebab case `item-count`;
-> the plural of `order_line` is `order_lines`.
+> the plural of `order_line` is `order_lines`; `Progress` in camel case is
+> `progress`, as attributes are named.
 
 A Transformation has:
   - name: text

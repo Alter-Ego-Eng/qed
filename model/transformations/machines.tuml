@@ -1,0 +1,78 @@
+Transformation Machines, version 1, from Qed to Qed.
+> The state machines of a self model (step 27) as structures: each machine
+> becomes an enumeration of its states and an attribute of its class that
+> holds the current one, initially the initial state. The self cartridge
+> prints the structures of the result as it prints every other class, then
+> each event as a method in Rust and a function in Lean.
+
+Refuse a StateMachine if there is a class of the classes of the model such that the statemachine of the class is equal to the state machine and (the abstract of the class is equal to true or the class has a superclass): "a state machine of an abstract class or of a kind of one".
+> A machine's state is a field of one record.
+
+Make a Model from a Model:
+  - ir version: the ir version of the model
+  - name: the name of the model
+  - version: the version of the model
+  - enums: the enums of the model followed by an Enum from each class of the classes of the model such that the class has a statemachine
+  - classes: a Class from each class of the classes of the model
+  - associations: the associations of the model
+  - description: the description of the model
+  - operations: the operations of the model
+  - uses: the uses of the model
+  - libraries: the libraries of the model
+  - declared: the declared of the model
+  - queries: the queries of the model
+  - requirements: the requirements of the model
+  - instances: the instances of the model
+  - preferences: the preferences of the model
+
+Make an Enum from a Class:
+> The states of the machine.
+  - id: the name of the statemachine of the class
+  - name: the name of the statemachine of the class
+  - literals: an EnumLiteral from each state of the states of the statemachine of the class, and the statemachine of the class
+  - description: "The states of the state machine " followed by the name of the statemachine of the class followed by " of a " followed by the name of the class followed by "."
+
+Make an EnumLiteral from a State and a StateMachine:
+  - id: the name of the state machine followed by "." followed by the name of the state
+  - name: the name of the state
+  - description: the description of the state
+  - synonyms: the synonyms of the state
+
+Make a Class from a Class:
+  - id: the id of the class
+  - name: the name of the class
+  - abstract: the abstract of the class
+  - superclass: the superclass of the class
+  - attrs: the attrs of the class followed by an Attribute from the statemachine of the class, and the class
+  - invariants: the invariants of the class
+  - statemachine: the statemachine of the class
+  - description: the description of the class
+  - derived: the derived of the class
+  - synonyms: the synonyms of the class
+
+Make an Attribute from a StateMachine and a Class:
+> Where the object is in its machine: the machine's name, starting with a
+> lowercase letter (`progress` for `Progress`).
+  - id: the name of the class followed by "." followed by the camel case of the name of the state machine
+  - name: the camel case of the name of the state machine
+  - kind: "Value"
+  - type: an EnumTypeRef from the state machine
+  - multiplicity: a Multiplicity from the state machine
+  - range: nothing
+  - initial: an EnumLit from the state machine
+  - description: "Where the " followed by the name of the class followed by " is in " followed by the name of the state machine followed by "."
+  - length: nothing
+  - unit: nothing
+  - decimals: nothing
+  - synonyms: nothing
+
+Make an EnumTypeRef from a StateMachine:
+  - target: the name of the state machine
+
+Make a Multiplicity from a StateMachine:
+  - lower: 1
+  - upper: 1
+
+Make an EnumLit from a StateMachine:
+> The initial state.
+  - literal: the name of the state machine followed by "." followed by the name of the first of (each state of the states of the state machine such that the id of the state is equal to the initial of the state machine)

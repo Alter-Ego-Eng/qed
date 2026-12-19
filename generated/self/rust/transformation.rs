@@ -73,21 +73,24 @@ impl Relation {
 
 /// The naming conventions of the platform (`docs/guide/lowering.md`):
 /// `itemCount` in snake case is `item_count`, in kebab case `item-count`;
-/// the plural of `order_line` is `order_lines`.
+/// the plural of `order_line` is `order_lines`; `Progress` in camel case is
+/// `progress`, as attributes are named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum Naming {
     SnakeCase,
     KebabCase,
     Plural,
+    CamelCase,
 }
 
 impl Naming {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 4] = [
         Self::SnakeCase,
         Self::KebabCase,
         Self::Plural,
+        Self::CamelCase,
     ];
 
     /// The value's name in the model.
@@ -96,6 +99,7 @@ impl Naming {
             Self::SnakeCase => "SnakeCase",
             Self::KebabCase => "KebabCase",
             Self::Plural => "Plural",
+            Self::CamelCase => "CamelCase",
         }
     }
 
@@ -105,6 +109,7 @@ impl Naming {
             Self::SnakeCase => "",
             Self::KebabCase => "",
             Self::Plural => "",
+            Self::CamelCase => "",
         }
     }
 }
