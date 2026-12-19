@@ -1,10 +1,13 @@
 [package]
-name = "qed-ocl"
+name = "qedra-ocl"
 description = "OCL 2.4 as qed's semantic reference and exchange format: export and import of a strict two-valued subset"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_ocl"
 
 [dependencies]
 qed-model.workspace = true

@@ -1,10 +1,13 @@
 [package]
-name = "qed-adapters"
+name = "qedra-adapters"
 description = "qed patch sources: recorded files, commands, the Claude API"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_adapters"
 
 [features]
 default = ["claude"]

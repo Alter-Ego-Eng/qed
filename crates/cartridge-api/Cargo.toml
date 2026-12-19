@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-api"
+name = "qedra-cartridge-api"
 description = "qed cartridge trait and deterministic emitter"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_api"
 
 [dependencies]
 qed-model.workspace = true

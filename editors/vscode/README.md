@@ -34,5 +34,5 @@ words.
 ```sh
 cd editors/vscode
 npm install
-npx @vscode/vsce package   # qed-0.0.1.vsix, installable with "Install from VSIX"
+npx @vscode/vsce package   # qedra-0.0.1.vsix, installable with "Install from VSIX"
 ```

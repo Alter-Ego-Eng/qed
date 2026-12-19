@@ -49,7 +49,7 @@ done
 cd "$root"
 bench=${QED_BENCH:-}
 if [ -z "$bench" ]; then
-  cargo build -q --release -p qed-bench
+  cargo build -q --release -p qedra-bench
   bench=target/release/qed-bench
 fi
 mkdir -p docs/benchmarks/results

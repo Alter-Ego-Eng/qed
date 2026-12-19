@@ -37,24 +37,24 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
 toml = "0.9"
-qed-model = { path = "crates/model" }
-qed-codegen = { path = "crates/codegen" }
-qed-cartridge-api = { path = "crates/cartridge-api" }
-qed-cartridge-self = { path = "crates/cartridges/self" }
-qed-cartridge-sql-postgres = { path = "crates/cartridges/sql-postgres" }
-qed-cartridge-rust-axum = { path = "crates/cartridges/rust-axum" }
-qed-cartridge-deploy-compose = { path = "crates/cartridges/deploy-compose" }
-qed-cartridge-deploy-k8s = { path = "crates/cartridges/deploy-k8s" }
-qed-cartridge-c-embedded = { path = "crates/cartridges/c-embedded" }
-qed-cartridge-verilog = { path = "crates/cartridges/verilog" }
-qed-cartridge-rust-no-std = { path = "crates/cartridges/rust-no-std" }
-qed-cartridge-wasm-component = { path = "crates/cartridges/wasm-component" }
-qed-review = { path = "crates/review" }
-qed-mda = { path = "crates/mda" }
-qed-lift = { path = "crates/lift" }
-qed-roundtrip = { path = "crates/roundtrip" }
-qed-sim = { path = "crates/sim" }
-qed-transform = { path = "crates/transform" }
-qed-ocl = { path = "crates/ocl" }
-qed-translate = { path = "crates/translate" }
-qed-adapters = { path = "crates/adapters", default-features = false }
+qed-model = { package = "qedra-model", path = "crates/model" }
+qed-codegen = { package = "qedra-codegen", path = "crates/codegen" }
+qed-cartridge-api = { package = "qedra-cartridge-api", path = "crates/cartridge-api" }
+qed-cartridge-self = { package = "qedra-cartridge-self", path = "crates/cartridges/self" }
+qed-cartridge-sql-postgres = { package = "qedra-cartridge-sql-postgres", path = "crates/cartridges/sql-postgres" }
+qed-cartridge-rust-axum = { package = "qedra-cartridge-rust-axum", path = "crates/cartridges/rust-axum" }
+qed-cartridge-deploy-compose = { package = "qedra-cartridge-deploy-compose", path = "crates/cartridges/deploy-compose" }
+qed-cartridge-deploy-k8s = { package = "qedra-cartridge-deploy-k8s", path = "crates/cartridges/deploy-k8s" }
+qed-cartridge-c-embedded = { package = "qedra-cartridge-c-embedded", path = "crates/cartridges/c-embedded" }
+qed-cartridge-verilog = { package = "qedra-cartridge-verilog", path = "crates/cartridges/verilog" }
+qed-cartridge-rust-no-std = { package = "qedra-cartridge-rust-no-std", path = "crates/cartridges/rust-no-std" }
+qed-cartridge-wasm-component = { package = "qedra-cartridge-wasm-component", path = "crates/cartridges/wasm-component" }
+qed-review = { package = "qedra-review", path = "crates/review" }
+qed-mda = { package = "qedra-mda", path = "crates/mda" }
+qed-lift = { package = "qedra-lift", path = "crates/lift" }
+qed-roundtrip = { package = "qedra-roundtrip", path = "crates/roundtrip" }
+qed-sim = { package = "qedra-sim", path = "crates/sim" }
+qed-transform = { package = "qedra-transform", path = "crates/transform" }
+qed-ocl = { package = "qedra-ocl", path = "crates/ocl" }
+qed-translate = { package = "qedra-translate", path = "crates/translate" }
+qed-adapters = { package = "qedra-adapters", path = "crates/adapters", default-features = false }

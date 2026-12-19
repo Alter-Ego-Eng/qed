@@ -1,10 +1,13 @@
 [package]
-name = "qed-review"
+name = "qedra-review"
 description = "qed review projections: Mermaid diagrams, model documentation and review diffs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_review"
 
 [dependencies]
 qed-model.workspace = true

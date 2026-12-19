@@ -5,7 +5,7 @@
 # change in the working tree never breaks the agent's own tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build -q -p qed-cli
+cargo build -q -p qedra
 (cd lean && lake build -q qed-check)
 mkdir -p .qed-pinned
 cp target/debug/qed .qed-pinned/qed

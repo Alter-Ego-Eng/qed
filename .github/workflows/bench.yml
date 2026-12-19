@@ -32,7 +32,7 @@ jobs:
         working-directory: lean
         run: lake build qed-check
       - name: Build qed and the benchmark harness
-        run: cargo build -p qed-cli -p qed-bench
+        run: cargo build -p qedra -p qedra-bench
       - name: Run the suite
         env:
           SOURCE: ${{ inputs.source }}

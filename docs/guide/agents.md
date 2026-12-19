@@ -22,7 +22,7 @@ The repository is a plugin marketplace. With `qed` on `PATH`:
 
 ```text
 /plugin marketplace add Alter-Ego-Eng/qed
-/plugin install qed@qed
+/plugin install qedra@qedra
 ```
 
 The plugin ([`integrations/claude-code`](../../integrations/claude-code))

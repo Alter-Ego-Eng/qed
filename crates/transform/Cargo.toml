@@ -1,10 +1,13 @@
 [package]
-name = "qed-transform"
+name = "qedra-transform"
 description = "The interpreter of model transformations written in qed's controlled natural language"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_transform"
 
 [dependencies]
 qed-model.workspace = true

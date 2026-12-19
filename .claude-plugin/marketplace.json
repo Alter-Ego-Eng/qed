@@ -1,14 +1,14 @@
 {
-  "name": "qed",
+  "name": "qedra",
   "owner": {
-    "name": "qed contributors"
+    "name": "Qedra contributors"
   },
   "metadata": {
-    "description": "qed: trust-by-design model-driven development. Agents change verified models through patches; generated code is never edited by hand."
+    "description": "Qedra (qed): trust-by-design model-driven development. Agents change verified models through patches; generated code is never edited by hand."
   },
   "plugins": [
     {
-      "name": "qed",
+      "name": "qedra",
       "source": "./integrations/claude-code",
       "description": "qed models for Claude Code: MCP server, skill, and a guard hook."
     }

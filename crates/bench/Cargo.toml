@@ -1,5 +1,5 @@
 [package]
-name = "qed-bench"
+name = "qedra-bench"
 description = "Benchmarks for qed: runs change tasks through `qed change` and measures them"
 version.workspace = true
 edition.workspace = true

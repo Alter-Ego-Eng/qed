@@ -526,3 +526,12 @@ distinctive project name was screened (three rounds, USPTO and TMview).
 The maintainer keeps qed while nothing is paid for; Qedra (an unregistered
 namesake exists, qedra.ai) and Tumli (clear) are kept for later. Details
 in roadmap step 53.
+
+### 2026-12-19: published as Qedra, qed stays the command
+
+The maintainer chose Qedra for package names and the public face (crates
+`qedra-*`, editor and agent extensions, release archives, site title),
+with qed kept as the nickname, the command, the MCP server and the library
+names in code. Cargo's dependency renaming (`qed-model = { package =
+"qedra-model", … }`) and `[lib] name = "qed_model"` keep every import and
+path unchanged, so the rename touched manifests and documentation only.

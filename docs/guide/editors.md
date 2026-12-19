@@ -25,11 +25,11 @@ renders the model with its diagrams next to the editor, and **qed: Review the
 change** shows the [review](review.md#the-review-page) of the model since its
 last commit, or of the open patch against its model (found in the workspace
 by name) without applying it: sentences first, then merged diagrams. CI builds the
-installable `.vsix` (artifact `qed-vscode`); to build it locally:
+installable `.vsix` (artifact `qedra-vscode`); to build it locally:
 
 ```sh
 cd editors/vscode && npm install && npx @vscode/vsce package
-code --install-extension qed-0.0.1.vsix
+code --install-extension qedra-0.0.1.vsix
 ```
 
 It is not on the Marketplace yet.

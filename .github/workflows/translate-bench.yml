@@ -60,7 +60,7 @@ jobs:
         working-directory: lean
         run: lake build qed-check
       - name: Build qed
-        run: cargo build -p qed-cli
+        run: cargo build -p qedra
       - uses: actions/cache@v4
         with:
           path: downloads/translate

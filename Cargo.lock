@@ -412,7 +412,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "qed-adapters"
+name = "qedra"
+version = "0.0.1"
+dependencies = [
+ "qedra-adapters",
+ "qedra-cartridge-api",
+ "qedra-codegen",
+ "qedra-lift",
+ "qedra-mda",
+ "qedra-model",
+ "qedra-ocl",
+ "qedra-review",
+ "qedra-roundtrip",
+ "qedra-sim",
+ "qedra-transform",
+ "qedra-translate",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "qedra-adapters"
 version = "0.0.1"
 dependencies = [
  "serde",
@@ -421,160 +442,139 @@ dependencies = [
 ]
 
 [[package]]
-name = "qed-bench"
+name = "qedra-bench"
 version = "0.0.1"
 dependencies = [
- "qed-lift",
- "qed-model",
+ "qedra-lift",
+ "qedra-model",
  "serde",
  "serde_json",
  "toml",
 ]
 
 [[package]]
-name = "qed-cartridge-api"
+name = "qedra-cartridge-api"
 version = "0.0.1"
 dependencies = [
- "qed-mda",
- "qed-model",
- "qed-transform",
+ "qedra-mda",
+ "qedra-model",
+ "qedra-transform",
  "serde_json",
 ]
 
 [[package]]
-name = "qed-cartridge-c-embedded"
+name = "qedra-cartridge-c-embedded"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-deploy-compose"
+name = "qedra-cartridge-deploy-compose"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-deploy-k8s"
+name = "qedra-cartridge-deploy-k8s"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-rust-axum"
+name = "qedra-cartridge-rust-axum"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-cartridge-sql-postgres",
- "qed-mda",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-cartridge-sql-postgres",
+ "qedra-mda",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-rust-no-std"
+name = "qedra-cartridge-rust-no-std"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-self"
+name = "qedra-cartridge-self"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-sql-postgres"
+name = "qedra-cartridge-sql-postgres"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-verilog"
+name = "qedra-cartridge-verilog"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cartridge-wasm-component"
+name = "qedra-cartridge-wasm-component"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-cartridge-rust-no-std",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-cartridge-rust-no-std",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-cli"
+name = "qedra-codegen"
 version = "0.0.1"
 dependencies = [
- "qed-adapters",
- "qed-cartridge-api",
- "qed-codegen",
- "qed-lift",
- "qed-mda",
- "qed-model",
- "qed-ocl",
- "qed-review",
- "qed-roundtrip",
- "qed-sim",
- "qed-transform",
- "qed-translate",
+ "qedra-cartridge-api",
+ "qedra-cartridge-c-embedded",
+ "qedra-cartridge-deploy-compose",
+ "qedra-cartridge-deploy-k8s",
+ "qedra-cartridge-rust-axum",
+ "qedra-cartridge-rust-no-std",
+ "qedra-cartridge-self",
+ "qedra-cartridge-sql-postgres",
+ "qedra-cartridge-verilog",
+ "qedra-cartridge-wasm-component",
+ "qedra-model",
+]
+
+[[package]]
+name = "qedra-lift"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "qedra-mda"
+version = "0.0.1"
+dependencies = [
+ "qedra-model",
+ "qedra-transform",
  "serde",
  "serde_json",
  "toml",
 ]
 
 [[package]]
-name = "qed-codegen"
-version = "0.0.1"
-dependencies = [
- "qed-cartridge-api",
- "qed-cartridge-c-embedded",
- "qed-cartridge-deploy-compose",
- "qed-cartridge-deploy-k8s",
- "qed-cartridge-rust-axum",
- "qed-cartridge-rust-no-std",
- "qed-cartridge-self",
- "qed-cartridge-sql-postgres",
- "qed-cartridge-verilog",
- "qed-cartridge-wasm-component",
- "qed-model",
-]
-
-[[package]]
-name = "qed-lift"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "qed-mda"
-version = "0.0.1"
-dependencies = [
- "qed-model",
- "qed-transform",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "qed-model"
+name = "qedra-model"
 version = "0.0.1"
 dependencies = [
  "schemars",
@@ -583,54 +583,54 @@ dependencies = [
 ]
 
 [[package]]
-name = "qed-ocl"
+name = "qedra-ocl"
 version = "0.0.1"
 dependencies = [
- "qed-model",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-review"
+name = "qedra-review"
 version = "0.0.1"
 dependencies = [
- "qed-mda",
- "qed-model",
+ "qedra-mda",
+ "qedra-model",
  "serde_json",
 ]
 
 [[package]]
-name = "qed-roundtrip"
+name = "qedra-roundtrip"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-codegen",
- "qed-mda",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-codegen",
+ "qedra-mda",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-sim"
+name = "qedra-sim"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-cartridge-c-embedded",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-cartridge-c-embedded",
+ "qedra-model",
 ]
 
 [[package]]
-name = "qed-transform"
+name = "qedra-transform"
 version = "0.0.1"
 dependencies = [
- "qed-cartridge-api",
- "qed-model",
+ "qedra-cartridge-api",
+ "qedra-model",
  "serde_json",
 ]
 
 [[package]]
-name = "qed-translate"
+name = "qedra-translate"
 version = "0.0.1"
 dependencies = [
- "qed-model",
+ "qedra-model",
 ]
 
 [[package]]

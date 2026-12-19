@@ -1,8 +1,9 @@
-# qed
+# Qedra
 
 **Quod Erat Demonstrandum: trust by design for engineering with or without LLMs.**
 
-qed is a model-based development framework. A system is described by a
+Qedra (qed for short, and the name of its command) is a model-based
+development framework. A system is described by a
 model written in plain sentences that have exactly one meaning each. A
 gate written and proved in Lean 4 checks every change to the model.
 Deterministic Rust generators then produce the code: services, database
@@ -410,7 +411,7 @@ With `qed` on `PATH`, in Claude Code:
 
 ```text
 /plugin marketplace add Alter-Ego-Eng/qed
-/plugin install qed@qed
+/plugin install qedra@qedra
 ```
 
 Gemini CLI, Codex and other agents: see [Coding agents](docs/guide/agents.md).

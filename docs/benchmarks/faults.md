@@ -7,7 +7,7 @@ deterministic (a seeded generator); CI checks that the committed results
 (`results/faults.json`) are reproduced exactly.
 
 ```sh
-cargo build -p qed-bench
+cargo build -p qedra-bench
 target/debug/qed-bench faults --per 40 --out docs/benchmarks/results/faults.json
 ```
 

@@ -1,10 +1,13 @@
 [package]
-name = "qed-sim"
+name = "qedra-sim"
 description = "An interpreter of model state machines and conformance tests derived from it"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_sim"
 
 [dependencies]
 qed-model.workspace = true

@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-deploy-compose"
+name = "qedra-cartridge-deploy-compose"
 description = "qed cartridge: deployment manifests (compose) from the platform-specific model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_deploy_compose"
 
 [dependencies]
 qed-model.workspace = true

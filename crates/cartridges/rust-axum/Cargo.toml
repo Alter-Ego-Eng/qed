@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-rust-axum"
+name = "qedra-cartridge-rust-axum"
 description = "qed cartridge: a Rust service (axum, PostgreSQL, OpenTelemetry) from the platform-specific model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_rust_axum"
 
 [dependencies]
 qed-model.workspace = true

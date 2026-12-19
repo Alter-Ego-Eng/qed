@@ -1,6 +1,6 @@
 # Introduction
 
-qed turns readable, verified models into engineering artifacts, and reads
+Qedra, qed for short and the name of its command, turns readable, verified models into engineering artifacts, and reads
 existing code back into models.
 
 1. **Write or change a model.** A person or an LLM writes a model in `.tuml`, a

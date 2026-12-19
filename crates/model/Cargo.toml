@@ -1,10 +1,13 @@
 [package]
-name = "qed-model"
+name = "qedra-model"
 description = "qed canonical IR (generated from model/self/qed.tuml), .tuml parser and patch layer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_model"
 
 [dependencies]
 serde.workspace = true

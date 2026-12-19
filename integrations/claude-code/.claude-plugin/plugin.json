@@ -1,9 +1,9 @@
 {
-  "name": "qed",
+  "name": "qedra",
   "version": "0.0.1",
   "description": "Work on qed projects the trusted way: read models, write patches checked by the Lean gate, review and regenerate, through the qed MCP server; a hook stops edits of generated files and models as plain text.",
   "author": {
-    "name": "qed contributors"
+    "name": "Qedra contributors"
   },
   "homepage": "https://github.com/Alter-Ego-Eng/qed",
   "repository": "https://github.com/Alter-Ego-Eng/qed",

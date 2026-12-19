@@ -1,10 +1,13 @@
 [package]
-name = "qed-mda"
+name = "qedra-mda"
 description = "qed PIM-to-PSM lowering and cross-cutting passes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_mda"
 
 [dependencies]
 qed-model.workspace = true

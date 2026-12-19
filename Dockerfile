@@ -3,7 +3,7 @@
 FROM rust:1-bookworm AS rust
 WORKDIR /src
 COPY . .
-RUN cargo build --release --locked -p qed-cli
+RUN cargo build --release --locked -p qedra
 
 FROM debian:bookworm AS lean
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git \

@@ -1,10 +1,13 @@
 [package]
-name = "qed-roundtrip"
+name = "qedra-roundtrip"
 description = "Lift edits of generated code back into model patches, checked by regeneration"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_roundtrip"
 
 [dependencies]
 qed-model.workspace = true

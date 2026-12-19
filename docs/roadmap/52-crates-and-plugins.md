@@ -11,7 +11,7 @@ Asked by the maintainer on 2026-12-19. The questions were:
 ## Where qed is
 
 The workspace has 23 crates, none published:
-- the harness (`qed-cli`, 7k lines);
+- the harness (`qedra`, 7k lines);
 - `qed-model` (21k lines), which holds four things:
   - the generated IR and canonical JSON;
   - the controlled language: lexer, parser, resolver, printer, patches,
@@ -49,7 +49,7 @@ semver; the others stay internal (`publish = false`).
 | `qed-cartridge-api` | `Cartridge`, `Emitter`, bounded view, target models | `qed-ir`, `qed-uml` | yes (step 50) |
 | `qed-cartridge-*` | one generator each | API | when asked |
 | `qed-frontend-api` and `qed-frontend-*` | parsers of existing languages into models (below) | `qed-ir`, `qed-uml` | API yes |
-| `qed-cli` | the `qed` binary, LSP, MCP | everything | binary only (`cargo install qed-cli`) |
+| `qedra` | the `qed` binary, LSP, MCP | everything | binary only (`cargo install qedra`) |
 
 The "pseudo natural language processing" is `qed-cnl` plus
 `qed-lexicon`. It stays deterministic and grammar-first: the lexicon adds

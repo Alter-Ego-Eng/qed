@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-verilog"
+name = "qedra-cartridge-verilog"
 description = "qed cartridge: synthesisable SystemVerilog with assertions, from the domain model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_verilog"
 
 [dependencies]
 qed-model.workspace = true

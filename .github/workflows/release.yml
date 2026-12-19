@@ -54,12 +54,12 @@ jobs:
         working-directory: lean
         run: lake build qed-check
       - name: Build qed
-        run: cargo build --release --locked -p qed-cli
+        run: cargo build --release --locked -p qedra
       - name: Package
         id: package
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print([p for p in json.load(sys.stdin)["packages"] if p["name"]=="qed-cli"][0]["version"])')
-          name="qed-$version-${{ matrix.target }}"
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print([p for p in json.load(sys.stdin)["packages"] if p["name"]=="qedra"][0]["version"])')
+          name="qedra-$version-${{ matrix.target }}"
           exe=""; [ "${{ runner.os }}" = Windows ] && exe=.exe
           mkdir -p "dist/$name"
           cp "target/release/qed$exe" "lean/.lake/build/bin/qed-check$exe" "dist/$name/"

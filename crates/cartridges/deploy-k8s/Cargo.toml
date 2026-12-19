@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-deploy-k8s"
+name = "qedra-cartridge-deploy-k8s"
 description = "qed cartridge: deployment manifests (k8s) from the platform-specific model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_deploy_k8s"
 
 [dependencies]
 qed-model.workspace = true

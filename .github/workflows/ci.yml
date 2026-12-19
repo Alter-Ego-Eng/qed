@@ -41,7 +41,7 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace
       - name: Rust and Lean agree on the IR
-        run: cargo build -p qed-cli && scripts/check-ir-agreement.sh
+        run: cargo build -p qedra && scripts/check-ir-agreement.sh
       - name: IR fixtures are canonical
         run: target/debug/qed ir check-fmt model/fixtures/*.ir.json model/fixtures/gate/*.ir.json model/fixtures/*.psm.json model/fixtures/platform/*.psm.json model/fixtures/targets/*.target.json
       - name: Models are in canonical form and parse to the fixtures
@@ -59,7 +59,7 @@ jobs:
           for f in model/fixtures/study/*.tuml; do target/debug/qed check "$f" >/dev/null; done
       - name: The benchmark harness reproduces the replay results
         run: |
-          cargo build -p qed-bench
+          cargo build -p qedra-bench
           target/debug/qed-bench run bench/suite.toml --source replay --out "$RUNNER_TEMP/replay.json"
           diff docs/benchmarks/results/replay.json "$RUNNER_TEMP/replay.json"
       - name: The fault-injection benchmark reproduces its results
@@ -139,7 +139,7 @@ jobs:
           npx -y @vscode/vsce package
       - uses: actions/upload-artifact@v4
         with:
-          name: qed-vscode
+          name: qedra-vscode
           path: editors/vscode/*.vsix
 
   services:
@@ -164,7 +164,7 @@ jobs:
         working-directory: lean
         run: lake build
       - name: Every model generates a service that compiles and passes clippy
-        run: cargo build -p qed-cli && scripts/check-generated-services.sh
+        run: cargo build -p qedra && scripts/check-generated-services.sh
       - name: The local shop runs as its model says (Docker Compose, end to end)
         run: |
           QED_RESOURCES="$RUNNER_TEMP/service.md" scripts/e2e-local.sh

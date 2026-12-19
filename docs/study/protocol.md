@@ -124,7 +124,7 @@ renders the Mermaid diagrams), on the same screen size for everyone.
 ## Running it
 
 ```sh
-cargo build -p qed-cli
+cargo build -p qedra
 scripts/study-materials.sh target/study
 ```
 

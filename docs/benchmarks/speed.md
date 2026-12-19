@@ -6,7 +6,7 @@ speed` measures the median wall-clock time of each step of the `qed` command,
 per model (7 runs after a warm-up; `--runs N`):
 
 ```sh
-cargo build --release -p qed-cli -p qed-bench
+cargo build --release -p qedra -p qedra-bench
 target/release/qed-bench speed --markdown
 ```
 

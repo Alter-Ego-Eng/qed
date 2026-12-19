@@ -87,7 +87,7 @@ checked out on `aec` or in GitHub Actions, never on a laptop.
 ([`bench/suite.toml`](../../bench/suite.toml)) through `qed change`:
 
 ```sh
-cargo build -p qed-cli -p qed-bench
+cargo build -p qedra -p qedra-bench
 target/debug/qed-bench run bench/suite.toml --source replay --out results.json
 target/debug/qed-bench run bench/suite.toml --source "command:my-llm-client" --runs 10 --out results.json
 target/debug/qed-bench report results.json

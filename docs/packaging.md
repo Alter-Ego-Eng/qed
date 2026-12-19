@@ -6,7 +6,7 @@ Goal: one command to install, on Linux, macOS and Windows.
 | --- | --- | --- |
 | GitHub Releases | `qed` and the compiled Lean gate `qed-check`, side by side, per platform (Linux x86-64, macOS arm64, Windows x86-64), with SHA-256 checksums | workflow ready (`.github/workflows/release.yml`) |
 | Container image | `qed` with `qed-check`, for CI: `ghcr.io/alter-ego-eng/qed` | workflow ready (`Dockerfile`) |
-| `cargo install qed-cli` | the `qed` command; the gate from a release archive or built with `lake` | after the first release to crates.io |
+| `cargo install qedra` | the `qed` command; the gate from a release archive or built with `lake` | after the first release to crates.io |
 | Homebrew, winget | thin wrappers around the release archives | after the first release |
 
 ## How a release is made
@@ -35,17 +35,17 @@ the generated code is committed and checked as a fixed point.
 
 ## The VS Code extension
 
-CI builds the installable package on every push (artifact `qed-vscode`).
+CI builds the installable package on every push (artifact `qedra-vscode`).
 It needs `qed` on `PATH` (or the `qed.path` setting); the gate is found as
 `qed` finds it.
 
 Install it locally from a checkout:
 
 ```sh
-cargo build --release -p qed-cli && export PATH="$PWD/target/release:$PATH"
+cargo build --release -p qedra && export PATH="$PWD/target/release:$PATH"
 (cd lean && lake build qed-check)
 cd editors/vscode && npm ci && npx @vscode/vsce package
-code --install-extension qed-0.0.1.vsix
+code --install-extension qedra-0.0.1.vsix
 ```
 
 Publishing is done by a maintainer, once:
@@ -62,12 +62,12 @@ Publishing is done by a maintainer, once:
    twice).
 4. From `editors/vscode`: `npx @vscode/vsce login PUBLISHER` (paste the
    token), then `npx @vscode/vsce publish` (add `--pre-release` while qed is
-   pre-alpha). `vsce publish --packagePath qed-X.Y.Z.vsix` publishes the
+   pre-alpha). `vsce publish --packagePath qedra-X.Y.Z.vsix` publishes the
    package CI built.
 5. For VSCodium, Cursor and other editors that use Open VSX: create a
    namespace and a token at <https://open-vsx.org>, then
    `npx ovsx create-namespace PUBLISHER -p TOKEN` once and
-   `npx ovsx publish qed-X.Y.Z.vsix -p TOKEN`.
+   `npx ovsx publish qedra-X.Y.Z.vsix -p TOKEN`.
 
 Decision (2026-12-12): the extension is published once there is a `qed`
 release and visual model modification (roadmap step 25) is in it. Without
@@ -97,7 +97,7 @@ The workspace follows this scheme, all free as of 2026-12-07:
 
 | Package | Installs |
 | --- | --- |
-| `qed-cli` | the `qed` command (`cargo install qed-cli`) |
+| `qedra` | the `qed` command (`cargo install qedra`) |
 | `qed-model`, `qed-mda`, `qed-codegen`, `qed-cartridge-api`, `qed-adapters`, `qed-review`, `qed-cartridge-*` | libraries |
 
 Publishing to crates.io, Homebrew, winget, the VS Code Marketplace, and the

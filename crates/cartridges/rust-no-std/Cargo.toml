@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-rust-no-std"
+name = "qedra-cartridge-rust-no-std"
 description = "qed cartridge: no_std Rust (no heap, no unsafe, no panics) from the domain model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_rust_no_std"
 
 [dependencies]
 qed-model.workspace = true

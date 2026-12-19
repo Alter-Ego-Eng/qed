@@ -1,10 +1,13 @@
 [package]
-name = "qed-cartridge-c-embedded"
+name = "qedra-cartridge-c-embedded"
 description = "qed cartridge: MISRA-oriented C11 for embedded targets, from the domain model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+
+[lib]
+name = "qed_cartridge_c_embedded"
 
 [dependencies]
 qed-model.workspace = true
