@@ -75,6 +75,38 @@ Plan:
   read association classes. Taking all of VerbNet's frames is not
   planned: each frame added is a shape the gate and the printer must
   know, and a model declares few verbs.
+- **37i. qed's own verb lexicon** (maintainer, 2026-12-19). VerbNet
+  lacks verbs and frames that engineering models need (`debounces`,
+  `actuates`, `deploys`, `throttles`, `subscribes to`, `is wired to`), and
+  its classes were built for general English, not for models. The lexicon
+  must never limit what a model can say:
+  - **No refusal comes from the lexicon.** A verb absent from it is read
+    as any declared verb is (37d, 37h); the lexicon only adds hints and
+    proposals. A missing entry costs a hint, never a model.
+  - **Our own format, practical for qed.** Verb classes written in the
+    controlled language as instances (step 38a) of a small metamodel
+    (`model/self/lexicon.tuml`: a verb class has members, frames with
+    prepositions and roles, irregular forms, and a source), one file per
+    domain (`model/lexicon/control.tuml`, `deployment.tuml`,
+    `buildings.tuml`). People and LLMs read and patch them like any
+    model; the gate checks them (a frame names roles its class declares,
+    a member is in one class per sense, forms are not reserved words).
+  - **VerbNet and WordNet as one source among others.** The fetch script
+    converts the pinned releases into the same format, outside the
+    repository; qed's own classes are committed and add members, frames
+    and classes, or mark an imported entry as wrong for models. The
+    table qed reads is the union, built deterministically, ours first;
+    each entry keeps its source, so a hint says where it comes from.
+  - **Missing verbs found by measurement.** Refused clauses in sessions,
+    benchmarks (37e) and ink's use are counted by verb; the most frequent
+    verbs without an entry become proposals for the lexicon, as patches,
+    reviewed like any other.
+  - **Given back.** Additions general enough for English are offered
+    upstream to VerbNet and Open English WordNet (their licences allow
+    it; their review decides).
+  - The irregular participles of 37h move into this lexicon (as forms
+    of its verbs) once the lexicon is committed, still read without the
+    fetched data.
 - **37e. Measures.** The fault and gate benchmarks: first-time acceptance
   of naturally phrased patches, repairs saved by hints, and wrong
   rewrites (a hint that changes the meaning), which must stay at zero on
@@ -84,7 +116,8 @@ Constraints: the lexical data is versioned and pinned, used offline, and
 its licences are checked before it is packaged (checked 2026-12-18: Open
 English WordNet is CC BY 4.0, VerbNet 3.x allows redistribution with its
 notice; [lexical data](../research/notes/lexical_data.md)); it is never committed
-to this repository but fetched by the install script. Hints are
+to this repository but fetched by the install script (qed's own entries of
+37i are committed: they are not derived from the data). Hints are
 deterministic for a given data version.
 
 ## Progress
