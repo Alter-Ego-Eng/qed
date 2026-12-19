@@ -518,3 +518,11 @@ valves, sensors report readings. Checking a reading's subject against
 are not used as checks; roles for models are to be defined in qed's own
 verb lexicon (37i). Measure, if revisited: the share of readings in the
 domain models whose subject fails VerbNet's restriction.
+
+### 2026-12-19: the name stays qed for now
+
+`qed` is taken on crates.io and crowded in formal methods on GitHub, so a
+distinctive project name was screened (three rounds, USPTO and TMview).
+The maintainer keeps qed while nothing is paid for; Qedra (an unregistered
+namesake exists, qedra.ai) and Tumli (clear) are kept for later. Details
+in roadmap step 53.

@@ -123,6 +123,14 @@ and coined two-syllable names with hard consonants.
 | Quindi | crate, npm free | "Quindi Production AI Agent" at EUIPO, classes 9 and 42 (2025) | blocked |
 | Dixi, Fatto, Tesi, Ecco, Segno, Certa, Saldo, Zedo, Provi, Lemmo, Vekta, Kesto, Kudo, Nodo, Sigillo | npm or crate taken, crowded GitHub, or live software marks | | rejected |
 
+**Decision, 2026-12-19:** the project keeps the name qed for now; no
+filing or rename while nothing is paid for. Kept for later, in this order:
+1. **Qedra**, if a mark can be filed early (EUIPO, classes 9 and 42;
+   watch qedra.ai, which uses the name unregistered);
+2. **Tumli**, clear everywhere checked.
+Before choosing either, run the checks again: registers, crates.io, npm,
+GitHub and domains change.
+
 Still to do before the decision:
 1. a trademark search (EUIPO, USPTO, WIPO Global Brand Database) for the
    chosen name in classes 9 and 42;
