@@ -120,7 +120,7 @@ everywhere:
 
 | Cases | Rewrite, same meaning | Rewrite, other meaning | Hint only | Nothing |
 | --- | --- | --- | --- | --- |
-| 23 | 15 | 0 | 6 | 2 |
+| 25 | 22 | 0 | 0 | 3 |
 
 Still to do: the other approaches (direct generation, agentic coding,
 spec-driven) need their own runners and LLM runs, so they wait for a

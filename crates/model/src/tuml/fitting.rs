@@ -283,9 +283,15 @@ fn clause(
             agreeing(verb_base, head_number_plural)
         )
     };
-    let to = (other.at + other.len - 1)
+    let mut to = (other.at + other.len - 1)
         .max(verb_at)
         .max(head.at + head.len - 1);
+    // The reading's preposition written after the verb (`the parcel the
+    // house stands on`) belongs to the clause the edit replaces.
+    let tail = &r.verb[1..];
+    if !tail.is_empty() && words.get(verb_at + 1..verb_at + 1 + tail.len()) == Some(tail) {
+        to = to.max(verb_at + tail.len());
+    }
     if let Some(q) = each {
         let text = format!("for each {head_singular} {relative}");
         let from = if q > 0 && words[q - 1] == "for" {
@@ -295,10 +301,14 @@ fn clause(
         };
         (format!("{text}, …"), Some((from, to, text)))
     } else if some {
-        (
-            format!("there is a {head_singular} {relative} such that …"),
-            None,
-        )
+        let text = format!("there is a {head_singular} {relative}");
+        // `there is a … such that`: the clause is replaced up to `such`,
+        // which stays; `for some …` changes beyond it, so it has no edit.
+        let there = before.iter().rposition(|w| *w == "there");
+        let edit = there
+            .filter(|_| words.get(to + 1).is_some_and(|w| w == "such"))
+            .map(|t| (t, to, text.clone()));
+        (format!("{text} such that …"), edit)
     } else {
         let head_words = words[head.at..head.at + head.len].join(" ");
         let text = format!("the {head_words} {relative}");
@@ -356,6 +366,38 @@ pub fn fit(model_text: &str, line: &str, column: u32, lexicon: Option<&Lexicon>)
                     hint: format!(
                         "this may mean \"{shown}\" (the reading \"{}\" of {})",
                         r.text, a.name
+                    ),
+                    edit: edit(e),
+                });
+            }
+        }
+        // No verb, only a preposition between the two objects (`each space
+        // in the house`): the one reading whose verb ends with it.
+        if head.at + head.len < other.at {
+            let between = &words[head.at + head.len..other.at];
+            let between = match between.split_last() {
+                Some((the, rest)) if the == "the" => rest,
+                _ => between,
+            };
+            let by_preposition: Vec<&Reading> = a
+                .readings
+                .iter()
+                .filter(|r| {
+                    r.object == other.end
+                        && r.verb.len() > 1
+                        && !between.is_empty()
+                        && r.verb[1..] == *between
+                })
+                .collect();
+            if let [r] = by_preposition.as_slice() {
+                let at = other.at - 1;
+                let (shown, e) = clause(&words, &a, r, &base(&r.verb[0]), head, other, at);
+                return Some(Fit {
+                    hint: format!(
+                        "this may mean \"{shown}\" (the reading \"{}\" of {}, the only one with \"{}\")",
+                        r.text,
+                        a.name,
+                        between.join(" ")
                     ),
                     edit: edit(e),
                 });

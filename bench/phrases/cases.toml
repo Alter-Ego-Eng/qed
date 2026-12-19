@@ -95,3 +95,13 @@ written = "the house the space lies in"
 [[case]]
 line = "the house that the space lies in"
 written = "the house containing the space"
+
+# Must not be rewritten: no reading says "of", and "the house in the
+# space" turns the reading round.
+[[case]]
+line = "for each space that the house contains,"
+written = "for each space of the house,"
+
+[[case]]
+line = "the house that the space lies in"
+written = "the house in the space"

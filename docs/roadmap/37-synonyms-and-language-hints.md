@@ -215,3 +215,9 @@ deterministic for a given data version.
   the house`, `under the house`: no verb). Results in
   `docs/benchmarks/results/phrases.json`; a test keeps wrong rewrites at
   zero.
+- 2026-12-19: 37g and 37c completed for clauses ending in a preposition
+  (`the parcel the house stands on`), `there is a … such that`, other
+  tenses, and a preposition alone (`each space in the house`, read through
+  the only reading whose verb ends with `in`). `qed-bench phrases`: 25
+  cases, 22 rewritten to the same IR, 0 wrong, 3 left alone (`under the
+  house`, `of the house`, `the house in the space`: no reading says so).

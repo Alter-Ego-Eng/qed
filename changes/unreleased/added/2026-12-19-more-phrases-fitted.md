@@ -1,0 +1,1 @@
+- Rewrites for clauses ending in a preposition (`the parcel the house stands on`), `there is a … such that`, other tenses, and a lone preposition read through its only reading (`each space in the house`): 22 of 25 benchmark phrases rewritten to the same model, none wrong.

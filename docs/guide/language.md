@@ -1197,7 +1197,13 @@ Association SitedOn:
   …` gets `hint: this may mean "for each space that the house contains,
   …" (the reading "the house contains the spaces" of Contains)`, and
   `the house in which the space lies` gets `the house that the space lies
-  in`. This needs no word table. With the table, a verb of the same class
+  in`. Clauses without `that` (`the parcel the house stands on`), other
+  tenses (`stood on`) and `there is a bus at which the house stops such
+  that …` are fitted the same way. A preposition alone (`for each space in
+  the house, …`) is read through the one reading whose verb ends with it
+  (`the spaces lie in the house`); when no reading or several end with it
+  (`the parcel under the house`), nothing is proposed. This needs no word
+  table. With the table, a verb of the same class
   and sense as a declared one is fitted the same way, and a verb with no
   reading yet (`for each space the house shelters, …`) gets the reading
   to declare and the clause to write. The sentence stays refused until

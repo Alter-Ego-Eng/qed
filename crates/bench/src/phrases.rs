@@ -126,6 +126,6 @@ mod tests {
         .unwrap();
         assert_eq!(r["rewrites_wrong"], 0, "{r:#}");
         assert_eq!(r["rewrites_not_reading"], 0, "{r:#}");
-        assert!(r["rewrites_right"].as_u64().unwrap() >= 15, "{r:#}");
+        assert!(r["rewrites_right"].as_u64().unwrap() >= 22, "{r:#}");
     }
 }
