@@ -186,3 +186,12 @@ deterministic for a given data version.
   each in its scope (machine, enumeration, the near class's attributes
   and far ends). Patches may name the classes, attributes, states and
   values they change by other names; 37a is done.
+- 2026-12-19: 37h closed for now. Three-participant frames (`the seller
+  sells the goods to the buyer`) need association classes, which qed does
+  not have yet (step 42): they come with them. VerbNet's role
+  restrictions are not used as checks: most Agents must be `+animate` or
+  organizations (332 and 178 restrictions in VerbNet 3.4), while in
+  engineering models machines are the subjects (`the pump controls the
+  valve`), so the check would mostly flag correct models. Roles move to
+  qed's own lexicon (37i), where classes of verbs for models define
+  roles that suit them.

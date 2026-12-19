@@ -508,3 +508,13 @@ to refusals: a verb that shares a VerbNet class and a WordNet sense with a
 declared one is named as what the author may mean. Experiment: how often
 such a hint is right on refused clauses from LLM patches, and whether a
 patch repaired from it passes on the next turn.
+
+### 2026-12-19: no checks from VerbNet's role restrictions
+
+VerbNet asks most Agents to be animate or organizations (332 and 178 of
+its restrictions). In engineering models, machines act: pumps control
+valves, sensors report readings. Checking a reading's subject against
+`+animate` through WordNet would flag most correct models, so restrictions
+are not used as checks; roles for models are to be defined in qed's own
+verb lexicon (37i). Measure, if revisited: the share of readings in the
+domain models whose subject fails VerbNet's restriction.
