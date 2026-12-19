@@ -2,7 +2,8 @@
 //!
 //! Hand-written in the usual Rust style, as a source for `qed translate`
 //! (step 18d): an enumeration of states, a structure that holds one, and
-//! methods that `match` on it and refuse with `Err` what does not apply.
+//! methods that `match` on it and refuse with `Err` what does not apply,
+//! with `let` bindings, queries (`&self`), a private helper and `matches!`.
 
 /// The water a kettle holds, in decilitres.
 pub const CAPACITY: u8 = 17;
@@ -47,7 +48,7 @@ impl Kettle {
     pub fn fill(&mut self, decilitres: u8) -> Result<(), Refusal> {
         match self.mode {
             Mode::Empty | Mode::Filled => {
-                if decilitres == 0 || self.water + decilitres > CAPACITY {
+                if decilitres == 0 || !self.fits(decilitres) {
                     return Err(Refusal::TooMuch);
                 }
                 self.water += decilitres;
@@ -71,18 +72,19 @@ impl Kettle {
     pub fn tick(&mut self, degrees: u8) -> bool {
         match self.mode {
             Mode::Heating if degrees >= 1 && degrees <= 10 => {
-                if self.temperature + degrees >= BOILING {
+                let hotter = self.temperature + degrees;
+                if hotter >= BOILING {
                     self.temperature = BOILING;
                     self.warm_minutes = 0;
                     self.mode = Mode::KeepingWarm;
                 } else {
-                    self.temperature += degrees;
+                    self.temperature = hotter;
                 }
                 true
             }
             Mode::KeepingWarm => {
                 if self.warm_minutes >= 30 {
-                    self.temperature = ROOM;
+                    self.cool();
                     self.mode = Mode::Filled;
                 } else {
                     self.warm_minutes += 1;
@@ -94,19 +96,31 @@ impl Kettle {
     }
 
     pub fn pour(&mut self) -> Result<(), Refusal> {
-        match self.mode {
-            Mode::Filled | Mode::KeepingWarm => {
-                self.water = 0;
-                self.temperature = ROOM;
-                self.mode = Mode::Empty;
-                Ok(())
-            }
-            Mode::Empty | Mode::Heating => Err(Refusal::NotNow),
+        if !self.can_pour() {
+            return Err(Refusal::NotNow);
         }
+        self.water = 0;
+        self.cool();
+        self.mode = Mode::Empty;
+        Ok(())
     }
 
     pub fn is_hot(&self) -> bool {
         self.temperature >= 90
+    }
+
+    fn can_pour(&self) -> bool {
+        matches!(self.mode, Mode::Filled | Mode::KeepingWarm)
+    }
+
+    /// Whether more water still fits.
+    fn fits(&self, more: u8) -> bool {
+        let total = self.water + more;
+        total <= CAPACITY
+    }
+
+    fn cool(&mut self) {
+        self.temperature = ROOM;
     }
 
     fn log(&self, text: &str) {

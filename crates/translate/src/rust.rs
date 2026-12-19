@@ -43,6 +43,42 @@ enum Returns {
 struct P<'a> {
     t: &'a [Tk],
     i: usize,
+    /// The methods read where they are called.
+    inline: Option<&'a Inline>,
+    /// The `let` bindings in scope, innermost last.
+    lets: Vec<Let>,
+    /// How deep in inlined methods: a method that calls itself is refused.
+    depth: u32,
+}
+
+/// A `let` binding, read as its value wherever its name is used.
+#[derive(Clone)]
+struct Let {
+    name: String,
+    value: Ex,
+    /// A field its value reads was assigned since: the name no longer
+    /// stands for its value.
+    stale: Option<String>,
+}
+
+/// The methods of the object read where they are called: queries
+/// (`&self`, one value) and helpers (`&mut self`, returning nothing).
+#[derive(Default)]
+struct Inline {
+    queries: std::collections::BTreeMap<String, (Vec<String>, usize)>,
+    helpers: std::collections::BTreeMap<String, (Vec<String>, usize)>,
+}
+
+impl<'a> P<'a> {
+    fn new(t: &'a [Tk], i: usize) -> Self {
+        P {
+            t,
+            i,
+            inline: None,
+            lets: Vec::new(),
+            depth: 0,
+        }
+    }
 }
 
 impl P<'_> {
@@ -262,7 +298,7 @@ fn constructor_body(p: &mut P<'_>, structure: &str) -> Result<Vec<St>> {
 /// one.
 pub fn read(src: &str) -> Result<Lowered> {
     let toks = tokens(src)?;
-    let mut p = P { t: &toks, i: 0 };
+    let mut p = P::new(&toks, 0);
     let mut enums: Vec<(Enum, bool)> = Vec::new();
     let mut structs: Vec<Struct> = Vec::new();
     let mut methods: Vec<(String, Method)> = Vec::new();
@@ -554,10 +590,7 @@ pub fn read(src: &str) -> Result<Lowered> {
             ),
         );
     };
-    let mut cp = P {
-        t: &toks,
-        i: ctor.body_at,
-    };
+    let mut cp = P::new(&toks, ctor.body_at);
     let constructor = format!("{structure}::{}", ctor.name);
     let body = constructor_body(&mut cp, &structure).map_err(|e| Error {
         line: e.line,
@@ -572,6 +605,23 @@ pub fn read(src: &str) -> Result<Lowered> {
         error: None,
         calls: Vec::new(),
     });
+    // Queries and helpers, read where events call them.
+    let mut inline = Inline::default();
+    for (t, m) in &methods {
+        if (*t != structure && *t != "Self") || m.trait_impl.is_some() || std::ptr::eq(m, ctor) {
+            continue;
+        }
+        let names = m.params.iter().map(|(n, _)| n.clone()).collect();
+        match m.receiver {
+            Some(false) if m.returns != Returns::Nothing => {
+                inline.queries.insert(m.name.clone(), (names, m.body_at));
+            }
+            Some(true) if m.returns == Returns::Nothing => {
+                inline.helpers.insert(m.name.clone(), (names, m.body_at));
+            }
+            _ => {}
+        }
+    }
     for (t, m) in &methods {
         if *t != structure && *t != "Self" {
             outside.push(format!("the method {} of {t}", m.name));
@@ -587,7 +637,14 @@ pub fn read(src: &str) -> Result<Lowered> {
         match m.receiver {
             Some(true) if m.public => {}
             Some(false) => {
-                outside.push(format!("the method {} (it takes `&self`: a query)", m.name));
+                outside.push(if m.returns == Returns::Nothing {
+                    format!("the method {} (it takes `&self` and returns nothing)", m.name)
+                } else {
+                    format!(
+                        "the method {} (it takes `&self`: a query; events that call it read its value)",
+                        m.name
+                    )
+                });
                 continue;
             }
             None => {
@@ -595,7 +652,14 @@ pub fn read(src: &str) -> Result<Lowered> {
                 continue;
             }
             _ => {
-                outside.push(format!("the method {} (private)", m.name));
+                outside.push(if m.returns == Returns::Nothing {
+                    format!(
+                        "the method {} (private; events that call it read its statements)",
+                        m.name
+                    )
+                } else {
+                    format!("the method {} (private)", m.name)
+                });
                 continue;
             }
         }
@@ -614,10 +678,8 @@ pub fn read(src: &str) -> Result<Lowered> {
                 pointer: false,
             });
         }
-        let mut bp = P {
-            t: &toks,
-            i: m.body_at,
-        };
+        let mut bp = P::new(&toks, m.body_at);
+        bp.inline = Some(&inline);
         let read = match perr {
             Some(e) => Err(e),
             None => block(&mut bp, m.returns, true, &state_field).and_then(|b| {
@@ -729,5 +791,61 @@ mod tests {
         };
         // A and B behave differently: two groups.
         assert_eq!(groups.len(), 2, "{groups:?}");
+    }
+
+    /// The event `go` of an object `O { s: S, n: u8 }` whose `impl` also
+    /// holds `more`: its error, if it is refused.
+    fn go(body: &str, more: &str) -> Option<String> {
+        let src = format!(
+            "enum S {{ A, B }}\nstruct O {{ s: S, n: u8 }}\nimpl O {{\n    fn new() -> Self {{ O {{ s: S::A, n: 0 }} }}\n    pub fn go(&mut self, k: u8) -> bool {{\n{body}\n    }}\n{more}\n}}\n"
+        );
+        let l = read(&src).unwrap();
+        let f = l.unit.funcs.iter().find(|f| f.name == "go").unwrap();
+        f.error.as_ref().map(|e| e.message.clone())
+    }
+
+    #[test]
+    fn lets_queries_helpers_and_matches_are_read_where_used() {
+        let q = "    fn small(&self, m: u8) -> bool { let t = self.n + m; t < 9 }\n    fn bump(&mut self, by: u8) { self.n += by; }\n    fn here(&self) -> bool { matches!(self.s, S::A | S::B if self.n < 9) }";
+        let ok = "if !self.here() { return false; }\nlet twice = k + k;\nif self.small(twice) { self.bump(twice); true } else { let m = self.n; self.s = S::B; m < 3 }";
+        assert_eq!(go(ok, q), None);
+        // A branch's assignment does not reach the other branch.
+        let branches =
+            "let m = self.n + k;\nif k > 1 { self.n = 0; true } else { self.n = m; true }";
+        assert_eq!(go(branches, ""), None);
+    }
+
+    #[test]
+    fn what_inlining_cannot_read_faithfully_is_refused() {
+        let refused = |body: &str, more: &str, why: &str| {
+            let e = go(body, more).unwrap_or_default();
+            assert!(e.contains(why), "{body}: {e}");
+        };
+        refused(
+            "let m = self.n;\nself.n = 1;\nm < 3",
+            "",
+            "read after the field n",
+        );
+        refused(
+            "let m = self.n;\nself.bump();\nm < 3",
+            "    fn bump(&mut self) { self.n += 1; }",
+            "read after the field n",
+        );
+        refused("let mut m = 1;\ntrue", "", "`let mut`");
+        refused(
+            "self.again();\ntrue",
+            "    fn again(&mut self) { self.again(); }",
+            "calls itself",
+        );
+        refused(
+            "self.early();\ntrue",
+            "    fn early(&mut self) { if self.n > 1 { return; } self.n = 1; }",
+            "returns early",
+        );
+        refused(
+            "self.f(1)",
+            "    fn f(&self) -> bool { true }",
+            "takes 0 values, called with 1",
+        );
     }
 }

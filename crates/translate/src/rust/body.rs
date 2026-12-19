@@ -2,7 +2,212 @@
 
 use crate::c::{Ex, Result, St, Tok};
 
-use super::{P, Returns, err};
+use super::{Let, P, Returns, err};
+
+/// How deep inlined methods may call each other.
+const DEPTH: u32 = 16;
+
+/// Whether `e` reads the field `f`.
+fn reads(e: &Ex, f: &str) -> bool {
+    match e {
+        Ex::Field(g) => g == f,
+        Ex::Un(_, x) => reads(x, f),
+        Ex::Bin(_, a, b) => reads(a, f) || reads(b, f),
+        _ => false,
+    }
+}
+
+/// The fields statements assign.
+fn assigned(sts: &[St], out: &mut Vec<String>) {
+    for s in sts {
+        match s {
+            St::Assign(f, _, _) => out.push(f.clone()),
+            St::If(_, a, b, _) => {
+                assigned(a, out);
+                if let Some(b) = b {
+                    assigned(b, out);
+                }
+            }
+            St::Switch(_, arms, _) => arms.iter().for_each(|(_, b)| assigned(b, out)),
+            _ => {}
+        }
+    }
+}
+
+/// Whether statements return.
+fn returns_in(sts: &[St]) -> bool {
+    sts.iter().any(|s| match s {
+        St::Return(..) => true,
+        St::If(_, a, b, _) => returns_in(a) || b.as_deref().is_some_and(returns_in),
+        St::Switch(_, arms, _) => arms.iter().any(|(_, b)| returns_in(b)),
+        _ => false,
+    })
+}
+
+/// A field was assigned: the bindings that read it no longer stand for
+/// their values.
+fn assigned_field(p: &mut P<'_>, f: &str) {
+    for l in &mut p.lets {
+        if l.stale.is_none() && reads(&l.value, f) {
+            l.stale = Some(f.to_string());
+        }
+    }
+}
+
+/// After one of several branches: the bindings are stale if any branch
+/// made them so; the next branch starts from `before`.
+fn branch_done(p: &mut P<'_>, before: &[Let], merged: &mut [Let]) {
+    let done = std::mem::replace(&mut p.lets, before.to_vec());
+    for (m, d) in merged.iter_mut().zip(done) {
+        if m.stale.is_none() {
+            m.stale = d.stale;
+        }
+    }
+}
+
+/// The arguments of a call, `(a, b)`.
+fn arguments(p: &mut P<'_>) -> Result<Vec<Ex>> {
+    p.expect_op("(")?;
+    let mut args = Vec::new();
+    while !p.eat_op(")") {
+        args.push(expr(p)?);
+        if !p.eat_op(",") && !p.is_op(")") {
+            return err(p.line(), "expected `,` or `)` in a call");
+        }
+    }
+    Ok(args)
+}
+
+/// A parser for the body of a method read where it is called: its
+/// parameters stand for the call's arguments.
+fn callee<'a>(
+    p: &P<'a>,
+    name: &str,
+    params: &[String],
+    args: Vec<Ex>,
+    at: usize,
+    line: u32,
+) -> Result<P<'a>> {
+    if p.depth >= DEPTH {
+        return err(
+            line,
+            format!("the method {name} calls itself, directly or not: not lifted"),
+        );
+    }
+    if params.len() != args.len() {
+        return err(
+            line,
+            format!(
+                "the method {name} takes {} values, called with {}",
+                params.len(),
+                args.len()
+            ),
+        );
+    }
+    let mut q = P::new(p.t, at);
+    q.inline = p.inline;
+    q.depth = p.depth + 1;
+    q.lets = params
+        .iter()
+        .zip(args)
+        .map(|(n, value)| Let {
+            name: n.clone(),
+            value,
+            stale: None,
+        })
+        .collect();
+    Ok(q)
+}
+
+/// `let name = value;` (also `let name: T = value;`).
+fn let_statement(p: &mut P<'_>) -> Result<()> {
+    let line = p.line();
+    p.eat_id("let");
+    if p.is_id("mut") {
+        return err(
+            line,
+            "a variable that changes (`let mut`): not lifted yet; a field of the object holds what changes",
+        );
+    }
+    let Some(Tok::Id(name)) = p.peek().cloned() else {
+        return err(line, "a `let` with a pattern: not lifted yet");
+    };
+    p.i += 1;
+    if p.eat_op(":") {
+        p.ty()?;
+    }
+    if !p.eat_op("=") {
+        return err(line, "a `let` without a value: not lifted yet");
+    }
+    let value = expr(p)?;
+    p.expect_op(";")?;
+    p.lets.push(Let {
+        name,
+        value,
+        stale: None,
+    });
+    Ok(())
+}
+
+/// The body of a query, `{ let …; value }` or `{ return value; }`.
+fn query_body(p: &mut P<'_>) -> Result<Ex> {
+    p.expect_op("{")?;
+    while p.is_id("let") {
+        let_statement(p)?;
+    }
+    p.eat_id("return");
+    let e = expr(p)?;
+    p.eat_op(";");
+    if !p.eat_op("}") {
+        return err(
+            p.line(),
+            "a query whose body is more than `let` bindings and one value: not lifted yet",
+        );
+    }
+    Ok(e)
+}
+
+/// `matches!(value, A | B if guard)`: whether the value is one of them.
+fn matches_macro(p: &mut P<'_>) -> Result<Ex> {
+    let line = p.line();
+    p.expect_op("(")?;
+    let on = expr(p)?;
+    p.expect_op(",")?;
+    let mut cond: Option<Ex> = None;
+    loop {
+        p.eat_op("|");
+        let mut path = vec![p.ident()?];
+        while p.eat_op("::") {
+            path.push(p.ident()?);
+        }
+        if p.is_op("(") || p.is_op("{") || path[0] == "_" {
+            return err(
+                line,
+                "a `matches!` pattern other than variants: not lifted yet",
+            );
+        }
+        let test = Ex::Bin(
+            "==".into(),
+            Box::new(on.clone()),
+            Box::new(Ex::Name(path.pop().unwrap_or_default())),
+        );
+        cond = Some(match cond {
+            None => test,
+            Some(c) => Ex::Bin("||".into(), Box::new(c), Box::new(test)),
+        });
+        if !p.is_op("|") {
+            break;
+        }
+    }
+    let mut cond = cond.unwrap_or(Ex::Bool(false));
+    if p.eat_id("if") {
+        let g = expr(p)?;
+        cond = Ex::Bin("&&".into(), Box::new(cond), Box::new(g));
+    }
+    p.eat_op(",");
+    p.expect_op(")")?;
+    Ok(cond)
+}
 
 /// An expression's value read as whether the event was taken, for a
 /// method that returns one: `true`, `false`, `Ok(…)`, `Err(…)`.
@@ -43,8 +248,10 @@ pub(super) fn verdict(p: &mut P<'_>, returns: Returns) -> Result<Option<Ex>> {
 pub(super) fn block(p: &mut P<'_>, returns: Returns, tail: bool, st: &str) -> Result<Vec<St>> {
     p.expect_op("{")?;
     let mut out = Vec::new();
+    let scope = p.lets.len();
     loop {
         if p.eat_op("}") {
+            p.lets.truncate(scope);
             return Ok(out);
         }
         if p.peek().is_none() {
@@ -92,7 +299,33 @@ pub(super) fn statement(
         return Ok(());
     }
     if p.is_id("let") {
-        return err(line, "a local variable (`let`): not lifted yet");
+        return let_statement(p);
+    }
+    // `self.helper(…);`: the helper's statements, read here.
+    if p.is_id("self")
+        && matches!(p.peek_at(1), Some(Tok::Op(o)) if o == ".")
+        && matches!(p.peek_at(3), Some(Tok::Op(o)) if o == "(")
+        && let Some(Tok::Id(h)) = p.peek_at(2).cloned()
+        && let Some((params, at)) = p.inline.and_then(|i| i.helpers.get(&h)).cloned()
+    {
+        p.i += 3;
+        let args = arguments(p)?;
+        p.eat_op(";");
+        let mut q = callee(p, &h, &params, args, at, line)?;
+        let body = block(&mut q, Returns::Nothing, false, st)?;
+        if returns_in(&body) {
+            return err(
+                line,
+                format!("the helper {h} returns early: not lifted yet"),
+            );
+        }
+        let mut fields = Vec::new();
+        assigned(&body, &mut fields);
+        for f in &fields {
+            assigned_field(p, f);
+        }
+        out.extend(body);
+        return Ok(());
     }
     for word in ["while", "loop", "for", "unsafe"] {
         if p.is_id(word) {
@@ -164,6 +397,7 @@ pub(super) fn statement(
                     Box::new(e),
                 ),
             };
+            assigned_field(p, &f);
             out.push(St::Assign(f, value, line));
             return Ok(());
         }
@@ -175,6 +409,8 @@ pub(super) fn statement(
             out.push(St::Return(v, line));
             Ok(())
         }
+        // A value whose own reading failed: say why.
+        Err(e) if tail && e.line == line && !e.message.starts_with("a value") => Err(e),
         _ => {
             p.i = at;
             err(
@@ -192,7 +428,10 @@ pub(super) fn if_statement(p: &mut P<'_>, returns: Returns, tail: bool, st: &str
         return err(line, "`if let`: not lifted yet");
     }
     let c = expr(p)?;
+    let before = p.lets.clone();
+    let mut merged = before.clone();
     let a = block(p, returns, tail, st)?;
+    branch_done(p, &before, &mut merged);
     let b = if p.eat_id("else") {
         if p.is_id("if") {
             Some(vec![if_statement(p, returns, tail, st)?])
@@ -202,6 +441,8 @@ pub(super) fn if_statement(p: &mut P<'_>, returns: Returns, tail: bool, st: &str
     } else {
         None
     };
+    branch_done(p, &before, &mut merged);
+    p.lets = merged;
     Ok(St::If(c, a, b, line))
 }
 
@@ -225,6 +466,8 @@ pub(super) fn match_statement(p: &mut P<'_>, returns: Returns, tail: bool, st: &
     }
     p.expect_op("{")?;
     let mut arms: Vec<(Option<Ex>, Vec<St>, u32)> = Vec::new();
+    let before = p.lets.clone();
+    let mut merged = before.clone();
     while !p.eat_op("}") {
         let aline = p.line();
         // Patterns: `Mode::A | Mode::B`, `_`.
@@ -293,8 +536,10 @@ pub(super) fn match_statement(p: &mut P<'_>, returns: Returns, tail: bool, st: &
             }
             b
         };
+        branch_done(p, &before, &mut merged);
         arms.push((cond, body, aline));
     }
+    p.lets = merged;
     // From the last arm back: `if c1 {a1} else if c2 {a2} … else {an}`.
     let mut chain: Option<Vec<St>> = None;
     for (cond, body, aline) in arms.into_iter().rev() {
@@ -419,12 +664,47 @@ pub(super) fn primary(p: &mut P<'_>) -> Result<Ex> {
             p.expect_op(".")?;
             let f = p.ident()?;
             if p.is_op("(") {
-                return err(line, format!("the call of the method {f}: not lifted yet"));
+                let Some((params, at)) = p.inline.and_then(|i| i.queries.get(&f)).cloned() else {
+                    return err(line, format!("the call of the method {f}: not lifted yet"));
+                };
+                let args = arguments(p)?;
+                let mut q = callee(p, &f, &params, args, at, line)?;
+                return query_body(&mut q);
             }
             if p.is_op(".") {
+                if let Some(Tok::Id(m)) = p.peek_at(1)
+                    && matches!(p.peek_at(2), Some(Tok::Op(o)) if o == "(")
+                {
+                    return err(
+                        line,
+                        format!("the method {m} of the field {f}: not lifted yet"),
+                    );
+                }
                 return err(line, format!("a field of the field {f}: not lifted yet"));
             }
             Ok(Ex::Field(f))
+        }
+        Some(Tok::Id(w))
+            if w == "matches" && matches!(p.peek_at(1), Some(Tok::Op(o)) if o == "!") =>
+        {
+            p.i += 2;
+            matches_macro(p)
+        }
+        Some(Tok::Id(w))
+            if !matches!(p.peek_at(1), Some(Tok::Op(o)) if o == "::")
+                && let Some(l) = p.lets.iter().rev().find(|l| l.name == w) =>
+        {
+            if let Some(f) = &l.stale {
+                return err(
+                    line,
+                    format!(
+                        "{w} is read after the field {f}, which its value reads, was assigned: not lifted yet"
+                    ),
+                );
+            }
+            let v = l.value.clone();
+            p.i += 1;
+            Ok(v)
         }
         Some(Tok::Id(_)) => {
             // A parameter, a constant, or a variant (`Mode::Heating`,

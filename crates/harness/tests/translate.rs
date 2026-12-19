@@ -559,20 +559,17 @@ fn hand_written_rust_is_lifted_and_defects_are_caught() {
     let report = std::fs::read_to_string(out.join("report.md")).unwrap();
     for part in [
         "the range of u8 (unsigned 8 bits in the Rust language model)",
-        "- the method is_hot (it takes `&self`: a query): not translated.",
+        "- the method is_hot (it takes `&self`: a query; events that call it read its value): not translated.",
         "- the method default of the trait Default: not translated.",
         "- the enumeration Refusal: not translated.",
     ] {
         assert!(report.contains(part), "{part}:\n{report}");
     }
-    // An edit of the Rust after the lift: a full kettle refuses its last
-    // decilitre.
+    // An edit of the Rust after the lift, inside a query the events read:
+    // a full kettle refuses its last decilitre.
     let edited = temp("kettle-edited");
     let src = std::fs::read_to_string(fixture.join("kettle.rs")).unwrap();
-    let wrong = src.replace(
-        "self.water + decilitres > CAPACITY",
-        "self.water + decilitres >= CAPACITY",
-    );
+    let wrong = src.replace("total <= CAPACITY", "total < CAPACITY");
     assert_ne!(src, wrong);
     std::fs::write(edited.join("kettle.rs"), wrong).unwrap();
     let (ok, text) = qed(&[
@@ -593,13 +590,18 @@ fn hand_written_rust_is_lifted_and_defects_are_caught() {
     for (from, to, says) in [
         (
             "self.water += decilitres;",
-            "let more = decilitres;\n                self.water += more;",
-            "a local variable (`let`): not lifted yet",
+            "let mut more = decilitres;\n                self.water += more;",
+            "a variable that changes (`let mut`)",
         ),
         (
-            "Mode::Filled | Mode::KeepingWarm => {",
-            "Mode::Filled | Mode::KeepingWarm if self.is_hot() => {",
-            "the call of the method is_hot: not lifted yet",
+            "self.temperature = hotter;",
+            "self.temperature += 1;\n                    self.temperature = hotter;",
+            "hotter is read after the field temperature",
+        ),
+        (
+            "if !self.can_pour() {",
+            "if !self.can_pour() || self.water.min(3) == 0 {",
+            "the method min of the field water: not lifted yet",
         ),
     ] {
         assert!(src.contains(from), "{from}");
