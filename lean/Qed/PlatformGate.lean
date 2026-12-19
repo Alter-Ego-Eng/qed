@@ -161,30 +161,44 @@ def replicasOk (p : Platform) (c : Component) : Option Diagnostic :=
 
 /-! ## The platform gate -/
 
+/-- What the platform gate guarantees: the rules of `model/self/psm.tuml`
+(step 28c). `RouteOk`, `FkOk`, `SecretRefOk`, `SecretValueOk` and
+`ReplicasOk` only say which element breaks them. -/
 def Spec (p : Platform) : Prop :=
   (∀ op ∈ operations p, AuthOk op)
-  ∧ (∀ op ∈ operations p, RouteOk p op)
+  ∧ Api.routesAreDistinct p.api
   ∧ TlsOk p
   ∧ (∀ t ∈ tables p, KeyOk t)
   ∧ (∀ c ∈ columns p, ColumnOk c)
-  ∧ (∀ tf ∈ keys p, FkOk p tf)
-  ∧ (∀ cs ∈ settings p, SecretRefOk p cs)
-  ∧ (∀ cs ∈ settings p, SecretValueOk cs)
+  ∧ Platform.foreignKeysJoinWhatExists p
+  ∧ Platform.settingsNameDeclaredSecrets p
+  ∧ Platform.credentialsAreNeverWritten p
   ∧ ScalingOk p
-  ∧ (∀ c ∈ p.deployment.components.toList, ReplicasOk p c)
+  ∧ Platform.servicesStartWithinTheScalingBounds p
 
 /-- Every violation, security first. -/
 def gate (p : Platform) : List Diagnostic :=
   report (operations p) authOk
-  ++ report (settings p) secretValueOk
-  ++ report (settings p) (secretRefOk p)
+  ++ byRule (Platform.credentialsAreNeverWritten p) (report (settings p) secretValueOk)
+      (err p.name PlatformRule.PSecretValue "a setting holds a credential as a plain value"
+        "refer to a secret instead of writing its value")
+  ++ byRule (Platform.settingsNameDeclaredSecrets p) (report (settings p) (secretRefOk p))
+      (err p.name PlatformRule.PSecretRef "a setting refers to a secret that is not declared"
+        "declare the secret in the security section, or fix its name")
   ++ report [p] tlsOk
-  ++ report (operations p) (routeOk p)
+  ++ byRule (Api.routesAreDistinct p.api) (report (operations p) (routeOk p))
+      (err p.name PlatformRule.PRoute "two operations answer the same method and path"
+        "give each operation its own method and path")
   ++ report (tables p) keyOk
   ++ report (columns p) columnOk
-  ++ report (keys p) (fkOk p)
+  ++ byRule (Platform.foreignKeysJoinWhatExists p) (report (keys p) (fkOk p))
+      (err p.name PlatformRule.PForeignKey "a foreign key refers to a table or column that does not exist"
+        "refer to an existing table, from an existing column")
   ++ report [p] scalingOk
-  ++ report p.deployment.components.toList (replicasOk p)
+  ++ byRule (Platform.servicesStartWithinTheScalingBounds p)
+      (report p.deployment.components.toList (replicasOk p))
+      (err p.name PlatformRule.PReplicas "a service starts outside the scaling bounds"
+        "start the service within the scaling bounds")
 
 theorem platform_gate_sound (p : Platform) (h : gate p = []) : Spec p := by
   unfold gate at h
@@ -192,14 +206,14 @@ theorem platform_gate_sound (p : Platform) (h : gate p = []) : Spec p := by
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hAuth, hVal⟩, hRef⟩, hTls⟩, hRoute⟩, hKey⟩, hCol⟩, hFk⟩, hScale⟩, hRep⟩ := h
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact fun op hop => require_sound (report_sound hAuth op hop)
-  · exact fun op hop => require_sound (report_sound hRoute op hop)
+  · exact byRule_sound hRoute
   · exact require_sound (report_sound hTls p (List.mem_singleton.mpr rfl))
   · exact fun t ht => require_sound (report_sound hKey t ht)
   · exact fun c hc => require_sound (report_sound hCol c hc)
-  · exact fun tf htf => require_sound (report_sound hFk tf htf)
-  · exact fun cs hcs => require_sound (report_sound hRef cs hcs)
-  · exact fun cs hcs => require_sound (report_sound hVal cs hcs)
+  · exact byRule_sound hFk
+  · exact byRule_sound hRef
+  · exact byRule_sound hVal
   · exact require_sound (report_sound hScale p (List.mem_singleton.mpr rfl))
-  · exact fun c hc => require_sound (report_sound hRep c hc)
+  · exact byRule_sound hRep
 
 end Qed.PlatformGate

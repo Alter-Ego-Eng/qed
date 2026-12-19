@@ -2,6 +2,7 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedRules
 
 namespace Qed.Psm
 
@@ -807,6 +808,47 @@ def Platform.replicasAreARange (x : Platform) : Prop :=
 instance (x : Platform) : Decidable (Platform.replicasAreARange x) := by
   unfold Platform.replicasAreARange; infer_instance
 
+/-- Rule "foreign keys join what exists": for each table of the tables of the database, for each key of the foreign keys of the table, (there is an other of the tables of the database such that the name of the other is equal to the target of the key) and (there is a column of the columns of the table such that the name of the column is equal to the column of the key).
+
+  A foreign key joins a column of its own table to a table that exists
+  (catalogue entry P.ForeignKey). -/
+def Platform.foreignKeysJoinWhatExists (x : Platform) : Prop :=
+  (∀ table ∈ x.database.tables.toList, (∀ key ∈ table.foreignKeys.toList, ((∃ other ∈ x.database.tables.toList, (other.name = key.target)) ∧ (∃ column ∈ table.columns.toList, (column.name = key.column)))))
+
+instance (x : Platform) : Decidable (Platform.foreignKeysJoinWhatExists x) := by
+  unfold Platform.foreignKeysJoinWhatExists; infer_instance
+
+/-- Rule "settings name declared secrets": for each component of the components of the deployment, for each setting of the settings of the component, the secret of the setting is absent or (there is a secret of the secrets of the security such that the name of the secret is equal to the secret of the setting).
+
+  A setting taken from a secret names one the security section declares
+  (catalogue entry P.SecretRef). -/
+def Platform.settingsNameDeclaredSecrets (x : Platform) : Prop :=
+  (∀ component ∈ x.deployment.components.toList, (∀ setting ∈ component.settings.toList, ((setting.secret.isNone = true) ∨ (∃ secret ∈ x.security.secrets.toList, (Option.any (fun v => decide (secret.name = v)) setting.secret = true)))))
+
+instance (x : Platform) : Decidable (Platform.settingsNameDeclaredSecrets x) := by
+  unfold Platform.settingsNameDeclaredSecrets; infer_instance
+
+/-- Rule "credentials are never written": for each component of the components of the deployment, for each setting of the settings of the component, the value of the setting is absent or not (the name of the setting contains "PASSWORD" or the name of the setting contains "TOKEN" or the name of the setting contains "SECRET" or the characters (the length of the name of the setting minus 3) to (the length of the name of the setting) of the name of the setting is equal to "_URL").
+
+  A setting whose name says it holds a credential (a password, a token, a
+  secret, or a URL that carries them) refers to a secret instead of
+  holding a value (catalogue entry P.SecretValue). -/
+def Platform.credentialsAreNeverWritten (x : Platform) : Prop :=
+  (∀ component ∈ x.deployment.components.toList, (∀ setting ∈ component.settings.toList, ((setting.value.isNone = true) ∨ (¬ ((((QedRules.contains setting.name "PASSWORD" = true) ∨ (QedRules.contains setting.name "TOKEN" = true)) ∨ (QedRules.contains setting.name "SECRET" = true)) ∨ ((QedRules.slice setting.name ((setting.name.length : Int) - (3 : Int)) (setting.name.length : Int)) = "_URL"))))))
+
+instance (x : Platform) : Decidable (Platform.credentialsAreNeverWritten x) := by
+  unfold Platform.credentialsAreNeverWritten; infer_instance
+
+/-- Rule "services start within the scaling bounds": for each component of the components of the deployment, the kind of the component is not equal to Service or (the replicas of the component is at least the min replicas of the scaling and the replicas of the component is at most the max replicas of the scaling).
+
+  A service starts with a number of replicas its scaling allows
+  (catalogue entry P.Replicas). -/
+def Platform.servicesStartWithinTheScalingBounds (x : Platform) : Prop :=
+  (∀ component ∈ x.deployment.components.toList, ((component.kind ≠ ComponentKind.Service) ∨ ((component.replicas ≥ x.scaling.minReplicas) ∧ (component.replicas ≤ x.scaling.maxReplicas))))
+
+instance (x : Platform) : Decidable (Platform.servicesStartWithinTheScalingBounds x) := by
+  unfold Platform.servicesStartWithinTheScalingBounds; infer_instance
+
 /-- Rule "a table has a primary key": there is a column of the columns such that the primary key of the column is equal to true.
 
   Every table has a key (catalogue entry P.PrimaryKey). -/
@@ -825,6 +867,15 @@ def Column.arraysAndLengthsAreSizes (x : Column) : Prop :=
 
 instance (x : Column) : Decidable (Column.arraysAndLengthsAreSizes x) := by
   unfold Column.arraysAndLengthsAreSizes; infer_instance
+
+/-- Rule "routes are distinct": no two operations have the same method and the same path.
+
+  A request reaches one operation (catalogue entry P.Route). -/
+def Api.routesAreDistinct (x : Api) : Prop :=
+  (x.operations.toList.Pairwise (fun operation otherOperation => ¬ ((operation.method = otherOperation.method) ∧ (operation.path = otherOperation.path))))
+
+instance (x : Api) : Decidable (Api.routesAreDistinct x) := by
+  unfold Api.routesAreDistinct; infer_instance
 
 /-- Rule "an operation is authenticated": the kind is equal to Health or the authenticated is equal to true.
 

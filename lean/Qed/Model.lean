@@ -50,4 +50,20 @@ theorem require_sound {P : Prop} [Decidable P] {d : Diagnostic}
   · exact hp
   · simp [hp] at h
 
+/-- A rule of a metamodel decides; the per-element checks only say where it
+fails (step 28c). Nothing when the rule holds; otherwise what the checks
+report, or `d` if they find nothing, so that an empty report always means
+the rule holds. -/
+def byRule (P : Prop) [Decidable P] (found : List Diagnostic) (d : Diagnostic) :
+    List Diagnostic :=
+  if P then [] else if found.isEmpty then [d] else found
+
+theorem byRule_sound {P : Prop} [Decidable P] {found : List Diagnostic} {d : Diagnostic}
+    (h : byRule P found d = []) : P := by
+  unfold byRule at h
+  by_cases hp : P
+  · exact hp
+  · simp only [hp, ite_false] at h
+    split at h <;> simp_all
+
 end Qed

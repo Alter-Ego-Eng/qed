@@ -821,3 +821,39 @@ fn generated_unique_ids_agree_with_the_gate() {
     }
     assert!(seen.0 > 5 && seen.1 >= 1, "{seen:?}");
 }
+
+/// The rules of `model/self/psm.tuml` that decide the platform gate (step
+/// 28c), generated into Rust: the shop's platforms meet them, and the broken
+/// platform fixture breaks each one whose catalogue entry the gate reports.
+#[test]
+fn generated_platform_rules_agree_with_the_platform_gate() {
+    use tuml::psm::Platform;
+    let rules = |p: &Platform| -> Vec<(&str, bool)> {
+        vec![
+            ("P.Route", p.api.routes_are_distinct()),
+            ("P.ForeignKey", p.foreign_keys_join_what_exists()),
+            ("P.SecretRef", p.settings_name_declared_secrets()),
+            ("P.SecretValue", p.credentials_are_never_written()),
+            (
+                "P.Replicas",
+                p.replicas_are_a_range() && p.services_start_within_the_scaling_bounds(),
+            ),
+        ]
+    };
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/fixtures");
+    for name in ["shop.local.psm.json", "shop.cloud.psm.json"] {
+        let p: Platform =
+            serde_json::from_str(&std::fs::read_to_string(root.join(name)).unwrap()).unwrap();
+        for (rule, ok) in rules(&p) {
+            assert!(ok, "{name}: {rule}");
+        }
+    }
+    let broken: Platform = serde_json::from_str(
+        &std::fs::read_to_string(root.join("platform/broken.psm.json")).unwrap(),
+    )
+    .unwrap();
+    let expected = std::fs::read_to_string(root.join("platform/broken.expected.json")).unwrap();
+    for (rule, ok) in rules(&broken) {
+        assert_eq!(!ok, expected.contains(&format!("\"{rule}\"")), "{rule}");
+    }
+}

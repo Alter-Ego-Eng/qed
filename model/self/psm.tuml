@@ -84,6 +84,27 @@ Rule "replicas are a range" for a Platform:
 > At least one replica, and no more than the maximum (catalogue entry
 > P.Replicas).
 
+Rule "foreign keys join what exists" for a Platform:
+  for each table of the tables of the database, for each key of the foreign keys of the table, (there is an other of the tables of the database such that the name of the other is equal to the target of the key) and (there is a column of the columns of the table such that the name of the column is equal to the column of the key).
+> A foreign key joins a column of its own table to a table that exists
+> (catalogue entry P.ForeignKey).
+
+Rule "settings name declared secrets" for a Platform:
+  for each component of the components of the deployment, for each setting of the settings of the component, the secret of the setting is absent or (there is a secret of the secrets of the security such that the name of the secret is equal to the secret of the setting).
+> A setting taken from a secret names one the security section declares
+> (catalogue entry P.SecretRef).
+
+Rule "credentials are never written" for a Platform:
+  for each component of the components of the deployment, for each setting of the settings of the component, the value of the setting is absent or not (the name of the setting contains "PASSWORD" or the name of the setting contains "TOKEN" or the name of the setting contains "SECRET" or the characters (the length of the name of the setting minus 3) to (the length of the name of the setting) of the name of the setting is equal to "_URL").
+> A setting whose name says it holds a credential (a password, a token, a
+> secret, or a URL that carries them) refers to a secret instead of
+> holding a value (catalogue entry P.SecretValue).
+
+Rule "services start within the scaling bounds" for a Platform:
+  for each component of the components of the deployment, the kind of the component is not equal to Service or (the replicas of the component is at least the min replicas of the scaling and the replicas of the component is at most the max replicas of the scaling).
+> A service starts with a number of replicas its scaling allows
+> (catalogue entry P.Replicas).
+
 A Database has:
   - engine: DatabaseEngine
   - tables: list of Table
@@ -139,6 +160,10 @@ A ForeignKey has:
 An Api has:
   - base path: text
   - operations: list of Operation
+
+Rule "routes are distinct" for an Api:
+  no two operations have the same method and the same path.
+> A request reaches one operation (catalogue entry P.Route).
 
 An Operation has:
   - id: identifier

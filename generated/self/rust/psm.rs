@@ -620,6 +620,38 @@ impl Platform {
 }
 
 #[rustfmt::skip]
+impl Platform {
+    /// Rule "foreign keys join what exists": for each table of the tables of the database, for each key of the foreign keys of the table, (there is an other of the tables of the database such that the name of the other is equal to the target of the key) and (there is a column of the columns of the table such that the name of the column is equal to the column of the key).
+    pub fn foreign_keys_join_what_exists(&self) -> bool {
+        self.database.tables.iter().all(|table| table.foreign_keys.iter().all(|key| self.database.tables.iter().any(|other| other.name == key.target) && table.columns.iter().any(|column| column.name == key.column)))
+    }
+}
+
+#[rustfmt::skip]
+impl Platform {
+    /// Rule "settings name declared secrets": for each component of the components of the deployment, for each setting of the settings of the component, the secret of the setting is absent or (there is a secret of the secrets of the security such that the name of the secret is equal to the secret of the setting).
+    pub fn settings_name_declared_secrets(&self) -> bool {
+        self.deployment.components.iter().all(|component| component.settings.iter().all(|setting| setting.secret.is_none() || self.security.secrets.iter().any(|secret| setting.secret.as_ref().is_some_and(|v| secret.name == *v))))
+    }
+}
+
+#[rustfmt::skip]
+impl Platform {
+    /// Rule "credentials are never written": for each component of the components of the deployment, for each setting of the settings of the component, the value of the setting is absent or not (the name of the setting contains "PASSWORD" or the name of the setting contains "TOKEN" or the name of the setting contains "SECRET" or the characters (the length of the name of the setting minus 3) to (the length of the name of the setting) of the name of the setting is equal to "_URL").
+    pub fn credentials_are_never_written(&self) -> bool {
+        self.deployment.components.iter().all(|component| component.settings.iter().all(|setting| setting.value.is_none() || (!(((crate::rule_terms::contains(&setting.name, "PASSWORD") || crate::rule_terms::contains(&setting.name, "TOKEN")) || crate::rule_terms::contains(&setting.name, "SECRET")) || (crate::rule_terms::slice(&setting.name, crate::rule_terms::length(&setting.name) - 3, crate::rule_terms::length(&setting.name)) == "_URL")))))
+    }
+}
+
+#[rustfmt::skip]
+impl Platform {
+    /// Rule "services start within the scaling bounds": for each component of the components of the deployment, the kind of the component is not equal to Service or (the replicas of the component is at least the min replicas of the scaling and the replicas of the component is at most the max replicas of the scaling).
+    pub fn services_start_within_the_scaling_bounds(&self) -> bool {
+        self.deployment.components.iter().all(|component| (component.kind != ComponentKind::Service) || ((component.replicas >= self.scaling.min_replicas) && (component.replicas <= self.scaling.max_replicas)))
+    }
+}
+
+#[rustfmt::skip]
 impl Table {
     /// Rule "a table has a primary key": there is a column of the columns such that the primary key of the column is equal to true.
     pub fn a_table_has_a_primary_key(&self) -> bool {
@@ -632,6 +664,14 @@ impl Column {
     /// Rule "arrays and lengths are sizes": (the max elements is absent or (the max elements is at least 2 and the primary key is equal to false)) and (the max length is absent or (the max length is at least 1 and the type is equal to Text)).
     pub fn arrays_and_lengths_are_sizes(&self) -> bool {
         (self.max_elements.is_none() || (self.max_elements.as_ref().is_some_and(|v| *v >= 2) && (!self.primary_key))) && (self.max_length.is_none() || (self.max_length.as_ref().is_some_and(|v| *v >= 1) && (self.r#type == SqlType::Text)))
+    }
+}
+
+#[rustfmt::skip]
+impl Api {
+    /// Rule "routes are distinct": no two operations have the same method and the same path.
+    pub fn routes_are_distinct(&self) -> bool {
+        crate::rule_terms::pairwise(&self.operations, |operation, other_operation| !((operation.method == other_operation.method) && (operation.path == other_operation.path)))
     }
 }
 

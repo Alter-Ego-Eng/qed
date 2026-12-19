@@ -74,7 +74,13 @@ rules shorter to write.
 **28c, hand-written checks replaced.** The structural checks of the Lean
 gate (`Qed/Gate/Structure.lean`, `StateMachine.lean`, the target, language
 and platform gates) move one by one to rules, each change checked by the
-gate fixtures and the gate benchmark (identical diagnostics).
+gate fixtures and the gate benchmark (identical diagnostics). On
+2026-12-19 the platform gate became rules entirely (`P.Route`,
+`P.ForeignKey`, `P.SecretRef`, `P.SecretValue` and the replicas of each
+service added to `psm.tuml`; a credential's name ending in `_URL` is read
+with a slice), with a Rust test that the generated rules and the gate
+agree on the fixtures. Left: `T.Fact` and `T.Values` of the target gate,
+three checks of the language gate, and the trace gate.
 
 **28d, navigation through associations.** `the country of the customer of
 the order` in services: the Lean semantics over a population of objects, the

@@ -87,15 +87,19 @@ message and hint of its catalogue entry, which name the element and say how
 to repair it. Fifteen checks of the gates are written this way so far:
 `S.Identifier` (eleven rules, one per kind of named element),
 `SM.Initial`, `SM.Endpoints`, `SM.Reachable`, `SM.FinalNoExit`, `S.AssociationEnds`,
-`S.Multiplicity`, `S.Superclass`, `S.Inheritance`, `S.AssociationEnd` (rules of `qed.tuml`), and `P.Auth`, `P.Tls`,
-`P.PrimaryKey`, `P.Replicas`, `P.Column` (rules of `psm.tuml`, the platform
-gate). `S.TypeResolves` is an operation of `qed.tuml` (`resolves`, with a
+`S.Multiplicity`, `S.Superclass`, `S.Inheritance`, `S.AssociationEnd`, `S.UniqueId` (rules of `qed.tuml`), and every check of the
+platform gate: `P.Auth`, `P.Tls`, `P.PrimaryKey`, `P.Replicas`, `P.Column`,
+`P.Route`, `P.ForeignKey`, `P.SecretRef` and `P.SecretValue` (rules of
+`psm.tuml`). Where a rule speaks of the whole platform (`no two operations
+have the same method and the same path`, `for each setting of the settings
+of the component, …`), the rule is what the gate guarantees, and the
+per-element check only says which element breaks it (`byRule` in
+`lean/Qed/Model.lean`). `S.TypeResolves` is an operation of `qed.tuml` (`resolves`, with a
 case for each kind of type, step 27): the gate keeps its readable
 specification, proves the generated function decides it
-(`Structure.resolves_iff`) and runs the generated code. Of the structural
-checks, only `S.UniqueId` is still hand-written: it counts the ids of every
-kind of element together, and the language has no union of lists of
-different classes. An optional value is an `Option` in Lean: `is absent` is `isNone`, and
+(`Structure.resolves_iff`) and runs the generated code. The structural
+checks are all rules now: `S.UniqueId` is the rule "every element has its
+own id", whose ids of every kind of element are joined with `followed by`. An optional value is an `Option` in Lean: `is absent` is `isNone`, and
 a comparison that reads it is `Option.any`, true only when it is present.
 A rule on the model's root reaches every element: `for each association of
 the associations, for each end of the ends of the association, …` becomes a
