@@ -258,6 +258,11 @@ initial state, and everything else is copied as it is. The structures of
 the result are then printed like any other class; only the methods that
 fire events are printed from the machine.
 
+The walks over unions read the structure too: the direct parts of a value
+of a recursive union (`children` in Rust, the `match` of a rule over parts
+in Lean) are the fields of each kind that hold the union itself, and Lean
+declares a record after the records its fields hold.
+
 ### Types of values, read from target models
 
 The types the self cartridge writes for qed's own values (`bool` and

@@ -507,24 +507,26 @@ impl<'m> Meta<'m> {
             Ok(format!("decide {}", self.lean_expr(c, &b, rule)?))
         };
         let mut arms = String::new();
-        for v in &self.variants[root.name.as_str()] {
+        // The fields of each kind that hold the union itself, as the
+        // structure transformation makes them (references hold ids).
+        for (variant, _, fields) in self.members(root) {
             let mut args = Vec::new();
             let mut terms = Vec::new();
-            for (i, a) in self.fields(v).iter().enumerate() {
-                if base_type(a, false) != root.name || a.kind != AttrKind::Value {
+            for (i, f) in fields.iter().enumerate() {
+                if !holds_named(f, &root.name) {
                     args.push("_".to_string());
                     continue;
                 }
                 let n = format!("part{}", i + 1);
-                if a.multiplicity.upper.is_none() {
-                    terms.push(self.lean_parts_list(all, var, body, &n, rule, c)?);
-                } else if a.multiplicity.lower == 0 {
-                    return Err(unsupported(
-                        rule,
-                        "an optional part (only single parts and lists)",
-                    ));
-                } else {
-                    terms.push(at(&n)?);
+                match f.shape {
+                    Shape::Many => terms.push(self.lean_parts_list(all, var, body, &n, rule, c)?),
+                    Shape::Optional => {
+                        return Err(unsupported(
+                            rule,
+                            "an optional part (only single parts and lists)",
+                        ));
+                    }
+                    Shape::Single => terms.push(at(&n)?),
                 }
                 args.push(n);
             }
@@ -533,7 +535,7 @@ impl<'m> Meta<'m> {
             }
             arms.push_str(&format!(
                 "\n      | .{}{} => {}",
-                v.name,
+                variant,
                 args.iter().map(|a| format!(" {a}")).collect::<String>(),
                 terms.join(&format!(" {join} "))
             ));

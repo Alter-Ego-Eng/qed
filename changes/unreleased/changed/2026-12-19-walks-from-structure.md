@@ -1,0 +1,1 @@
+- The self cartridge walks unions (`children`, rules over parts) and orders Lean declarations from the structure the transformation makes, not from the classes.

@@ -73,8 +73,6 @@ struct Meta<'m> {
     model: &'m Model,
     /// The models this one uses (step 32a): packages of one metamodel.
     used: &'m [Model],
-    /// Abstract class name -> its subclasses, in declaration order.
-    variants: BTreeMap<&'m str, Vec<&'m Class>>,
     /// The Lean operation being generated (`ops.rs`).
     lean_op: ops::LeanOpCell,
     /// The data structures, made by `model/transformations/structure.tuml`.
@@ -83,15 +81,13 @@ struct Meta<'m> {
 
 impl<'m> Meta<'m> {
     fn new(model: &'m Model) -> Result<Self, CartridgeError> {
+        // What the structures can say: an abstract class is a union of
+        // concrete kinds, one level deep.
         let by_name: BTreeMap<&str, &Class> =
             model.classes.iter().map(|c| (c.name.as_str(), c)).collect();
-        let mut variants: BTreeMap<&str, Vec<&Class>> = BTreeMap::new();
         for c in &model.classes {
-            if c.r#abstract {
-                if c.superclass.is_some() {
-                    return Err(unsupported(&c.id, "nested abstract classes"));
-                }
-                variants.entry(&c.name).or_default();
+            if c.r#abstract && c.superclass.is_some() {
+                return Err(unsupported(&c.id, "nested abstract classes"));
             }
         }
         for c in &model.classes {
@@ -105,16 +101,11 @@ impl<'m> Meta<'m> {
                         "only concrete subclasses of an abstract class",
                     ));
                 }
-                variants
-                    .get_mut(sup.as_str())
-                    .expect("abstract parent registered")
-                    .push(c);
             }
         }
         Ok(Self {
             model,
             used: &[],
-            variants,
             lean_op: Default::default(),
             st: qed_cartridge_api::structure::structure(model)?,
         })
@@ -307,29 +298,25 @@ impl<'m> Meta<'m> {
     fn rust_children(&self, c: &Class) -> String {
         let mut arms = vec![];
         let mut leaves = false;
-        for v in &self.variants[c.name.as_str()] {
-            let own: Vec<&Attribute> = self
-                .fields(v)
-                .into_iter()
-                .filter(|a| base_type(a, true) == c.name)
-                .collect();
+        // The fields of each kind that hold the union itself, as the
+        // structure transformation makes them.
+        for (variant, _, fields) in self.members(c) {
+            let own: Vec<&Field> = fields.iter().filter(|f| holds_named(f, &c.name)).collect();
             if own.is_empty() {
                 leaves = true;
                 continue;
             }
-            let names: Vec<String> = own.iter().map(|a| rust_ident(&snake(&a.name))).collect();
+            let names: Vec<String> = own.iter().map(|f| rust_ident(&snake(&f.name))).collect();
             let parts: Vec<String> = own
                 .iter()
                 .zip(&names)
-                .map(
-                    |(a, n)| match (a.multiplicity.lower, a.multiplicity.upper) {
-                        (_, None) => format!("{n}.iter_mut()"),
-                        (0, Some(1)) => format!("{n}.as_deref_mut()"),
-                        _ => format!("Some(&mut **{n})"),
-                    },
-                )
+                .map(|(f, n)| match f.shape {
+                    Shape::Many => format!("{n}.iter_mut()"),
+                    Shape::Optional => format!("{n}.as_deref_mut()"),
+                    Shape::Single => format!("Some(&mut **{n})"),
+                })
                 .collect();
-            arms.push((v.name.clone(), names, parts));
+            arms.push((variant.to_string(), names, parts));
         }
         if arms.is_empty() {
             return String::new();
@@ -418,19 +405,14 @@ impl<'m> Meta<'m> {
             .filter(|c| !self.is_variant(c))
             .collect();
         let index: BTreeMap<&str, &Class> = tops.iter().map(|c| (c.name.as_str(), *c)).collect();
+        // A record depends on the records its fields hold (references
+        // hold identifiers), as the structure transformation makes them.
         let deps = |c: &Class| -> Vec<&'m str> {
-            let members: Vec<&Class> = if c.r#abstract {
-                self.variants[c.name.as_str()].clone()
-            } else {
-                vec![c]
-            };
             let mut out = Vec::new();
-            for m in members {
-                for a in self.fields(m) {
-                    if let (AttrKind::Value, TypeRef::ClassTypeRef { target }) =
-                        (&a.kind, &a.r#type)
-                        && target != &c.name
-                        && let Some(t) = index.get(target.as_str())
+            for (_, _, fields) in self.members(c) {
+                for f in fields {
+                    if let Some(t) = f.named.as_deref().and_then(|n| index.get(n))
+                        && t.name != c.name
                     {
                         out.push(t.name.as_str());
                     }
