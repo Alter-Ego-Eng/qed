@@ -11,7 +11,8 @@
             "upper": 1
           },
           "name": "assembly",
-          "participant": "Part"
+          "participant": "Part",
+          "synonyms": []
         },
         {
           "description": null,
@@ -21,7 +22,8 @@
             "upper": null
           },
           "name": "components",
-          "participant": "Part"
+          "participant": "Part",
+          "synonyms": []
         }
       ],
       "id": "Assembly",
@@ -39,7 +41,8 @@
             "upper": null
           },
           "name": "replaced",
-          "participant": "Part"
+          "participant": "Part",
+          "synonyms": []
         },
         {
           "description": null,
@@ -49,7 +52,8 @@
             "upper": null
           },
           "name": "replacements",
-          "participant": "Part"
+          "participant": "Part",
+          "synonyms": []
         }
       ],
       "id": "Succession",
@@ -67,7 +71,8 @@
             "upper": 1
           },
           "name": "supplier",
-          "participant": "Supplier"
+          "participant": "Supplier",
+          "synonyms": []
         },
         {
           "description": null,
@@ -77,7 +82,8 @@
             "upper": null
           },
           "name": "supplies",
-          "participant": "Part"
+          "participant": "Part",
+          "synonyms": []
         }
       ],
       "id": "Supply",

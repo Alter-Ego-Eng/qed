@@ -92,6 +92,10 @@ An EnumLiteral has:
   - id: identifier
   - name: text
   - description: optional text
+  - synonyms: list of text
+    > Other names the value is also called (`Eco (also called
+    > Economy)`), read as the value wherever its name is (catalogue
+    > entry S.Synonym).
 
 Rule "the name of a value of an enumeration is an identifier" for an EnumLiteral:
   the name starts with a capital letter and the name has only letters and digits.
@@ -178,6 +182,10 @@ An AssociationEnd has:
   - participant: reference to Class
   - multiplicity: Multiplicity
   - description: optional text
+  - synonyms: list of text
+    > Other names the end is also called (`- spaces, also called rooms:
+    > list of Space`), read as the end wherever its name is, in
+    > navigation and in readings (catalogue entry S.Synonym).
 
 Rule "the name of an association end is an identifier" for an AssociationEnd:
   the name starts with a lowercase letter and the name has only letters and digits.

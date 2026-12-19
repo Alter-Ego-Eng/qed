@@ -48,13 +48,15 @@
             "description": null,
             "final": false,
             "id": "Tank.Use.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Tank.Use.Full",
-            "name": "Full"
+            "name": "Full",
+            "synonyms": []
           }
         ],
         "transitions": [

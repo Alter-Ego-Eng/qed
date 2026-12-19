@@ -61,18 +61,29 @@ impl<'t> Parser<'t> {
     pub(super) fn state(&mut self) -> Result<StateDecl, Error> {
         let name = self.upper("a state name")?;
         let (mut initial, mut is_final) = (false, false);
+        let mut synonyms = Vec::new();
+        // `(initial)`, `(final)`, `(also called Active)`, `(initial, also
+        // called Waiting)` (step 37a).
         if self.at(&Tok::LParen) {
             self.bump();
-            if self.eat_word("initial") {
-                initial = true;
-                if self.eat_word("and") {
-                    self.word("final")?;
+            if !self.is_word("also") {
+                if self.eat_word("initial") {
+                    initial = true;
+                    if self.eat_word("and") {
+                        self.word("final")?;
+                        is_final = true;
+                    }
+                } else if self.eat_word("final") {
                     is_final = true;
+                } else {
+                    return self.error("\"initial\", \"final\" or \"also called\"");
                 }
-            } else if self.eat_word("final") {
-                is_final = true;
+                if self.at(&Tok::Comma) {
+                    self.bump();
+                    self.also_called_upper("another name of the state", &mut synonyms)?;
+                }
             } else {
-                return self.error("\"initial\" or \"final\"");
+                self.also_called_upper("another name of the state", &mut synonyms)?;
             }
             self.punct(Tok::RParen)?;
         }
@@ -81,6 +92,7 @@ impl<'t> Parser<'t> {
             initial,
             is_final,
             description: None,
+            synonyms,
         })
     }
 
@@ -284,11 +296,14 @@ impl<'t> Parser<'t> {
                     .error("\"- the …\": the readings of an association come after its ends");
             }
             let end_name = self.name("an association end name")?;
+            // `- spaces, also called rooms: list of Space` (step 37a).
+            let synonyms = self.other_lower_names("another name of the end")?;
             self.punct(Tok::Colon)?;
             let mult = self.multiplicity()?;
             let participant = self.upper("a type name")?;
             ends.push(EndDecl {
                 name: end_name,
+                synonyms,
                 mult,
                 participant,
                 description: self.description(),

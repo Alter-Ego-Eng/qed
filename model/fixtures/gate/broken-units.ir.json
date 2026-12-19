@@ -400,13 +400,15 @@
             "description": null,
             "final": false,
             "id": "Room.Life.Planned",
-            "name": "Planned"
+            "name": "Planned",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Room.Life.Built",
-            "name": "Built"
+            "name": "Built",
+            "synonyms": []
           }
         ],
         "transitions": [

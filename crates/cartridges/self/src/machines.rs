@@ -45,6 +45,7 @@ pub(super) fn lower(model: &Model) -> Result<Model, CartridgeError> {
                     id: format!("{}.{}", sm.name, s.name),
                     name: s.name.clone(),
                     description: s.description.clone(),
+                    synonyms: s.synonyms.clone(),
                 })
                 .collect(),
             description: Some(format!(

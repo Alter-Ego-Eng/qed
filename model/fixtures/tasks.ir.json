@@ -11,7 +11,8 @@
             "upper": 1
           },
           "name": "assignee",
-          "participant": "Person"
+          "participant": "Person",
+          "synonyms": []
         },
         {
           "description": null,
@@ -21,7 +22,8 @@
             "upper": null
           },
           "name": "tasks",
-          "participant": "Task"
+          "participant": "Task",
+          "synonyms": []
         }
       ],
       "id": "Assigns",
@@ -215,19 +217,22 @@
             "description": null,
             "final": false,
             "id": "Task.Progress.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Task.Progress.Started",
-            "name": "Started"
+            "name": "Started",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Task.Progress.Done",
-            "name": "Done"
+            "name": "Done",
+            "synonyms": []
           }
         ],
         "transitions": [

@@ -11,7 +11,8 @@
             "upper": 1
           },
           "name": "customer",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         },
         {
           "description": null,
@@ -21,7 +22,8 @@
             "upper": null
           },
           "name": "orders",
-          "participant": "Order"
+          "participant": "Order",
+          "synonyms": []
         }
       ],
       "id": "Places",
@@ -209,31 +211,36 @@
             "description": null,
             "final": false,
             "id": "Order.Lifecycle.Draft",
-            "name": "Draft"
+            "name": "Draft",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Order.Lifecycle.Placed",
-            "name": "Placed"
+            "name": "Placed",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Order.Lifecycle.Paid",
-            "name": "Paid"
+            "name": "Paid",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Order.Lifecycle.Delivered",
-            "name": "Delivered"
+            "name": "Delivered",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Order.Lifecycle.Cancelled",
-            "name": "Cancelled"
+            "name": "Cancelled",
+            "synonyms": []
           }
         ],
         "transitions": [
@@ -384,12 +391,14 @@
         {
           "description": null,
           "id": "Currency.EUR",
-          "name": "EUR"
+          "name": "EUR",
+          "synonyms": []
         },
         {
           "description": null,
           "id": "Currency.USD",
-          "name": "USD"
+          "name": "USD",
+          "synonyms": []
         }
       ],
       "name": "Currency"

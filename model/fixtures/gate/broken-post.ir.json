@@ -72,7 +72,8 @@
             "description": null,
             "final": false,
             "id": "Meter.Counting.Counting",
-            "name": "Counting"
+            "name": "Counting",
+            "synonyms": []
           }
         ],
         "transitions": [

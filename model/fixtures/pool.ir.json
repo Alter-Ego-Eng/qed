@@ -125,7 +125,8 @@
             "description": null,
             "final": false,
             "id": "Pool.Use.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [

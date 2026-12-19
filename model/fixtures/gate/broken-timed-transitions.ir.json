@@ -48,13 +48,15 @@
             "description": null,
             "final": false,
             "id": "Lamp.Light.Off",
-            "name": "Off"
+            "name": "Off",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Lamp.Light.On",
-            "name": "On"
+            "name": "On",
+            "synonyms": []
           }
         ],
         "transitions": [

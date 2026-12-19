@@ -112,20 +112,26 @@ structure EnumLiteral where
   id : Id
   name : String
   description : Option String
+  /-- Other names the value is also called (`Eco (also called
+    Economy)`), read as the value wherever its name is (catalogue
+    entry S.Synonym). -/
+  synonyms : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson EnumLiteral where
   toJson x := .obj #[
     ("id", toJson x.id),
     ("name", toJson x.name),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("synonyms", (Json.ofArray toJson) x.synonyms)]
 
 instance : FromJson EnumLiteral where
   fromJson? j := do
     return {
       id := (← j.getWith fromJson? "id"),
       name := (← j.getWith fromJson? "name"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      synonyms := (← j.getWith (Json.toArray fromJson?) "synonyms") }
 
 structure Enum where
   id : Id
@@ -306,6 +312,10 @@ structure AssociationEnd where
   participant : Id
   multiplicity : Multiplicity
   description : Option String
+  /-- Other names the end is also called (`- spaces, also called rooms:
+    list of Space`), read as the end wherever its name is, in
+    navigation and in readings (catalogue entry S.Synonym). -/
+  synonyms : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson AssociationEnd where
@@ -314,7 +324,8 @@ instance : ToJson AssociationEnd where
     ("name", toJson x.name),
     ("participant", toJson x.participant),
     ("multiplicity", toJson x.multiplicity),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("synonyms", (Json.ofArray toJson) x.synonyms)]
 
 instance : FromJson AssociationEnd where
   fromJson? j := do
@@ -323,7 +334,8 @@ instance : FromJson AssociationEnd where
       name := (← j.getWith fromJson? "name"),
       participant := (← j.getWith fromJson? "participant"),
       multiplicity := (← j.getWith fromJson? "multiplicity"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      synonyms := (← j.getWith (Json.toArray fromJson?) "synonyms") }
 
 /-- A sentence that names an association by a verb, declared with it: the
   subject end, the verb's words, then the object end (`the house stands

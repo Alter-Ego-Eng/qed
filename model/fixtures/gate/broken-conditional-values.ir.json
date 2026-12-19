@@ -76,7 +76,8 @@
             "description": null,
             "final": false,
             "id": "Tank.Use.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [

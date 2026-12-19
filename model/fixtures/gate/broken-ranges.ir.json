@@ -177,13 +177,15 @@
             "description": null,
             "final": false,
             "id": "Heater.Control.Off",
-            "name": "Off"
+            "name": "Off",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Heater.Control.On",
-            "name": "On"
+            "name": "On",
+            "synonyms": []
           }
         ],
         "transitions": [

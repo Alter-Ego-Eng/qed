@@ -69,13 +69,15 @@
             "description": null,
             "final": false,
             "id": "Tank.Filling.Idle",
-            "name": "Idle"
+            "name": "Idle",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Tank.Filling.Full",
-            "name": "Full"
+            "name": "Full",
+            "synonyms": []
           }
         ],
         "transitions": [

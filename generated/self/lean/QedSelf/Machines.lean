@@ -48,6 +48,10 @@ structure State where
   name : String
   final : Bool
   description : Option String
+  /-- Other names the state is also called (`Running (also called
+    Active)`), read as the state wherever its name is (catalogue entry
+    S.Synonym). -/
+  synonyms : Array String
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson State where
@@ -55,7 +59,8 @@ instance : ToJson State where
     ("id", toJson x.id),
     ("name", toJson x.name),
     ("final", toJson x.final),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("synonyms", (Json.ofArray toJson) x.synonyms)]
 
 instance : FromJson State where
   fromJson? j := do
@@ -63,7 +68,8 @@ instance : FromJson State where
       id := (← j.getWith fromJson? "id"),
       name := (← j.getWith fromJson? "name"),
       final := (← j.getWith fromJson? "final"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      synonyms := (← j.getWith (Json.toArray fromJson?) "synonyms") }
 
 structure Event where
   name : String

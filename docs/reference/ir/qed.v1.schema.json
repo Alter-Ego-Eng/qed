@@ -57,13 +57,21 @@
         },
         "participant": {
           "type": "string"
+        },
+        "synonyms": {
+          "description": "Other names the end is also called (`- spaces, also called rooms:\nlist of Space`), read as the end wherever its name is, in\nnavigation and in readings (catalogue entry S.Synonym).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "id",
         "name",
         "participant",
-        "multiplicity"
+        "multiplicity",
+        "synonyms"
       ],
       "type": "object"
     },
@@ -390,11 +398,19 @@
         },
         "name": {
           "type": "string"
+        },
+        "synonyms": {
+          "description": "Other names the value is also called (`Eco (also called\nEconomy)`), read as the value wherever its name is (catalogue\nentry S.Synonym).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "id",
-        "name"
+        "name",
+        "synonyms"
       ],
       "type": "object"
     },

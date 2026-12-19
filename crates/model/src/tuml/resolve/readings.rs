@@ -17,8 +17,12 @@ fn names(words: &[String], end: &AssociationEnd) -> bool {
         return false;
     }
     let written = camel(words);
-    written == end.name
-        || crate::naming::plural(&crate::naming::snake(&written)) == crate::naming::snake(&end.name)
+    // The end's name or another name of it (step 37a), as written or in
+    // the singular.
+    std::iter::once(&end.name).chain(&end.synonyms).any(|name| {
+        written == *name
+            || crate::naming::plural(&crate::naming::snake(&written)) == crate::naming::snake(name)
+    })
 }
 
 /// Whether two forms of a verb's word differ at most by number, by

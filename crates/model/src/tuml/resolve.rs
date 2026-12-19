@@ -109,6 +109,8 @@ pub fn resolve_all_with(doc: &Document, used: &[Model]) -> Result<Model, Vec<Err
 struct Resolver {
     /// Enumeration name -> literal names.
     enums: BTreeMap<String, Vec<String>>,
+    /// Enumeration name -> other name of a value -> the value (step 37a).
+    value_synonyms: BTreeMap<String, BTreeMap<String, String>>,
     /// Class name -> index in `Model::classes`.
     classes: BTreeMap<String, usize>,
     /// Superclass of each class, by name.
@@ -339,6 +341,17 @@ impl Resolver {
                         name.text.clone(),
                         literals.iter().map(|l| l.name.text.clone()).collect(),
                     );
+                    self.value_synonyms.insert(
+                        name.text.clone(),
+                        literals
+                            .iter()
+                            .flat_map(|l| {
+                                l.synonyms
+                                    .iter()
+                                    .map(|s| (s.text.clone(), l.name.text.clone()))
+                            })
+                            .collect(),
+                    );
                 }
                 Decl::Code {
                     kind: syntax::CodeDeclKind::Type,
@@ -422,6 +435,7 @@ impl Resolver {
         for LiteralDecl {
             name: l,
             description,
+            synonyms,
         } in literals
         {
             if !seen.insert(&l.text) {
@@ -432,6 +446,7 @@ impl Resolver {
                 id: format!("{}.{}", name.text, l.text),
                 name: l.text.clone(),
                 description: description.clone(),
+                synonyms: synonyms.iter().map(|i| i.text.clone()).collect(),
             });
         }
         Enum {

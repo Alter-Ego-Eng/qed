@@ -1,0 +1,1 @@
+- Association ends, states and enumeration values may declare other names (`- spaces, also called rooms: list of Space`, `Running (also called Active)`, `Eco (also called Economy)`), read as the element wherever its name is and checked by S.Synonym in their scope.

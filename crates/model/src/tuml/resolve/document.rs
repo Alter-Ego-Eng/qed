@@ -17,6 +17,13 @@ impl Resolver {
                         e.name.clone(),
                         e.literals.iter().map(|l| l.name.clone()).collect(),
                     );
+                    r.value_synonyms.insert(
+                        e.name.clone(),
+                        e.literals
+                            .iter()
+                            .flat_map(|l| l.synonyms.iter().map(|s| (s.clone(), l.name.clone())))
+                            .collect(),
+                    );
                     imported_enums.push(e.clone());
                 } else {
                     r.note(Error::at(
@@ -377,12 +384,14 @@ impl Resolver {
                         );
                         continue;
                     };
+                    let synonyms = end.synonyms.iter().filter_map(|n| r.name(n).ok()).collect();
                     out.push(AssociationEnd {
                         id: format!("{}.{}", name.text, end_name),
                         name: end_name,
                         participant,
                         multiplicity: multiplicity(end.mult, None),
                         description: end.description.clone(),
+                        synonyms,
                     });
                 }
                 // An end skipped for its own problem leaves the association

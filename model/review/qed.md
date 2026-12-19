@@ -45,6 +45,7 @@ classDiagram
     id: identifier
     name: text
     description: optional text
+    synonyms: list of text
   }
   class Class {
     id: identifier
@@ -71,6 +72,7 @@ classDiagram
     id: identifier
     name: text
     description: optional text
+    synonyms: list of text
   }
   class Invariant {
     id: identifier
@@ -319,8 +321,16 @@ Rules:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **description**: optional text
+
+- **synonyms**: list of text
+
+  Other names the value is also called (`Eco (also called
+  Economy)`), read as the value wherever its name is (catalogue
+  entry S.Synonym).
 
 Rules:
 
@@ -464,10 +474,20 @@ Rules:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **participant**: reference to Class
+
 - **multiplicity**: Multiplicity
+
 - **description**: optional text
+
+- **synonyms**: list of text
+
+  Other names the end is also called (`- spaces, also called rooms:
+  list of Space`), read as the end wherever its name is, in
+  navigation and in readings (catalogue entry S.Synonym).
 
 Rules:
 

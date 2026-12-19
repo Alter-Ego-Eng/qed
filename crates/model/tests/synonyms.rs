@@ -93,3 +93,71 @@ fn an_enumeration_has_no_synonyms() {
             .to_string();
     assert!(e.contains("an enumeration has no other names"), "{e}");
 }
+
+const OTHERS: &str = "Model Homes, version 1.
+
+A Mode is one of: Off, Eco (also called Economy), Comfort.
+
+A House has:
+  - mode: Mode, initially Economy
+  - storeys: integer from 1 to 3, initially 1
+
+Rule \"usable\" for a House:
+  for each room that the house contains, the area of the room is at least 4.
+
+Rule \"warm\" for a House:
+  the mode is equal to Comfort or the mode is equal to Economy or the area of the lobby is at least 1.
+
+A Space has:
+  - area: integer from 0 to 200, initially 12
+
+Association Contains:
+  - house: House
+  - spaces, also called rooms: list of Space
+  - the house contains the spaces
+
+Association Hall:
+  - home: House
+  - hall, also called lobby: Space
+
+A Heater has:
+  - level: integer from 0 to 5, initially 0
+
+State machine Run for a Heater:
+  - states: Idle (initial, also called Waiting), Running (also called Active), Broken (final)
+  - on start, Waiting becomes Active
+  - on stop, Running becomes Idle
+  - on fail, Active becomes Broken
+
+The House Villa has:
+  - mode: Economy
+  - storeys: 2
+";
+
+#[test]
+fn ends_states_and_values_are_read_by_their_other_names() {
+    let m = tuml::parse(OTHERS).unwrap();
+    let json = qed_model::canonical::to_string(&m).unwrap();
+    // Each element is kept by its own name, with its other names.
+    for (id, other) in [
+        ("Mode.Eco", "Economy"),
+        ("Contains.spaces", "rooms"),
+        ("Hall.hall", "lobby"),
+        ("Heater.Run.Running", "Active"),
+        ("Heater.Run.Idle", "Waiting"),
+    ] {
+        assert!(json.contains(&format!("\"id\": \"{id}\"")), "{id}");
+        assert!(json.contains(&format!("\"{other}\"")), "{other}");
+    }
+    // Uses by other names resolve to the elements.
+    assert!(json.contains("\"literal\": \"Mode.Eco\""));
+    assert!(json.contains("\"end\": \"Contains.spaces\""));
+    assert!(json.contains("\"end\": \"Hall.hall\""));
+    assert!(
+        !json.contains("Mode.Economy")
+            && !json.contains("Run.Active")
+            && !json.contains("Run.Waiting")
+    );
+    // `qed fmt` keeps them as written.
+    assert_eq!(tuml::format(OTHERS).unwrap(), OTHERS);
+}

@@ -155,7 +155,8 @@
             "description": null,
             "final": false,
             "id": "Logger.Life.Idle",
-            "name": "Idle"
+            "name": "Idle",
+            "synonyms": []
           }
         ],
         "transitions": [

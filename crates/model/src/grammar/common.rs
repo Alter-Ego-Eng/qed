@@ -254,12 +254,39 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             "literals",
             alt(vec![
                 seq(vec![
-                    r("UPPER"),
-                    star(seq(vec![lit(","), r("UPPER")])),
+                    r("enumvalue"),
+                    star(seq(vec![lit(","), r("enumvalue")])),
                     lit("."),
                     d(),
                 ]),
-                seq(vec![d(), plus(seq(vec![lit("-"), r("UPPER"), d()]))]),
+                seq(vec![d(), plus(seq(vec![lit("-"), r("enumvalue"), d()]))]),
+            ]),
+        ),
+        (
+            // `Eco (also called Economy)` (step 37a).
+            "enumvalue",
+            seq(vec![
+                r("UPPER"),
+                opt(seq(vec![lit("("), r("othernames"), lit(")")])),
+            ]),
+        ),
+        (
+            "othernames",
+            seq(vec![
+                phrase("also called"),
+                r("UPPER"),
+                star(seq(vec![lit("or"), r("UPPER")])),
+            ]),
+        ),
+        (
+            // `, also called mail address` after an attribute's or an end's
+            // name (step 37a).
+            "lowernames",
+            seq(vec![
+                lit(","),
+                phrase("also called"),
+                r("name"),
+                star(seq(vec![lit("or"), r("name")])),
             ]),
         ),
         (
@@ -318,12 +345,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 lit("-"),
                 r("name"),
                 // `- email, also called mail address: text` (step 37a).
-                opt(seq(vec![
-                    lit(","),
-                    phrase("also called"),
-                    r("name"),
-                    star(seq(vec![lit("or"), r("name")])),
-                ])),
+                opt(r("lowernames")),
                 lit(":"),
                 r("type"),
                 opt(r("range")),
@@ -558,8 +580,15 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 opt(seq(vec![
                     lit("("),
                     alt(vec![
-                        seq(vec![lit("initial"), opt(phrase("and final"))]),
-                        lit("final"),
+                        seq(vec![
+                            alt(vec![
+                                seq(vec![lit("initial"), opt(phrase("and final"))]),
+                                lit("final"),
+                            ]),
+                            opt(seq(vec![lit(","), r("othernames")])),
+                        ]),
+                        // `Running (also called Active)` (step 37a).
+                        r("othernames"),
                     ]),
                     lit(")"),
                 ])),
@@ -709,6 +738,7 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
             seq(vec![
                 lit("-"),
                 r("name"),
+                opt(r("lowernames")),
                 lit(":"),
                 opt(r("multiplicity")),
                 r("UPPER"),

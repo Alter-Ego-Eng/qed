@@ -127,7 +127,8 @@
             "description": null,
             "final": false,
             "id": "Basket.Filling.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [

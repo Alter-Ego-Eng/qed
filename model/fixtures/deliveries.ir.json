@@ -11,7 +11,8 @@
             "upper": 1
           },
           "name": "customer",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         },
         {
           "description": null,
@@ -21,7 +22,8 @@
             "upper": null
           },
           "name": "deliveries",
-          "participant": "Delivery"
+          "participant": "Delivery",
+          "synonyms": []
         }
       ],
       "id": "Receives",
@@ -39,7 +41,8 @@
             "upper": null
           },
           "name": "residents",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         },
         {
           "description": null,
@@ -49,7 +52,8 @@
             "upper": 1
           },
           "name": "country",
-          "participant": "Country"
+          "participant": "Country",
+          "synonyms": []
         }
       ],
       "id": "Lives",
@@ -67,7 +71,8 @@
             "upper": 1
           },
           "name": "origin",
-          "participant": "Country"
+          "participant": "Country",
+          "synonyms": []
         },
         {
           "description": null,
@@ -77,7 +82,8 @@
             "upper": null
           },
           "name": "departures",
-          "participant": "Delivery"
+          "participant": "Delivery",
+          "synonyms": []
         }
       ],
       "id": "Leaves",
@@ -95,7 +101,8 @@
             "upper": 1
           },
           "name": "border",
-          "participant": "Country"
+          "participant": "Country",
+          "synonyms": []
         },
         {
           "description": null,
@@ -105,7 +112,8 @@
             "upper": null
           },
           "name": "crossings",
-          "participant": "Delivery"
+          "participant": "Delivery",
+          "synonyms": []
         }
       ],
       "id": "Crosses",
@@ -123,7 +131,8 @@
             "upper": 1
           },
           "name": "sponsor",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         },
         {
           "description": null,
@@ -133,7 +142,8 @@
             "upper": null
           },
           "name": "sponsored",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         }
       ],
       "id": "Sponsors",
@@ -769,13 +779,15 @@
             "description": null,
             "final": false,
             "id": "Delivery.Route.Waiting",
-            "name": "Waiting"
+            "name": "Waiting",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Delivery.Route.Shipped",
-            "name": "Shipped"
+            "name": "Shipped",
+            "synonyms": []
           }
         ],
         "transitions": [

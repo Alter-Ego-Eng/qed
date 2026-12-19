@@ -117,31 +117,36 @@
             "description": null,
             "final": false,
             "id": "Tank.Use.Empty",
-            "name": "Empty"
+            "name": "Empty",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Tank.Use.Filling",
-            "name": "Filling"
+            "name": "Filling",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Tank.Use.Blocked",
-            "name": "Blocked"
+            "name": "Blocked",
+            "synonyms": []
           },
           {
             "description": null,
             "final": false,
             "id": "Tank.Use.Leaking",
-            "name": "Leaking"
+            "name": "Leaking",
+            "synonyms": []
           },
           {
             "description": null,
             "final": true,
             "id": "Tank.Use.Closed",
-            "name": "Closed"
+            "name": "Closed",
+            "synonyms": []
           }
         ],
         "transitions": [

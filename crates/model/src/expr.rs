@@ -240,16 +240,20 @@ pub fn far_end<'m>(
         }
         kinds.push(sup);
     }
-    model
-        .associations
-        .iter()
-        .filter(|a| a.ends.len() == 2)
-        .find_map(|a| {
-            (0..2).find_map(|i| {
-                let (far, near) = (&a.ends[i], &a.ends[1 - i]);
-                (far.name == name && kinds.contains(&near.participant)).then_some(far)
+    // By its name first, then by another name of the end (step 37a).
+    let find = |named: &dyn Fn(&crate::ir::AssociationEnd) -> bool| {
+        model
+            .associations
+            .iter()
+            .filter(|a| a.ends.len() == 2)
+            .find_map(|a| {
+                (0..2).find_map(|i| {
+                    let (far, near) = (&a.ends[i], &a.ends[1 - i]);
+                    (named(far) && kinds.contains(&near.participant)).then_some(far)
+                })
             })
-        })
+    };
+    find(&|e| e.name == name).or_else(|| find(&|e| e.synonyms.iter().any(|s| s == name)))
 }
 
 /// Whether a value may be absent, so that `is present` applies to it: an

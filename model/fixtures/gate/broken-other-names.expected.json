@@ -1,0 +1,23 @@
+[
+  {
+    "element": "Heater.Run.Running",
+    "hint": "choose a capitalised name that no other state of the machine has, or remove it",
+    "message": "the other name \"Broken\" is already the name of another element: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Mode.Eco",
+    "hint": "choose a capitalised name that no other value of the enumeration has, or remove it",
+    "message": "the other name \"Off\" is already the name of another element: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  },
+  {
+    "element": "Hall.hall",
+    "hint": "choose lowercase words that no attribute or other end the class reads has, or remove them",
+    "message": "the other name \"storeys\" is already the name of another element: a name must mean one element",
+    "rule": "S.Synonym",
+    "severity": "Error"
+  }
+]

@@ -178,3 +178,10 @@ deterministic for a given data version.
   resolving the edited text); listed first in reports, JSON and editor
   quick fixes, never applied unasked. Not yet: rewrites in patches, and
   rewrites that also add the reading to declare.
+- 2026-12-19: 37a extended to association ends (`- spaces, also called
+  rooms: list of Space`, read in navigation, readings, queries and
+  objects), states (`Running (also called Active)`, `Idle (initial, also
+  called Waiting)`) and enumeration values (`Eco (also called Economy)`);
+  IR `synonyms` on AssociationEnd, State and EnumLiteral; S.Synonym checks
+  each in its scope (machine, enumeration, the near class's attributes
+  and far ends). Not yet: patches that name an element by another name.

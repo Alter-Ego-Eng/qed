@@ -114,12 +114,20 @@
         },
         "name": {
           "type": "string"
+        },
+        "synonyms": {
+          "description": "Other names the state is also called (`Running (also called\nActive)`), read as the state wherever its name is (catalogue entry\nS.Synonym).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
         "id",
         "name",
-        "final"
+        "final",
+        "synonyms"
       ],
       "type": "object"
     },

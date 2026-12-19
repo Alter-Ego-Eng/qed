@@ -133,7 +133,8 @@
             "description": null,
             "final": false,
             "id": "Counter.Counting.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [

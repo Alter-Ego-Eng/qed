@@ -201,7 +201,11 @@ impl Resolver {
             }
             T::State(st) => {
                 let sm = machine(st.pos)?;
-                match sm.states.iter().find(|x| x.name == st.text) {
+                match sm
+                    .states
+                    .iter()
+                    .find(|x| x.name == st.text || x.synonyms.contains(&st.text))
+                {
                     Some(x) => Ok(x.id.clone()),
                     None => Err(
                         Error::at(st.pos, format!("{} has no state {}", sm.name, st.text))

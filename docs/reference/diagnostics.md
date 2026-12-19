@@ -176,7 +176,7 @@ patch, never in a table. `qed rules` prints the catalogue.
 | Rule | Element | Specification |
 | --- | --- | --- |
 | `S.Identifier` | any named element | the name is an identifier: `Order` (capital, letters and digits) or `itemCount` (lowercase first) |
-| `S.Synonym` | class or attribute | a synonym is an identifier of the element's kind (`Client`, `mailAddress`), names no other element of its namespace (the model's types and associations for a class; the attributes and derived values of its class for an attribute), and is declared once |
+| `S.Synonym` | class, attribute, state, enumeration value or association end | a synonym is an identifier of the element's kind (`Client`, `mailAddress`), names no other element of its namespace (the model's types and associations for a class; the attributes and derived values of its class for an attribute; the states of its machine for a state; the values of its enumeration for a value; the attributes and far ends of the near class for an end), and is declared once |
 | `S.UniqueId` | any element | every id is used by exactly one element |
 | `S.Superclass` | class | `is a kind of` names a declared class |
 | `S.Inheritance` | class | no class is a kind of itself, directly or through other classes |

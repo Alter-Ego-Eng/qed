@@ -69,8 +69,10 @@ impl<'t> Parser<'t> {
                 while self.at(&Tok::Dash) {
                     self.bump();
                     let name = self.upper("an enumeration value")?;
+                    let synonyms = self.other_names("another name of the value")?;
                     literals.push(LiteralDecl {
                         name,
+                        synonyms,
                         description: self.description(),
                     });
                 }
@@ -79,8 +81,11 @@ impl<'t> Parser<'t> {
                     return self.error("an enumeration value (a description of a one-line enumeration goes after its \".\")");
                 }
                 loop {
+                    let name = self.upper("an enumeration value")?;
+                    let synonyms = self.other_names("another name of the value")?;
                     literals.push(LiteralDecl {
-                        name: self.upper("an enumeration value")?,
+                        name,
+                        synonyms,
                         description: None,
                     });
                     if !self.at(&Tok::Comma) {
@@ -146,23 +151,58 @@ impl<'t> Parser<'t> {
         }
     }
 
+    /// `(also called Economy or Eco)` after a value's or a state's name
+    /// (step 37a): none when no `(also` follows.
+    pub(super) fn other_names(&mut self, what: &str) -> Result<Vec<Ident>, Error> {
+        let mut out = Vec::new();
+        if self.at(&Tok::LParen) && self.is_word_at(1, "also") {
+            self.bump();
+            self.also_called_upper(what, &mut out)?;
+            self.punct(Tok::RParen)?;
+        }
+        Ok(out)
+    }
+
+    /// `also called X (or Y)*`, capitalised names.
+    pub(super) fn also_called_upper(
+        &mut self,
+        what: &str,
+        out: &mut Vec<Ident>,
+    ) -> Result<(), Error> {
+        self.word("also")?;
+        self.word("called")?;
+        loop {
+            out.push(self.upper(what)?);
+            if !self.eat_word("or") {
+                return Ok(());
+            }
+        }
+    }
+
+    /// `, also called x (or y)*`, lowercase names, after an attribute's or
+    /// an end's name: none when no comma follows.
+    pub(super) fn other_lower_names(&mut self, what: &str) -> Result<Vec<Name>, Error> {
+        let mut out = Vec::new();
+        if self.at(&Tok::Comma) {
+            self.bump();
+            self.word("also")?;
+            self.word("called")?;
+            loop {
+                out.push(self.name(what)?);
+                if !self.eat_word("or") {
+                    break;
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub(super) fn attribute(&mut self) -> Result<AttrDecl, Error> {
         {
             self.punct(Tok::Dash)?;
             let name = self.name("an attribute name")?;
             // `- email, also called mail address: text` (step 37a).
-            let mut synonyms = Vec::new();
-            if self.at(&Tok::Comma) {
-                self.bump();
-                self.word("also")?;
-                self.word("called")?;
-                loop {
-                    synonyms.push(self.name("another name of the attribute")?);
-                    if !self.eat_word("or") {
-                        break;
-                    }
-                }
-            }
+            let synonyms = self.other_lower_names("another name of the attribute")?;
             self.punct(Tok::Colon)?;
             let spec = self.type_spec()?;
             let range = self.range_with(spec.decimals.unwrap_or(0))?;

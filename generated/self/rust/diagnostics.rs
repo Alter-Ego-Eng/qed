@@ -32,11 +32,13 @@ pub enum ModelRule {
     /// the name is an identifier: `Order` (capital, letters and digits) or
     /// `itemCount` (lowercase first)
     SIdentifier,
-    /// Element: class or attribute.
+    /// Element: class, attribute, state, enumeration value or association end.
     /// a synonym is an identifier of the element's kind (`Client`,
     /// `mailAddress`), names no other element of its namespace (the model's
     /// types and associations for a class; the attributes and derived values
-    /// of its class for an attribute), and is declared once
+    /// of its class for an attribute; the states of its machine for a state;
+    /// the values of its enumeration for a value; the attributes and far ends
+    /// of the near class for an end), and is declared once
     SSynonym,
     /// Element: any element.
     /// every id is used by exactly one element
@@ -562,7 +564,7 @@ impl ModelRule {
                 "Element: any named element.\nthe name is an identifier: `Order` (capital, letters and digits) or\n`itemCount` (lowercase first)"
             }
             Self::SSynonym => {
-                "Element: class or attribute.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute), and is declared once"
+                "Element: class, attribute, state, enumeration value or association end.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute; the states of its machine for a state;\nthe values of its enumeration for a value; the attributes and far ends\nof the near class for an end), and is declared once"
             }
             Self::SUniqueId => "Element: any element.\nevery id is used by exactly one element",
             Self::SSuperclass => "Element: class.\n`is a kind of` names a declared class",

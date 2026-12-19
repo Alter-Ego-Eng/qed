@@ -20,11 +20,13 @@ inductive ModelRule where
     the name is an identifier: `Order` (capital, letters and digits) or
     `itemCount` (lowercase first) -/
   | SIdentifier
-  /-- Element: class or attribute.
+  /-- Element: class, attribute, state, enumeration value or association end.
     a synonym is an identifier of the element's kind (`Client`,
     `mailAddress`), names no other element of its namespace (the model's
     types and associations for a class; the attributes and derived values
-    of its class for an attribute), and is declared once -/
+    of its class for an attribute; the states of its machine for a state;
+    the values of its enumeration for a value; the attributes and far ends
+    of the near class for an end), and is declared once -/
   | SSynonym
   /-- Element: any element.
     every id is used by exactly one element -/
@@ -632,7 +634,7 @@ def ModelRule.name : ModelRule → _root_.String
 /-- The value's description in the model (empty if it has none). -/
 def ModelRule.description : ModelRule → _root_.String
   | .SIdentifier => "Element: any named element.\nthe name is an identifier: `Order` (capital, letters and digits) or\n`itemCount` (lowercase first)"
-  | .SSynonym => "Element: class or attribute.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute), and is declared once"
+  | .SSynonym => "Element: class, attribute, state, enumeration value or association end.\na synonym is an identifier of the element's kind (`Client`,\n`mailAddress`), names no other element of its namespace (the model's\ntypes and associations for a class; the attributes and derived values\nof its class for an attribute; the states of its machine for a state;\nthe values of its enumeration for a value; the attributes and far ends\nof the near class for an end), and is declared once"
   | .SUniqueId => "Element: any element.\nevery id is used by exactly one element"
   | .SSuperclass => "Element: class.\n`is a kind of` names a declared class"
   | .SInheritance => "Element: class.\nno class is a kind of itself, directly or through other classes"

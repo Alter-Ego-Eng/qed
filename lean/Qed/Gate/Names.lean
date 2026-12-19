@@ -9,7 +9,11 @@ written by other tools.
   an association of the model, and is no other class's; another name of an
   attribute (`- email, also called mail address`) is a lowercase identifier,
   names no attribute or derived value of its class, and is no other
-  attribute's of the class. So a name read in the model means one element.
+  attribute's of the class. Another name of a state names no state of its
+  machine, of a value no value of its enumeration, of an association end
+  (`- spaces, also called rooms`) no attribute of the near class and no
+  far end of its associations; none is another's of the same scope. So a
+  name read in the model means one element.
 -/
 import Qed.Report
 import Qed.Model
@@ -85,6 +89,8 @@ structure Synonym where
   name : String
   upper : Bool
   fault : Option String
+  /-- How to repair it. -/
+  repair : String
 
 /-- The first reason a synonym breaks S.Synonym, if any. -/
 def synonymFault (shape taken repeated : Bool) (kind : String) : Option String :=
@@ -93,18 +99,55 @@ def synonymFault (shape taken repeated : Bool) (kind : String) : Option String :
   else if repeated then some "is declared more than once"
   else none
 
+/-- Each end of a two-ended association as the far end, with the near one. -/
+def farNear (m : Model) : List (AssociationEnd × AssociationEnd) :=
+  m.associations.toList.flatMap fun a =>
+    match a.ends.toList with
+    | [x, y] => [(x, y), (y, x)]
+    | _ => []
+
 def synonyms (m : Model) : List Synonym :=
   let classSyns := m.classes.toList.flatMap (·.synonyms.toList)
-  m.classes.toList.flatMap fun c =>
+  let upperFix := "choose a capitalised name that no type, association or other class has, or remove it"
+  let lowerFix := "choose lowercase words that no attribute or derived value of the class has, or remove them"
+  (m.classes.toList.flatMap fun c =>
     let own := c.attrs.toList.map (·.name) ++ c.derived.toList.map (·.name)
     let attrSyns := c.attrs.toList.flatMap (·.synonyms.toList)
     c.synonyms.toList.map (fun s =>
       ⟨c.id, s, true, synonymFault (upperIdent s) ((topNames m).contains s)
-        (classSyns.count s != 1) "a capitalised identifier, such as Client"⟩)
-    ++ c.attrs.toList.flatMap fun a =>
+        (classSyns.count s != 1) "a capitalised identifier, such as Client", upperFix⟩)
+    ++ c.attrs.toList.flatMap (fun a =>
       a.synonyms.toList.map fun s =>
         ⟨a.id, s, false, synonymFault (lowerIdent s) (own.contains s)
-          (attrSyns.count s != 1) "a lowercase identifier, such as mailAddress"⟩
+          (attrSyns.count s != 1) "a lowercase identifier, such as mailAddress", lowerFix⟩)
+    -- States: unique among the states of the machine.
+    ++ (c.statemachine.map (fun sm =>
+      let names := sm.states.toList.map (·.name)
+      let syns := sm.states.toList.flatMap (·.synonyms.toList)
+      sm.states.toList.flatMap fun st =>
+        st.synonyms.toList.map fun s =>
+          ⟨st.id, s, true, synonymFault (upperIdent s) (names.contains s)
+            (syns.count s != 1) "a capitalised identifier, such as Active",
+            "choose a capitalised name that no other state of the machine has, or remove it"⟩)).getD [])
+  -- Values: unique among the values of the enumeration.
+  ++ m.enums.toList.flatMap (fun e =>
+    let names := e.literals.toList.map (·.name)
+    let syns := e.literals.toList.flatMap (·.synonyms.toList)
+    e.literals.toList.flatMap fun l =>
+      l.synonyms.toList.map fun s =>
+        ⟨l.id, s, true, synonymFault (upperIdent s) (names.contains s)
+          (syns.count s != 1) "a capitalised identifier, such as Economy",
+          "choose a capitalised name that no other value of the enumeration has, or remove it"⟩)
+  -- Ends: unique among what the near class reads by name, its attributes
+  -- and the far ends of its associations.
+  ++ (farNear m).flatMap (fun (f, n) =>
+    let fars := ((farNear m).filter (·.2.participant == n.participant)).map (·.1)
+    let attrs := ((m.classes.toList.find? (·.id == n.participant)).map
+      (fun c => c.attrs.toList.map (·.name))).getD []
+    f.synonyms.toList.map fun s =>
+      ⟨f.id, s, false, synonymFault (lowerIdent s) ((fars.map (·.name) ++ attrs).contains s)
+        ((fars.flatMap (·.synonyms.toList)).count s != 1) "a lowercase identifier, such as rooms",
+        "choose lowercase words that no attribute or other end the class reads has, or remove them"⟩)
 
 def SynonymOk (n : Synonym) : Prop := n.fault = none
 
@@ -116,8 +159,7 @@ def synonymOk (n : Synonym) : Option Diagnostic :=
   require (SynonymOk n)
     (err n.id ModelRule.SSynonym
       s!"the other name \"{n.name}\" {n.fault.getD ""}: a name must mean one element"
-      (if n.upper then "choose a capitalised name that no type, association or other class has, or remove it"
-       else "choose lowercase words that no attribute or derived value of the class has, or remove them"))
+      n.repair)
 
 def Spec (m : Model) : Prop := NamesValid m ∧ SynonymSpec m
 

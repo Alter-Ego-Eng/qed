@@ -36,14 +36,20 @@ impl Resolver {
                 name: s.name.text.clone(),
                 r#final: s.is_final,
                 description: s.description.clone(),
+                synonyms: s.synonyms.iter().map(|i| i.text.clone()).collect(),
             });
         }
         if initial.is_none() {
             self.note(Error::at(name.pos, "mark one state as (initial)"));
         }
         let state_id = |s: &Ident| -> Result<String, Error> {
-            if out_states.iter().any(|o| o.name == s.text) {
-                Ok(format!("{sm_id}.{}", s.text))
+            // A state by its name, or by another name (step 37a).
+            if let Some(o) = out_states
+                .iter()
+                .find(|o| o.name == s.text)
+                .or_else(|| out_states.iter().find(|o| o.synonyms.contains(&s.text)))
+            {
+                Ok(format!("{sm_id}.{}", o.name))
             } else {
                 Err(Error::at(s.pos, format!("unknown state {}", s.text))
                     .about(&s.text, out_states.iter().map(|o| o.name.clone())))

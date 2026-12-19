@@ -1,0 +1,445 @@
+{
+  "associations": [
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Contains.house",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "house",
+          "participant": "House",
+          "synonyms": []
+        },
+        {
+          "description": null,
+          "id": "Contains.spaces",
+          "multiplicity": {
+            "lower": 0,
+            "upper": null
+          },
+          "name": "spaces",
+          "participant": "Space",
+          "synonyms": [
+            "rooms"
+          ]
+        }
+      ],
+      "id": "Contains",
+      "name": "Contains",
+      "readings": [
+        {
+          "object": "Contains.spaces",
+          "subject": "Contains.house",
+          "verb": "contains"
+        }
+      ]
+    },
+    {
+      "description": null,
+      "ends": [
+        {
+          "description": null,
+          "id": "Hall.home",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "home",
+          "participant": "House",
+          "synonyms": []
+        },
+        {
+          "description": null,
+          "id": "Hall.hall",
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "hall",
+          "participant": "Space",
+          "synonyms": [
+            "storeys"
+          ]
+        }
+      ],
+      "id": "Hall",
+      "name": "Hall",
+      "readings": []
+    }
+  ],
+  "classes": [
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "House.mode",
+          "initial": {
+            "EnumLit": {
+              "literal": "Mode.Eco"
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "mode",
+          "range": null,
+          "synonyms": [],
+          "type": {
+            "EnumTypeRef": {
+              "target": "Mode"
+            }
+          },
+          "unit": null
+        },
+        {
+          "decimals": null,
+          "description": null,
+          "id": "House.storeys",
+          "initial": {
+            "IntLit": {
+              "value": 1
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "storeys",
+          "range": {
+            "max": 3,
+            "min": 1
+          },
+          "synonyms": [],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "House",
+      "invariants": [
+        {
+          "description": null,
+          "expr": {
+            "LinkedEach": {
+              "all": true,
+              "body": {
+                "Binary": {
+                  "lhs": {
+                    "Member": {
+                      "attr": "Space.area",
+                      "object": {
+                        "ParamRef": {
+                          "name": "room"
+                        }
+                      }
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 4
+                    }
+                  }
+                }
+              },
+              "end": "Contains.spaces",
+              "var": "room"
+            }
+          },
+          "id": "House.usable",
+          "name": "usable"
+        },
+        {
+          "description": null,
+          "expr": {
+            "Binary": {
+              "lhs": {
+                "Binary": {
+                  "lhs": {
+                    "Binary": {
+                      "lhs": {
+                        "AttrRef": {
+                          "attr": "House.mode"
+                        }
+                      },
+                      "op": "Eq",
+                      "rhs": {
+                        "EnumLit": {
+                          "literal": "Mode.Comfort"
+                        }
+                      }
+                    }
+                  },
+                  "op": "Or",
+                  "rhs": {
+                    "Binary": {
+                      "lhs": {
+                        "AttrRef": {
+                          "attr": "House.mode"
+                        }
+                      },
+                      "op": "Eq",
+                      "rhs": {
+                        "EnumLit": {
+                          "literal": "Mode.Eco"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "op": "Or",
+              "rhs": {
+                "Binary": {
+                  "lhs": {
+                    "Member": {
+                      "attr": "Space.area",
+                      "object": {
+                        "Linked": {
+                          "end": "Hall.hall"
+                        }
+                      }
+                    }
+                  },
+                  "op": "Ge",
+                  "rhs": {
+                    "IntLit": {
+                      "value": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "id": "House.warm",
+          "name": "warm"
+        }
+      ],
+      "name": "House",
+      "statemachine": null,
+      "superclass": null,
+      "synonyms": []
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Space.area",
+          "initial": {
+            "IntLit": {
+              "value": 12
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "area",
+          "range": {
+            "max": 200,
+            "min": 0
+          },
+          "synonyms": [],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Space",
+      "invariants": [],
+      "name": "Space",
+      "statemachine": null,
+      "superclass": null,
+      "synonyms": []
+    },
+    {
+      "abstract": false,
+      "attrs": [
+        {
+          "decimals": null,
+          "description": null,
+          "id": "Heater.level",
+          "initial": {
+            "IntLit": {
+              "value": 0
+            }
+          },
+          "kind": "Value",
+          "length": null,
+          "multiplicity": {
+            "lower": 1,
+            "upper": 1
+          },
+          "name": "level",
+          "range": {
+            "max": 5,
+            "min": 0
+          },
+          "synonyms": [],
+          "type": {
+            "PrimTypeRef": {
+              "prim": "Int"
+            }
+          },
+          "unit": null
+        }
+      ],
+      "derived": [],
+      "description": null,
+      "id": "Heater",
+      "invariants": [],
+      "name": "Heater",
+      "statemachine": {
+        "description": null,
+        "id": "Heater.Run",
+        "initial": "Heater.Run.Idle",
+        "name": "Run",
+        "states": [
+          {
+            "description": null,
+            "final": false,
+            "id": "Heater.Run.Idle",
+            "name": "Idle",
+            "synonyms": [
+              "Waiting"
+            ]
+          },
+          {
+            "description": null,
+            "final": false,
+            "id": "Heater.Run.Running",
+            "name": "Running",
+            "synonyms": [
+              "Broken"
+            ]
+          },
+          {
+            "description": null,
+            "final": true,
+            "id": "Heater.Run.Broken",
+            "name": "Broken",
+            "synonyms": []
+          }
+        ],
+        "transitions": [
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "start",
+              "params": []
+            },
+            "guard": null,
+            "id": "Heater.Run[Waiting->Running on start]",
+            "source": "Heater.Run.Idle",
+            "target": "Heater.Run.Running",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "stop",
+              "params": []
+            },
+            "guard": null,
+            "id": "Heater.Run[Running->Idle on stop]",
+            "source": "Heater.Run.Running",
+            "target": "Heater.Run.Idle",
+            "updates": []
+          },
+          {
+            "after": null,
+            "afterwards": null,
+            "calls": [],
+            "description": null,
+            "effect": [],
+            "event": {
+              "name": "fail",
+              "params": []
+            },
+            "guard": null,
+            "id": "Heater.Run[Running->Broken on fail]",
+            "source": "Heater.Run.Running",
+            "target": "Heater.Run.Broken",
+            "updates": []
+          }
+        ]
+      },
+      "superclass": null,
+      "synonyms": []
+    }
+  ],
+  "declared": [],
+  "description": null,
+  "enums": [
+    {
+      "description": null,
+      "id": "Mode",
+      "literals": [
+        {
+          "description": null,
+          "id": "Mode.Off",
+          "name": "Off",
+          "synonyms": []
+        },
+        {
+          "description": null,
+          "id": "Mode.Eco",
+          "name": "Eco",
+          "synonyms": [
+            "Off"
+          ]
+        },
+        {
+          "description": null,
+          "id": "Mode.Comfort",
+          "name": "Comfort",
+          "synonyms": []
+        }
+      ],
+      "name": "Mode"
+    }
+  ],
+  "instances": [],
+  "irVersion": 1,
+  "libraries": [],
+  "name": "Clashes",
+  "operations": [],
+  "preferences": [],
+  "queries": [],
+  "requirements": [],
+  "uses": [],
+  "version": 1
+}

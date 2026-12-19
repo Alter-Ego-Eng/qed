@@ -274,7 +274,7 @@ impl Resolver {
             .iter()
             .filter(ok)
             .flat_map(|a| a.ends.iter())
-            .find(|e| e.name == n)
+            .find(|e| e.name == n || e.synonyms.contains(&n))
         {
             return Ok(e.id.clone());
         }

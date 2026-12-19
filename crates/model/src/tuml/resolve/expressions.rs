@@ -629,15 +629,24 @@ impl Resolver {
 
 impl Resolver {
     pub(super) fn enum_literal(&self, id: &Ident) -> Result<Expr, Error> {
-        let owners: Vec<&String> = self
+        // A value by its name, or by another name (step 37a).
+        let owners: Vec<(&String, String)> = self
             .enums
             .iter()
-            .filter(|(_, ls)| ls.contains(&id.text))
-            .map(|(e, _)| e)
+            .filter_map(|(e, ls)| {
+                if ls.contains(&id.text) {
+                    Some((e, id.text.clone()))
+                } else {
+                    self.value_synonyms
+                        .get(e)
+                        .and_then(|m| m.get(&id.text))
+                        .map(|v| (e, v.clone()))
+                }
+            })
             .collect();
         match owners.as_slice() {
-            [owner] => Ok(Expr::EnumLit {
-                literal: format!("{owner}.{}", id.text),
+            [(owner, value)] => Ok(Expr::EnumLit {
+                literal: format!("{owner}.{value}"),
             }),
             [] => Err(Error::at(
                 id.pos,

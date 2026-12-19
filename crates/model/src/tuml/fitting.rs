@@ -47,6 +47,30 @@ fn end_of(e: &syntax::EndDecl) -> End {
         singular.push(name.replace('_', " "));
         plurals.push(plural(&name).replace('_', " "));
     }
+    // Other names of the end (step 37a): a plural (`rooms`) gives its
+    // singular by spelling.
+    for syn in &e.synonyms {
+        let n = syn.words.join("_");
+        let stem = ["ies", "es", "s"].iter().find_map(|end| {
+            let stem = n.strip_suffix(end)?;
+            let stem = if *end == "ies" {
+                format!("{stem}y")
+            } else {
+                stem.to_string()
+            };
+            (plural(&stem) == n).then_some(stem)
+        });
+        match stem {
+            Some(st) => {
+                singular.push(st.replace('_', " "));
+                plurals.push(n.replace('_', " "));
+            }
+            None => {
+                singular.push(n.replace('_', " "));
+                plurals.push(plural(&n).replace('_', " "));
+            }
+        }
+    }
     End {
         singular,
         plural: plurals,

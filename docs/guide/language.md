@@ -143,10 +143,11 @@ Built-in types: `text`, `integer`, `decimal`, `boolean`, `identifier`, and
 
 ### Other names
 
-Real projects call one thing by several names. A class or an attribute may
-declare other names, `also called`, after its own; each reads as the
-element wherever its name would (types, rules, derived values, state
-machines, associations, queries, requirements, objects):
+Real projects call one thing by several names. A class, an attribute, an
+association end, a state or an enumeration value may declare other names,
+`also called`, after its own; each reads as the element wherever its name
+would (types, rules, derived values, state machines, associations,
+queries, requirements, objects):
 
 ```tuml
 Model Shop, version 1.
@@ -170,12 +171,47 @@ The Client Ann has:
   - credit: 5
 ```
 
-- A class's other names are capitalised (`Client`), an attribute's are
-  lowercase words (`mail address`); several are joined by `or`.
+Ends take theirs as attributes do; states and values take theirs in
+parentheses, a state after its marker:
+
+```tuml
+Model Homes, version 1.
+
+A Mode is one of: Off, Eco (also called Economy), Comfort.
+
+A House has:
+  - mode: Mode, initially Economy
+
+Rule "usable" for a House:
+  for each room that the house contains, the area of the room is at least 4.
+
+A Space has:
+  - area: integer from 0 to 200, initially 12
+
+Association Contains:
+  - house: House
+  - spaces, also called rooms: list of Space
+  - the house contains the spaces
+
+A Heater has:
+  - level: integer from 0 to 5, initially 0
+
+State machine Run for a Heater:
+  - states: Idle (initial, also called Waiting), Running (also called Active)
+  - on start, Waiting becomes Active
+  - on stop, Running becomes Idle
+```
+
+- A class's, a state's and a value's other names are capitalised
+  (`Client`, `Active`, `Economy`); an attribute's and an end's are
+  lowercase words (`mail address`, `rooms`); several are joined by `or`.
 - A name means one element: another name is refused when it is already a
   type's or an association's name, another class's other name, or the
-  name or other name of an attribute or derived value of the same class
-  (`S.Synonym`). An enumeration has no other names.
+  name or other name of an attribute or derived value of the same class;
+  for a state, of another state of its machine; for a value, of another
+  value of its enumeration; for an end, of an attribute of the class it
+  is read from or of another end read from that class (`S.Synonym`). An
+  enumeration itself has no other names.
 - The IR keeps each element by its own name, with its other names
   (`synonyms`); `qed fmt` keeps the names as written, `qed fmt
   --canonical` and the review write the elements' own names.

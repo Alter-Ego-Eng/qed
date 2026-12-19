@@ -122,7 +122,8 @@
             "description": null,
             "final": false,
             "id": "Box.Life.Idle",
-            "name": "Idle"
+            "name": "Idle",
+            "synonyms": []
           }
         ],
         "transitions": [

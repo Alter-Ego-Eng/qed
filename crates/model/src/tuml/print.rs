@@ -192,11 +192,11 @@ pub fn print_with(model: &Model, detail: Detail) -> Result<String> {
             s = format!("{} {} is one of:\n", article(&e.name, true), e.name);
             desc(&mut s, &e.description, "", detail);
             for l in &e.literals {
-                s.push_str(&format!("  - {}\n", l.name));
+                s.push_str(&format!("  - {}\n", value_name(l)));
                 desc(&mut s, &l.description, "    ", detail);
             }
         } else {
-            let lits: Vec<&str> = e.literals.iter().map(|l| l.name.as_str()).collect();
+            let lits: Vec<String> = e.literals.iter().map(value_name).collect();
             s = format!(
                 "{} {} is one of: {}.\n",
                 article(&e.name, true),
@@ -598,16 +598,37 @@ fn statemachine_head(c: &Class, sm: &StateMachine) -> String {
     )
 }
 
-/// A state with its markers, e.g. `Draft (initial)`.
+/// A value of an enumeration with its other names, e.g. `Eco (also called
+/// Economy)` (step 37a).
+fn value_name(l: &crate::ir::EnumLiteral) -> String {
+    if l.synonyms.is_empty() {
+        l.name.clone()
+    } else {
+        format!("{} (also called {})", l.name, l.synonyms.join(" or "))
+    }
+}
+
+/// A state with its markers, e.g. `Draft (initial)`, `Running (also called
+/// Active)`, `Idle (initial, also called Waiting)`.
 fn state_line(sm: &StateMachine, st: &State) -> String {
     let initial = st.id == sm.initial;
     let marker = match (initial, st.r#final) {
-        (true, true) => " (initial and final)",
-        (true, false) => " (initial)",
-        (false, true) => " (final)",
+        (true, true) => "initial and final",
+        (true, false) => "initial",
+        (false, true) => "final",
         (false, false) => "",
     };
-    format!("{}{marker}", st.name)
+    let others = if st.synonyms.is_empty() {
+        String::new()
+    } else {
+        format!("also called {}", st.synonyms.join(" or "))
+    };
+    match (marker.is_empty(), others.is_empty()) {
+        (true, true) => st.name.clone(),
+        (false, true) => format!("{} ({marker})", st.name),
+        (true, false) => format!("{} ({others})", st.name),
+        (false, false) => format!("{} ({marker}, {others})", st.name),
+    }
 }
 
 /// The event with its parameters, e.g. `pay with amount (decimal)`.
@@ -792,8 +813,21 @@ pub fn attribute_type(a: &Attribute) -> Result<String> {
 
 /// The multiplicity of an association end as the language spells it.
 pub fn end_line(e: &AssociationEnd) -> Result<String> {
+    // `spaces, also called rooms` (step 37a).
+    let others = if e.synonyms.is_empty() {
+        String::new()
+    } else {
+        format!(
+            ", also called {}",
+            e.synonyms
+                .iter()
+                .map(|s| words(s))
+                .collect::<Vec<_>>()
+                .join(" or ")
+        )
+    };
     Ok(format!(
-        "{}: {}{}",
+        "{}{others}: {}{}",
         words(&e.name),
         mult(&e.id, &e.multiplicity)?,
         e.participant

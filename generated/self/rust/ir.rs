@@ -184,6 +184,10 @@ pub struct EnumLiteral {
     pub id: Id,
     pub name: String,
     pub description: Option<String>,
+    /// Other names the value is also called (`Eco (also called
+    /// Economy)`), read as the value wherever its name is (catalogue
+    /// entry S.Synonym).
+    pub synonyms: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -257,6 +261,10 @@ pub struct AssociationEnd {
     pub participant: Id,
     pub multiplicity: Multiplicity,
     pub description: Option<String>,
+    /// Other names the end is also called (`- spaces, also called rooms:
+    /// list of Space`), read as the end wherever its name is, in
+    /// navigation and in readings (catalogue entry S.Synonym).
+    pub synonyms: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

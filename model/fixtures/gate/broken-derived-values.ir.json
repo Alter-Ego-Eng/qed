@@ -138,7 +138,8 @@
             "description": null,
             "final": false,
             "id": "Tank.Filling.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [

@@ -44,6 +44,8 @@ pub enum CodeDeclKind {
 pub struct LiteralDecl {
     pub name: Ident,
     pub description: Option<String>,
+    /// `Eco (also called Economy)` (step 37a).
+    pub synonyms: Vec<Ident>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -406,6 +408,8 @@ pub struct StateDecl {
     pub initial: bool,
     pub is_final: bool,
     pub description: Option<String>,
+    /// `Running (also called Active)` (step 37a).
+    pub synonyms: Vec<Ident>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -455,6 +459,8 @@ pub struct EndDecl {
     pub mult: Mult,
     pub participant: Ident,
     pub description: Option<String>,
+    /// `- spaces, also called rooms: list of Space` (step 37a).
+    pub synonyms: Vec<Name>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -11,7 +11,8 @@
             "upper": 1
           },
           "name": "patron",
-          "participant": "Customer"
+          "participant": "Customer",
+          "synonyms": []
         },
         {
           "description": null,
@@ -21,7 +22,8 @@
             "upper": null
           },
           "name": "orders",
-          "participant": "Order"
+          "participant": "Order",
+          "synonyms": []
         }
       ],
       "id": "Places",

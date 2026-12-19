@@ -25,6 +25,7 @@ classDiagram
     name: text
     final: boolean
     description: optional text
+    synonyms: list of text
   }
   class Transition {
     id: identifier
@@ -131,9 +132,18 @@ Rules:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **final**: boolean
+
 - **description**: optional text
+
+- **synonyms**: list of text
+
+  Other names the state is also called (`Running (also called
+  Active)`), read as the state wherever its name is (catalogue entry
+  S.Synonym).
 
 Rules:
 

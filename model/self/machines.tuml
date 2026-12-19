@@ -51,6 +51,10 @@ A State has:
   - name: text
   - final: boolean
   - description: optional text
+  - synonyms: list of text
+    > Other names the state is also called (`Running (also called
+    > Active)`), read as the state wherever its name is (catalogue entry
+    > S.Synonym).
 
 Rule "the name of a state is an identifier" for a State:
   the name starts with a capital letter and the name has only letters and digits.

@@ -76,6 +76,10 @@ pub struct State {
     pub name: String,
     pub r#final: bool,
     pub description: Option<String>,
+    /// Other names the state is also called (`Running (also called
+    /// Active)`), read as the state wherever its name is (catalogue entry
+    /// S.Synonym).
+    pub synonyms: Vec<String>,
 }
 
 /// A change of state on an event, optionally guarded, with effects.

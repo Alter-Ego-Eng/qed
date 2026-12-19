@@ -142,7 +142,8 @@
             "description": null,
             "final": false,
             "id": "Sensor.Life.Watching",
-            "name": "Watching"
+            "name": "Watching",
+            "synonyms": []
           }
         ],
         "transitions": [

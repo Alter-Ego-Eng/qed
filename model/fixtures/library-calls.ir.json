@@ -104,7 +104,8 @@
             "description": null,
             "final": false,
             "id": "Probe.Reading.Idle",
-            "name": "Idle"
+            "name": "Idle",
+            "synonyms": []
           }
         ],
         "transitions": [

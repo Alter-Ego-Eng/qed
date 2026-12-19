@@ -97,11 +97,12 @@ impl Resolver {
             let mut slots: Vec<(usize, Slot)> = Vec::new();
             for slot in &i.slots {
                 let n = camel(&slot.name.words);
-                // By its name, or another name of an attribute (step 37a).
+                // By its name, or another name of an attribute or end (step 37a).
                 let Some(k) = features.iter().position(|f| f.name() == n).or_else(|| {
-                    features
-                        .iter()
-                        .position(|f| matches!(f, Feature::Attribute(a) if a.synonyms.contains(&n)))
+                    features.iter().position(|f| match f {
+                        Feature::Attribute(a) => a.synonyms.contains(&n),
+                        Feature::End(e) => e.synonyms.contains(&n),
+                    })
                 }) else {
                     self.note(
                         Error::at(
@@ -122,6 +123,28 @@ impl Resolver {
                 let feature = &features[k];
                 let mut values = Vec::new();
                 for v in &slot.values {
+                    // A value written by another name (step 37a): read as
+                    // the value.
+                    let canonical;
+                    let v = match (feature.enumeration(), v) {
+                        (Some(e), SynExpr::Upper(name)) => {
+                            match self
+                                .value_synonyms
+                                .get(last_segment(e))
+                                .and_then(|m| m.get(&name.text))
+                            {
+                                Some(value) => {
+                                    canonical = SynExpr::Upper(Ident {
+                                        text: value.clone(),
+                                        pos: name.pos,
+                                    });
+                                    &canonical
+                                }
+                                None => v,
+                            }
+                        }
+                        _ => v,
+                    };
                     if let (Some(e), SynExpr::Upper(name)) = (feature.enumeration(), v)
                         && let Some(literals) = self.enums.get(last_segment(e))
                         && !literals.contains(&name.text)

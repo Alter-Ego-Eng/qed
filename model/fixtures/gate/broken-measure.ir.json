@@ -104,7 +104,8 @@
             "description": null,
             "final": false,
             "id": "Calendar.Days.Open",
-            "name": "Open"
+            "name": "Open",
+            "synonyms": []
           }
         ],
         "transitions": [
