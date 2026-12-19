@@ -184,4 +184,5 @@ deterministic for a given data version.
   called Waiting)`) and enumeration values (`Eco (also called Economy)`);
   IR `synonyms` on AssociationEnd, State and EnumLiteral; S.Synonym checks
   each in its scope (machine, enumeration, the near class's attributes
-  and far ends). Not yet: patches that name an element by another name.
+  and far ends). Patches may name the classes, attributes, states and
+  values they change by other names; 37a is done.

@@ -161,3 +161,24 @@ fn ends_states_and_values_are_read_by_their_other_names() {
     // `qed fmt` keeps them as written.
     assert_eq!(tuml::format(OTHERS).unwrap(), OTHERS);
 }
+
+#[test]
+fn patches_name_elements_by_their_other_names() {
+    // A class and an attribute by other names.
+    let m = tuml::apply(
+        SHOP,
+        "Patch for Shop, version 1.\n\nAdd:\n  A Client has:\n    - phone: text of at most 20 characters\n",
+    )
+    .unwrap();
+    let customer = m.classes.iter().find(|c| c.name == "Customer").unwrap();
+    assert!(customer.attrs.iter().any(|a| a.name == "phone"));
+    assert_eq!(m.classes.len(), 2);
+    // A value and a state by other names.
+    let m = tuml::apply(
+        OTHERS,
+        "Patch for Homes, version 1.\n\nRemove from state machine Run for a Heater:\n  - on stop, Active becomes Waiting\n",
+    )
+    .unwrap();
+    let heater = m.classes.iter().find(|c| c.name == "Heater").unwrap();
+    assert_eq!(heater.statemachine.as_ref().unwrap().transitions.len(), 2);
+}

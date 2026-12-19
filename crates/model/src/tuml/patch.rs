@@ -12,6 +12,7 @@ use super::names::{camel, trigger_words};
 use super::syntax::{Decl, Document, Ident, MachineItem, Name, Op, Patch, TraceItem, TypeItem};
 
 mod instances;
+mod other_names;
 mod preferences;
 
 pub fn apply(doc: Document, patch: &Patch) -> Result<Document, Error> {
@@ -49,6 +50,9 @@ pub fn apply_all(mut doc: Document, patch: &Patch) -> (Document, Vec<Error>) {
     if let Some(d) = &patch.description {
         doc.description = Some(d.clone());
     }
+    // Names the patch targets by another name read as the element's own
+    // (step 37a).
+    let patch = &other_names::canonical(&doc, patch);
     let mut errors = Vec::new();
     let mut note = |r: Result<(), Error>| {
         if let Err(e) = r {

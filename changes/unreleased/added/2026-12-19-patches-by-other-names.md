@@ -1,0 +1,1 @@
+- A patch may name the class, attribute, state or value it changes by another name the model declares; the element keeps its own name.

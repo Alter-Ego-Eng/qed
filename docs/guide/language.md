@@ -215,7 +215,10 @@ State machine Run for a Heater:
 - The IR keeps each element by its own name, with its other names
   (`synonyms`); `qed fmt` keeps the names as written, `qed fmt
   --canonical` and the review write the elements' own names.
-- Patches name the element they change by its own name.
+- A patch may name the element it changes by another name (`Add: A
+  Client has: …`, `Remove from a Client: - mail address`, a state or a
+  value by its other name); the change is made to the element, which
+  keeps its own name.
 - With the word table installed (`scripts/fetch-lexicon.sh`), `qed check`
   points out likely duplicates as hints, never errors. These are two
   classes whose names share a sense in WordNet and that share at least
