@@ -644,6 +644,23 @@ pub(super) fn unary(p: &mut P<'_>) -> Result<Ex> {
 
 pub(super) fn primary(p: &mut P<'_>) -> Result<Ex> {
     let line = p.line();
+    // A `let` binding's name: its value (not a path, `Mode::A`).
+    if let Some(Tok::Id(w)) = p.peek()
+        && !matches!(p.peek_at(1), Some(Tok::Op(o)) if o == "::")
+        && let Some(l) = p.lets.iter().rev().find(|l| &l.name == w)
+    {
+        if let Some(f) = &l.stale {
+            return err(
+                line,
+                format!(
+                    "{w} is read after the field {f}, which its value reads, was assigned: not lifted yet"
+                ),
+            );
+        }
+        let v = l.value.clone();
+        p.i += 1;
+        return Ok(v);
+    }
     match p.peek().cloned() {
         Some(Tok::Num(n)) => {
             p.i += 1;
@@ -689,22 +706,6 @@ pub(super) fn primary(p: &mut P<'_>) -> Result<Ex> {
         {
             p.i += 2;
             matches_macro(p)
-        }
-        Some(Tok::Id(w))
-            if !matches!(p.peek_at(1), Some(Tok::Op(o)) if o == "::")
-                && let Some(l) = p.lets.iter().rev().find(|l| l.name == w) =>
-        {
-            if let Some(f) = &l.stale {
-                return err(
-                    line,
-                    format!(
-                        "{w} is read after the field {f}, which its value reads, was assigned: not lifted yet"
-                    ),
-                );
-            }
-            let v = l.value.clone();
-            p.i += 1;
-            Ok(v)
         }
         Some(Tok::Id(_)) => {
             // A parameter, a constant, or a variant (`Mode::Heating`,
