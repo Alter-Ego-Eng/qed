@@ -98,6 +98,19 @@ it may file at any time, and it will compete for searches. Both being "AI
 software" makes confusion arguable even though the markets differ. Saywright
 is clear everywhere checked.
 
+Short names screened on 2026-12-19 (the maintainer prefers short ones):
+twenty names of four to six letters against crates.io, npm, GitHub,
+DNS and live USPTO marks; the survivors against TMview.
+
+| Name | Registries | Marks | Verdict |
+| --- | --- | --- | --- |
+| Qedo ("keh-doh", rhymes with credo) | crate, npm free; 3 tiny repos; qedo.dev without DNS | USPTO none; QEDO registered in China, class 9 (Shenzhen company, 2019); **QODO live in the US, classes 9 and 42 (Codium Ltd., AI coding tools)** | one vowel from an AI coding product: confusable, avoid |
+| Quodi (from *quod*) | all free | QUODIT registered at EUIPO and UKIPO, classes 35 and 42; QUODIGI filed in Italy 2026, classes 9 and 42; also near Qodo | crowded, avoid |
+| Tumli (from tuml) | all free, no repos; .dev and .io without DNS | no TUMLI mark; nearest TUMLIN (wine, Italy) and TUMLIS (ended, US) | clear; meaning obscure outside qed |
+| Sayto, Saydo | crate, npm free | USPTO none | dozens of repos (Saydo); not checked further |
+| Qeda, Certo, Axio, Veri | crates taken | live marks in classes 9 or 42 | rejected |
+| Probo, Plano, Edra, Tuma, Provo, Verbo, Dicta, Dimo, Sayit | npm or GitHub taken, or live marks | | rejected |
+
 Still to do before the decision:
 1. a trademark search (EUIPO, USPTO, WIPO Global Brand Database) for the
    chosen name in classes 9 and 42;
