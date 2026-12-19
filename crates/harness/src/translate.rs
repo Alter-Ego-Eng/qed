@@ -1,5 +1,5 @@
-//! `qed translate SOURCE.c|SOURCE.py --out DIR` (steps 20a, 20d):
-//! translation through the model. The hand-written C or Python is lifted
+//! `qed translate SOURCE.c|SOURCE.py|SOURCE.rs --out DIR` (steps 20a, 20d,
+//! 18d): translation through the model. The hand-written C, Python or Rust is lifted
 //! into a model and its binding (`qed_translate`), the Lean gate checks the
 //! model, the tests derived from the model run on the source through the
 //! binding, the embedded profile generates C and `no_std` Rust from the
@@ -77,12 +77,23 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     let out = match args.as_slice() {
         ["--out", dir] => PathBuf::from(dir),
         [] => PathBuf::from("translated"),
-        _ => return Err("qed translate SOURCE.c|SOURCE.py [--out DIR] [--lift-only]".into()),
+        _ => {
+            return Err(
+                "qed translate SOURCE.c|SOURCE.py|SOURCE.rs [--out DIR] [--lift-only]".into(),
+            );
+        }
     };
     let src = Path::new(source);
     let python = src.extension().is_some_and(|e| e == "py");
-    let lang = if python { "Python" } else { "C" };
-    let files = if python {
+    let rust = src.extension().is_some_and(|e| e == "rs");
+    let lang = if python {
+        "Python"
+    } else if rust {
+        "Rust"
+    } else {
+        "C"
+    };
+    let files = if python || rust {
         let name = src
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -99,6 +110,8 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
         .collect();
     let lifted = if python {
         qed_translate::lift_python(&files)?
+    } else if rust {
+        qed_translate::lift_rust(&files)?
     } else {
         qed_translate::lift(&files)?
     };
@@ -130,6 +143,8 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
                     a.element, a.says, a.evidence
                 );
             }
+        } else if rust {
+            report.push_str("## Gate\n\nThe model does not pass the gate: each problem above is a finding about the Rust. An effect that can leave the range of its Rust type (`R.EffectRange`) panics in a debug build and wraps in a release build, and the model cannot do either. Fix the Rust, or state the behaviour in the model, then translate again.\n");
         } else {
             let _ = write!(
                 report,
@@ -220,6 +235,8 @@ pub fn run(source: &str, args: &[&str]) -> Result<()> {
     };
     let on_source = if python {
         qed_sim::python::conform(sim, dir, &lifted.binding, Limits::default())
+    } else if rust {
+        qed_sim::rust_source::conform(sim, dir, &lifted.binding, Limits::default())
     } else {
         qed_sim::c::conform_foreign(sim, dir, &lifted.binding, Limits::default())
     };

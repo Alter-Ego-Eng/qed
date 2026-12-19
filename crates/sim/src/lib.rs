@@ -21,6 +21,7 @@ pub mod c;
 pub mod process;
 pub mod python;
 pub mod rust;
+pub mod rust_source;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};

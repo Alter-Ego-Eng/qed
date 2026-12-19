@@ -21,7 +21,11 @@
 //! Everything else is refused with its line: nothing is lifted by a guess.
 
 pub mod c;
+mod dispatch;
 pub mod python;
+pub mod rust;
+mod rust_lift;
+pub use rust_lift::{lift_rust, rust_language};
 
 use std::collections::BTreeSet;
 use std::fmt;

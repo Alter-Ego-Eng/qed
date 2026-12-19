@@ -1,0 +1,26 @@
+Model Kettle, version 1.
+> Lifted from kettle.rs by `qed translate` (step 18d). Ranges and initial
+> values the Rust leaves open are assumptions, marked as such below.
+
+A Kettle has:
+  - empty water: integer from 0 to 255, initially 0
+    > Split from the Rust field water, which the Rust reuses: this is its value in Empty. Assumed: the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field water.
+  - filled water: integer from 0 to 255, initially 0
+    > Split from the Rust field water, which the Rust reuses: this is its value in Filled, Heating and KeepingWarm. Assumed: the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field water. Its initial value is never read: the Rust sets water before reading it in Filled, Heating and KeepingWarm.
+  - temperature: integer from 0 to 255, initially 20
+    > Assumed: the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field temperature.
+  - warm minutes: integer from 0 to 65535, initially 0
+    > Assumed: the range of u16 (unsigned 16 bits in the Rust language model), the Rust type of the field warm_minutes.
+  - whistle: boolean, initially false
+
+State machine Behaviour for a Kettle:
+  - states: Empty (initial), Filled, Heating, KeepingWarm
+  - on fill with decilitres (integer from 0 to 255), Empty becomes Filled if the decilitres is not equal to 0 and the empty water plus the decilitres is at most 17, then set the filled water to the empty water plus the decilitres
+  - on fill with decilitres (integer from 0 to 255), Filled becomes Filled if the decilitres is not equal to 0 and the filled water plus the decilitres is at most 17, then set the filled water to the filled water plus the decilitres
+  - on switch with new whistle (boolean), Filled becomes Heating, then set the whistle to the new whistle
+  - on tick with degrees (integer from 0 to 255), Heating becomes KeepingWarm if the degrees is at least 1 and the degrees is at most 10 and the temperature plus the degrees is at least 100, then set the temperature to 100 and set the warm minutes to 0
+  - on tick with degrees (integer from 0 to 255), Heating becomes Heating if the degrees is at least 1 and the degrees is at most 10 and the temperature plus the degrees is less than 100, then set the temperature to the temperature plus the degrees
+  - on tick with degrees (integer from 0 to 255), KeepingWarm becomes Filled if the warm minutes is at least 30, then set the temperature to 20
+  - on tick with degrees (integer from 0 to 255), KeepingWarm becomes KeepingWarm if the warm minutes is less than 30, then set the warm minutes to the warm minutes plus 1
+  - on pour, Filled becomes Empty, then set the empty water to 0 and set the temperature to 20
+  - on pour, KeepingWarm becomes Empty, then set the empty water to 0 and set the temperature to 20

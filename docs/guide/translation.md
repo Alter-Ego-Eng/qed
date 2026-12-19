@@ -1,7 +1,7 @@
-# Translating hand-written C and Python
+# Translating hand-written C, Python and Rust
 
-`qed translate` turns hand-written embedded C (step 20a) or Python (step
-20d, [below](#python)) into a model, then generates C and `no_std` Rust from
+`qed translate` turns hand-written embedded C (step 20a), Python (step
+20d, [below](#python)) or Rust (step 18d, [below](#rust)) into a model, then generates C and `no_std` Rust from
 that model. Nothing on the way is trusted by itself. The translation is
 accepted only when the tests derived from the model give the same results
 on the source, on the model and on both generated targets
@@ -349,6 +349,51 @@ State machine Behaviour for a CoffeeMachine:
   - on shut down, TrayFull becomes Off, then set the temperature to 20
 ```
 
+## Rust
+
+```sh
+qed translate model/fixtures/translate/kettle/kettle.rs --out translated
+```
+
+```text
+source Rust: 457 tests, 36836 steps, 9/9 transitions fired: agrees with the model on every step
+generated C: 457 tests, 36836 steps, 9/9 transitions fired: agrees with the model on every step
+generated Rust: 457 tests, 36836 steps, 9/9 transitions fired: agrees with the model on every step
+the translation is accepted: the source, the model and the target agree
+```
+
+The Rust must keep its state in the **state idiom**:
+
+- **The states** are an `enum` of unit variants (`Empty`, `Filled`, …),
+  with or without values.
+- **The object** is the first `struct` with a field of that type: that
+  field is the state. It is made by a constructor that takes nothing:
+  `fn new() -> Self`, else `Default::default`, whose body is the structure
+  literal (`Kettle { mode: Mode::Empty, water: 0, … }`) with a constant for
+  each field.
+- **Each event** is a `pub fn` taking `&mut self`. It returns `bool`,
+  `Result<_, _>` (`Ok` is taken, `Err` is not) or nothing; a panic, from a
+  failed `assert!` or `panic!`, means the event was not taken. Its body is
+  made of `if`, `else`, `match`, assignments to fields (`self.water = …`,
+  also `+=` and `-=`), `return`, tail values (`true`, `Ok(())`, `Err(…)`),
+  `assert!`, `panic!` and output macros (`println!`, `log::info!`, …,
+  which change nothing).
+- **Tests of the state** may be a `match self.mode` (arms in order, `|` and
+  guards included: `Mode::Heating if degrees <= 10 => …`), an `if` chain or
+  a guard clause (`if self.mode != Mode::Filled { return Err(…); }`); each
+  event is decided state by state, as for Python.
+- **Constants** (`const BOILING: u8 = 100;`) stand for their numbers; they
+  are an idiom of the Rust language model (`model/targets/rust.tuml`).
+- **Types and ranges** come from the Rust types, as the Rust language model
+  gives them (`u8` is 0 to 255), stated as assumptions; integers wider than
+  32 signed bits (`u32`, `u64`, `usize`) are refused.
+
+Methods taking `&self` (queries), private methods, trait implementations,
+free functions and other types stay outside the model; the report lists
+them. Conformance copies the source and appends a driver as a child module,
+so it reads private fields without changing the code, and builds it with
+`rustc` in debug, where arithmetic that leaves its type panics.
+
 ## Limits
 
 - One object type per source, with a state machine.
@@ -359,6 +404,9 @@ State machine Behaviour for a CoffeeMachine:
   out of names, and the report lists each choice (`is_alive` is the event
   `alive`). A name made only of reserved words (`clear`), or one that then
   equals another name, is refused: rename it in the source.
+- Rust: no `let`, loops, `if let`, method or function calls, division,
+  references or data-carrying variants in events (such events are set
+  aside, with their line).
 - Python: no loops, calls whose value is used or that reach `self`, local
   variables, text, floats, `None` or collections in events (such events are set aside); the generated Rust
   is driven back to back without lists, queries or operations of the

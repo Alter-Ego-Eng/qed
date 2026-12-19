@@ -159,8 +159,8 @@ usage:
                             read OCL constraints back into a patch of MODEL
                             (applied by qed apply); refuses OCL outside
                             qed's two-valued subset, with the reason
-  qed translate SOURCE.c|SOURCE.py [--out DIR] [--lift-only]
-                            translate hand-written embedded C or Python
+  qed translate SOURCE.c|SOURCE.py|SOURCE.rs [--out DIR] [--lift-only]
+                            translate hand-written embedded C, Python or Rust
                             through the model: lift it (state idiom) into a
                             model and a binding, gate the model, run the
                             tests derived from it on the source, generate C

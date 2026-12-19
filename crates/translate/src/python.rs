@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::c::{Define, Enum, Ex, Field, Func, Param, St, Struct, Unit};
+use crate::dispatch::{returns_bool, specialise};
 
 mod lower;
 pub use lower::*;
@@ -41,11 +42,7 @@ struct Tk {
 }
 
 /// An error with the line of the Python it is about.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Error {
-    pub line: u32,
-    pub message: String,
-}
+pub use crate::c::Error;
 
 type R<X> = std::result::Result<X, Error>;
 

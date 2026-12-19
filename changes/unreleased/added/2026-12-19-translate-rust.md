@@ -1,0 +1,1 @@
+- `qed translate SOURCE.rs`: hand-written Rust in the state idiom (an `enum` of states, `match self.state`, `Result` or `bool` events) is lifted into a model and checked back to back against the Rust, compiled with `rustc` (step 18d).

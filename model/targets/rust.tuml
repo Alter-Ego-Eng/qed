@@ -67,6 +67,12 @@ Refused:
     > calls itself: no_std targets keep a fixed stack, so recursion is left to service targets
 
 Idioms:
+  - compound assignments
+    > `self.x += k` and `self.x -= k` set x to x plus or minus k (the Rust
+    > lifter reads them so, step 18d).
+  - named constants
+    > `const NAME: u8 = 12;` makes NAME stand for the number, which the model
+    > writes (the Rust lifter reads them so, step 18d).
   - quantifiers as iterators
     > `there is an x of the L such that C` is `l.iter().any(|&x| C)`, and
     > `for each` is `.all(..)`: the same truth value, over the same values.

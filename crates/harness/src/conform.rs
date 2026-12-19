@@ -58,6 +58,7 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
     // Rust (DIR holds its Cargo.toml), or the generated C.
     let lang = match &binding {
         Some(b) if b.source.ends_with(".py") => "Python",
+        Some(b) if b.source.ends_with(".rs") => "Rust",
         Some(_) => "C",
         None if base.join("Cargo.toml").is_file() => "Rust",
         None => "C",
@@ -66,6 +67,9 @@ pub fn run(dir: &str, args: &[&str]) -> Result<()> {
         let r = match &binding {
             Some(b) if lang == "Python" => {
                 qed_sim::python::conform(sim, base, b, Limits::default())?
+            }
+            Some(b) if lang == "Rust" => {
+                qed_sim::rust_source::conform(sim, base, b, Limits::default())?
             }
             Some(b) => qed_sim::c::conform_foreign(sim, base, b, Limits::default())?,
             None if lang == "Rust" => qed_sim::rust::conform(sim, base, Limits::default())?,

@@ -1,0 +1,121 @@
+{
+  "assumptions": [
+    {
+      "element": "Kettle.fill.decilitres",
+      "evidence": "the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the parameter decilitres of fill",
+      "says": "from 0 to 255"
+    },
+    {
+      "element": "Kettle.tick.degrees",
+      "evidence": "the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the parameter degrees of tick",
+      "says": "from 0 to 255"
+    },
+    {
+      "element": "Kettle.emptyWater",
+      "evidence": "the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field water",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Kettle.filledWater",
+      "evidence": "the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field water",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Kettle.temperature",
+      "evidence": "the range of u8 (unsigned 8 bits in the Rust language model), the Rust type of the field temperature",
+      "says": "integer from 0 to 255"
+    },
+    {
+      "element": "Kettle.warmMinutes",
+      "evidence": "the range of u16 (unsigned 16 bits in the Rust language model), the Rust type of the field warm_minutes",
+      "says": "integer from 0 to 65535"
+    }
+  ],
+  "attributes": [
+    {
+      "attribute": "emptyWater",
+      "field": "water",
+      "states": [
+        "Empty"
+      ]
+    },
+    {
+      "attribute": "filledWater",
+      "field": "water",
+      "states": [
+        "Filled",
+        "Heating",
+        "KeepingWarm"
+      ]
+    },
+    {
+      "attribute": "temperature",
+      "field": "temperature",
+      "states": []
+    },
+    {
+      "attribute": "warmMinutes",
+      "field": "warm_minutes",
+      "states": []
+    },
+    {
+      "attribute": "whistle",
+      "field": "whistle",
+      "states": []
+    }
+  ],
+  "class": "Kettle",
+  "events": [
+    {
+      "event": "fill",
+      "function": "fill",
+      "parameters": [
+        "u8"
+      ]
+    },
+    {
+      "event": "switch",
+      "function": "switch_on",
+      "parameters": [
+        "bool"
+      ]
+    },
+    {
+      "event": "tick",
+      "function": "tick",
+      "parameters": [
+        "u8"
+      ]
+    },
+    {
+      "event": "pour",
+      "function": "pour",
+      "parameters": []
+    }
+  ],
+  "header": "kettle.rs",
+  "init": "Kettle::new",
+  "model": "Kettle",
+  "results": "Truth",
+  "source": "kettle.rs",
+  "state": "mode",
+  "states": [
+    {
+      "constant": "Mode::Empty",
+      "state": "Empty"
+    },
+    {
+      "constant": "Mode::Filled",
+      "state": "Filled"
+    },
+    {
+      "constant": "Mode::Heating",
+      "state": "Heating"
+    },
+    {
+      "constant": "Mode::KeepingWarm",
+      "state": "KeepingWarm"
+    }
+  ],
+  "structure": "Kettle"
+}

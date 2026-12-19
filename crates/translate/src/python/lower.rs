@@ -352,22 +352,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
         } else {
             St::Return(None, x.line)
         };
-        let mut groups: Vec<(Vec<Option<String>>, Vec<St>)> = Vec::new();
-        let mut keys: Vec<String> = Vec::new();
-        for s in &en.members {
-            let mut out = Vec::new();
-            let mut assigned = false;
-            specialise(&body, &state_field, s, &mut assigned, &mut out)?;
-            out.push(end.clone());
-            let key = format!("{out:?}");
-            match keys.iter().position(|k| *k == key) {
-                Some(i) => groups[i].0.push(Some(s.clone())),
-                None => {
-                    keys.push(key);
-                    groups.push((vec![Some(s.clone())], out));
-                }
-            }
-        }
+        let dispatched = crate::dispatch::dispatch(&body, &state_field, &en.members, &end, x.line)?;
         let mut params = vec![self_param.clone()];
         for (n, a) in &x.params {
             params.push(Param {
@@ -380,7 +365,7 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             ret: if truth { "bool" } else { "void" }.into(),
             name: x.name.clone(),
             params,
-            body: vec![St::Switch(Ex::Field(state_field.clone()), groups, x.line)],
+            body: vec![dispatched],
             line: x.line,
             error: None,
             calls: x.calls.clone(),

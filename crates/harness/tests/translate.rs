@@ -516,3 +516,106 @@ bool toggle_describe(toggle_t *t) {
     return true;
 }
 "#;
+
+#[test]
+fn hand_written_rust_is_lifted_and_defects_are_caught() {
+    for tool in ["gcc", "rustc"] {
+        if Command::new(tool).arg("--version").output().is_err() {
+            eprintln!("{tool} not found: skipped");
+            return;
+        }
+    }
+    if !Path::new(ROOT)
+        .join("lean/.lake/build/bin/qed-check")
+        .exists()
+    {
+        eprintln!("the Lean gate is not built: skipped");
+        return;
+    }
+    let fixture = Path::new(ROOT).join("model/fixtures/translate/kettle");
+    let out = temp("kettle");
+    let (ok, text) = qed(&[
+        "translate",
+        "model/fixtures/translate/kettle/kettle.rs",
+        "--out",
+        &out.to_string_lossy(),
+    ]);
+    assert!(ok, "{text}");
+    assert!(text.contains("the translation is accepted"), "{text}");
+    for side in ["source Rust", "generated C", "generated Rust"] {
+        assert!(
+            text.contains(&format!("{side}: 457 tests"))
+                && text.contains("9/9 transitions fired: agrees"),
+            "{side}: {text}"
+        );
+    }
+    for f in ["kettle.tuml", "kettle.binding.json"] {
+        assert_eq!(
+            std::fs::read_to_string(out.join(f)).unwrap(),
+            std::fs::read_to_string(fixture.join("expected").join(f)).unwrap(),
+            "{f} differs from the committed lift"
+        );
+    }
+    let report = std::fs::read_to_string(out.join("report.md")).unwrap();
+    for part in [
+        "the range of u8 (unsigned 8 bits in the Rust language model)",
+        "- the method is_hot (it takes `&self`: a query): not translated.",
+        "- the method default of the trait Default: not translated.",
+        "- the enumeration Refusal: not translated.",
+    ] {
+        assert!(report.contains(part), "{part}:\n{report}");
+    }
+    // An edit of the Rust after the lift: a full kettle refuses its last
+    // decilitre.
+    let edited = temp("kettle-edited");
+    let src = std::fs::read_to_string(fixture.join("kettle.rs")).unwrap();
+    let wrong = src.replace(
+        "self.water + decilitres > CAPACITY",
+        "self.water + decilitres >= CAPACITY",
+    );
+    assert_ne!(src, wrong);
+    std::fs::write(edited.join("kettle.rs"), wrong).unwrap();
+    let (ok, text) = qed(&[
+        "conform",
+        &edited.to_string_lossy(),
+        "--model",
+        &out.join("kettle.tuml").to_string_lossy(),
+        "--binding",
+        &out.join("kettle.binding.json").to_string_lossy(),
+    ]);
+    assert!(!ok, "{text}");
+    assert!(
+        text.contains("the Rust differs from the model after:"),
+        "{text}"
+    );
+    // What the reader does not lift is set aside with its line.
+    let refused = temp("kettle-refused");
+    for (from, to, says) in [
+        (
+            "self.water += decilitres;",
+            "let more = decilitres;\n                self.water += more;",
+            "a local variable (`let`): not lifted yet",
+        ),
+        (
+            "Mode::Filled | Mode::KeepingWarm => {",
+            "Mode::Filled | Mode::KeepingWarm if self.is_hot() => {",
+            "the call of the method is_hot: not lifted yet",
+        ),
+    ] {
+        assert!(src.contains(from), "{from}");
+        std::fs::write(refused.join("kettle.rs"), src.replace(from, to)).unwrap();
+        let _ = qed(&[
+            "translate",
+            &refused.join("kettle.rs").to_string_lossy(),
+            "--out",
+            &refused.join("out").to_string_lossy(),
+            "--lift-only",
+        ]);
+        // The method is set aside, with why, and the rest is lifted.
+        let report = std::fs::read_to_string(refused.join("out/report.md")).unwrap();
+        assert!(report.contains(says), "{says}: {report}");
+    }
+    for d in [out, edited, refused] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
