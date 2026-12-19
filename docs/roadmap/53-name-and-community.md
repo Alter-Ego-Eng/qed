@@ -79,6 +79,25 @@ when the gate passes: *demonstra… qed*), says proof and showing at once
 maintainers, and is free everywhere checked. Its weak point: "demo" may
 suggest a demonstration tool; the tagline answers that.
 
+Preference of the maintainer (2026-12-19): Qedra, then Saywright (hard to
+say in talks and pitches).
+
+Trademark search, 2026-12-19 (not legal advice; a professional clearance
+search is still needed before filing):
+
+| Register | Qedra | Saywright |
+| --- | --- | --- |
+| USPTO (tmsearch, word marks, live and dead) | none; nearest QEDRX, dead (class 42, QED Solutions) | none |
+| TMview (EUIPO, national EU offices, UKIPO, WIPO designations) | QEDRA CEYLON SPICES, registered, UKIPO UK00004401243, classes 3 and 30 (cosmetics, spices): different goods, no conflict | none |
+| In use, unregistered | **Qedra (qedra.ai): AI agents for accounting firms (Australia), early access** | none found |
+
+Reading: no registered mark blocks Qedra in software (classes 9 and 42),
+but qedra.ai is an AI software product under the same name, in use. Use
+gives it rights in its market (common law in Australia, the UK and the US),
+it may file at any time, and it will compete for searches. Both being "AI
+software" makes confusion arguable even though the markets differ. Saywright
+is clear everywhere checked.
+
 Still to do before the decision:
 1. a trademark search (EUIPO, USPTO, WIPO Global Brand Database) for the
    chosen name in classes 9 and 42;
