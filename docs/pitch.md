@@ -11,7 +11,7 @@ swipe), or **[as a PDF](pitch/qed-pitch.pdf)**.
 
 The HTML deck (`docs/pitch/index.html`, one file without external
 resources) and the PDF, built from
-[`docs/pitch/qed-pitch.tex`](https://github.com/Alter-Ego-Eng/qed/blob/main/docs/pitch/qed-pitch.tex)
+[`docs/pitch/qed-pitch.tex`](https://github.com/Alter-Ego-Eng/qedra/blob/main/docs/pitch/qed-pitch.tex)
 (LaTeX Beamer) on every push to `main`, are published with this site.
 `scripts/check-pitch.py` checks in CI that both have the same slides, in
 the same order. To build the PDF yourself:

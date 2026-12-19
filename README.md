@@ -11,9 +11,9 @@ schemas, deployments, embedded C, `no_std` Rust, SystemVerilog and
 WebAssembly components. People and LLM agents change the model, never the
 generated code, and no change is accepted until the gate says **qed**.
 
-Documentation: <https://alter-ego-eng.github.io/qed/>. Slides for a
-technical audience: <https://alter-ego-eng.github.io/qed/pitch/> (also
-[as a PDF](https://alter-ego-eng.github.io/qed/pitch/qed-pitch.pdf)).
+Documentation: <https://alter-ego-eng.github.io/qedra/>. Slides for a
+technical audience: <https://alter-ego-eng.github.io/qedra/pitch/> (also
+[as a PDF](https://alter-ego-eng.github.io/qedra/pitch/qed-pitch.pdf)).
 
 ```tuml
 Model Shop, version 1.
@@ -410,7 +410,7 @@ Then follow the [tutorial](docs/tutorial/01-first-model.md).
 With `qed` on `PATH`, in Claude Code:
 
 ```text
-/plugin marketplace add Alter-Ego-Eng/qed
+/plugin marketplace add Alter-Ego-Eng/qedra
 /plugin install qedra@qedra
 ```
 

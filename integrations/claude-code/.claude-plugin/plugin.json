@@ -5,8 +5,8 @@
   "author": {
     "name": "Qedra contributors"
   },
-  "homepage": "https://github.com/Alter-Ego-Eng/qed",
-  "repository": "https://github.com/Alter-Ego-Eng/qed",
+  "homepage": "https://github.com/Alter-Ego-Eng/qedra",
+  "repository": "https://github.com/Alter-Ego-Eng/qedra",
   "license": "Apache-2.0",
   "keywords": ["model-driven", "lean", "formal-verification", "uml", "code-generation"]
 }

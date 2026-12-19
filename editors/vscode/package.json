@@ -8,7 +8,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Alter-Ego-Eng/qed"
+    "url": "https://github.com/Alter-Ego-Eng/qedra"
   },
   "engines": {
     "vscode": "^1.85.0"

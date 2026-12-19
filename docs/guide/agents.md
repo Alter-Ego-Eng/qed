@@ -21,7 +21,7 @@ context is complete and deterministic.
 The repository is a plugin marketplace. With `qed` on `PATH`:
 
 ```text
-/plugin marketplace add Alter-Ego-Eng/qed
+/plugin marketplace add Alter-Ego-Eng/qedra
 /plugin install qedra@qedra
 ```
 

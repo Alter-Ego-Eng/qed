@@ -27,8 +27,8 @@ profile always give the same bytes. Cartridges (build step 8) only print the
 PSM; they decide nothing.
 
 Examples:
-[shop on `local`](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/shop.local.md),
-[shop on `cloud`](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/shop.cloud.md),
+[shop on `local`](https://github.com/Alter-Ego-Eng/qedra/blob/main/model/review/shop.local.md),
+[shop on `cloud`](https://github.com/Alter-Ego-Eng/qedra/blob/main/model/review/shop.cloud.md),
 and the JSON in `model/fixtures/shop.*.psm.json`.
 
 ## Profiles

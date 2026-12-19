@@ -108,6 +108,6 @@ agent plugin directories needs the maintainers' accounts and is done by them.
 The documentation is an mdBook (`docs/book.toml`); CI builds it and renders
 every diagram on each push. `mdbook serve docs` previews it locally. The
 `pages` workflow publishes it to GitHub Pages
-(`https://alter-ego-eng.github.io/qed/`) once a maintainer sets Settings →
+(`https://alter-ego-eng.github.io/qedra/`) once a maintainer sets Settings →
 Pages → Source to GitHub Actions and the repository variable `QED_PAGES` to
 `true`.

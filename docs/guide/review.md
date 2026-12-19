@@ -30,9 +30,9 @@ section text, a description's headings nest under the page's own headings: a
 `## Scope` in a class description becomes a `####` heading inside that class's
 section.
 
-Examples: [the shop](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/shop.md),
-[a model with descriptions](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/described.md),
-and [qed's own metamodel](https://github.com/Alter-Ego-Eng/qed/blob/main/model/review/qed.md).
+Examples: [the shop](https://github.com/Alter-Ego-Eng/qedra/blob/main/model/review/shop.md),
+[a model with descriptions](https://github.com/Alter-Ego-Eng/qedra/blob/main/model/review/described.md),
+and [qed's own metamodel](https://github.com/Alter-Ego-Eng/qedra/blob/main/model/review/qed.md).
 
 ## The review page
 
@@ -56,7 +56,7 @@ gate.
 
 The page puts prose first: reviewers made two to three times fewer errors
 reading changes as sentences than as a diff tree (Störrle 2013; see
-[the notes](https://github.com/Alter-Ego-Eng/qed/blob/main/docs/research/notes/model_diff_visualisation.md)).
+[the notes](https://github.com/Alter-Ego-Eng/qedra/blob/main/docs/research/notes/model_diff_visualisation.md)).
 It has:
 - a badge counting each kind of change, such as `+4 ~1 ⇄1 -1`
   (`+` added, `~` changed, `⇄` renamed, `↷` moved, `-` removed);

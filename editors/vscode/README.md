@@ -1,6 +1,6 @@
 # qed models for VS Code
 
-Editing support for [qed](https://github.com/Alter-Ego-Eng/qed) models
+Editing support for [qed](https://github.com/Alter-Ego-Eng/qedra) models
 (`.tuml`) and patches (`.tpatch`). The extension is a thin client of
 `qed lsp`, the language server built into `qed`:
 
