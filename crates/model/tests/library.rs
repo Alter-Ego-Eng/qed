@@ -1,8 +1,8 @@
 //! Library operations (step 11c): operations with a body of cases, proved
 //! against their contracts; syntax, resolution, printing and context.
 
-use qed_model::ir::{BinaryOp, Expr};
-use qed_model::tuml::{self, Detail};
+use tuml::Detail;
+use tuml::ir::{BinaryOp, Expr};
 
 const PROBE: &str = include_str!("../../../model/domain/probe.tuml");
 
@@ -94,7 +94,7 @@ fn calls_resolve_print_back_and_expand() {
         "{rhs:?}"
     );
     assert_eq!(tuml::print(&model).unwrap(), CALLS);
-    let lowered = qed_model::lowering::lower(&model);
+    let lowered = tuml::lowering::lower(&model);
     let json = serde_json::to_string(&lowered).unwrap();
     assert!(!json.contains("Invoke"), "every call is expanded");
     // The argument is put for the parameter: the rule reads the raw, the
@@ -148,7 +148,7 @@ fn operations_that_call_themselves_name_a_measure_and_are_kept() {
     assert_eq!(rem.measure.as_deref(), Some("n"));
     assert_eq!(tuml::print(&model).unwrap(), text);
     // Calls of `remainder` stay calls; those of `weekday` are expanded.
-    let json = serde_json::to_string(&qed_model::lowering::lower(&model)).unwrap();
+    let json = serde_json::to_string(&tuml::lowering::lower(&model)).unwrap();
     assert!(json.contains("\"operation\":\"remainder\""), "{json}");
     assert!(!json.contains("\"operation\":\"weekday\""), "{json}");
 }
@@ -449,7 +449,7 @@ fn values_collected_through_lists_are_distinct() {
     let rule = "Rule \"codes are unique\" for a Shop:\n  the codes of the orders followed by the codes of the lines of the orders are distinct.\n";
     let text = format!("{base}{rule}");
     let model = tuml::parse(&text).unwrap();
-    let qed_model::ir::Expr::AllDistinct { parts } = &model.classes[2].invariants[0].expr else {
+    let tuml::ir::Expr::AllDistinct { parts } = &model.classes[2].invariants[0].expr else {
         panic!("{:?}", model.classes[2].invariants[0].expr);
     };
     assert_eq!(parts.len(), 2);
@@ -487,17 +487,17 @@ fn powers_of_two() {
     let text = format!("{base}{rule}");
     let model = tuml::parse(&text).unwrap();
     assert_eq!(tuml::print(&model).unwrap(), text, "printed as written");
-    let qed_model::ir::Expr::Binary { lhs, .. } = &model.classes[0].invariants[0].expr else {
+    let tuml::ir::Expr::Binary { lhs, .. } = &model.classes[0].invariants[0].expr else {
         panic!()
     };
-    let qed_model::ir::Expr::Binary { rhs, .. } = lhs.as_ref() else {
+    let tuml::ir::Expr::Binary { rhs, .. } = lhs.as_ref() else {
         panic!()
     };
     // `2 to the power of the bits minus 1` is the power, less one.
     assert!(matches!(
         rhs.as_ref(),
-        qed_model::ir::Expr::Binary { op: qed_model::ir::BinaryOp::Sub, lhs, .. }
-            if matches!(lhs.as_ref(), qed_model::ir::Expr::PowerOfTwo { .. })
+        tuml::ir::Expr::Binary { op: tuml::ir::BinaryOp::Sub, lhs, .. }
+            if matches!(lhs.as_ref(), tuml::ir::Expr::PowerOfTwo { .. })
     ));
     let err = tuml::parse(&format!(
         "{base}Rule \"three\" for a Word:\n  the max is at least 3 to the power of the bits.\n"

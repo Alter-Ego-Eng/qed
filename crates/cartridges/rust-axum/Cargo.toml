@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name = "qed_cartridge_rust_axum"
@@ -15,4 +20,5 @@ qed-cartridge-api.workspace = true
 qed-cartridge-sql-postgres.workspace = true
 
 [dev-dependencies]
-qed-mda.workspace = true
+# Path only: cargo leaves these out of the published crate.
+qed-mda = { package = "qedra-mda", path = "../../mda" }

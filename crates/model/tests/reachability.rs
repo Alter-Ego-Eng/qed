@@ -1,8 +1,7 @@
 //! Closures: `the name of the place is reachable from the home through the
 //! roads from the start to the end`.
 
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::ir::Expr;
 
 const ROADS: &str = include_str!("../../../model/fixtures/gate/reachability.tuml");
 

@@ -5,6 +5,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [lib]
 name = "qed_roundtrip"
@@ -13,6 +18,7 @@ name = "qed_roundtrip"
 qed-model.workspace = true
 
 [dev-dependencies]
-qed-codegen.workspace = true
-qed-cartridge-api.workspace = true
-qed-mda.workspace = true
+# Path only: cargo leaves these out of the published crate.
+qed-codegen = { package = "qedra-codegen", path = "../codegen" }
+qed-cartridge-api = { package = "qedra-cartridge-api", path = "../cartridge-api" }
+qed-mda = { package = "qedra-mda", path = "../mda" }

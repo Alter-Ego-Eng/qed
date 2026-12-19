@@ -5,7 +5,7 @@
 //! itself stays strict: each tolerated sentence must give exactly the model
 //! of its canonical sentence.
 
-use qed_model::tuml::{self, fix};
+use tuml::fix;
 
 const HEAD: &str = "Model Tank, version 1.\n\nA Tank has:\n  - level: integer from 0 to 100, initially 0\n  - limit: integer from 0 to 100, initially 50\n  - label: text of at most 20 characters, initially \"x\"\n\n";
 

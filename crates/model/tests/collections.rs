@@ -1,7 +1,6 @@
 //! Bounded lists and texts (step 11): syntax, resolution and canonical printing.
 
-use qed_model::ir::{Expr, ListOp};
-use qed_model::tuml;
+use tuml::ir::{Expr, ListOp};
 
 const LOGGER: &str = include_str!("../../../model/fixtures/logger.tuml");
 

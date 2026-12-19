@@ -1,8 +1,7 @@
 //! Postconditions on transitions: `, afterwards CONDITION`, reading `the X
 //! before the event` for the values before it.
 
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::ir::Expr;
 
 const PUMP: &str = "Model Pump, version 1.
 
@@ -21,11 +20,11 @@ fn postconditions_parse_and_print_canonically() {
     let m = tuml::parse(PUMP).unwrap();
     let ts = &m.classes[0].statemachine.as_ref().unwrap().transitions;
     let post = ts[0].afterwards.as_ref().expect("a postcondition");
-    assert!(qed_model::expr::any(post, &|e| matches!(
+    assert!(tuml::expr::any(post, &|e| matches!(
         e,
         Expr::Before { attr } if attr == "Pump.delivered"
     )));
-    assert!(qed_model::expr::any(post, &|e| matches!(
+    assert!(tuml::expr::any(post, &|e| matches!(
         e,
         Expr::AttrRef { attr } if attr == "Pump.delivered"
     )));

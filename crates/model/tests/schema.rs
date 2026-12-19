@@ -2,8 +2,8 @@
 //! following their references, are the one-file schema, and every type is
 //! declared by exactly one package.
 
-use qed_model::canonical;
 use serde_json::{Map, Value};
+use tuml::canonical;
 
 fn files() -> Vec<(String, Value)> {
     canonical::ir_schema_files()
@@ -97,10 +97,10 @@ fn every_package_declares_what_its_file_defines() {
         );
     }
     let all: Vec<&str> = [
-        qed_model::ir::DECLARED,
-        qed_model::expressions::DECLARED,
-        qed_model::types::DECLARED,
-        qed_model::machines::DECLARED,
+        tuml::ir::DECLARED,
+        tuml::expressions::DECLARED,
+        tuml::types::DECLARED,
+        tuml::machines::DECLARED,
     ]
     .concat();
     let mut sorted = all.clone();

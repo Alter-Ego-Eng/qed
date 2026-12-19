@@ -27,6 +27,44 @@ The workspace has 23 crates, none published:
 On crates.io, the name `qed` is taken. `qed-model`, `qed-ir`, `qed-cnl`
 and `serde-tuml` were free on 2026-12-19.
 
+## Decision, 2026-12-19: independent names for what is useful outside
+
+Asked by the maintainer: crates useful outside Qedra get names of their
+own, and must work on their own. Three families:
+
+- **`tuml-*`: the language and what reads any `.tuml` model.** No Lean,
+  no generators; a tool that only reads, writes or draws models depends on
+  these alone.
+- **Own names: what is useful beyond models.** `serde-tuml` (Rust values
+  as instances), `mealy-learn` (active automata learning behind a
+  `Teacher` trait, today `qed_sim::learn`), `verb-lexicon` (verb classes
+  and irregular participles, today in `tuml`).
+- **`qedra-*`: the toolchain.** The gate, the lowering, the simulator,
+  the generators and their API, translation, the `qedra` binary.
+
+| Crate | Today | Status |
+| --- | --- | --- |
+| `tuml` | the language: parser, canonical printer, patches, IR, canonical JSON (was `qedra-model`); the language's functions at its root (`tuml::parse`, `tuml::print`, `tuml::apply`) | renamed, packaged alone (2026-12-19) |
+| `tuml-ocl` | OCL export and import of rules and queries (was `qedra-ocl`) | renamed |
+| `tuml-review` | Mermaid diagrams, documentation and review pages (was `qedra-review`) | renamed |
+| `serde-tuml`, `tuml-derive` | Rust values as instances; `#[derive(QedClass)]` as `#[derive(Tuml)]` | planned (below) |
+| `mealy-learn` | L* with batched, cached queries, independent of qed's simulator | planned: split out of `qedra-sim` |
+| `verb-lexicon` | the lexicon of step 37 | planned: split out of `tuml` |
+| `qedra-*` | the rest | as today |
+
+All the names above were free on crates.io on 2026-12-19. The split of
+the next section keeps these names: `qed-ir` becomes `tuml-ir`, `qed-cnl`
+stays `tuml`, `qed-lexicon` becomes `verb-lexicon`, `qed-uml` becomes
+`tuml-uml`, `qed-gate` becomes `qedra-gate`. In code, the workspace keeps
+its dependency keys (`qed-model = { package = "tuml", … }`), so Qedra's
+own imports (`qed_model::…`) do not change with a name.
+
+Publishing (`docs/packaging.md`): `scripts/vendor-crates.py` copies the
+files a crate includes from elsewhere in the repository (models, the
+generated IR) into it right before packaging; the `crates` workflow
+packages every crate and builds each from its tarball on every push, and
+publishes on a `v*` tag.
+
 ## Decision: several crates, few published, one way in
 
 One crate with features would be simpler to depend on. It would also:

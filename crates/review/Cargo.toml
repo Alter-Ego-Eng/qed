@@ -1,17 +1,20 @@
 [package]
-name = "qedra-review"
-description = "qed review projections: Mermaid diagrams, model documentation and review diffs"
+name = "tuml-review"
+description = "Review projections of tuml models: Mermaid diagrams, documentation pages, and pages that show what a patch changes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-
-[lib]
-name = "qed_review"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 qed-model.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-qed-mda.workspace = true
+# Path only: cargo leaves these out of the published crate.
+qed-mda = { package = "qedra-mda", path = "../mda" }

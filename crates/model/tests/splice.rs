@@ -1,7 +1,5 @@
 //! Step 29a: a patched model keeps what people wrote.
 
-use qed_model::tuml;
-
 const MODEL: &str = "Model T, version 1.
 
 A Pump has:

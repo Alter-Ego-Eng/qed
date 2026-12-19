@@ -2,12 +2,11 @@
 //! `Choice` expressions, print back canonically, and their mistakes are
 //! explained.
 
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::ir::Expr;
 
 const TANK: &str = include_str!("../../../model/fixtures/gate/conditional-values.tuml");
 
-fn effects(m: &qed_model::ir::Model) -> Vec<&Expr> {
+fn effects(m: &tuml::ir::Model) -> Vec<&Expr> {
     m.classes[0]
         .statemachine
         .as_ref()

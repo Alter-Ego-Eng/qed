@@ -420,9 +420,6 @@ dependencies = [
  "qedra-codegen",
  "qedra-lift",
  "qedra-mda",
- "qedra-model",
- "qedra-ocl",
- "qedra-review",
  "qedra-roundtrip",
  "qedra-sim",
  "qedra-transform",
@@ -430,6 +427,9 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+ "tuml",
+ "tuml-ocl",
+ "tuml-review",
 ]
 
 [[package]]
@@ -446,10 +446,10 @@ name = "qedra-bench"
 version = "0.0.1"
 dependencies = [
  "qedra-lift",
- "qedra-model",
  "serde",
  "serde_json",
  "toml",
+ "tuml",
 ]
 
 [[package]]
@@ -457,9 +457,9 @@ name = "qedra-cartridge-api"
 version = "0.0.1"
 dependencies = [
  "qedra-mda",
- "qedra-model",
  "qedra-transform",
  "serde_json",
+ "tuml",
 ]
 
 [[package]]
@@ -467,7 +467,7 @@ name = "qedra-cartridge-c-embedded"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -475,7 +475,7 @@ name = "qedra-cartridge-deploy-compose"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -483,7 +483,7 @@ name = "qedra-cartridge-deploy-k8s"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -493,7 +493,7 @@ dependencies = [
  "qedra-cartridge-api",
  "qedra-cartridge-sql-postgres",
  "qedra-mda",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -501,7 +501,7 @@ name = "qedra-cartridge-rust-no-std"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -509,7 +509,7 @@ name = "qedra-cartridge-self"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -517,7 +517,7 @@ name = "qedra-cartridge-sql-postgres"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -525,7 +525,7 @@ name = "qedra-cartridge-verilog"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -534,7 +534,7 @@ version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
  "qedra-cartridge-rust-no-std",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -551,7 +551,7 @@ dependencies = [
  "qedra-cartridge-sql-postgres",
  "qedra-cartridge-verilog",
  "qedra-cartridge-wasm-component",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -566,36 +566,11 @@ dependencies = [
 name = "qedra-mda"
 version = "0.0.1"
 dependencies = [
- "qedra-model",
  "qedra-transform",
  "serde",
  "serde_json",
  "toml",
-]
-
-[[package]]
-name = "qedra-model"
-version = "0.0.1"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "qedra-ocl"
-version = "0.0.1"
-dependencies = [
- "qedra-model",
-]
-
-[[package]]
-name = "qedra-review"
-version = "0.0.1"
-dependencies = [
- "qedra-mda",
- "qedra-model",
- "serde_json",
+ "tuml",
 ]
 
 [[package]]
@@ -605,7 +580,7 @@ dependencies = [
  "qedra-cartridge-api",
  "qedra-codegen",
  "qedra-mda",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -614,7 +589,7 @@ version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
  "qedra-cartridge-c-embedded",
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -622,15 +597,15 @@ name = "qedra-transform"
 version = "0.0.1"
 dependencies = [
  "qedra-cartridge-api",
- "qedra-model",
  "serde_json",
+ "tuml",
 ]
 
 [[package]]
 name = "qedra-translate"
 version = "0.0.1"
 dependencies = [
- "qedra-model",
+ "tuml",
 ]
 
 [[package]]
@@ -931,6 +906,31 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "tuml"
+version = "0.0.1"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tuml-ocl"
+version = "0.0.1"
+dependencies = [
+ "tuml",
+]
+
+[[package]]
+name = "tuml-review"
+version = "0.0.1"
+dependencies = [
+ "qedra-mda",
+ "serde_json",
+ "tuml",
+]
 
 [[package]]
 name = "unicode-ident"

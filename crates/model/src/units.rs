@@ -280,10 +280,10 @@ pub fn resolve(words: &[String]) -> Result<Unit, Refusal> {
 /// backtracking.
 pub fn phrase_len(words: &[String]) -> Option<usize> {
     let (_, used) = factor(words, false).ok()?;
-    if words.get(used).map(String::as_str) == Some("per") {
-        if let Ok((_, more)) = factor(&words[used + 1..], true) {
-            return Some(used + 1 + more);
-        }
+    if words.get(used).map(String::as_str) == Some("per")
+        && let Ok((_, more)) = factor(&words[used + 1..], true)
+    {
+        return Some(used + 1 + more);
     }
     Some(used)
 }

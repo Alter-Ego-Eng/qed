@@ -52,7 +52,7 @@ pub mod binding;
 pub mod bounded;
 /// The words of the `.tuml` language and their roles, generated from
 /// `model/self/language.tuml`; computed from the grammar by
-/// `qed_model::grammar::language`.
+/// `tuml::grammar::language`.
 #[path = "../../../generated/self/rust/language.rs"]
 pub mod language;
 /// What each event of a bounded class does, independent of the language,
@@ -99,6 +99,14 @@ pub mod rule_terms;
 pub mod rules;
 pub mod time;
 pub mod tuml;
+/// The language at the crate's root: `tuml::parse`, `tuml::print`,
+/// `tuml::apply`, … (the root's own `target` and `transformation`, the
+/// metamodels, come first; the language's are `tuml::tuml::target`, …).
+pub use tuml::*;
+
+#[doc = include_str!("../README.md")]
+#[cfg(doctest)]
+pub struct ReadmeDoctests;
 pub mod units;
 
 /// Version of the IR exchange format, stored in `Model::ir_version`.

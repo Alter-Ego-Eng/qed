@@ -4,8 +4,8 @@
 //! converts a measure exactly, by a whole factor the resolver computes and
 //! the unit gate checks (`model/fixtures/gate/broken-convert`).
 
-use qed_model::ir::Expr;
-use qed_model::{lowering, tuml};
+use tuml::ir::Expr;
+use tuml::lowering;
 
 const ROOMS: &str = "Model Rooms, version 1.
 

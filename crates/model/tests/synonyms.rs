@@ -2,8 +2,6 @@
 //! read as the element wherever its name is, printed by the element's own
 //! name in the canonical form and kept as written by `qed fmt`.
 
-use qed_model::tuml;
-
 const SHOP: &str = "Model Shop, version 1.
 
 A Customer, also called Client or Patron, has:
@@ -137,7 +135,7 @@ The House Villa has:
 #[test]
 fn ends_states_and_values_are_read_by_their_other_names() {
     let m = tuml::parse(OTHERS).unwrap();
-    let json = qed_model::canonical::to_string(&m).unwrap();
+    let json = tuml::canonical::to_string(&m).unwrap();
     // Each element is kept by its own name, with its other names.
     for (id, other) in [
         ("Mode.Eco", "Economy"),

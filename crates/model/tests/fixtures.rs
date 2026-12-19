@@ -1,6 +1,6 @@
 //! Every IR fixture must decode into the generated IR and already be canonical.
 
-use qed_model::{IR_VERSION, canonical, ir::Model};
+use tuml::{IR_VERSION, canonical, ir::Model};
 
 #[test]
 fn fixtures_are_valid_canonical_ir() {

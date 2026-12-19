@@ -558,3 +558,14 @@ learned machine equals the model's. Counters dominate the cost, which
 supports keeping them as integer attributes in models. Experiment idea:
 compare model-supplied inputs with Tomte-style automatic abstraction
 refinement on the same sources.
+
+### 2026-12-19: independent crate names, vendoring at packaging time
+
+Crates useful outside Qedra get their own names (`tuml`, `tuml-ocl`,
+`tuml-review`; later `serde-tuml`, `mealy-learn`, `verb-lexicon`), the
+toolchain stays `qedra-*`. Files a crate includes from elsewhere in the
+repository (self models, the generated IR) are copied in only right before
+packaging, so the repository keeps a single source and the fixed point is
+untouched; CI packages every crate and builds each from its tarball on
+every push. The declared minimum Rust was wrong (1.85, while let-chains
+need 1.88): it is now checked with exactly that toolchain.

@@ -1,13 +1,15 @@
 [package]
-name = "qedra-ocl"
-description = "OCL 2.4 as qed's semantic reference and exchange format: export and import of a strict two-valued subset"
+name = "tuml-ocl"
+description = "OCL 2.4 for tuml models: rules and queries written as OCL constraints, and OCL read back"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-
-[lib]
-name = "qed_ocl"
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 qed-model.workspace = true

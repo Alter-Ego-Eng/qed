@@ -1,8 +1,6 @@
 //! Bridges (step 11b): operations known by their contracts, and calls in
 //! effects; syntax, resolution, canonical printing and patches.
 
-use qed_model::tuml;
-
 const PROBE: &str = include_str!("../../../model/domain/probe.tuml");
 
 #[test]

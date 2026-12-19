@@ -6,8 +6,6 @@
 
 use std::path::{Path, PathBuf};
 
-use qed_model::tuml;
-
 fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
@@ -63,12 +61,13 @@ fn blocks(lang: &str) -> Vec<(String, String)> {
 fn documented_models_parse_and_are_canonical() {
     let examples = blocks("tuml");
     for (at, block) in &examples {
-        let printed = if tuml::target::is_target(block) {
-            let target = tuml::target::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
-            tuml::target::print(&target)
-        } else if tuml::transformation::is_transformation(block) {
-            let t = tuml::transformation::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
-            tuml::transformation::print(&t)
+        let printed = if tuml::tuml::target::is_target(block) {
+            let target = tuml::tuml::target::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
+            tuml::tuml::target::print(&target)
+        } else if tuml::tuml::transformation::is_transformation(block) {
+            let t =
+                tuml::tuml::transformation::parse(block).unwrap_or_else(|e| panic!("{at}: {e}"));
+            tuml::tuml::transformation::print(&t)
         } else {
             // What `qed fmt` writes: the canonical layout, accepted phrases
             // and shortcuts kept as written (step 29).

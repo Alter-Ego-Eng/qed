@@ -5,7 +5,7 @@ use std::path::Path;
 
 use qed_model::ir::Model;
 use qed_model::tuml;
-use qed_review::{ChangeKind, diff, document, mermaid, page, review};
+use tuml_review::{ChangeKind, diff, document, mermaid, page, review};
 
 fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
@@ -165,7 +165,7 @@ fn committed_platform_pages_are_up_to_date() {
         let p = qed_mda::Profile::parse(&committed(&format!("profiles/{profile}.toml"))).unwrap();
         let platform = qed_mda::lower(&model(source), &p).unwrap();
         assert_eq!(
-            format!("{}\n", qed_review::platform(&platform)),
+            format!("{}\n", tuml_review::platform(&platform)),
             committed(page),
             "{page} is stale: run `qed lower {source} --profile {profile} --format markdown > {page}`"
         );

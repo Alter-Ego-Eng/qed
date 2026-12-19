@@ -79,13 +79,13 @@ fn every_model_round_trips() {
         if timed || reaches || walks || texts {
             // OCL has no time, and no reachability or containment walk in
             // qed's subset: the export refuses, saying so.
-            let e = qed_ocl::export(&m).unwrap_err();
+            let e = tuml_ocl::export(&m).unwrap_err();
             assert!(e.contains("no OCL form"), "{}: {e}", p.display());
             continue;
         }
-        let ocl = qed_ocl::export(&m).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-        qed_ocl::syntax::parse(&ocl).unwrap_or_else(|e| panic!("{}: {e}\n{ocl}", p.display()));
-        let r = qed_ocl::import(text, &ocl).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        let ocl = tuml_ocl::export(&m).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        tuml_ocl::syntax::parse(&ocl).unwrap_or_else(|e| panic!("{}: {e}\n{ocl}", p.display()));
+        let r = tuml_ocl::import(text, &ocl).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
         assert!(
             r.patch.is_none(),
             "{}: the export does not read back as the model:\n{}",
@@ -102,7 +102,7 @@ fn pump() -> String {
 #[test]
 fn edits_in_ocl_come_back_as_a_patch() {
     let text = pump();
-    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let ocl = tuml_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
     let edits = [
         ("self.alarmCount <= 9", "self.alarmCount <= 12"),
         (
@@ -122,10 +122,10 @@ fn edits_in_ocl_come_back_as_a_patch() {
     for (from, to) in edits {
         assert!(ocl.contains(from), "{from}");
         let edited = ocl.replace(from, to);
-        let r = qed_ocl::import(&text, &edited).unwrap_or_else(|e| panic!("{to}: {e}"));
+        let r = tuml_ocl::import(&text, &edited).unwrap_or_else(|e| panic!("{to}: {e}"));
         let patch = r.patch.unwrap_or_else(|| panic!("{to}: no patch"));
         let applied = tuml::apply(&text, &patch).unwrap_or_else(|e| panic!("{e}\n{patch}"));
-        assert_eq!(qed_ocl::export(&applied).unwrap(), edited, "{to}\n{patch}");
+        assert_eq!(tuml_ocl::export(&applied).unwrap(), edited, "{to}\n{patch}");
     }
 }
 
@@ -161,7 +161,7 @@ fn ocl_outside_the_subset_is_refused_with_the_reason() {
     ];
     for (constraint, reason) in cases {
         let ocl = format!("context Pump\n{constraint}\n");
-        match qed_ocl::import(&text, &ocl) {
+        match tuml_ocl::import(&text, &ocl) {
             Ok(r) => panic!("{constraint}: accepted\n{:?}", r.patch),
             Err(e) => assert!(e.contains(reason), "{constraint}: {e}"),
         }
@@ -178,7 +178,7 @@ fn ocl_outside_the_subset_is_refused_with_the_reason() {
         ),
     ];
     for (ocl, reason) in other {
-        match qed_ocl::import(&text, ocl) {
+        match tuml_ocl::import(&text, ocl) {
             Ok(r) => panic!("{ocl}: accepted\n{:?}", r.patch),
             Err(e) => assert!(e.contains(reason), "{ocl}: {e}"),
         }
@@ -188,13 +188,13 @@ fn ocl_outside_the_subset_is_refused_with_the_reason() {
 #[test]
 fn operation_contracts_are_read_not_changed() {
     let text = fs::read_to_string(root().join("model/domain/probe.tuml")).unwrap();
-    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let ocl = tuml_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
     let first = ocl
         .lines()
         .find(|l| l.starts_with("post resultRange: result >= "))
         .expect("an operation with a result range");
     let edited = ocl.replacen(first, &format!("{first} and result <> 7"), 1);
-    let e = qed_ocl::import(&text, &edited).unwrap_err();
+    let e = tuml_ocl::import(&text, &edited).unwrap_err();
     assert!(
         e.contains("operation contracts and queries are changed in qed"),
         "{e}"
@@ -204,7 +204,7 @@ fn operation_contracts_are_read_not_changed() {
 #[test]
 fn queries_are_operations_with_a_body() {
     let text = fs::read_to_string(root().join("model/domain/shop.tuml")).unwrap();
-    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let ocl = tuml_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
     assert!(
         ocl.contains(
             "context Shop::largeOrders(minimum : Real) : Sequence(Order)\npost body: result = Order.allInstances()->select(order | order.total >= minimum)"
@@ -216,16 +216,16 @@ fn queries_are_operations_with_a_body() {
         "{ocl}"
     );
     // Unchanged, they read back as nothing to change; changed, refused.
-    assert!(qed_ocl::import(&text, &ocl).unwrap().patch.is_none());
+    assert!(tuml_ocl::import(&text, &ocl).unwrap().patch.is_none());
     let edited = ocl.replace("order.total >= minimum", "order.total > minimum");
-    let e = qed_ocl::import(&text, &edited).unwrap_err();
+    let e = tuml_ocl::import(&text, &edited).unwrap_err();
     assert!(e.contains("queries are changed in qed"), "{e}");
 }
 
 #[test]
 fn ordered_queries_are_sorted_keeping_equal_keys_in_order() {
     let text = fs::read_to_string(root().join("model/fixtures/bom.tuml")).unwrap();
-    let ocl = qed_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
+    let ocl = tuml_ocl::export(&tuml::parse(&text).unwrap()).unwrap();
     // Highest first negates the key: reversing would turn equal keys round.
     assert!(
         ocl.contains("->select(part | part.stock >= minimum)->sortedBy(part | -part.stock)\n"),
@@ -239,6 +239,6 @@ fn ordered_queries_are_sorted_keeping_equal_keys_in_order() {
         "ordered by the name.",
         "ordered by the name, highest first.",
     );
-    let e = qed_ocl::export(&tuml::parse(&texts).unwrap()).unwrap_err();
+    let e = tuml_ocl::export(&tuml::parse(&texts).unwrap()).unwrap_err();
     assert!(e.contains("no order of texts from the highest"), "{e}");
 }

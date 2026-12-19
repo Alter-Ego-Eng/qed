@@ -3,9 +3,8 @@
 //! back as written, expanded where used before the gate and the generators
 //! read the model; changed and removed by patches; their mistakes explained.
 
-use qed_model::derived;
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::derived;
+use tuml::ir::Expr;
 
 const TANK: &str = include_str!("../../../model/fixtures/gate/derived-values.tuml");
 

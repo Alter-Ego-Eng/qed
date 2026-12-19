@@ -2,7 +2,7 @@
 //! scope; cycles of uses are read together; a used model's classes get
 //! their rules where they are declared.
 
-use qed_model::tuml::workspace;
+use tuml::workspace;
 
 fn dir(files: &[(&str, &str)]) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -171,7 +171,7 @@ A Ref is a kind of Expr and has:
     assert_eq!(e.declared[0].model.as_deref(), Some("Core"));
     // It prints back as written.
     assert!(
-        qed_model::tuml::print(&e)
+        tuml::print(&e)
             .unwrap()
             .contains("An Attribute is defined in Core.\n")
     );

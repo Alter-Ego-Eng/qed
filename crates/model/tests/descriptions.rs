@@ -1,7 +1,7 @@
 //! Descriptions: free Markdown text on every element, kept verbatim, printed
 //! canonically, available at three levels of detail.
 
-use qed_model::tuml::{self, Detail};
+use tuml::Detail;
 
 const DESCRIBED: &str = r#"Model Shop, version 1.
 > Orders and payments of the **web shop**.
@@ -48,7 +48,7 @@ Association Places:
     > In the order they were placed.
 "#;
 
-fn parse(text: &str) -> qed_model::ir::Model {
+fn parse(text: &str) -> tuml::ir::Model {
     tuml::parse(text).unwrap_or_else(|e| panic!("{e}"))
 }
 

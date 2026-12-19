@@ -2,8 +2,7 @@
 //! written, with the value of an empty list filled in from the elements'
 //! range (its lowest value for the largest, its highest for the smallest).
 
-use qed_model::ir::{Expr, Extremum};
-use qed_model::tuml;
+use tuml::ir::{Expr, Extremum};
 
 const PROBE: &str = include_str!("../../../model/fixtures/gate/list-extremes.tuml");
 
@@ -14,7 +13,7 @@ fn extremes(e: &Expr, out: &mut Vec<(Extremum, i64)>) {
     {
         out.push((extremum.clone(), *empty));
     }
-    for c in qed_model::expr::children(e) {
+    for c in tuml::expr::children(e) {
         extremes(c, out);
     }
 }

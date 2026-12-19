@@ -1,13 +1,15 @@
 [package]
-name = "qedra-model"
-description = "qed canonical IR (generated from model/self/qed.tuml), .tuml parser and patch layer"
+name = "tuml"
+description = "Models in a controlled natural language (.tuml): parser, canonical printer, patches and the canonical IR of Qedra"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-
-[lib]
-name = "qed_model"
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["uml", "modeling", "controlled-language", "parser", "dsl"]
+categories = ["parser-implementations", "development-tools"]
 
 [dependencies]
 serde.workspace = true

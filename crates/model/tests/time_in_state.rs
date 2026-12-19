@@ -4,8 +4,8 @@
 //! generators read the model into a `time in state` counter and a
 //! `time passes with elapsed` event; changed by patches; mistakes explained.
 
-use qed_model::ir::{Expr, Model};
-use qed_model::{lowering, time, tuml};
+use tuml::ir::{Expr, Model};
+use tuml::{lowering, time};
 
 const ALARM: &str = include_str!("../../../model/fixtures/gate/timed-transitions.tuml");
 

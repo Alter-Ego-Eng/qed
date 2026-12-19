@@ -2,8 +2,7 @@
 //! declared with an association, and the relative clauses that use it,
 //! resolved to the navigation and quantifiers the gate already reads.
 
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::ir::Expr;
 
 const SITE: &str = "Model Site, version 1.
 

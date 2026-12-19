@@ -4,9 +4,8 @@
 //! with their unit. The gate's unit checks are in the gate fixture
 //! `model/fixtures/gate/broken-units`.
 
-use qed_model::ir::{PrimType, TypeRef};
-use qed_model::tuml;
-use qed_model::units;
+use tuml::ir::{PrimType, TypeRef};
+use tuml::units;
 
 const HOUSE: &str = include_str!("../../../model/domain/house.tuml");
 

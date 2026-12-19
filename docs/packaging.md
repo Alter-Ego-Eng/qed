@@ -14,7 +14,8 @@ Goal: one command to install, on Linux, macOS and Windows.
 1. Join the changelog fragments into `CHANGELOG.md` under the new version
    (`scripts/changelog.py --release X.Y.Z`, which also moves the written
    `[Unreleased]` entries) and update the workspace version in `Cargo.toml`.
-2. Push a tag `vX.Y.Z`. The release workflow builds the archives on the three
+2. Push a tag `vX.Y.Z`. The crates workflow publishes the crates (below).
+   The release workflow builds the archives on the three
    platforms, checks that each packaged `qed` finds its packaged gate and
    that the gate passes (`qed language --check`), builds the image and checks
    a model with it, pushes the image to ghcr.io, and creates a **draft**
@@ -93,14 +94,47 @@ pinned:
 ## Names on crates.io
 
 `qed` is taken: it is a compile-time assertion crate, last updated in 2023.
-The workspace follows this scheme, all free as of 2026-12-07:
+Crates useful outside Qedra have names of their own (roadmap step 52); the
+toolchain's are `qedra-*`:
 
-| Package | Installs |
+| Package | Holds |
 | --- | --- |
+| `tuml` | the controlled language: parser, canonical printer, patches, the canonical IR (`tuml::parse`, `tuml::print`, `tuml::apply`) |
+| `tuml-ocl`, `tuml-review` | OCL export and import; diagrams and review pages of any `.tuml` model |
 | `qedra` | the `qed` command (`cargo install qedra`) |
-| `qed-model`, `qed-mda`, `qed-codegen`, `qed-cartridge-api`, `qed-adapters`, `qed-review`, `qed-cartridge-*` | libraries |
+| `qedra-*` | the toolchain: lowering, transformations, simulator, translation, the generators and their API |
 
-Publishing to crates.io, Homebrew, winget, the VS Code Marketplace, and the
+`qedra-bench` is not published. All are released together, with one
+version.
+
+## Publishing the crates
+
+The workflow `.github/workflows/crates.yml` does it:
+
+- **On every push to main:** `scripts/vendor-crates.py` copies the files a
+  crate includes from elsewhere in the repository (models such as
+  `model/self/*.tuml`, the generated IR in `generated/self/rust/`) into
+  `<crate>/vendor/` and points the includes at the copies; then `cargo
+  package --workspace` packages every crate and builds each from its own
+  tarball, as crates.io will. The workspace is also checked with its
+  minimum Rust (`rust-version`, 1.88). Nothing is published, and the
+  repository keeps one copy of every file.
+- **On a tag `vX.Y.Z`:** the same, then a check that the tag is the
+  workspace's version, then `cargo publish --workspace` in dependency
+  order, from the environment `crates` (allowed for `v*` tags only), with
+  its secret `CARGO_REGISTRY_TOKEN`.
+
+Before the first release: give the token only the scopes `publish-new`
+and `publish-update`, with an expiry. Once the crates exist, crates.io's
+trusted publishing (the workflow's identity instead of a token) can
+replace it, and the token can be deleted. A published version is
+permanent: it can be yanked, never replaced.
+
+Dependencies between the workspace's crates carry a version beside their
+path (`Cargo.toml`); dev-dependencies on them carry only a path, so cargo
+leaves them out of the published crates (some are circular, for tests).
+
+Publishing to Homebrew, winget, the VS Code Marketplace, and the
 agent plugin directories needs the maintainers' accounts and is done by them.
 
 ## Documentation site

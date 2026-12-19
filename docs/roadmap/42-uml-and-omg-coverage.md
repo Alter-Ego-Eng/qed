@@ -17,7 +17,7 @@ belongs.
 | UML use cases | planned in step 36 | actors, use cases, include and extend |
 | UML components and deployment | ports in the hardware target; deployment in target profiles and step 30 | components with provided and required interfaces, composite structure, deployment diagrams drawn from the platform model |
 | UML profiles | planned in step 41 | stereotypes as models, applied per model |
-| fUML, Alf, PSSM | the action language is meant to stay a subset of fUML and Alf | a conformance statement checked against the PSSM test suite of state machine semantics |
+| fUML, Alf, PSSM | the action language is meant to stay a subset of fUML and Alf | a conformance statement per construct, OMG's test suites (PSSM, fUML) as fixtures, and an Alf export run back to back (42k) |
 | OCL | export of rules and queries (`docs/guide/ocl.md`) | import |
 | QVT | transformations inspired by QVT Operational | none needed beyond that |
 | MOF and XMI | metamodels in `.tuml`, IR in JSON | XMI import and export, so Papyrus, Cameo, Enterprise Architect and Capella models come and go |
@@ -107,6 +107,39 @@ belongs.
 - **42j. Real time.** **MARTE** for timing and resources on embedded
   targets: periods, deadlines, worst-case times, schedulability checks.
   Step 41 already uses its resource names.
+- **42k. fUML and Alf, construct by construct.** Asked by the maintainer
+  on 2026-12-19. Three parts, so that "a subset of fUML and Alf" becomes a
+  checked statement instead of an intention:
+  - **A conformance statement.** A reference page (`docs/reference/`)
+    with one row per construct of fUML (its action and activity
+    metaclasses, active objects and event pools, its execution model) and
+    of Alf (each statement, expression and unit). Each row gives the qed
+    sentence that says the same thing, with a checked example, or
+    "outside, by design" with the reason (an unbounded loop, for
+    example), or "planned" with the step. Today's gaps, as known on
+    2026-12-19:
+    - active objects, signals sent between objects, `accept`;
+    - creating and destroying objects and links in effects;
+    - reclassification, `instanceof` and casts;
+    - activities (42e);
+    - local names and sequential statements: qed computes every effect
+      from the values before the event;
+    - `out` and `inout` parameters, and redefined operations;
+    - real numbers (48), ordered and unique collections, `collect` and
+      `iterate`;
+    - state machines in full (42a).
+  - **OMG's own tests as fixtures.** The PSSM test suite (state machine
+    semantics) and the fUML conformance tests, each case written as a qed
+    model where the statement says the construct is covered, run by
+    `qed-sim`, the gate's semantics and the generated code. The score is
+    published with the benchmarks, and a case qed cannot write is a row of
+    the statement.
+  - **Models exported as Alf.** `qed export --alf` prints a model as Alf
+    units (classes, operations, the state machine's effects as Alf
+    statements), as the OCL export does for rules. An Alf engine (Moka
+    for Papyrus, for example) then runs the same tests back to back with
+    `qed-sim`. That checks the subset claim on every fixture instead of
+    stating it, and lets UML tools read qed models with their behaviour.
 
 ## Order
 
@@ -115,7 +148,9 @@ it. Then 42b (user interfaces) for the services audience and 42c and 42g
 (SysML, safety and assurance) for the safety-critical audience, which comes
 first in qed's priorities. 42d (interchange) follows whichever of these
 users ask for. 42e, 42f, 42h, 42i and 42j follow when a target or a
-benchmark needs them.
+benchmark needs them. 42k's statement comes first (it only writes down
+where qed stands), then the Alf export, then the OMG test suites, whose
+state machine cases grow with 42a.
 
 ## Sources
 

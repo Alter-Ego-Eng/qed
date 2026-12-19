@@ -3,12 +3,12 @@
 //! rules fail exactly where the gate reports their catalogue entries (the
 //! gate's diagnostics are the fixture's `.expected.json`, or none for a
 //! fixture that passes it). A rule with a hand-written Rust oracle is also
-//! compared with it (`qed_model::inheritance`).
+//! compared with it (`tuml::inheritance`).
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use qed_model::ir::Model;
+use tuml::ir::Model;
 
 /// Every failure of a generated rule, as the gate reports it (QED-SRS-5
 /// states and transitions: the rules of `machines.tuml`, back to back with
@@ -40,7 +40,7 @@ fn failures(m: &Model) -> BTreeSet<(String, String)> {
         // Back to back with the parser's Rust oracle as well.
         assert_eq!(
             on_circle,
-            qed_model::inheritance::circle(m, &c.id).is_some(),
+            tuml::inheritance::circle(m, &c.id).is_some(),
             "{}",
             c.id
         );
@@ -52,7 +52,7 @@ fn failures(m: &Model) -> BTreeSet<(String, String)> {
                 fail("S.Identifier", &a.id);
             }
             // The gate reports a multiplicity only once the type resolves.
-            if !qed_model::ir::resolves(m, &a.r#type) {
+            if !tuml::ir::resolves(m, &a.r#type) {
                 fail("S.TypeResolves", &a.id);
             } else if !a.multiplicity.a_multiplicity_is_a_range() {
                 fail("S.Multiplicity", &a.id);
@@ -194,7 +194,7 @@ fn generated_rules_agree_with_the_gate_on_every_fixture() {
 #[test]
 fn the_parser_refuses_a_circle_of_kinds_where_it_is_written() {
     let text = "Model M, version 1.\n\nAn A is a kind of B and has:\n  - x: integer\n\nA B is a kind of A and has:\n  - y: integer\n\nA C is a kind of A and has:\n  - z: integer\n";
-    let e = qed_model::tuml::parse(text).unwrap_err().to_string();
+    let e = tuml::parse(text).unwrap_err().to_string();
     assert!(
         e.contains("line 3")
             && e.contains("A is a kind of itself: A is a kind of B is a kind of A"),
@@ -204,11 +204,11 @@ fn the_parser_refuses_a_circle_of_kinds_where_it_is_written() {
 }
 
 /// Every expression in a JSON value, at any depth.
-fn expressions(v: &serde_json::Value, out: &mut Vec<qed_model::ir::Expr>) {
+fn expressions(v: &serde_json::Value, out: &mut Vec<tuml::ir::Expr>) {
     match v {
         serde_json::Value::Object(o) => {
             if o.len() == 1
-                && let Ok(e) = serde_json::from_value::<qed_model::ir::Expr>(v.clone())
+                && let Ok(e) = serde_json::from_value::<tuml::ir::Expr>(v.clone())
             {
                 out.push(e);
             }
@@ -228,7 +228,7 @@ fn expressions(v: &serde_json::Value, out: &mut Vec<qed_model::ir::Expr>) {
 /// a binder hides, is compared with the hand-written renaming too.
 #[test]
 fn generated_walks_agree_with_the_hand_written_ones() {
-    use qed_model::ir::Expr;
+    use tuml::ir::Expr;
     fn uses(e: &Expr, name: &str) -> bool {
         matches!(e, Expr::ParamRef { name: n } if n == name)
             || e.children().into_iter().any(|c| uses(c, name))
@@ -349,10 +349,10 @@ fn generated_walks_agree_with_the_hand_written_ones() {
             ns.insert("no such name".to_string());
             for n in &ns {
                 let pairs = [
-                    (qed_model::expressions::uses(e, n), uses(e, n)),
-                    (qed_model::expressions::calls(e, n), calls(e, n)),
-                    (qed_model::expressions::reads(e, n), reads(e, n)),
-                    (qed_model::expressions::binds(e, n), binds(e, n)),
+                    (tuml::expressions::uses(e, n), uses(e, n)),
+                    (tuml::expressions::calls(e, n), calls(e, n)),
+                    (tuml::expressions::reads(e, n), reads(e, n)),
+                    (tuml::expressions::binds(e, n), binds(e, n)),
                 ];
                 for (k, (generated, oracle)) in pairs.into_iter().enumerate() {
                     assert_eq!(
@@ -366,7 +366,7 @@ fn generated_walks_agree_with_the_hand_written_ones() {
                 }
                 let mut theirs = e.clone();
                 rename(&mut theirs, n, "renamed");
-                let mine = qed_model::expr::rename_param(e, n, "renamed");
+                let mine = tuml::expr::rename_param(e, n, "renamed");
                 assert_eq!(mine, theirs, "{}: renaming {n} in {e:?}", f.display());
                 compared[4] += 1;
                 held[4] += usize::from(mine != *e);
@@ -508,15 +508,15 @@ fn generated_naming_agrees_with_the_hand_written_one() {
     }
     let mut compared = 0;
     for n in &all {
-        assert_eq!(qed_model::naming::snake(n), snake(n), "snake of {n:?}");
+        assert_eq!(tuml::naming::snake(n), snake(n), "snake of {n:?}");
         assert_eq!(
-            qed_model::naming::kebab(n),
+            tuml::naming::kebab(n),
             snake(n).replace('_', "-"),
             "kebab of {n:?}"
         );
         let s = snake(n);
-        assert_eq!(qed_model::naming::plural(&s), plural(&s), "plural of {s:?}");
-        assert_eq!(qed_model::naming::plural(n), plural(n), "plural of {n:?}");
+        assert_eq!(tuml::naming::plural(&s), plural(&s), "plural of {s:?}");
+        assert_eq!(tuml::naming::plural(n), plural(n), "plural of {n:?}");
         compared += 1;
     }
     assert!(compared > 1000, "{compared} names compared");
@@ -540,7 +540,7 @@ fn generated_queries_agree_with_the_gate_on_every_fixture() {
         let m = if p.to_string_lossy().ends_with(".ir.json") {
             serde_json::from_str::<Model>(&text).ok()
         } else if p.extension().is_some_and(|x| x == "tuml") {
-            qed_model::tuml::parse(&text).ok()
+            tuml::parse(&text).ok()
         } else {
             None
         };
@@ -572,7 +572,7 @@ fn generated_queries_agree_with_the_gate_on_every_fixture() {
 /// accepted).
 #[test]
 fn the_generated_change_loop_follows_its_state_machine() {
-    use qed_model::process::{Change, Progress};
+    use tuml::process::{Change, Progress};
     let mut run = Change {
         limit: 2,
         ..Change::initial()
@@ -669,7 +669,7 @@ fn every_requirement_of_qed_has_evidence() {
 /// what the generated methods give, against the same question asked by hand.
 #[test]
 fn generated_queries_with_parameters_and_orderings_answer_as_written() {
-    use qed_model::psm::{Component, ComponentKind, DeployTarget, Deployment};
+    use tuml::psm::{Component, ComponentKind, DeployTarget, Deployment};
     let component = |name: &str, replicas: i64| Component {
         name: name.into(),
         kind: ComponentKind::Service,
@@ -702,7 +702,7 @@ fn generated_queries_with_parameters_and_orderings_answer_as_written() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../model/domain");
     for e in std::fs::read_dir(root).unwrap() {
         let p = e.unwrap().path();
-        let Ok(m) = qed_model::tuml::parse(&std::fs::read_to_string(&p).unwrap()) else {
+        let Ok(m) = tuml::parse(&std::fs::read_to_string(&p).unwrap()) else {
             continue;
         };
         for c in &m.classes {
@@ -719,7 +719,7 @@ fn generated_queries_with_parameters_and_orderings_answer_as_written() {
 /// one whose catalogue entry the gate reports there.
 #[test]
 fn generated_target_rules_agree_with_the_target_gate() {
-    use qed_model::target::Target;
+    use tuml::target::Target;
     let rules = |t: &Target| -> Vec<(&str, bool)> {
         vec![
             ("T.Covers", t.a_type_holds_every_integer_the_gate_accepts()),
@@ -773,7 +773,7 @@ fn generated_target_rules_agree_with_the_target_gate() {
     for e in std::fs::read_dir(root.join("model/targets")).unwrap() {
         let p = e.unwrap().path();
         if p.extension().is_some_and(|x| x == "tuml") {
-            let t = qed_model::tuml::target::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
+            let t = tuml::tuml::target::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
             for (rule, ok) in rules(&t) {
                 assert!(ok, "{}: {rule}", p.display());
             }

@@ -4,8 +4,6 @@
 //! `model/fixtures/gate/broken-preferences`; their evaluation on instances
 //! in `crates/harness/tests/preferences.rs`.
 
-use qed_model::tuml;
-
 const FLATS: &str = "Model Flats, version 1.
 
 A Flat has:

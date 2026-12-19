@@ -1,7 +1,5 @@
 //! Patches: every operation, and an error message for every way a patch can be wrong.
 
-use qed_model::tuml;
-
 fn read(rel: &str) -> String {
     std::fs::read_to_string(format!("{}/../../{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
 }

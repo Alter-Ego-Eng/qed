@@ -1,9 +1,8 @@
 //! Text tests: `the code starts with a capital letter`, `… starts with a
 //! lowercase letter`, `… has only letters and digits`.
 
-use qed_model::expr::text_shape;
-use qed_model::ir::{Expr, TextShape};
-use qed_model::tuml;
+use tuml::expr::text_shape;
+use tuml::ir::{Expr, TextShape};
 
 const CATALOGUE: &str = include_str!("../../../model/fixtures/gate/text-tests.tuml");
 
@@ -21,7 +20,7 @@ fn text_tests_round_trip() {
                 if let Expr::TextTest { shape, .. } = e {
                     out.push(shape.clone());
                 }
-                stack.extend(qed_model::expr::children(e));
+                stack.extend(tuml::expr::children(e));
             }
             out
         })

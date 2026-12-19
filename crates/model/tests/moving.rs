@@ -2,7 +2,7 @@
 //! model then uses; what stays is named by forward declaration; the
 //! composed model declares the same elements.
 
-use qed_model::tuml::{self, moving, workspace};
+use tuml::{moving, workspace};
 
 fn dir(files: &[(&str, &str)]) -> std::path::PathBuf {
     use std::sync::atomic::{AtomicUsize, Ordering};

@@ -1,7 +1,7 @@
 //! One pass (step 13): every problem of a model or patch at once, follow-on
 //! problems folded under their root cause, and deterministic fixes.
 
-use qed_model::tuml::{self, fix};
+use tuml::fix;
 
 const PUMP: &str = include_str!("../../../model/domain/pump.tuml");
 

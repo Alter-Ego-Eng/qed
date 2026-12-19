@@ -1,6 +1,6 @@
 //! The controlled natural language: parse, print, round trip, and error messages.
 
-use qed_model::{canonical, ir::Model, tuml};
+use tuml::{canonical, ir::Model};
 
 fn read(rel: &str) -> String {
     std::fs::read_to_string(format!("{}/../../{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()

@@ -2,7 +2,7 @@
 //! printer removes the decoration, and malformed markup is an error at the
 //! right position.
 
-use qed_model::{ir::Expr, tuml};
+use tuml::ir::Expr;
 
 fn read(rel: &str) -> String {
     std::fs::read_to_string(format!("{}/../../{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()

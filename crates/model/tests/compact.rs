@@ -1,7 +1,5 @@
 //! Step 29e: compact comparisons read as the comparisons they stand for.
 
-use qed_model::tuml;
-
 fn rule(condition: &str) -> String {
     format!(
         "Model T, version 1.\n\nA Mode is one of: Idle, Running, Off.\n\nA Pump has:\n  - level: integer from 0 to 9, initially 0\n  - mode: Mode, initially Idle\n\nRule \"r\" for a Pump:\n  {condition}.\n"
@@ -81,7 +79,7 @@ A Map has:
   - roads: list of Road
 ";
 
-fn roads(rule: &str) -> Result<qed_model::ir::Model, String> {
+fn roads(rule: &str) -> Result<tuml::ir::Model, String> {
     tuml::parse(&format!("{ROADS}\nRule \"r\" for a Map:\n  {rule}.\n")).map_err(|e| e.to_string())
 }
 
@@ -188,7 +186,7 @@ A Machine has:
   - readings: list of at most 4 integer from 0 to 9
 ";
 
-fn machines(rule: &str) -> Result<qed_model::ir::Model, String> {
+fn machines(rule: &str) -> Result<tuml::ir::Model, String> {
     tuml::parse(&format!(
         "{MACHINES}\nRule \"r\" for a Machine:\n  {rule}.\n"
     ))
@@ -197,7 +195,7 @@ fn machines(rule: &str) -> Result<qed_model::ir::Model, String> {
 
 #[test]
 fn no_two_elements_have_the_same_keys() {
-    use qed_model::ir::Expr;
+    use tuml::ir::Expr;
     for rule in [
         "no two states have the same name",
         "no two transitions such that the guard of the transition is absent have the same source and the same name of the event",

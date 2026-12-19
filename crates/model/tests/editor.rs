@@ -2,7 +2,7 @@
 //! parser resumes at the next declaration), and what the grammar allows at
 //! a cursor (completion).
 
-use qed_model::tuml::{self, Expected};
+use tuml::Expected;
 
 const LAMP: &str = "Model Lamp, version 1.
 

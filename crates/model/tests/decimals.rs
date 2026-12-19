@@ -3,8 +3,8 @@
 //! of the resolution), and lowered to whole numbers for the gate and the
 //! generators.
 
-use qed_model::ir::{Datum, Expr};
-use qed_model::{lowering, tuml};
+use tuml::ir::{Datum, Expr};
+use tuml::lowering;
 
 const FLAT: &str = "Model Flat, version 1.
 

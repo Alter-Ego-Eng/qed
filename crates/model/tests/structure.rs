@@ -1,8 +1,7 @@
 //! The structure level: models that use other models and libraries, and
 //! elements defined in code, made precise later by a patch.
 
-use qed_model::ir::CodeKind;
-use qed_model::tuml;
+use tuml::ir::CodeKind;
 
 const ORDERS: &str =
     "Model Orders, version 1, uses Catalog, Pricing and the libraries Stripe and Numpy.

@@ -1,8 +1,6 @@
 //! Every element has a source position, in the model or in the patch that
 //! wrote it.
 
-use qed_model::tuml;
-
 fn read(path: &str) -> String {
     std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../").to_string() + path)
         .unwrap()

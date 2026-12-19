@@ -2,8 +2,7 @@
 //! transition`, `the milliseconds of the delay of the transition`. Kept as
 //! `Member` expressions, printed back as written; mistakes explained.
 
-use qed_model::ir::Expr;
-use qed_model::tuml;
+use tuml::ir::Expr;
 
 const MACHINES: &str = include_str!("../../../model/fixtures/gate/navigation.tuml");
 
@@ -11,7 +10,7 @@ fn members(e: &Expr, out: &mut Vec<String>) {
     if let Expr::Member { attr, .. } = e {
         out.push(attr.clone());
     }
-    for c in qed_model::expr::children(e) {
+    for c in tuml::expr::children(e) {
         members(c, out);
     }
 }
