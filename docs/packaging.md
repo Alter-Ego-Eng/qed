@@ -122,7 +122,13 @@ The workflow `.github/workflows/crates.yml` does it:
 - **On a tag `vX.Y.Z`:** the same, then a check that the tag is the
   workspace's version, then `cargo publish --workspace` in dependency
   order, from the environment `crates` (allowed for `v*` tags only), with
-  its secret `CARGO_REGISTRY_TOKEN`.
+  its secret `CARGO_REGISTRY_TOKEN`. Publishing goes crate by crate
+  (`scripts/publish-crates.py`): crates already on crates.io are skipped,
+  and its limit on new crates (a few at once, then about one every ten
+  minutes) is waited out, so a first release takes a few hours.
+- **To finish a release whose publishing stopped:** push a tag
+  `vX.Y.Z-crates.N` on a commit of the same version; only the crates
+  workflow runs for it.
 
 Before the first release: give the token only the scopes `publish-new`
 and `publish-update`, with an expiry. Once the crates exist, crates.io's

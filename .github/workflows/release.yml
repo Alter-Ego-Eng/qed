@@ -11,7 +11,8 @@ name: release
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
+    # Not the tags that only finish publishing crates (crates.yml).
+    tags: ["v*", "!v*-crates.*"]
 
 permissions:
   contents: read
