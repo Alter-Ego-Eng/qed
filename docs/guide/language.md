@@ -1143,6 +1143,18 @@ Association SitedOn:
   "hold"`. A hint never makes the clause valid: qed reads a model the
   same way with or without the table.
 
+- A sentence the grammar refuses gets a hint when it names two objects of
+  one association and a form of one of its verbs: the clause the
+  language reads, written out. `for each space contained in the house,
+  …` gets `hint: this may mean "for each space that the house contains,
+  …" (the reading "the house contains the spaces" of Contains)`, and
+  `the house in which the space lies` gets `the house that the space lies
+  in`. This needs no word table. With the table, a verb of the same class
+  and sense as a declared one is fitted the same way, and a verb with no
+  reading yet (`for each space the house shelters, …`) gets the reading
+  to declare and the clause to write. The sentence stays refused until
+  it is rewritten.
+
 The word table is built from Open English WordNet (CC BY 4.0) and VerbNet
 3.4 (VerbNet licence) by `scripts/fetch-lexicon.sh`, which fetches pinned
 releases, checks their checksums and writes `lexicon.tsv` and the sources'

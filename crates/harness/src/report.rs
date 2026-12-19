@@ -194,20 +194,21 @@ impl Reading<'_> {
         }
     }
 
-    /// A hint from the word table of step 37, when it is installed: for a
-    /// verb that matches no reading, the declared verb it may mean. Never
-    /// changes whether the text is accepted.
-    fn hint(e: &tuml::Error) -> Option<String> {
+    /// A hint of step 37, never changing whether the text is accepted:
+    /// for a verb that matches no reading, the declared verb it may mean
+    /// (from the word table, when it is installed); otherwise, for a
+    /// refused phrase, the clause the language reads that it may mean
+    /// (from the model's readings, and the word table if any).
+    fn hint(&self, e: &tuml::Error) -> Option<String> {
         static LEXICON: std::sync::OnceLock<Option<qed_model::lexicon::Lexicon>> =
             std::sync::OnceLock::new();
-        let verbs = e.verbs();
-        if verbs.is_empty() {
-            return None;
-        }
-        LEXICON
+        let lexicon = LEXICON
             .get_or_init(qed_model::lexicon::Lexicon::load)
-            .as_ref()?
-            .verb_hint(verbs)
+            .as_ref();
+        if !e.verbs().is_empty() {
+            return lexicon?.verb_hint(e.verbs());
+        }
+        tuml::fitting::hint(self.model.1, &self.line(e), e.pos.column, lexicon)
     }
 
     fn fix_note(f: &Fix) -> String {
@@ -230,7 +231,7 @@ impl Reading<'_> {
             for f in self.fixes(e) {
                 out += &format!("  fix: {}\n", Self::fix_note(&f));
             }
-            if let Some(h) = Self::hint(e) {
+            if let Some(h) = self.hint(e) {
                 out += &format!("  hint: {h}\n");
             }
         }
@@ -247,7 +248,7 @@ impl Reading<'_> {
                         "rule": "Read",
                         "severity": "error",
                         "message": e.message,
-                        "hint": Self::hint(e),
+                        "hint": self.hint(e),
                         "location": {"file": self.file(e).0, "line": e.pos.line, "column": e.pos.column},
                         "fixes": self.fixes(e).iter().map(|f| json!({
                             "title": f.title,
@@ -286,7 +287,7 @@ impl Reading<'_> {
                     .join("; or ");
                 out += ".\n";
             }
-            if let Some(h) = Self::hint(e) {
+            if let Some(h) = self.hint(e) {
                 out += &format!("\n**Hint:** {h}.\n");
             }
         }
@@ -311,7 +312,7 @@ impl Reading<'_> {
             if !fixes.is_empty() {
                 l += &format!(" Fix: {}.", fixes.join("; or "));
             }
-            if let Some(h) = Self::hint(e) {
+            if let Some(h) = self.hint(e) {
                 l += &format!(" Hint: {h}.");
             }
             l

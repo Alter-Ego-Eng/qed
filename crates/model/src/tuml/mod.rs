@@ -6,6 +6,7 @@
 //! `parse(print(m)) == m` for every model `parse` can produce.
 
 mod cut;
+pub mod fitting;
 pub mod fix;
 mod lexer;
 mod locate;

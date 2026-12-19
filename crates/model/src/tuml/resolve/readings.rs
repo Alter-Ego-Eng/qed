@@ -37,25 +37,10 @@ fn same_verb(written: &[String], declared: &[String]) -> bool {
         && written[1..] == declared[1..]
 }
 
-/// The bases a verb's word may come from: itself, or the word it is the
-/// third person of (`contains` from `contain`, `carries` from `carry`).
-fn bases(word: &str) -> Vec<String> {
-    let mut out = vec![word.to_string()];
-    for (end, by) in [("ies", "y"), ("es", ""), ("s", "")] {
-        if let Some(stem) = word.strip_suffix(end) {
-            let b = format!("{stem}{by}");
-            if !b.is_empty() && crate::naming::plural(&b) == word && !out.contains(&b) {
-                out.push(b);
-            }
-        }
-    }
-    out
-}
-
 /// Whether `written` is a past participle of the verb's word
 /// (`contained`, `placed`, `carried`, `stopped`, `held`).
 fn participle(written: &str, word: &str) -> bool {
-    bases(word).iter().any(|b| {
+    super::participles::bases(word).iter().any(|b| {
         super::participles::participles(b)
             .iter()
             .any(|f| f == written)

@@ -36,8 +36,12 @@ fn scratch(name: &str) -> std::path::PathBuf {
 }
 
 fn check(lexicon: &std::path::Path) -> (bool, String) {
-    let file = scratch("model").join("homes.tuml");
-    std::fs::write(&file, MODEL).unwrap();
+    check_text(MODEL, lexicon)
+}
+
+fn check_text(model: &str, lexicon: &std::path::Path) -> (bool, String) {
+    let file = scratch(&format!("model-{}", model.len())).join("homes.tuml");
+    std::fs::write(&file, model).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_qed"))
         .args(["check", file.to_str().unwrap()])
         .env("QED_LEXICON", lexicon)
@@ -65,7 +69,32 @@ fn a_verb_of_the_same_class_and_sense_is_hinted() {
     let (ok, out) = check(&without);
     assert!(!ok && out.contains("matches no reading"), "{out}");
     assert!(!out.contains("hint:"), "{out}");
-    for d in [with, without, scratch("model")] {
+    for d in [with, without, scratch(&format!("model-{}", MODEL.len()))] {
         std::fs::remove_dir_all(d).unwrap();
     }
+}
+
+#[test]
+fn a_refused_phrase_is_fitted_to_a_reading_without_the_table() {
+    let none = scratch("none");
+    let (ok, out) = check_text(
+        &MODEL.replace(
+            "space that is held by the house",
+            "space contained in the house",
+        ),
+        &none,
+    );
+    assert!(!ok, "{out}");
+    assert!(
+        out.contains(
+            "hint: this may mean \"for each space that the house contains, …\" (the reading \"the house contains the spaces\" of Contains)"
+        ),
+        "{out}"
+    );
+    std::fs::remove_dir_all(none).unwrap();
+    let model = MODEL.replace(
+        "space that is held by the house",
+        "space contained in the house",
+    );
+    std::fs::remove_dir_all(scratch(&format!("model-{}", model.len()))).unwrap();
 }

@@ -140,11 +140,26 @@ const IRREGULAR: &[(&str, &str)] = &[
     ("write", "written"),
 ];
 
+/// The bases a verb's word may come from: itself, or the word it is the
+/// third person of (`contains` from `contain`, `carries` from `carry`).
+pub(crate) fn bases(word: &str) -> Vec<String> {
+    let mut out = vec![word.to_string()];
+    for (end, by) in [("ies", "y"), ("es", ""), ("s", "")] {
+        if let Some(stem) = word.strip_suffix(end) {
+            let b = format!("{stem}{by}");
+            if !b.is_empty() && crate::naming::plural(&b) == word && !out.contains(&b) {
+                out.push(b);
+            }
+        }
+    }
+    out
+}
+
 /// The past participle of a verb's base form: from the list when the verb
 /// is irregular, by spelling otherwise (`e` takes `d`, a consonant and `y`
 /// take `ied`, a consonant after one vowel doubles, as in `stopped`; the
 /// spelling may give two, `visited` and `visitted`, the first being right).
-pub(super) fn participles(base: &str) -> Vec<String> {
+pub(crate) fn participles(base: &str) -> Vec<String> {
     if let Ok(i) = IRREGULAR.binary_search_by(|(b, _)| b.cmp(&base)) {
         return vec![IRREGULAR[i].1.to_string()];
     }
@@ -172,7 +187,7 @@ pub(super) fn participles(base: &str) -> Vec<String> {
 
 /// Whether a word reads as a past participle qed knows how to form: a
 /// regular one (`…ed`) or one of the list.
-pub(super) fn known(written: &str) -> bool {
+pub(crate) fn known(written: &str) -> bool {
     written.ends_with("ed") || IRREGULAR.iter().any(|(_, p)| *p == written)
 }
 

@@ -155,3 +155,14 @@ deterministic for a given data version.
   report of a refused text. 37h: irregular participles (`held`,
   `written`) from a list written in qed, so acceptance never depends on
   the table. Not yet: 37g, thematic roles, frames with three participants.
+- 2026-12-19: 37g done for clauses about two objects of one association:
+  a refused sentence's part (between commas) is searched for the names
+  of two ends and a form of a verb (third person, participle, `-ing`);
+  the hint writes the clause the language reads with the declared
+  reading (`the parcel on which the house stands` → `the parcel that the
+  house stands on`, `for each space contained in the house` → `for each
+  space that the house contains, …`), with no word table needed. With
+  the table: verbs of the same class and sense, and readings to declare
+  for verbs of a VerbNet class with a transitive frame. Not yet: frames
+  with prepositions taken from VerbNet when declaring, and phrases that
+  name no association (attributes, states).
