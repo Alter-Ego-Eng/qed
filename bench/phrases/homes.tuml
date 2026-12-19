@@ -1,0 +1,55 @@
+Model Homes, version 1.
+> The model of the phrases benchmark (step 37e): each case rewrites one of
+> its lines as people write it, and the benchmark measures what qed does
+> with the refused phrase.
+
+A House has:
+  - storeys: integer from 1 to 3, initially 1
+
+Rule "spaces are usable" for a House:
+  for each space that the house contains, the area of the space is at least 4.
+
+Rule "trees are tall" for a House:
+  for each tree that belongs to the house, the height of the tree is at least 1.
+
+Rule "some stop" for a House:
+  there is a bus that the house stops at such that the line of the bus is at least 1.
+
+Rule "large parcel" for a House:
+  the area of the parcel that the house stands on is at least 100.
+
+A Parcel has:
+  - area: integer from 0 to 9000, initially 500
+
+A Space has:
+  - area: integer from 0 to 200, initially 12
+
+Rule "in a house" for a Space:
+  the storeys of the house that the space lies in is at most 3.
+
+A Tree has:
+  - height: integer from 0 to 50, initially 3
+
+A Bus has:
+  - line: integer from 0 to 99, initially 1
+
+Association Contains:
+  - house: House
+  - spaces: list of Space
+  - the house contains the spaces
+  - the spaces lie in the house
+
+Association Planted:
+  - house: House
+  - trees: list of Tree
+  - the trees belong to the house
+
+Association Stops:
+  - house: House
+  - buses: list of Bus
+  - the house stops at the buses
+
+Association Sits:
+  - house: House
+  - parcel: Parcel
+  - the house stands on the parcel

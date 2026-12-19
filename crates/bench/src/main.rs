@@ -101,6 +101,7 @@ fn qed() -> PathBuf {
 
 mod faults;
 mod gate;
+mod phrases;
 mod speed;
 mod swe;
 
@@ -231,6 +232,39 @@ fn faults_cmd(args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// `qed-bench phrases [--out FILE]`: the phrases benchmark (step 37e),
+/// summary pretty-printed, one sample per line.
+fn phrases_cmd(args: &[&str]) -> Result<()> {
+    let out = match args {
+        [] => None,
+        ["--out", f] => Some(*f),
+        _ => return Err("usage: qed-bench phrases [--out FILE]".into()),
+    };
+    let mut results = phrases::run(
+        &std::fs::read_to_string("bench/phrases/homes.tuml")?,
+        &std::fs::read_to_string("bench/phrases/cases.toml")?,
+    )?;
+    let samples = results["samples"].take();
+    results["samples"] = Value::Array(Vec::new());
+    let head = serde_json::to_string_pretty(&results)?;
+    let lines: Vec<String> = samples
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(serde_json::to_string)
+        .collect::<std::result::Result<_, _>>()?;
+    let text = head.replacen(
+        "\"samples\": []",
+        &format!("\"samples\": [\n    {}\n  ]", lines.join(",\n    ")),
+        1,
+    );
+    match out {
+        Some(f) => std::fs::write(f, text + "\n")?,
+        None => println!("{text}"),
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -240,6 +274,7 @@ fn main() {
         ["faults", rest @ ..] => faults_cmd(rest),
         ["gate", rest @ ..] => gate_cmd(rest),
         ["speed", rest @ ..] => speed_cmd(rest),
+        ["phrases", rest @ ..] => phrases_cmd(rest),
         ["swe", rest @ ..] => swe::run(rest).map_err(|e| e.to_string().into()),
         _ => Err(
             "usage: qed-bench run SUITE.toml --source replay|command:CMD [--runs N] \
@@ -247,6 +282,7 @@ fn main() {
                   qed-bench faults [--seed N] [--per N] [--out FILE]\n       \
                   qed-bench gate [--qed PATH] [--out FILE]\n       \
                   qed-bench speed [--qed PATH] [--runs N] [--out FILE] [--markdown]\n       \
+                  qed-bench phrases [--out FILE]\n       \
                   qed-bench swe TASKS.jsonl --repos DIR [--split dev|test] [--only REPO] [--limit N] --out FILE"
                 .into(),
         ),

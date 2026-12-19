@@ -110,6 +110,18 @@ workflow (run by hand: it spends API credit) or on `aec`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | changes-v1 | replay | 3 | 3/3 (44–100%) | 2/3 | 2.50 | 29% | 43% | 0 / 0 | 5.0 | 3/3 |
 
+`qed-bench phrases` measures how qed answers phrases people write that the
+language refuses (step 37e): each case of
+[`bench/phrases/cases.toml`](../../bench/phrases/cases.toml) writes one
+line of a model differently, and qed's rewrite, applied, must give back the
+model's IR. It needs no LLM and reads only qed's own lexicon, so its
+results ([`results/phrases.json`](results/phrases.json)) are the same
+everywhere:
+
+| Cases | Rewrite, same meaning | Rewrite, other meaning | Hint only | Nothing |
+| --- | --- | --- | --- | --- |
+| 23 | 15 | 0 | 6 | 2 |
+
 Still to do: the other approaches (direct generation, agentic coding,
 spec-driven) need their own runners and LLM runs, so they wait for a
 maintainer's budget; more tasks per domain.

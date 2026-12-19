@@ -205,3 +205,13 @@ deterministic for a given data version.
   table form (converting it to `.tuml` would only slow loading). Not yet:
   roles for models, rejections of VerbNet entries, missing verbs counted
   from refusals, contributions upstream.
+- 2026-12-19: 37e measured: `qed-bench phrases` (`bench/phrases/`)
+  writes lines of a model as people write them (23 cases: relative
+  clauses without `that`, `which`, `in which`, `where`, participles,
+  synonyms of the verb, `every`) and applies qed's rewrite. With qed's own
+  lexicon only: 15 rewrites give back the same IR, 0 rewrites change the
+  meaning, 6 cases get a hint only (relative clauses ending in a
+  preposition, a tense, a verb outside the readings), 2 get nothing (`in
+  the house`, `under the house`: no verb). Results in
+  `docs/benchmarks/results/phrases.json`; a test keeps wrong rewrites at
+  zero.
