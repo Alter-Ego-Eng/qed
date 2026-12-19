@@ -7,6 +7,12 @@
 //! The table is text, one record per line, tab-separated (see the build
 //! script): `w` senses, `f` irregular verb forms, `h` hypernyms, `x`
 //! antonyms, `c` members of a VerbNet class, `r` frames of a class.
+//!
+//! qed's own lexicon (`model/lexicon/verbs.tuml`, step 37i) is compiled in
+//! and always read first: classes of verbs as models use them (`qed:Control`)
+//! and the irregular past participles the passive reads. It needs no fetched
+//! data, so hints from it work everywhere; a class of qed's own needs no
+//! WordNet sense to relate its members.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -23,6 +29,72 @@ pub struct Lexicon {
     antonyms: BTreeMap<(String, String), Vec<String>>,
     classes: BTreeMap<String, Vec<String>>,
     frames: BTreeMap<String, Vec<String>>,
+    /// Members of qed's own classes, which count as verbs without WordNet.
+    own_verbs: BTreeSet<String>,
+}
+
+/// qed's own lexicon, as written in `model/lexicon/verbs.tuml`: verb
+/// classes (name, members, frames) and irregular verbs (base, participle).
+struct Own {
+    classes: Vec<(String, Vec<String>, Vec<String>)>,
+    irregular: BTreeMap<String, String>,
+}
+
+static OWN: std::sync::LazyLock<Own> = std::sync::LazyLock::new(|| {
+    use crate::instances::Datum;
+    // Parsing this model reads no passive, so it never needs `OWN` itself.
+    let model = crate::tuml::parse(include_str!("../../../model/lexicon/verbs.tuml"))
+        .expect("qed's verb lexicon parses");
+    let mut own = Own {
+        classes: Vec::new(),
+        irregular: BTreeMap::new(),
+    };
+    for i in &model.instances {
+        let slot = |f: &str| {
+            i.slots
+                .iter()
+                .find(|s| s.feature == format!("{}.{f}", i.class))
+                .map(|s| &s.value)
+        };
+        let texts = |f: &str| -> Vec<String> {
+            match slot(f) {
+                Some(Datum::ListDatum { items }) => items
+                    .iter()
+                    .filter_map(|d| match d {
+                        Datum::TextDatum { value } => Some(value.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+                Some(Datum::TextDatum { value }) => vec![value.clone()],
+                _ => Vec::new(),
+            }
+        };
+        match i.class.as_str() {
+            "VerbClass" => {
+                own.classes
+                    .push((format!("qed:{}", i.name), texts("members"), texts("frames")))
+            }
+            "IrregularVerb" => {
+                if let (Some(b), Some(p)) = (texts("base").pop(), texts("participle").pop()) {
+                    own.irregular.insert(b, p);
+                }
+            }
+            _ => {}
+        }
+    }
+    own
+});
+
+/// The past participle of an irregular verb (`held` for `hold`), from qed's
+/// own lexicon: what the passive reads (step 37h).
+pub fn irregular_participle(base: &str) -> Option<&'static str> {
+    OWN.irregular.get(base).map(String::as_str)
+}
+
+/// Whether a word is the past participle of an irregular verb of qed's
+/// lexicon.
+pub fn is_irregular_participle(word: &str) -> bool {
+    OWN.irregular.values().any(|p| p == word)
 }
 
 /// How two verbs are related in WordNet.
@@ -46,6 +118,23 @@ pub struct Kinship {
     pub declared: String,
     pub class: String,
     pub sense: Sense,
+}
+
+impl Kinship {
+    /// Where the kinship comes from: `both in qed's verb class Store`, or
+    /// `both in VerbNet class contain-15.4; WordNet gives them a common
+    /// sense`.
+    pub fn why(&self) -> String {
+        if let Some(own) = self.class.strip_prefix("qed:") {
+            return format!("both in qed's verb class {own}");
+        }
+        let how = match self.sense {
+            Sense::Same => "WordNet gives them a common sense",
+            Sense::Narrower => "WordNet makes it a way of the other",
+            Sense::Broader => "WordNet makes the other a way of it",
+        };
+        format!("both in VerbNet class {}; {how}", self.class)
+    }
 }
 
 fn list(field: &str) -> Vec<String> {
@@ -113,14 +202,43 @@ impl Lexicon {
         Some(dir.join("lexicon.tsv"))
     }
 
-    /// The installed table, if there is a readable one.
-    pub fn load() -> Option<Self> {
-        Self::parse(&std::fs::read_to_string(Self::path()?).ok()?).ok()
+    /// qed's own lexicon with the installed table, if there is a readable
+    /// one.
+    pub fn load() -> Self {
+        Self::path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| Self::parse(&t).ok())
+            .unwrap_or_default()
+            .with_own()
+    }
+
+    /// This lexicon with qed's own added, its classes first.
+    pub fn with_own(mut self) -> Self {
+        for (class, members, frames) in &OWN.classes {
+            for m in members {
+                self.classes
+                    .entry(m.clone())
+                    .or_default()
+                    .insert(0, class.clone());
+                self.own_verbs.insert(m.clone());
+            }
+            self.frames.insert(class.clone(), frames.clone());
+        }
+        for (base, participle) in &OWN.irregular {
+            let lemmas = self.lemma_of_form.entry(participle.clone()).or_default();
+            if !lemmas.contains(base) {
+                lemmas.push(base.clone());
+            }
+            self.own_verbs.insert(base.clone());
+        }
+        self
     }
 
     fn is_verb(&self, lemma: &str) -> bool {
-        self.senses
-            .contains_key(&(lemma.to_string(), "v".to_string()))
+        self.own_verbs.contains(lemma)
+            || self
+                .senses
+                .contains_key(&(lemma.to_string(), "v".to_string()))
     }
 
     /// The verbs a written word may be a form of: itself, the base of a
@@ -218,7 +336,8 @@ impl Lexicon {
                     continue;
                 };
                 let (sa, sb) = (self.verb_senses(&a), self.verb_senses(&b));
-                let sense = if sa.iter().any(|s| sb.contains(s)) {
+                // A class of qed's own groups verbs of one meaning in models.
+                let sense = if class.starts_with("qed:") || sa.iter().any(|s| sb.contains(s)) {
                     Sense::Same
                 } else if self.below(&a, sb, 2) {
                     Sense::Narrower
@@ -257,14 +376,13 @@ impl Lexicon {
     pub fn verb_hint(&self, pairs: &[(String, String)]) -> Option<String> {
         pairs.iter().find_map(|(w, d)| {
             let k = self.kinship(w, d)?;
-            let how = match k.sense {
-                Sense::Same => "WordNet gives them a common sense",
-                Sense::Narrower => "WordNet makes it a way of the other",
-                Sense::Broader => "WordNet makes the other a way of it",
-            };
             Some(format!(
-                "\"{}\" may mean \"{}\" (both in VerbNet class {}; {how}): use the verb \"{}\", or declare a reading with \"{}\"",
-                k.written, k.declared, k.class, k.declared, k.written
+                "\"{}\" may mean \"{}\" ({}): use the verb \"{}\", or declare a reading with \"{}\"",
+                k.written,
+                k.declared,
+                k.why(),
+                k.declared,
+                k.written
             ))
         })
     }

@@ -1,0 +1,1 @@
+- qed's own verb lexicon, `model/lexicon/verbs.tuml`: classes of verbs as models use them and the irregular participles, compiled in, so verb hints and rewrites work without the fetched word data.

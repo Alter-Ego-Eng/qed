@@ -1,0 +1,661 @@
+Model Verbs, version 1.
+> qed's own verb lexicon (step 37i): classes of verbs as models use them,
+> with their frames, and the irregular past participles the language reads.
+> It is part of qed (compiled in), so it reads the same everywhere; the word
+> data fetched by `scripts/fetch-lexicon.sh` (WordNet, VerbNet) is added to it
+> for hints only.
+
+A VerbClass has:
+> Verbs that mean the same in a model: a written verb of a class may stand
+> for a declared verb of the same class (a hint, never a reading). Each
+> class lists at least one verb and one frame.
+  - members: list of text
+    > The verbs, in their base form (`control`), a particle included
+    > (`roll out`).
+  - frames: list of text
+    > The shapes the verbs take, as in VerbNet: noun phrases with their
+    > role, the verb, prepositions (`NP:Agent V NP:Theme PREP:to
+    > NP:Destination`).
+
+An IrregularVerb has:
+> A verb whose past participle is not formed by spelling, as the passive
+> reads it (`the space that is held by the house`).
+  - base: text
+  - participle: text
+
+The VerbClass Control has:
+> Verbs that steer what another element does.
+  - members: "control", "regulate", "govern", "command", "drive" and "operate"
+  - frames: "NP:Agent V NP:Patient"
+
+The VerbClass Actuate has:
+> Verbs that set a device in motion.
+  - members: "actuate", "trigger", "activate", "energise", "energize" and "start"
+  - frames: "NP:Agent V NP:Patient"
+
+The VerbClass Monitor has:
+> Verbs that watch a value or an element without changing it.
+  - members: "monitor", "observe", "watch", "supervise", "track" and "survey"
+  - frames: "NP:Agent V NP:Theme"
+
+The VerbClass Measure has:
+> Verbs that read a quantity.
+  - members: "measure", "sense", "sample", "read" and "meter"
+  - frames: "NP:Agent V NP:Theme"
+
+The VerbClass Connect has:
+> Verbs that join two elements.
+  - members: "connect", "link", "wire", "couple", "attach" and "join"
+  - frames: "NP:Agent V NP:Theme", "NP:Agent V NP:Theme PREP:to NP:Destination" and "NP:Theme V PREP:to NP:Destination"
+
+The VerbClass Supply has:
+> Verbs that provide a resource to another element.
+  - members: "supply", "feed", "power", "provide" and "furnish"
+  - frames: "NP:Agent V NP:Recipient" and "NP:Agent V NP:Theme PREP:to NP:Recipient"
+
+The VerbClass Host has:
+> Verbs that give another element a place to run.
+  - members: "host", "run", "serve" and "execute"
+  - frames: "NP:Location V NP:Theme"
+
+The VerbClass Deploy has:
+> Verbs that put software or a device in service.
+  - members: "deploy", "install", "provision" and "roll out"
+  - frames: "NP:Agent V NP:Theme" and "NP:Agent V NP:Theme PREP:on|to NP:Destination"
+
+The VerbClass Notify has:
+> Verbs that send a signal or a message.
+  - members: "notify", "alert", "signal", "inform" and "warn"
+  - frames: "NP:Agent V NP:Recipient"
+
+The VerbClass Subscribe has:
+> Verbs that ask to receive what another element publishes.
+  - members: "subscribe", "listen" and "register"
+  - frames: "NP:Agent V PREP:to NP:Theme"
+
+The VerbClass Publish has:
+> Verbs that make messages or data available.
+  - members: "publish", "emit", "broadcast" and "announce"
+  - frames: "NP:Agent V NP:Theme"
+
+The VerbClass Limit has:
+> Verbs that keep a value or a rate within bounds.
+  - members: "limit", "throttle", "cap", "bound", "restrict" and "clamp"
+  - frames: "NP:Agent V NP:Patient"
+
+The VerbClass Filter has:
+> Verbs that remove noise or unwanted items.
+  - members: "filter", "debounce", "smooth" and "screen"
+  - frames: "NP:Agent V NP:Patient"
+
+The VerbClass Store has:
+> Verbs that keep data or goods.
+  - members: "store", "hold", "keep", "retain" and "contain"
+  - frames: "NP:Location V NP:Theme"
+
+The VerbClass Place has:
+> Verbs of a party that issues a request or an order.
+  - members: "place", "submit", "issue", "lodge" and "file"
+  - frames: "NP:Agent V NP:Theme"
+
+The VerbClass Own has:
+> Verbs of having something as one's own.
+  - members: "own", "have" and "possess"
+  - frames: "NP:Pivot V NP:Theme"
+
+The VerbClass Belong has:
+> Verbs of being part of a whole or a group.
+  - members: "belong" and "pertain"
+  - frames: "NP:Theme V PREP:to NP:Pivot"
+
+The VerbClass Comprise has:
+> Verbs of a whole and its parts.
+  - members: "comprise", "include", "contain" and "consist"
+  - frames: "NP:Pivot V NP:Theme" and "NP:Pivot V PREP:of NP:Theme"
+
+The VerbClass Position has:
+> Verbs of being at a place.
+  - members: "lie", "stand", "sit", "rest" and "be located"
+  - frames: "NP:Theme V PREP:on|in|at NP:Location"
+
+The VerbClass Face has:
+> Verbs of a building element turned towards another or touching it.
+  - members: "face", "overlook", "adjoin", "border", "abut" and "front"
+  - frames: "NP:Theme V NP:Location"
+
+The VerbClass Serve has:
+> Verbs of an element that is used by others.
+  - members: "serve" and "support"
+  - frames: "NP:Agent V NP:Beneficiary"
+
+The IrregularVerb Arise has:
+  - base: "arise"
+  - participle: "arisen"
+
+The IrregularVerb Awake has:
+  - base: "awake"
+  - participle: "awoken"
+
+The IrregularVerb Bear has:
+  - base: "bear"
+  - participle: "borne"
+
+The IrregularVerb Beat has:
+  - base: "beat"
+  - participle: "beaten"
+
+The IrregularVerb Become has:
+  - base: "become"
+  - participle: "become"
+
+The IrregularVerb Begin has:
+  - base: "begin"
+  - participle: "begun"
+
+The IrregularVerb Bend has:
+  - base: "bend"
+  - participle: "bent"
+
+The IrregularVerb Bid has:
+  - base: "bid"
+  - participle: "bid"
+
+The IrregularVerb Bind has:
+  - base: "bind"
+  - participle: "bound"
+
+The IrregularVerb Bite has:
+  - base: "bite"
+  - participle: "bitten"
+
+The IrregularVerb Blow has:
+  - base: "blow"
+  - participle: "blown"
+
+The IrregularVerb Break has:
+  - base: "break"
+  - participle: "broken"
+
+The IrregularVerb Bring has:
+  - base: "bring"
+  - participle: "brought"
+
+The IrregularVerb Broadcast has:
+  - base: "broadcast"
+  - participle: "broadcast"
+
+The IrregularVerb Build has:
+  - base: "build"
+  - participle: "built"
+
+The IrregularVerb Buy has:
+  - base: "buy"
+  - participle: "bought"
+
+The IrregularVerb Catch has:
+  - base: "catch"
+  - participle: "caught"
+
+The IrregularVerb Choose has:
+  - base: "choose"
+  - participle: "chosen"
+
+The IrregularVerb Cling has:
+  - base: "cling"
+  - participle: "clung"
+
+The IrregularVerb Come has:
+  - base: "come"
+  - participle: "come"
+
+The IrregularVerb Cost has:
+  - base: "cost"
+  - participle: "cost"
+
+The IrregularVerb Creep has:
+  - base: "creep"
+  - participle: "crept"
+
+The IrregularVerb Cut has:
+  - base: "cut"
+  - participle: "cut"
+
+The IrregularVerb Deal has:
+  - base: "deal"
+  - participle: "dealt"
+
+The IrregularVerb Dig has:
+  - base: "dig"
+  - participle: "dug"
+
+The IrregularVerb Do has:
+  - base: "do"
+  - participle: "done"
+
+The IrregularVerb Draw has:
+  - base: "draw"
+  - participle: "drawn"
+
+The IrregularVerb Drink has:
+  - base: "drink"
+  - participle: "drunk"
+
+The IrregularVerb Drive has:
+  - base: "drive"
+  - participle: "driven"
+
+The IrregularVerb Eat has:
+  - base: "eat"
+  - participle: "eaten"
+
+The IrregularVerb Fall has:
+  - base: "fall"
+  - participle: "fallen"
+
+The IrregularVerb Feed has:
+  - base: "feed"
+  - participle: "fed"
+
+The IrregularVerb Feel has:
+  - base: "feel"
+  - participle: "felt"
+
+The IrregularVerb Fight has:
+  - base: "fight"
+  - participle: "fought"
+
+The IrregularVerb Find has:
+  - base: "find"
+  - participle: "found"
+
+The IrregularVerb Flee has:
+  - base: "flee"
+  - participle: "fled"
+
+The IrregularVerb Fly has:
+  - base: "fly"
+  - participle: "flown"
+
+The IrregularVerb Forbid has:
+  - base: "forbid"
+  - participle: "forbidden"
+
+The IrregularVerb Forecast has:
+  - base: "forecast"
+  - participle: "forecast"
+
+The IrregularVerb Forget has:
+  - base: "forget"
+  - participle: "forgotten"
+
+The IrregularVerb Forgive has:
+  - base: "forgive"
+  - participle: "forgiven"
+
+The IrregularVerb Freeze has:
+  - base: "freeze"
+  - participle: "frozen"
+
+The IrregularVerb Get has:
+  - base: "get"
+  - participle: "got"
+
+The IrregularVerb Give has:
+  - base: "give"
+  - participle: "given"
+
+The IrregularVerb Go has:
+  - base: "go"
+  - participle: "gone"
+
+The IrregularVerb Grind has:
+  - base: "grind"
+  - participle: "ground"
+
+The IrregularVerb Grow has:
+  - base: "grow"
+  - participle: "grown"
+
+The IrregularVerb Hang has:
+  - base: "hang"
+  - participle: "hung"
+
+The IrregularVerb Have has:
+  - base: "have"
+  - participle: "had"
+
+The IrregularVerb Hear has:
+  - base: "hear"
+  - participle: "heard"
+
+The IrregularVerb Hide has:
+  - base: "hide"
+  - participle: "hidden"
+
+The IrregularVerb Hit has:
+  - base: "hit"
+  - participle: "hit"
+
+The IrregularVerb Hold has:
+  - base: "hold"
+  - participle: "held"
+
+The IrregularVerb Hurt has:
+  - base: "hurt"
+  - participle: "hurt"
+
+The IrregularVerb Keep has:
+  - base: "keep"
+  - participle: "kept"
+
+The IrregularVerb Know has:
+  - base: "know"
+  - participle: "known"
+
+The IrregularVerb Lay has:
+  - base: "lay"
+  - participle: "laid"
+
+The IrregularVerb Lead has:
+  - base: "lead"
+  - participle: "led"
+
+The IrregularVerb Leave has:
+  - base: "leave"
+  - participle: "left"
+
+The IrregularVerb Lend has:
+  - base: "lend"
+  - participle: "lent"
+
+The IrregularVerb Let has:
+  - base: "let"
+  - participle: "let"
+
+The IrregularVerb Lie has:
+  - base: "lie"
+  - participle: "lain"
+
+The IrregularVerb Light has:
+  - base: "light"
+  - participle: "lit"
+
+The IrregularVerb Lose has:
+  - base: "lose"
+  - participle: "lost"
+
+The IrregularVerb Make has:
+  - base: "make"
+  - participle: "made"
+
+The IrregularVerb Mean has:
+  - base: "mean"
+  - participle: "meant"
+
+The IrregularVerb Meet has:
+  - base: "meet"
+  - participle: "met"
+
+The IrregularVerb Mislead has:
+  - base: "mislead"
+  - participle: "misled"
+
+The IrregularVerb Override has:
+  - base: "override"
+  - participle: "overridden"
+
+The IrregularVerb Oversee has:
+  - base: "oversee"
+  - participle: "overseen"
+
+The IrregularVerb Overwrite has:
+  - base: "overwrite"
+  - participle: "overwritten"
+
+The IrregularVerb Pay has:
+  - base: "pay"
+  - participle: "paid"
+
+The IrregularVerb Put has:
+  - base: "put"
+  - participle: "put"
+
+The IrregularVerb Quit has:
+  - base: "quit"
+  - participle: "quit"
+
+The IrregularVerb Read has:
+  - base: "read"
+  - participle: "read"
+
+The IrregularVerb Rebuild has:
+  - base: "rebuild"
+  - participle: "rebuilt"
+
+The IrregularVerb Resend has:
+  - base: "resend"
+  - participle: "resent"
+
+The IrregularVerb Rewrite has:
+  - base: "rewrite"
+  - participle: "rewritten"
+
+The IrregularVerb Ride has:
+  - base: "ride"
+  - participle: "ridden"
+
+The IrregularVerb Ring has:
+  - base: "ring"
+  - participle: "rung"
+
+The IrregularVerb Rise has:
+  - base: "rise"
+  - participle: "risen"
+
+The IrregularVerb Run has:
+  - base: "run"
+  - participle: "run"
+
+The IrregularVerb Say has:
+  - base: "say"
+  - participle: "said"
+
+The IrregularVerb See has:
+  - base: "see"
+  - participle: "seen"
+
+The IrregularVerb Seek has:
+  - base: "seek"
+  - participle: "sought"
+
+The IrregularVerb Sell has:
+  - base: "sell"
+  - participle: "sold"
+
+The IrregularVerb Send has:
+  - base: "send"
+  - participle: "sent"
+
+The IrregularVerb Set has:
+  - base: "set"
+  - participle: "set"
+
+The IrregularVerb Shake has:
+  - base: "shake"
+  - participle: "shaken"
+
+The IrregularVerb Shed has:
+  - base: "shed"
+  - participle: "shed"
+
+The IrregularVerb Shine has:
+  - base: "shine"
+  - participle: "shone"
+
+The IrregularVerb Shoot has:
+  - base: "shoot"
+  - participle: "shot"
+
+The IrregularVerb Show has:
+  - base: "show"
+  - participle: "shown"
+
+The IrregularVerb Shut has:
+  - base: "shut"
+  - participle: "shut"
+
+The IrregularVerb Sing has:
+  - base: "sing"
+  - participle: "sung"
+
+The IrregularVerb Sink has:
+  - base: "sink"
+  - participle: "sunk"
+
+The IrregularVerb Sit has:
+  - base: "sit"
+  - participle: "sat"
+
+The IrregularVerb Slide has:
+  - base: "slide"
+  - participle: "slid"
+
+The IrregularVerb Speak has:
+  - base: "speak"
+  - participle: "spoken"
+
+The IrregularVerb Spend has:
+  - base: "spend"
+  - participle: "spent"
+
+The IrregularVerb Spin has:
+  - base: "spin"
+  - participle: "spun"
+
+The IrregularVerb Split has:
+  - base: "split"
+  - participle: "split"
+
+The IrregularVerb Spread has:
+  - base: "spread"
+  - participle: "spread"
+
+The IrregularVerb Stand has:
+  - base: "stand"
+  - participle: "stood"
+
+The IrregularVerb Steal has:
+  - base: "steal"
+  - participle: "stolen"
+
+The IrregularVerb Stick has:
+  - base: "stick"
+  - participle: "stuck"
+
+The IrregularVerb Sting has:
+  - base: "sting"
+  - participle: "stung"
+
+The IrregularVerb Strike has:
+  - base: "strike"
+  - participle: "struck"
+
+The IrregularVerb String has:
+  - base: "string"
+  - participle: "strung"
+
+The IrregularVerb Swear has:
+  - base: "swear"
+  - participle: "sworn"
+
+The IrregularVerb Sweep has:
+  - base: "sweep"
+  - participle: "swept"
+
+The IrregularVerb Swim has:
+  - base: "swim"
+  - participle: "swum"
+
+The IrregularVerb Swing has:
+  - base: "swing"
+  - participle: "swung"
+
+The IrregularVerb Take has:
+  - base: "take"
+  - participle: "taken"
+
+The IrregularVerb Teach has:
+  - base: "teach"
+  - participle: "taught"
+
+The IrregularVerb Tear has:
+  - base: "tear"
+  - participle: "torn"
+
+The IrregularVerb Tell has:
+  - base: "tell"
+  - participle: "told"
+
+The IrregularVerb Think has:
+  - base: "think"
+  - participle: "thought"
+
+The IrregularVerb Throw has:
+  - base: "throw"
+  - participle: "thrown"
+
+The IrregularVerb Undergo has:
+  - base: "undergo"
+  - participle: "undergone"
+
+The IrregularVerb Understand has:
+  - base: "understand"
+  - participle: "understood"
+
+The IrregularVerb Undertake has:
+  - base: "undertake"
+  - participle: "undertaken"
+
+The IrregularVerb Uphold has:
+  - base: "uphold"
+  - participle: "upheld"
+
+The IrregularVerb Upset has:
+  - base: "upset"
+  - participle: "upset"
+
+The IrregularVerb Wake has:
+  - base: "wake"
+  - participle: "woken"
+
+The IrregularVerb Wear has:
+  - base: "wear"
+  - participle: "worn"
+
+The IrregularVerb Weave has:
+  - base: "weave"
+  - participle: "woven"
+
+The IrregularVerb Win has:
+  - base: "win"
+  - participle: "won"
+
+The IrregularVerb Wind has:
+  - base: "wind"
+  - participle: "wound"
+
+The IrregularVerb Withdraw has:
+  - base: "withdraw"
+  - participle: "withdrawn"
+
+The IrregularVerb Withhold has:
+  - base: "withhold"
+  - participle: "withheld"
+
+The IrregularVerb Write has:
+  - base: "write"
+  - participle: "written"
+
+The IrregularVerb Ies has:
+  - base: "ies"
+  - participle: "y"

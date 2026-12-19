@@ -23,10 +23,9 @@ Association Contains:
 ";
 
 const TABLE: &str = "# qed lexicon 1
-c\tcontain-1\tcontain,hold
-f\thold\theld
-w\tcontain\tv\t1-v
-w\thold\tv\t1-v,2-v
+c\tenclose-1\tenclose,shelter
+w\tenclose\tv\t1-v
+w\tshelter\tv\t1-v,2-v
 ";
 
 fn scratch(name: &str) -> std::path::PathBuf {
@@ -54,22 +53,38 @@ fn check_text(model: &str, lexicon: &std::path::Path) -> (bool, String) {
 }
 
 #[test]
-fn a_verb_of_the_same_class_and_sense_is_hinted() {
-    let with = scratch("with");
-    std::fs::write(with.join("lexicon.tsv"), TABLE).unwrap();
-    let (ok, out) = check(&with);
-    assert!(!ok, "{out}");
-    assert!(out.contains("matches no reading"), "{out}");
-    assert!(
-        out.contains("hint: \"hold\" may mean \"contain\" (both in VerbNet class contain-1"),
-        "{out}"
-    );
-    // Without a table: the same refusal, no hint.
+fn a_verb_of_the_same_class_is_hinted() {
+    // qed's own lexicon, compiled in: `hold` and `contain` are both in its
+    // class Store, with no table installed.
     let without = scratch("without");
     let (ok, out) = check(&without);
     assert!(!ok && out.contains("matches no reading"), "{out}");
-    assert!(!out.contains("hint:"), "{out}");
-    for d in [with, without, scratch(&format!("model-{}", MODEL.len()))] {
+    assert!(
+        out.contains("hint: \"hold\" may mean \"contain\" (both in qed's verb class Store)"),
+        "{out}"
+    );
+    // The word table: verbs of one VerbNet class with a common WordNet
+    // sense, in none of qed's classes.
+    let with = scratch("with");
+    std::fs::write(with.join("lexicon.tsv"), TABLE).unwrap();
+    let model = MODEL
+        .replace(
+            "the house contains the spaces",
+            "the house shelters the spaces",
+        )
+        .replace("is held by", "is enclosed by");
+    let (ok, out) = check_text(&model, &with);
+    assert!(!ok, "{out}");
+    assert!(
+        out.contains("hint: \"enclose\" may mean \"shelter\" (both in VerbNet class enclose-1; WordNet gives them a common sense)"),
+        "{out}"
+    );
+    for d in [
+        with,
+        without,
+        scratch(&format!("model-{}", MODEL.len())),
+        scratch(&format!("model-{}", model.len())),
+    ] {
         std::fs::remove_dir_all(d).unwrap();
     }
 }

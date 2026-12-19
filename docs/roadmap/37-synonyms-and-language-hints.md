@@ -195,3 +195,13 @@ deterministic for a given data version.
   valve`), so the check would mostly flag correct models. Roles move to
   qed's own lexicon (37i), where classes of verbs for models define
   roles that suit them.
+- 2026-12-19: 37i started: `model/lexicon/verbs.tuml`, a model of
+  instances (VerbClass with members and frames, IrregularVerb with base
+  and participle), compiled into qed and merged before the fetched table;
+  21 classes for models (control, monitor, connect, supply, deploy,
+  store, face, …) and the 133 irregular participles moved from Rust. Its
+  classes relate their members without WordNet, so verb hints and fitted
+  rewrites work with no data installed. The fetched VerbNet stays in the
+  table form (converting it to `.tuml` would only slow loading). Not yet:
+  roles for models, rejections of VerbNet entries, missing verbs counted
+  from refusals, contributions upstream.

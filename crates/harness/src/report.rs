@@ -24,13 +24,11 @@ impl Format {
     }
 }
 
-/// The word table of step 37, read once, if it is installed.
+/// The lexicon of step 37, read once: qed's own, with the word table when
+/// it is installed.
 pub fn lexicon() -> Option<&'static qed_model::lexicon::Lexicon> {
-    static LEXICON: std::sync::OnceLock<Option<qed_model::lexicon::Lexicon>> =
-        std::sync::OnceLock::new();
-    LEXICON
-        .get_or_init(qed_model::lexicon::Lexicon::load)
-        .as_ref()
+    static LEXICON: std::sync::OnceLock<qed_model::lexicon::Lexicon> = std::sync::OnceLock::new();
+    Some(LEXICON.get_or_init(qed_model::lexicon::Lexicon::load))
 }
 
 /// Where a diagnostic's element is written.

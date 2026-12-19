@@ -1209,6 +1209,18 @@ Association SitedOn:
   preferred quick fix. It is never applied unasked (`qed fix` leaves it),
   since a fitted phrase may still not say what was meant.
 
+qed's own verb lexicon, `model/lexicon/verbs.tuml`, is part of qed and
+needs no installation. It is a model of instances: classes of verbs that
+mean the same in models (`Control`: control, regulate, govern, command,
+drive, operate; `Monitor`, `Connect`, `Supply`, `Deploy`, `Store`, `Face`,
+…) with their frames, and the irregular past participles the passive
+reads. Its classes are read before VerbNet's, and need no WordNet sense:
+with only `the house contains the spaces` declared, `for each space the
+house stores, …` is refused with the rewrite `for each space that the
+house contains` (`store` and `contain` are both in its class `Store`). No
+verb is ever refused for being absent from it. It is changed by patches,
+like any model.
+
 The word table is built from Open English WordNet (CC BY 4.0) and VerbNet
 3.4 (VerbNet licence) by `scripts/fetch-lexicon.sh`, which fetches pinned
 releases, checks their checksums and writes `lexicon.tsv` and the sources'

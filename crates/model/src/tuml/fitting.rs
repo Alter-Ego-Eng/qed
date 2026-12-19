@@ -369,8 +369,12 @@ pub fn fit(model_text: &str, line: &str, column: u32, lexicon: Option<&Lexicon>)
                     let (shown, e) = clause(&words, &a, r, &base(&r.verb[0]), head, other, v);
                     return Some(Fit {
                         hint: format!(
-                            "this may mean \"{shown}\" (the reading \"{}\" of {}; \"{}\" read as \"{}\": both in VerbNet class {})",
-                            r.text, a.name, k.written, k.declared, k.class
+                            "this may mean \"{shown}\" (the reading \"{}\" of {}; \"{}\" read as \"{}\": {})",
+                            r.text,
+                            a.name,
+                            k.written,
+                            k.declared,
+                            k.why()
                         ),
                         edit: edit(e),
                     });

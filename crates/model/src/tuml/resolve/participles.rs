@@ -1,144 +1,8 @@
 //! Past participles of verbs, for readings in the passive (step 37h): the
 //! regular ones by spelling (`contained`, `placed`, `carried`, `stopped`),
-//! the irregular ones from a list written here (`held`, `written`), so a
-//! model reads the same with or without the word data of step 37.
-
-/// Verbs whose past participle is not regular, with it (common English
-/// verbs and the compounds models use).
-const IRREGULAR: &[(&str, &str)] = &[
-    ("arise", "arisen"),
-    ("awake", "awoken"),
-    ("bear", "borne"),
-    ("beat", "beaten"),
-    ("become", "become"),
-    ("begin", "begun"),
-    ("bend", "bent"),
-    ("bid", "bid"),
-    ("bind", "bound"),
-    ("bite", "bitten"),
-    ("blow", "blown"),
-    ("break", "broken"),
-    ("bring", "brought"),
-    ("broadcast", "broadcast"),
-    ("build", "built"),
-    ("buy", "bought"),
-    ("catch", "caught"),
-    ("choose", "chosen"),
-    ("cling", "clung"),
-    ("come", "come"),
-    ("cost", "cost"),
-    ("creep", "crept"),
-    ("cut", "cut"),
-    ("deal", "dealt"),
-    ("dig", "dug"),
-    ("do", "done"),
-    ("draw", "drawn"),
-    ("drink", "drunk"),
-    ("drive", "driven"),
-    ("eat", "eaten"),
-    ("fall", "fallen"),
-    ("feed", "fed"),
-    ("feel", "felt"),
-    ("fight", "fought"),
-    ("find", "found"),
-    ("flee", "fled"),
-    ("fly", "flown"),
-    ("forbid", "forbidden"),
-    ("forecast", "forecast"),
-    ("forget", "forgotten"),
-    ("forgive", "forgiven"),
-    ("freeze", "frozen"),
-    ("get", "got"),
-    ("give", "given"),
-    ("go", "gone"),
-    ("grind", "ground"),
-    ("grow", "grown"),
-    ("hang", "hung"),
-    ("have", "had"),
-    ("hear", "heard"),
-    ("hide", "hidden"),
-    ("hit", "hit"),
-    ("hold", "held"),
-    ("hurt", "hurt"),
-    ("keep", "kept"),
-    ("know", "known"),
-    ("lay", "laid"),
-    ("lead", "led"),
-    ("leave", "left"),
-    ("lend", "lent"),
-    ("let", "let"),
-    ("lie", "lain"),
-    ("light", "lit"),
-    ("lose", "lost"),
-    ("make", "made"),
-    ("mean", "meant"),
-    ("meet", "met"),
-    ("mislead", "misled"),
-    ("override", "overridden"),
-    ("oversee", "overseen"),
-    ("overwrite", "overwritten"),
-    ("pay", "paid"),
-    ("put", "put"),
-    ("quit", "quit"),
-    ("read", "read"),
-    ("rebuild", "rebuilt"),
-    ("resend", "resent"),
-    ("rewrite", "rewritten"),
-    ("ride", "ridden"),
-    ("ring", "rung"),
-    ("rise", "risen"),
-    ("run", "run"),
-    ("say", "said"),
-    ("see", "seen"),
-    ("seek", "sought"),
-    ("sell", "sold"),
-    ("send", "sent"),
-    ("set", "set"),
-    ("shake", "shaken"),
-    ("shed", "shed"),
-    ("shine", "shone"),
-    ("shoot", "shot"),
-    ("show", "shown"),
-    ("shut", "shut"),
-    ("sing", "sung"),
-    ("sink", "sunk"),
-    ("sit", "sat"),
-    ("slide", "slid"),
-    ("speak", "spoken"),
-    ("spend", "spent"),
-    ("spin", "spun"),
-    ("split", "split"),
-    ("spread", "spread"),
-    ("stand", "stood"),
-    ("steal", "stolen"),
-    ("stick", "stuck"),
-    ("sting", "stung"),
-    ("strike", "struck"),
-    ("string", "strung"),
-    ("swear", "sworn"),
-    ("sweep", "swept"),
-    ("swim", "swum"),
-    ("swing", "swung"),
-    ("take", "taken"),
-    ("teach", "taught"),
-    ("tear", "torn"),
-    ("tell", "told"),
-    ("think", "thought"),
-    ("throw", "thrown"),
-    ("undergo", "undergone"),
-    ("understand", "understood"),
-    ("undertake", "undertaken"),
-    ("uphold", "upheld"),
-    ("upset", "upset"),
-    ("wake", "woken"),
-    ("wear", "worn"),
-    ("weave", "woven"),
-    ("win", "won"),
-    ("wind", "wound"),
-    ("withdraw", "withdrawn"),
-    ("withhold", "withheld"),
-    ("write", "written"),
-];
+//! the irregular ones from qed's own lexicon (`model/lexicon/verbs.tuml`,
+//! compiled in: `held`, `written`), so a model reads the same with or
+//! without the word data of step 37.
 
 /// The bases a verb's word may come from: itself, or the word it is the
 /// third person of (`contains` from `contain`, `carries` from `carry`).
@@ -160,8 +24,8 @@ pub(crate) fn bases(word: &str) -> Vec<String> {
 /// take `ied`, a consonant after one vowel doubles, as in `stopped`; the
 /// spelling may give two, `visited` and `visitted`, the first being right).
 pub(crate) fn participles(base: &str) -> Vec<String> {
-    if let Ok(i) = IRREGULAR.binary_search_by(|(b, _)| b.cmp(&base)) {
-        return vec![IRREGULAR[i].1.to_string()];
+    if let Some(p) = crate::lexicon::irregular_participle(base) {
+        return vec![p.to_string()];
     }
     let vowel = |c: char| "aeiou".contains(c);
     if base.ends_with('e') {
@@ -188,17 +52,12 @@ pub(crate) fn participles(base: &str) -> Vec<String> {
 /// Whether a word reads as a past participle qed knows how to form: a
 /// regular one (`…ed`) or one of the list.
 pub(crate) fn known(written: &str) -> bool {
-    written.ends_with("ed") || IRREGULAR.iter().any(|(_, p)| *p == written)
+    written.ends_with("ed") || crate::lexicon::is_irregular_participle(written)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_list_is_sorted_for_binary_search() {
-        assert!(IRREGULAR.windows(2).all(|w| w[0].0 < w[1].0));
-    }
 
     #[test]
     fn regular_and_irregular_participles() {
