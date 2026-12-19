@@ -94,7 +94,7 @@ fn table(c: &ClassView<'_>) -> String {
         0,
         &format!("pub async fn {var}_list"),
         std::slice::from_ref(&db),
-        &format!(" -> Result<Vec<{name}>, ApiError>"),
+        &format!(" -> Result<{list}, ApiError>", list = rust::list_of(name)),
     ));
     s.push_str(&format!(
         "    let rows = db.query({up}_LIST, &[]).await?;\n    Ok(rows.iter().map({var}_from).collect::<Result<_, _>>()?)\n}}\n"
@@ -230,7 +230,7 @@ fn by_link(c: &ClassView<'_>, keys: &[(String, String)]) -> String {
                 "db: &(impl GenericClient + Sync)".into(),
                 "key: Uuid".into(),
             ],
-            &format!(" -> Result<Vec<{name}>, ApiError>"),
+            &format!(" -> Result<{list}, ApiError>", list = rust::list_of(name)),
         ));
         s.push_str(&format!(
             "    let rows = db.query({konst}, &[&key]).await?;\n    Ok(rows.iter().map({var}_from).collect::<Result<_, _>>()?)\n}}\n"

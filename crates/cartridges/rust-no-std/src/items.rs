@@ -142,7 +142,7 @@ impl<'a> Core<'a> {
             }
             s.push_str(&doc::rust(&text, "    "));
             let ret = if b.op.refuses {
-                format!(" -> Option<{result}>")
+                format!(" -> {}", qed_cartridge_api::rust::optional(&result))
             } else {
                 format!(" -> {result}")
             };

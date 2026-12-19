@@ -6,7 +6,7 @@
 //! printed with the fewest parentheses Rust's precedence needs.
 
 use qed_model::ir::Expr;
-use qed_model::target::Idiom;
+use qed_model::target::{Idiom, ValueKind};
 
 use crate::CartridgeError;
 use crate::procedure::{self, Operator, Value};
@@ -18,6 +18,22 @@ pub use qed_mda::{plural, snake};
 /// reserved words and their escape come from `model/targets/rust.tuml`.
 pub fn ident(name: &str) -> String {
     crate::targets::escape(crate::targets::rust(), name)
+}
+
+/// The Rust type of a kind of value (`bool`, `i64`, `String`, `Decimal`),
+/// as `model/targets/rust.tuml` writes it (`Values are written:`).
+pub fn value_type(kind: ValueKind) -> String {
+    crate::targets::spell(crate::targets::rust(), kind, "")
+}
+
+/// A list of `held` (`Vec<held>`), as the Rust target writes it.
+pub fn list_of(held: &str) -> String {
+    crate::targets::spell(crate::targets::rust(), ValueKind::Lists, held)
+}
+
+/// An optional `held` (`Option<held>`), as the Rust target writes it.
+pub fn optional(held: &str) -> String {
+    crate::targets::spell(crate::targets::rust(), ValueKind::OptionalValues, held)
 }
 
 /// A type or variant name in UpperCamelCase: `EUR` becomes `Eur`, `place`
@@ -351,15 +367,19 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
             if matches!(e, Value::Count { .. }) {
                 // Lists hold at most a few values (`list of at most N`).
                 node(
-                    Doc::wrap("(", Doc::atom(text).method("len", vec![]), " as i64)"),
+                    Doc::wrap(
+                        "(",
+                        Doc::atom(text).method("len", vec![]),
+                        format!(" as {})", value_type(ValueKind::Integers)),
+                    ),
                     Ty::Int,
                 )
             } else {
                 idiom(element, Idiom::IteratorSums)?;
-                let sum = match ty {
-                    Ty::Decimal => "Decimal",
-                    _ => "i64",
-                };
+                let sum = value_type(match ty {
+                    Ty::Decimal => ValueKind::Decimals,
+                    _ => ValueKind::Integers,
+                });
                 node(
                     Doc::atom(text)
                         .method("iter", vec![])
@@ -408,7 +428,7 @@ fn translate(element: &str, e: &Value, scope: &dyn Scope) -> Result<Code, Cartri
                     wrap(&c, ATOM)
                         .method("chars", vec![])
                         .method("count", vec![]),
-                    " as i64)",
+                    format!(" as {})", value_type(ValueKind::Integers)),
                 ),
                 Ty::Int,
             )

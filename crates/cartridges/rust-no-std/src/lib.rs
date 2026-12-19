@@ -31,7 +31,7 @@ use qed_cartridge_api::rust::{ident, idiom, int, pascal, snake};
 use qed_cartridge_api::targets::{self, Outcome, Status, StorageType};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_model::ir::{Expr, Model, Parameter};
-use qed_model::target::Idiom;
+use qed_model::target::{Idiom, ValueKind};
 
 mod events;
 mod expressions;
@@ -96,7 +96,7 @@ fn local(name: &str) -> String {
 pub fn rust_type(model: &Model, k: &Kind) -> String {
     match k {
         Kind::IntKind { range: r } => int_type(r).to_string(),
-        Kind::BoolKind => "bool".to_string(),
+        Kind::BoolKind => qed_cartridge_api::rust::value_type(ValueKind::TruthValues),
         Kind::EnumKind { enumeration: e } => pascal(
             model
                 .enums

@@ -94,7 +94,10 @@ Refused:
   kind` (`Box<{}>` in Rust), where `{}` stands for the type held. The self
   cartridge writes qed's own Rust and Lean types from the Rust and Lean
   target models (`Vec<Expr>`, `Array Expr`); each kind is spelled once, and
-  `{}` appears exactly in the forms (rule `T.Values`).
+  `{}` appears exactly in the forms (rule `T.Values`). The service,
+  `no_std` and WebAssembly cartridges read the same tables (WIT writes
+  `list<{}>`); services store identifiers as text, so they write the
+  target's `text` for them.
 - **Reserved words**, and how a name that is one is escaped: with a prefix
   (`r#type` in Rust, `%flags` in WIT), a suffix (`int_` in C), or both
   (`«class»` in Lean: written with the prefix "«" and the suffix "»").

@@ -70,7 +70,9 @@ impl Cartridge for RustAxum {
                 input.model.version,
                 traces,
                 metrics,
-                view.any_type("Decimal"),
+                view.any_type(&qed_cartridge_api::rust::value_type(
+                    qed_model::target::ValueKind::Decimals,
+                )),
             ),
         )?;
         out.emit("Dockerfile", dockerfile(platform))?;

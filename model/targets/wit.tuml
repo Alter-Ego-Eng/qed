@@ -17,6 +17,12 @@ Integers are stored in the first type that holds their range:
   - "s16": signed 16 bits, from negative 32768 to 32767
   - "s32": signed 32 bits, from negative 2147483648 to 2147483647
 
+Values are written:
+  - truth values: "bool"
+  - text: "string"
+  - optional values: "option<{}>"
+  - lists: "list<{}>"
+
 Reserved words, written with the prefix "%":
   "as", "async", "bool", "borrow", "char", "constructor", "enum",
   "error-context", "export", "f32", "f64", "flags", "from", "func", "future",

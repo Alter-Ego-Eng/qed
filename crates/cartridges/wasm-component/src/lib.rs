@@ -20,8 +20,8 @@ use qed_cartridge_api::bounded::Range;
 use qed_cartridge_api::bounded::{
     BoundedClass, BoundedQuery, INT32_MAX, INT32_MIN, Kind, unsupported, words, words_num,
 };
-use qed_cartridge_api::rust::{ident, pascal, snake};
-use qed_cartridge_api::targets::{self, Outcome, Status};
+use qed_cartridge_api::rust::{self, ident, pascal, snake};
+use qed_cartridge_api::targets::{self, Outcome, Status, ValueKind};
 use qed_cartridge_api::{Cartridge, CartridgeError, Emitter, Input, doc};
 use qed_cartridge_rust_no_std::{Core, crate_name, rust_type, state_type, storage};
 use qed_model::ir::Model;
@@ -194,7 +194,7 @@ impl Gen<'_> {
                 }
                 wit.name.clone()
             }
-            Kind::BoolKind => "bool".to_string(),
+            Kind::BoolKind => targets::spell(targets::wit(), ValueKind::TruthValues, ""),
             Kind::EnumKind { .. } => wit_ident(&rust_type(self.model, k)),
         })
     }
@@ -330,7 +330,7 @@ impl Gen<'_> {
                 "        {}: func() -> {};\n",
                 wit_ident(&v.attr.name),
                 if v.capacity.is_some() {
-                    format!("list<{ty}>")
+                    targets::spell(targets::wit(), ValueKind::Lists, &ty)
                 } else {
                     ty
                 }
@@ -441,7 +441,11 @@ impl Gen<'_> {
                 ))
             })
             .collect::<Result<_, CartridgeError>>()?;
-        let items = format!("list<{}>", self.wit_type(&list.kind)?);
+        let items = targets::spell(
+            targets::wit(),
+            ValueKind::Lists,
+            &self.wit_type(&list.kind)?,
+        );
         let result = if ranged {
             format!("result<{items}, refusal>")
         } else {
@@ -704,7 +708,7 @@ impl Gen<'_> {
             let ty = match &v.kind {
                 Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, &v.kind)),
                 Kind::IntKind { .. } => rust_type(self.model, &v.kind),
-                Kind::BoolKind => "bool".to_string(),
+                Kind::BoolKind => rust::value_type(ValueKind::TruthValues),
             };
             let read = format!("self.0.get().{core_f}()");
             let (ty, body) = match (enum_fn(&v.kind), v.capacity) {
@@ -712,10 +716,10 @@ impl Gen<'_> {
                 (None, None) => (ty, read),
                 // A list: a copy of its values.
                 (Some(conv), Some(_)) => (
-                    format!("Vec<{ty}>"),
+                    rust::list_of(&ty),
                     format!("{read}.iter().map(|&v| {conv}_out(v)).collect()"),
                 ),
-                (None, Some(_)) => (format!("Vec<{ty}>"), format!("{read}.to_vec()")),
+                (None, Some(_)) => (rust::list_of(&ty), format!("{read}.to_vec()")),
             };
             s.push_str(&format!(
                 "\n    fn {f}(&self) -> {ty} {{\n        {body}\n    }}\n"
@@ -737,7 +741,7 @@ impl Gen<'_> {
                 let name = bindgen_fn(&p.name);
                 let ty = match k {
                     Kind::IntKind { .. } => "i32".to_string(),
-                    Kind::BoolKind => "bool".to_string(),
+                    Kind::BoolKind => rust::value_type(ValueKind::TruthValues),
                     Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, k)),
                 };
                 args.push(match enum_fn(k) {
@@ -787,7 +791,7 @@ impl Gen<'_> {
                 let name = bindgen_fn(&p.name);
                 let ty = match k {
                     Kind::IntKind { .. } => "i32".to_string(),
-                    Kind::BoolKind => "bool".to_string(),
+                    Kind::BoolKind => rust::value_type(ValueKind::TruthValues),
                     Kind::EnumKind { .. } => bindgen_type(&rust_type(self.model, k)),
                 };
                 args.push(match enum_fn(k) {
@@ -807,7 +811,7 @@ impl Gen<'_> {
                     bindgen_type(&rust_type(self.model, &list.kind)),
                     format!(".map({}_out)", enum_fn(&list.kind).unwrap_or_default()),
                 ),
-                Kind::BoolKind => ("bool".to_string(), String::new()),
+                Kind::BoolKind => (rust::value_type(ValueKind::TruthValues), String::new()),
             };
             let names: Vec<String> = q.params.iter().map(|p| bindgen_fn(&p.name)).collect();
             let local = ["object", "value", "current"]
@@ -817,14 +821,14 @@ impl Gen<'_> {
             let call = format!("{local}.{}({})", ident(&snake(&q.name)), args.join(", "));
             let (ret, body) = if ranged {
                 (
-                    format!("Result<Vec<{item}>, Refusal>"),
+                    format!("Result<{}, Refusal>", rust::list_of(&item)),
                     format!(
                         "        let found = {call}.map_err(refusal)?;\n        Ok(found{convert}.collect())\n"
                     ),
                 )
             } else {
                 (
-                    format!("Vec<{item}>"),
+                    rust::list_of(&item),
                     format!("        {call}{convert}.collect()\n"),
                 )
             };

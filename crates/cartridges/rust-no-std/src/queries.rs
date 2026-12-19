@@ -261,7 +261,7 @@ impl<'a> Core<'a> {
         }
         let result = self.bridge_type(&b.result);
         let ret = if b.op.refuses {
-            format!(" -> Option<{result}>")
+            format!(" -> {}", qed_cartridge_api::rust::optional(&result))
         } else {
             format!(" -> {result}")
         };

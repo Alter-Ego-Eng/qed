@@ -236,9 +236,9 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
     params.extend(links.iter().map(|l| l.param()));
     let checked = checked(q);
     let ret = if checked {
-        format!(" -> Result<Vec<{item}>, Refusal>")
+        format!(" -> Result<{list}, Refusal>", list = rust::list_of(&item))
     } else {
-        format!(" -> Vec<{item}>")
+        format!(" -> {list}", list = rust::list_of(&item))
     };
     s.push_str(&layout::signature(
         4,
@@ -293,7 +293,7 @@ fn list_method(view: &View<'_>, c: &ClassView<'_>, q: &Query) -> Result<String, 
         // `ordered by the reading` (step 27): the values sorted; equal
         // values are the same, so the order is fixed either way.
         Some(o) => {
-            let head = format!("let mut answers: Vec<{item}> =");
+            let head = format!("let mut answers: {list} =", list = rust::list_of(&item));
             s.push_str(&match &long {
                 Some(d) => rust_layout::statement(8, &head, d, ";"),
                 None => let_chain(&format!("{head} "), &chain),
@@ -558,7 +558,7 @@ pub fn store_part(view: &View<'_>, c: &ClassView<'_>) -> Result<String, Cartridg
             0,
             &format!("pub async fn {name}"),
             &params,
-            &format!(" -> Result<Vec<{item}>, ApiError>"),
+            &format!(" -> Result<{list}, ApiError>", list = rust::list_of(&item)),
         ));
         let mut args: Vec<String> = Vec::new();
         if q.follows.is_some() {
@@ -673,7 +673,10 @@ pub fn handler(
         0,
         head,
         &params,
-        &format!(" -> Result<Json<Vec<{item}>>, ApiError>"),
+        &format!(
+            " -> Result<Json<{list}>, ApiError>",
+            list = rust::list_of(&item)
+        ),
     );
     let by_ref = if q.params.is_empty() { "" } else { "&params" };
     let links = list_links(view, c, q)?;

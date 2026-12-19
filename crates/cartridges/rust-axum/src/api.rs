@@ -114,7 +114,10 @@ fn handler(view: &View<'_>, op: &Operation) -> Result<String, CartridgeError> {
                 0,
                 &head,
                 &[state],
-                &format!(" -> Result<Json<Vec<{ty}>>, ApiError>"),
+                &format!(
+                    " -> Result<Json<{list}>, ApiError>",
+                    list = rust::list_of(ty)
+                ),
             ));
             s.push_str(&format!(
                 "    let db = app.pool.get().await?;\n    Ok(Json(store::{var}_list(&**db).await?))\n}}\n"

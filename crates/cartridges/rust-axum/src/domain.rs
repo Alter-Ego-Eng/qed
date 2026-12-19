@@ -12,6 +12,7 @@ use qed_model::ir::{
     Transition, TypeRef,
 };
 use qed_model::psm::{Column, Platform, SqlType, Table};
+use qed_model::target::ValueKind;
 
 use crate::layout::{self, CALL, pad};
 
@@ -130,10 +131,11 @@ fn enum_name(model: &Model, id: &str) -> Option<String> {
 pub fn prim_type(model: &Model, t: &TypeRef) -> Option<(String, Ty)> {
     match t {
         TypeRef::PrimTypeRef { prim } => Some(match prim {
-            PrimType::Bool => ("bool".into(), Ty::Bool),
-            PrimType::Int => ("i64".into(), Ty::Int),
-            PrimType::Decimal => ("Decimal".into(), Ty::Decimal),
-            PrimType::String | PrimType::Id => ("String".into(), Ty::Text),
+            PrimType::Bool => (rust::value_type(ValueKind::TruthValues), Ty::Bool),
+            PrimType::Int => (rust::value_type(ValueKind::Integers), Ty::Int),
+            PrimType::Decimal => (rust::value_type(ValueKind::Decimals), Ty::Decimal),
+            // Services store identifiers as text (a `TEXT` column).
+            PrimType::String | PrimType::Id => (rust::value_type(ValueKind::Texts), Ty::Text),
         }),
         TypeRef::EnumTypeRef { target } => {
             enum_name(model, target).map(|n| (n, Ty::Enum(target.clone())))
@@ -142,14 +144,17 @@ pub fn prim_type(model: &Model, t: &TypeRef) -> Option<(String, Ty)> {
     }
 }
 
-fn sql_rust(t: &SqlType) -> &'static str {
-    match t {
-        SqlType::Uuid => "Uuid",
-        SqlType::Text => "String",
-        SqlType::BigInt => "i64",
-        SqlType::Numeric => "Decimal",
-        SqlType::Boolean => "bool",
-    }
+/// The Rust type of a column: the Rust target's types of values, and the
+/// `uuid` crate's key type.
+fn sql_rust(t: &SqlType) -> String {
+    let kind = match t {
+        SqlType::Uuid => return "Uuid".to_string(),
+        SqlType::Text => ValueKind::Texts,
+        SqlType::BigInt => ValueKind::Integers,
+        SqlType::Numeric => ValueKind::Decimals,
+        SqlType::Boolean => ValueKind::TruthValues,
+    };
+    rust::value_type(kind)
 }
 
 impl<'a> View<'a> {
@@ -190,20 +195,20 @@ impl<'a> View<'a> {
                                 stored_enums.insert(target.clone());
                                 enum_name(model, target).unwrap_or_default()
                             }
-                            _ => sql_rust(&column.r#type).to_string(),
+                            _ => sql_rust(&column.r#type),
                         },
-                        _ => sql_rust(&column.r#type).to_string(),
+                        _ => sql_rust(&column.r#type),
                     };
                     (Role::Plain, base)
                 };
                 // A bounded list: a `Vec`, whose size the rules check.
                 let base = if column.max_elements.is_some() {
-                    format!("Vec<{base}>")
+                    rust::list_of(&base)
                 } else {
                     base
                 };
                 let ty = if column.nullable {
-                    format!("Option<{base}>")
+                    rust::optional(&base)
                 } else {
                     base
                 };
@@ -676,7 +681,11 @@ fn gen_struct(c: &ClassView<'_>) -> String {
             } else {
                 s.push_str("    #[serde(default)]\n");
             }
-            s.push_str(&format!("    pub {}: Option<{}>,\n", f.ident, f.ty));
+            s.push_str(&format!(
+                "    pub {}: {},\n",
+                f.ident,
+                rust::optional(&f.ty)
+            ));
             continue;
         }
         // A list is empty unless given.
@@ -701,10 +710,18 @@ fn gen_struct(c: &ClassView<'_>) -> String {
     for f in c.editable() {
         if f.column.nullable {
             s.push_str("    #[serde(default, deserialize_with = \"present\")]\n");
-            s.push_str(&format!("    pub {}: Option<{}>,\n", f.ident, f.ty));
+            s.push_str(&format!(
+                "    pub {}: {},\n",
+                f.ident,
+                rust::optional(&f.ty)
+            ));
         } else {
             s.push_str("    #[serde(default)]\n");
-            s.push_str(&format!("    pub {}: Option<{}>,\n", f.ident, f.ty));
+            s.push_str(&format!(
+                "    pub {}: {},\n",
+                f.ident,
+                rust::optional(&f.ty)
+            ));
         }
     }
     s.push_str("}\n");
@@ -829,7 +846,7 @@ pub fn model_rs(view: &View<'_>) -> Result<String, CartridgeError> {
         uses.push("use std::fmt;\nuse std::str::FromStr;\n".to_string());
     }
     let mut external = Vec::new();
-    if view.any_type("Decimal") {
+    if view.any_type(&rust::value_type(ValueKind::Decimals)) {
         external.push("use rust_decimal::Decimal;".to_string());
     }
     if nullable {
