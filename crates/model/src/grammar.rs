@@ -351,6 +351,7 @@ fn target_rules() -> Vec<(&'static str, G)> {
                 d(),
                 opt(r("language")),
                 r("storage"),
+                opt(r("values")),
                 opt(r("reserved")),
                 opt(r("statuses")),
                 opt(r("refused")),
@@ -385,6 +386,21 @@ fn target_rules() -> Vec<(&'static str, G)> {
                         plus(r("storage_type")),
                     ]),
                 ]),
+            ]),
+        ),
+        (
+            "values",
+            seq(vec![
+                phrase("Values are written :"),
+                plus(seq(vec![
+                    lit("-"),
+                    alt(crate::tuml::target::VALUES
+                        .iter()
+                        .map(|(_, w)| phrase(w))
+                        .collect()),
+                    lit(":"),
+                    r("STRING"),
+                ])),
             ]),
         ),
         (

@@ -2,6 +2,7 @@
 //! generated Rust and Lean.
 
 use super::*;
+use qed_cartridge_api::targets::{self, Target, ValueKind};
 
 /// The encoder of an attribute's value; `rec`: the union being defined,
 /// whose own values use its function (its instance does not exist yet).
@@ -135,23 +136,59 @@ pub(crate) fn lean_doc(text: &Option<String>, indent: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The target whose types a generated file is written in.
+fn target(rust: bool) -> &'static Target {
+    if rust {
+        targets::rust()
+    } else {
+        targets::lean()
+    }
+}
+
+/// The kind of value of a primitive type.
+fn prim_kind(p: &PrimType) -> ValueKind {
+    match p {
+        PrimType::Bool => ValueKind::TruthValues,
+        PrimType::Int => ValueKind::Integers,
+        PrimType::Decimal => ValueKind::Decimals,
+        PrimType::String => ValueKind::Texts,
+        PrimType::Id => ValueKind::Identifiers,
+    }
+}
+
+/// A primitive type, as the Rust (`rust`) or Lean target spells it.
+pub(crate) fn prim_type(p: &PrimType, rust: bool) -> String {
+    targets::spell(target(rust), prim_kind(p), "")
+}
+
+/// A list of `held`, as the Rust (`rust`) or Lean target spells it.
+pub(crate) fn list_of(held: &str, rust: bool) -> String {
+    targets::spell(target(rust), ValueKind::Lists, held)
+}
+
 pub(crate) fn base_type(a: &Attribute, rust: bool) -> String {
-    if a.kind == AttrKind::Ref {
-        return "Id".into();
-    }
-    match &a.r#type {
-        TypeRef::PrimTypeRef { prim } => match (prim, rust) {
-            (PrimType::Bool, true) => "bool",
-            (PrimType::Int, true) => "i64",
-            (PrimType::Bool, false) => "Bool",
-            (PrimType::Int, false) => "Int",
-            (PrimType::Decimal, _) => "Decimal",
-            (PrimType::String, _) => "String",
-            (PrimType::Id, _) => "Id",
+    let kind = if a.kind == AttrKind::Ref {
+        ValueKind::Identifiers
+    } else {
+        match &a.r#type {
+            TypeRef::PrimTypeRef { prim } => prim_kind(prim),
+            TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => {
+                return target.clone();
+            }
         }
-        .to_string(),
-        TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => target.clone(),
-    }
+    };
+    targets::spell(target(rust), kind, "")
+}
+
+/// The type of an attribute: its base type, held by the forms its
+/// multiplicity needs (`Vec<…>`, `Option<…>`), as the target spells them.
+fn wrapped(a: &Attribute, base: &str, rust: bool) -> String {
+    let form = match (a.multiplicity.lower, a.multiplicity.upper) {
+        (_, None) => ValueKind::Lists,
+        (0, Some(1)) => ValueKind::OptionalValues,
+        _ => return base.to_string(),
+    };
+    targets::spell(target(rust), form, base)
 }
 
 /// `boxed_in`: the tagged union being generated, whose direct self-references need a `Box`.
@@ -159,13 +196,9 @@ pub(crate) fn rust_type(a: &Attribute, boxed_in: Option<&str>) -> String {
     let mut base = base_type(a, true);
     let many = a.multiplicity.upper.is_none();
     if !many && boxed_in == Some(base.as_str()) {
-        base = format!("Box<{base}>");
+        base = targets::spell(targets::rust(), ValueKind::OwnKind, &base);
     }
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("Vec<{base}>"),
-        (0, Some(1)) => format!("Option<{base}>"),
-        _ => base,
-    }
+    wrapped(a, &base, true)
 }
 
 /// A list of the union being defined (`args: list of Expr` in `Expr`).
@@ -176,12 +209,7 @@ pub(crate) fn is_self_list(a: &Attribute, union: &str) -> bool {
 }
 
 pub(crate) fn lean_type(a: &Attribute) -> String {
-    let base = base_type(a, false);
-    match (a.multiplicity.lower, a.multiplicity.upper) {
-        (_, None) => format!("Array {base}"),
-        (0, Some(1)) => format!("Option {base}"),
-        _ => base,
-    }
+    wrapped(a, &base_type(a, false), false)
 }
 
 /// `an Expr`, `a Value`: the class name with its article, for documentation.

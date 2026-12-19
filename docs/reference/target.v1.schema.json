@@ -265,11 +265,42 @@
       ],
       "type": "object"
     },
+    "TypeSpelling": {
+      "additionalProperties": false,
+      "description": "How the language writes the type of a kind of value. In the spelling of\na form that holds another value, `{}` stands for the type it holds\n(`Option<{}>`).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ValueKind"
+        },
+        "spelling": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "spelling"
+      ],
+      "type": "object"
+    },
     "Typing": {
       "description": "Whether the language checks the types of values before the program runs.",
       "enum": [
         "Static",
         "Dynamic"
+      ],
+      "type": "string"
+    },
+    "ValueKind": {
+      "description": "A kind of value whose type a generator writes: the values of the model\n(truth values, integers without a storage type of their own, decimals,\ntext, identifiers), and the forms that hold another value (optional\nvalues, lists, a value that holds its own kind).",
+      "enum": [
+        "TruthValues",
+        "Integers",
+        "Decimals",
+        "Texts",
+        "Identifiers",
+        "OptionalValues",
+        "Lists",
+        "OwnKind"
       ],
       "type": "string"
     }
@@ -354,6 +385,13 @@
       },
       "type": "array"
     },
+    "values": {
+      "description": "The types of values (`Values are written:`), read by generators that\nwrite types instead of hard-coding them.",
+      "items": {
+        "$ref": "#/$defs/TypeSpelling"
+      },
+      "type": "array"
+    },
     "version": {
       "format": "int64",
       "type": "integer"
@@ -369,7 +407,8 @@
     "refuses",
     "emulations",
     "facts",
-    "idioms"
+    "idioms",
+    "values"
   ],
   "title": "qed target model v1",
   "type": "object"

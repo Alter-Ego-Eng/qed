@@ -117,5 +117,26 @@
     "message": "\"sums as iterators\" is listed more than once, or the same construct is also rewritten (quantifiers as loops, lists unrolled)",
     "rule": "T.Idiom",
     "severity": "Error"
+  },
+  {
+    "element": "Broken.truth values",
+    "hint": "spell each kind of value once under \"Values are written:\"; write \"{}\" for the type held by optional values, lists and values of their own kind, and nowhere else",
+    "message": "\"truth values\" is spelled more than once",
+    "rule": "T.Values",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken.truth values",
+    "hint": "spell each kind of value once under \"Values are written:\"; write \"{}\" for the type held by optional values, lists and values of their own kind, and nowhere else",
+    "message": "\"truth values\" is spelled more than once",
+    "rule": "T.Values",
+    "severity": "Error"
+  },
+  {
+    "element": "Broken.optional values",
+    "hint": "spell each kind of value once under \"Values are written:\"; write \"{}\" for the type held by optional values, lists and values of their own kind, and nowhere else",
+    "message": "the spelling \"Option\" of \"optional values\" has 0 \"{}\" where it needs 1",
+    "rule": "T.Values",
+    "severity": "Error"
   }
 ]

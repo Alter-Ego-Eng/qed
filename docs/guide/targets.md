@@ -39,6 +39,13 @@ Integers are stored in the first type that holds their range:
   - "u16": unsigned 16 bits, from 0 to 65535
   - "i32": signed 32 bits, from negative 2147483648 to 2147483647
 
+Values are written:
+  - truth values: "bool"
+  - integers: "i64"
+  - text: "String"
+  - optional values: "Option<{}>"
+  - lists: "Vec<{}>"
+
 Reserved words, written with the prefix "r#":
   "as", "break", "type".
 
@@ -80,6 +87,14 @@ Refused:
   A type may list its other spellings in code: `"int32_t": signed 32 bits,
   from negative 2147483648 to 2147483647, also written "int", "signed",
   "signed int"`. Generators write the first name; lifters read them all.
+- **Values** (`Values are written:`): the type a generator writes for each
+  kind of value: `truth values`, `integers` (those whose type is not chosen
+  from their range), `decimals`, `text`, `identifiers`, and the forms that
+  hold another value, `optional values`, `lists` and `values of their own
+  kind` (`Box<{}>` in Rust), where `{}` stands for the type held. The self
+  cartridge writes qed's own Rust and Lean types from the Rust and Lean
+  target models (`Vec<Expr>`, `Array Expr`); each kind is spelled once, and
+  `{}` appears exactly in the forms (rule `T.Values`).
 - **Reserved words**, and how a name that is one is escaped: with a prefix
   (`r#type` in Rust, `%flags` in WIT), a suffix (`int_` in C), or both
   (`«class»` in Lean: written with the prefix "«" and the suffix "»").

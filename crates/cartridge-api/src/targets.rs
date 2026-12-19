@@ -10,7 +10,7 @@
 use std::sync::LazyLock;
 
 use qed_model::bounded::Range;
-pub use qed_model::target::{Outcome, Status, Storage, StorageType, Target};
+pub use qed_model::target::{Outcome, Status, Storage, StorageType, Target, ValueKind};
 use qed_model::tuml::target::parse;
 
 fn load(name: &str, text: &str) -> Target {
@@ -99,6 +99,20 @@ pub fn escape(target: &Target, name: &str) -> String {
     } else {
         name.to_string()
     }
+}
+
+/// The type of a kind of value, as the target writes it (`Values are
+/// written:`). `held` is the type a form holds (`Option<{}>` gives
+/// `Option<held>`); the target gate proves that such a spelling has one
+/// `{}`, and the others none.
+pub fn spell(target: &Target, kind: ValueKind, held: &str) -> String {
+    target
+        .values
+        .iter()
+        .find(|v| v.kind == kind)
+        .unwrap_or_else(|| panic!("target {} does not spell {kind:?}", target.name))
+        .spelling
+        .replacen("{}", held, 1)
 }
 
 /// The status of an outcome. The target gate proves that the required ones

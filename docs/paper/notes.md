@@ -569,3 +569,16 @@ packaging, so the repository keeps a single source and the fixed point is
 untouched; CI packages every crate and builds each from its tarball on
 every push. The declared minimum Rust was wrong (1.85, while let-chains
 need 1.88): it is now checked with exactly that toolchain.
+
+### 2026-12-19: the self cartridge's types come from target models
+
+The types the self cartridge writes (`bool`/`Bool`, `i64`/`Int`, `Vec<…>`/
+`Array …`, `Option<…>`, `Box<…>`) moved from its Rust code into the Rust
+and Lean target models, as a `Values are written:` table checked by the
+target gate (`T.Values`: one spelling per kind; `{}` exactly in the forms
+that hold another value). The fixed point held unchanged, which is the
+test that the tables say what the code said. A step towards a self
+cartridge that only prints: what it writes is data, what remains is the
+mapping (a class to a struct, an enumeration to an enum) and the printers.
+Borrowed parameters (`&str`) stay in the cartridge: they are a calling
+convention, not a type of value.

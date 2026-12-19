@@ -17,6 +17,7 @@ mod print;
 mod resolve;
 pub mod syntax;
 pub mod target;
+mod target_words;
 pub mod transformation;
 pub mod workspace;
 

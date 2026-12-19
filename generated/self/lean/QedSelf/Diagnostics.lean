@@ -854,6 +854,11 @@ inductive TargetRule where
     a type's other spellings (`also written …`) name that type only: no
     name or spelling is listed twice -/
   | TSpelling
+  /-- Element: target.
+    each kind of value under `Values are written:` is spelled once; the
+    spelling of a form that holds another value (optional values, lists,
+    a value of its own kind) has one `{}`, the others none -/
+  | TValues
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson TargetRule where
@@ -870,6 +875,7 @@ instance : ToJson TargetRule where
     | .TOverflow => .str "TOverflow"
     | .TIdiom => .str "TIdiom"
     | .TSpelling => .str "TSpelling"
+    | .TValues => .str "TValues"
 
 instance : FromJson TargetRule where
   fromJson?
@@ -885,11 +891,12 @@ instance : FromJson TargetRule where
     | .str "TOverflow" => .ok .TOverflow
     | .str "TIdiom" => .ok .TIdiom
     | .str "TSpelling" => .ok .TSpelling
+    | .str "TValues" => .ok .TValues
     | _ => .error "expected a TargetRule"
 
 /-- Every value, in the order of the model. -/
 def TargetRule.all : _root_.List TargetRule :=
-  [.TTypeRange, .TCovers, .TExact, .TUnique, .TEscape, .TOutcomes, .TRefuses, .TEmulation, .TFact, .TOverflow, .TIdiom, .TSpelling]
+  [.TTypeRange, .TCovers, .TExact, .TUnique, .TEscape, .TOutcomes, .TRefuses, .TEmulation, .TFact, .TOverflow, .TIdiom, .TSpelling, .TValues]
 
 /-- The value's name in the model. -/
 def TargetRule.name : TargetRule → _root_.String
@@ -905,6 +912,7 @@ def TargetRule.name : TargetRule → _root_.String
   | .TOverflow => "TOverflow"
   | .TIdiom => "TIdiom"
   | .TSpelling => "TSpelling"
+  | .TValues => "TValues"
 
 /-- The value's description in the model (empty if it has none). -/
 def TargetRule.description : TargetRule → _root_.String
@@ -920,6 +928,7 @@ def TargetRule.description : TargetRule → _root_.String
   | .TOverflow => "Element: target.\noverflow `cannot happen` exactly when integers are stored as unbounded\nintegers; fixed-width targets say what happens instead"
   | .TIdiom => "Element: target.\nan idiom under `Idioms:` is listed once, and a construct written by an\nidiom is not also rewritten: quantifiers or sums as iterators exclude\nquantifiers as loops and lists unrolled"
   | .TSpelling => "Element: target type.\na type's other spellings (`also written …`) name that type only: no\nname or spelling is listed twice"
+  | .TValues => "Element: target.\neach kind of value under `Values are written:` is spelled once; the\nspelling of a form that holds another value (optional values, lists,\na value of its own kind) has one `{}`, the others none"
 
 /-- The rules of the bounded-view gate (`lean/Qed/ViewGate.lean`). -/
 inductive ViewRule where

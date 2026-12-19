@@ -22,6 +22,7 @@ pub const DECLARED: &[&str] = &[
     "Overflow",
     "ErrorStyle",
     "Idiom",
+    "ValueKind",
     "Target",
     "StorageType",
     "Status",
@@ -29,6 +30,7 @@ pub const DECLARED: &[&str] = &[
     "Emulation",
     "LanguageFact",
     "IdiomUse",
+    "TypeSpelling",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -433,6 +435,65 @@ impl Idiom {
     }
 }
 
+/// A kind of value whose type a generator writes: the values of the model
+/// (truth values, integers without a storage type of their own, decimals,
+/// text, identifiers), and the forms that hold another value (optional
+/// values, lists, a value that holds its own kind).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum ValueKind {
+    TruthValues,
+    Integers,
+    Decimals,
+    Texts,
+    Identifiers,
+    OptionalValues,
+    Lists,
+    OwnKind,
+}
+
+impl ValueKind {
+    /// Every value, in the order of the model.
+    #[rustfmt::skip]
+    pub const ALL: [Self; 8] = [
+        Self::TruthValues,
+        Self::Integers,
+        Self::Decimals,
+        Self::Texts,
+        Self::Identifiers,
+        Self::OptionalValues,
+        Self::Lists,
+        Self::OwnKind,
+    ];
+
+    /// The value's name in the model.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::TruthValues => "TruthValues",
+            Self::Integers => "Integers",
+            Self::Decimals => "Decimals",
+            Self::Texts => "Texts",
+            Self::Identifiers => "Identifiers",
+            Self::OptionalValues => "OptionalValues",
+            Self::Lists => "Lists",
+            Self::OwnKind => "OwnKind",
+        }
+    }
+
+    /// The value's description in the model (empty if it has none).
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::TruthValues => "",
+            Self::Integers => "",
+            Self::Decimals => "",
+            Self::Texts => "",
+            Self::Identifiers => "",
+            Self::OptionalValues => "",
+            Self::Lists => "",
+            Self::OwnKind => "",
+        }
+    }
+}
+
 /// The conventions of one target language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -467,6 +528,9 @@ pub struct Target {
     /// and lifters may read. A construct without its idiom is written by
     /// an emulation, or refused.
     pub idioms: Vec<IdiomUse>,
+    /// The types of values (`Values are written:`), read by generators that
+    /// write types instead of hard-coding them.
+    pub values: Vec<TypeSpelling>,
 }
 
 /// A fixed-width integer type, and the range it holds.
@@ -528,6 +592,16 @@ pub struct LanguageFact {
 pub struct IdiomUse {
     pub idiom: Idiom,
     pub meaning: String,
+}
+
+/// How the language writes the type of a kind of value. In the spelling of
+/// a form that holds another value, `{}` stands for the type it holds
+/// (`Option<{}>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TypeSpelling {
+    pub kind: ValueKind,
+    pub spelling: String,
 }
 
 #[rustfmt::skip]
@@ -647,6 +721,14 @@ impl Target {
     /// Rule "a name in code stands for one type": the names of the types followed by the spellings of the types are distinct.
     pub fn a_name_in_code_stands_for_one_type(&self) -> bool {
         crate::rule_terms::distinct(self.types.iter().map(|y| &y.name).chain(self.types.iter().flat_map(|y| y.spellings.iter())))
+    }
+}
+
+#[rustfmt::skip]
+impl Target {
+    /// Rule "a kind of value is spelled once": no two values have the same kind.
+    pub fn a_kind_of_value_is_spelled_once(&self) -> bool {
+        crate::rule_terms::pairwise(&self.values, |type_spelling, other_type_spelling| !(type_spelling.kind == other_type_spelling.kind))
     }
 }
 

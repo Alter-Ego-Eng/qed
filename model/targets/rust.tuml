@@ -22,6 +22,16 @@ Integers are stored in the first type that holds their range:
   - "i16": signed 16 bits, from negative 32768 to 32767
   - "i32": signed 32 bits, from negative 2147483648 to 2147483647
 
+Values are written:
+  - truth values: "bool"
+  - integers: "i64"
+  - decimals: "Decimal"
+  - text: "String"
+  - identifiers: "Id"
+  - optional values: "Option<{}>"
+  - lists: "Vec<{}>"
+  - values of their own kind: "Box<{}>"
+
 Reserved words, written with the prefix "r#":
   "abstract", "as", "async", "await", "become", "box", "break", "const",
   "continue", "crate", "do", "dyn", "else", "enum", "extern", "false", "final",

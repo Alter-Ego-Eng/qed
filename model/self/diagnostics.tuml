@@ -441,6 +441,11 @@ A TargetRule is one of:
     > Element: target type.
     > a type's other spellings (`also written …`) name that type only: no
     > name or spelling is listed twice
+  - TValues
+    > Element: target.
+    > each kind of value under `Values are written:` is spelled once; the
+    > spelling of a form that holds another value (optional values, lists,
+    > a value of its own kind) has one `{}`, the others none
 
 A ViewRule is one of:
 > The rules of the bounded-view gate (`lean/Qed/ViewGate.lean`).

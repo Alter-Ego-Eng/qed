@@ -35,6 +35,12 @@ An Idiom is one of: CompoundAssignments, NamedConstants, IteratorQuantifiers, It
 > 20c): generators write it for that meaning, lifters read it as that
 > meaning.
 
+A ValueKind is one of: TruthValues, Integers, Decimals, Texts, Identifiers, OptionalValues, Lists, OwnKind.
+> A kind of value whose type a generator writes: the values of the model
+> (truth values, integers without a storage type of their own, decimals,
+> text, identifiers), and the forms that hold another value (optional
+> values, lists, a value that holds its own kind).
+
 A Target has:
 > The conventions of one target language.
   - name: text
@@ -67,6 +73,9 @@ A Target has:
     > The idiom catalogue (`Idioms:`): what generators may write natively
     > and lifters may read. A construct without its idiom is written by
     > an emulation, or refused.
+  - values: list of TypeSpelling
+    > The types of values (`Values are written:`), read by generators that
+    > write types instead of hard-coding them.
 
 Rule "a type holds every integer the gate accepts" for a Target:
   the storage is not equal to FirstType or (there is a type of the types such that the min of the type is at most negative 2147483648 and the max of the type is at least 2147483647).
@@ -143,6 +152,11 @@ Rule "a name in code stands for one type" for a Target:
 > A type's name and its other spellings (`int32_t` and `int`) each stand
 > for that type only (catalogue entries T.Unique and T.Spelling).
 
+Rule "a kind of value is spelled once" for a Target:
+  no two values have the same kind.
+> A generator writes one type for each kind of value, so the type it
+> writes is never a choice (catalogue entry T.Values).
+
 A StorageType has:
 > A fixed-width integer type, and the range it holds.
   - name: text
@@ -190,3 +204,10 @@ An IdiomUse has:
 > An idiom the language has, and what it means in the model.
   - idiom: Idiom
   - meaning: text
+
+A TypeSpelling has:
+> How the language writes the type of a kind of value. In the spelling of
+> a form that holds another value, `{}` stands for the type it holds
+> (`Option<{}>`).
+  - kind: ValueKind
+  - spelling: text

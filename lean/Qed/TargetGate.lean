@@ -653,6 +653,50 @@ def idiomReport (t : Target) : List Diagnostic :=
       ∧ ∀ u ∈ t.idioms.toList, Target.iteratorIdiomsAreNotEmulated t u then []
   else report allIdioms (idiomOk t)
 
+/-! ## T.Values: each kind of value has one spelling, with its type held
+
+A generator writes the type of a value from `Values are written:`. The
+spelling of a form that holds another value (optional values, lists, a value
+of its own kind) has one `{}`, which stands for the type held; the others
+have none, so a printer substitutes exactly where the target says. -/
+
+def holdsAValue : ValueKind → Bool
+  | .OptionalValues | .Lists | .OwnKind => true
+  | _ => false
+
+/-- How many times `{}` appears in a spelling. -/
+def holes (s : String) : Nat := (s.splitOn "{}").length - 1
+
+def valueKinds (t : Target) : List ValueKind := t.values.toList.map (·.kind)
+
+def valueWords : ValueKind → String
+  | .TruthValues => "truth values"
+  | .Integers => "integers"
+  | .Decimals => "decimals"
+  | .Texts => "text"
+  | .Identifiers => "identifiers"
+  | .OptionalValues => "optional values"
+  | .Lists => "lists"
+  | .OwnKind => "values of their own kind"
+
+def ValuesOk (t : Target) (v : TypeSpelling) : Prop :=
+  ((valueKinds t).filter (· == v.kind)).length ≤ 1
+  ∧ holes v.spelling = (if holdsAValue v.kind then 1 else 0)
+
+instance (t : Target) (v : TypeSpelling) : Decidable (ValuesOk t v) := by
+  unfold ValuesOk; infer_instance
+
+def valuesOk (t : Target) (v : TypeSpelling) : Option Diagnostic :=
+  require (ValuesOk t v)
+    (err (at_ t (valueWords v.kind)) TargetRule.TValues
+      (if ((valueKinds t).filter (· == v.kind)).length > 1 then
+        s!"\"{valueWords v.kind}\" is spelled more than once"
+      else
+        s!"the spelling \"{v.spelling}\" of \"{valueWords v.kind}\" has {holes v.spelling} \
+          \"\{}\" where it needs {if holdsAValue v.kind then 1 else 0}")
+      "spell each kind of value once under \"Values are written:\"; write \"{}\" for the \
+        type held by optional values, lists and values of their own kind, and nowhere else")
+
 /-! ## The target gate -/
 
 def Spec (t : Target) : Prop :=
@@ -670,6 +714,7 @@ def Spec (t : Target) : Prop :=
   ∧ (∀ o ∈ overflows t, OverflowOk t o)
   ∧ (∀ n ∈ spellings t, once (allNames t) n)
   ∧ (∀ i ∈ allIdioms, IdiomOk t i)
+  ∧ (∀ v ∈ t.values.toList, ValuesOk t v)
 
 /-- Every violation. -/
 def gate (t : Target) : List Diagnostic :=
@@ -687,13 +732,14 @@ def gate (t : Target) : List Diagnostic :=
   ++ overflowReport t
   ++ spellingReport t
   ++ idiomReport t
+  ++ report t.values.toList (valuesOk t)
 
 theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
   unfold gate at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
-    hFact⟩, hKey⟩, hOver⟩, hSpell⟩, hIdiom⟩ := h
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hType, hCov⟩, hExact⟩, hUniqT⟩, hUniqW⟩, hEsc⟩, hOut⟩, hRef⟩, hEm⟩,
+    hFact⟩, hKey⟩, hOver⟩, hSpell⟩, hIdiom⟩, hValues⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · unfold typeRangeReport at hType
     split at hType
     next hr => exact fun ty hty => typeOk_of_rule (hr ty hty)
@@ -735,6 +781,7 @@ theorem target_gate_sound (t : Target) (h : gate t = []) : Spec t := by
     split at hIdiom
     next hr => exact idioms_of_rules hr.1 hr.2
     next => exact fun i hi => require_sound (report_sound hIdiom i hi)
+  · exact fun v hv => require_sound (report_sound hValues v hv)
 
 /-! ## What cartridges rely on -/
 

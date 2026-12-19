@@ -141,11 +141,8 @@ impl<'m> Meta<'m> {
                         prim: PrimType::String | PrimType::Id,
                     } => "&str".into(),
                     TypeRef::PrimTypeRef {
-                        prim: PrimType::Int,
-                    } => "i64".into(),
-                    TypeRef::PrimTypeRef {
-                        prim: PrimType::Bool,
-                    } => "bool".into(),
+                        prim: prim @ (PrimType::Int | PrimType::Bool),
+                    } => prim_type(prim, true),
                     _ => {
                         return Err(unsupported(
                             &o.id,
@@ -161,14 +158,8 @@ impl<'m> Meta<'m> {
             }
             let result = match &o.result.r#type {
                 TypeRef::PrimTypeRef {
-                    prim: PrimType::Bool,
-                } => "bool",
-                TypeRef::PrimTypeRef {
-                    prim: PrimType::Int,
-                } => "i64",
-                TypeRef::PrimTypeRef {
-                    prim: PrimType::String,
-                } => "String",
+                    prim: prim @ (PrimType::Bool | PrimType::Int | PrimType::String),
+                } => prim_type(prim, true),
                 _ => {
                     return Err(unsupported(
                         &o.id,
@@ -359,13 +350,10 @@ impl<'m> Meta<'m> {
                     TypeRef::ClassTypeRef { target } => last(target).to_string(),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::String | PrimType::Id,
-                    } => "String".into(),
+                    } => prim_type(&PrimType::String, false),
                     TypeRef::PrimTypeRef {
-                        prim: PrimType::Int,
-                    } => "Int".into(),
-                    TypeRef::PrimTypeRef {
-                        prim: PrimType::Bool,
-                    } => "Bool".into(),
+                        prim: prim @ (PrimType::Int | PrimType::Bool),
+                    } => prim_type(prim, false),
                     _ => {
                         return Err(unsupported(
                             &o.id,
@@ -377,14 +365,8 @@ impl<'m> Meta<'m> {
             }
             let (result, boolean) = match &o.result.r#type {
                 TypeRef::PrimTypeRef {
-                    prim: PrimType::Bool,
-                } => ("Bool", true),
-                TypeRef::PrimTypeRef {
-                    prim: PrimType::Int,
-                } => ("Int", false),
-                TypeRef::PrimTypeRef {
-                    prim: PrimType::String,
-                } => ("String", false),
+                    prim: prim @ (PrimType::Bool | PrimType::Int | PrimType::String),
+                } => (prim_type(prim, false), *prim == PrimType::Bool),
                 _ => {
                     return Err(unsupported(
                         &o.id,
@@ -649,11 +631,11 @@ impl<'m> Meta<'m> {
                     TypeRef::ClassTypeRef { target } => last(target).to_string(),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::String | PrimType::Id,
-                    } => "String".into(),
+                    } => prim_type(&PrimType::String, false),
                     TypeRef::PrimTypeRef {
                         prim: PrimType::Int,
-                    } => "Int".into(),
-                    _ => "Bool".into(),
+                    } => prim_type(&PrimType::Int, false),
+                    _ => prim_type(&PrimType::Bool, false),
                 };
                 format!(" ({} : {t})", lean_ident(&p.name))
             })

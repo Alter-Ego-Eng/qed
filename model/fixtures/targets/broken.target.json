@@ -119,5 +119,19 @@
       "spellings": []
     }
   ],
+  "values": [
+    {
+      "kind": "TruthValues",
+      "spelling": "bool"
+    },
+    {
+      "kind": "TruthValues",
+      "spelling": "Bool"
+    },
+    {
+      "kind": "OptionalValues",
+      "spelling": "Option"
+    }
+  ],
   "version": 1
 }

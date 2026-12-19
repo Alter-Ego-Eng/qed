@@ -434,6 +434,70 @@ def Idiom.description : Idiom → _root_.String
   | .IteratorSums => ""
   | .Selections => ""
 
+/-- A kind of value whose type a generator writes: the values of the model
+  (truth values, integers without a storage type of their own, decimals,
+  text, identifiers), and the forms that hold another value (optional
+  values, lists, a value that holds its own kind). -/
+inductive ValueKind where
+  | TruthValues
+  | Integers
+  | Decimals
+  | Texts
+  | Identifiers
+  | OptionalValues
+  | Lists
+  | OwnKind
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson ValueKind where
+  toJson
+    | .TruthValues => .str "TruthValues"
+    | .Integers => .str "Integers"
+    | .Decimals => .str "Decimals"
+    | .Texts => .str "Texts"
+    | .Identifiers => .str "Identifiers"
+    | .OptionalValues => .str "OptionalValues"
+    | .Lists => .str "Lists"
+    | .OwnKind => .str "OwnKind"
+
+instance : FromJson ValueKind where
+  fromJson?
+    | .str "TruthValues" => .ok .TruthValues
+    | .str "Integers" => .ok .Integers
+    | .str "Decimals" => .ok .Decimals
+    | .str "Texts" => .ok .Texts
+    | .str "Identifiers" => .ok .Identifiers
+    | .str "OptionalValues" => .ok .OptionalValues
+    | .str "Lists" => .ok .Lists
+    | .str "OwnKind" => .ok .OwnKind
+    | _ => .error "expected a ValueKind"
+
+/-- Every value, in the order of the model. -/
+def ValueKind.all : _root_.List ValueKind :=
+  [.TruthValues, .Integers, .Decimals, .Texts, .Identifiers, .OptionalValues, .Lists, .OwnKind]
+
+/-- The value's name in the model. -/
+def ValueKind.name : ValueKind → _root_.String
+  | .TruthValues => "TruthValues"
+  | .Integers => "Integers"
+  | .Decimals => "Decimals"
+  | .Texts => "Texts"
+  | .Identifiers => "Identifiers"
+  | .OptionalValues => "OptionalValues"
+  | .Lists => "Lists"
+  | .OwnKind => "OwnKind"
+
+/-- The value's description in the model (empty if it has none). -/
+def ValueKind.description : ValueKind → _root_.String
+  | .TruthValues => ""
+  | .Integers => ""
+  | .Decimals => ""
+  | .Texts => ""
+  | .Identifiers => ""
+  | .OptionalValues => ""
+  | .Lists => ""
+  | .OwnKind => ""
+
 /-- A fixed-width integer type, and the range it holds. -/
 structure StorageType where
   name : String
@@ -567,6 +631,25 @@ instance : FromJson IdiomUse where
       idiom := (← j.getWith fromJson? "idiom"),
       meaning := (← j.getWith fromJson? "meaning") }
 
+/-- How the language writes the type of a kind of value. In the spelling of
+  a form that holds another value, `{}` stands for the type it holds
+  (`Option<{}>`). -/
+structure TypeSpelling where
+  kind : ValueKind
+  spelling : String
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+instance : ToJson TypeSpelling where
+  toJson x := .obj #[
+    ("kind", toJson x.kind),
+    ("spelling", toJson x.spelling)]
+
+instance : FromJson TypeSpelling where
+  fromJson? j := do
+    return {
+      kind := (← j.getWith fromJson? "kind"),
+      spelling := (← j.getWith fromJson? "spelling") }
+
 /-- The conventions of one target language. -/
 structure Target where
   name : String
@@ -599,6 +682,9 @@ structure Target where
     and lifters may read. A construct without its idiom is written by
     an emulation, or refused. -/
   idioms : Array IdiomUse
+  /-- The types of values (`Values are written:`), read by generators that
+    write types instead of hard-coding them. -/
+  values : Array TypeSpelling
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Target where
@@ -615,7 +701,8 @@ instance : ToJson Target where
     ("description", (Json.ofOption toJson) x.description),
     ("emulations", (Json.ofArray toJson) x.emulations),
     ("facts", (Json.ofArray toJson) x.facts),
-    ("idioms", (Json.ofArray toJson) x.idioms)]
+    ("idioms", (Json.ofArray toJson) x.idioms),
+    ("values", (Json.ofArray toJson) x.values)]
 
 instance : FromJson Target where
   fromJson? j := do
@@ -632,7 +719,8 @@ instance : FromJson Target where
       description := (← j.getWith (Json.toOption fromJson?) "description"),
       emulations := (← j.getWith (Json.toArray fromJson?) "emulations"),
       facts := (← j.getWith (Json.toArray fromJson?) "facts"),
-      idioms := (← j.getWith (Json.toArray fromJson?) "idioms") }
+      idioms := (← j.getWith (Json.toArray fromJson?) "idioms"),
+      values := (← j.getWith (Json.toArray fromJson?) "values") }
 
 /-! ## Rules -/
 
@@ -785,6 +873,16 @@ def Target.aNameInCodeStandsForOneType (x : Target) : Prop :=
 
 instance (x : Target) : Decidable (Target.aNameInCodeStandsForOneType x) := by
   unfold Target.aNameInCodeStandsForOneType; infer_instance
+
+/-- Rule "a kind of value is spelled once": no two values have the same kind.
+
+  A generator writes one type for each kind of value, so the type it
+  writes is never a choice (catalogue entry T.Values). -/
+def Target.aKindOfValueIsSpelledOnce (x : Target) : Prop :=
+  (x.values.toList.Pairwise (fun typeSpelling otherTypeSpelling => ¬ (typeSpelling.kind = otherTypeSpelling.kind)))
+
+instance (x : Target) : Decidable (Target.aKindOfValueIsSpelledOnce x) := by
+  unfold Target.aKindOfValueIsSpelledOnce; infer_instance
 
 /-- Rule "a type holds what its bits hold": the bits is at least 1 and the min is equal to (negative (2 to the power of (the bits minus 1)) if the signed is equal to true, otherwise 0) and the max is equal to (2 to the power of (the bits minus 1) minus 1 if the signed is equal to true, otherwise 2 to the power of the bits minus 1).
 

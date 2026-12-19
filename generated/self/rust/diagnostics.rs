@@ -933,12 +933,17 @@ pub enum TargetRule {
     /// a type's other spellings (`also written …`) name that type only: no
     /// name or spelling is listed twice
     TSpelling,
+    /// Element: target.
+    /// each kind of value under `Values are written:` is spelled once; the
+    /// spelling of a form that holds another value (optional values, lists,
+    /// a value of its own kind) has one `{}`, the others none
+    TValues,
 }
 
 impl TargetRule {
     /// Every value, in the order of the model.
     #[rustfmt::skip]
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::TTypeRange,
         Self::TCovers,
         Self::TExact,
@@ -951,6 +956,7 @@ impl TargetRule {
         Self::TOverflow,
         Self::TIdiom,
         Self::TSpelling,
+        Self::TValues,
     ];
 
     /// The value's name in the model.
@@ -968,6 +974,7 @@ impl TargetRule {
             Self::TOverflow => "TOverflow",
             Self::TIdiom => "TIdiom",
             Self::TSpelling => "TSpelling",
+            Self::TValues => "TValues",
         }
     }
 
@@ -1005,6 +1012,9 @@ impl TargetRule {
             }
             Self::TSpelling => {
                 "Element: target type.\na type's other spellings (`also written …`) name that type only: no\nname or spelling is listed twice"
+            }
+            Self::TValues => {
+                "Element: target.\neach kind of value under `Values are written:` is spelled once; the\nspelling of a form that holds another value (optional values, lists,\na value of its own kind) has one `{}`, the others none"
             }
         }
     }

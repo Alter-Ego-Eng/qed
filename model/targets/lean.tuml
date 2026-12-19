@@ -16,6 +16,15 @@ Language:
 
 Integers are stored as unbounded integers.
 
+Values are written:
+  - truth values: "Bool"
+  - integers: "Int"
+  - decimals: "Decimal"
+  - text: "String"
+  - identifiers: "Id"
+  - optional values: "Option {}"
+  - lists: "Array {}"
+
 Reserved words, written with the prefix "«" and the suffix "»":
   "abbrev", "at", "attribute", "axiom", "break", "builtin_initialize", "by",
   "calc", "catch", "class", "continue", "declare_syntax_cat", "decreasing_by",

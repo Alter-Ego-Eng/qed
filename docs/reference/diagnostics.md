@@ -335,6 +335,7 @@ Golden diagnostics: `model/fixtures/platform/`.
 | `T.Overflow` | target | overflow `cannot happen` exactly when integers are stored as unbounded integers; fixed-width targets say what happens instead |
 | `T.Idiom` | target | an idiom under `Idioms:` is listed once, and a construct written by an idiom is not also rewritten: quantifiers or sums as iterators exclude quantifiers as loops and lists unrolled |
 | `T.Spelling` | target type | a type's other spellings (`also written …`) name that type only: no name or spelling is listed twice |
+| `T.Values` | target | each kind of value under `Values are written:` is spelled once; the spelling of a form that holds another value (optional values, lists, a value of its own kind) has one `{}`, the others none |
 <!-- end qed rules -->
 
 Golden diagnostics: `model/fixtures/targets/`.

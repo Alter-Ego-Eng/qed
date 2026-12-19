@@ -10,6 +10,7 @@
 
 use super::*;
 use crate::rust_rules::bare;
+use qed_cartridge_api::targets::{self, ValueKind};
 use qed_model::ir::{Ordering, Parameter, PrimType, Query};
 
 /// Lean binders (name, type) and the condition their values must meet.
@@ -46,10 +47,11 @@ impl<'m> Meta<'m> {
     ) -> Result<(String, String, bool), CartridgeError> {
         Ok(match &p.r#type {
             TypeRef::PrimTypeRef { prim } => match prim {
-                PrimType::Int => ("i64".into(), "Int".into(), true),
-                PrimType::Bool => ("bool".into(), "Bool".into(), true),
+                PrimType::Int | PrimType::Bool => {
+                    (prim_type(prim, true), prim_type(prim, false), true)
+                }
                 PrimType::String | PrimType::Id | PrimType::Decimal => {
-                    ("&str".into(), "String".into(), false)
+                    ("&str".into(), prim_type(&PrimType::String, false), false)
                 }
             },
             TypeRef::EnumTypeRef { target } => (last(target), last(target), true),
@@ -227,21 +229,28 @@ impl<'m> Meta<'m> {
                         format!("answers.sort_by(|a, b| {x}.{f}.cmp(&{y}.{f}));")
                     }
                 };
-                body = format!(
-                    "let mut answers: Vec<&{ty}> = {body};\n        {sort}\n        answers"
-                );
+                let list = list_of(&format!("&{ty}"), true);
+                body =
+                    format!("let mut answers: {list} = {body};\n        {sort}\n        answers");
             }
             let (args, prologue, outside) = self.rust_params(&q.params, &body, &q.id)?;
             let mut params = vec!["&self".to_string()];
             params.extend(args);
             let (ret, body) = match outside {
                 Some(c) => (
-                    format!("Option<Vec<&{ty}>>"),
+                    targets::spell(
+                        targets::rust(),
+                        ValueKind::OptionalValues,
+                        &list_of(&format!("&{ty}"), true),
+                    ),
                     format!(
                         "{prologue}        if {c} {{\n            return None;\n        }}\n        Some({{\n        {body}\n        }})"
                     ),
                 ),
-                None => (format!("Vec<&{ty}>"), format!("{prologue}        {body}")),
+                None => (
+                    list_of(&format!("&{ty}"), true),
+                    format!("{prologue}        {body}"),
+                ),
             };
             s.push_str(&format!(
                 "\n#[rustfmt::skip]\nimpl {} {{\n    /// Query \"{}\": {}.\n    pub fn {}({}) -> {ret} {{\n{body}\n    }}\n}}\n",
@@ -320,7 +329,7 @@ impl<'m> Meta<'m> {
                     format!("Option (Array {ty})"),
                     format!("if {c} then some ({answers}) else none"),
                 ),
-                None => (format!("Array {ty}"), answers),
+                None => (list_of(&ty, false), answers),
             };
             s.push_str(&format!(
                 "def {name} (x : {class}){decl} : {ret} :=\n  {body}\n"

@@ -14,6 +14,10 @@
 //!   - "uint8_t": unsigned 8 bits, from 0 to 255, also written "unsigned char"
 //!   - "int8_t": signed 8 bits, from negative 128 to 127
 //!
+//! Values are written:
+//!   - truth values: "bool"
+//!   - optional values: "Option<{}>"
+//!
 //! Reserved words, written with the suffix "_":
 //!   "auto", "break", "case".
 //!
@@ -39,9 +43,12 @@
 
 use super::Error;
 use super::lexer::{Pos, Tok, Token, tokenize};
+
+pub use super::target_words::*;
+use super::target_words::{CONSTRUCTS, OUTCOMES, REWRITES, outcome_words};
 use crate::target::{
-    Absence, Construct, Emulation, ErrorStyle, Idiom, IdiomUse, LanguageFact, Outcome, Overflow,
-    Refusal, Rewrite, Status, Storage, StorageType, Target, Typing,
+    Construct, Emulation, Idiom, IdiomUse, LanguageFact, Outcome, Refusal, Rewrite, Status,
+    Storage, StorageType, Target, TypeSpelling, ValueKind,
 };
 
 /// Parse a target model.
@@ -239,6 +246,48 @@ impl Parser {
             (Storage::FirstType, types)
         };
 
+        let mut values: Vec<TypeSpelling> = Vec::new();
+        if self.is_word("Values") {
+            self.words("Values are written")?;
+            self.tok(Tok::Colon, "\":\"")?;
+            while *self.peek() == Tok::Dash {
+                self.next();
+                let pos = self.pos();
+                let kind = self.value_kind()?;
+                if values.iter().any(|v| v.kind == kind) {
+                    return Err(Error::at(
+                        pos,
+                        format!("\"{}\" is spelled twice", value_words(&kind)),
+                    ));
+                }
+                self.tok(Tok::Colon, "\":\"")?;
+                let pos = self.pos();
+                let spelling = self.quoted()?;
+                let holes = spelling.matches("{}").count();
+                let wanted = usize::from(holds_a_value(&kind));
+                if holes != wanted {
+                    return Err(Error::at(
+                        pos,
+                        if wanted == 1 {
+                            format!(
+                                "the spelling of \"{}\" needs one \"{{}}\" for the type held",
+                                value_words(&kind)
+                            )
+                        } else {
+                            format!(
+                                "the spelling of \"{}\" holds no other type: no \"{{}}\"",
+                                value_words(&kind)
+                            )
+                        },
+                    ));
+                }
+                values.push(TypeSpelling { kind, spelling });
+            }
+            if values.is_empty() {
+                return self.fail("a kind of value (\"- truth values: \\\"bool\\\"\")");
+            }
+        }
+
         let mut reserved = Vec::new();
         let (mut escape_prefix, mut escape_suffix) = (None, None);
         if self.is_word("Reserved") {
@@ -350,7 +399,7 @@ impl Parser {
         }
         if *self.peek() != Tok::Eof {
             return self.fail(
-                "\"Reserved words\", \"Statuses:\", \"Refused:\", \"Emulated:\", \"Idioms:\" or the end of the text",
+                "\"Values are written:\", \"Reserved words\", \"Statuses:\", \"Refused:\", \"Emulated:\", \"Idioms:\" or the end of the text",
             );
         }
         Ok(Target {
@@ -367,7 +416,32 @@ impl Parser {
             emulations,
             facts,
             idioms,
+            values,
         })
+    }
+
+    /// A kind of value, in words: `optional values`.
+    fn value_kind(&mut self) -> Result<ValueKind, Error> {
+        let pos = self.pos();
+        let mut words = Vec::new();
+        while let Tok::Word(w) = self.peek().clone() {
+            self.next();
+            words.push(w);
+        }
+        let text = words.join(" ");
+        VALUES
+            .iter()
+            .find(|(_, w)| *w == text)
+            .map(|(k, _)| k.clone())
+            .ok_or_else(|| {
+                Error::at(
+                    pos,
+                    format!(
+                        "expected a kind of value ({}), found \"{text}\"",
+                        VALUES.map(|(_, w)| w).join("; ")
+                    ),
+                )
+            })
     }
 
     /// An idiom, in words: `compound assignments`.
@@ -536,195 +610,6 @@ impl Parser {
     }
 }
 
-/// The meanings of statuses, in words.
-const OUTCOMES: [(Outcome, &str); 6] = [
-    (Outcome::Ok, "ok"),
-    (Outcome::InvalidArgument, "invalid argument"),
-    (Outcome::OutOfRange, "out of range"),
-    (Outcome::NotAllowed, "not allowed"),
-    (Outcome::Refused, "refused"),
-    (Outcome::RuleBroken, "rule broken"),
-];
-
-const TYPINGS: [(Typing, &str); 2] = [(Typing::Static, "static"), (Typing::Dynamic, "dynamic")];
-
-const ABSENCES: [(Absence, &str); 4] = [
-    (Absence::NoAbsence, "no value is absent"),
-    (Absence::NullPointers, "pointers may be null"),
-    (Absence::OptionalTypes, "absent values have optional types"),
-    (Absence::NullEverywhere, "any value may be null"),
-];
-
-const OVERFLOWS: [(Overflow, &str); 5] = [
-    (Overflow::Wraps, "wraps"),
-    (Overflow::Undefined, "is undefined"),
-    (Overflow::Traps, "traps"),
-    (Overflow::Saturates, "saturates"),
-    (Overflow::Impossible, "cannot happen"),
-];
-
-const ERRORS: [(ErrorStyle, &str); 4] = [
-    (ErrorStyle::StatusCodes, "status codes"),
-    (ErrorStyle::ResultTypes, "result types"),
-    (ErrorStyle::Exceptions, "exceptions"),
-    (ErrorStyle::Panics, "panics"),
-];
-
-/// Every language fact, with its sentence, in canonical order.
-pub fn facts() -> Vec<(LanguageFact, String)> {
-    let none = LanguageFact {
-        typing: None,
-        absence: None,
-        unsigned_overflow: None,
-        signed_overflow: None,
-        errors: None,
-        description: None,
-    };
-    let mut all = Vec::new();
-    for (t, w) in TYPINGS {
-        all.push((
-            LanguageFact {
-                typing: Some(t),
-                ..none.clone()
-            },
-            format!("typing is {w}"),
-        ));
-    }
-    for (a, w) in ABSENCES {
-        all.push((
-            LanguageFact {
-                absence: Some(a),
-                ..none.clone()
-            },
-            w.to_string(),
-        ));
-    }
-    for (o, w) in OVERFLOWS {
-        all.push((
-            LanguageFact {
-                unsigned_overflow: Some(o.clone()),
-                ..none.clone()
-            },
-            format!("unsigned overflow {w}"),
-        ));
-    }
-    for (o, w) in OVERFLOWS {
-        all.push((
-            LanguageFact {
-                signed_overflow: Some(o),
-                ..none.clone()
-            },
-            format!("signed overflow {w}"),
-        ));
-    }
-    for (e, w) in ERRORS {
-        all.push((
-            LanguageFact {
-                errors: Some(e),
-                ..none.clone()
-            },
-            format!("errors are {w}"),
-        ));
-    }
-    all
-}
-
-/// What a fact is about (`typing`, `unsigned overflow`); `none` when it sets
-/// nothing.
-pub fn fact_key(f: &LanguageFact) -> &'static str {
-    match f {
-        LanguageFact {
-            typing: Some(_), ..
-        } => "typing",
-        LanguageFact {
-            absence: Some(_), ..
-        } => "absence",
-        LanguageFact {
-            unsigned_overflow: Some(_),
-            ..
-        } => "unsigned overflow",
-        LanguageFact {
-            signed_overflow: Some(_),
-            ..
-        } => "signed overflow",
-        LanguageFact {
-            errors: Some(_), ..
-        } => "errors",
-        _ => "none",
-    }
-}
-
-/// A fact's sentence, as target models write it.
-pub fn fact_words(f: &LanguageFact) -> String {
-    let bare = LanguageFact {
-        description: None,
-        ..f.clone()
-    };
-    facts()
-        .into_iter()
-        .find(|(x, _)| *x == bare)
-        .map_or_else(String::new, |(_, w)| w)
-}
-
-/// The constructs a target may refuse, in words.
-const CONSTRUCTS: [(Construct, &str); 15] = [
-    (Construct::UnrangedInteger, "an integer without a range"),
-    (Construct::WideRange, "a range wider than 32 bits"),
-    (
-        Construct::MissingInitialValue,
-        "a value without an initial value",
-    ),
-    (Construct::Decimal, "a decimal"),
-    (Construct::Text, "text"),
-    (Construct::Identifier, "an identifier"),
-    (Construct::Reference, "a reference to an object"),
-    (Construct::OptionalValue, "an optional value"),
-    (Construct::SeveralValues, "several values"),
-    (Construct::UnboundedList, "a list without a maximum"),
-    (Construct::Bridge, "a call to an operation"),
-    (Construct::Association, "an association"),
-    (Construct::Hierarchy, "a class hierarchy"),
-    (Construct::Recursion, "a recursive operation"),
-    (Construct::Rounds, "a value computed in rounds"),
-];
-
-/// The idioms a language may have, in words.
-pub const IDIOMS: [(Idiom, &str); 5] = [
-    (Idiom::CompoundAssignments, "compound assignments"),
-    (Idiom::NamedConstants, "named constants"),
-    (Idiom::IteratorQuantifiers, "quantifiers as iterators"),
-    (Idiom::IteratorSums, "sums as iterators"),
-    (Idiom::Selections, "choices as selections"),
-];
-
-/// An idiom in words, as target models write it.
-pub fn idiom_words(i: &Idiom) -> &'static str {
-    IDIOMS.iter().find(|(x, _)| x == i).map_or("", |(_, w)| w)
-}
-
-/// The rewrites a target may need, in words.
-const REWRITES: [(Rewrite, &str); 2] = [
-    (Rewrite::UnrolledLists, "lists unrolled"),
-    (Rewrite::QuantifiersAsLoops, "quantifiers as loops"),
-];
-
-/// A rewrite in words, as target models write it.
-pub fn rewrite_words(r: &Rewrite) -> &'static str {
-    REWRITES.iter().find(|(x, _)| x == r).map_or("", |(_, w)| w)
-}
-
-/// A construct in words, as target models write it.
-pub fn construct_words(c: &Construct) -> &'static str {
-    CONSTRUCTS
-        .iter()
-        .find(|(x, _)| x == c)
-        .map_or("", |(_, w)| w)
-}
-
-fn outcome_words(o: &Outcome) -> &'static str {
-    OUTCOMES.iter().find(|(x, _)| x == o).map_or("", |(_, w)| w)
-}
-
 /// Longest line of the reserved words.
 const WIDTH: usize = 80;
 
@@ -796,6 +681,16 @@ pub fn print(t: &Target) -> String {
             }
         }
     }
+    if !t.values.is_empty() {
+        s.push_str("\nValues are written:\n");
+        for v in &t.values {
+            s.push_str(&format!(
+                "  - {}: {}\n",
+                value_words(&v.kind),
+                quote(&v.spelling)
+            ));
+        }
+    }
     if !t.reserved.is_empty() {
         let escape = match (&t.escape_prefix, &t.escape_suffix) {
             (Some(p), Some(x)) => format!("prefix {} and the suffix {}", quote(p), quote(x)),
@@ -859,6 +754,7 @@ pub fn print(t: &Target) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::target::Overflow;
 
     const C: &str = "Target C, version 1.\n> C11.\n\nIntegers are stored in the first type that holds their range:\n  - \"uint8_t\": unsigned 8 bits, from 0 to 255\n  - \"int8_t\": signed 8 bits, from negative 128 to 127\n\nReserved words, written with the suffix \"_\":\n  \"auto\", \"break\".\n\nStatuses:\n  - ok: \"OK\"\n    > It happened.\n";
 
@@ -899,6 +795,26 @@ mod tests {
         );
         let e = parse(&text.replace("typing is static", "typing is strong")).unwrap_err();
         assert!(e.message.contains("expected a fact"), "{e}");
+    }
+
+    #[test]
+    fn values_are_written() {
+        let text = "Target Rust, version 1.\n\nIntegers are stored as unbounded integers.\n\nValues are written:\n  - truth values: \"bool\"\n  - optional values: \"Option<{}>\"\n  - values of their own kind: \"Box<{}>\"\n";
+        let t = parse(text).unwrap();
+        assert_eq!(t.values[1].kind, ValueKind::OptionalValues);
+        assert_eq!(t.values[1].spelling, "Option<{}>");
+        assert_eq!(print(&t), text);
+        let e = parse(&format!("{text}  - truth values: \"Bool\"\n")).unwrap_err();
+        assert!(
+            e.message.contains("\"truth values\" is spelled twice"),
+            "{e}"
+        );
+        let e = parse(&text.replace("Option<{}>", "Option")).unwrap_err();
+        assert!(e.message.contains("needs one \"{}\""), "{e}");
+        let e = parse(&text.replace("\"bool\"", "\"{}\"")).unwrap_err();
+        assert!(e.message.contains("holds no other type"), "{e}");
+        let e = parse(&text.replace("truth values", "booleans")).unwrap_err();
+        assert!(e.message.contains("expected a kind of value"), "{e}");
     }
 
     #[test]
