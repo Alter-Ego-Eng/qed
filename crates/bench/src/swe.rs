@@ -203,7 +203,7 @@ fn split(id: &str) -> &'static str {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
-    if h % 5 == 0 { "dev" } else { "test" }
+    if h.is_multiple_of(5) { "dev" } else { "test" }
 }
 
 fn skipped(t: &Value, why: String) -> TaskResult {

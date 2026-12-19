@@ -279,12 +279,13 @@ fn uri_to_path(uri: &str) -> PathBuf {
     let mut out = Vec::new();
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(b) = u8::from_str_radix(&raw[i + 1..i + 3], 16) {
-                out.push(b);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(b) = u8::from_str_radix(&raw[i + 1..i + 3], 16)
+        {
+            out.push(b);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -323,10 +324,11 @@ impl Server {
         let name = tuml::header_name(&doc.text)?;
         // An open model first, then the workspace.
         for (u, d) in &self.docs {
-            if !d.patch && tuml::header_name(&d.text) == Some(name) {
-                if let Some((m, map)) = self.models.get(u) {
-                    return Some((m.clone(), map.clone(), u.clone(), d.text.clone()));
-                }
+            if !d.patch
+                && tuml::header_name(&d.text) == Some(name)
+                && let Some((m, map)) = self.models.get(u)
+            {
+                return Some((m.clone(), map.clone(), u.clone(), d.text.clone()));
             }
         }
         let root = self
@@ -386,13 +388,14 @@ impl Server {
                 "data": {"fixes": fixes},
             }));
         }
-        if problems.is_empty() && !doc.patch {
-            if let Ok(parsed) = tuml::parse_located(&text) {
-                if with_gate {
-                    out.extend(gate_diagnostics(&parsed.0, &parsed.1, &text));
-                }
-                self.models.insert(uri.to_string(), parsed);
+        if problems.is_empty()
+            && !doc.patch
+            && let Ok(parsed) = tuml::parse_located(&text)
+        {
+            if with_gate {
+                out.extend(gate_diagnostics(&parsed.0, &parsed.1, &text));
             }
+            self.models.insert(uri.to_string(), parsed);
         }
         json!(out)
     }
@@ -753,12 +756,12 @@ fn find_model(dir: &Path, name: &str, depth: u32) -> Option<PathBuf> {
         .collect();
     entries.sort();
     for p in &entries {
-        if p.extension().is_some_and(|e| e == "tuml") {
-            if let Ok(text) = std::fs::read_to_string(p) {
-                if tuml::header_name(&text) == Some(name) && text.starts_with("Model ") {
-                    return Some(p.clone());
-                }
-            }
+        if p.extension().is_some_and(|e| e == "tuml")
+            && let Ok(text) = std::fs::read_to_string(p)
+            && tuml::header_name(&text) == Some(name)
+            && text.starts_with("Model ")
+        {
+            return Some(p.clone());
         }
     }
     if depth == 0 {
@@ -857,13 +860,13 @@ pub fn run() -> Result<()> {
                             patch,
                         },
                     );
-                } else if method == "textDocument/didChange" {
-                    if let (Some(doc), Some(text)) = (
+                } else if method == "textDocument/didChange"
+                    && let (Some(doc), Some(text)) = (
                         server.docs.get_mut(&uri),
                         params["contentChanges"][0]["text"].as_str(),
-                    ) {
-                        doc.text = text.to_string();
-                    }
+                    )
+                {
+                    doc.text = text.to_string();
                 }
                 let with_gate = method != "textDocument/didChange";
                 let diagnostics = server.diagnostics(&uri, with_gate);

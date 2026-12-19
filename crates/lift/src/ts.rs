@@ -220,24 +220,26 @@ impl<'a> Scan<'a> {
         while k < self.toks.len() {
             let w = self.name_at(k);
             // `require('x')`: bound to the name it is assigned to.
-            if w == Some("require") && self.op(k + 1, '(') && !self.op(k.wrapping_sub(1), '.') {
-                if let Some(target) = self.lit(k + 2).and_then(|s| self.target(s)) {
-                    // `x = require(…)`, or wrapped on the same line:
-                    // `var _x = interop(require(…))`. Alone, it is run for
-                    // its effects and binds nothing.
-                    let line = self.line(k);
-                    let mut b = k;
-                    while b > 1 && self.line(b - 1) == line && !self.op(b - 1, ';') {
-                        b -= 1;
-                        if self.op(b, '=') && !self.op(b + 1, '=') {
-                            break;
-                        }
+            if w == Some("require")
+                && self.op(k + 1, '(')
+                && !self.op(k.wrapping_sub(1), '.')
+                && let Some(target) = self.lit(k + 2).and_then(|s| self.target(s))
+            {
+                // `x = require(…)`, or wrapped on the same line:
+                // `var _x = interop(require(…))`. Alone, it is run for
+                // its effects and binds nothing.
+                let line = self.line(k);
+                let mut b = k;
+                while b > 1 && self.line(b - 1) == line && !self.op(b - 1, ';') {
+                    b -= 1;
+                    if self.op(b, '=') && !self.op(b + 1, '=') {
+                        break;
                     }
-                    if self.op(b, '=') {
-                        if let Some(l) = self.name_at(b.wrapping_sub(1)) {
-                            self.imports.push((l.to_string(), target));
-                        }
-                    }
+                }
+                if self.op(b, '=')
+                    && let Some(l) = self.name_at(b.wrapping_sub(1))
+                {
+                    self.imports.push((l.to_string(), target));
                 }
             }
             let starts = matches!(w, Some("import") | Some("export"))
@@ -324,11 +326,9 @@ impl<'a> Scan<'a> {
                     i = end + 1;
                     continue;
                 }
-                if !export {
-                    if let Some(d) = self.name_at(i).filter(|n| *n != "from") {
-                        self.imports
-                            .push((d.to_string(), format!("{target}.default")));
-                    }
+                if !export && let Some(d) = self.name_at(i).filter(|n| *n != "from") {
+                    self.imports
+                        .push((d.to_string(), format!("{target}.default")));
                 }
                 i += 1;
             }

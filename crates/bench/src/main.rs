@@ -489,10 +489,10 @@ fn collect(v: &Value, ids: &mut Vec<String>, events: &mut Vec<String>) {
             if let Some(Value::String(id)) = m.get("id") {
                 ids.push(id.clone());
             }
-            if let Some(Value::Object(e)) = m.get("event") {
-                if let Some(Value::String(n)) = e.get("name") {
-                    events.push(n.clone());
-                }
+            if let Some(Value::Object(e)) = m.get("event")
+                && let Some(Value::String(n)) = e.get("name")
+            {
+                events.push(n.clone());
             }
             m.values().for_each(|x| collect(x, ids, events));
         }

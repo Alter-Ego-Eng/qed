@@ -351,21 +351,21 @@ impl<'a> Scan<'a> {
                     T::Op('(' | '{') => j = close(self.toks, j),
                     T::Op(';') => break,
                     _ => {
-                        if let Some(cn) = self.name_at(j) {
-                            if !self.op(j.wrapping_sub(1), '.') && !self.op(j.wrapping_sub(1), '@')
-                            {
-                                let cid = format!("{id}.{cn}");
-                                let mut ec = Concept::new(
-                                    &cid,
-                                    Kind::Attribute,
-                                    &self.file,
-                                    self.line(j),
-                                    self.line(j),
-                                );
-                                ec.parent = Some(id.clone());
-                                ec.public = true;
-                                self.out.push(ec);
-                            }
+                        if let Some(cn) = self.name_at(j)
+                            && !self.op(j.wrapping_sub(1), '.')
+                            && !self.op(j.wrapping_sub(1), '@')
+                        {
+                            let cid = format!("{id}.{cn}");
+                            let mut ec = Concept::new(
+                                &cid,
+                                Kind::Attribute,
+                                &self.file,
+                                self.line(j),
+                                self.line(j),
+                            );
+                            ec.parent = Some(id.clone());
+                            ec.public = true;
+                            self.out.push(ec);
                         }
                     }
                 }

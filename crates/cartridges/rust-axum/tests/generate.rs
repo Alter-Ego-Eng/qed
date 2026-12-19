@@ -81,10 +81,10 @@ fn every_model_generates_rustfmt_clean_rust() {
                 continue;
             }
             for (path, code) in out.files() {
-                if path.ends_with(".rs") {
-                    if let Err(diff) = rustfmt_clean(code) {
-                        panic!("{model} ({profile}) {path} is not rustfmt-clean:\n{diff}");
-                    }
+                if path.ends_with(".rs")
+                    && let Err(diff) = rustfmt_clean(code)
+                {
+                    panic!("{model} ({profile}) {path} is not rustfmt-clean:\n{diff}");
                 }
             }
         }
@@ -129,10 +129,10 @@ fn every_fixture_generates_rustfmt_clean_rust() {
         }
         checked += 1;
         for (file, code) in out.files() {
-            if file.ends_with(".rs") {
-                if let Err(diff) = rustfmt_clean(code) {
-                    panic!("{} {file} is not rustfmt-clean:\n{diff}", path.display());
-                }
+            if file.ends_with(".rs")
+                && let Err(diff) = rustfmt_clean(code)
+            {
+                panic!("{} {file} is not rustfmt-clean:\n{diff}", path.display());
             }
         }
     }

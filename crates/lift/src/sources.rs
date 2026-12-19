@@ -111,10 +111,11 @@ pub(super) fn collect_with(
             {
                 collect_with(root, &path, out, keep)?;
             }
-        } else if ft.is_file() && keep(&name) {
-            if let Ok(rel) = path.strip_prefix(root) {
-                out.push(rel.to_string_lossy().replace('\\', "/"));
-            }
+        } else if ft.is_file()
+            && keep(&name)
+            && let Ok(rel) = path.strip_prefix(root)
+        {
+            out.push(rel.to_string_lossy().replace('\\', "/"));
         }
     }
     Ok(())

@@ -30,10 +30,10 @@ impl Graph {
                     }
                     // A pytest fixture, requested by naming it as a parameter.
                     None if !name.contains('.') => {
-                        if let Some(f) = self.fixture(c, name, &fixtures) {
-                            if &f != id {
-                                deps.insert(f);
-                            }
+                        if let Some(f) = self.fixture(c, name, &fixtures)
+                            && &f != id
+                        {
+                            deps.insert(f);
                         }
                     }
                     _ => {}
@@ -99,13 +99,13 @@ impl Graph {
             } else {
                 format!("{dir}/conftest.py")
             };
-            if let Some(m) = self.modules.get(&conftest) {
-                if let Some(f) = found.iter().find(|f| {
+            if let Some(m) = self.modules.get(&conftest)
+                && let Some(f) = found.iter().find(|f| {
                     f.strip_prefix(m.as_str())
                         .is_some_and(|r| r.starts_with('.'))
-                }) {
-                    return Some(f.clone());
-                }
+                })
+            {
+                return Some(f.clone());
             }
             if dir.is_empty() {
                 break;
@@ -156,12 +156,11 @@ impl Graph {
         if me.file.ends_with(".java") && me.kind != Kind::Class {
             let mut cur = Some(me);
             while let Some(c) = cur {
-                if c.kind == Kind::Class {
-                    if let Some(m) = self.member(&c.id, head, 0) {
-                        if m != from {
-                            return Some(Target::Concept(self.walk(m, &rest, 0)));
-                        }
-                    }
+                if c.kind == Kind::Class
+                    && let Some(m) = self.member(&c.id, head, 0)
+                    && m != from
+                {
+                    return Some(Target::Concept(self.walk(m, &rest, 0)));
                 }
                 cur = c.parent.as_ref().and_then(|p| self.concepts.get(p));
             }
@@ -178,10 +177,10 @@ impl Graph {
         if self.tops.contains(head) && !rest.is_empty() && me.file.ends_with(".rs") {
             return self.path(name, 0);
         }
-        if let Some(g) = self.globals.get(head) {
-            if me.file.ends_with(".c") || me.file.ends_with(".h") {
-                return Some(Target::Concept(self.walk(g.clone(), &rest, 0)));
-            }
+        if let Some(g) = self.globals.get(head)
+            && (me.file.ends_with(".c") || me.file.ends_with(".h"))
+        {
+            return Some(Target::Concept(self.walk(g.clone(), &rest, 0)));
         }
         None
     }
@@ -204,14 +203,14 @@ impl Graph {
         }
         // `from x import *`
         for (local, path) in &scope.imports {
-            if local == "*" {
-                if let Some(Target::Concept(m)) = self.path(path, depth + 1) {
-                    let mc = &self.concepts[&m];
-                    if self.concepts.contains_key(&format!("{m}.{name}"))
-                        || mc.imports.iter().any(|(l, _)| l == name)
-                    {
-                        return self.binding(mc, name, depth + 1);
-                    }
+            if local == "*"
+                && let Some(Target::Concept(m)) = self.path(path, depth + 1)
+            {
+                let mc = &self.concepts[&m];
+                if self.concepts.contains_key(&format!("{m}.{name}"))
+                    || mc.imports.iter().any(|(l, _)| l == name)
+                {
+                    return self.binding(mc, name, depth + 1);
                 }
             }
         }
@@ -239,17 +238,15 @@ impl Graph {
                             continue;
                         }
                         let cc = &self.concepts[&cur];
-                        if cc.kind == Kind::Module {
-                            if let Some(t) = self.binding(cc, s, depth + 1) {
-                                return match t {
-                                    Target::Concept(t) => Some(Target::Concept(self.walk(
-                                        t,
-                                        &segs[n + k + 1..],
-                                        depth,
-                                    ))),
-                                    e => Some(e),
-                                };
-                            }
+                        if cc.kind == Kind::Module
+                            && let Some(t) = self.binding(cc, s, depth + 1)
+                        {
+                            return match t {
+                                Target::Concept(t) => {
+                                    Some(Target::Concept(self.walk(t, &segs[n + k + 1..], depth)))
+                                }
+                                e => Some(e),
+                            };
                         }
                         return Some(Target::Concept(cur));
                     }
@@ -295,12 +292,11 @@ impl Graph {
         }
         let c = self.concepts.get(class)?;
         for b in &c.bases {
-            if let Some(Target::Concept(base)) = self.lookup(class, b) {
-                if base != class {
-                    if let Some(m) = self.member(&base, name, depth + 1) {
-                        return Some(m);
-                    }
-                }
+            if let Some(Target::Concept(base)) = self.lookup(class, b)
+                && base != class
+                && let Some(m) = self.member(&base, name, depth + 1)
+            {
+                return Some(m);
             }
         }
         None

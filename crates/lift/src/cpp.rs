@@ -323,12 +323,11 @@ impl Scanner<'_> {
                 }
                 _ => self.declaration(k, to, owner, access),
             };
-            if let Some(d) = doc.take() {
-                if let Some(c) = self.out.get_mut(before) {
-                    if c.doc.is_empty() {
-                        c.doc = first_paragraph(&d);
-                    }
-                }
+            if let Some(d) = doc.take()
+                && let Some(c) = self.out.get_mut(before)
+                && c.doc.is_empty()
+            {
+                c.doc = first_paragraph(&d);
             }
         }
     }
@@ -523,12 +522,13 @@ impl Scanner<'_> {
                         continue;
                     }
                 }
-                if self.op(j, ':') && self.op(j + 1, ':') {
-                    if let Some(m) = self.name_at(j + 2) {
-                        segs.push(m.to_string());
-                        j += 3;
-                        continue;
-                    }
+                if self.op(j, ':')
+                    && self.op(j + 1, ':')
+                    && let Some(m) = self.name_at(j + 2)
+                {
+                    segs.push(m.to_string());
+                    j += 3;
+                    continue;
                 }
                 break;
             }

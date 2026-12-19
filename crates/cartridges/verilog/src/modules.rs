@@ -256,26 +256,26 @@ impl<'a> Gen<'a> {
         let mut assumes = Vec::new();
         for e in &c.b.events {
             for p in e.params {
-                if let qed_model::ir::TypeRef::EnumTypeRef { target } = &p.r#type {
-                    if let Some(last) = self.last_literal(target) {
-                        assumes.push(format!("{} <= {last}", c.param_port(e, p)));
-                    }
+                if let qed_model::ir::TypeRef::EnumTypeRef { target } = &p.r#type
+                    && let Some(last) = self.last_literal(target)
+                {
+                    assumes.push(format!("{} <= {last}", c.param_port(e, p)));
                 }
             }
         }
         let mut valid = Vec::new();
         for r in &c.regs {
-            if let Kind::EnumKind { enumeration } = &r.kind {
-                if let Some(last) = self.last_literal(enumeration) {
-                    valid.push((format!("{} <= {last}", r.name), r.attr.id.clone()));
-                }
+            if let Kind::EnumKind { enumeration } = &r.kind
+                && let Some(last) = self.last_literal(enumeration)
+            {
+                valid.push((format!("{} <= {last}", r.name), r.attr.id.clone()));
             }
         }
-        if let (Some((name, _)), Some(m)) = (&c.state, c.b.machine) {
-            if !m.states.len().is_power_of_two() {
-                let last = m.states.last().expect("a state machine has states");
-                valid.push((format!("{name} <= {}", self.qsl(c, &last.id)), m.id.clone()));
-            }
+        if let (Some((name, _)), Some(m)) = (&c.state, c.b.machine)
+            && !m.states.len().is_power_of_two()
+        {
+            let last = m.states.last().expect("a state machine has states");
+            valid.push((format!("{name} <= {}", self.qsl(c, &last.id)), m.id.clone()));
         }
         let statuses = &targets::systemverilog().statuses;
         if !statuses.len().is_power_of_two() {

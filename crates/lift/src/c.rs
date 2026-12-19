@@ -126,27 +126,27 @@ pub(crate) fn directive(
     let end = (k..toks.len())
         .find(|&j| toks[j].t == T::LineEnd)
         .unwrap_or(toks.len());
-    if name(&toks[k + 1.min(toks.len() - k - 1)]) == Some("define") {
-        if let Some(n) = toks.get(k + 2).and_then(name) {
-            let id = format!("{module}.{n}");
-            if !out.iter().any(|c| c.id == id) {
-                let mut c = Concept::new(
-                    &id,
-                    Kind::Attribute,
-                    file,
-                    toks[k].line,
-                    toks[end.saturating_sub(1).max(k)].line,
-                );
-                c.parent = Some(module.to_string());
-                c.signature = format!("#define {n}");
-                c.uses = toks[k + 3..end]
-                    .iter()
-                    .filter_map(name)
-                    .filter(|w| !KEYWORDS.contains(w))
-                    .map(String::from)
-                    .collect();
-                out.push(c);
-            }
+    if name(&toks[k + 1.min(toks.len() - k - 1)]) == Some("define")
+        && let Some(n) = toks.get(k + 2).and_then(name)
+    {
+        let id = format!("{module}.{n}");
+        if !out.iter().any(|c| c.id == id) {
+            let mut c = Concept::new(
+                &id,
+                Kind::Attribute,
+                file,
+                toks[k].line,
+                toks[end.saturating_sub(1).max(k)].line,
+            );
+            c.parent = Some(module.to_string());
+            c.signature = format!("#define {n}");
+            c.uses = toks[k + 3..end]
+                .iter()
+                .filter_map(name)
+                .filter(|w| !KEYWORDS.contains(w))
+                .map(String::from)
+                .collect();
+            out.push(c);
         }
     }
     end + 1
@@ -290,11 +290,11 @@ fn declaration(toks: &[Tok], k: usize, module: &str, file: &str, out: &mut Vec<C
     if let Some(p) =
         first_paren.filter(|&p| after_blocks(p) && !toks[k..p].iter().any(|t| is_op(Some(t), '=')))
     {
-        if let Some(n) = toks.get(p.wrapping_sub(1)).and_then(name) {
-            if !KEYWORDS.contains(&n) {
-                let sig = format!("{};", render(&toks[k..end]));
-                add(n, Kind::Function, sig, vec![], k, end);
-            }
+        if let Some(n) = toks.get(p.wrapping_sub(1)).and_then(name)
+            && !KEYWORDS.contains(&n)
+        {
+            let sig = format!("{};", render(&toks[k..end]));
+            add(n, Kind::Function, sig, vec![], k, end);
         }
         return end + 1;
     }

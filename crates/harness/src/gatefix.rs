@@ -393,16 +393,16 @@ fn excludes(a: &Expr, b: &Expr) -> bool {
         BinaryOp::Eq => (k, k),
         _ => (i64::MIN, i64::MAX),
     };
-    if let (Some((x, o1, k1)), Some((y, o2, k2))) = (compared(a), compared(b)) {
-        if x == y {
-            let ((l1, h1), (l2, h2)) = (bounds(&o1, k1), bounds(&o2, k2));
-            let ne_eq = k1 == k2
-                && matches!(
-                    (&o1, &o2),
-                    (BinaryOp::Eq, BinaryOp::Ne) | (BinaryOp::Ne, BinaryOp::Eq)
-                );
-            return h1 < l2 || h2 < l1 || ne_eq;
-        }
+    if let (Some((x, o1, k1)), Some((y, o2, k2))) = (compared(a), compared(b))
+        && x == y
+    {
+        let ((l1, h1), (l2, h2)) = (bounds(&o1, k1), bounds(&o2, k2));
+        let ne_eq = k1 == k2
+            && matches!(
+                (&o1, &o2),
+                (BinaryOp::Eq, BinaryOp::Ne) | (BinaryOp::Ne, BinaryOp::Eq)
+            );
+        return h1 < l2 || h2 < l1 || ne_eq;
     }
     let enum_eq = |e: &Expr| match e {
         Expr::Binary {
@@ -690,10 +690,10 @@ fn initial_rule(model: &Model, element: &str) -> Option<String> {
                     BinaryOp::Gt if n <= t => t + 1,
                     _ => continue,
                 };
-                if let Some(r) = &x.range {
-                    if want < r.min || want > r.max {
-                        continue;
-                    }
+                if let Some(r) = &x.range
+                    && (want < r.min || want > r.max)
+                {
+                    continue;
                 }
                 want.to_string()
             }

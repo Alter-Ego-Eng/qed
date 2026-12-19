@@ -65,40 +65,40 @@ impl Scanner<'_> {
             return self.class(k, t, j, owner, public);
         }
         // A function: `… name ( … ) [const] [noexcept] [-> T] [: inits] {` or `;`.
-        if let Some(p) = paren {
-            if let Some((qual, n)) = self.function_name(k, p, in_class) {
-                let pc = close(self.toks, p);
-                let (body, end) = self.function_end(pc, to);
-                let sig_end = body.unwrap_or(end);
-                let mut sig = render(&self.toks[k..sig_end]);
-                if body.is_none() {
-                    sig.push(';');
-                }
-                let is_static = self.toks[k..p].iter().any(|t| name(t) == Some("static"));
-                let mut cur = owner;
-                for q in &qual {
-                    cur = self.child(cur, q, Kind::Class, k);
-                }
-                let kind = if in_class || !qual.is_empty() {
-                    Kind::Method
-                } else {
-                    Kind::Function
-                };
-                let i = self.push(
-                    cur,
-                    &n,
-                    kind,
-                    k,
-                    end,
-                    sig,
-                    public && !(is_static && !in_class),
-                );
-                let uses = self.paths(k, end);
-                self.out[i]
-                    .uses
-                    .extend(uses.into_iter().filter(|u| *u != n));
-                return end + 1;
+        if let Some(p) = paren
+            && let Some((qual, n)) = self.function_name(k, p, in_class)
+        {
+            let pc = close(self.toks, p);
+            let (body, end) = self.function_end(pc, to);
+            let sig_end = body.unwrap_or(end);
+            let mut sig = render(&self.toks[k..sig_end]);
+            if body.is_none() {
+                sig.push(';');
             }
+            let is_static = self.toks[k..p].iter().any(|t| name(t) == Some("static"));
+            let mut cur = owner;
+            for q in &qual {
+                cur = self.child(cur, q, Kind::Class, k);
+            }
+            let kind = if in_class || !qual.is_empty() {
+                Kind::Method
+            } else {
+                Kind::Function
+            };
+            let i = self.push(
+                cur,
+                &n,
+                kind,
+                k,
+                end,
+                sig,
+                public && !(is_static && !in_class),
+            );
+            let uses = self.paths(k, end);
+            self.out[i]
+                .uses
+                .extend(uses.into_iter().filter(|u| *u != n));
+            return end + 1;
         }
         // A variable or member: the last name before `=`, `{`, `[` or `;`.
         let end = if self.op(j, '{') {
@@ -111,15 +111,16 @@ impl Scanner<'_> {
             .find(|&x| matches!(self.toks[x].t, T::Op('=' | '{' | '[' | '(')))
             .unwrap_or(end);
         let words: Vec<&str> = self.toks[k..stop].iter().filter_map(name).collect();
-        if let Some(n) = words.last().map(|s| s.to_string()) {
-            if words.len() > 1 && !KEYWORDS.contains(&n.as_str()) {
-                let sig = render(&self.toks[k..stop]);
-                let i = self.push(owner, &n, Kind::Attribute, k, end, sig, public);
-                let uses = self.paths(k, end);
-                self.out[i]
-                    .uses
-                    .extend(uses.into_iter().filter(|u| *u != n));
-            }
+        if let Some(n) = words.last().map(|s| s.to_string())
+            && words.len() > 1
+            && !KEYWORDS.contains(&n.as_str())
+        {
+            let sig = render(&self.toks[k..stop]);
+            let i = self.push(owner, &n, Kind::Attribute, k, end, sig, public);
+            let uses = self.paths(k, end);
+            self.out[i]
+                .uses
+                .extend(uses.into_iter().filter(|u| *u != n));
         }
         end + 1
     }

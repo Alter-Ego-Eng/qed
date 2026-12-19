@@ -179,12 +179,11 @@ fn write_models(g: &Graph, out: &Path) -> Result<usize> {
             for d in &c.depends {
                 if let Some(top) = d.strip_prefix('<').and_then(|d| d.strip_suffix('>')) {
                     libraries.insert(model_name(top));
-                } else if let Some(m) = module_of(d) {
-                    if m != module {
-                        if let Some(other) = names.get(m) {
-                            uses.insert(other.clone());
-                        }
-                    }
+                } else if let Some(m) = module_of(d)
+                    && m != module
+                    && let Some(other) = names.get(m)
+                {
+                    uses.insert(other.clone());
                 }
             }
             let top_level = c.parent.as_deref() == Some(module.as_str());

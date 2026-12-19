@@ -81,10 +81,11 @@ impl Graph {
                 if self.concepts.contains_key(&child) {
                     return Some(Target::Concept(self.walk(child, rest, 0)));
                 }
-                if c.kind == Kind::Class && c.id != from {
-                    if let Some(m) = self.member(&c.id, head, 0) {
-                        return Some(Target::Concept(self.walk(m, rest, 0)));
-                    }
+                if c.kind == Kind::Class
+                    && c.id != from
+                    && let Some(m) = self.member(&c.id, head, 0)
+                {
+                    return Some(Target::Concept(self.walk(m, rest, 0)));
                 }
                 for (local, path) in c.imports.iter().rev() {
                     if local == head {

@@ -498,36 +498,34 @@ pub(super) fn simple(p: &mut P, out: &mut Vec<St>, ann: &mut Vec<(String, String
         return Ok(());
     }
     // `self.x = e`, `self.x: T = e`, `self.x += e`.
-    if p.is_name("self") && matches!(p.peek_at(1), T::Op(o) if o == ".") {
-        if let T::Name(f) = p.peek_at(2).clone() {
-            let assign_op = match p.peek_at(3) {
-                T::Op(o) if matches!(o.as_str(), "=" | ":" | "+=" | "-=" | "*=") => Some(o.clone()),
-                _ => None,
+    if p.is_name("self")
+        && matches!(p.peek_at(1), T::Op(o) if o == ".")
+        && let T::Name(f) = p.peek_at(2).clone()
+    {
+        let assign_op = match p.peek_at(3) {
+            T::Op(o) if matches!(o.as_str(), "=" | ":" | "+=" | "-=" | "*=") => Some(o.clone()),
+            _ => None,
+        };
+        if let Some(o) = assign_op {
+            p.i += 4;
+            let e = match o.as_str() {
+                "=" => expr(p)?,
+                ":" => {
+                    let a = p.annotation();
+                    ann.push((f.clone(), a));
+                    if !p.eat_op("=") {
+                        return err(line, format!("self.{f} is annotated but not given a value"));
+                    }
+                    expr(p)?
+                }
+                _ => {
+                    let r = expr(p)?;
+                    let op = &o[..1];
+                    Ex::Bin(op.into(), Box::new(Ex::Field(f.clone())), Box::new(r))
+                }
             };
-            if let Some(o) = assign_op {
-                p.i += 4;
-                let e = match o.as_str() {
-                    "=" => expr(p)?,
-                    ":" => {
-                        let a = p.annotation();
-                        ann.push((f.clone(), a));
-                        if !p.eat_op("=") {
-                            return err(
-                                line,
-                                format!("self.{f} is annotated but not given a value"),
-                            );
-                        }
-                        expr(p)?
-                    }
-                    _ => {
-                        let r = expr(p)?;
-                        let op = &o[..1];
-                        Ex::Bin(op.into(), Box::new(Ex::Field(f.clone())), Box::new(r))
-                    }
-                };
-                out.push(St::Assign(f, e, line));
-                return p.end_simple();
-            }
+            out.push(St::Assign(f, e, line));
+            return p.end_simple();
         }
     }
     if let Some((callee, end)) = call_statement(p) {

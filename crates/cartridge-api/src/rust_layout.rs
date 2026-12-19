@@ -443,10 +443,10 @@ fn args_list(args: &[Doc], sh: Shape) -> Option<String> {
             let mut chosen = rw.clone();
             if args.len() == 1 && newlines(&rw) == 1 {
                 // A lone argument broken once: placed whole when it fits.
-                if let Some(n) = &items[0] {
-                    if !n.contains('\n') {
-                        chosen = n.clone();
-                    }
+                if let Some(n) = &items[0]
+                    && !n.contains('\n')
+                {
+                    chosen = n.clone();
                 }
             }
             let mut all: Vec<Option<String>> = items[..items.len() - 1].to_vec();

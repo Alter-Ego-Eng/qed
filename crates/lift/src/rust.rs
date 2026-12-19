@@ -107,10 +107,10 @@ pub fn crates(sources: &[(String, String)]) -> Vec<Crate> {
                 Some((b, "main.rs")) => Some(b),
                 _ => None,
             };
-            if let Some(b) = bin {
-                if !found.iter().any(|(_, p)| p == f) {
-                    found.push((b.to_string(), f.to_string()));
-                }
+            if let Some(b) = bin
+                && !found.iter().any(|(_, p)| p == f)
+            {
+                found.push((b.to_string(), f.to_string()));
             }
         }
         found.sort();
@@ -376,10 +376,10 @@ impl Scanner<'_> {
                     }
                 }
             }
-            if let Some(d) = doc.take() {
-                if let Some(c) = self.out.get_mut(before) {
-                    c.doc = first_paragraph(&d);
-                }
+            if let Some(d) = doc.take()
+                && let Some(c) = self.out.get_mut(before)
+            {
+                c.doc = first_paragraph(&d);
             }
         }
     }
@@ -503,10 +503,10 @@ impl Scanner<'_> {
         let idx = self.push(owner, &n, kind, start, end, sig);
         let uses = self.paths(j + 2, end, None, owner);
         self.out[idx].uses.extend(uses);
-        if kw == "trait" {
-            if let Some(open) = body {
-                self.items(open + 1, end, owner, Some(idx));
-            }
+        if kw == "trait"
+            && let Some(open) = body
+        {
+            self.items(open + 1, end, owner, Some(idx));
         }
         end + 1
     }
@@ -538,11 +538,13 @@ impl Scanner<'_> {
                 .unwrap_or("")
                 .trim_end_matches(".rs");
             let me = &self.out[owner].id;
-            if owner == 0 && me == self.crate_name && !matches!(stem, "lib" | "main" | "mod") {
-                if let Some((parent, _)) = me.rsplit_once('.') {
-                    let path = format!("{parent}.{n}");
-                    self.out[owner].imports.push((n.clone(), path));
-                }
+            if owner == 0
+                && me == self.crate_name
+                && !matches!(stem, "lib" | "main" | "mod")
+                && let Some((parent, _)) = me.rsplit_once('.')
+            {
+                let path = format!("{parent}.{n}");
+                self.out[owner].imports.push((n.clone(), path));
             }
             return j + 3;
         }
@@ -600,10 +602,10 @@ impl Scanner<'_> {
                 self.out.len() - 1
             }
         };
-        if let Some(t) = trait_name {
-            if !self.out[idx].bases.contains(&t) {
-                self.out[idx].bases.push(t);
-            }
+        if let Some(t) = trait_name
+            && !self.out[idx].bases.contains(&t)
+        {
+            self.out[idx].bases.push(t);
         }
         self.items(open + 1, end, owner, Some(idx));
         end + 1
@@ -783,10 +785,11 @@ impl Scanner<'_> {
             };
             // `Type::new(…)` gives an object whose other methods are then
             // called through `.`, which a scan does not follow: the type too.
-            if segs.len() >= 2 && segs[segs.len() - 2].starts_with(char::is_uppercase) {
-                if let Some((ty, _)) = path.rsplit_once('.') {
-                    out.push(ty.to_string());
-                }
+            if segs.len() >= 2
+                && segs[segs.len() - 2].starts_with(char::is_uppercase)
+                && let Some((ty, _)) = path.rsplit_once('.')
+            {
+                out.push(ty.to_string());
             }
             out.push(path);
             k = j;

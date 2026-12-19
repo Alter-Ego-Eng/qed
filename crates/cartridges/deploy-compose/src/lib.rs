@@ -91,13 +91,13 @@ fn component(p: &Platform, c: &Component, service_cartridge: &str) -> String {
         s.push_str(&format!("    build: ../{service_cartridge}\n"));
     }
     s.push_str(&format!("    image: {}\n", string(&c.image)));
-    if c.kind == ComponentKind::Service {
-        if let Some(port) = c.port {
-            // Published on this machine only.
-            s.push_str(&format!(
-                "    ports:\n      - \"127.0.0.1:{port}:{port}\"\n"
-            ));
-        }
+    if c.kind == ComponentKind::Service
+        && let Some(port) = c.port
+    {
+        // Published on this machine only.
+        s.push_str(&format!(
+            "    ports:\n      - \"127.0.0.1:{port}:{port}\"\n"
+        ));
     }
     let (env, secrets) = environment(&c.settings);
     s.push_str(&env);
@@ -216,21 +216,21 @@ fn secrets(p: &Platform) -> String {
         }
         s.push_str(&format!("new {}\n", x.name));
     }
-    if let Some(db) = database {
-        if p.security.secrets.iter().any(|x| x.name == "database-url") {
-            let name = db
-                .settings
-                .iter()
-                .find(|s| s.name == "POSTGRES_DB")
-                .and_then(|s| s.value.clone())
-                .unwrap_or_else(|| "postgres".into());
-            s.push_str(&format!(
+    if let Some(db) = database
+        && p.security.secrets.iter().any(|x| x.name == "database-url")
+    {
+        let name = db
+            .settings
+            .iter()
+            .find(|s| s.name == "POSTGRES_DB")
+            .and_then(|s| s.value.clone())
+            .unwrap_or_else(|| "postgres".into());
+        s.push_str(&format!(
                 "[ -s secrets/database-url ] || printf 'postgres://postgres:%s@{}:{}/{}' \"$(cat secrets/database-password)\" > secrets/database-url\nchmod 644 secrets/database-url\n",
                 db.name,
                 db.port.unwrap_or(5432),
                 name
             ));
-        }
     }
     s
 }

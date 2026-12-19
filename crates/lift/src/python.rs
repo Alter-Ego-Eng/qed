@@ -209,11 +209,11 @@ pub fn scan(src: &str, module: &str, package: &str, file: &str) -> Vec<Concept> 
         let toks = &l.toks;
         binds(toks, out[owner].kind == Kind::Module, &mut out[0]);
         // A docstring is the first statement of a module, class or function.
-        if let Some(c) = want_doc.take() {
-            if let [Tok::Str(s)] = toks.as_slice() {
-                out[c].doc = first_paragraph(s);
-                continue;
-            }
+        if let Some(c) = want_doc.take()
+            && let [Tok::Str(s)] = toks.as_slice()
+        {
+            out[c].doc = first_paragraph(s);
+            continue;
         }
         let mut k = 0;
         if matches!(toks.first(), Some(Tok::Op('@'))) {
@@ -354,21 +354,22 @@ pub fn scan(src: &str, module: &str, package: &str, file: &str) -> Vec<Concept> 
         decorator_line = None;
         // Module and class attributes: NAME = ..., NAME: T = ..., A = B = ...
         let in_scope = matches!(out[owner].kind, Kind::Module | Kind::Class);
-        if in_scope && direct {
-            if let Some(name) = assigned(toks) {
-                let id = format!("{}.{}", out[owner].id, name);
-                if !index.contains_key(&id) {
-                    index.insert(id.clone(), out.len());
-                    let mut c = Concept::new(&id, Kind::Attribute, file, l.first, l.last);
-                    c.parent = Some(out[owner].id.clone());
-                    c.uses = dotted_names(toks)
-                        .into_iter()
-                        .filter(|n| n != &name)
-                        .collect();
-                    c.signature = render(&toks[..toks.len().min(12)]);
-                    out.push(c);
-                    continue;
-                }
+        if in_scope
+            && direct
+            && let Some(name) = assigned(toks)
+        {
+            let id = format!("{}.{}", out[owner].id, name);
+            if !index.contains_key(&id) {
+                index.insert(id.clone(), out.len());
+                let mut c = Concept::new(&id, Kind::Attribute, file, l.first, l.last);
+                c.parent = Some(out[owner].id.clone());
+                c.uses = dotted_names(toks)
+                    .into_iter()
+                    .filter(|n| n != &name)
+                    .collect();
+                c.signature = render(&toks[..toks.len().min(12)]);
+                out.push(c);
+                continue;
             }
         }
         out[owner].uses.extend(dotted_names(toks));
@@ -535,16 +536,16 @@ fn binds(toks: &[Tok], at_module: bool, module: &mut Concept) {
     if let Some(e) = end {
         targets.push(&toks[..e]);
     }
-    if name(first) == Some("for") {
-        if let Some(e) = toks.iter().position(|t| name(t) == Some("in")) {
-            targets.push(&toks[1..e]);
-        }
+    if name(first) == Some("for")
+        && let Some(e) = toks.iter().position(|t| name(t) == Some("in"))
+    {
+        targets.push(&toks[1..e]);
     }
     for (i, t) in toks.iter().enumerate() {
-        if name(t) == Some("as") {
-            if let Some(n) = toks.get(i + 1).and_then(name) {
-                module.binds.insert(n.to_string());
-            }
+        if name(t) == Some("as")
+            && let Some(n) = toks.get(i + 1).and_then(name)
+        {
+            module.binds.insert(n.to_string());
         }
     }
     for part in targets {

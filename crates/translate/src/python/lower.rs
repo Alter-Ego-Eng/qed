@@ -41,11 +41,11 @@ pub fn lower(m: &Module, constants: bool) -> R<Lowered> {
             }),
             _ => None,
         });
-        if let Some((field, en)) = hit {
-            if found.is_none() {
-                found = Some((c, init, field, en));
-                continue;
-            }
+        if let Some((field, en)) = hit
+            && found.is_none()
+        {
+            found = Some((c, init, field, en));
+            continue;
         }
         outside.push(format!("the class {}", c.name));
     }
