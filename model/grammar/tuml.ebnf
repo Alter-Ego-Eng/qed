@@ -90,7 +90,8 @@ datum         = [ "negative" ] NUMBER | STRING | "true" | "false" | UPPER ;
                    an instance *)
 
 (* A rule (class invariant):  Rule "non negative total" for an Order: the total is at least 0. *)
-rule          = "Rule" STRING "for" article UPPER ":" condition "." [ description ] ;
+rule          = "Rule" STRING "for" article UPPER [ "with" parameter { "and" parameter } ] ":"
+                condition "." [ description ] ;
                 (* the STRING holds lowercase words separated by single spaces *)
 
 (* A state machine:
@@ -209,6 +210,13 @@ end           = "-" name ":" multiplicity UPPER [ description ] ;
 condition     = clause ( { "and" clause } | { "or" clause } ) ;
 clause        = "there" "is" ( "a" | "an" | "no" ) name [ "of" "the" name ] "such" "that" condition
               | "for" "each" name [ "of" "the" name ] "," condition
+              | "for" "each" name "and" "the" name "of" "the" name "," condition
+                (* each element with the one after it; the second name is
+                   "next" followed by the first, step 28c *)
+              | "for" "each" "word" name "of" value "," condition
+              | "there" "is" "a" "word" name "of" value "such" "that" condition
+                (* the words of a text: the parts between spaces that are not
+                   empty, step 28c *)
               | "no" "two" name [ "such" "that" condition ] "have" same_key { "and" same_key }
               (* no two elements of the list NAME (a list of objects) have equal
                  keys; the elements are named after their class ("the
@@ -241,6 +249,9 @@ comparison    = value "is" relation value
               | value accepted value            (* read as the canonical comparison *)
               | value "is" [ "not" ] "between" value "and" value
               | value "is" [ "not" ] "one" "of" value { "," literal }
+                (* a single value that collects lists from an object, joined
+                   by "followed by" ("the ids of the classes of the source"):
+                   one of the values collected, step 28c *)
               | value "is" [ "not" ] ( "positive" | "empty" ) ;
               (* positive: greater than 0; empty: a list without elements or
                  a text without characters *)

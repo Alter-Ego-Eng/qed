@@ -590,6 +590,9 @@ theorem bound_sound {B : Bounds} {ρ : Env} (hB : Fits B ρ) :
   | Reachable _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | Distinct _ _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | AllDistinct _ => intro i v hb he; simp [eval] at he
+  | Consecutive _ _ _ _ _ => intro i v hb he; simp [eval] at he
+  | EachWord _ _ _ _ _ _ => intro i v hb he; simp [eval] at he
+  | OneOf _ _ _ _ _ => intro i v hb he; simp [eval] at he
   | TextTest t sh _ =>
     intro i v hb he
     simp only [eval] at he

@@ -384,6 +384,20 @@ inductive Expr where
     a whole number qed fills in (never written), so a conversion is exact:
     only to a unit as fine or finer. The unit gate checks the factor. -/
   | Convert (value : Expr) (unit : Unit) (factor : Int)
+  /-- `for each span and the next span of the spans, …`: the condition holds
+    for every element of a list of the object and the element after it,
+    from the first two to the last two; it holds for a list of fewer than
+    two elements. -/
+  | Consecutive (var : String) (next : String) (list : Id) (body : Expr)
+  /-- `for each word w of the canonical, …` (all true) and `there is a word w
+    of the canonical such that …` (all false): a quantifier over the words
+    of a text, the parts between spaces that are not empty, in order. -/
+  | EachWord (all : Bool) (var : String) (text : Expr) (body : Expr)
+  /-- `the element of the span is one of the ids of the enums of the source
+    followed by the ids of the classes of the source`: whether a value
+    occurs among the values collected from an object, the parts one after
+    the other. The parts have the type of the value. -/
+  | OneOf (value : Expr) (object : Expr) (parts : Array Collected)
 /-- A list of an Expr, defined with it. -/
 inductive ExprList where
   | nil
@@ -444,6 +458,9 @@ partial def Expr.toJsonImpl : Expr → Json
   | .LinkedEach all var «end» body => .obj #[("LinkedEach", .obj #[("all", toJson all), ("var", toJson var), ("end", toJson «end»), ("body", Expr.toJsonImpl body)])]
   | .LinkedSum var «end» value => .obj #[("LinkedSum", .obj #[("var", toJson var), ("end", toJson «end»), ("value", Expr.toJsonImpl value)])]
   | .Convert value unit factor => .obj #[("Convert", .obj #[("value", Expr.toJsonImpl value), ("unit", toJson unit), ("factor", toJson factor)])]
+  | .Consecutive var next list body => .obj #[("Consecutive", .obj #[("var", toJson var), ("next", toJson next), ("list", toJson list), ("body", Expr.toJsonImpl body)])]
+  | .EachWord all var text body => .obj #[("EachWord", .obj #[("all", toJson all), ("var", toJson var), ("text", Expr.toJsonImpl text), ("body", Expr.toJsonImpl body)])]
+  | .OneOf value object parts => .obj #[("OneOf", .obj #[("value", Expr.toJsonImpl value), ("object", Expr.toJsonImpl object), ("parts", (Json.ofArray toJson) parts)])]
 
 instance : ToJson Expr := ⟨Expr.toJsonImpl⟩
 
@@ -492,6 +509,9 @@ partial def Expr.fromJsonImpl (j : Json) : Except String Expr := do
   | "LinkedEach" => return .LinkedEach (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith fromJson? "end") (← body.getWith Expr.fromJsonImpl "body")
   | "LinkedSum" => return .LinkedSum (← body.getWith fromJson? "var") (← body.getWith fromJson? "end") (← body.getWith Expr.fromJsonImpl "value")
   | "Convert" => return .Convert (← body.getWith Expr.fromJsonImpl "value") (← body.getWith fromJson? "unit") (← body.getWith fromJson? "factor")
+  | "Consecutive" => return .Consecutive (← body.getWith fromJson? "var") (← body.getWith fromJson? "next") (← body.getWith fromJson? "list") (← body.getWith Expr.fromJsonImpl "body")
+  | "EachWord" => return .EachWord (← body.getWith fromJson? "all") (← body.getWith fromJson? "var") (← body.getWith Expr.fromJsonImpl "text") (← body.getWith Expr.fromJsonImpl "body")
+  | "OneOf" => return .OneOf (← body.getWith Expr.fromJsonImpl "value") (← body.getWith Expr.fromJsonImpl "object") (← body.getWith (Json.toArray fromJson?) "parts")
   | t => throw s!"unknown Expr variant {t}"
 
 instance : FromJson Expr := ⟨Expr.fromJsonImpl⟩
@@ -531,6 +551,9 @@ def uses (e : Expr) (name : String) : Bool :=
       | .LinkedEach _ _ _ part4 => decide ((uses part4 name) = true)
       | .LinkedSum _ _ part3 => decide ((uses part3 name) = true)
       | .Convert part1 _ _ => decide ((uses part1 name) = true)
+      | .Consecutive _ _ _ part4 => decide ((uses part4 name) = true)
+      | .EachWord _ _ part3 part4 => decide ((uses part3 name) = true) || decide ((uses part4 name) = true)
+      | .OneOf part1 part2 _ => decide ((uses part1 name) = true) || decide ((uses part2 name) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -577,6 +600,9 @@ def calls (e : Expr) (operation : String) : Bool :=
       | .LinkedEach _ _ _ part4 => decide ((calls part4 operation) = true)
       | .LinkedSum _ _ part3 => decide ((calls part3 operation) = true)
       | .Convert part1 _ _ => decide ((calls part1 operation) = true)
+      | .Consecutive _ _ _ part4 => decide ((calls part4 operation) = true)
+      | .EachWord _ _ part3 part4 => decide ((calls part3 operation) = true) || decide ((calls part4 operation) = true)
+      | .OneOf part1 part2 _ => decide ((calls part1 operation) = true) || decide ((calls part2 operation) = true)
       | _ => false) = true) then true else
   false)
   match e with
@@ -624,6 +650,9 @@ def reads (e : Expr) (list : String) : Bool :=
       | .LinkedEach _ _ _ part4 => decide ((reads part4 list) = true)
       | .LinkedSum _ _ part3 => decide ((reads part3 list) = true)
       | .Convert part1 _ _ => decide ((reads part1 list) = true)
+      | .Consecutive _ _ _ part4 => decide ((reads part4 list) = true)
+      | .EachWord _ _ part3 part4 => decide ((reads part3 list) = true) || decide ((reads part4 list) = true)
+      | .OneOf part1 part2 _ => decide ((reads part1 list) = true) || decide ((reads part2 list) = true)
       | _ => false) = true) then true else
   false)
   match e with

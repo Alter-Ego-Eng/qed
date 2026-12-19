@@ -26,5 +26,12 @@
     "message": "the value words are [true, maybe], not exactly true and false",
     "rule": "L.Values",
     "severity": "Error"
+  },
+  {
+    "element": "qed.off",
+    "hint": "rewrite tolerated phrases only to phrases of the language",
+    "message": "the canonical phrase \"of Model zebra\" uses words that are not words of the language",
+    "rule": "L.Canonical",
+    "severity": "Error"
   }
 ]

@@ -174,6 +174,16 @@ def bodies (B : Bounds) : Expr → List (Bounds × Expr)
   | .Exists v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .ForAll v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
   | .Accumulate v a b => (bindVar B v a, b) :: bodies (bindVar B v a) b
+  | .Consecutive v n a b =>
+    let B' := bindVar (bindVar B v a) n a
+    (B', b) :: bodies B' b
+  -- A word is a text: it has no interval and no known length.
+  | .EachWord _ v t b =>
+    let B' := { B with param := fun p => if p = v then none else B.param p,
+                       plen := fun p => if p = v then none else B.plen p,
+                       exprs := [] }
+    bodies B t ++ (B', b) :: bodies B' b
+  | .OneOf v o _ => bodies B v ++ bodies B o
   -- A part is an object: it has no interval.
   | .Parts _ _ _ b => (B, b) :: bodies B b
   -- The objects of a far end (step 28d): the object is named, like a part.

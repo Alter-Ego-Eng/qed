@@ -64,6 +64,16 @@ for f in model/fixtures/language/*.language.json; do
     echo "FAIL (language diagnostics differ): $f"; status=1
   fi
 done
+# A broken trace of the shop model: each trace rule, generated from
+# model/self/trace.tuml, reports its own element (step 28c).
+for f in model/fixtures/trace/*.trace.json; do
+  expected=${f%.trace.json}.expected.json
+  if diff <("$gate" --trace "$f" model/fixtures/shop.ir.json | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2, sort_keys=True))') "$expected"; then
+    echo "trace diagnostics as expected: $f"
+  else
+    echo "FAIL (trace diagnostics differ): $f"; status=1
+  fi
+done
 for f in model/targets/*.tuml; do
   if QED_CHECK=$gate "$qed" check "$f" >/dev/null; then echo "target passes: $f"
   else echo "FAIL (target expected to pass): $f"; status=1; fi

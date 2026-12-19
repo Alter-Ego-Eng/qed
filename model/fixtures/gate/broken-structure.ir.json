@@ -237,7 +237,8 @@
             }
           },
           "id": "Order.nonNegativeTotal",
-          "name": "nonNegativeTotal"
+          "name": "nonNegativeTotal",
+          "params": []
         }
       ],
       "name": "Order",

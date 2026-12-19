@@ -119,6 +119,10 @@ def callsIn (el : Id) (B : Bounds) : Expr → List CallSite
   | .Slice t s e => callsIn el B t ++ callsIn el B s ++ callsIn el B e
   | .Lowercase t => callsIn el B t
   | .Spell _ _ t _ => callsIn el B t
+  -- The words of a text: the condition on each word is a site of its own
+  -- (`Ranges.bodies`), as the value made for each character is.
+  | .EachWord _ _ t _ => callsIn el B t
+  | .OneOf v o _ => callsIn el B v ++ callsIn el B o
   | _ => []
 def callsInList (el : Id) (B : Bounds) : ExprList → List CallSite
   | .nil => []
@@ -295,6 +299,12 @@ def typedCalls (Γ : Ctx) : Expr → List (Ctx × Id × List Expr)
   | .Slice t s e => typedCalls Γ t ++ typedCalls Γ s ++ typedCalls Γ e
   | .Lowercase t => typedCalls Γ t
   | .Spell v i t b => typedCalls Γ t ++ typedCalls (Γ.bindSpell v i) b
+  | .Consecutive v n a b =>
+    match Γ.listAttr a with
+    | some x => typedCalls ((Γ.bind v x).bind n x) b
+    | none => []
+  | .EachWord _ v t b => typedCalls Γ t ++ typedCalls (Γ.bindText v) b
+  | .OneOf v o _ => typedCalls Γ v ++ typedCalls Γ o
   | _ => []
 def typedCallsList (Γ : Ctx) : ExprList → List (Ctx × Id × List Expr)
   | .nil => []
@@ -305,7 +315,7 @@ end
 expression whose context cannot be found is refused by `E.Type` itself. -/
 def typedSites (m : Model) : List (Id × Ctx × Id × List Expr) :=
   let at_ (el : Id) (Γ : Ctx) (e : Expr) := (typedCalls Γ e).map fun (Γ', o, a) => (el, Γ', o, a)
-  (classInvariants m).flatMap (fun p => at_ p.2.id (classCtx m p.1 []) p.2.expr)
+  (classInvariants m).flatMap (fun p => at_ p.2.id (classCtx m p.1 p.2.params.toList) p.2.expr)
   ++ (classTransitions m).flatMap (fun p =>
       let Γ := transitionCtx m p
       p.2.guard.toList.flatMap (at_ p.2.id Γ)

@@ -16,11 +16,17 @@ impl<'m> Meta<'m> {
             for r in &c.invariants {
                 let sentence = qed_model::tuml::condition_text(&r.expr)
                     .map_err(|e| unsupported(&r.id, &e.to_string()))?;
-                let mut binders: Vec<(String, String)> = Vec::new();
+                // The rule's parameters first (`with source (Model)`), as in
+                // Lean.
+                let mut binders: Vec<(String, String)> = r
+                    .params
+                    .iter()
+                    .map(|p| (rust_ident(&snake(&p.name)), param_type(&p.r#type, true)))
+                    .collect();
                 let mut e = &r.expr;
                 loop {
                     match e {
-                        Expr::ForAll { var, list, body } if binders.is_empty() => {
+                        Expr::ForAll { var, list, body } if binders.len() == r.params.len() => {
                             let a = self.list_attr(c, list, &r.id)?;
                             binders.push((rust_ident(&snake(var)), base_type(a, true)));
                             e = body;
@@ -293,6 +299,38 @@ impl<'m> Meta<'m> {
                 }
                 format!("crate::rule_terms::distinct({joined})")
             }
+            // `V is one of the ids of the classes of the source followed by
+            // …` (step 28c): the values collected from the object.
+            Expr::OneOf {
+                value,
+                object: from,
+                parts,
+            } => {
+                let o = object(from)?;
+                let mut chains = Vec::new();
+                for (path, key) in self.collected(parts, rule)? {
+                    let walk = |obj: &str, a: &Attribute| {
+                        let f = rust_ident(&snake(&a.name));
+                        match (a.multiplicity.lower, a.multiplicity.upper) {
+                            (_, None) | (0, Some(1)) => format!("{obj}.{f}.iter()"),
+                            _ => format!("std::iter::once(&{obj}.{f})"),
+                        }
+                    };
+                    let mut t = walk(&o, path[0]);
+                    for a in &path[1..] {
+                        t = format!("{t}.flat_map(|y| {})", walk("y", a));
+                    }
+                    if let Some(k) = key {
+                        t = format!("{t}.map(|y| &y.{})", rust_ident(&snake(&k.name)));
+                    }
+                    chains.push(t);
+                }
+                let mut joined = chains[0].clone();
+                for ch in &chains[1..] {
+                    joined = format!("{joined}.chain({ch})");
+                }
+                format!("{joined}.any(|y| *y == {})", go(value)?)
+            }
             Expr::Distinct {
                 var,
                 other,
@@ -360,6 +398,44 @@ impl<'m> Meta<'m> {
             Expr::Lowercase { text } => {
                 format!("crate::rule_terms::lowercase({})", text_arg(go(text)?))
             }
+            // `for each span and the next span of the spans, …` (step
+            // 28c): each element with the one after it.
+            Expr::Consecutive {
+                var,
+                next,
+                list,
+                body,
+            } => {
+                let a = self.list_attr(c, list, rule)?;
+                let bound = |n: &str| {
+                    let ident = rust_ident(&snake(n));
+                    if qed_model::expressions::uses(body, n) {
+                        ident
+                    } else {
+                        format!("_{ident}")
+                    }
+                };
+                format!(
+                    "self.{}.windows(2).all(|pair| {{ let ({}, {}) = (&pair[0], &pair[1]); {} }})",
+                    rust_ident(&snake(&a.name)),
+                    bound(var),
+                    bound(next),
+                    bare(go(body)?)
+                )
+            }
+            // `for each word w of TEXT, …` (step 28c).
+            Expr::EachWord {
+                all,
+                var,
+                text,
+                body,
+            } => format!(
+                "crate::rule_terms::words({}).iter().{}(|{}| {})",
+                text_arg(go(text)?),
+                if *all { "all" } else { "any" },
+                rust_ident(&snake(var)),
+                bare(go(body)?)
+            ),
             Expr::Spell {
                 var,
                 index,

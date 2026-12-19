@@ -1,0 +1,51 @@
+{
+  "files": [
+    {
+      "path": "service/src/domain.rs",
+      "spans": [
+        {
+          "element": "Shop",
+          "first": 1,
+          "last": 3,
+          "line": 1
+        },
+        {
+          "element": "Customer",
+          "first": 4,
+          "last": 6,
+          "line": 3
+        },
+        {
+          "element": "Customer.name",
+          "first": 6,
+          "last": 8,
+          "line": 4
+        },
+        {
+          "element": "Order",
+          "first": 10,
+          "last": 9,
+          "line": 9
+        },
+        {
+          "element": "Customer.nickname",
+          "first": 12,
+          "last": 13,
+          "line": 5
+        }
+      ]
+    },
+    {
+      "path": "service/src/main.rs",
+      "spans": [
+        {
+          "element": "Order",
+          "first": 1,
+          "last": 4,
+          "line": 9
+        }
+      ]
+    }
+  ],
+  "model": "Shopp"
+}

@@ -141,7 +141,8 @@
             }
           },
           "id": "Logger.big",
-          "name": "big"
+          "name": "big",
+          "params": []
         }
       ],
       "name": "Logger",

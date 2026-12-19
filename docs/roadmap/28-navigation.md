@@ -83,9 +83,16 @@ agree on the fixtures. Then the target gate (`T.Fact`, `T.Values`), three
 checks of the language gate (`L.Grammars`, `L.Types`, `L.Values`, with a
 broken-language fixture checked against the earlier gate) and `X.Lines`:
 generated rules learnt sums over lists and comparisons of two optional
-values. Left, each needing words the language does not have: `L.Canonical`
+values. Left, each needing words the language did not have: `L.Canonical`
 (the words of a text), `X.Order` (the next element of a list), `X.Model`
-and `X.Element` (rules across two models).
+and `X.Element` (rules across two models). The same day the language
+learnt them: `for each word w of TEXT, …` and `there is a word w of TEXT
+such that …`, `for each span and the next span of the spans, …`, rules with
+parameters (`with source (Model)`, refused by every cartridge but `self`)
+and `V is one of PARTS` with parts collected from an object; an identifier
+now compares with a text. The four checks are rules, with a broken-trace
+fixture whose diagnostics are those of the earlier gate, and a Rust test
+that the generated language and trace rules agree with both gates.
 
 **28d, navigation through associations.** `the country of the customer of
 the order` in services: the Lean semantics over a population of objects, the

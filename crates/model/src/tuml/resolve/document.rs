@@ -476,6 +476,7 @@ impl Resolver {
                     name,
                     name_pos,
                     context,
+                    params,
                     condition,
                     description,
                 } => {
@@ -492,10 +493,24 @@ impl Resolver {
                         ));
                         continue;
                     }
+                    let mut ps: Vec<Parameter> = Vec::new();
+                    for p in params {
+                        let Some(x) = r.ok(r.param(p)) else {
+                            continue;
+                        };
+                        if ps.iter().any(|o| o.name == x.name) {
+                            r.note(Error::at(p.name.pos, "parameter declared twice"));
+                            continue;
+                        }
+                        ps.push(x);
+                    }
+                    if ps.len() < params.len() {
+                        continue;
+                    }
                     let scope = Scope {
                         model: &model,
                         class: Some(idx),
-                        params: &[],
+                        params: &ps,
                         post: false,
                         bound: None,
                     };
@@ -505,6 +520,7 @@ impl Resolver {
                     model.classes[idx].invariants.push(Invariant {
                         id,
                         name: rule_name,
+                        params: ps,
                         expr,
                         description: description.clone(),
                     });

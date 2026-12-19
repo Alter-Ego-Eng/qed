@@ -125,7 +125,8 @@
             }
           },
           "id": "Room.rightFactor",
-          "name": "rightFactor"
+          "name": "rightFactor",
+          "params": []
         },
         {
           "description": null,
@@ -163,7 +164,8 @@
             }
           },
           "id": "Room.wrongFactor",
-          "name": "wrongFactor"
+          "name": "wrongFactor",
+          "params": []
         },
         {
           "description": null,
@@ -201,7 +203,8 @@
             }
           },
           "id": "Room.wrongQuantity",
-          "name": "wrongQuantity"
+          "name": "wrongQuantity",
+          "params": []
         }
       ],
       "name": "Room",

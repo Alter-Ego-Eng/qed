@@ -22,7 +22,7 @@ def BinRule : BinaryOp → TypeRef → TypeRef → TypeRef → Prop
   | .Add, a, b, t | .Sub, a, b, t | .Mul, a, b, t => Numeric a ∧ Numeric b ∧ t = numJoin a b
   | .Lt, a, b, t | .Le, a, b, t | .Gt, a, b, t | .Ge, a, b, t =>
       Numeric a ∧ Numeric b ∧ t = boolT
-  | .Eq, a, b, t | .Ne, a, b, t => (a = b ∨ (Numeric a ∧ Numeric b)) ∧ t = boolT
+  | .Eq, a, b, t | .Ne, a, b, t => Alike a b ∧ t = boolT
   | .And, a, b, t | .Or, a, b, t => a = boolT ∧ b = boolT ∧ t = boolT
 
 instance (op : UnaryOp) (a t : TypeRef) : Decidable (UnRule op a t) := by
@@ -156,6 +156,22 @@ inductive HasType : Ctx → Expr → TypeRef → Prop
   a text, and a text for each character and its position. -/
   | spell {Γ : Ctx} {v i : String} {t b : Expr} :
       HasType Γ t textT → HasType (Γ.bindSpell v i) b textT → HasType Γ (.Spell v i t b) textT
+  /-- `for each V and the next N of the LIST, BODY` (step 28c): both are
+  elements of the list. -/
+  | consecutive {Γ : Ctx} {v n : String} {a : Id} {b : Expr} {x : Attribute} :
+      Γ.listAttr a = some x → HasType ((Γ.bind v x).bind n x) b boolT →
+      HasType Γ (.Consecutive v n a b) boolT
+  /-- `for each word V of T, BODY` (step 28c): a text, and a condition on
+  each of its words, a text. -/
+  | eachWord {Γ : Ctx} {all : Bool} {v : String} {t b : Expr} :
+      HasType Γ t textT → HasType (Γ.bindText v) b boolT → HasType Γ (.EachWord all v t b) boolT
+  /-- `V is one of the ids of … of O followed by …` (step 28c): parts
+  collected from an object, of the type of the value. -/
+  | oneOf {Γ : Ctx} {val o : Expr} {ps : Array Collected} {p : Collected} {rest : List Collected}
+      {c : Id} {t u : TypeRef} :
+      HasType Γ o (.ClassTypeRef c) → ps.toList = p :: rest → Γ.collectedTypeAt c p = some t →
+      (∀ q ∈ rest, Γ.collectedTypeAt c q = some t) → HasType Γ val u → Alike u t →
+      HasType Γ (.OneOf val o ps) boolT
 
 /-! ## Type inference (checker) -/
 
@@ -316,6 +332,27 @@ def infer : Ctx → Expr → Option TypeRef
   | Γ, .Lowercase t => if infer Γ t = some textT then some textT else none
   | Γ, .Spell v i t b =>
     if infer Γ t = some textT ∧ infer (Γ.bindSpell v i) b = some textT then some textT else none
+  | Γ, .Consecutive v n a b =>
+    match Γ.listAttr a with
+    | some x => if infer ((Γ.bind v x).bind n x) b = some boolT then some boolT else none
+    | none => none
+  | Γ, .EachWord _ v t b =>
+    if infer Γ t = some textT ∧ infer (Γ.bindText v) b = some boolT then some boolT else none
+  | Γ, .OneOf val o ps =>
+    match infer Γ o with
+    | some (.ClassTypeRef c) =>
+      match ps.toList with
+      | [] => none
+      | p :: rest =>
+        match Γ.collectedTypeAt c p with
+        | some t =>
+          match infer Γ val with
+          | some u =>
+            if rest.all (fun q => decide (Γ.collectedTypeAt c q = some t)) ∧ Alike u t
+            then some boolT else none
+          | none => none
+        | none => none
+    | _ => none
 
 theorem unType_sound {op : UnaryOp} {a t : TypeRef} (h : unType op a = some t) : UnRule op a t := by
   unfold unType at h
@@ -620,6 +657,43 @@ theorem infer_sound (Γ : Ctx) : ∀ (e : Expr) (t : TypeRef), infer Γ e = some
     split at h
     next hk => cases h; exact .spell (ihx _ _ hk.1) (ihb _ _ hk.2)
     next => cases h
+  | Consecutive v n a b ih =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next x hx =>
+      split at h
+      next hb => cases h; exact .consecutive hx (ih _ _ hb)
+      next => cases h
+    next => cases h
+  | EachWord all v x b ihx ihb =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next hk => cases h; exact .eachWord (ihx _ _ hk.1) (ihb _ _ hk.2)
+    next => cases h
+  | OneOf val o ps ihv iho =>
+    intro t h
+    simp only [infer] at h
+    split at h
+    next c hc =>
+      split at h
+      next => cases h
+      next p rest hps =>
+        split at h
+        next u hu =>
+          split at h
+          next w hw =>
+            split at h
+            next hk =>
+              cases h
+              exact .oneOf (iho _ _ hc) hps hu (fun q hq => by
+                have := List.all_eq_true.mp hk.1 q hq
+                simpa using this) (ihv _ _ hw) hk.2
+            next => cases h
+          next => cases h
+        next => cases h
+    next => cases h
 
 /-! ## Contexts of a model -/
 
@@ -711,7 +785,7 @@ instance (a b : TypeRef) : Decidable (Assignable a b) := by unfold Assignable; i
 /-! ## Specification -/
 
 def Spec (m : Model) : Prop :=
-  (∀ p ∈ classInvariants m, HasType (classCtx m p.1 []) p.2.expr boolT)
+  (∀ p ∈ classInvariants m, HasType (classCtx m p.1 p.2.params.toList) p.2.expr boolT)
   ∧ (∀ p ∈ classTransitions m, ∀ g, p.2.guard = some g → HasType (transitionCtx m p) g boolT)
   ∧ (∀ q ∈ classAssignments m, ∃ τ σ,
       (transitionCtx m (q.1, q.2.1)).attrType q.2.2.target = some τ
@@ -766,7 +840,7 @@ def invariantCheck (Γ : Ctx) (i : Invariant) : Option Diagnostic :=
     "compare values with \"is equal to\", \"is at least\", ... and combine conditions with \"and\"/\"or\"")
 
 def invariantOk (m : Model) (p : Class × Invariant) : Option Diagnostic :=
-  invariantCheck (classCtx m p.1 []) p.2
+  invariantCheck (classCtx m p.1 p.2.params.toList) p.2
 
 def guardOk (m : Model) (p : Class × Transition) : Option Diagnostic :=
   match p.2.guard with
@@ -799,7 +873,7 @@ def check (m : Model) : List Diagnostic :=
 /-! ## Soundness -/
 
 theorem invariantOk_sound {m : Model} {p : Class × Invariant} (h : invariantOk m p = none) :
-    HasType (classCtx m p.1 []) p.2.expr boolT := by
+    HasType (classCtx m p.1 p.2.params.toList) p.2.expr boolT := by
   unfold invariantOk invariantCheck at h
   split at h
   next hi => exact infer_sound _ _ _ hi

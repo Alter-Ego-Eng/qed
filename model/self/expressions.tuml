@@ -391,3 +391,36 @@ A Convert is a kind of Expr and has:
   - value: Expr
   - unit: Unit
   - factor: integer
+
+A Consecutive is a kind of Expr and has:
+> `for each span and the next span of the spans, …`: the condition holds
+> for every element of a list of the object and the element after it,
+> from the first two to the last two; it holds for a list of fewer than
+> two elements.
+  - var: text
+    > The element's name in the condition (`the span`).
+  - next: text
+    > The next element's name (`the next span`).
+  - list: reference to Attribute
+  - body: Expr
+
+An EachWord is a kind of Expr and has:
+> `for each word w of the canonical, …` (all true) and `there is a word w
+> of the canonical such that …` (all false): a quantifier over the words
+> of a text, the parts between spaces that are not empty, in order.
+  - all: boolean
+  - var: text
+    > The word's name in the condition (`the w`), a text.
+  - text: Expr
+  - body: Expr
+
+A OneOf is a kind of Expr and has:
+> `the element of the span is one of the ids of the enums of the source
+> followed by the ids of the classes of the source`: whether a value
+> occurs among the values collected from an object, the parts one after
+> the other. The parts have the type of the value.
+  - value: Expr
+  - object: Expr
+    > The object the parts are collected from.
+  - parts: list of Collected
+    > The parts joined by `followed by`, in order; at least one.

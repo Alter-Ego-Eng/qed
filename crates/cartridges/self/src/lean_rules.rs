@@ -32,10 +32,14 @@ impl<'m> Meta<'m> {
                 // check reports each element: over a list of the object, then
                 // over lists of the elements already named.
                 let mut binders = vec![("x".to_string(), c.name.clone())];
+                // The rule's parameters next (`with source (Model)`).
+                for p in &r.params {
+                    binders.push((lean_ident(&p.name), param_type(&p.r#type, false)));
+                }
                 let mut e = &r.expr;
                 loop {
                     match e {
-                        Expr::ForAll { var, list, body } if binders.len() == 1 => {
+                        Expr::ForAll { var, list, body } if binders.len() == 1 + r.params.len() => {
                             let a = self.list_attr(c, list, &r.id)?;
                             binders.push((lean_ident(var), base_type(a, false)));
                             e = body;
@@ -438,6 +442,43 @@ impl<'m> Meta<'m> {
                 format!("(QedRules.slice {} {} {})", go(text)?, go(start)?, go(end)?)
             }
             Expr::Lowercase { text } => format!("(QedRules.lowercase {})", go(text)?),
+            // `for each span and the next span of the spans, …` (step
+            // 28c): each element with the one after it.
+            Expr::Consecutive {
+                var,
+                next,
+                list,
+                body,
+            } => {
+                let a = self.list_attr(c, list, rule)?;
+                let bound = |n: &str| {
+                    if qed_model::expressions::uses(body, n) {
+                        lean_ident(n)
+                    } else {
+                        "_".to_string()
+                    }
+                };
+                let l = format!("x.{}.toList", lean_ident(&a.name));
+                format!(
+                    "(({l}.zip {l}.tail).all (fun ({}, {}) => decide {}) = true)",
+                    bound(var),
+                    bound(next),
+                    go(body)?
+                )
+            }
+            // `for each word w of TEXT, …` (step 28c).
+            Expr::EachWord {
+                all,
+                var,
+                text,
+                body,
+            } => format!(
+                "({} {} ∈ QedRules.words {}, {})",
+                if *all { "∀" } else { "∃" },
+                lean_ident(var),
+                go(text)?,
+                go(body)?
+            ),
             Expr::Spell {
                 var,
                 index,
@@ -500,6 +541,37 @@ impl<'m> Meta<'m> {
                     terms.push(t);
                 }
                 format!("({}).Nodup", terms.join(" ++ "))
+            }
+            // `V is one of the ids of the classes of the source followed by
+            // …` (step 28c): the values collected from the object.
+            Expr::OneOf {
+                value,
+                object,
+                parts,
+            } => {
+                let o = match &**object {
+                    Expr::ParamRef { name } => lean_ident(name),
+                    other => go(other)?,
+                };
+                let mut terms = Vec::new();
+                for (path, key) in self.collected(parts, rule)? {
+                    let walk = |obj: &str, a: &Attribute| {
+                        let f = lean_ident(&a.name);
+                        match (a.multiplicity.lower, a.multiplicity.upper) {
+                            (_, None) | (0, Some(1)) => format!("{obj}.{f}.toList"),
+                            _ => format!("[{obj}.{f}]"),
+                        }
+                    };
+                    let mut t = walk(&o, path[0]);
+                    for a in &path[1..] {
+                        t = format!("({t}.flatMap fun y => {})", walk("y", a));
+                    }
+                    if let Some(k) = key {
+                        t = format!("({t}.map fun y => y.{})", lean_ident(&k.name));
+                    }
+                    terms.push(t);
+                }
+                format!("({} ∈ {})", go(value)?, terms.join(" ++ "))
             }
             Expr::ForAll { var, list, body } | Expr::Exists { var, list, body } => {
                 let a = self.list_attr(c, list, rule)?;

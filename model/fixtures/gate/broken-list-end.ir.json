@@ -128,7 +128,8 @@
             }
           },
           "id": "Sensor.theLatestIsTheLastReading",
-          "name": "theLatestIsTheLastReading"
+          "name": "theLatestIsTheLastReading",
+          "params": []
         }
       ],
       "name": "Sensor",

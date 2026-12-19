@@ -111,7 +111,8 @@
             }
           },
           "id": "Pool.reservationsFit",
-          "name": "reservationsFit"
+          "name": "reservationsFit",
+          "params": []
         }
       ],
       "name": "Pool",

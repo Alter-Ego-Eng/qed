@@ -218,7 +218,8 @@
             }
           },
           "id": "Order.nonNegativeTotal",
-          "name": "nonNegativeTotal"
+          "name": "nonNegativeTotal",
+          "params": []
         },
         {
           "description": null,
@@ -238,7 +239,8 @@
             }
           },
           "id": "Order.textTotal",
-          "name": "textTotal"
+          "name": "textTotal",
+          "params": []
         }
       ],
       "name": "Order",

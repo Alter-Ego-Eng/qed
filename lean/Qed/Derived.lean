@@ -32,6 +32,9 @@ def refs : Expr → List Id
   | .Slice t s e => refs t ++ refs s ++ refs e
   | .Lowercase t => refs t
   | .Spell _ _ t b => refs t ++ refs b
+  | .Consecutive _ _ _ b => refs b
+  | .EachWord _ _ t b => refs t ++ refs b
+  | .OneOf v o _ => refs v ++ refs o
   | _ => []
 
 /-- The derived values of a model, in the order written. -/

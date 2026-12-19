@@ -483,8 +483,18 @@ fn derived_line(c: &Class, d: &crate::ir::Derived) -> Result<String> {
 }
 
 fn rule_head(c: &Class, inv: &Invariant) -> String {
+    let with = if inv.params.is_empty() {
+        String::new()
+    } else {
+        let ps: Vec<String> = inv
+            .params
+            .iter()
+            .map(|p| format!("{} ({})", words(&p.name), param_type(p)))
+            .collect();
+        format!(" with {}", ps.join(" and "))
+    };
     format!(
-        "Rule \"{}\" for {} {}:",
+        "Rule \"{}\" for {} {}{with}:",
         words(&inv.name),
         article(&c.name, false),
         c.name

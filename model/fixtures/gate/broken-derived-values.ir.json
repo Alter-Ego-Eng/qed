@@ -124,7 +124,8 @@
             }
           },
           "id": "Tank.roomIsNeverNegative",
-          "name": "roomIsNeverNegative"
+          "name": "roomIsNeverNegative",
+          "params": []
         }
       ],
       "name": "Tank",

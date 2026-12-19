@@ -92,6 +92,7 @@ impl<'a> Sim<'a> {
     /// The classes of a model that have a state machine, as the embedded
     /// targets see them.
     pub fn classes(model: &'a Model) -> Result<Vec<Sim<'a>>, String> {
+        qed_cartridge_api::procedure::refuse_rule_parameters(model).map_err(|e| e.to_string())?;
         let classes = bounded::classes(model, targets::c()).map_err(|e| e.to_string())?;
         let mut queries = bounded::queries(model, targets::c()).map_err(|e| e.to_string())?;
         Ok(classes

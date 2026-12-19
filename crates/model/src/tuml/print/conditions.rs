@@ -29,6 +29,22 @@ pub(super) fn condition(element: &str, e: &Expr) -> Result<String> {
     }
 }
 
+/// A part of `are distinct` or `is one of`: its key in the plural and its
+/// path from the innermost list out (`the ids of the literals of the enums`).
+fn collected(p: &crate::ir::Collected) -> String {
+    let mut names: Vec<String> = Vec::new();
+    if let Some(k) = &p.key {
+        let w = words(last_segment(k));
+        let (head, last) = match w.rsplit_once(' ') {
+            Some((h, l)) => (format!("{h} "), l.to_string()),
+            None => (String::new(), w.clone()),
+        };
+        names.push(format!("{head}{}", crate::naming::plural(&last)));
+    }
+    names.extend(p.path.iter().rev().map(|a| words(last_segment(a))));
+    format!("the {}", names.join(" of the "))
+}
+
 pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
     match e {
         Expr::Unary {
@@ -205,21 +221,26 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
         // distinct`: each part names its key (in the plural) and its path
         // from the innermost list out.
         Expr::AllDistinct { parts } => {
-            let mut written = Vec::new();
-            for p in parts {
-                let mut names: Vec<String> = Vec::new();
-                if let Some(k) = &p.key {
-                    let w = words(last_segment(k));
-                    let (head, last) = match w.rsplit_once(' ') {
-                        Some((h, l)) => (format!("{h} "), l.to_string()),
-                        None => (String::new(), w.clone()),
-                    };
-                    names.push(format!("{head}{}", crate::naming::plural(&last)));
-                }
-                names.extend(p.path.iter().rev().map(|a| words(last_segment(a))));
-                written.push(format!("the {}", names.join(" of the ")));
-            }
+            let written: Vec<String> = parts.iter().map(collected).collect();
             Ok(format!("{} are distinct", written.join(" followed by ")))
+        }
+        // `the element of the span is one of the ids of the classes of the
+        // source followed by …` (step 28c): each part read from the object.
+        Expr::OneOf {
+            value: v,
+            object,
+            parts,
+        } => {
+            let o = value(element, object, 0)?;
+            let written: Vec<String> = parts
+                .iter()
+                .map(|p| format!("{} of {o}", collected(p)))
+                .collect();
+            Ok(format!(
+                "{} is one of {}",
+                value(element, v, 0)?,
+                written.join(" followed by ")
+            ))
         }
         Expr::ForAll { var, list, body } => Ok(format!(
             "for each {} of the {}, {}",
@@ -227,6 +248,38 @@ pub(super) fn clause(element: &str, e: &Expr) -> Result<String> {
             words(last_segment(list)),
             condition(element, body)?
         )),
+        Expr::Consecutive {
+            var,
+            next,
+            list,
+            body,
+        } => Ok(format!(
+            "for each {} and the {} of the {}, {}",
+            words(var),
+            words(next),
+            words(last_segment(list)),
+            condition(element, body)?
+        )),
+        Expr::EachWord {
+            all,
+            var,
+            text,
+            body,
+        } => Ok(if *all {
+            format!(
+                "for each word {} of {}, {}",
+                words(var),
+                value(element, text, 3)?,
+                condition(element, body)?
+            )
+        } else {
+            format!(
+                "there is a word {} of {} such that {}",
+                words(var),
+                value(element, text, 3)?,
+                condition(element, body)?
+            )
+        }),
         Expr::Binary { op, lhs, rhs } => {
             let rel = match op {
                 BinaryOp::Eq => "is equal to",

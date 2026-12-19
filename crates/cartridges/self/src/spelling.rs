@@ -167,6 +167,14 @@ pub(crate) fn list_of(held: &str, rust: bool) -> String {
     targets::spell(target(rust), ValueKind::Lists, held)
 }
 
+/// The type of a rule's parameter (`with source (Model)`, step 28c).
+pub(crate) fn param_type(t: &TypeRef, rust: bool) -> String {
+    match t {
+        TypeRef::PrimTypeRef { prim } => prim_type(prim, rust),
+        TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => target.clone(),
+    }
+}
+
 pub(crate) fn base_type(a: &Attribute, rust: bool) -> String {
     let kind = if a.kind == AttrKind::Ref {
         ValueKind::Identifiers

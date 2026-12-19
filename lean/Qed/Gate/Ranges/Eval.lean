@@ -272,6 +272,11 @@ def eval : Env → Expr → Option Val
   | _, .Reachable _ _ _ _ _ => none
   | _, .Distinct _ _ _ _ _ => none
   | _, .AllDistinct _ => none
+  -- Undecided as well, like `are distinct` (step 28c): qed's own rules
+  -- use them, and generated code decides them.
+  | _, .Consecutive _ _ _ _ => none
+  | _, .EachWord _ _ _ _ => none
+  | _, .OneOf _ _ _ => none
   | ρ, .TextTest t sh =>
     match eval ρ t with
     | some (.text s) => some (.bool (textShape sh s))

@@ -521,6 +521,18 @@ impl<'t> Parser<'t> {
         }
         self.lower_article()?;
         let context = self.upper("a type name")?;
+        let mut params = Vec::new();
+        if self.eat_word("with") {
+            loop {
+                let p = self.name("a parameter name")?;
+                self.punct(Tok::LParen)?;
+                params.push(self.param_type(p, false)?);
+                self.punct(Tok::RParen)?;
+                if !self.eat_word("and") {
+                    break;
+                }
+            }
+        }
         self.punct(Tok::Colon)?;
         let condition = self.condition()?;
         self.punct(Tok::Period)?;
@@ -529,6 +541,7 @@ impl<'t> Parser<'t> {
             name,
             name_pos,
             context,
+            params,
             condition,
             description,
         })

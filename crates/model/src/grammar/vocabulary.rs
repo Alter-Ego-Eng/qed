@@ -139,6 +139,11 @@ pub(super) fn vocabulary_rules(m: &Model) -> Vec<(&'static str, G)> {
                 lit("for"),
                 lit(article_for(&c.name)),
                 lit(&c.name),
+                opt(seq(vec![
+                    lit("with"),
+                    r("parameter"),
+                    star(seq(vec![lit("and"), r("parameter")])),
+                ])),
                 lit(":"),
                 r("condition"),
                 lit("."),

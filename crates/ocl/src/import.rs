@@ -819,6 +819,7 @@ pub fn import(model_text: &str, ocl: &str) -> Result<Imported, String> {
                     None => invs.push(Invariant {
                         id: format!("{}.{}", class.name, rule),
                         name: rule,
+                        params: Vec::new(),
                         expr,
                         description: None,
                     }),

@@ -75,6 +75,13 @@ fn class(s: &mut String, m: &Model, c: &Class) -> Result<(), String> {
         }
     }
     for inv in &c.invariants {
+        // An OCL invariant has no parameters (step 28c).
+        if !inv.params.is_empty() {
+            return Err(format!(
+                "{}: a rule with parameters has no OCL invariant",
+                inv.id
+            ));
+        }
         invs.push((rule_name(&inv.name), expr(&inv.expr, false)?));
     }
     if !invs.is_empty() {
@@ -664,6 +671,50 @@ fn atom(e: &Expr, pre: bool) -> Result<String, String> {
                 out = format!("{out}->union({j})");
             }
             format!("{out}->isUnique(v | v)")
+        }
+        // The positions of the list but the last, each with the next one.
+        Expr::Consecutive {
+            var,
+            next,
+            list,
+            body,
+        } => {
+            let l = format!("self.{}{at}", last_segment(list));
+            format!(
+                "Sequence{{1..{l}->size() - 1}}->forAll(i | let {var} = {l}->at(i), {next} = {l}->at(i + 1) in {})",
+                expr(body, pre)?
+            )
+        }
+        Expr::EachWord { .. } => {
+            return Err(
+                "the words of a text have no OCL form in qed's subset (OCL has no standard way to split a text)"
+                    .to_string(),
+            );
+        }
+        Expr::OneOf {
+            value,
+            object,
+            parts,
+        } => {
+            let o = atom(object, pre)?;
+            let mut joined = Vec::new();
+            for p in parts {
+                let (first, rest) = p
+                    .path
+                    .split_first()
+                    .ok_or_else(|| "a part of `is one of` walks no list".to_string())?;
+                let mut t = format!("{o}.{}", last_segment(first));
+                for a in rest.iter().chain(p.key.iter()) {
+                    t.push('.');
+                    t.push_str(last_segment(a));
+                }
+                joined.push(t);
+            }
+            let mut out = joined[0].clone();
+            for j in &joined[1..] {
+                out = format!("{out}->union({j})");
+            }
+            format!("{out}->includes({})", expr(value, pre)?)
         }
         Expr::ElementsOf {
             all,

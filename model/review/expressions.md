@@ -147,6 +147,15 @@ classDiagram
   class Convert {
     factor: integer
   }
+  class Consecutive {
+    var: text
+    next: text
+  }
+  class EachWord {
+    all: boolean
+    var: text
+  }
+  class OneOf
   Expr <|-- BoolLit
   Expr <|-- IntLit
   Expr <|-- DecimalLit
@@ -256,6 +265,16 @@ classDiagram
   Expr <|-- Convert
   Convert *-- "1" Expr : value
   Convert *-- "1" Unit : unit
+  Expr <|-- Consecutive
+  Consecutive --> "1" Attribute : list
+  Consecutive *-- "1" Expr : body
+  Expr <|-- EachWord
+  EachWord *-- "1" Expr : text
+  EachWord *-- "1" Expr : body
+  Expr <|-- OneOf
+  OneOf *-- "1" Expr : value
+  OneOf *-- "1" Expr : object
+  OneOf *-- "*" Collected : parts
   click Extremum href "#extremum" "Which end of a list of integers an #96;Extreme#96; reads."
   click TextShape href "#textshape" "What a text test asks of a text."
   click ListEnd href "#listend" "Which end of a list an #96;EndOf#96; reads."
@@ -288,6 +307,9 @@ classDiagram
   click LinkedEach href "#linkedeach" "#96;for each order of the orders, …#96; (all true) and #96;there is an order of"
   click LinkedSum href "#linkedsum" "#96;(the sum, for each order of the orders, of the total of the order)#96;:"
   click Convert href "#convert" "#96;the width in millimetres#96;: a measure in another unit of the same"
+  click Consecutive href "#consecutive" "#96;for each span and the next span of the spans, …#96;: the condition holds"
+  click EachWord href "#eachword" "#96;for each word w of the canonical, …#96; (all true) and #96;there is a word w"
+  click OneOf href "#oneof" "#96;the element of the span is one of the ids of the enums of the source"
 ```
 
 ## UnaryOp
@@ -945,4 +967,68 @@ Attributes:
 - **value**: Expr
 - **unit**: Unit
 - **factor**: integer
+
+## Consecutive
+
+*Class, a kind of [Expr](#expr).*
+
+`for each span and the next span of the spans, …`: the condition holds
+for every element of a list of the object and the element after it,
+from the first two to the last two; it holds for a list of fewer than
+two elements.
+
+Attributes:
+
+- **var**: text
+
+  The element's name in the condition (`the span`).
+
+- **next**: text
+
+  The next element's name (`the next span`).
+
+- **list**: reference to Attribute
+
+- **body**: Expr
+
+## EachWord
+
+*Class, a kind of [Expr](#expr).*
+
+`for each word w of the canonical, …` (all true) and `there is a word w
+of the canonical such that …` (all false): a quantifier over the words
+of a text, the parts between spaces that are not empty, in order.
+
+Attributes:
+
+- **all**: boolean
+
+- **var**: text
+
+  The word's name in the condition (`the w`), a text.
+
+- **text**: Expr
+
+- **body**: Expr
+
+## OneOf
+
+*Class, a kind of [Expr](#expr).*
+
+`the element of the span is one of the ids of the enums of the source
+followed by the ids of the classes of the source`: whether a value
+occurs among the values collected from an object, the parts one after
+the other. The parts have the type of the value.
+
+Attributes:
+
+- **value**: Expr
+
+- **object**: Expr
+
+  The object the parts are collected from.
+
+- **parts**: list of Collected
+
+  The parts joined by `followed by`, in order; at least one.
 

@@ -113,7 +113,8 @@
             }
           },
           "id": "Basket.aBasketIsLight",
-          "name": "aBasketIsLight"
+          "name": "aBasketIsLight",
+          "params": []
         }
       ],
       "name": "Basket",

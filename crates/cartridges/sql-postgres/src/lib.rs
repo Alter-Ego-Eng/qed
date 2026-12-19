@@ -258,6 +258,9 @@ pub fn condition(e: &qed_model::ir::Expr, scope: &dyn SqlScope) -> Result<String
         | E::TextTest { .. }
         | E::Distinct { .. }
         | E::AllDistinct { .. }
+        | E::Consecutive { .. }
+        | E::EachWord { .. }
+        | E::OneOf { .. }
         | E::PowerOfTwo { .. }
         | E::Linked { .. }
         | E::LinkedFrom { .. }

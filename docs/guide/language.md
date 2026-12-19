@@ -538,6 +538,96 @@ All parts have one type. qed states its own rule "every element has its own
 id" this way, over ten kinds of elements; `no two X have the same K`
 compares within one list, `are distinct` across several.
 
+### Each element and the next
+
+`for each slot and the next slot of the slots, …` reads every element of a
+list with the one after it: the first with the second, the second with the
+third, and so on to the last pair. A list of fewer than two elements has no
+pair, so the condition holds.
+
+```tuml
+Model Schedule, version 1.
+
+A Slot has:
+  - start: integer from 0 to 1440
+  - end: integer from 0 to 1440
+
+A Day has:
+  - slots: list of Slot
+
+Rule "slots are in order" for a Day:
+  for each slot and the next slot of the slots, the end of the slot is at most the start of the next slot.
+```
+
+The next element is named `next` followed by the element's name. qed states
+its own rule "spans are in order" of a trace this way (`X.Order`). Services
+and fixed-size targets do not generate it yet.
+
+### The words of a text
+
+`for each word w of TEXT, …` reads the words of a text: the parts between
+spaces that are not empty, in order. `there is a word w of TEXT such that …`
+asks for one. The word is a text, named like an element (`the w`).
+
+```tuml
+Model Glossary, version 1.
+
+A Term has:
+  - spelling: text of at most 20 characters
+
+A Glossary has:
+  - terms: list of Term
+  - motto: text of at most 80 characters
+
+Rule "the motto uses the terms" for a Glossary:
+  for each word w of the motto, there is a term of the terms such that the spelling of the term is equal to the w.
+
+Rule "the motto names a term" for a Glossary:
+  there is a word w of the motto such that the w is equal to "qed".
+```
+
+qed states its own rule that canonical phrases are made of words of the
+language this way (`L.Canonical`). Services and fixed-size targets do not
+generate it yet.
+
+### Rules that take a value, and `is one of` what an object holds
+
+A rule may take values from outside the object, written after its class as
+the parameters of a query are: `Rule "…" for an Order with source
+(Catalogue):`. The condition reads a parameter by its name, and the values of
+an object parameter with `the name of the source`. `V is one of the codes of
+the products of the source` holds when the value is one of the values
+collected from that object; parts are joined by `followed by`, as for `are
+distinct`, each read from the same object.
+
+```tuml
+Model Catalogue, version 1.
+
+A Product has:
+  - code: text of at most 8 characters
+
+A Catalogue has:
+  - name: text of at most 20 characters
+  - products: list of Product
+
+An Order has:
+  - catalogue: text of at most 20 characters
+  - code: text of at most 8 characters
+
+Rule "an order is from its catalogue" for an Order with source (Catalogue):
+  the catalogue is equal to the name of the source and the code is one of the codes of the products of the source.
+```
+
+`is one of` followed by a single value (`the code is one of the default
+code`) is still `is equal to`; the values an object collects are read only
+when the value is a list. An identifier compares with a text: every target
+stores it as one. Rules with parameters relate the objects of two models:
+qed states its own rules that a trace is of its model (`X.Model`) and that
+every span is traced to an element of it (`X.Element`) this way. They have
+no meaning for a stored object alone, so only the self cartridge generates
+them; services, fixed-size targets, the simulator and the OCL export refuse
+them.
+
 ### Optional values
 
 An optional value (`nickname: optional text`) may be missing. `is present`

@@ -266,7 +266,8 @@
             }
           },
           "id": "Room.notTooNarrow",
-          "name": "notTooNarrow"
+          "name": "notTooNarrow",
+          "params": []
         },
         {
           "description": null,
@@ -296,7 +297,8 @@
             }
           },
           "id": "Room.floorInTwoUnits",
-          "name": "floorInTwoUnits"
+          "name": "floorInTwoUnits",
+          "params": []
         },
         {
           "description": null,
@@ -336,7 +338,8 @@
             }
           },
           "id": "Room.lengthsInTwoUnits",
-          "name": "lengthsInTwoUnits"
+          "name": "lengthsInTwoUnits",
+          "params": []
         },
         {
           "description": null,
@@ -356,7 +359,8 @@
             }
           },
           "id": "Room.doorsAndLengths",
-          "name": "doorsAndLengths"
+          "name": "doorsAndLengths",
+          "params": []
         },
         {
           "description": null,
@@ -386,7 +390,8 @@
             }
           },
           "id": "Room.areaPlusLength",
-          "name": "areaPlusLength"
+          "name": "areaPlusLength",
+          "params": []
         }
       ],
       "name": "Room",

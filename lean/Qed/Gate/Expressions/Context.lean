@@ -20,6 +20,19 @@ def Numeric (t : TypeRef) : Prop := t = intT ∨ t = decT
 
 instance (t : TypeRef) : Decidable (Numeric t) := by unfold Numeric; infer_instance
 
+/-- A text or an identifier: every target stores an identifier as a text,
+so the two compare (step 28c: the element a span is traced to and the name
+of a model). -/
+def Texty (t : TypeRef) : Prop := t = .PrimTypeRef .String ∨ t = .PrimTypeRef .Id
+
+instance (t : TypeRef) : Decidable (Texty t) := by unfold Texty; infer_instance
+
+/-- Values that `is equal to` compares: of one type, both numbers or both
+texts. -/
+def Alike (a b : TypeRef) : Prop := a = b ∨ (Numeric a ∧ Numeric b) ∨ (Texty a ∧ Texty b)
+
+instance (a b : TypeRef) : Decidable (Alike a b) := by unfold Alike; infer_instance
+
 /-- integer with integer stays integer; anything with a decimal is decimal. -/
 def numJoin (a b : TypeRef) : TypeRef := if a = intT ∧ b = intT then intT else decT
 
@@ -178,6 +191,17 @@ def Ctx.bindSpell (Γ : Ctx) (v i : String) : Ctx :=
                        capacity := none, unit := none, decimals := none } ::
                      { name := v, type := textT, range := none, length := some 1,
                        capacity := none, unit := none, decimals := none } :: Γ.params }
+
+/-- The context of `for each word V of …, …` (step 28c): the word, a text,
+comes first. -/
+def Ctx.bindText (Γ : Ctx) (v : String) : Ctx :=
+  { Γ with params := { name := v, type := textT, range := none, length := none,
+                       capacity := none, unit := none, decimals := none } :: Γ.params }
+
+/-- The type of the values a part collects from an object of class `c`
+(`is one of`, step 28c), as `collectedType` from the rule's own object. -/
+def Ctx.collectedTypeAt (Γ : Ctx) (c : Id) (p : Collected) : Option TypeRef :=
+  Ctx.collectedType.go Γ p (some c) p.path.toList
 
 /-- The context of a quantifier's condition: the element comes first. -/
 def Ctx.bind (Γ : Ctx) (v : String) (x : Attribute) : Ctx :=

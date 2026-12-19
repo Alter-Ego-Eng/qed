@@ -482,6 +482,7 @@ impl<'m> Meta<'m> {
                                 | Expr::Slice { .. }
                                 | Expr::Lowercase { .. }
                                 | Expr::Spell { .. }
+                                | Expr::EachWord { .. }
                         )
                     })
                 })
@@ -670,7 +671,17 @@ impl Meta<'_> {
             .iter()
             .flat_map(|c| &c.attrs)
             .filter(|a| a.kind == AttrKind::Value)
-            .filter_map(|a| match &a.r#type {
+            .map(|a| &a.r#type)
+            // The parameters of rules too (`with source (Model)`, step 28c).
+            .chain(
+                self.model
+                    .classes
+                    .iter()
+                    .flat_map(|c| &c.invariants)
+                    .flat_map(|r| &r.params)
+                    .map(|p| &p.r#type),
+            )
+            .filter_map(|t| match t {
                 TypeRef::EnumTypeRef { target } | TypeRef::ClassTypeRef { target } => {
                     Some(target.as_str())
                 }

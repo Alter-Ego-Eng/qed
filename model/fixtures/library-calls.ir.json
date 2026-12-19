@@ -90,7 +90,8 @@
             }
           },
           "id": "Probe.theMarginIsSafe",
-          "name": "theMarginIsSafe"
+          "name": "theMarginIsSafe",
+          "params": []
         }
       ],
       "name": "Probe",

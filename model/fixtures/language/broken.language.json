@@ -6,7 +6,13 @@
   ],
   "name": "qed",
   "scope": "source.tuml",
-  "tolerances": [],
+  "tolerances": [
+    {
+      "accepted": false,
+      "canonical": "of Model zebra",
+      "written": "off"
+    }
+  ],
   "words": [
     {
       "grammars": [

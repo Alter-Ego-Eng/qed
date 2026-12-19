@@ -613,6 +613,9 @@ impl<'a> Sim<'a> {
             | Expr::TextTest { .. }
             | Expr::Distinct { .. }
             | Expr::AllDistinct { .. }
+            | Expr::Consecutive { .. }
+            | Expr::EachWord { .. }
+            | Expr::OneOf { .. }
             | Expr::PowerOfTwo { .. }
             | Expr::Linked { .. }
             | Expr::LinkedFrom { .. }

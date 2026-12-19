@@ -375,6 +375,7 @@ impl Resolver {
                 self.distinct(scope, list, filter.as_deref(), keys)?
             }
             S::AreDistinct(value) => self.all_distinct(scope, value)?,
+            S::IsOneOf(lhs, value, negated) => self.is_one_of(scope, lhs, value, *negated)?,
             S::Power(base, exponent, pos) => {
                 if !matches!(base.as_ref(), S::Number(n, _) if n == "2") {
                     return Err(Error::at(
@@ -568,6 +569,10 @@ impl Resolver {
                 text: Box::new(self.expr(scope, text)?),
             },
             S::Spell(var, index, text, value) => self.spell(scope, var, index, text, value)?,
+            S::Consecutive(var, next, list, body) => {
+                self.consecutive(scope, var, next, list, body)?
+            }
+            S::EachWord(all, var, text, body) => self.each_word(scope, *all, var, text, body)?,
             S::Repeat(var, start, step, until, rounds) => {
                 self.repeat(scope, var, start, step, until, *rounds)?
             }
@@ -679,172 +684,6 @@ impl Resolver {
             )),
             _ => Err(Error::at(Pos::default(), "an initial value is a literal")),
         }
-    }
-
-    /// `VALUE are distinct` (step 28c): the value is parts joined by
-    /// `followed by`, each a chain `the K of the L2 of the L1` read from the
-    /// object: lists and single objects walked (collected and flattened, as
-    /// OCL's `collect`), then the key read from each element reached, or a
-    /// list of values as the last name. Every part has one type.
-    fn all_distinct(&self, scope: &Scope<'_>, value: &syntax::Expr) -> Result<Expr, Error> {
-        use syntax::Expr as S;
-        fn joined<'e>(e: &'e S, out: &mut Vec<&'e S>) {
-            match e {
-                S::Concat(a, b) => {
-                    joined(a, out);
-                    joined(b, out);
-                }
-                _ => out.push(e),
-            }
-        }
-        let mut written = Vec::new();
-        joined(value, &mut written);
-        let mut parts = Vec::new();
-        let mut ty: Option<crate::ir::TypeRef> = None;
-        for w in written {
-            let (part, t, pos) = self.collected(scope, w)?;
-            match &ty {
-                Some(first) if *first != t => {
-                    return Err(Error::at(
-                        pos,
-                        "the parts of \"are distinct\" have one type: these values are not of the type of the first part",
-                    ));
-                }
-                _ => ty = Some(t),
-            }
-            parts.push(part);
-        }
-        Ok(Expr::AllDistinct { parts })
-    }
-
-    /// One part of `are distinct`, with the type of its values.
-    fn collected(
-        &self,
-        scope: &Scope<'_>,
-        e: &syntax::Expr,
-    ) -> Result<(crate::ir::Collected, crate::ir::TypeRef, Pos), Error> {
-        use syntax::Expr as S;
-        let shape = "each part of \"are distinct\" is a list read from the object: \"the ids of the literals of the enums\", \"the reserved\"";
-        let mut names = Vec::new();
-        let mut cur = e;
-        loop {
-            match cur {
-                S::Member(n, o) => {
-                    names.push(n);
-                    cur = o;
-                }
-                S::The(n) => {
-                    names.push(n);
-                    break;
-                }
-                _ => return Err(Error::at(Pos::default(), shape)),
-            }
-        }
-        names.reverse();
-        let pos = names[0].pos;
-        let mut class = scope.class;
-        let mut path = Vec::new();
-        let mut key = None;
-        let mut walked = false;
-        let mut ty = None;
-        for (i, name) in names.iter().enumerate() {
-            let last = i + 1 == names.len();
-            let n = self.name(name)?;
-            // The key is written in the plural: `the ids of …`.
-            let attr = self.find_attr(scope.model, class, &n).or_else(|| {
-                let c = class?;
-                (last && i > 0)
-                    .then(|| {
-                        scope.model.classes[c].attrs.iter().find(|a| {
-                            let w = words(&a.name);
-                            let (head, tail) = match w.rsplit_once(' ') {
-                                Some((h, t)) => (format!("{h} "), t.to_string()),
-                                None => (String::new(), w.clone()),
-                            };
-                            format!("{head}{}", crate::naming::plural(&tail))
-                                == name.words.join(" ")
-                        })
-                    })
-                    .flatten()
-            });
-            let Some(attr) = attr else {
-                let owner = class.map_or("the object".to_string(), |c| {
-                    scope.model.classes[c].name.clone()
-                });
-                return Err(self.missing_attr(
-                    scope.model,
-                    class,
-                    &n,
-                    Error::at(
-                        name.pos,
-                        format!("{owner} has no attribute \"{}\"", name.words.join(" ")),
-                    )
-                    .about(
-                        name.words.join(" "),
-                        self.attr_names(scope.model, class, false),
-                    ),
-                ));
-            };
-            let many = attr.multiplicity.upper != Some(1);
-            let object = match &attr.r#type {
-                crate::ir::TypeRef::ClassTypeRef { target }
-                    if attr.kind != crate::ir::AttrKind::Ref =>
-                {
-                    Some(target.clone())
-                }
-                _ => None,
-            };
-            match object {
-                Some(target) => {
-                    if last {
-                        return Err(Error::at(
-                            name.pos,
-                            format!(
-                                "\"are distinct\" compares values: name the attribute read from each {} (\"the ids of the {}\")",
-                                target,
-                                name.words.join(" ")
-                            ),
-                        ));
-                    }
-                    path.push(attr.id.clone());
-                    walked |= many;
-                    class = self.classes.get(&target).copied();
-                    if class.is_none() {
-                        return Err(Error::at(
-                            name.pos,
-                            format!(
-                                "{target} is not a class of this model: its attributes are not read here"
-                            ),
-                        ));
-                    }
-                }
-                None => {
-                    if !last {
-                        return Err(Error::at(
-                            name.pos,
-                            format!(
-                                "the {} is a value: it has no attributes",
-                                name.words.join(" ")
-                            ),
-                        ));
-                    }
-                    if many {
-                        path.push(attr.id.clone());
-                        walked = true;
-                    } else if i == 0 {
-                        return Err(Error::at(name.pos, shape));
-                    } else {
-                        key = Some(attr.id.clone());
-                    }
-                    ty = Some(crate::expr::read_type(attr));
-                }
-            }
-        }
-        if !walked {
-            return Err(Error::at(pos, shape));
-        }
-        let ty = ty.expect("the last name is a value");
-        Ok((crate::ir::Collected { path, key }, ty, pos))
     }
 
     /// A list attribute named in a scope.

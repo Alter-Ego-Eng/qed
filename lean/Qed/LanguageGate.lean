@@ -142,14 +142,10 @@ def tolOk (l : Language) (t : Tolerance) : Option Diagnostic :=
       s!"the tolerated phrase \"{t.written}\" is listed more than once, or is its own canonical phrase"
       "list each tolerated phrase once, with a different canonical phrase")
 
-/-- The words of a phrase, split at spaces. -/
-def phraseWords (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
-
-def CanonOk (l : Language) (t : Tolerance) : Prop :=
-  ∀ w ∈ phraseWords t.canonical, w ∈ spellings l
-
-instance (l : Language) (t : Tolerance) : Decidable (CanonOk l t) := by
-  unfold CanonOk; infer_instance
+/-- Generated from the rule "canonical phrases are made of words" of
+`model/self/language.tuml` (step 28c): each word of the canonical phrase,
+the parts between spaces, is the spelling of a word of the language. -/
+abbrev CanonOk := Language.canonicalPhrasesAreMadeOfWords
 
 def canonOk (l : Language) (t : Tolerance) : Option Diagnostic :=
   require (CanonOk l t)

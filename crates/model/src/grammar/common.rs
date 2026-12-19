@@ -541,6 +541,12 @@ pub(super) fn common_rules() -> Vec<(&'static str, G)> {
                 lit("for"),
                 r("small_article"),
                 r("UPPER"),
+                // Values from outside the object (step 28c).
+                opt(seq(vec![
+                    lit("with"),
+                    r("parameter"),
+                    star(seq(vec![lit("and"), r("parameter")])),
+                ])),
                 lit(":"),
                 r("condition"),
                 lit("."),

@@ -220,6 +220,10 @@ structure Invariant where
   name : String
   expr : Expr
   description : Option String
+  /-- Values a rule relates the object to (`with source (Model)`, step
+    28c): a rule of qed's own models that relates a trace to the model it
+    traces. Only the self cartridge generates such rules. -/
+  params : Array Parameter
   deriving Repr, BEq, DecidableEq, Inhabited
 
 instance : ToJson Invariant where
@@ -227,7 +231,8 @@ instance : ToJson Invariant where
     ("id", toJson x.id),
     ("name", toJson x.name),
     ("expr", toJson x.expr),
-    ("description", (Json.ofOption toJson) x.description)]
+    ("description", (Json.ofOption toJson) x.description),
+    ("params", (Json.ofArray toJson) x.params)]
 
 instance : FromJson Invariant where
   fromJson? j := do
@@ -235,7 +240,8 @@ instance : FromJson Invariant where
       id := (← j.getWith fromJson? "id"),
       name := (← j.getWith fromJson? "name"),
       expr := (← j.getWith fromJson? "expr"),
-      description := (← j.getWith (Json.toOption fromJson?) "description") }
+      description := (← j.getWith (Json.toOption fromJson?) "description"),
+      params := (← j.getWith (Json.toArray fromJson?) "params") }
 
 /-- A value computed from others (`The excess of a Pump is the delivered
   minus 100.`): read like an attribute, never set. It may use the

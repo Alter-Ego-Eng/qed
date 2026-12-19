@@ -100,7 +100,8 @@
             }
           },
           "id": "Calendar.aWeekHasSevenDays",
-          "name": "aWeekHasSevenDays"
+          "name": "aWeekHasSevenDays",
+          "params": []
         },
         {
           "description": null,
@@ -127,7 +128,8 @@
             }
           },
           "id": "Calendar.weekdayFollowsTheDay",
-          "name": "weekdayFollowsTheDay"
+          "name": "weekdayFollowsTheDay",
+          "params": []
         }
       ],
       "name": "Calendar",

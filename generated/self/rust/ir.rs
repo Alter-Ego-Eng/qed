@@ -274,6 +274,10 @@ pub struct Invariant {
     pub name: String,
     pub expr: Expr,
     pub description: Option<String>,
+    /// Values a rule relates the object to (`with source (Model)`, step
+    /// 28c): a rule of qed's own models that relates a trace to the model it
+    /// traces. Only the self cartridge generates such rules.
+    pub params: Vec<Parameter>,
 }
 
 /// A gate finding, phrased with model words.

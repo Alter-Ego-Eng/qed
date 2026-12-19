@@ -1,4 +1,4 @@
-Model Trace, version 1.
+Model Trace, version 1, uses Qed.
 
 A Trace has:
 > Where each part of the generated files of one model comes from (step
@@ -11,10 +11,27 @@ A Trace has:
   - model: text
   - files: list of TracedFile
 
+Rule "a trace is of its model" for a Trace with source (Model):
+  the model is equal to the name of the source.
+> A trace is checked against the model it names: the files traced were
+> generated from it (catalogue entry X.Model).
+
+Rule "spans are traced to elements of the model" for a Trace with source (Model):
+  for each file of the files, for each span of the spans of the file, the element of the span is equal to the name of the source or the element of the span is one of the ids of the enums of the source followed by the ids of the literals of the enums of the source followed by the ids of the classes of the source followed by the ids of the attrs of the classes of the source followed by the ids of the invariants of the classes of the source followed by the ids of the statemachine of the classes of the source followed by the ids of the states of the statemachine of the classes of the source followed by the ids of the transitions of the statemachine of the classes of the source followed by the ids of the associations of the source followed by the ids of the ends of the associations of the source followed by the ids of the operations of the source followed by the ids of the queries of the source followed by the ids of the declared of the source.
+> Every line traced comes from an element of that model: the model
+> itself, an enumeration or value, a class, attribute or rule, a state
+> machine, state or transition, an association or end, an operation, a
+> query or a declared code element (catalogue entry X.Element).
+
 A TracedFile has:
 > One generated file, by its path below the directory traced.
   - path: text
   - spans: list of Span
+
+Rule "spans are in order" for a TracedFile:
+  for each span and the next span of the spans, the last of the span is less than the first of the next span.
+> Spans of a file are in order and do not overlap, so each line comes from
+> one element at most (catalogue entry X.Order).
 
 A Span has:
 > Lines of a generated file that come from one model element, from the

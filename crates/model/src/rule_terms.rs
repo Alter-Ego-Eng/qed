@@ -80,6 +80,12 @@ pub fn spell(text: &str, value: impl Fn(&str, &i64) -> String) -> String {
     out
 }
 
+/// `for each word w of TEXT, …` (step 28c): the parts between spaces that
+/// are not empty, in order: `QedRules.words`.
+pub fn words(text: &str) -> Vec<&str> {
+    text.split(' ').filter(|w| !w.is_empty()).collect()
+}
+
 /// No two elements at different places are the same: `List.Pairwise` of
 /// the negation, as the Lean rules state it.
 pub fn pairwise<T>(items: &[T], differ: impl Fn(&T, &T) -> bool) -> bool {

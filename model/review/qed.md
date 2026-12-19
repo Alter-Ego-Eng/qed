@@ -151,6 +151,7 @@ classDiagram
   AssociationEnd --> "1" Class : participant
   AssociationEnd *-- "1" Multiplicity : multiplicity
   Invariant *-- "1" Expr : expr
+  Invariant *-- "*" Parameter : params
   Operation *-- "*" Parameter : params
   Operation *-- "1" Parameter : result
   Operation *-- "*" Case : cases
@@ -503,9 +504,18 @@ Rules:
 Attributes:
 
 - **id**: identifier
+
 - **name**: text
+
 - **expr**: Expr
+
 - **description**: optional text
+
+- **params**: list of Parameter
+
+  Values a rule relates the object to (`with source (Model)`, step
+  28c): a rule of qed's own models that relates a trace to the model it
+  traces. Only the self cartridge generates such rules.
 
 Rules:
 

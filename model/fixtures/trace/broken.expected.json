@@ -1,0 +1,30 @@
+[
+  {
+    "element": "Shopp",
+    "hint": "trace the files generated from this model",
+    "message": "the trace is of Shopp, not of Shop",
+    "rule": "X.Model",
+    "severity": "Error"
+  },
+  {
+    "element": "service/src/domain.rs:12",
+    "hint": "regenerate the files from the model, or trace them with the model they come from",
+    "message": "lines 12 to 13 of service/src/domain.rs are traced to Customer.nickname, which is not an element of Shop",
+    "rule": "X.Element",
+    "severity": "Error"
+  },
+  {
+    "element": "service/src/domain.rs:10",
+    "hint": "a span runs from its first line to its last, counted from 1",
+    "message": "the span from line 10 to line 9 of service/src/domain.rs has no lines",
+    "rule": "X.Lines",
+    "severity": "Error"
+  },
+  {
+    "element": "service/src/domain.rs:6",
+    "hint": "each line of a generated file comes from one element at most",
+    "message": "line 6 of service/src/domain.rs is traced twice, or out of order: to Customer and to Customer.name",
+    "rule": "X.Order",
+    "severity": "Error"
+  }
+]

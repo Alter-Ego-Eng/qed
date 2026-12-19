@@ -195,7 +195,8 @@
             }
           },
           "id": "House.aHouseHasAKitchen",
-          "name": "aHouseHasAKitchen"
+          "name": "aHouseHasAKitchen",
+          "params": []
         },
         {
           "description": "The rooms, added up, take no more than the plot.",
@@ -226,7 +227,8 @@
             }
           },
           "id": "House.roomsWithinThePlot",
-          "name": "roomsWithinThePlot"
+          "name": "roomsWithinThePlot",
+          "params": []
         }
       ],
       "name": "House",
@@ -374,7 +376,8 @@
             }
           },
           "id": "Room.bedroomsOfADecentSize",
-          "name": "bedroomsOfADecentSize"
+          "name": "bedroomsOfADecentSize",
+          "params": []
         },
         {
           "description": "A court is on the ground floor.",
@@ -414,7 +417,8 @@
             }
           },
           "id": "Room.courtsOnTheGround",
-          "name": "courtsOnTheGround"
+          "name": "courtsOnTheGround",
+          "params": []
         }
       ],
       "name": "Room",
@@ -529,7 +533,8 @@
             }
           },
           "id": "Opening.windowsOpenOutside",
-          "name": "windowsOpenOutside"
+          "name": "windowsOpenOutside",
+          "params": []
         },
         {
           "description": "A door is at most 2 metres wide.",
@@ -569,7 +574,8 @@
             }
           },
           "id": "Opening.doorsFitTheRoom",
-          "name": "doorsFitTheRoom"
+          "name": "doorsFitTheRoom",
+          "params": []
         }
       ],
       "name": "Opening",

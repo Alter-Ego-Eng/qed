@@ -170,4 +170,8 @@ position, counted from 1, one after the other. -/
 def spell (text : String) (value : String → Int → String) : String :=
   String.join ((text.toList.zipIdx 1).map fun (c, k) => value (String.singleton c) k)
 
+/-- `the words of TEXT` (step 28c): the parts between spaces that are not
+empty, in order. -/
+def words (text : String) : List String := (text.splitOn " ").filter (· ≠ "")
+
 end QedRules

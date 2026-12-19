@@ -441,6 +441,59 @@ fn lists_of_objects_are_ordered_by_an_attribute_of_their_elements() {
     );
 }
 
+/// Rules with parameters and `is one of` the values an object collects
+/// (step 28c); a single value after `one of` keeps meaning `is equal to`.
+#[test]
+fn rules_take_parameters_and_values_are_one_of_what_an_object_collects() {
+    let base = "Model Catalogue, version 1.\n\nA Product has:\n  - code: text of at most 8 characters\n\nA Catalogue has:\n  - name: text of at most 20 characters\n  - products: list of Product\n\nAn Order has:\n  - catalogue: text of at most 20 characters\n  - code: text of at most 8 characters\n  - other: text of at most 8 characters\n\n";
+    let rule = "Rule \"from its catalogue\" for an Order with source (Catalogue):\n  the catalogue is equal to the name of the source and not (the code is one of the codes of the products of the source).\n";
+    let text = format!("{base}{rule}");
+    let model = tuml::parse(&text).unwrap();
+    let inv = &model.classes[2].invariants[0];
+    assert_eq!(inv.params.len(), 1);
+    assert_eq!(inv.params[0].name, "source");
+    let tuml::ir::Expr::Binary { rhs, .. } = &inv.expr else {
+        panic!("{:?}", inv.expr);
+    };
+    let tuml::ir::Expr::Unary { operand, .. } = &**rhs else {
+        panic!("{rhs:?}");
+    };
+    let tuml::ir::Expr::OneOf { object, parts, .. } = &**operand else {
+        panic!("{operand:?}");
+    };
+    assert_eq!(
+        **object,
+        tuml::ir::Expr::ParamRef {
+            name: "source".into()
+        }
+    );
+    assert_eq!(parts[0].path, ["Catalogue.products"]);
+    assert_eq!(tuml::print(&model).unwrap(), text, "printed as written");
+    // `is not one of` is the negation, printed canonically.
+    let negated = text.replace("not (the code is one of", "(the code is not one of");
+    assert_eq!(tuml::parse(&negated).unwrap(), model);
+    // A single value: `is equal to`, as before.
+    let single = format!("{base}Rule \"same\" for an Order:\n  the code is one of the other.\n");
+    let m = tuml::parse(&single).unwrap();
+    assert!(
+        matches!(
+            &m.classes[2].invariants[0].expr,
+            tuml::ir::Expr::Binary {
+                op: tuml::ir::BinaryOp::Eq,
+                ..
+            }
+        ),
+        "{:?}",
+        m.classes[2].invariants[0].expr
+    );
+    // Parts are read from one object.
+    let two = format!(
+        "{base}Rule \"two\" for an Order with source (Catalogue) and other catalogue (Catalogue):\n  the code is one of the codes of the products of the source followed by the codes of the products of the other catalogue.\n"
+    );
+    let err = tuml::parse(&two).unwrap_err().to_string();
+    assert!(err.contains("one object"), "{err}");
+}
+
 /// `… are distinct` (step 28c): lists collected through objects, joined by
 /// `followed by`; printed back as written; parts of one type only.
 #[test]

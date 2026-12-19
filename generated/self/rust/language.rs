@@ -181,6 +181,14 @@ impl Language {
 }
 
 #[rustfmt::skip]
+impl Language {
+    /// Rule "canonical phrases are made of words": for each tolerance of the tolerances, for each word w of the canonical of the tolerance, there is a word of the words such that the spelling of the word is equal to the w.
+    pub fn canonical_phrases_are_made_of_words(&self, tolerance: &Tolerance) -> bool {
+        crate::rule_terms::words(&tolerance.canonical).iter().all(|w| self.words.iter().any(|word| word.spelling == (*w)))
+    }
+}
+
+#[rustfmt::skip]
 impl Word {
     /// Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
     pub fn a_word_is_spelled_canonically(&self) -> bool {

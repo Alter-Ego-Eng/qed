@@ -120,6 +120,7 @@ def wp (t : Transition) : Expr → Option Expr
   | .Reachable _ _ _ _ _ => none
   | .Distinct _ _ _ _ _ => none
   | .AllDistinct _ => none
+  | .Consecutive _ _ _ _ | .EachWord _ _ _ _ | .OneOf _ _ _ => none
   | .TextTest _ _ => none
   -- Texts made from texts (step 35e): not followed.
   | .Concat _ _ | .Slice _ _ _ | .Lowercase _ | .Spell _ _ _ _ | .EndOf _ _ => none
@@ -215,6 +216,9 @@ theorem wp_sound (ρ : Env) (t : Transition) :
   | Reachable _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | Distinct _ _ _ _ _ _ _ => intro q h; simp [wp] at h
   | AllDistinct _ => intro q h; simp [wp] at h
+  | Consecutive _ _ _ _ _ => intro q h; simp [wp] at h
+  | EachWord _ _ _ _ _ _ => intro q h; simp [wp] at h
+  | OneOf _ _ _ _ _ => intro q h; simp [wp] at h
   | TextTest _ _ _ => intro q h; simp [wp] at h
   | Concat _ _ _ _ | Slice _ _ _ _ _ _ | Lowercase _ _ | Spell _ _ _ _ _ _ | EndOf _ _ =>
     intro q h; simp [wp] at h

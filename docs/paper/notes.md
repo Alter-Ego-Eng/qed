@@ -597,3 +597,31 @@ same, which is the test that the 37 lines say what about 150 lines of the
 cartridge said. What still reads the classes directly: the walks over
 unions (`children`), the Lean declaration order, the rules, queries,
 operations and machines, which are behaviour rather than structure.
+
+### 2026-12-19: rules across two models, and words the gates needed
+
+The last hand-written checks of the language and trace gates each needed a
+word the language lacked: the words of a text (`L.Canonical`), the next
+element of a list (`X.Order`), and a value from outside the object (`X.Model`
+and `X.Element` compare a trace with the model it traces). We added the
+words rather than keeping the checks in Lean, so that every rule of qed's
+own models is a sentence a reviewer reads. Two decisions:
+
+- **Parameters on rules, for the self cartridge only.** A rule `for a Trace
+  with source (Model)` is not an invariant of a stored object: it has no
+  meaning until someone supplies the model. Domain targets (services,
+  fixed-size code, the simulator, OCL) refuse it with that reason instead of
+  guessing a meaning. The alternative, a class holding both the trace and
+  the model, would have put a container in the metamodel that exists only
+  for the check.
+- **Identifiers compare with texts.** `the element of the span is equal to
+  the name of the source` was refused because one side is an identifier.
+  Every target stores an identifier as a text, so the distinction protected
+  nothing; refusing it made a plain sentence unwritable. Equality, and `is
+  one of`, now accept a text against an identifier (`Alike` in
+  `Gate/Expressions/Context.lean`); ordering comparisons are unchanged.
+
+`is one of` with a single value keeps its old meaning (`is equal to`) when
+that value is one; only a list makes it collect. The resolver tries the
+single value first and keeps no trace of that attempt, so no model that
+parsed before changes meaning.

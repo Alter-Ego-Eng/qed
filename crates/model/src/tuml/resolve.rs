@@ -28,7 +28,9 @@ mod machines;
 
 mod requirements;
 
+mod collected;
 mod queries;
+mod sequences;
 
 mod conversions;
 mod expressions;

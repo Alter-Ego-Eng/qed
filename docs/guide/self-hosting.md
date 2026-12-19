@@ -98,12 +98,16 @@ per-element check only says which element breaks it (`byRule` in
 `target.tuml` (`T.Fact` and `T.Values` counted with `(the sum, for each
 fact of the facts, of (1 if the typing of the fact is present, otherwise
 0))`, the `{}` of a spelling counted character by character), the language
-gate by rules of `language.tuml` except `L.Canonical`, and the trace gate's
-`X.Lines` by a rule of `trace.tuml`. Still hand-written: `L.Canonical` (the
-words of a phrase: the language cannot split a text into words),
-`X.Order` (consecutive spans: it has no words for the next element of a
-list), and `X.Model` and `X.Element`, which relate a trace to another
-model.
+gate by rules of `language.tuml`, and the trace gate by rules of
+`trace.tuml`. These needed words of their own: `L.Canonical` reads the
+words of a text (`for each word w of the canonical of the tolerance, …`),
+`X.Order` each span with the next (`for each span and the next span of the
+spans, …`), and `X.Model` and `X.Element` relate a trace to the model it
+traces: `Rule "…" for a Trace with source (Model):` takes that model as a
+parameter, and `the element of the span is one of the ids of the classes of
+the source followed by …` collects the ids of every kind of element from
+it. `Trace` uses `Qed` for that, and the generated propositions take the
+model as an argument (`Trace.aTraceIsOfItsModel t m`).
 
 Generated rules may compare two optional values (the comparison holds when
 both are present, so `no two facts have the same typing` ignores facts

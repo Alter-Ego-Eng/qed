@@ -54,6 +54,11 @@ Rule "the value words are true and false" for a Language:
 > The value words are exactly `true` and `false` (catalogue entry
 > L.Values).
 
+Rule "canonical phrases are made of words" for a Language:
+  for each tolerance of the tolerances, for each word w of the canonical of the tolerance, there is a word of the words such that the spelling of the word is equal to the w.
+> Tolerant reading only ever writes the language's own words (catalogue
+> entry L.Canonical).
+
 A Word has:
 > A word of the language.
   - spelling: text

@@ -333,6 +333,25 @@ fn class(c: &Class, target: &Target) -> Result<ClassView, CartridgeError> {
             return Err(unsupported(id, what));
         }
     }
+    // The next element, the words of a text and `is one of` (step 28c
+    // added them for qed's own rules).
+    let found = |x: &qed_model::ir::Expr| {
+        matches!(
+            x,
+            qed_model::ir::Expr::Consecutive { .. }
+                | qed_model::ir::Expr::EachWord { .. }
+                | qed_model::ir::Expr::OneOf { .. }
+        )
+    };
+    if let Some((id, _)) = conditions
+        .iter()
+        .find(|(_, e)| qed_model::expr::any(e, &found))
+    {
+        return Err(unsupported(
+            id,
+            "the next element of a list, the words of a text and `is one of` are not generated for fixed-size targets yet",
+        ));
+    }
     let mut values = Vec::new();
     for a in &c.attrs {
         let what = format!("the {}", words(&a.name));

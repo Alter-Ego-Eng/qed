@@ -505,6 +505,34 @@ pub enum Expr {
         unit: Unit,
         factor: i64,
     },
+    /// `for each span and the next span of the spans, …`: the condition holds
+    /// for every element of a list of the object and the element after it,
+    /// from the first two to the last two; it holds for a list of fewer than
+    /// two elements.
+    Consecutive {
+        var: String,
+        next: String,
+        list: Id,
+        body: Box<Expr>,
+    },
+    /// `for each word w of the canonical, …` (all true) and `there is a word w
+    /// of the canonical such that …` (all false): a quantifier over the words
+    /// of a text, the parts between spaces that are not empty, in order.
+    EachWord {
+        all: bool,
+        var: String,
+        text: Box<Expr>,
+        body: Box<Expr>,
+    },
+    /// `the element of the span is one of the ids of the enums of the source
+    /// followed by the ids of the classes of the source`: whether a value
+    /// occurs among the values collected from an object, the parts one after
+    /// the other. The parts have the type of the value.
+    OneOf {
+        value: Box<Expr>,
+        object: Box<Expr>,
+        parts: Vec<Collected>,
+    },
 }
 
 /// One part of a list of values that `are distinct` compares: the lists
@@ -553,6 +581,9 @@ impl Expr {
             Expr::LinkedEach { body, .. } => vec![&**body],
             Expr::LinkedSum { value, .. } => vec![&**value],
             Expr::Convert { value, .. } => vec![&**value],
+            Expr::Consecutive { body, .. } => vec![&**body],
+            Expr::EachWord { text, body, .. } => vec![&**text, &**body],
+            Expr::OneOf { value, object, .. } => vec![&**value, &**object],
             _ => Vec::new(),
         }
     }
@@ -587,6 +618,9 @@ impl Expr {
             Expr::LinkedEach { body, .. } => vec![&mut **body],
             Expr::LinkedSum { value, .. } => vec![&mut **value],
             Expr::Convert { value, .. } => vec![&mut **value],
+            Expr::Consecutive { body, .. } => vec![&mut **body],
+            Expr::EachWord { text, body, .. } => vec![&mut **text, &mut **body],
+            Expr::OneOf { value, object, .. } => vec![&mut **value, &mut **object],
             _ => Vec::new(),
         }
     }

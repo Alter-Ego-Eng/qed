@@ -68,6 +68,9 @@ pub enum Decl {
         name: String,
         name_pos: Pos,
         context: Ident,
+        /// `with source (Model)` (step 28c): values the rule relates the
+        /// object to.
+        params: Vec<ParamDecl>,
         condition: Expr,
         description: Option<String>,
     },
@@ -524,6 +527,12 @@ pub enum Expr {
     /// literals of the enums`, joined by `followed by`) hold no value twice
     /// (step 28c). The resolver reads the value as lists.
     AreDistinct(Box<Expr>),
+    /// `VALUE is one of THE …` with a single value after `one of` (step
+    /// 28c): the value is equal to it, or, when it collects lists from an
+    /// object (`the ids of the classes of the source followed by …`), one of
+    /// the values collected. The resolver decides by the names; `true` when
+    /// negated (`is not one of`).
+    IsOneOf(Box<Expr>, Box<Expr>, bool),
     /// `BASE to the power of EXPONENT` (step 28c); the resolver accepts the
     /// base 2 only.
     Power(Box<Expr>, Box<Expr>, Pos),
@@ -571,4 +580,10 @@ pub enum Expr {
     /// `(the concatenation, for each character VAR at position INDEX of
     /// TEXT, of VALUE)` (step 35e).
     Spell(Name, Name, Box<Expr>, Box<Expr>),
+    /// `for each VAR and the next VAR of the LIST, CONDITION`: the element
+    /// and the next one's name (`next VAR`), the list (step 28c).
+    Consecutive(Name, Name, Name, Box<Expr>),
+    /// `for each word VAR of TEXT, CONDITION` (true) or `there is a word VAR
+    /// of TEXT such that CONDITION` (false), step 28c.
+    EachWord(bool, Name, Box<Expr>, Box<Expr>),
 }

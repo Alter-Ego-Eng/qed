@@ -92,6 +92,9 @@ pub fn type_of(model: &crate::ir::Model, e: &Expr) -> Option<crate::ir::TypeRef>
         | Expr::TextTest { .. } => prim(P::Bool),
         Expr::Exists { .. }
         | Expr::ForAll { .. }
+        | Expr::Consecutive { .. }
+        | Expr::EachWord { .. }
+        | Expr::OneOf { .. }
         | Expr::ElementsOf { .. }
         | Expr::Parts { .. }
         | Expr::Distinct { .. }

@@ -2,16 +2,13 @@
 -- Regenerate with `qed gen self`; CI checks that this file is a fixed point.
 
 import QedJson
+import QedSelf.IR
 
 namespace Qed.Trace
 
 open QedJson (Json ToJson FromJson toJson fromJson?)
+export Qed.IR (Id Decimal AttrKind Severity CodeKind Model Enum EnumLiteral Class Attribute Association AssociationEnd Invariant Diagnostic Operation Case CodeElement Query Requirement Derived Ordering Reading Model.aSuperclassIsAClass Model.associationEndsNameClasses Model.inheritanceHasNoCircles Model.everyElementHasItsOwnId Enum.theNameOfAnEnumerationIsAnIdentifier EnumLiteral.theNameOfAValueOfAnEnumerationIsAnIdentifier Class.theNameOfAClassIsAnIdentifier Attribute.theNameOfAnAttributeIsAnIdentifier Association.anAssociationHasTwoEnds Association.theNameOfAnAssociationIsAnIdentifier AssociationEnd.theNameOfAnAssociationEndIsAnIdentifier Invariant.theNameOfARuleIsAnIdentifier)
 
-/-- Qualified-name element identifier, e.g. `Order.Lifecycle.Paid`. -/
-abbrev Id := String
-
-/-- Exact decimal literal, kept as text. -/
-abbrev Decimal := String
 
 /-- Lines of a generated file that come from one model element, from the
   first to the last, counted from 1. Spans of a file are in order and do
@@ -80,6 +77,38 @@ instance : FromJson Trace where
       files := (← j.getWith (Json.toArray fromJson?) "files") }
 
 /-! ## Rules -/
+
+/-- Rule "a trace is of its model": the model is equal to the name of the source.
+
+  A trace is checked against the model it names: the files traced were
+  generated from it (catalogue entry X.Model). -/
+def Trace.aTraceIsOfItsModel (x : Trace) (source : Model) : Prop :=
+  (x.model = source.name)
+
+instance (x : Trace) (source : Model) : Decidable (Trace.aTraceIsOfItsModel x source) := by
+  unfold Trace.aTraceIsOfItsModel; infer_instance
+
+/-- Rule "spans are traced to elements of the model": for each file of the files, for each span of the spans of the file, the element of the span is equal to the name of the source or the element of the span is one of the ids of the enums of the source followed by the ids of the literals of the enums of the source followed by the ids of the classes of the source followed by the ids of the attrs of the classes of the source followed by the ids of the invariants of the classes of the source followed by the ids of the statemachine of the classes of the source followed by the ids of the states of the statemachine of the classes of the source followed by the ids of the transitions of the statemachine of the classes of the source followed by the ids of the associations of the source followed by the ids of the ends of the associations of the source followed by the ids of the operations of the source followed by the ids of the queries of the source followed by the ids of the declared of the source.
+
+  Every line traced comes from an element of that model: the model
+  itself, an enumeration or value, a class, attribute or rule, a state
+  machine, state or transition, an association or end, an operation, a
+  query or a declared code element (catalogue entry X.Element). -/
+def Trace.spansAreTracedToElementsOfTheModel (_ : Trace) (source : Model) (_ : TracedFile) (span : Span) : Prop :=
+  ((span.element = source.name) ∨ (span.element ∈ (source.enums.toList.map fun y => y.id) ++ ((source.enums.toList.flatMap fun y => y.literals.toList).map fun y => y.id) ++ (source.classes.toList.map fun y => y.id) ++ ((source.classes.toList.flatMap fun y => y.attrs.toList).map fun y => y.id) ++ ((source.classes.toList.flatMap fun y => y.invariants.toList).map fun y => y.id) ++ ((source.classes.toList.flatMap fun y => y.statemachine.toList).map fun y => y.id) ++ (((source.classes.toList.flatMap fun y => y.statemachine.toList).flatMap fun y => y.states.toList).map fun y => y.id) ++ (((source.classes.toList.flatMap fun y => y.statemachine.toList).flatMap fun y => y.transitions.toList).map fun y => y.id) ++ (source.associations.toList.map fun y => y.id) ++ ((source.associations.toList.flatMap fun y => y.ends.toList).map fun y => y.id) ++ (source.operations.toList.map fun y => y.id) ++ (source.queries.toList.map fun y => y.id) ++ (source.declared.toList.map fun y => y.id)))
+
+instance (x : Trace) (source : Model) (file : TracedFile) (span : Span) : Decidable (Trace.spansAreTracedToElementsOfTheModel x source file span) := by
+  unfold Trace.spansAreTracedToElementsOfTheModel; infer_instance
+
+/-- Rule "spans are in order": for each span and the next span of the spans, the last of the span is less than the first of the next span.
+
+  Spans of a file are in order and do not overlap, so each line comes from
+  one element at most (catalogue entry X.Order). -/
+def TracedFile.spansAreInOrder (x : TracedFile) : Prop :=
+  ((x.spans.toList.zip x.spans.toList.tail).all (fun (span, nextSpan) => decide (span.last < nextSpan.first)) = true)
+
+instance (x : TracedFile) : Decidable (TracedFile.spansAreInOrder x) := by
+  unfold TracedFile.spansAreInOrder; infer_instance
 
 /-- Rule "a span has lines": the first is at least 1 and the first is at most the last.
 

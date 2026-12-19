@@ -213,7 +213,7 @@ def tasks (m : Model) : List Task :=
   ++ m.classes.toList.flatMap fun c => c.derived.toList.map (.derived c)
 
 def outcome (m : Model) : Task → R
-  | .rule p => unitOf (classCtx m p.1 []) p.2.expr
+  | .rule p => unitOf (classCtx m p.1 p.2.params.toList) p.2.expr
   | .guard p => match p.2.guard with
     | some g => unitOf (transitionCtx m p) g
     | none => .ok .any

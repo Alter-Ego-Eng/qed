@@ -73,7 +73,8 @@
             }
           },
           "id": "Label.theSlugIsTheCodeInLowercase",
-          "name": "theSlugIsTheCodeInLowercase"
+          "name": "theSlugIsTheCodeInLowercase",
+          "params": []
         }
       ],
       "name": "Label",

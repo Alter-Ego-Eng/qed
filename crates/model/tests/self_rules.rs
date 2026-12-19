@@ -868,3 +868,98 @@ fn generated_platform_rules_agree_with_the_platform_gate() {
         assert_eq!(!ok, expected.contains(&format!("\"{rule}\"")), "{rule}");
     }
 }
+
+/// The rules of `model/self/language.tuml` and `model/self/trace.tuml`
+/// (step 28c), generated in Rust, report what the Lean gates report on the
+/// broken fixtures: the words of a text (L.Canonical), the next element of a
+/// list (X.Order) and rules that take the model a trace is checked against
+/// (X.Model, X.Element).
+#[test]
+fn generated_language_and_trace_rules_agree_with_their_gates() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
+    let l: tuml::language::Language =
+        serde_json::from_str(&read("model/fixtures/language/broken.language.json")).unwrap();
+    let rules = [
+        ("L.Unique", l.a_word_is_listed_once()),
+        (
+            "L.Spelling",
+            l.words.iter().all(|w| w.a_word_is_spelled_canonically()),
+        ),
+        (
+            "L.Grammars",
+            l.words.iter().all(|w| w.a_word_is_used_by_a_kind_of_text()),
+        ),
+        ("L.Types", l.the_type_words_are_the_types_of_the_ir()),
+        ("L.Values", l.the_value_words_are_true_and_false()),
+        (
+            "L.Tolerated",
+            l.a_tolerated_phrase_is_listed_once()
+                && l.tolerances
+                    .iter()
+                    .all(|t| t.a_tolerated_phrase_is_not_its_own_canonical_phrase()),
+        ),
+        (
+            "L.Canonical",
+            l.tolerances
+                .iter()
+                .all(|t| l.canonical_phrases_are_made_of_words(t)),
+        ),
+        (
+            "L.Accepted",
+            l.tolerances
+                .iter()
+                .all(|t| l.accepted_phrases_do_not_chain(t)),
+        ),
+    ];
+    let expected = read("model/fixtures/language/broken.expected.json");
+    for (rule, ok) in rules {
+        assert_eq!(!ok, expected.contains(&format!("\"{rule}\"")), "{rule}");
+    }
+    let t: tuml::trace::Trace =
+        serde_json::from_str(&read("model/fixtures/trace/broken.trace.json")).unwrap();
+    let m: tuml::ir::Model = serde_json::from_str(&read("model/fixtures/shop.ir.json")).unwrap();
+    let spans = || {
+        t.files
+            .iter()
+            .flat_map(|f| f.spans.iter().map(move |s| (f, s)))
+    };
+    let rules = [
+        ("X.Model", t.a_trace_is_of_its_model(&m)),
+        (
+            "X.Element",
+            spans().all(|(f, s)| t.spans_are_traced_to_elements_of_the_model(&m, f, s)),
+        ),
+        ("X.Lines", spans().all(|(_, s)| s.a_span_has_lines())),
+        ("X.Order", t.files.iter().all(|f| f.spans_are_in_order())),
+    ];
+    let expected = read("model/fixtures/trace/broken.expected.json");
+    for (rule, ok) in rules {
+        assert!(!ok, "{rule} holds of the broken trace");
+        assert!(expected.contains(&format!("\"{rule}\"")), "{rule}");
+    }
+    // The model's own name and every kind of element are elements of it.
+    let mut good = t.clone();
+    good.model = m.name.clone();
+    good.files.truncate(1);
+    good.files[0].spans = vec![tuml::trace::Span {
+        first: 1,
+        last: 1,
+        element: m.name.clone(),
+        line: 1,
+    }];
+    assert!(good.a_trace_is_of_its_model(&m));
+    let ids = ["Shop", "Customer", "Customer.name", "Order"];
+    for id in ids {
+        let span = tuml::trace::Span {
+            first: 1,
+            last: 1,
+            element: id.to_string(),
+            line: 1,
+        };
+        assert!(
+            good.spans_are_traced_to_elements_of_the_model(&m, &good.files[0], &span),
+            "{id}"
+        );
+    }
+}

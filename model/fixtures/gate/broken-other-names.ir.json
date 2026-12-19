@@ -163,7 +163,8 @@
             }
           },
           "id": "House.usable",
-          "name": "usable"
+          "name": "usable",
+          "params": []
         },
         {
           "description": null,
@@ -228,7 +229,8 @@
             }
           },
           "id": "House.warm",
-          "name": "warm"
+          "name": "warm",
+          "params": []
         }
       ],
       "name": "House",

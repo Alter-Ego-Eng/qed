@@ -225,6 +225,16 @@ def Language.theValueWordsAreTrueAndFalse (x : Language) : Prop :=
 instance (x : Language) : Decidable (Language.theValueWordsAreTrueAndFalse x) := by
   unfold Language.theValueWordsAreTrueAndFalse; infer_instance
 
+/-- Rule "canonical phrases are made of words": for each tolerance of the tolerances, for each word w of the canonical of the tolerance, there is a word of the words such that the spelling of the word is equal to the w.
+
+  Tolerant reading only ever writes the language's own words (catalogue
+  entry L.Canonical). -/
+def Language.canonicalPhrasesAreMadeOfWords (x : Language) (tolerance : Tolerance) : Prop :=
+  (∀ w ∈ QedRules.words tolerance.canonical, (∃ word ∈ x.words.toList, (word.spelling = w)))
+
+instance (x : Language) (tolerance : Tolerance) : Decidable (Language.canonicalPhrasesAreMadeOfWords x tolerance) := by
+  unfold Language.canonicalPhrasesAreMadeOfWords; infer_instance
+
 /-- Rule "a word is spelled canonically": the spelling has only letters and digits and ((the role is equal to Opener and the spelling starts with a capital letter) or (the role is not equal to Opener and the spelling starts with a lowercase letter)).
 
   Letters and digits, starting with a letter, capitalised exactly when the

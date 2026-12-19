@@ -46,6 +46,8 @@ def ends (B : Bounds) : Expr → List (Bounds × Id)
   | .Slice t s e => ends B t ++ ends B s ++ ends B e
   | .Lowercase t => ends B t
   | .Spell _ _ t _ => ends B t
+  | .EachWord _ _ t _ => ends B t
+  | .OneOf v o _ => ends B v ++ ends B o
   | .Repeat _ s _ _ _ => ends B s
   | _ => []
 

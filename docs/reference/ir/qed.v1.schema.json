@@ -431,12 +431,20 @@
         },
         "name": {
           "type": "string"
+        },
+        "params": {
+          "description": "Values a rule relates the object to (`with source (Model)`, step\n28c): a rule of qed's own models that relates a trace to the model it\ntraces. Only the self cartridge generates such rules.",
+          "items": {
+            "$ref": "types.v1.schema.json#/$defs/Parameter"
+          },
+          "type": "array"
         }
       },
       "required": [
         "id",
         "name",
-        "expr"
+        "expr",
+        "params"
       ],
       "type": "object"
     },

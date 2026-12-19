@@ -29,6 +29,21 @@ impl<'t> Parser<'t> {
     }
 
     /// The name of a quantifier's element: the words before `of`.
+    /// `word w of TEXT` after `for each` or `there is a`: one word names
+    /// the word, as `character c` does (step 28c).
+    fn at_word_of_text(&self) -> bool {
+        self.is_word("word")
+            && matches!(self.peek_at(1), Tok::Word(w) if w != "of" && is_name_word(w))
+            && self.is_word_at(2, "of")
+    }
+
+    fn word_of_text(&mut self) -> Result<(Name, Expr), Error> {
+        self.word("word")?;
+        let var = self.element_name()?;
+        self.word("of")?;
+        Ok((var, self.value()?))
+    }
+
     pub(super) fn element_name(&mut self) -> Result<Name, Error> {
         let pos = self.pos();
         let mut words = Vec::new();
@@ -189,6 +204,13 @@ impl<'t> Parser<'t> {
             if !none {
                 self.lower_article()?;
             }
+            if self.at_word_of_text() {
+                let (var, text) = self.word_of_text()?;
+                self.word("such")?;
+                self.word("that")?;
+                let e = Expr::EachWord(false, var, Box::new(text), Box::new(self.condition()?));
+                return Ok(if none { Expr::Not(Box::new(e)) } else { e });
+            }
             let var = self.element_name()?;
             if self.is_word("that") {
                 let rel = self.relative()?;
@@ -210,7 +232,30 @@ impl<'t> Parser<'t> {
         if self.is_word("for") && self.is_word_at(1, "each") {
             self.bump();
             self.bump();
+            if self.at_word_of_text() {
+                let (var, text) = self.word_of_text()?;
+                self.punct(Tok::Comma)?;
+                let body = self.condition()?;
+                return Ok(Expr::EachWord(true, var, Box::new(text), Box::new(body)));
+            }
             let var = self.element_name()?;
+            // `for each span and the next span of the spans, …` (step 28c).
+            if self.is_word("and") && self.is_word_at(1, "the") && self.is_word_at(2, "next") {
+                self.bump();
+                self.bump();
+                let pos = self.pos();
+                self.bump();
+                let mut next = self.element_name()?;
+                next.words.insert(0, "next".into());
+                next.pos = pos;
+                let (list, object) = self.quantified_list(&var)?;
+                if object.is_some() {
+                    return self.error("a list of the object itself after \"of the\"");
+                }
+                self.punct(Tok::Comma)?;
+                let body = self.condition()?;
+                return Ok(Expr::Consecutive(var, next, list, Box::new(body)));
+            }
             if self.is_word("that") {
                 let rel = self.relative()?;
                 self.punct(Tok::Comma)?;
@@ -383,7 +428,24 @@ impl<'t> Parser<'t> {
             } else {
                 (BinOp::Eq, BinOp::Or)
             };
-            let mut e = Expr::Binary(op, Box::new(lhs.clone()), Box::new(self.value()?));
+            let first = self.value()?;
+            // One value read from the object (`the ids of the classes of the
+            // source followed by …`): equal to it, or one of the values it
+            // collects, as the resolver finds (step 28c).
+            let listed = self.peek() == &Tok::Comma
+                && match self.peek_at(1) {
+                    Tok::Number(_) | Tok::Str(_) => true,
+                    Tok::Word(w) => {
+                        w.chars().next().is_some_and(char::is_uppercase)
+                            || w == "true"
+                            || w == "false"
+                    }
+                    _ => false,
+                };
+            if !listed && matches!(first, Expr::The(_) | Expr::Member(..) | Expr::Concat(..)) {
+                return Ok(Expr::IsOneOf(Box::new(lhs), Box::new(first), negated));
+            }
+            let mut e = Expr::Binary(op, Box::new(lhs.clone()), Box::new(first));
             // More values follow a comma when the next word is a value
             // written as is (`Closed`, `5`, `"x"`, `true`): `if the mode is one
             // of Idle, Off, then …` ends before `then`.

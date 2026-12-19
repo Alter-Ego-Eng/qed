@@ -197,6 +197,10 @@ An Invariant has:
   - name: text
   - expr: Expr
   - description: optional text
+  - params: list of Parameter
+    > Values a rule relates the object to (`with source (Model)`, step
+    > 28c): a rule of qed's own models that relates a trace to the model it
+    > traces. Only the self cartridge generates such rules.
 
 Rule "the name of a rule is an identifier" for an Invariant:
   the name starts with a lowercase letter and the name has only letters and digits.

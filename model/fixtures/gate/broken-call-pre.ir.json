@@ -62,7 +62,8 @@
             }
           },
           "id": "Tank.small",
-          "name": "small"
+          "name": "small",
+          "params": []
         },
         {
           "description": null,
@@ -113,7 +114,8 @@
             }
           },
           "id": "Tank.guarded",
-          "name": "guarded"
+          "name": "guarded",
+          "params": []
         }
       ],
       "name": "Tank",

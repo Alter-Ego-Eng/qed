@@ -40,6 +40,33 @@ pub(super) fn condition_rules() -> Vec<(&'static str, G)> {
                     lit(","),
                     r("condition"),
                 ]),
+                // Each element with the next, and the words of a text (28c).
+                seq(vec![
+                    phrase("for each"),
+                    r("name"),
+                    phrase("and the"),
+                    r("name"),
+                    phrase("of the"),
+                    r("name"),
+                    lit(","),
+                    r("condition"),
+                ]),
+                seq(vec![
+                    phrase("for each word"),
+                    r("name"),
+                    lit("of"),
+                    r("value"),
+                    lit(","),
+                    r("condition"),
+                ]),
+                seq(vec![
+                    phrase("there is a word"),
+                    r("name"),
+                    lit("of"),
+                    r("value"),
+                    phrase("such that"),
+                    r("condition"),
+                ]),
                 // `no two states have the same name` (31a).
                 seq(vec![
                     phrase("no two"),

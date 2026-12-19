@@ -19,12 +19,6 @@ open Qed.Diagnostics (TraceRule)
 open Qed Qed.IR
 open Qed.Trace (Trace TracedFile Span)
 
-/-- The elements a generated file may name: those of the model, its name,
-its operations, queries and declared code elements. -/
-def elementIds (m : Model) : List Id :=
-  m.name :: allIds m ++ m.operations.toList.map (·.id) ++ m.queries.toList.map (·.id)
-    ++ m.declared.toList.map (·.id)
-
 def spansOf (t : Trace) : List (TracedFile × Span) :=
   t.files.toList.flatMap fun f => f.spans.toList.map (f, ·)
 
@@ -37,28 +31,35 @@ def place (f : TracedFile) (s : Span) : String := s!"{f.path}:{s.first}"
 
 /-! ## Rules -/
 
-abbrev ModelOk (t : Trace) (m : Model) : Prop := t.model = m.name
+/-- Generated from the rules of `model/self/trace.tuml` (step 28c): "a
+trace is of its model" and "spans are traced to elements of the model", which
+take the model as a parameter (`with source (Model)`), and "a span has
+lines". -/
+abbrev ModelOk (t : Trace) (m : Model) : Prop := Trace.aTraceIsOfItsModel t m
 
-abbrev ElementOk (m : Model) (p : TracedFile × Span) : Prop := p.2.element ∈ elementIds m
+abbrev ElementOk (t : Trace) (m : Model) (p : TracedFile × Span) : Prop :=
+  Trace.spansAreTracedToElementsOfTheModel t m p.1 p.2
 
-/-- Generated from the rule "a span has lines" of `model/self/trace.tuml`
-(step 28c). `ModelOk` and `ElementOk` relate the trace to another model, and
-`OrderOk` compares consecutive spans: the language has no words for these
-yet. -/
 abbrev LinesOk (p : TracedFile × Span) : Prop := Span.aSpanHasLines p.2
 
 abbrev OrderOk (q : TracedFile × Span × Span) : Prop := q.2.1.last < q.2.2.first
 
+/-- Generated from the rule "spans are in order" of `model/self/trace.tuml`
+(step 28c); `OrderOk` only says which two spans break it. -/
+def InOrder (t : Trace) : Prop := ∀ f ∈ t.files.toList, TracedFile.spansAreInOrder f
+
+instance (t : Trace) : Decidable (InOrder t) := by unfold InOrder; infer_instance
+
 def Spec (t : Trace) (m : Model) : Prop :=
-  ModelOk t m ∧ (∀ p ∈ spansOf t, ElementOk m p) ∧ (∀ p ∈ spansOf t, LinesOk p)
-    ∧ (∀ q ∈ pairs t, OrderOk q)
+  ModelOk t m ∧ (∀ p ∈ spansOf t, ElementOk t m p) ∧ (∀ p ∈ spansOf t, LinesOk p)
+    ∧ InOrder t
 
 def modelOk (t : Trace) (m : Model) : Option Diagnostic :=
   require (ModelOk t m) (err t.model TraceRule.XModel s!"the trace is of {t.model}, not of {m.name}"
     "trace the files generated from this model")
 
-def elementOk (m : Model) (p : TracedFile × Span) : Option Diagnostic :=
-  require (ElementOk m p) (err (place p.1 p.2) TraceRule.XElement
+def elementOk (t : Trace) (m : Model) (p : TracedFile × Span) : Option Diagnostic :=
+  require (ElementOk t m p) (err (place p.1 p.2) TraceRule.XElement
     s!"lines {p.2.first} to {p.2.last} of {p.1.path} are traced to {p.2.element}, which is not an element of {m.name}"
     "regenerate the files from the model, or trace them with the model they come from")
 
@@ -73,8 +74,10 @@ def orderOk (q : TracedFile × Span × Span) : Option Diagnostic :=
     "each line of a generated file comes from one element at most")
 
 def gate (t : Trace) (m : Model) : List Diagnostic :=
-  (modelOk t m).toList ++ report (spansOf t) (elementOk m) ++ report (spansOf t) linesOk
-    ++ report (pairs t) orderOk
+  (modelOk t m).toList ++ report (spansOf t) (elementOk t m) ++ report (spansOf t) linesOk
+    ++ byRule (InOrder t) (report (pairs t) orderOk)
+        (err t.model TraceRule.XOrder "a line of a generated file is traced twice, or out of order"
+          "each line of a generated file comes from one element at most")
 
 theorem trace_gate_sound (t : Trace) (m : Model) (h : gate t m = []) : Spec t m := by
   unfold gate at h
@@ -88,6 +91,6 @@ theorem trace_gate_sound (t : Trace) (m : Model) (h : gate t m = []) : Spec t m 
     | some d => simp [hm] at h1
   · exact fun p hp => require_sound (report_sound h2 p hp)
   · exact fun p hp => require_sound (report_sound h3 p hp)
-  · exact fun q hq => require_sound (report_sound h4 q hq)
+  · exact byRule_sound h4
 
 end Qed.TraceGate

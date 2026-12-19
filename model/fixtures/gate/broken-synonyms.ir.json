@@ -135,7 +135,8 @@
             }
           },
           "id": "Customer.someCredit",
-          "name": "someCredit"
+          "name": "someCredit",
+          "params": []
         }
       ],
       "name": "Customer",

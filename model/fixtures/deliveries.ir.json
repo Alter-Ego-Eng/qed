@@ -355,7 +355,8 @@
             }
           },
           "id": "Customer.withinSponsorReach",
-          "name": "withinSponsorReach"
+          "name": "withinSponsorReach",
+          "params": []
         },
         {
           "description": null,
@@ -387,7 +388,8 @@
             }
           },
           "id": "Customer.deliveriesWithinReach",
-          "name": "deliveriesWithinReach"
+          "name": "deliveriesWithinReach",
+          "params": []
         },
         {
           "description": null,
@@ -418,7 +420,8 @@
             }
           },
           "id": "Customer.boundedLoad",
-          "name": "boundedLoad"
+          "name": "boundedLoad",
+          "params": []
         },
         {
           "description": null,
@@ -470,7 +473,8 @@
             }
           },
           "id": "Customer.fewHeavyDeliveries",
-          "name": "fewHeavyDeliveries"
+          "name": "fewHeavyDeliveries",
+          "params": []
         }
       ],
       "name": "Customer",
@@ -590,7 +594,8 @@
             }
           },
           "id": "Delivery.acceptedWeight",
-          "name": "acceptedWeight"
+          "name": "acceptedWeight",
+          "params": []
         },
         {
           "description": "A delivery with a weight goes to a country that is open, checked again when the country closes or the customer moves.",
@@ -640,7 +645,8 @@
             }
           },
           "id": "Delivery.openDestination",
-          "name": "openDestination"
+          "name": "openDestination",
+          "params": []
         },
         {
           "description": "A delivery with a weight leaves an open country through an open border.",
@@ -710,7 +716,8 @@
             }
           },
           "id": "Delivery.openCrossing",
-          "name": "openCrossing"
+          "name": "openCrossing",
+          "params": []
         },
         {
           "description": "A delivery above 500 leaves from the country its customer lives in.",
@@ -765,7 +772,8 @@
             }
           },
           "id": "Delivery.heavyDeliveriesStayHome",
-          "name": "heavyDeliveriesStayHome"
+          "name": "heavyDeliveriesStayHome",
+          "params": []
         }
       ],
       "name": "Delivery",

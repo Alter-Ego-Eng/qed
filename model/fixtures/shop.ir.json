@@ -178,7 +178,8 @@
             }
           },
           "id": "Customer.withinOrderLimit",
-          "name": "withinOrderLimit"
+          "name": "withinOrderLimit",
+          "params": []
         },
         {
           "description": "The orders of a customer are worth no more than their credit limit together, checked again when an order is added, changed or moved.",
@@ -209,7 +210,8 @@
             }
           },
           "id": "Customer.withinTotalCredit",
-          "name": "withinTotalCredit"
+          "name": "withinTotalCredit",
+          "params": []
         }
       ],
       "name": "Customer",
@@ -327,7 +329,8 @@
             }
           },
           "id": "Order.nonNegativeTotal",
-          "name": "nonNegativeTotal"
+          "name": "nonNegativeTotal",
+          "params": []
         },
         {
           "description": "An order is worth no more than its customer's credit limit, checked again when the limit changes.",
@@ -352,7 +355,8 @@
             }
           },
           "id": "Order.withinCredit",
-          "name": "withinCredit"
+          "name": "withinCredit",
+          "params": []
         }
       ],
       "name": "Order",
