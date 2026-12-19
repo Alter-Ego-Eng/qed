@@ -166,3 +166,9 @@ deterministic for a given data version.
   for verbs of a VerbNet class with a transitive frame. Not yet: frames
   with prepositions taken from VerbNet when declaring, and phrases that
   name no association (attributes, states).
+- 2026-12-19: 37b done: with the word table, `qed check` hints at two
+  classes whose names share a WordNet sense (noun or adjective) and share
+  at least half of the smaller class's attributes (by name, declared
+  other name or shared sense), and at two attributes of one class with
+  names sharing a sense and the same type; declared other names and
+  inheritance are excluded. No hint on qed's domain models.

@@ -180,6 +180,15 @@ The Client Ann has:
   (`synonyms`); `qed fmt` keeps the names as written, `qed fmt
   --canonical` and the review write the elements' own names.
 - Patches name the element they change by its own name.
+- With the word table installed (`scripts/fetch-lexicon.sh`), `qed check`
+  points out likely duplicates as hints, never errors. These are two
+  classes whose names share a sense in WordNet and that share at least
+  half of the attributes of the smaller one (`Customer` and `Client`), or
+  two attributes of one class whose names share a sense and whose types
+  are the same (`phone` and `telephone`). The hint proposes merging them
+  or declaring one name as the other's other name. Names already declared
+  as other names, and classes that inherit from one another, are left
+  alone.
 
 ### Ranges and initial values
 

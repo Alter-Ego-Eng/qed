@@ -1,0 +1,1 @@
+- With the word table installed, `qed check` hints at likely duplicates: classes whose names share a WordNet sense and most attributes (`Customer` and `Client`), and attributes of one class with synonymous names and the same type.

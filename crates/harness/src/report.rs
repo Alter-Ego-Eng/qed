@@ -24,6 +24,15 @@ impl Format {
     }
 }
 
+/// The word table of step 37, read once, if it is installed.
+pub fn lexicon() -> Option<&'static qed_model::lexicon::Lexicon> {
+    static LEXICON: std::sync::OnceLock<Option<qed_model::lexicon::Lexicon>> =
+        std::sync::OnceLock::new();
+    LEXICON
+        .get_or_init(qed_model::lexicon::Lexicon::load)
+        .as_ref()
+}
+
 /// Where a diagnostic's element is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Location {
@@ -200,11 +209,7 @@ impl Reading<'_> {
     /// refused phrase, the clause the language reads that it may mean
     /// (from the model's readings, and the word table if any).
     fn hint(&self, e: &tuml::Error) -> Option<String> {
-        static LEXICON: std::sync::OnceLock<Option<qed_model::lexicon::Lexicon>> =
-            std::sync::OnceLock::new();
-        let lexicon = LEXICON
-            .get_or_init(qed_model::lexicon::Lexicon::load)
-            .as_ref();
+        let lexicon = lexicon();
         if !e.verbs().is_empty() {
             return lexicon?.verb_hint(e.verbs());
         }

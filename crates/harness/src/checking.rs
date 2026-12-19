@@ -77,6 +77,18 @@ pub(super) fn check(file: &str, format: Format, profiles: &[&str]) -> Result<()>
                     h.message()
                 );
             }
+            // Likely duplicates (step 37b), with the word table.
+            if let Some(lx) = report::lexicon() {
+                for d in qed_model::duplicates::find(&model, lx) {
+                    let pos = map.get(&d.element);
+                    println!(
+                        "{file}:{}:{}: hint: {}",
+                        pos.map_or(1, |p| p.line),
+                        pos.map_or(1, |p| p.column),
+                        d.message
+                    );
+                }
+            }
         }
         result
     } else {

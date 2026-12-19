@@ -238,6 +238,19 @@ impl Lexicon {
         None
     }
 
+    /// Whether two different words or phrases (`client`, `customer`)
+    /// share a sense as nouns or as adjectives (step 37b).
+    pub fn same_sense(&self, a: &str, b: &str) -> bool {
+        a != b
+            && ["n", "a"].iter().any(|pos| {
+                let get = |w: &str| self.senses.get(&(w.to_string(), pos.to_string()));
+                match (get(a), get(b)) {
+                    (Some(x), Some(y)) => x.iter().any(|s| y.contains(s)),
+                    _ => false,
+                }
+            })
+    }
+
     /// The hint for a clause whose verb matches no reading: for each pair
     /// (verb as written, verb of a reading whose ends the clause names), the
     /// first with a kinship.
