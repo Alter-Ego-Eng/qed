@@ -245,8 +245,19 @@ pub(super) fn profile_diagnostics(model: &Model, name: &str) -> Result<Vec<Diagn
                 &mut emitter,
             )
         }));
-        if let Ok(Err(qed_cartridge_api::CartridgeError::Unsupported { element, reason })) = run {
-            out.push(error(&element, format!("Gen.{id}"), reason));
+        match run {
+            Ok(Err(qed_cartridge_api::CartridgeError::Unsupported { element, reason })) => {
+                out.push(error(&element, format!("Gen.{id}"), reason));
+            }
+            // A transformation a cartridge runs (`model/transformations/`)
+            // reports every refusal, one per line, as `element: reason`.
+            Ok(Err(qed_cartridge_api::CartridgeError::Transformation(lines))) => {
+                for line in lines.lines() {
+                    let (element, reason) = line.split_once(": ").unwrap_or(("", line));
+                    out.push(error(element, format!("Gen.{id}"), reason.to_string()));
+                }
+            }
+            _ => {}
         }
     }
     Ok(out)

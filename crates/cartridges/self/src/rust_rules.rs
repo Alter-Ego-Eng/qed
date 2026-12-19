@@ -14,12 +14,6 @@ impl<'m> Meta<'m> {
         let mut s = String::new();
         for c in &self.model.classes {
             for r in &c.invariants {
-                if c.r#abstract || self.is_variant(c) {
-                    return Err(unsupported(
-                        &r.id,
-                        "a rule of an abstract class or of a kind of one (only of a structure, for now)",
-                    ));
-                }
                 let sentence = qed_model::tuml::condition_text(&r.expr)
                     .map_err(|e| unsupported(&r.id, &e.to_string()))?;
                 let mut binders: Vec<(String, String)> = Vec::new();

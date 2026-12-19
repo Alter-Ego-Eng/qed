@@ -25,15 +25,13 @@ fn state_attr(sm: &StateMachine) -> String {
 }
 
 static TRANSFORMATION: LazyLock<Transformation> = LazyLock::new(|| {
-    tuml::transformation::parse(include_str!(
-        "../../../../model/transformations/machines.tuml"
-    ))
-    .unwrap_or_else(|e| panic!("model/transformations/machines.tuml: {e}"))
+    tuml::transformation::parse(include_str!("../../../../model/transformations/self.tuml"))
+        .unwrap_or_else(|e| panic!("model/transformations/self.tuml: {e}"))
 });
 
 /// The model with each machine as an enumeration of its states and an
 /// attribute of its class, initially its initial state: the transformation
-/// `model/transformations/machines.tuml`, written in qed.
+/// `model/transformations/self.tuml`, written in qed.
 pub(super) fn lower(model: &Model) -> Result<Model, CartridgeError> {
     let input =
         serde_json::to_value(model).map_err(|e| CartridgeError::Transformation(e.to_string()))?;
@@ -58,18 +56,8 @@ impl<'m> Meta<'m> {
     fn events(sm: &'m StateMachine) -> Result<Vec<(&'m str, Vec<&'m Transition>)>, CartridgeError> {
         let mut out: Vec<(&str, Vec<&Transition>)> = Vec::new();
         for t in &sm.transitions {
-            if !t.updates.is_empty() || !t.calls.is_empty() {
-                return Err(unsupported(
-                    &t.id,
-                    "an event with lists or calls in a process (not generated yet)",
-                ));
-            }
-            if t.after.is_some() {
-                return Err(unsupported(
-                    &t.id,
-                    "a time in a process (not generated yet)",
-                ));
-            }
+            // Lists, calls and times in a process are refused by
+            // `model/transformations/self.tuml`.
             match out.iter_mut().find(|(e, _)| *e == t.event.name) {
                 // One method per event: its transitions take the same
                 // parameters.
@@ -270,5 +258,57 @@ fn machines_of_abstract_classes_are_refused() {
     match lower(&model) {
         Err(CartridgeError::Transformation(e)) => assert!(e.contains("abstract class"), "{e}"),
         other => panic!("{other:?}"),
+    }
+}
+
+/// Each refusal of `model/transformations/self.tuml` fires on a model that
+/// needs it, with its reason; a model the cartridge prints is not refused.
+#[test]
+fn what_the_cartridge_does_not_generate_is_refused_by_the_transformation() {
+    let refused = |text: &str| -> String {
+        let model = qed_model::tuml::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        match lower(&model) {
+            Err(CartridgeError::Transformation(e)) => e,
+            other => panic!("{other:?}\n{text}"),
+        }
+    };
+    let m = "Model M, version 1.\n\n";
+    let part = "A Part has:\n  - name: text\n  - stock: integer\n  - price: decimal\n\nA Bin has:\n  - parts: list of Part\n\n";
+    for (text, reason) in [
+        (
+            format!(
+                "{m}A Shape is abstract and has:\n  - name: text\n\nA Round is a kind of Shape and has:\n  - radius: integer\n\nA Small is a kind of Round and has:\n  - size: integer\n"
+            ),
+            "only concrete subclasses of an abstract class",
+        ),
+        (
+            format!("{m}A Node has:\n  - next: Node\n"),
+            "a concrete class that contains itself",
+        ),
+        (
+            format!(
+                "{m}A Shape is abstract and has:\n  - size: integer\n\nA Round is a kind of Shape and has:\n  - radius: integer\n\nRule \"sizes are positive\" for a Shape:\n  the size is at least 0.\n"
+            ),
+            "a rule of an abstract class",
+        ),
+        (
+            format!("{m}{part}Query all:\n  each Part.\n"),
+            "no stored objects",
+        ),
+        (
+            format!(
+                "{m}{part}Query cheap for a Bin:\n  each part of the parts, ordered by the price.\n"
+            ),
+            "an ordering by a decimal",
+        ),
+        (
+            format!(
+                "{m}A Run has:\n  - count: integer from 0 to 9\n\nState machine Life for a Run:\n  - states: Idle (initial), Busy\n  - on start, Idle becomes Busy\n"
+            ),
+            "an attribute of a process without an initial value",
+        ),
+    ] {
+        let e = refused(&text);
+        assert!(e.contains(reason), "{e}\n{text}");
     }
 }

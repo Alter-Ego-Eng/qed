@@ -1,0 +1,114 @@
+Transformation SelfModels, version 1, from Qed to Qed.
+> What the self cartridge prints from a metamodel (step 8e), before it
+> prints it: what it does not generate is refused here, with the reason,
+> and each state machine (step 27) becomes an enumeration of its states and
+> an attribute of its class that holds the current one, initially the
+> initial state. The self cartridge prints the structures of the result as
+> it prints every other class, then each event as a method in Rust and a
+> function in Lean. What only a printer knows (which values generated rules
+> translate) is refused by the printer.
+
+Refuse a Class if the abstract of the class is equal to true and the class has a superclass: "nested abstract classes".
+> A union is one level deep: its kinds are records.
+
+Refuse a Class if the class has a superclass and (the abstract of the class is equal to true or not (the abstract of the Class identified by the superclass of the class is equal to true)): "only concrete subclasses of an abstract class".
+> A kind is a variant of a union, so its superclass is abstract.
+
+Refuse a Class if the abstract of the class is equal to false and the class has no superclass and there is an attribute of the attrs of the class such that the kind of the attribute is equal to "Value" and the type of the attribute is a ClassTypeRef and the target of the type of the attribute is equal to the name of the class: "a concrete class that contains itself".
+> Only a union may hold values of itself: a record holding itself has no
+> end.
+
+Refuse an Invariant if there is a class of the classes of the model such that there is a rule of the invariants of the class such that the rule is equal to the invariant and (the abstract of the class is equal to true or the class has a superclass): "a rule of an abstract class or of a kind of one (only of a structure, for now)".
+> A rule is a proposition about one record.
+
+Refuse a Query if the query has no context or the query has no list or the query has no element: "a metamodel has no stored objects: query a list of a class".
+> A metamodel's queries ask about the lists of an object.
+
+Refuse a Query if the query has a context and (the abstract of the Class identified by the context of the query is equal to true or the Class identified by the context of the query has a superclass): "a query of an abstract class or of a kind of one".
+> A query is a method of one record.
+
+Refuse a Query if the query has an ordering and the ordering of the query has a key and the lower of the multiplicity of the Attribute identified by the key of the ordering of the query is equal to 0: "an ordering by an optional attribute (absent values have no place yet)".
+> An ordering compares values that are all present.
+
+Refuse a Query if the query has an ordering and ((the ordering of the query has a key and the type of the Attribute identified by the key of the ordering of the query is a PrimTypeRef and the prim of the type of the Attribute identified by the key of the ordering of the query is equal to "Decimal") or (the ordering of the query has no key and the query has a list and the type of the Attribute identified by the list of the query is a PrimTypeRef and the prim of the type of the Attribute identified by the list of the query is equal to "Decimal")): "an ordering by a decimal, which a metamodel keeps as a text".
+> The IR keeps decimals as texts: their order is not the order of the
+> numbers.
+
+Refuse a Transition if the number of the updates of the transition is greater than 0 or the number of the calls of the transition is greater than 0: "an event with lists or calls in a process (not generated yet)".
+
+Refuse a Transition if the transition has an after: "a time in a process (not generated yet)".
+
+Refuse an Attribute if the attribute has no initial and there is a class of the classes of the model such that the class has a statemachine and there is an other of the attrs of the class such that the other is equal to the attribute: "an attribute of a process without an initial value".
+> A process starts with every attribute at its initial value.
+
+Refuse a StateMachine if there is a class of the classes of the model such that the statemachine of the class is equal to the state machine and (the abstract of the class is equal to true or the class has a superclass): "a state machine of an abstract class or of a kind of one".
+> A machine's state is a field of one record.
+
+Make a Model from a Model:
+  - ir version: the ir version of the model
+  - name: the name of the model
+  - version: the version of the model
+  - enums: the enums of the model followed by an Enum from each class of the classes of the model such that the class has a statemachine
+  - classes: a Class from each class of the classes of the model
+  - associations: the associations of the model
+  - description: the description of the model
+  - operations: the operations of the model
+  - uses: the uses of the model
+  - libraries: the libraries of the model
+  - declared: the declared of the model
+  - queries: the queries of the model
+  - requirements: the requirements of the model
+  - instances: the instances of the model
+  - preferences: the preferences of the model
+
+Make an Enum from a Class:
+> The states of the machine.
+  - id: the name of the statemachine of the class
+  - name: the name of the statemachine of the class
+  - literals: an EnumLiteral from each state of the states of the statemachine of the class, and the statemachine of the class
+  - description: "The states of the state machine " followed by the name of the statemachine of the class followed by " of a " followed by the name of the class followed by "."
+
+Make an EnumLiteral from a State and a StateMachine:
+  - id: the name of the state machine followed by "." followed by the name of the state
+  - name: the name of the state
+  - description: the description of the state
+  - synonyms: the synonyms of the state
+
+Make a Class from a Class:
+  - id: the id of the class
+  - name: the name of the class
+  - abstract: the abstract of the class
+  - superclass: the superclass of the class
+  - attrs: the attrs of the class followed by an Attribute from the statemachine of the class, and the class
+  - invariants: the invariants of the class
+  - statemachine: the statemachine of the class
+  - description: the description of the class
+  - derived: the derived of the class
+  - synonyms: the synonyms of the class
+
+Make an Attribute from a StateMachine and a Class:
+> Where the object is in its machine: the machine's name, starting with a
+> lowercase letter (`progress` for `Progress`).
+  - id: the name of the class followed by "." followed by the camel case of the name of the state machine
+  - name: the camel case of the name of the state machine
+  - kind: "Value"
+  - type: an EnumTypeRef from the state machine
+  - multiplicity: a Multiplicity from the state machine
+  - range: nothing
+  - initial: an EnumLit from the state machine
+  - description: "Where the " followed by the name of the class followed by " is in " followed by the name of the state machine followed by "."
+  - length: nothing
+  - unit: nothing
+  - decimals: nothing
+  - synonyms: nothing
+
+Make an EnumTypeRef from a StateMachine:
+  - target: the name of the state machine
+
+Make a Multiplicity from a StateMachine:
+  - lower: 1
+  - upper: 1
+
+Make an EnumLit from a StateMachine:
+> The initial state.
+  - literal: the name of the state machine followed by "." followed by the name of the first of (each state of the states of the state machine such that the id of the state is equal to the initial of the state machine)

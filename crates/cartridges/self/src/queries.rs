@@ -134,9 +134,6 @@ impl<'m> Meta<'m> {
             .iter()
             .find(|c| &c.name == ctx)
             .ok_or_else(|| unsupported(&q.id, "a class that is not in the metamodel"))?;
-        if class.r#abstract || self.is_variant(class) {
-            return refuse("a query of an abstract class or of a kind of one");
-        }
         let ordering = match &q.ordering {
             None => None,
             Some(o) => {
@@ -149,21 +146,31 @@ impl<'m> Meta<'m> {
                         )
                     })?),
                 };
-                // The IR keeps decimals as texts: their order is not the
-                // order of the numbers.
+                // `model/transformations/self.tuml` refuses orderings by an
+                // optional attribute or a decimal (the IR keeps decimals as
+                // texts); a key of another package, which it does not read,
+                // is checked here.
                 let compared = key.map_or_else(
                     || self.list_attr(class, list, &q.id).map(|l| l.r#type.clone()),
                     |a| Ok(a.r#type.clone()),
                 )?;
-                if key.is_some_and(|a| a.multiplicity.lower == 0) {
+                let elsewhere = |a: &Attribute| {
+                    !self
+                        .model
+                        .classes
+                        .iter()
+                        .any(|c| c.attrs.iter().any(|b| b.id == a.id))
+                };
+                if key.is_some_and(|a| elsewhere(a) && a.multiplicity.lower == 0) {
                     return refuse(
                         "an ordering by an optional attribute (absent values have no place yet)",
                     );
                 }
-                if compared
-                    == (TypeRef::PrimTypeRef {
-                        prim: PrimType::Decimal,
-                    })
+                if key.is_some_and(elsewhere)
+                    && compared
+                        == (TypeRef::PrimTypeRef {
+                            prim: PrimType::Decimal,
+                        })
                 {
                     return refuse("an ordering by a decimal, which a metamodel keeps as a text");
                 }

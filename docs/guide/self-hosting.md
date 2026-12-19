@@ -250,8 +250,15 @@ types, structures and JSON codecs. The committed output did not change, so
 the fixed point is the test that the transformation says what the
 cartridge's Rust used to.
 
-State machines go through a transformation too, from Qed to Qed,
-[`model/transformations/machines.tuml`](../../model/transformations/machines.tuml):
+Before printing, the self cartridge runs a transformation from Qed to Qed,
+[`model/transformations/self.tuml`](../../model/transformations/self.tuml).
+It refuses, with its reason, what the cartridge does not generate: nested
+unions, a record that contains itself, rules of a union, queries of a union
+or without a list, orderings by an optional value or a decimal, processes
+with lists, calls, times or attributes without an initial value. Every
+refusal is reported, at its element (`qed check MODEL --profile self`).
+What only a printer knows, such as which values generated rules translate,
+stays a refusal of the printer. Then it lowers the state machines:
 each machine becomes an enumeration of its states and an attribute of its
 class (its name in camel case, `progress` for `Progress`), initially the
 initial state, and everything else is copied as it is. The structures of

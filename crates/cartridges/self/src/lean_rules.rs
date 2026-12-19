@@ -15,12 +15,6 @@ impl<'m> Meta<'m> {
                 if s.is_empty() {
                     s.push_str("\n/-! ## Rules -/\n");
                 }
-                if c.r#abstract || self.is_variant(c) {
-                    return Err(unsupported(
-                        &r.id,
-                        "a rule of an abstract class or of a kind of one (only of a structure, for now)",
-                    ));
-                }
                 let sentence = qed_model::tuml::condition_text(&r.expr)
                     .map_err(|e| unsupported(&r.id, &e.to_string()))?;
                 let mut doc = format!(

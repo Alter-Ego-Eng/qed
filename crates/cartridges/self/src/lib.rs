@@ -81,28 +81,8 @@ struct Meta<'m> {
 
 impl<'m> Meta<'m> {
     fn new(model: &'m Model) -> Result<Self, CartridgeError> {
-        // What the structures can say: an abstract class is a union of
-        // concrete kinds, one level deep.
-        let by_name: BTreeMap<&str, &Class> =
-            model.classes.iter().map(|c| (c.name.as_str(), c)).collect();
-        for c in &model.classes {
-            if c.r#abstract && c.superclass.is_some() {
-                return Err(unsupported(&c.id, "nested abstract classes"));
-            }
-        }
-        for c in &model.classes {
-            if let Some(sup) = &c.superclass {
-                let parent = by_name
-                    .get(sup.as_str())
-                    .ok_or_else(|| unsupported(&c.id, "unknown superclass"))?;
-                if !parent.r#abstract || c.r#abstract {
-                    return Err(unsupported(
-                        &c.id,
-                        "only concrete subclasses of an abstract class",
-                    ));
-                }
-            }
-        }
+        // Unions one level deep, of concrete kinds, are checked by
+        // `model/transformations/self.tuml` before.
         Ok(Self {
             model,
             used: &[],
@@ -630,9 +610,6 @@ impl<'m> Meta<'m> {
             } else {
                 let members = self.members(c);
                 let fields = members.first().map_or(&[][..], |(_, _, f)| f);
-                if fields.iter().any(|f| holds_named(f, &c.name)) {
-                    return Err(unsupported(&c.id, "a concrete class that contains itself"));
-                }
                 s.push_str(&format!("structure {} where\n", c.name));
                 for f in fields {
                     s.push_str(&lean_doc(&f.description, "  "));
