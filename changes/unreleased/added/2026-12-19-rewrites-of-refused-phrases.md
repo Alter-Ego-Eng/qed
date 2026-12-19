@@ -1,0 +1,1 @@
+- A refused phrase fitted to a reading is offered as a rewrite fix (in reports, JSON and the editor) when the edited model reads on that line; never applied unasked.

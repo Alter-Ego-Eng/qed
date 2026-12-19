@@ -1163,6 +1163,12 @@ Association SitedOn:
   reading yet (`for each space the house shelters, …`) gets the reading
   to declare and the clause to write. The sentence stays refused until
   it is rewritten.
+- When that clause, written in place of the phrase, makes the line read,
+  it is also offered as a fix: `fix: rewrite "for each space contained in
+  the house" as "for each space that the house contains"`. It is listed
+  first, in the JSON report with its edit, and in the editor as the
+  preferred quick fix. It is never applied unasked (`qed fix` leaves it),
+  since a fitted phrase may still not say what was meant.
 
 The word table is built from Open English WordNet (CC BY 4.0) and VerbNet
 3.4 (VerbNet licence) by `scripts/fetch-lexicon.sh`, which fetches pinned

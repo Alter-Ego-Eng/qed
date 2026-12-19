@@ -554,6 +554,7 @@ fn named<'a>(message: &'a str, prefix: &str) -> Option<&'a str> {
 }
 
 /// Quick fixes for a problem, as edits of the text:
+/// - rewrite a refused phrase as the clause the language reads (step 37c);
 /// - insert the only word or symbol the grammar allows here;
 /// - replace an unknown name with the nearest name of the right kind;
 /// - add the missing term to the model: a state to its machine, an
@@ -570,6 +571,23 @@ fn fixes(text: &str, e: &tuml::Error, model: Option<&Model>) -> Vec<Value> {
         })
     };
     let mut out = Vec::new();
+    // A refused phrase rewritten in the language, when the rewrite reads
+    // (step 37c).
+    if !e.pos.patch
+        && let Some(f) = tuml::fitting::rewrite(text, line, column, crate::report::lexicon())
+    {
+        out.push(json!({
+            "title": format!("Rewrite as \"{}\"", f.text),
+            "preferred": true,
+            "edit": {
+                "range": {
+                    "start": lsp_position(text, f.pos.line, f.pos.column),
+                    "end": lsp_position(text, f.pos.line, f.pos.column + f.len),
+                },
+                "newText": f.text,
+            },
+        }));
+    }
     if let [only] = e.expected.as_slice() {
         let here: Vec<char> = text
             .lines()
@@ -592,7 +610,7 @@ fn fixes(text: &str, e: &tuml::Error, model: Option<&Model>) -> Vec<Value> {
         if let Some(w) = word {
             out.push(json!({
                 "title": format!("Insert \"{}\"", w.trim()),
-                "preferred": true,
+                "preferred": out.is_empty(),
                 "edit": at(0, w),
             }));
         }

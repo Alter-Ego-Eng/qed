@@ -172,3 +172,9 @@ deterministic for a given data version.
   other name or shared sense), and at two attributes of one class with
   names sharing a sense and the same type; declared other names and
   inheritance are excluded. No hint on qed's domain models.
+- 2026-12-19: 37c done for the phrases 37g fits: the fitted clause,
+  written in place of the refused words, is offered as a fix when the
+  model then reads with no problem on that line (checked by parsing and
+  resolving the edited text); listed first in reports, JSON and editor
+  quick fixes, never applied unasked. Not yet: rewrites in patches, and
+  rewrites that also add the reading to declare.

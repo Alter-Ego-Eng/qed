@@ -118,8 +118,9 @@ fn associations(model_text: &str) -> Vec<Association> {
 }
 
 /// The words of the part of `line` around `column` (1-based), between
-/// commas, colons and full stops.
-fn segment(line: &str, column: u32) -> Vec<String> {
+/// commas, colons and full stops, lowercased, with where each is in the
+/// line (character offsets, end excluded).
+fn segment(line: &str, column: u32) -> Vec<(String, usize, usize)> {
     let chars: Vec<char> = line.chars().collect();
     let at = (column.saturating_sub(1) as usize).min(chars.len());
     let stop = |c: &char| matches!(c, ',' | ':' | '.');
@@ -134,13 +135,20 @@ fn segment(line: &str, column: u32) -> Vec<String> {
         .iter()
         .position(stop)
         .map_or(chars.len(), |i| at + i);
-    chars[start..end]
-        .iter()
-        .collect::<String>()
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect()
+    let mut out = Vec::new();
+    let mut i = start;
+    while i < end {
+        if chars[i].is_alphanumeric() {
+            let j = (i..end)
+                .find(|&k| !chars[k].is_alphanumeric())
+                .unwrap_or(end);
+            out.push((chars[i..j].iter().collect::<String>().to_lowercase(), i, j));
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
 }
 
 /// A mention of an end in the segment: where, how many words, which end,
@@ -216,7 +224,9 @@ fn agreeing(b: &str, plural_subject: bool) -> String {
 const QUANTIFIERS_EACH: &[&str] = &["each", "every", "all"];
 const QUANTIFIERS_SOME: &[&str] = &["some", "there"];
 
-/// The clause the language reads for a head object and a reading.
+/// The clause the language reads for a head object and a reading: as
+/// shown in the hint, and as an edit of the segment's words `from..=to`
+/// (none for `there is a …`, whose sentence changes beyond the clause).
 fn clause(
     words: &[String],
     a: &Association,
@@ -224,7 +234,8 @@ fn clause(
     verb_base: &str,
     head: Mention,
     other: Mention,
-) -> String {
+    verb_at: usize,
+) -> (String, Option<(usize, usize, String)>) {
     let rest = r.verb[1..].join(" ");
     let rest = if rest.is_empty() {
         String::new()
@@ -234,9 +245,9 @@ fn clause(
     let head_singular = a.ends[head.end].singular[0].clone();
     let other_words = words[other.at..other.at + other.len].join(" ");
     let before: Vec<&str> = words[..head.at].iter().map(String::as_str).collect();
-    let each = before.iter().any(|w| QUANTIFIERS_EACH.contains(w));
+    let each = before.iter().rposition(|w| QUANTIFIERS_EACH.contains(w));
     let some = before.iter().any(|w| QUANTIFIERS_SOME.contains(w));
-    let head_number_plural = head.plural && !each && !some;
+    let head_number_plural = head.plural && each.is_none() && !some;
     let relative = if head.end == r.object {
         format!(
             "that the {other_words} {}{rest}",
@@ -248,14 +259,39 @@ fn clause(
             agreeing(verb_base, head_number_plural)
         )
     };
-    if each {
-        format!("for each {head_singular} {relative}, …")
+    let to = (other.at + other.len - 1)
+        .max(verb_at)
+        .max(head.at + head.len - 1);
+    if let Some(q) = each {
+        let text = format!("for each {head_singular} {relative}");
+        let from = if q > 0 && words[q - 1] == "for" {
+            q - 1
+        } else {
+            q
+        };
+        (format!("{text}, …"), Some((from, to, text)))
     } else if some {
-        format!("there is a {head_singular} {relative} such that …")
+        (
+            format!("there is a {head_singular} {relative} such that …"),
+            None,
+        )
     } else {
         let head_words = words[head.at..head.at + head.len].join(" ");
-        format!("the {head_words} {relative}")
+        let text = format!("the {head_words} {relative}");
+        let from = if head.at > 0 && words[head.at - 1] == "the" {
+            head.at - 1
+        } else {
+            head.at
+        };
+        (text.clone(), Some((from, to, text)))
     }
+}
+
+/// What a refused phrase may mean: the hint, and the edit of the line that
+/// writes it in the language (characters `start..end` replaced by `text`).
+pub struct Fit {
+    pub hint: String,
+    pub edit: Option<(usize, usize, String)>,
 }
 
 /// The hint for a refused phrase at `column` of `line`, from the readings
@@ -266,7 +302,15 @@ pub fn hint(
     column: u32,
     lexicon: Option<&Lexicon>,
 ) -> Option<String> {
-    let words = segment(line, column);
+    fit(model_text, line, column, lexicon).map(|f| f.hint)
+}
+
+/// The fit of a refused phrase at `column` of `line`: the hint, and the
+/// edit that writes it in the language.
+pub fn fit(model_text: &str, line: &str, column: u32, lexicon: Option<&Lexicon>) -> Option<Fit> {
+    let seg = segment(line, column);
+    let words: Vec<String> = seg.iter().map(|(w, _, _)| w.clone()).collect();
+    let edit = |e: Option<(usize, usize, String)>| e.map(|(f, t, text)| (seg[f].1, seg[t].2, text));
     for a in associations(model_text) {
         let ms = mentions(&words, &a);
         let Some(&head) = ms.first() else { continue };
@@ -274,44 +318,44 @@ pub fn hint(
             continue;
         };
         let nouns = |i: usize| ms.iter().any(|m| i >= m.at && i < m.at + m.len);
-        let candidates: Vec<&String> = words
+        let candidates: Vec<(usize, &String)> = words
             .iter()
             .enumerate()
             .filter(|(i, _)| !nouns(*i))
-            .map(|(_, w)| w)
             .collect();
         // A declared reading, by a form of its verb.
         for r in &a.readings {
             let b = base(&r.verb[0]);
-            if candidates.iter().any(|w| form_of(w, &b)) {
-                return Some(format!(
-                    "this may mean \"{}\" (the reading \"{}\" of {})",
-                    clause(&words, &a, r, &b, head, other),
-                    r.text,
-                    a.name
-                ));
+            if let Some(&(v, _)) = candidates.iter().find(|(_, w)| form_of(w, &b)) {
+                let (shown, e) = clause(&words, &a, r, &b, head, other, v);
+                return Some(Fit {
+                    hint: format!(
+                        "this may mean \"{shown}\" (the reading \"{}\" of {})",
+                        r.text, a.name
+                    ),
+                    edit: edit(e),
+                });
             }
         }
         let Some(lx) = lexicon else { continue };
         // A verb of the same class and sense as a declared one.
         for r in &a.readings {
-            for w in &candidates {
+            for &(v, w) in &candidates {
                 if let Some(k) = lx.kinship(w, &r.verb[0]) {
-                    return Some(format!(
-                        "this may mean \"{}\" (the reading \"{}\" of {}; \"{}\" read as \"{}\": both in VerbNet class {})",
-                        clause(&words, &a, r, &base(&r.verb[0]), head, other),
-                        r.text,
-                        a.name,
-                        k.written,
-                        k.declared,
-                        k.class
-                    ));
+                    let (shown, e) = clause(&words, &a, r, &base(&r.verb[0]), head, other, v);
+                    return Some(Fit {
+                        hint: format!(
+                            "this may mean \"{shown}\" (the reading \"{}\" of {}; \"{}\" read as \"{}\": both in VerbNet class {})",
+                            r.text, a.name, k.written, k.declared, k.class
+                        ),
+                        edit: edit(e),
+                    });
                 }
             }
         }
         // A verb of a VerbNet class with a transitive frame: a reading to
         // declare.
-        for w in &candidates {
+        for &(at, w) in &candidates {
             let Some(lemma) = lx.verb_lemmas(w).into_iter().find(|l| {
                 lx.classes(l).iter().any(|c| {
                     lx.frames(c)
@@ -323,7 +367,6 @@ pub fn hint(
             };
             // The subject is the object named before the verb, or after a
             // participle (`contained in the house`) the other one.
-            let at = words.iter().position(|x| x == *w).unwrap_or(0);
             let participle = w.as_str() != lemma && w.as_str() != plural(&lemma);
             let before = [head, other]
                 .into_iter()
@@ -345,14 +388,55 @@ pub fn hint(
                 verb: vec![plural(&lemma)],
                 object: o.end,
             };
-            return Some(format!(
-                "if \"{declared}\" is meant, declare it with {} (\"- {declared}\") and write \"{}\"",
-                a.name,
-                clause(&words, &a, &r, &lemma, head, other)
-            ));
+            // No edit: the reading must be declared first.
+            return Some(Fit {
+                hint: format!(
+                    "if \"{declared}\" is meant, declare it with {} (\"- {declared}\") and write \"{}\"",
+                    a.name,
+                    clause(&words, &a, &r, &lemma, head, other, at).0
+                ),
+                edit: None,
+            });
         }
     }
     None
+}
+
+/// The rewrite of a refused phrase on line `line` of a model (step 37c):
+/// the fit's edit, offered only if the model then reads with no problem on
+/// that line. Never applied without being asked for (`MaybeIncorrect`):
+/// a fit can still change what the author meant.
+pub fn rewrite(
+    model_text: &str,
+    line: u32,
+    column: u32,
+    lexicon: Option<&Lexicon>,
+) -> Option<super::fix::Fix> {
+    let lines: Vec<&str> = model_text.split('\n').collect();
+    let written = *lines.get(line.checked_sub(1)? as usize)?;
+    let (start, end, text) = fit(model_text, written, column, lexicon)?.edit?;
+    let chars: Vec<char> = written.chars().collect();
+    let edited: String = chars[..start].iter().collect::<String>()
+        + &text
+        + &chars[end..].iter().collect::<String>();
+    let mut new_lines: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+    new_lines[line as usize - 1] = edited;
+    let problems = super::problems(&new_lines.join("\n"));
+    if problems.iter().any(|p| !p.pos.patch && p.pos.line == line) {
+        return None;
+    }
+    let was: String = chars[start..end].iter().collect();
+    Some(super::fix::Fix {
+        title: format!("rewrite \"{was}\" as \"{text}\""),
+        pos: super::Pos {
+            line,
+            column: start as u32 + 1,
+            patch: false,
+        },
+        len: (end - start) as u32,
+        text,
+        applicability: super::fix::Applicability::MaybeIncorrect,
+    })
 }
 
 #[cfg(test)]
@@ -448,5 +532,24 @@ w\tshelter\tv\t9-v
             h.contains("\"for each space that the house shelters, …\""),
             "{h}"
         );
+    }
+
+    #[test]
+    fn rewrites_are_offered_only_when_they_read() {
+        let text = MODEL.to_string()
+            + "\nRule \"usable\" for a House:\n  for each space contained in the house, the area of the space is at least 4.\n";
+        let line = text.lines().count() as u32;
+        let f = rewrite(&text, line, 18, None).unwrap();
+        assert_eq!(f.text, "for each space that the house contains");
+        assert_eq!(
+            f.title,
+            "rewrite \"for each space contained in the house\" as \"for each space that the house contains\""
+        );
+        assert_eq!((f.pos.column, f.len), (3, 37));
+        // Not a phrase about an association: nothing offered.
+        let text =
+            MODEL.to_string() + "\nRule \"big\" for a House:\n  the storeys is at most 3 or.\n";
+        let line = text.lines().count() as u32;
+        assert!(rewrite(&text, line, 7, None).is_none());
     }
 }

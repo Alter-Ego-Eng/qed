@@ -197,10 +197,19 @@ impl Reading<'_> {
     }
 
     fn fixes(&self, e: &tuml::Error) -> Vec<Fix> {
-        match (e.pos.patch, self.patch) {
+        let mut out = match (e.pos.patch, self.patch) {
             (true, Some((_, patch))) => fix::fixes_with(patch, self.model.1, e),
             _ => fix::fixes_in(self.model.1, e),
+        };
+        // A refused phrase in the model rewritten in the language, when the
+        // rewrite reads (step 37c); offered, never applied unasked.
+        if !e.pos.patch
+            && let Some(f) =
+                tuml::fitting::rewrite(self.model.1, e.pos.line, e.pos.column, lexicon())
+        {
+            out.insert(0, f);
         }
+        out
     }
 
     /// A hint of step 37, never changing whether the text is accepted:
